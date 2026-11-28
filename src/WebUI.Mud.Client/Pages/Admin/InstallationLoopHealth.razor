@@ -1,0 +1,237 @@
+@inherits PresentationComponentBase
+@page "/admin/timing/installations/{Id:guid}/loop-health"
+@attribute [Authorize(Policy = AdministrationPolicies.Timing)]
+@using MudBlazor.Charts
+@using VeloTime.Module.Timing.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inject ILoopHealthAdministrationService Service
+@implements IDisposable
+
+<PageTitle>@L["LoopHealthInstallationTitle"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <MudBreadcrumbs Items="@_breadcrumbs" Class="px-0" />
+    <MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-4" Style="overflow-wrap:anywhere">@L["LoopHealthInstallationTitle"]@(_name is null ? "" : $": {_name}")</MudText>
+
+    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-4">
+        <MudChipSet T="string" SelectedValue="@_preset" SelectedValueChanged="SelectPreset" SelectionMode="SelectionMode.SingleSelection" CheckMark="false">
+            @foreach (var (key, _) in LoopHealthView.Presets) { <MudChip T="string" Value="@key" Text="@L[$"LoopHealthRange{key}"]" /> }
+            <MudChip T="string" Value="@Custom" Text="@L["LoopHealthRangeCustom"]" />
+        </MudChipSet>
+        @if (_preset == Custom)
+        {
+            <MudDatePicker Label="@L["From"]" Date="_fromDay" DateChanged="d => { _fromDay = d; return Load(); }" Margin="Margin.Dense" Style="max-width:12rem" />
+            <MudDatePicker Label="@L["LoopHealthToDay"]" Date="_toDay" DateChanged="d => { _toDay = d; return Load(); }" Margin="Margin.Dense" Style="max-width:12rem" />
+        }
+        <MudSelect T="string" Value="_bucket" ValueChanged="b => { _bucket = b; return Load(); }" Label="@L["LoopHealthBucket"]" Margin="Margin.Dense" Style="max-width:10rem">
+            @foreach (var bucket in Buckets) { <MudSelectItem T="string" Value="@bucket">@L[$"LoopHealthBucket{bucket}"]</MudSelectItem> }
+        </MudSelect>
+        @if (_points.Count > 0)
+        {
+            <MudSelect T="Guid" MultiSelection="true" SelectedValues="_selected" SelectedValuesChanged="SelectPoints" Label="@L["LoopHealthLoops"]"
+                       Margin="Margin.Dense" Style="min-width:14rem" ToStringFunc="PointName">
+                @foreach (var point in _points) { <MudSelectItem T="Guid" Value="@point.TimingPointId">@LoopHealthView.Name(point)</MudSelectItem> }
+            </MudSelect>
+        }
+        <MudSpacer />
+        @if (_preset != Custom) { <MudText Typo="Typo.caption">@L["LoopHealthAutoRefresh"]</MudText> }
+        <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_loading" aria-label="@L["Refresh"]" /></MudTooltip>
+    </MudStack>
+
+    @if (_error is not null) { <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert> }
+    @if (_loading) { <MudProgressLinear Indeterminate="true" Class="mb-2" /> }
+
+    @if (_series is { } series)
+    {
+        @if (!series.Loops.Any(l => l.Buckets.Count > 0))
+        {
+            <MudAlert Severity="Severity.Info" Class="mb-4">@L["LoopHealthNoData"]</MudAlert>
+        }
+        else
+        {
+            <MudGrid Spacing="3">
+                @foreach (var chart in Charts(series))
+                {
+                    <MudItem xs="12" lg="6">
+                        <MudPaper Class="pa-3" Outlined="true" Elevation="0" data-chart="@chart.Key">
+                            <MudText Typo="Typo.subtitle1" HtmlTag="h2">@chart.Title</MudText>
+                            @if (chart.Note is not null) { <MudText Typo="Typo.caption">@chart.Note</MudText> }
+                            <MudChart T="double" ChartType="ChartType.Timeseries" ChartSeries="@chart.Series" ChartOptions="@_options" Width="100%" Height="260px"
+                                      LegendPosition="Position.Bottom" />
+                        </MudPaper>
+                    </MudItem>
+                }
+            </MudGrid>
+        }
+    }
+
+    <MudText Typo="Typo.h6" HtmlTag="h2" Class="mt-6 mb-2">@L["LoopHealthWeakTransponders"]</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2">@L["LoopHealthWeakTranspondersIntro"]</MudText>
+    <MudTable T="LoopHealthTransponder" Items="@_transponders" Dense="true" Hover="true" Elevation="0">
+        <HeaderContent>
+            <MudTh>@L["Transponder"]</MudTh><MudTh>@L["LoopHealthPassings"]</MudTh><MudTh>@L["LoopHealthLowStrength"]</MudTh><MudTh>@L["LoopHealthLowHits"]</MudTh>
+            <MudTh>@L["LoopHealthLowBattery"]</MudTh><MudTh>@L["LoopHealthWeakShare"]</MudTh><MudTh>@L["LoopHealthWeakLoops"]</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="@L["Transponder"]"><MudLink Href="@($"/transponders/{context.TransponderId}")">@TransponderName(context)</MudLink></MudTd>
+            <MudTd DataLabel="@L["LoopHealthPassings"]">@context.Passings</MudTd>
+            <MudTd DataLabel="@L["LoopHealthLowStrength"]">@context.LowStrengthPassings</MudTd>
+            <MudTd DataLabel="@L["LoopHealthLowHits"]">@context.LowHitsPassings</MudTd>
+            <MudTd DataLabel="@L["LoopHealthLowBattery"]">@context.LowBatteryPassings</MudTd>
+            <MudTd DataLabel="@L["LoopHealthWeakShare"]">@context.LowRatio.ToString("P0", Display.NumberCulture)</MudTd>
+            <MudTd DataLabel="@L["LoopHealthWeakLoops"]">@L["LoopHealthWeakLoopsOf", context.WeakLoops, context.Loops]</MudTd>
+        </RowTemplate>
+        <NoRecordsContent><MudText>@L["LoopHealthNoWeakTransponders"]</MudText></NoRecordsContent>
+    </MudTable>
+</MudContainer>
+
+@code {
+    private const string Custom = "custom";
+    private static readonly string[] Buckets = ["auto", "5m", "1h", "1d"];
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(30);
+
+    [Parameter] public Guid Id { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private TimeSeriesChartOptions _options = LoopHealthView.ChartOptions(TimeSpan.FromHours(24), TimeSpan.FromMinutes(5));
+    private Timer? _timer;
+    private LoopHealthSeries? _series;
+    private IReadOnlyList<LoopHealthTransponder> _transponders = [];
+    private IReadOnlyList<LoopHealthCurrent> _points = [];
+    private IReadOnlyCollection<Guid> _selected = [];
+    private List<BreadcrumbItem> _breadcrumbs = [];
+    private string? _name;
+    private string _preset = "24h";
+    private string _bucket = "auto";
+    private DateTime? _fromDay = DateTime.Today.AddDays(-7), _toDay = DateTime.Today;
+    private bool _loading = true;
+    private string? _error;
+    private int _version;
+
+    private sealed record Chart(string Key, string Title, string? Note, List<ChartSeries<double>> Series);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _breadcrumbs = [new(L["LoopHealthTitle"], "/admin/timing/loop-health"), new(L["LoopHealthInstallationTitle"], null, disabled: true)];
+        try
+        {
+            var overview = await Service.GetOverviewAsync(_lifetime.Token);
+            if (overview.Installations.FirstOrDefault(i => i.InstallationId == Id) is { } installation)
+            {
+                _name = string.IsNullOrWhiteSpace(installation.Description) ? installation.AgentId : installation.Description;
+                _points = installation.Loops;
+            }
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = L["LoopHealthLoadFailed"]; }
+        await Load();
+        _timer = new Timer(_ => InvokeAsync(async () => { if (_preset != Custom && !_loading) { await Load(); StateHasChanged(); } }),
+            null, RefreshInterval, RefreshInterval);
+    }
+
+    private (DateTimeOffset From, DateTimeOffset To) Range()
+    {
+        if (_preset != Custom)
+        {
+            var length = LoopHealthView.Presets.First(p => p.Key == _preset).Length;
+            var now = DateTimeOffset.UtcNow;
+            return (now - length, now);
+        }
+        var from = DateOnly.FromDateTime(_fromDay ?? DateTime.Today);
+        var to = DateOnly.FromDateTime(_toDay ?? DateTime.Today);
+        if (to < from) (from, to) = (to, from);
+        return (Display.DayRange(from).StartInclusive, Display.DayRange(to).EndExclusive);
+    }
+
+    private async Task Load()
+    {
+        var version = ++_version;
+        _loading = true; _error = null;
+        try
+        {
+            var (from, to) = Range();
+            var series = await Service.GetSeriesAsync(Id, from, to, _bucket, _selected, _lifetime.Token);
+            var transponders = await Service.GetTranspondersAsync(Id, from, to, _lifetime.Token);
+            if (version != _version) return;
+            (_series, _transponders) = (series, transponders);
+            _options = LoopHealthView.ChartOptions(to - from, TimeSpan.FromSeconds(series.BucketSeconds));
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.BadRequest) { _error = L["LoopHealthRangeInvalid"]; }
+        catch (Exception) { _error = L["LoopHealthLoadFailed"]; }
+        finally { if (version == _version) _loading = false; }
+    }
+
+    private Task SelectPreset(string? preset)
+    {
+        _preset = preset ?? "24h";
+        return Load();
+    }
+
+    private Task SelectPoints(IEnumerable<Guid>? selected)
+    {
+        _selected = selected?.ToList() ?? [];
+        return Load();
+    }
+
+    private string PointName(Guid id) => _points.FirstOrDefault(p => p.TimingPointId == id) is { } point ? LoopHealthView.Name(point) : id.ToString();
+
+    private static string TransponderName(LoopHealthTransponder transponder) =>
+        string.IsNullOrWhiteSpace(transponder.Label) ? transponder.DisplayCode : $"{transponder.DisplayCode} ({transponder.Label})";
+
+    private DateTime Local(DateTimeOffset instant) => Display.Local(instant).DateTime;
+
+    private IEnumerable<Chart> Charts(LoopHealthSeries series)
+    {
+        var single = series.Loops.Count(l => l.Buckets.Count > 0) == 1;
+        if (LoopHealthView.Any(series, b => b.NoiseMean.HasValue))
+        {
+            var noise = LoopHealthView.PerLoop(series, b => b.NoiseMean, Local);
+            if (single)
+            {
+                noise.AddRange(LoopHealthView.PerLoop(series, b => b.NoiseMin, Local, L["LoopHealthMin"]));
+                noise.AddRange(LoopHealthView.PerLoop(series, b => b.NoiseMax, Local, L["LoopHealthMax"]));
+            }
+            yield return new("noise", L["LoopHealthNoiseChart"], L["LoopHealthDecoderUnits"], noise);
+        }
+        if (LoopHealthView.Any(series, b => b.MeanStrength.HasValue))
+        {
+            var strength = LoopHealthView.PerLoop(series, b => b.MeanStrength, Local, L["LoopHealthMean"]);
+            strength.AddRange(LoopHealthView.PerLoop(series, b => b.P10Strength, Local, L["LoopHealthP10"]));
+            yield return new("strength", L["LoopHealthStrengthChart"], L["LoopHealthDecoderUnits"], strength);
+        }
+        if (LoopHealthView.Any(series, b => b.SignalToNoise.HasValue))
+            yield return new("snr", L["LoopHealthSnrChart"], L["LoopHealthSnrNote"], LoopHealthView.PerLoop(series, b => b.SignalToNoise, Local));
+        if (LoopHealthView.Any(series, b => b.Passings > 0))
+        {
+            yield return new("passings", L["LoopHealthPassingsChart"], null,
+            [
+                LoopHealthView.Total(series, L["LoopHealthPassings"], b => b.Passings, Local),
+                LoopHealthView.Total(series, L["LoopHealthLowStrength"], b => b.LowStrengthPassings, Local),
+                LoopHealthView.Total(series, L["LoopHealthLowHits"], b => b.LowHitsPassings, Local)
+            ]);
+            yield return new("transponders", L["LoopHealthWeakTranspondersChart"], null,
+            [
+                LoopHealthView.Total(series, L["LoopHealthTransponders"], b => b.Transponders, Local),
+                LoopHealthView.Total(series, L["LoopHealthLowStrength"], b => b.LowStrengthTransponders, Local),
+                LoopHealthView.Total(series, L["LoopHealthLowHits"], b => b.LowHitsTransponders, Local)
+            ]);
+        }
+        if (LoopHealthView.Any(series, b => b.MeanHits.HasValue))
+            yield return new("hits", L["LoopHealthHitsChart"], null, LoopHealthView.PerLoop(series, b => b.MeanHits, Local));
+        if (LoopHealthView.Any(series, b => b.TemperatureMean.HasValue))
+            yield return new("temperature", L["LoopHealthTemperatureChart"], null,
+                LoopHealthView.PerLoop(series, b => b.TemperatureMean is { } k ? LoopHealthView.Celsius(k) : null, Local));
+        if (LoopHealthView.Any(series, b => b.VoltageMean.HasValue))
+            yield return new("voltage", L["LoopHealthVoltageChart"], null, LoopHealthView.PerLoop(series, b => b.VoltageMean, Local));
+        if (LoopHealthView.Any(series, b => b.SyncSamples > 0))
+            yield return new("sync", L["LoopHealthSyncChart"], null,
+                LoopHealthView.PerLoop(series, b => b.SyncSamples > 0 ? (double)b.UnsynchronisedSamples / b.SyncSamples : null, Local));
+    }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}
