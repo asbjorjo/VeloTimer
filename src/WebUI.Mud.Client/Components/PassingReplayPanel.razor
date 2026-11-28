@@ -185,8 +185,12 @@
         return replay.Reason is { Length: > 0 } reason ? $"{name}: {Reason(reason)}" : name;
     }
 
-    internal string Counts(PassingReplayRequestDTO replay) =>
-        L["ReplayCountsSummary", replay.Read, replay.Recorded, replay.Duplicate, replay.Conflict, replay.Rejected];
+    internal string Counts(PassingReplayRequestDTO replay)
+    {
+        string summary = L["ReplayCountsSummary", replay.Read, replay.Recorded, replay.Duplicate, replay.Conflict, replay.Rejected];
+        // Source replays also say how many passings the agent itself had missed.
+        return replay.Mode == "Source" ? L["ReplayCountsWithNew", summary, replay.NewInAgentStore] : summary;
+    }
 
     public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
 }

@@ -805,6 +805,7 @@
   <data name="ReplayRequestedMessage" xml:space="preserve"><value>Replay requested. Progress shows in the list below.</value></data>
   <data name="ReplayRequestFailed" xml:space="preserve"><value>The replay could not be requested.</value></data>
   <data name="ReplayCountsSummary" xml:space="preserve"><value>{0} read, {1} recorded, {2} duplicates, {3} conflicts, {4} rejected</value></data>
+  <data name="ReplayCountsWithNew" xml:space="preserve"><value>{0}, {1} new to the agent</value></data>
   <data name="ReplayReasonNoCapabilityReport" xml:space="preserve"><value>The agent has not sent a capability report yet.</value></data>
   <data name="ReplayReasonUnsupportedMode" xml:space="preserve"><value>The agent cannot replay from this source.</value></data>
   <data name="ReplayReasonInvalidRange" xml:space="preserve"><value>The start must be before the end.</value></data>
