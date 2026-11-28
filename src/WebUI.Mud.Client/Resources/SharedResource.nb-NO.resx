@@ -738,7 +738,6 @@
   <data name="StatisticsRecomputeScopeAll" xml:space="preserve"><value>Alle transpondere</value></data>
   <data name="StatisticsRecomputeScopeTransponder" xml:space="preserve"><value>Én transponder</value></data>
   <data name="StatisticsRecomputeScopeInstallation" xml:space="preserve"><value>Transpondere sett ved én installasjon</value></data>
-  <data name="StatisticsRecomputeInstallationId" xml:space="preserve"><value>Installasjons-ID</value></data>
   <data name="StatisticsRecomputeNote" xml:space="preserve"><value>Notat</value></data>
   <data name="StatisticsRecomputeSessionsHelp" xml:space="preserve"><value>Tidsrommet utvides til hele treningsøkter, så resultater like utenfor kan også endres.</value></data>
   <data name="StatisticsRecomputeAllHistoryWarning" xml:space="preserve"><value>Uten grenser eller omfang beregnes hele statistikkhistorikken på nytt. Det kjører i bakgrunnen og kan ta lang tid.</value></data>
@@ -747,7 +746,6 @@
   <data name="StatisticsRecomputeQueued" xml:space="preserve"><value>Ny beregning lagt i kø</value></data>
   <data name="StatisticsRecomputeQueueFailed" xml:space="preserve"><value>Den nye beregningen kunne ikke legges i kø.</value></data>
   <data name="StatisticsRecomputeLoadFailed" xml:space="preserve"><value>Status for ny beregning kunne ikke lastes.</value></data>
-  <data name="StatisticsRecomputeInvalidId" xml:space="preserve"><value>Skriv inn en gyldig ID.</value></data>
   <data name="StatisticsRecomputeInvalidRange" xml:space="preserve"><value>Slutten må være etter starten.</value></data>
   <data name="StatisticsRecomputeJobs" xml:space="preserve"><value>Siste beregninger</value></data>
   <data name="StatisticsRecomputeNoJobs" xml:space="preserve"><value>Ingen nye beregninger er bestilt.</value></data>
@@ -883,4 +881,7 @@
   <data name="TransponderSearchHelp" xml:space="preserve"><value>Søk etter etikett, kode, system-ID eller eiernavn</value></data>
   <data name="RefineTransponderSearch" xml:space="preserve"><value>Flere transpondere passer. Avgrens søket for å snevre inn listen.</value></data>
   <data name="NoCurrentOwner" xml:space="preserve"><value>Ingen nåværende eier</value></data>
+  <data name="SelectInstallation" xml:space="preserve"><value>Velg en installasjon.</value></data>
+  <data name="UnknownTransponder" xml:space="preserve"><value>Ukjent transponder</value></data>
+  <data name="UnknownInstallation" xml:space="preserve"><value>Ukjent installasjon</value></data>
 </root>

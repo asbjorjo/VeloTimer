@@ -738,7 +738,6 @@
   <data name="StatisticsRecomputeScopeAll" xml:space="preserve"><value>All transponders</value></data>
   <data name="StatisticsRecomputeScopeTransponder" xml:space="preserve"><value>One transponder</value></data>
   <data name="StatisticsRecomputeScopeInstallation" xml:space="preserve"><value>Transponders seen at one installation</value></data>
-  <data name="StatisticsRecomputeInstallationId" xml:space="preserve"><value>Installation ID</value></data>
   <data name="StatisticsRecomputeNote" xml:space="preserve"><value>Note</value></data>
   <data name="StatisticsRecomputeSessionsHelp" xml:space="preserve"><value>The range is widened to whole riding sessions, so results just outside it can change too.</value></data>
   <data name="StatisticsRecomputeAllHistoryWarning" xml:space="preserve"><value>Without bounds or a scope this recomputes all statistics history. It runs in the background and can take a long time.</value></data>
@@ -747,7 +746,6 @@
   <data name="StatisticsRecomputeQueued" xml:space="preserve"><value>Recompute queued</value></data>
   <data name="StatisticsRecomputeQueueFailed" xml:space="preserve"><value>The recompute could not be queued.</value></data>
   <data name="StatisticsRecomputeLoadFailed" xml:space="preserve"><value>The recompute status could not be loaded.</value></data>
-  <data name="StatisticsRecomputeInvalidId" xml:space="preserve"><value>Enter a valid ID.</value></data>
   <data name="StatisticsRecomputeInvalidRange" xml:space="preserve"><value>The end must be after the start.</value></data>
   <data name="StatisticsRecomputeJobs" xml:space="preserve"><value>Recent recomputes</value></data>
   <data name="StatisticsRecomputeNoJobs" xml:space="preserve"><value>No recomputes have been requested.</value></data>
@@ -883,4 +881,7 @@
   <data name="TransponderSearchHelp" xml:space="preserve"><value>Search by label, code, system ID or owner name</value></data>
   <data name="RefineTransponderSearch" xml:space="preserve"><value>More transponders match. Refine the search to narrow the list.</value></data>
   <data name="NoCurrentOwner" xml:space="preserve"><value>No current owner</value></data>
+  <data name="SelectInstallation" xml:space="preserve"><value>Select an installation.</value></data>
+  <data name="UnknownTransponder" xml:space="preserve"><value>Unknown transponder</value></data>
+  <data name="UnknownInstallation" xml:space="preserve"><value>Unknown installation</value></data>
 </root>
