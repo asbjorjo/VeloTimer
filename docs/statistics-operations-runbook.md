@@ -151,6 +151,9 @@ the passings of a time range again. Timing deduplicates them, so replaying a ran
 4. Follow the request in the history list. It moves from *Pending* to *Accepted*, *Running* and *Completed*. One
    replay runs per agent at a time; a second request is refused as *Busy*. A request the agent does not answer
    within 15 minutes becomes *Expired*, usually because the agent is offline. Request it again once the agent is back.
+   A paused agent refuses new requests as *Paused*. A replay that was already running when the agent was paused holds
+   (shown as *Running: Paused*) and continues where it stopped when the agent is resumed, so pausing an agent stops
+   replayed passings as well as live ones.
 
 The counts mean:
 

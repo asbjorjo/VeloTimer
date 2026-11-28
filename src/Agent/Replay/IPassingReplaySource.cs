@@ -18,6 +18,11 @@ public sealed record PassingReplayRange(DateTime FromUtc, DateTime ToUtc, IReadO
 /// <c>ReplayRequestId</c>, in chunks behind live passings.
 /// </summary>
 /// <remarks>
+/// <para>
+/// The library does not call <see cref="ReadAsync"/> for a request while the agent is paused (it rejects it as
+/// <c>Paused</c>), and stops pulling between chunks when a pause arrives during a replay, so the source needs no pause
+/// handling of its own. An enumeration may therefore sit idle for as long as the pause lasts.
+/// </para>
 /// A passing read here must get the same <see cref="Passing.Id"/> it got when it was read live: derive it with
 /// <see cref="Identity.PassingId"/> from fields the source returns identically on live and replay reads. Otherwise every
 /// replayed passing becomes a <c>DuplicateObservation</c> conflict in Timing.

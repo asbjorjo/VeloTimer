@@ -185,6 +185,7 @@ public static class StartupExtensions
         services.AddScoped<MessagingService>();
         services.AddSingleton<Metrics>();
         services.AddSingleton<IAgentCapabilityProvider, PauseResumeCapabilityProvider>();
+        services.AddSingleton<AgentPauseState>();
         services.AddSingleton<CapabilityReporter>();
         services.AddHostedService(provider => provider.GetRequiredService<CapabilityReporter>());
 
