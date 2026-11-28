@@ -42,6 +42,7 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
         services.AddSingleton<SourceReplayCapabilityProvider>();
         services.AddSingleton<IPassingReplaySource>(source);
         services.AddSingleton<IOutboxBacklog>(backlog);
+        services.AddSingleton<AgentPauseState>();
         services.AddSingleton<PassingReplayService>();
         provider = services.BuildServiceProvider();
         using var scope = provider.CreateScope();
@@ -218,6 +219,9 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
         Assert.Equal(PassingReplayRejectionReasons.RangeTooLong, await Reason(Command(T0, T0.AddDays(2))));
         Assert.Equal(PassingReplayRejectionReasons.OutOfRetention, await Reason(Command(T0.AddDays(-2), T0.AddDays(-1))));
         Assert.Equal(PassingReplayRejectionReasons.LoopFilterUnsupported, await Reason(Command(T0, T0.AddHours(1), ["loop-1"])));
+        provider.GetRequiredService<AgentPauseState>().Pause();
+        Assert.Equal(PassingReplayRejectionReasons.Paused, await Reason(Command(T0, T0.AddHours(1))));
+        provider.GetRequiredService<AgentPauseState>().Resume();
         source.Capability = null;
         Assert.Equal(PassingReplayRejectionReasons.SourceUnavailable, await Reason(Command(T0, T0.AddHours(1))));
         Assert.False(Replays.IsBusy);

@@ -74,6 +74,21 @@ Status: approved plan (owner, 2026-11-28). Phases 1 to 3 implemented; Phase 4 (e
   `Dummy:ReplaySource:Retention` (default 30 days). Replaying a period the dummy ran gives duplicates, and a period it
   was down gives new passings.
 
+### Replays while the agent is paused (issue #161)
+
+Decided by the owner 2026-11-28, in the shared library so every agent behaves the same:
+
+- `AgentPauseState` (singleton, registered by `ConfigureAgent`) tracks the pause and resume commands the library
+  passed to `IControlService`. It is set only after the agent's own call succeeds, and kept in memory, so a restarted
+  agent starts unpaused like the agents' own pause state. An agent that starts paused can call `Pause()` itself.
+- A request received while paused is rejected as `Paused`, in both `AgentStore` and `Source` modes, so an operator who
+  paused an agent to stop traffic gets no burst of replayed passings. The platform does not know the pause state and
+  sends the request; the agent's check is authoritative as for the other reasons.
+- A replay already running holds before its next chunk (at most the chunk already in the outbox still goes out). It
+  stays `Running`, reports reason `Paused` once while held and clears it on resume, then continues from where it
+  stopped. It still counts as the agent's one replay, so new requests meanwhile are `Paused` (or `Busy` once resumed).
+  A restart while held resumes from the checkpoint as usual.
+
 ## Goal
 
 An admin can ask an agent to send the passings for a time range again, either from the agent's own store or from
@@ -208,7 +223,7 @@ public record PassingReplayStatusV1(
 ```
 
 The agent re-checks the request against its own current capabilities and rejects with a reason
-(`UnsupportedMode`, `RangeTooLong`, `OutOfRetention`, `SourceUnavailable`, `Expired`, `Busy`). The platform's
+(`UnsupportedMode`, `RangeTooLong`, `OutOfRetention`, `SourceUnavailable`, `Expired`, `Busy`, `Paused`). The platform's
 check (below) is a convenience; the agent's check is authoritative because the platform's copy can be stale.
 
 Replayed passings carry an application property `ReplayRequestId` (header, not payload, so payload equality and

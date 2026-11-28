@@ -814,6 +814,7 @@
   <data name="ReplayReasonOutOfRetention" xml:space="preserve"><value>Agenten har ikke lenger så gamle passeringer.</value></data>
   <data name="ReplayReasonLoopFilterUnsupported" xml:space="preserve"><value>Denne kilden kan ikke filtrere på sløyfe.</value></data>
   <data name="ReplayReasonBusy" xml:space="preserve"><value>En ny sending kjører allerede for denne agenten.</value></data>
+  <data name="ReplayReasonPaused" xml:space="preserve"><value>Agenten er satt på pause. Den sender ingen passeringer på nytt før den gjenopptas.</value></data>
   <data name="ReplayReasonExpired" xml:space="preserve"><value>Agenten mottok forespørselen etter at den var utløpt.</value></data>
   <data name="ReplayReasonSourceUnavailable" xml:space="preserve"><value>Tidtakingskilden er ikke tilgjengelig for agenten.</value></data>
   <data name="ReplayReasonTimeout" xml:space="preserve"><value>Sendingen tok lengre tid enn agenten tillater og ble stoppet. Passeringer lest før det ble sendt.</value></data>

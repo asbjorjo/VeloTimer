@@ -14,7 +14,8 @@ namespace VeloTime.Agent.Replay;
 
 /// <summary>
 /// Accepts, validates and runs passing replays. One replay runs at a time per agent: a request while one is accepted
-/// or running is rejected as <c>Busy</c>. Every state change is stored in <c>agent.replay_request</c> and reported
+/// or running is rejected as <c>Busy</c>. While the agent is paused (<see cref="AgentPauseState"/>) a request is
+/// rejected as <c>Paused</c>, and a running replay holds before its next chunk until the agent is resumed. Every state change is stored in <c>agent.replay_request</c> and reported
 /// with <see cref="PassingReplayStatusV1"/> in the same outbox transaction.
 /// </summary>
 public sealed class PassingReplayService(
@@ -22,6 +23,7 @@ public sealed class PassingReplayService(
     AgentStoreReplayCapabilityProvider agentStore,
     SourceReplayCapabilityProvider source,
     IOutboxBacklog backlog,
+    AgentPauseState pause,
     IOptions<ReplayOptions> options,
     ILogger<PassingReplayService> log,
     TimeProvider? timeProvider = null)
@@ -109,6 +111,8 @@ public sealed class PassingReplayService(
     {
         // The platform checked against an earlier capability report; this check against current capabilities wins.
         if (now > AsUtc(command.ExpiresAtUtc)) return PassingReplayRejectionReasons.Expired;
+        // An operator who paused the agent to stop traffic gets no replayed passings either.
+        if (pause.IsPaused) return PassingReplayRejectionReasons.Paused;
         PassingReplayCapability? capability;
         switch (command.Mode)
         {
@@ -212,7 +216,7 @@ public sealed class PassingReplayService(
         var afterId = request.CheckpointId ?? Guid.Empty;
         while (true)
         {
-            await WaitForOutboxAsync(cancellationToken);
+            await WaitForOutboxAsync(request, cancellationToken);
             List<Passing> chunk;
             await using (var scope = scopes.CreateAsyncScope())
             {
@@ -247,7 +251,7 @@ public sealed class PassingReplayService(
 
         async Task FlushAsync(DateTime? checkpointTime)
         {
-            await WaitForOutboxAsync(cancellationToken);
+            await WaitForOutboxAsync(request, cancellationToken);
             await PublishChunkAsync(request, chunk, storeIfAbsent: true, checkpointTime, null, rejectedSinceFlush, progress, cancellationToken);
             chunk.Clear();
             rejectedSinceFlush = 0;
@@ -376,12 +380,34 @@ public sealed class PassingReplayService(
         public string Reason { get; } = reason;
     }
 
-    private async Task WaitForOutboxAsync(CancellationToken cancellationToken)
+    /// <summary>Waits until the agent is not paused and the outbox has room for another chunk.</summary>
+    private async Task WaitForOutboxAsync(ReplayRequest request, CancellationToken cancellationToken)
     {
         var maxPending = Math.Max(1, options.Value.MaxPendingOutbox ?? ChunkSize);
         cancellationToken.ThrowIfCancellationRequested();
+        await HoldWhilePausedAsync(request, cancellationToken);
         while (await backlog.PendingAsync(cancellationToken) > maxPending)
             await Task.Delay(options.Value.ChunkPause, time, cancellationToken);
+        // A pause that arrived while the outbox drained.
+        await HoldWhilePausedAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Holds a running replay while the agent is paused. The request stays <c>Running</c> with reason <c>Paused</c>,
+    /// reported once on hold and cleared on resume, so the platform shows why it is not moving. A restart while held
+    /// continues from the checkpoint as usual.
+    /// </summary>
+    private async Task HoldWhilePausedAsync(ReplayRequest request, CancellationToken cancellationToken)
+    {
+        if (!pause.IsPaused) return;
+        log.LogInformation("Replay {RequestId} holds after {Published} passings: the agent is paused.", request.RequestId, request.Published);
+        request.Reason = PassingReplayRejectionReasons.Paused;
+        await SaveAndReportAsync(request, isNew: false, cancellationToken);
+        // A pause can arrive again between the resume and the next chunk.
+        while (pause.IsPaused) await pause.WaitUntilResumedAsync(cancellationToken);
+        log.LogInformation("Replay {RequestId} continues: the agent was resumed.", request.RequestId);
+        request.Reason = null;
+        await SaveAndReportAsync(request, isNew: false, cancellationToken);
     }
 
     /// <summary>Enqueues a chunk and, in the same transaction, the request's new counts and checkpoint.</summary>

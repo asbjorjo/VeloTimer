@@ -49,6 +49,11 @@ public static class PassingReplayRejectionReasons
     public const string InvalidRange = "InvalidRange";
     /// <summary>Loop IDs were given but the mode does not support a loop filter.</summary>
     public const string LoopFilterUnsupported = "LoopFilterUnsupported";
+    /// <summary>
+    /// The agent is paused (<see cref="Messages.Control.PauseAgentCommand"/>), so it sends no replayed passings. Also
+    /// set on a <c>Running</c> status while a replay that was already running holds for the pause.
+    /// </summary>
+    public const string Paused = "Paused";
 }
 
 /// <summary>

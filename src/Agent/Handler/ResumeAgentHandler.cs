@@ -26,5 +26,7 @@ public class ResumeAgentHandler(IServiceProvider services, IOptions<AgentOptions
         }
         logger.LogInformation("Resuming agent.");
         await control.ResumeAgent();
+        // After the call, so a failed resume leaves the tracked state as it was.
+        services.GetService<AgentPauseState>()?.Resume();
     }
 }

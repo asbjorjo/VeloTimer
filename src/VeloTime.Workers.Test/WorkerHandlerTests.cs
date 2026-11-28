@@ -44,13 +44,17 @@ public sealed class WorkerHandlerTests
     public async Task AgentControlHandlers_DelegatePauseAndResumeCommands()
     {
         var control = new RecordingControlService();
-        var services = new ServiceCollection().AddSingleton<IControlService>(control).BuildServiceProvider();
+        var state = new AgentPauseState();
+        var services = new ServiceCollection().AddSingleton<IControlService>(control).AddSingleton(state).BuildServiceProvider();
         var options = Options.Create(new AgentOptions { AgentId = "agent" });
         var pause = new PauseAgentHandler(services, options, NullLogger<PauseAgentHandler>.Instance);
         var resume = new ResumeAgentHandler(services, options, NullLogger<ResumeAgentHandler>.Instance);
 
         await pause.OnHandle(new PauseAgentCommand("agent"), CancellationToken.None);
+        // The library tracks the pause it passed on, so passing replays can respect it.
+        Assert.True(state.IsPaused);
         await resume.OnHandle(new ResumeAgentCommand("agent"), CancellationToken.None);
+        Assert.False(state.IsPaused);
 
         Assert.Equal(1, control.PauseCalls);
         Assert.Equal(1, control.ResumeCalls);

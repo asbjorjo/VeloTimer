@@ -40,6 +40,7 @@ public sealed class AgentReplayTests : IAsyncDisposable
         services.AddSingleton<AgentStoreReplayCapabilityProvider>();
         services.AddSingleton<SourceReplayCapabilityProvider>();
         services.AddSingleton<IOutboxBacklog>(backlog);
+        services.AddSingleton<AgentPauseState>();
         services.AddSingleton<PassingReplayService>();
         provider = services.BuildServiceProvider();
         using var scope = provider.CreateScope();
@@ -53,6 +54,8 @@ public sealed class AgentReplayTests : IAsyncDisposable
     }
 
     private PassingReplayService Replays => provider.GetRequiredService<PassingReplayService>();
+
+    private AgentPauseState Pause => provider.GetRequiredService<AgentPauseState>();
 
     private async Task StorePassingsAsync(params (int Minutes, string Loop)[] passings)
     {
@@ -157,6 +160,66 @@ public sealed class AgentReplayTests : IAsyncDisposable
         Assert.Equal((PassingReplayStates.Rejected, reason), (status.State, status.Reason));
         Assert.Empty(ReplayedPassings(command.RequestId));
         Assert.False(Replays.IsBusy);
+    }
+
+    [Fact]
+    public async Task PausedAgent_RejectsReplaysUntilResumed()
+    {
+        await StorePassingsAsync((0, "loop-1"));
+        Pause.Pause();
+        var paused = Command(T0, T0.AddMinutes(5));
+
+        Assert.Null(await Replays.AcceptAsync(paused, CancellationToken.None));
+        var status = Assert.Single(Statuses(paused.RequestId));
+        Assert.Equal((PassingReplayStates.Rejected, PassingReplayRejectionReasons.Paused), (status.State, status.Reason));
+        Assert.False(Replays.IsBusy);
+
+        Pause.Resume();
+        Assert.NotNull(await Replays.AcceptAsync(Command(T0, T0.AddMinutes(5)), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RunningReplay_HoldsWhilePausedAndContinuesAfterResume()
+    {
+        await StorePassingsAsync((0, "loop-1"), (1, "loop-1"), (2, "loop-1"), (3, "loop-1"), (4, "loop-1"), (5, "loop-1"));
+        var command = Command(T0, T0.AddMinutes(10));
+        var request = (await Replays.AcceptAsync(command, CancellationToken.None))!;
+        // The pause arrives while the replay waits for the outbox before its second chunk.
+        backlog.OnCheck = () => { if (backlog.Checks == 2) Pause.Pause(); };
+
+        var run = Replays.RunAsync(request, CancellationToken.None);
+        await Eventually(() => Statuses(command.RequestId).Any(s => s.Reason == PassingReplayRejectionReasons.Paused));
+
+        Assert.False(run.IsCompleted);
+        Assert.Equal(2, ReplayedPassings(command.RequestId).Count);
+        var held = Statuses(command.RequestId)[^1];
+        Assert.Equal((PassingReplayStates.Running, PassingReplayRejectionReasons.Paused), (held.State, held.Reason));
+        Assert.True(Replays.IsBusy);
+
+        Pause.Resume();
+        await run.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(6, ReplayedPassings(command.RequestId).Count);
+        var last = Statuses(command.RequestId)[^1];
+        Assert.Equal((PassingReplayStates.Completed, null, 6), (last.State, last.Reason, last.Published));
+    }
+
+    internal static async Task Eventually(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (true)
+        {
+            try
+            {
+                if (condition()) return;
+            }
+            catch (InvalidOperationException)
+            {
+                // The run added a message while the condition read the list; look again.
+            }
+            if (DateTime.UtcNow > deadline) throw new TimeoutException("The condition did not become true.");
+            await Task.Delay(10);
+        }
     }
 
     [Fact]
