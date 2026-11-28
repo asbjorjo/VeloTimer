@@ -77,7 +77,7 @@ else if (_editing)
                     <MudItem xs="12" md="6">
                         <MudSelect T="Guid?" Value="_layoutId" ValueChanged="SelectLayout" Label="@L["CourseLayout"]" Required="@(!_id.HasValue)" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _referencesLoading || !_facilityId.HasValue)">
                             @if (_layoutId.HasValue && !_layouts.Any(layout => layout.Id == _layoutId))
-                            { <MudSelectItem T="Guid?" Value="_layoutId">@L["LayoutIdLabel", _layoutId.Value.ToString()[..8]]</MudSelectItem> }
+                            { <MudSelectItem T="Guid?" Value="_layoutId">@L["CurrentCourseLayout"]</MudSelectItem> }
                             @foreach (var layout in _layouts) { <MudSelectItem T="Guid?" Value="@((Guid?)layout.Id)">@LayoutLabel(layout)</MudSelectItem> }
                         </MudSelect>
                     </MudItem>
@@ -494,12 +494,14 @@ else
     private bool MatchesConfiguration(StatisticsConfigurationDTO config) => ConfigurationLabel(config).Contains(_search, StringComparison.OrdinalIgnoreCase);
     private string ItemDistance(StatisticsItemDTO item) => item.DistanceMode == StatisticsDistanceMode.CourseLayout
         ? L["StatisticsFromCourseLayout"].Value : Display.Distance(item.Distance);
-    private string ItemName(Guid id) => _items.FirstOrDefault(item => item.Id == id)?.Name ?? L["MissingItem", id.ToString()[..8]].Value;
-    private string PointLabel(CoursePointView point) => string.IsNullOrWhiteSpace(point.Name) ? L["Point", point.Id.ToString()[..8]].Value : point.Name;
-    private string LayoutLabel(CourseLayoutView layout) => L["LayoutIdLabel", layout.Id.ToString()[..8]];
+    private string ItemName(Guid id) => _items.FirstOrDefault(item => item.Id == id)?.Name ?? L["MissingItem"].Value;
+    private string PointLabel(CoursePointView point) => string.IsNullOrWhiteSpace(point.Name) ? L["UnnamedCoursePoint"].Value : point.Name;
+    private string LayoutLabel(CourseLayoutView layout) =>
+        CourseLayoutNames.Route(layout.Segments.Select(segment => (segment.Order, (string?)segment.StartName, (string?)segment.EndName)), L["UnnamedCoursePoint"].Value)
+        ?? L["EmptyCourseLayout"].Value;
     private string PointName(Guid? id) => id.HasValue && _pointNames.TryGetValue(id.Value, out var name) ? name : L["MissingCoursepoint"].Value;
     private string RequiredPointName(Guid id) => _points.FirstOrDefault(point => point.Id == id) is { } point ? PointLabel(point)
-        : _pointNames.GetValueOrDefault(id) ?? L["Point", id.ToString()[..8]].Value;
+        : _pointNames.GetValueOrDefault(id) ?? L["MissingCoursepoint"].Value;
     private string ConfigurationLabel(StatisticsConfigurationDTO config) => $"{ItemName(config.StatisticsItemId)}: {ConnectionLabel(config)}";
     private string ConnectionLabel(StatisticsConfigurationDTO config) => config.Type == StatisticsConfigurationType.Simple
         ? L["ConnectionTo", PointName(config.CoursePointStart), PointName(config.CoursePointEnd)]

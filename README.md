@@ -503,8 +503,7 @@ Interactive Auto/BFF infrastructure. Navigation and direct URLs enforce module r
   their labels, delete unused transponders, and create, edit, end, or delete anyone's
   ownership periods. Owners are selected by Statistics profile name or Keycloak
   first/last name rather than by entering a UUID. Administrator labels show both
-  names, including private Statistics profiles; UUIDs are secondary disambiguation
-  details only. Ownership editor timestamps
+  names, including private Statistics profiles; user IDs are not shown. Ownership editor timestamps
   are UTC. Registration uses the same local calendar dates as personal registration
   and requires selecting an owner. Deleting a transponder is blocked by ownership,
   passings, or statistics.

@@ -4,10 +4,6 @@
 
 <MudTextField T="string" Value="@(Value is null ? null : DisplayName(Value))" Label="@L["Owner"]" ReadOnly="true" Required="true"
               RequiredError="@L["SelectOwner"]" Disabled="Disabled" />
-@if (Value is not null)
-{
-    <MudText Typo="Typo.caption">@L["UserId", Value.UserId]</MudText>
-}
 <MudTextField T="string" @bind-Value="_query" Label="@L["SearchOwner"]" DebounceInterval="300"
               OnDebounceIntervalElapsed="Search" Disabled="Disabled" Clearable="true" MaxLength="100"
               HelperText="@L["OwnerSearchHelp"]" />
@@ -24,10 +20,7 @@
     @foreach (var owner in _results)
     {
         <MudButton @key="owner.UserId" OnClick="() => Select(owner)" Disabled="Disabled" Style="justify-content:flex-start;text-align:left">
-            <MudStack Spacing="0">
-                <MudText>@DisplayName(owner)</MudText>
-                <MudText Typo="Typo.caption">@L["UserId", owner.UserId]</MudText>
-            </MudStack>
+            <MudText>@DisplayName(owner)</MudText>
         </MudButton>
     }
 </MudStack>
