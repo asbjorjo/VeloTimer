@@ -31,6 +31,7 @@ public sealed class LoopStatusPostgreSqlTests : IAsyncLifetime
             .AddHybridCache().Services
             .AddScoped<InstallationService>()
             .AddScoped<LoopStatusService>()
+            .AddScoped<LoopHealthQuery>()
             .BuildServiceProvider();
         await using var scope = services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<TimingDbContext>().Database.MigrateAsync();
@@ -95,6 +96,35 @@ public sealed class LoopStatusPostgreSqlTests : IAsyncLifetime
         Assert.Equal(1, await Scalar(
             "SELECT count(*)::int FROM timing.loop_status_rollup WHERE samples = 3 AND noise_min = 3 AND noise_max = 7 " +
             "AND voltage_samples = 2 AND voltage_min = 11.5 AND voltage_max = 12.5 AND temperature_min IS NULL AND sync_samples = 0"));
+    }
+
+    [PostgreSqlOutboxFact]
+    public async Task LoopHealthQueryReadsLatestStatusRecentNoiseAndFlaggedPassings()
+    {
+        var now = new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Utc);
+        await Record(new LoopStatusObservation("pg-agent", "finish", now.AddMinutes(-10), 40));
+        await Record(new LoopStatusObservation("pg-agent", "finish", now.AddMinutes(-1), 10, TimeSynchronised: false));
+        await Record(new LoopStatusObservation("pg-agent", "finish", now.AddSeconds(-20), 20, TimeSynchronised: true));
+        await using (var scope = services!.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<TimingDbContext>();
+            var point = await storage.Set<TimingPoint>().SingleAsync();
+            var transponder = new MylapsProChipTransponder { SystemId = "106187718" };
+            storage.Add(transponder);
+            await storage.SaveChangesAsync();
+            storage.AddRange(
+                new Passing { SourcePassingId = Guid.NewGuid(), InstallationId = point.InstallationId, TimingPointId = point.Id, TransponderId = transponder.Id, Time = now.AddMinutes(-2), LowHits = true },
+                new Passing { SourcePassingId = Guid.NewGuid(), InstallationId = point.InstallationId, TimingPointId = point.Id, TransponderId = transponder.Id, Time = now.AddMinutes(-3), LowStrength = true, LowBattery = true });
+            await storage.SaveChangesAsync();
+        }
+
+        await using var read = services!.CreateAsyncScope();
+        var loop = Assert.Single(await read.ServiceProvider.GetRequiredService<LoopHealthQuery>().ReadAsync(now));
+        Assert.Equal(("pg-agent", "finish"), (loop.AgentId, loop.LoopId));
+        Assert.Equal(now.AddSeconds(-20), loop.LastStatusAt);
+        Assert.True(loop.TimeSynchronised);
+        Assert.Equal(15, loop.RecentNoise);
+        Assert.Equal((2, 1, 1, 1), (loop.RecentPassings, loop.RecentLowStrength, loop.RecentLowHits, loop.RecentLowBattery));
     }
 
     private async Task Record(LoopStatusObservation observation)

@@ -72,7 +72,7 @@ This describes declarations in application code, not actual Azure entity state.[
 | Topic | Subscription | Declared messages | Session expectations |
 |---|---|---|---|
 | `velotime-agent-test` | `timing` | `PassingEvent` | Session-enabled consumer |
-| `velotime-agent-test` | `infrastructure` | `InstallationLayoutEvent`, `LoopStatusEvent` | Confirm existing settings; do not infer session requirements from other subscriptions |
+| `velotime-agent-test` | `infrastructure` | `InstallationLayoutEvent`, `LoopStatusV1` | Confirm existing settings; do not infer session requirements from other subscriptions |
 | `velotime-timing-test` | `statistics` | `TimingSampleComplete`, `TransponderOwnershipChanged` | Retain session support |
 | `velotime-statistics-test` | `statistics` | `EntryCreated`, `SampleComplete` | Session-enabled consumers |
 | Agent's configured topic | Per-agent subscription | `PauseAgentCommand`, `ResumeAgentCommand` | Separate agent lifecycle and correlation filter |

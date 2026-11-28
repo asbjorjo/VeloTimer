@@ -108,7 +108,7 @@ public static class StartupExtensions
                 {
                     sbMessage.SessionId = agentId;
                 }));
-            mbb.Produce<LoopStatusEvent>(x => x
+            mbb.Produce<LoopStatusV1>(x => x
                 .DefaultTopic(settings.TopicName)
                 .WithModifier((message, sbMessage) =>
                 {

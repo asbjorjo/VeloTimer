@@ -1,7 +1,7 @@
 namespace VeloTime.Module.Timing.Model;
 
 /// <summary>
-/// A raw loop status sample as reported by an agent (<c>LoopStatusEvent</c>). Immutable; one row per timing point and
+/// A raw loop status sample as reported by an agent (<c>LoopStatusV1</c>). Immutable; one row per timing point and
 /// decoder instant. Kept indefinitely so <see cref="LoopStatusRollup"/> can always be rebuilt from it.
 /// Noise is in the decoder's own units; temperature in kelvin and voltage in volt.
 /// </summary>

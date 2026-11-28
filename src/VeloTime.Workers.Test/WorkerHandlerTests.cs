@@ -167,8 +167,8 @@ public sealed class WorkerHandlerTests
         Assert.All(recorder.Published, message => Assert.False(message.Payload is System.Collections.IEnumerable));
         Assert.IsType<VeloTime.Agent.Interface.Messages.Events.InstallationLayoutEvent>(recorder.Published[0].Payload);
         Assert.IsType<VeloTime.Agent.Interface.Messages.Events.LoopConfigEvent>(recorder.Published[1].Payload);
-        var sentStatus = Assert.IsType<VeloTime.Agent.Interface.Messages.Events.LoopStatusEvent>(recorder.Published[2].Payload);
-        Assert.Equal(new VeloTime.Agent.Interface.Messages.Events.LoopStatusEvent(time, "loop-1", 0.25)
+        var sentStatus = Assert.IsType<VeloTime.Agent.Interface.Messages.Events.LoopStatusV1>(recorder.Published[2].Payload);
+        Assert.Equal(new VeloTime.Agent.Interface.Messages.Events.LoopStatusV1(time, "loop-1", 0.25)
         {
             LoopTriggers = 3, DecoderTemperature = 308.15, InputVoltage = 12.1, TimeSynchronised = false, SatellitesInUse = 7,
             DecoderId = "decoder-1", NoiseSharesStrengthScale = true
@@ -206,7 +206,7 @@ public sealed class WorkerHandlerTests
             Id = Guid.Parse("6f1c2d4e-0000-4000-8000-000000000002"), Time = time, TransponderType = "ProChip", TransponderId = "106187718", LoopId = "loop-1"
         }]);
 
-        Assert.Equal(new VeloTime.Agent.Interface.Messages.Events.LoopStatusEvent(time, "loop-1", 4), recorder.Published[0].Payload);
+        Assert.Equal(new VeloTime.Agent.Interface.Messages.Events.LoopStatusV1(time, "loop-1", 4), recorder.Published[0].Payload);
         var sentPassing = Assert.IsType<PassingObservedV1>(recorder.Published[1].Payload);
         Assert.Null(sentPassing.Strength);
         Assert.Null(sentPassing.Hits);
@@ -219,7 +219,7 @@ public sealed class WorkerHandlerTests
     public void AgentEventContracts_ReadPayloadsWithoutOptionalSignalFields()
     {
         // Payloads from agents built before the optional fields existed must stay readable.
-        var status = JsonSerializer.Deserialize<VeloTime.Agent.Interface.Messages.Events.LoopStatusEvent>(
+        var status = JsonSerializer.Deserialize<VeloTime.Agent.Interface.Messages.Events.LoopStatusV1>(
             """{"Time":"2026-11-28T10:00:00Z","LoopId":"loop-1","Noise":12.5}""")!;
         Assert.Equal(12.5, status.Noise);
         Assert.Null(status.LoopTriggers);
@@ -236,7 +236,7 @@ public sealed class WorkerHandlerTests
         Assert.Null(passing.Strength);
         Assert.Null(passing.Hits);
 
-        var roundTrip = JsonSerializer.Deserialize<VeloTime.Agent.Interface.Messages.Events.LoopStatusEvent>(
+        var roundTrip = JsonSerializer.Deserialize<VeloTime.Agent.Interface.Messages.Events.LoopStatusV1>(
             JsonSerializer.Serialize(status with { DecoderTemperature = 300.5, TimeSynchronised = true }))!;
         Assert.Equal(300.5, roundTrip.DecoderTemperature);
         Assert.True(roundTrip.TimeSynchronised);
@@ -267,16 +267,16 @@ public sealed class WorkerHandlerTests
     }
 
     [Fact]
-    public async Task LoopStatusEventHandler_RequiresAgentIdAndUpdatesLastSeen()
+    public async Task LoopStatusHandler_RequiresAgentIdAndUpdatesLastSeen()
     {
         await using var database = await TimingTestDatabase.CreateAsync();
-        var handler = new LoopStatusEventHandler(new LoopStatusService(database.InstallationService, database.Storage), database.InstallationService)
+        var handler = new LoopStatusHandler(new LoopStatusService(database.InstallationService, database.Storage), database.InstallationService)
         {
             Context = TestConsumerContext.Create(new Dictionary<string, object>())
         };
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => handler.OnHandle(
-            new VeloTime.Agent.Interface.Messages.Events.LoopStatusEvent(DateTime.UtcNow, "loop-1", 0.1),
+            new VeloTime.Agent.Interface.Messages.Events.LoopStatusV1(DateTime.UtcNow, "loop-1", 0.1),
             CancellationToken.None));
 
         var installation = new Installation { Id = Guid.NewGuid(), AgentId = "agent-loop" };
@@ -286,22 +286,22 @@ public sealed class WorkerHandlerTests
         var seenAt = DateTime.UtcNow;
         handler.Context = TestConsumerContext.Create(new Dictionary<string, object> { ["AgentId"] = "agent-loop" });
 
-        await handler.OnHandle(new VeloTime.Agent.Interface.Messages.Events.LoopStatusEvent(seenAt, "loop-1", 0.1), CancellationToken.None);
+        await handler.OnHandle(new VeloTime.Agent.Interface.Messages.Events.LoopStatusV1(seenAt, "loop-1", 0.1), CancellationToken.None);
 
         Assert.Equal(seenAt, (await database.Storage.Set<Installation>().SingleAsync()).LastSeen);
         Assert.Single(await database.Storage.Set<LoopStatusSample>().ToListAsync());
     }
 
     [Fact]
-    public async Task LoopStatusEventHandler_StoresEveryFieldOnceAndRedeliveryKeepsTheRollup()
+    public async Task LoopStatusHandler_StoresEveryFieldOnceAndRedeliveryKeepsTheRollup()
     {
         await using var database = await TimingTestDatabase.CreateAsync();
-        var handler = new LoopStatusEventHandler(new LoopStatusService(database.InstallationService, database.Storage), database.InstallationService)
+        var handler = new LoopStatusHandler(new LoopStatusService(database.InstallationService, database.Storage), database.InstallationService)
         {
             Context = TestConsumerContext.Create(new Dictionary<string, object> { ["AgentId"] = "agent-status" })
         };
         var time = new DateTime(2026, 11, 28, 10, 2, 30, DateTimeKind.Utc);
-        var message = new VeloTime.Agent.Interface.Messages.Events.LoopStatusEvent(time, "loop-1", 21.5)
+        var message = new VeloTime.Agent.Interface.Messages.Events.LoopStatusV1(time, "loop-1", 21.5)
         {
             LoopTriggers = 2, DecoderTemperature = 308.15, InputVoltage = 12.1, TimeSynchronised = false, SatellitesInUse = 8,
             DecoderId = "decoder-1", NoiseSharesStrengthScale = true
@@ -361,6 +361,58 @@ public sealed class WorkerHandlerTests
         }));
         Assert.Equal(Shape(inOrder), Shape(shuffled));
         Assert.Equal(Shape(inOrder), Shape(replayed));
+    }
+
+    [Fact]
+    public async Task LoopHealthMonitor_PublishesStatusAgeNoiseLowSignalAndSyncPerLoop()
+    {
+        await using var database = await TimingTestDatabase.CreateAsync();
+        var now = new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Utc);
+        var status = new LoopStatusService(database.InstallationService, database.Storage);
+        // loop-a: fresh, noisy-ish, synchronised; loop-b: last sample 10 minutes ago and unsynchronised.
+        await status.RecordAsync(new LoopStatusObservation("agent-health", "loop-a", now.AddMinutes(-20), 50, TimeSynchronised: true));
+        await status.RecordAsync(new LoopStatusObservation("agent-health", "loop-a", now.AddMinutes(-2), 10, TimeSynchronised: true));
+        await status.RecordAsync(new LoopStatusObservation("agent-health", "loop-a", now.AddSeconds(-30), 20, TimeSynchronised: true));
+        await status.RecordAsync(new LoopStatusObservation("agent-health", "loop-b", now.AddMinutes(-10), 5, TimeSynchronised: false));
+        var agent = new AgentService(database.InstallationService, database.Storage, RecordingMessageBus.Create().Item1,
+            new VeloTime.Module.Timing.Metrics(database.ServiceProvider.GetRequiredService<IMeterFactory>()));
+        for (var i = 0; i < 4; i++)
+            await agent.RegisterPassingAsync(new PassingObservation("agent-health", Guid.NewGuid(), "106187718", "ProChip", "loop-a",
+                now.AddMinutes(-1 - i), LowStrength: i == 0, LowHits: i < 2));
+        // Outside the 15-minute window.
+        await agent.RegisterPassingAsync(new PassingObservation("agent-health", Guid.NewGuid(), "106187718", "ProChip", "loop-a",
+            now.AddMinutes(-30), LowStrength: true));
+
+        using var gauges = new GaugeReader("VeloTime.Module.Timing");
+        var metrics = new VeloTime.Module.Timing.Metrics(database.ServiceProvider.GetRequiredService<IMeterFactory>());
+        Assert.Empty(gauges.Read("velotime.module.timing.loop.status_age"));
+        var services = new ServiceCollection()
+            .AddSingleton(database.Storage)
+            .AddScoped<LoopHealthQuery>()
+            .BuildServiceProvider();
+        var monitor = new VeloTime.Module.Timing.Operations.LoopHealthMonitor(services.GetRequiredService<IServiceScopeFactory>(), metrics,
+            Microsoft.Extensions.Options.Options.Create(new VeloTime.Module.Timing.Operations.LoopHealthMonitorOptions()),
+            NullLogger<VeloTime.Module.Timing.Operations.LoopHealthMonitor>.Instance, new FixedTime(now));
+        await monitor.SampleAsync(CancellationToken.None);
+
+        double Value(string instrument, string loop, string? kind = null) =>
+            Assert.Single(gauges.Read(instrument), r => r.Tags["loop"] == loop && r.Tags["installation"] == "agent-health"
+                && (kind is null || r.Tags["kind"] == kind)).Value;
+        Assert.Equal(30, Value("velotime.module.timing.loop.status_age", "loop-a"));
+        Assert.Equal(600, Value("velotime.module.timing.loop.status_age", "loop-b"));
+        Assert.Equal(15, Value("velotime.module.timing.loop.noise", "loop-a"));
+        Assert.DoesNotContain(gauges.Read("velotime.module.timing.loop.noise"), r => r.Tags["loop"] == "loop-b");
+        Assert.Equal(4, Value("velotime.module.timing.loop.passings", "loop-a"));
+        Assert.Equal(0, Value("velotime.module.timing.loop.passings", "loop-b"));
+        Assert.Equal(0.25, Value("velotime.module.timing.loop.low_signal_ratio", "loop-a", "strength"));
+        Assert.Equal(0.5, Value("velotime.module.timing.loop.low_signal_ratio", "loop-a", "hits"));
+        Assert.Equal(0, Value("velotime.module.timing.loop.unsynchronised", "loop-a"));
+        Assert.Equal(1, Value("velotime.module.timing.loop.unsynchronised", "loop-b"));
+    }
+
+    private sealed class FixedTime(DateTime now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(now);
     }
 
     [Fact]
@@ -640,6 +692,7 @@ public sealed class WorkerHandlerTests
             var storage = new TimingDbContext(options);
             await storage.Database.EnsureCreatedAsync();
             var services = new ServiceCollection();
+            services.AddMetrics();
             services.AddFusionCache()
                 .WithSerializer(new FusionCacheSystemTextJsonSerializer(new JsonSerializerOptions
                 {

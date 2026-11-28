@@ -10,6 +10,7 @@ using VeloTime.Agent.Interface.Messages.Events;
 using VeloTime.Module.Timing;
 using VeloTime.Module.Timing.Handlers;
 using VeloTime.Module.Timing.Messaging;
+using VeloTime.Module.Timing.Operations;
 using VeloTime.Module.Timing.Service;
 using VeloTime.Module.Timing.Storage;
 using VeloTime.Module.Common.Operations;
@@ -62,11 +63,11 @@ public static class StartupExtensions
                 .SubscriptionSqlFilter($"MessageName = '{nameof(InstallationLayoutEvent)}'")
                 .WithConsumer<InstallationLayoutHandler>()
                 .Instances(1));
-            mbb.Consume<LoopStatusEvent>(x => x
+            mbb.Consume<LoopStatusV1>(x => x
                 .Topic("velotime-agent")
                 .SubscriptionName("infrastructure")
-                .SubscriptionSqlFilter($"MessageName = '{nameof(LoopStatusEvent)}'")
-                .WithConsumer<LoopStatusEventHandler>());
+                .SubscriptionSqlFilter($"MessageName = '{nameof(LoopStatusV1)}'")
+                .WithConsumer<LoopStatusHandler>());
             mbb.Consume<AgentCapabilitiesV1>(x => x
                 .Topic("velotime-agent")
                 .SubscriptionName("infrastructure")
@@ -84,6 +85,12 @@ public static class StartupExtensions
         services.AddHostedService<PassingReplayExpiryWorker>();
 
         builder.AddModuleTiming();
+        // Loop health gauges (docs/loop-health-plan.md Phase 3).
+        services.AddOptions<LoopHealthMonitorOptions>()
+            .Bind(configuration.GetSection(LoopHealthMonitorOptions.Section))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddHostedService<LoopHealthMonitor>();
         // Delivery health (plan Phase 5): the shared Timing outbox and this host's dead-letter queues.
         builder.AddOutboxMonitor<TimingDbContext>("timing", "timing");
         builder.AddDeadLetterMonitor(

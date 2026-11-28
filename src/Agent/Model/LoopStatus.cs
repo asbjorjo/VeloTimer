@@ -1,7 +1,7 @@
 namespace VeloTime.Agent.Model;
 
 /// <summary>
-/// A status sample for one loop, sent to Timing as <c>LoopStatusEvent</c>. Only <see cref="Time"/>, <see cref="LoopId"/>
+/// A status sample for one loop, sent to Timing as <c>LoopStatusV1</c>. Only <see cref="Time"/>, <see cref="LoopId"/>
 /// and <see cref="Noise"/> are required; fill the other values when the decoder reports them. Use SI units where a
 /// value has one; noise is in the decoder's own units.
 /// </summary>
