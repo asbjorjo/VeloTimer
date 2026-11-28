@@ -1,0 +1,21 @@
+# Opt-in: the agent is only needed while legacy statistics are migrated
+# (docs/legacy-statistics-migration-plan.md).
+enabled: false
+global:
+  image:
+    repository: ghcr.io/asbjorjo/
+    tag: 2.1.0-alpha.67
+  imagePullSecrets:
+    - name: ghcr
+image:
+  pullPolicy: Always
+# Must stay velotimer-v1: Timing keys the installation and its timing points on it.
+agentId: velotimer-v1
+trackSlug: sola-arena
+# RFC 3339 UTC time the live X2 agent took over; empty means no limit.
+cutoverUtc: ""
+# Secret with ConnectionStrings__velotimerdb (the v1 database, as for users-migration),
+# ConnectionStrings__AgentDb (agent store, schema agent) and ConnectionStrings__MessageBus.
+existingSecret: velotime-agent-legacy
+extraEnv: {}
+resources: {}
