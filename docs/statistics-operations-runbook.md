@@ -44,7 +44,7 @@ Which host reports what:
 | Host | Reports |
 |---|---|
 | Statistics.Processor | Statistics backlog gauges; DLQs `velotime-timing/statistics` and `velotime-facilities/statistics` |
-| Timing.Processor | Outbox `timing` (shared with Timing.Api); DLQs `velotime-agent/timing` and `velotime-agent/infrastructure` |
+| Timing.Processor | Outbox `timing` (shared with Timing.Api); DLQs `velotime-agent/timing` and `velotime-agent/infrastructure`; loop health gauges (see [timing-loop-health-runbook.md](timing-loop-health-runbook.md)) |
 | Facilities.Api | Outbox `facility` |
 
 With an OTLP-to-Prometheus pipeline, dots become underscores and the unit is appended, for example `velotime_module_statistics_recompute_oldest_request_age_seconds`. An example rule:

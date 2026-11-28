@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
+using VeloTime.Module.Timing.Service;
 
 namespace VeloTime.Module.Timing;
 
@@ -8,6 +9,9 @@ public class Metrics
     private readonly Counter<int> _passingProcessed;
     private readonly Histogram<double> _passingProcessingTime;
     private readonly UpDownCounter<int> _timingPointCacheHits;
+    private LoopHealthObservation? _loopHealth;
+
+    private sealed record LoopHealthObservation(IReadOnlyList<LoopHealthSnapshot> Loops, DateTime ObservedAtUtc);
 
     public Metrics(IMeterFactory meterFactory)
     {
@@ -15,7 +19,45 @@ public class Metrics
         _passingProcessed = meter.CreateCounter<int>("velotime.module.timing.passing_processed", description: "Number of passing events processed");
         _passingProcessingTime = meter.CreateHistogram<double>("velotime.module.timing.passing_processing_time", description: "Processing time for passing events in seconds");
         _timingPointCacheHits = meter.CreateUpDownCounter<int>("velotime.module.timing.timing_point_cache_hits", description: "Number of timing point cache hits");
+
+        // Loop health gauges (docs/loop-health-plan.md Phase 3) report the processor's latest sample; nothing before the first.
+        // Every replica samples the same database, so aggregate them with max.
+        meter.CreateObservableGauge("velotime.module.timing.loop.status_age", () => Loops(o => o.Loops
+                .Where(l => l.LastStatusAt is not null)
+                .Select(l => new Measurement<double>(Math.Max(0, (o.ObservedAtUtc - l.LastStatusAt!.Value).TotalSeconds), Tags(l)))),
+            unit: "s", description: "Time since the loop's latest status sample");
+        meter.CreateObservableGauge("velotime.module.timing.loop.noise", () => Loops(o => o.Loops
+                .Where(l => l.RecentNoise is not null)
+                .Select(l => new Measurement<double>(l.RecentNoise!.Value, Tags(l)))),
+            description: "Mean loop noise over the last 5 minutes, in the decoder's own units");
+        meter.CreateObservableGauge("velotime.module.timing.loop.passings", () => Loops(o => o.Loops
+                .Select(l => new Measurement<double>(l.RecentPassings, Tags(l)))),
+            unit: "{passing}", description: "Passings at the loop in the last 15 minutes");
+        meter.CreateObservableGauge("velotime.module.timing.loop.low_signal_ratio", () => Loops(o => o.Loops
+                .Where(l => l.RecentPassings > 0)
+                .SelectMany(l => new[]
+                {
+                    new Measurement<double>((double)l.RecentLowStrength / l.RecentPassings, Tags(l, "strength")),
+                    new Measurement<double>((double)l.RecentLowHits / l.RecentPassings, Tags(l, "hits")),
+                    new Measurement<double>((double)l.RecentLowBattery / l.RecentPassings, Tags(l, "battery"))
+                })),
+            description: "Share of the loop's passings in the last 15 minutes that the decoder flagged low (strength, hits or battery)");
+        meter.CreateObservableGauge("velotime.module.timing.loop.unsynchronised", () => Loops(o => o.Loops
+                .Where(l => l.TimeSynchronised is not null)
+                .Select(l => new Measurement<double>(l.TimeSynchronised == false ? 1 : 0, Tags(l)))),
+            description: "1 when the loop's latest status sample reports no decoder time sync");
     }
+
+    /// <summary>Records the latest loop health sample for the loop gauges.</summary>
+    public void ObserveLoopHealth(IReadOnlyList<LoopHealthSnapshot> loops, DateTime observedAtUtc) =>
+        Volatile.Write(ref _loopHealth, new LoopHealthObservation(loops, observedAtUtc));
+
+    private IEnumerable<Measurement<double>> Loops(Func<LoopHealthObservation, IEnumerable<Measurement<double>>> measure) =>
+        Volatile.Read(ref _loopHealth) is { } observation ? measure(observation).ToList() : [];
+
+    private static KeyValuePair<string, object?>[] Tags(LoopHealthSnapshot loop, string? kind = null) => kind is null
+        ? [new("installation", loop.AgentId), new("loop", loop.LoopId)]
+        : [new("installation", loop.AgentId), new("loop", loop.LoopId), new("kind", kind)];
 
     public void TimingLoopCacheHit(bool hit = true)
     {

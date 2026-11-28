@@ -364,6 +364,58 @@ public sealed class WorkerHandlerTests
     }
 
     [Fact]
+    public async Task LoopHealthMonitor_PublishesStatusAgeNoiseLowSignalAndSyncPerLoop()
+    {
+        await using var database = await TimingTestDatabase.CreateAsync();
+        var now = new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Utc);
+        var status = new LoopStatusService(database.InstallationService, database.Storage);
+        // loop-a: fresh, noisy-ish, synchronised; loop-b: last sample 10 minutes ago and unsynchronised.
+        await status.RecordAsync(new LoopStatusObservation("agent-health", "loop-a", now.AddMinutes(-20), 50, TimeSynchronised: true));
+        await status.RecordAsync(new LoopStatusObservation("agent-health", "loop-a", now.AddMinutes(-2), 10, TimeSynchronised: true));
+        await status.RecordAsync(new LoopStatusObservation("agent-health", "loop-a", now.AddSeconds(-30), 20, TimeSynchronised: true));
+        await status.RecordAsync(new LoopStatusObservation("agent-health", "loop-b", now.AddMinutes(-10), 5, TimeSynchronised: false));
+        var agent = new AgentService(database.InstallationService, database.Storage, RecordingMessageBus.Create().Item1,
+            new VeloTime.Module.Timing.Metrics(database.ServiceProvider.GetRequiredService<IMeterFactory>()));
+        for (var i = 0; i < 4; i++)
+            await agent.RegisterPassingAsync(new PassingObservation("agent-health", Guid.NewGuid(), "106187718", "ProChip", "loop-a",
+                now.AddMinutes(-1 - i), LowStrength: i == 0, LowHits: i < 2));
+        // Outside the 15-minute window.
+        await agent.RegisterPassingAsync(new PassingObservation("agent-health", Guid.NewGuid(), "106187718", "ProChip", "loop-a",
+            now.AddMinutes(-30), LowStrength: true));
+
+        using var gauges = new GaugeReader("VeloTime.Module.Timing");
+        var metrics = new VeloTime.Module.Timing.Metrics(database.ServiceProvider.GetRequiredService<IMeterFactory>());
+        Assert.Empty(gauges.Read("velotime.module.timing.loop.status_age"));
+        var services = new ServiceCollection()
+            .AddSingleton(database.Storage)
+            .AddScoped<LoopHealthQuery>()
+            .BuildServiceProvider();
+        var monitor = new VeloTime.Module.Timing.Operations.LoopHealthMonitor(services.GetRequiredService<IServiceScopeFactory>(), metrics,
+            Microsoft.Extensions.Options.Options.Create(new VeloTime.Module.Timing.Operations.LoopHealthMonitorOptions()),
+            NullLogger<VeloTime.Module.Timing.Operations.LoopHealthMonitor>.Instance, new FixedTime(now));
+        await monitor.SampleAsync(CancellationToken.None);
+
+        double Value(string instrument, string loop, string? kind = null) =>
+            Assert.Single(gauges.Read(instrument), r => r.Tags["loop"] == loop && r.Tags["installation"] == "agent-health"
+                && (kind is null || r.Tags["kind"] == kind)).Value;
+        Assert.Equal(30, Value("velotime.module.timing.loop.status_age", "loop-a"));
+        Assert.Equal(600, Value("velotime.module.timing.loop.status_age", "loop-b"));
+        Assert.Equal(15, Value("velotime.module.timing.loop.noise", "loop-a"));
+        Assert.DoesNotContain(gauges.Read("velotime.module.timing.loop.noise"), r => r.Tags["loop"] == "loop-b");
+        Assert.Equal(4, Value("velotime.module.timing.loop.passings", "loop-a"));
+        Assert.Equal(0, Value("velotime.module.timing.loop.passings", "loop-b"));
+        Assert.Equal(0.25, Value("velotime.module.timing.loop.low_signal_ratio", "loop-a", "strength"));
+        Assert.Equal(0.5, Value("velotime.module.timing.loop.low_signal_ratio", "loop-a", "hits"));
+        Assert.Equal(0, Value("velotime.module.timing.loop.unsynchronised", "loop-a"));
+        Assert.Equal(1, Value("velotime.module.timing.loop.unsynchronised", "loop-b"));
+    }
+
+    private sealed class FixedTime(DateTime now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(now);
+    }
+
+    [Fact]
     public async Task UpdateLastSeen_SkipsStepsSmallerThanTheResolution()
     {
         await using var database = await TimingTestDatabase.CreateAsync();
@@ -640,6 +692,7 @@ public sealed class WorkerHandlerTests
             var storage = new TimingDbContext(options);
             await storage.Database.EnsureCreatedAsync();
             var services = new ServiceCollection();
+            services.AddMetrics();
             services.AddFusionCache()
                 .WithSerializer(new FusionCacheSystemTextJsonSerializer(new JsonSerializerOptions
                 {

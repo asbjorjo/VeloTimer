@@ -1,7 +1,7 @@
 # Plan: loop status history and loop health graphs for admins
 
 Base: `v2` at `15f82de5` (2.1.0-alpha.56, after replay-safe Phase 5 #152). Branch from and target `v2`.
-Status: approved plan (owner, 2026-11-28). Phases 1 (contract and agent library) and 2 (Timing storage) are implemented; later phases are not.
+Status: approved plan (owner, 2026-11-28). Phases 1 to 3 (contract and agent library, Timing storage, metrics and runbook) are implemented; phases 4 and 5 are not.
 
 ## Goal
 
@@ -139,7 +139,8 @@ A DB-sampled monitor in Timing.Processor (same pattern as the Statistics backlog
 |---|---|---|
 | `velotime.module.timing.loop.status_age` `{installation, loop}` (s) | Time since the last status sample | Warn above 2 min while the installation is active |
 | `velotime.module.timing.loop.noise` `{installation, loop}` | Mean noise over the last 5 min | Above a configured threshold for 10 min |
-| `velotime.module.timing.loop.low_signal_ratio` `{installation, loop, kind=strength\|hits}` | Share of passings in the last 15 min with the flag | Above 20% with at least 20 passings |
+| `velotime.module.timing.loop.passings` `{installation, loop}` | Passings in the last 15 min (gates the ratio alert) | None |
+| `velotime.module.timing.loop.low_signal_ratio` `{installation, loop, kind=strength\|hits\|battery}` | Share of passings in the last 15 min with the flag | Above 20% with at least 20 passings |
 | `velotime.module.timing.loop.unsynchronised` `{installation, loop}` | 1 when the latest sample reports no time sync | Any value 1 for 5 min |
 
 Add `docs/timing-loop-health-runbook.md` with the signals, what each usually means (noise: interference,
