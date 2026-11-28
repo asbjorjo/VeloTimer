@@ -158,10 +158,22 @@ The counts mean:
 |---|---|
 | read | passings the agent found in the range |
 | new to the agent | `Source` only: passings the agent did not have in its store before. Passings it missed while down show up here. |
+| rejected by the agent | `Source` only, shown when above 0: records the agent read from the source but could not turn into passings, for example a decoder record without a passing number. They were not sent. The agent log lists the reasons. |
 | recorded | new passings Timing stored. Statistics picks them up on its own; no recompute is needed. |
 | duplicates | passings Timing already had. Expected for most of a replay. |
 | conflicts | passings that contradict a recorded one; they are kept for review |
 | rejected | passings Timing still cannot resolve, for example an unknown transponder |
+
+A `Source` replay can also end *Failed*. Passings read before the failure were sent, and the replay is not resumed:
+request it again for the same range (duplicates are harmless).
+
+- *The timing source is not available to the agent* (`SourceUnavailable`): the decoder or timing server went away
+  during the read, usually because it is offline or the connection dropped. Retry once it is back.
+- *The replay ran longer than the agent allows* (`Timeout`): the agent stopped the replay after
+  `Agent:Replay:SourceMaxDuration` (default 6 hours). Replay shorter ranges, or raise the setting for a
+  database-backed source with years of history. A timeout that hits a short range points to a source that does not
+  know when it is done; report it to the agent's implementer.
+- Any other text is the agent's own error message.
 
 Timing counts its outcomes as the replayed passings arrive, so they can lag *Completed* by a few seconds. Many
 conflicts with reason `DuplicateObservation` from a `Source` replay mean the agent derives passing IDs differently
@@ -170,7 +182,7 @@ when it reads live and when it replays. Report that to the agent's implementer r
 Inspect requests:
 
 ```sql
-SELECT created_at, agent_id, mode, from_utc, to_utc, state, reason, read, published, recorded, duplicate, conflict, rejected
+SELECT created_at, agent_id, mode, from_utc, to_utc, state, reason, read, published, agent_rejected, recorded, duplicate, conflict, rejected
 FROM timing.passing_replay_request ORDER BY created_at DESC LIMIT 20;
 ```
 

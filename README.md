@@ -812,7 +812,15 @@ MySource>()`) and then also advertises `Source` replays, with the limits its
 agent store if missing and all of them are published. They must get the same passing
 ID as when read live, or Timing records them as `DuplicateObservation` conflicts. Set
 `ReadsInTimeOrder` when the source returns passings by ascending time, so a long
-replay interrupted by a restart continues from its checkpoint. The dummy agent's fake
+replay interrupted by a restart continues from its checkpoint. `ReadAsync` yields
+`PassingReplayItem`s: a passing (it converts implicitly), or
+`PassingReplayItem.Reject(reason)` for a record the agent cannot map, which is counted
+as rejected instead of disappearing. The source must end the enumeration itself once
+the range is covered (with its own idle timeout if the decoder has no end signal);
+the library cancels it after `Agent:Replay:SourceMaxDuration` (default 6 hours) and
+fails the replay as `Timeout`. Throw `PassingReplaySourceUnavailableException` when
+the decoder or server drops, so the replay fails as `SourceUnavailable` rather than
+with a generic error. Passings read before a failure are always published. The dummy agent's fake
 source (`Dummy:ReplaySource:Enabled`, on in Development) shows both modes locally.
 
 ### Transponder Ownership Events
