@@ -73,6 +73,16 @@ public static class HostingExtensions
         return builder;
     }
         
+    /// <summary>
+    /// The distributed (L2) cache serializer used by every module. It preserves references, so a cached
+    /// type must not nest objects or collections inside a type read through a parameterized constructor
+    /// (for example a positional record holding another record); System.Text.Json rejects that metadata.
+    /// </summary>
+    public static FusionCacheSystemTextJsonSerializer CreateModuleCacheSerializer() => new(options: new JsonSerializerOptions()
+    {
+        ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.Preserve,
+    });
+
     public static IHostApplicationBuilder AddModuleCache(this IHostApplicationBuilder builder)
     {
         var services = builder.Services;
@@ -94,10 +104,7 @@ public static class HostingExtensions
                 Duration = TimeSpan.FromMinutes(5),
                 MemoryCacheDuration = TimeSpan.FromMinutes(1),
             })
-            .WithSerializer(new FusionCacheSystemTextJsonSerializer(options: new JsonSerializerOptions()
-            {
-                ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.Preserve,
-            }))
+            .WithSerializer(CreateModuleCacheSerializer())
             .WithRegisteredDistributedCache()
             .WithBackplane(sp =>
             {
