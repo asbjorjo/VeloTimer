@@ -16,5 +16,6 @@ internal static class TimingEndpoints
         timing.MapOwnershipEndpoints();
         timing.MapTimingAdministrationEndpoints();
         timing.MapRejectedPassingEndpoints();
+        timing.MapLoopHealthEndpoints();
     }
 }

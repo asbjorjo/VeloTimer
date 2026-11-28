@@ -105,6 +105,7 @@ internal static class BffEndpoints
         api.MapTransponderStatusEndpoints();
         api.MapTransponderOwnerEndpoints();
         api.MapInfrastructureAdministrationEndpoints();
+        api.MapLoopHealthEndpoints();
 
         api.MapGet("/debug/auth/token", async (IAuthDebugService service, CancellationToken cancellationToken) =>
             await service.GetAccessTokenInfoAsync(cancellationToken) is { } info ? Results.Ok(info) : Results.NotFound());
