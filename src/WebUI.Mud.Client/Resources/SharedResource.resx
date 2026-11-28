@@ -806,6 +806,7 @@
   <data name="ReplayRequestFailed" xml:space="preserve"><value>The replay could not be requested.</value></data>
   <data name="ReplayCountsSummary" xml:space="preserve"><value>{0} read, {1} recorded, {2} duplicates, {3} conflicts, {4} rejected</value></data>
   <data name="ReplayCountsWithNew" xml:space="preserve"><value>{0}, {1} new to the agent</value></data>
+  <data name="ReplayCountsWithAgentRejected" xml:space="preserve"><value>{0}, {1} rejected by the agent</value></data>
   <data name="ReplayReasonNoCapabilityReport" xml:space="preserve"><value>The agent has not sent a capability report yet.</value></data>
   <data name="ReplayReasonUnsupportedMode" xml:space="preserve"><value>The agent cannot replay from this source.</value></data>
   <data name="ReplayReasonInvalidRange" xml:space="preserve"><value>The start must be before the end.</value></data>
@@ -816,6 +817,7 @@
   <data name="ReplayReasonPaused" xml:space="preserve"><value>The agent is paused. It sends no replayed passings until it is resumed.</value></data>
   <data name="ReplayReasonExpired" xml:space="preserve"><value>The agent received the request after it expired.</value></data>
   <data name="ReplayReasonSourceUnavailable" xml:space="preserve"><value>The timing source is not available to the agent.</value></data>
+  <data name="ReplayReasonTimeout" xml:space="preserve"><value>The replay ran longer than the agent allows and was stopped. Passings read until then were sent.</value></data>
   <data name="ReplayReasonNoteTooLong" xml:space="preserve"><value>The note is too long.</value></data>
   <data name="ReplayStatePending" xml:space="preserve"><value>Waiting for the agent</value></data>
   <data name="ReplayStateAccepted" xml:space="preserve"><value>Accepted</value></data>

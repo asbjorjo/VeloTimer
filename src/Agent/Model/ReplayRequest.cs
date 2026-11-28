@@ -19,6 +19,8 @@ public class ReplayRequest
     public int Published { get; set; }
     /// <summary>Passings a <c>Source</c> replay added to <c>agent.passing</c>; always 0 for <c>AgentStore</c>.</summary>
     public int NewInAgentStore { get; set; }
+    /// <summary>Records a <c>Source</c> replay read but could not map to passings; always 0 for <c>AgentStore</c>.</summary>
+    public int Rejected { get; set; }
     /// <summary>
     /// Resume point, saved with each chunk: every passing up to this time (and, for <c>AgentStore</c>, up to
     /// <see cref="CheckpointId"/> at that time) is published and counted. Null until the first chunk, and always null

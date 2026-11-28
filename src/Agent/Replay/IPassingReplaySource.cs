@@ -37,11 +37,28 @@ public interface IPassingReplaySource
     PassingReplayCapability? Describe();
 
     /// <summary>
-    /// Reads every passing in <paramref name="range"/> from the source. Passings outside the range or its loop filter
-    /// are dropped. The order is free unless <see cref="ReadsInTimeOrder"/> is true. Read lazily: the replay pulls one
-    /// chunk at a time, so a long range never needs to fit in memory.
+    /// Reads every record in <paramref name="range"/> from the source: a passing, or with
+    /// <see cref="PassingReplayItem.Reject"/> a record the agent cannot map, so the replay counts it as rejected instead of
+    /// dropping it silently. Passings outside the range or its loop filter are dropped. The order is free unless
+    /// <see cref="ReadsInTimeOrder"/> is true. Read lazily: the replay pulls one chunk at a time, so a long range never
+    /// needs to fit in memory.
     /// </summary>
-    IAsyncEnumerable<Passing> ReadAsync(PassingReplayRange range, CancellationToken cancellationToken);
+    /// <remarks>
+    /// <para>
+    /// <b>Ending.</b> The source must end the enumeration itself once the range is covered. A decoder or server with no
+    /// end-of-replay signal needs its own idle timeout (for example: no record for 30 seconds after the last one).
+    /// As a safety net the replay cancels <paramref name="cancellationToken"/> after <c>Agent:Replay:SourceMaxDuration</c>
+    /// (see <see cref="ReplayOptions.SourceMaxDuration"/>), publishes what was read and fails with reason
+    /// <c>Timeout</c>. The same token is cancelled at shutdown. Honour it; a source that does not is abandoned.
+    /// </para>
+    /// <para>
+    /// <b>Failures.</b> Throw <see cref="PassingReplaySourceUnavailableException"/>, before or during enumeration, when
+    /// the source is not reachable; the replay fails with reason <c>SourceUnavailable</c>. Any other exception fails it
+    /// with the exception message as the reason. In both cases every passing yielded before the exception is published
+    /// (publishing is idempotent), and the replay is not resumed: an admin starts a new one.
+    /// </para>
+    /// </remarks>
+    IAsyncEnumerable<PassingReplayItem> ReadAsync(PassingReplayRange range, CancellationToken cancellationToken);
 
     /// <summary>
     /// True when <see cref="ReadAsync"/> returns passings in ascending <see cref="Passing.Time"/> (ties in any order).

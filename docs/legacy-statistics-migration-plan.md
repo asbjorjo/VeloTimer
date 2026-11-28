@@ -41,7 +41,8 @@ is used once. It calls `ConfigureAgent("VeloTimerV1")` and adds:
 
 - **`LegacyPassingSource : IPassingReplaySource`.** Reads v1 with a minimal no-tracking EF model (or Dapper),
   filtered to the configured track slug, keyset paged by (`time`, `id`). Maps each row to an agent `Passing`:
-  - `TransponderType = "ProChip"` (rows with any other timing system are skipped and counted; v1 has only X2).
+  - `TransponderType = "ProChip"` (rows with any other timing system are yielded as `PassingReplayItem.Reject`, so
+    they show as "rejected by the agent"; v1 has only X2).
   - `TransponderId = transponder.system_id` unchanged.
   - `LoopId = timing_loop.loop_id` as an invariant string.
   - `Time` = v1 `time` as UTC; Timing truncates to 1 µs anyway.
@@ -55,6 +56,7 @@ is used once. It calls `ConfigureAgent("VeloTimerV1")` and adds:
   `SupportsLoopFilter = true`. Ranges past `Legacy:CutoverUtc` (see §3) return nothing.
 - **Layout on start.** Sends one `InstallationLayoutEvent` with the five loops (ID and description) so Timing creates
   the timing points before any passing, and an admin can map them to course points first.
+- **`Agent:Replay:SourceMaxDuration`** raised (for example 24 hours) or off, since one request may replay years.
 - No live passing loop, no `IControlService` (pause/resume not advertised), `Agent:Replay:AgentStoreEnabled = false`.
 
 Configuration: `ConnectionStrings:velotimerdb`, the same legacy connection `Users.Migration` uses (the chart already

@@ -55,6 +55,19 @@ Status: approved plan (owner, 2026-11-28). Phases 1 to 3 implemented; Phase 4 (e
   that run (logged). Without order, a restart replays the range from the start, which is safe but slower.
 - Timing's `Busy` pre-check now counts an `Accepted` or `Running` request while the agent reported within the last
   15 minutes, instead of only until the command expiry, since a long `Source` replay can run for hours.
+- **Source contract follow-ups (issues #158, #160, #162).**
+  - `ReadAsync` yields `PassingReplayItem`: a passing (implicit conversion) or `PassingReplayItem.Reject(reason)` for
+    a record the agent read but cannot map. Rejects are counted in `PassingReplayStatusV1.Rejected`
+    (`agent.replay_request.rejected`, Timing `agent_rejected`, shown as "rejected by the agent") and logged grouped by
+    reason. They are not in `Read`.
+  - Throwing `PassingReplaySourceUnavailableException`, before or during enumeration, fails the replay with reason
+    `SourceUnavailable` (`PassingReplayFailureReasons`). Any other exception fails it with its message. The state is
+    `Failed`, not `Rejected`, because the request had already been accepted.
+  - The source ends the enumeration itself (with its own idle timeout when the decoder has no end signal). The library
+    cancels the token after `Agent:Replay:SourceMaxDuration` (default 6 hours per run, null or zero for none) and fails
+    the replay with reason `Timeout`. A source that ignores the token is abandoned rather than waited for.
+  - In every failure case the passings read so far are published and counted first. Failed replays are not resumed;
+    the admin requests the range again.
 - The dummy agent's passings now come from a deterministic timetable (`DummySchedule`: five riders lapping three
   loops, 40 minutes of every hour). With `Dummy:ReplaySource:Enabled` (on in `appsettings.Development.json`) it
   registers `DummyReplaySource`, which regenerates the same passings for any range up to now within
@@ -205,7 +218,8 @@ public record PassingReplayStatusV1(
     string State,          // Accepted | Rejected | Running | Completed | Failed
     int Read, int Published,
     int NewInAgentStore,   // Source mode only
-    string? Reason);       // set for Rejected and Failed
+    int Rejected,          // Source mode only: records the agent could not map to passings
+    string? Reason);       // set for Rejected and Failed (SourceUnavailable, Timeout or free text)
 ```
 
 The agent re-checks the request against its own current capabilities and rejects with a reason
@@ -223,8 +237,10 @@ namespace VeloTime.Agent.Replay;
 /// Implemented by hardware agents that can read history from their source. Optional.
 public interface IPassingReplaySource
 {
-    PassingReplayCapability Describe();   // called for every capability report
-    IAsyncEnumerable<Passing> ReadAsync(PassingReplayRange range, CancellationToken cancellationToken);
+    PassingReplayCapability? Describe();  // called for every capability report; null while unavailable
+    // A passing or PassingReplayItem.Reject(reason). Ends on its own; cancelled after SourceMaxDuration.
+    // Throws PassingReplaySourceUnavailableException when the source drops.
+    IAsyncEnumerable<PassingReplayItem> ReadAsync(PassingReplayRange range, CancellationToken cancellationToken);
     event EventHandler? CapabilityChanged;
 }
 ```

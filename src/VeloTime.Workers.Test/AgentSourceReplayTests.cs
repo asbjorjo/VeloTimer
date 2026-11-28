@@ -102,6 +102,99 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task SourceReplay_CountsRecordsTheAgentRejected()
+    {
+        source.Items = [At(0), PassingReplayItem.Reject("no passing number"), At(1), PassingReplayItem.Reject("no passing number"),
+            PassingReplayItem.Reject("no RTC offset"), At(2)];
+        var command = Command(T0, T0.AddMinutes(5));
+
+        await Replays.RunAsync((await Replays.AcceptAsync(command, CancellationToken.None))!, CancellationToken.None);
+
+        Assert.Equal(3, Replayed(command.RequestId).Count);
+        var last = Statuses(command.RequestId)[^1];
+        Assert.Equal((PassingReplayStates.Completed, 3, 3, 3), (last.State, last.Read, last.Published, last.Rejected));
+        await using var scope = provider.CreateAsyncScope();
+        Assert.Equal(3, (await scope.ServiceProvider.GetRequiredService<AgentDbContext>().Set<ReplayRequest>().SingleAsync()).Rejected);
+    }
+
+    [Fact]
+    public async Task SourceReplay_SourceLostDuringTheRead_PublishesWhatWasReadAndFailsAsSourceUnavailable()
+    {
+        source.Passings = [At(0), At(1), At(2)];
+        source.ThrowAfter = new PassingReplaySourceUnavailableException("decoder connection closed");
+        var command = Command(T0, T0.AddMinutes(5));
+
+        await Replays.RunAsync((await Replays.AcceptAsync(command, CancellationToken.None))!, CancellationToken.None);
+
+        Assert.Equal(3, Replayed(command.RequestId).Count);
+        var last = Statuses(command.RequestId)[^1];
+        Assert.Equal((PassingReplayStates.Failed, PassingReplayFailureReasons.SourceUnavailable, 3), (last.State, last.Reason, last.Published));
+        Assert.False(Replays.IsBusy);
+    }
+
+    [Fact]
+    public async Task SourceReplay_SourceUnavailableBeforeTheRead_FailsAsSourceUnavailable()
+    {
+        source.ThrowAtStart = new PassingReplaySourceUnavailableException();
+        var command = Command(T0, T0.AddMinutes(5));
+
+        await Replays.RunAsync((await Replays.AcceptAsync(command, CancellationToken.None))!, CancellationToken.None);
+
+        var last = Statuses(command.RequestId)[^1];
+        Assert.Equal((PassingReplayStates.Failed, PassingReplayFailureReasons.SourceUnavailable, 0), (last.State, last.Reason, last.Published));
+    }
+
+    [Fact]
+    public async Task SourceReplay_OtherSourceError_PublishesWhatWasReadAndFailsWithItsMessage()
+    {
+        source.Passings = [At(0), At(1), At(2)];
+        source.ThrowAfter = new InvalidDataException("bad record");
+        var command = Command(T0, T0.AddMinutes(5));
+
+        await Replays.RunAsync((await Replays.AcceptAsync(command, CancellationToken.None))!, CancellationToken.None);
+
+        Assert.Equal(3, Replayed(command.RequestId).Count);
+        var last = Statuses(command.RequestId)[^1];
+        Assert.Equal((PassingReplayStates.Failed, "bad record"), (last.State, last.Reason));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SourceReplay_SourceThatNeverEnds_IsStoppedAtTheMaximumDurationAsTimeout(bool ignoresCancellation)
+    {
+        options.SourceMaxDuration = TimeSpan.FromMilliseconds(300);
+        source.Passings = [At(0), At(1), At(2)];
+        source.NeverEnds = !ignoresCancellation;
+        source.IgnoresCancellation = ignoresCancellation;
+        var command = Command(T0, T0.AddMinutes(5));
+
+        await Replays.RunAsync((await Replays.AcceptAsync(command, CancellationToken.None))!, CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(3, Replayed(command.RequestId).Count);
+        var last = Statuses(command.RequestId)[^1];
+        Assert.Equal((PassingReplayStates.Failed, PassingReplayFailureReasons.Timeout, 3), (last.State, last.Reason, last.Published));
+        Assert.False(Replays.IsBusy);
+    }
+
+    [Fact]
+    public async Task SourceReplay_ShutdownDuringAHangingRead_LeavesTheReplayRunning()
+    {
+        source.Passings = [At(0)];
+        source.NeverEnds = true;
+        var command = Command(T0, T0.AddMinutes(5));
+        var accepted = (await Replays.AcceptAsync(command, CancellationToken.None))!;
+        using var shutdown = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Replays.RunAsync(accepted, shutdown.Token));
+
+        await using var scope = provider.CreateAsyncScope();
+        var stored = await scope.ServiceProvider.GetRequiredService<AgentDbContext>().Set<ReplayRequest>().SingleAsync();
+        Assert.Equal(PassingReplayStates.Running, stored.State);
+    }
+
+    [Fact]
     public async Task SourceReplay_PassesTheLoopFilterAndDropsOtherLoops()
     {
         source.Passings = [At(0, "loop-1"), At(1, "loop-2"), At(2, "loop-3")];
@@ -250,7 +343,7 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
 
         var read = new List<Passing>();
         await foreach (var passing in dummy.ReadAsync(new PassingReplayRange(T0, T0.AddHours(1), ["dummy-loop-2"]), CancellationToken.None))
-            read.Add(passing);
+            read.Add(passing.Passing!);
 
         Assert.NotEmpty(read);
         Assert.All(read, p => Assert.True(p.LoopId == "dummy-loop-2" && p.Time < T0.AddMinutes(30)));
@@ -266,7 +359,16 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
 
     private sealed class FakeSource : IPassingReplaySource
     {
-        public List<Passing> Passings { get; set; } = [];
+        public List<PassingReplayItem> Items { get; set; } = [];
+        public List<Passing> Passings { set => Items = [.. value.Select(p => (PassingReplayItem)p)]; }
+        /// <summary>Thrown by ReadAsync itself, before enumeration starts.</summary>
+        public Exception? ThrowAtStart { get; set; }
+        /// <summary>Thrown after the items.</summary>
+        public Exception? ThrowAfter { get; set; }
+        /// <summary>After the items, wait for cancellation instead of ending (a source with no end signal).</summary>
+        public bool NeverEnds { get; set; }
+        /// <summary>After the items, hang and ignore the token (a buggy source).</summary>
+        public bool IgnoresCancellation { get; set; }
         public List<PassingReplayRange> Ranges { get; } = [];
         public bool ReadsInTimeOrder { get; set; }
         public PassingReplayCapability? Capability { get; set; } =
@@ -274,16 +376,25 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
 
         public PassingReplayCapability? Describe() => Capability;
 
-        public async IAsyncEnumerable<Passing> ReadAsync(PassingReplayRange range, [EnumeratorCancellation] CancellationToken cancellationToken)
+        public IAsyncEnumerable<PassingReplayItem> ReadAsync(PassingReplayRange range, CancellationToken cancellationToken)
+        {
+            if (ThrowAtStart is { } exception) throw exception;
+            return Read(range, cancellationToken);
+        }
+
+        private async IAsyncEnumerable<PassingReplayItem> Read(PassingReplayRange range, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             Ranges.Add(range);
-            foreach (var passing in Passings)
+            foreach (var item in Items)
             {
                 // Out of range on purpose for some tests; the replay must drop them.
-                if (passing.Time < range.FromUtc) continue;
+                if (item.Passing is { } passing && passing.Time < range.FromUtc) continue;
                 cancellationToken.ThrowIfCancellationRequested();
-                yield return passing;
+                yield return item;
             }
+            if (ThrowAfter is { } exception) throw exception;
+            if (NeverEnds) await Task.Delay(Timeout.Infinite, cancellationToken);
+            if (IgnoresCancellation) await new TaskCompletionSource().Task;
             await Task.CompletedTask;
         }
 

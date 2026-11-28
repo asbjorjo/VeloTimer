@@ -26,6 +26,14 @@ public sealed class ReplayOptions
     /// <summary>Pause between chunks, and between backlog checks while waiting.</summary>
     public TimeSpan ChunkPause { get; set; } = TimeSpan.FromMilliseconds(500);
 
+    /// <summary>
+    /// Longest a <c>Source</c> replay may run, counted from each start (a replay resumed after a restart gets the full
+    /// time again). After it the replay cancels <see cref="IPassingReplaySource.ReadAsync"/>, publishes what was read and
+    /// fails with reason <c>Timeout</c>, so a source that never ends cannot keep the agent <c>Busy</c>. Time a replay spends held while the agent is paused counts too. Null or zero turns
+    /// the limit off. Raise it for a database-backed source with years of history.
+    /// </summary>
+    public TimeSpan? SourceMaxDuration { get; set; } = TimeSpan.FromHours(6);
+
     /// <summary>Minimum time between <c>Running</c> progress reports.</summary>
     public TimeSpan ProgressInterval { get; set; } = TimeSpan.FromSeconds(5);
 }

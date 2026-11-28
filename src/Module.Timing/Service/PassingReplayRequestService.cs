@@ -157,6 +157,7 @@ public sealed class PassingReplayRequestService(TimingDbContext storage, IMessag
         replay.Read = status.Read;
         replay.Published = status.Published;
         replay.NewInAgentStore = status.NewInAgentStore;
+        replay.AgentRejected = status.Rejected;
         replay.Reason = status.Reason;
         replay.UpdatedAt = _time.GetUtcNow().UtcDateTime;
         await storage.SaveChangesAsync(cancellationToken);

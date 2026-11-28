@@ -339,7 +339,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
             RequestedByUserId = replay.RequestedByUserId, Note = replay.Note, CreatedAt = replay.CreatedAt.UtcDateTime,
             ExpiresAt = replay.ExpiresAt.UtcDateTime, State = replay.State ?? "", Reason = replay.Reason,
             StatusReportedAt = replay.StatusReportedAt?.UtcDateTime, UpdatedAt = replay.UpdatedAt.UtcDateTime,
-            Read = replay.Read, Published = replay.Published, NewInAgentStore = replay.NewInAgentStore,
+            Read = replay.Read, Published = replay.Published, NewInAgentStore = replay.NewInAgentStore, AgentRejected = replay.AgentRejected,
             Recorded = replay.Recorded, Duplicate = replay.Duplicate, Conflict = replay.Conflict, Rejected = replay.Rejected
         };
     }

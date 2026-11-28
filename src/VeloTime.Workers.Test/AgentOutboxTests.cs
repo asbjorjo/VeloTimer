@@ -161,7 +161,7 @@ public sealed class AgentOutboxTests : IAsyncLifetime
     {
         public bool ReadsInTimeOrder => true;
         public PassingReplayCapability? Describe() => new(VeloTime.Agent.Interface.PassingReplayModes.Source, null, null, true);
-        public async IAsyncEnumerable<Passing> ReadAsync(VeloTime.Agent.Replay.PassingReplayRange range,
+        public async IAsyncEnumerable<VeloTime.Agent.Replay.PassingReplayItem> ReadAsync(VeloTime.Agent.Replay.PassingReplayRange range,
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
         {
             foreach (var passing in passings) yield return passing;

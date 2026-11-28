@@ -53,7 +53,12 @@ public sealed class PassingReplayPanelTests
                 Read = 12, Published = 12, Recorded = 3, Duplicate = 9
             },
             new() { RequestId = Guid.NewGuid(), Mode = "AgentStore", State = "Rejected", Reason = "Busy" },
-            new() { RequestId = Guid.NewGuid(), Mode = "Source", State = "Running", Read = 40, Recorded = 7, Duplicate = 33, NewInAgentStore = 7 }
+            new() { RequestId = Guid.NewGuid(), Mode = "Source", State = "Running", Read = 40, Recorded = 7, Duplicate = 33, NewInAgentStore = 7 },
+            new()
+            {
+                RequestId = Guid.NewGuid(), Mode = "Source", State = "Failed", Reason = "Timeout", Read = 5, Recorded = 5,
+                NewInAgentStore = 5, AgentRejected = 2
+            }
         };
 
         var html = await Render(StoreReport(), history);
@@ -61,7 +66,9 @@ public sealed class PassingReplayPanelTests
         Assert.Contains("From the agent&#x27;s store (L1)", html);
         Assert.Contains("12 read, 3 recorded, 9 duplicates, 0 conflicts, 0 rejected", html);
         Assert.Contains("Rejected: A replay is already running for this agent.", html);
-        Assert.Contains("40 read, 7 recorded, 33 duplicates, 0 conflicts, 0 rejected, 7 new to the agent", html);
+        Assert.Contains("40 read, 7 recorded, 33 duplicates, 0 conflicts, 0 rejected, 7 new to the agent<", html);
+        Assert.Contains("Failed: The replay ran longer than the agent allows and was stopped.", html);
+        Assert.Contains("5 read, 5 recorded, 0 duplicates, 0 conflicts, 0 rejected, 5 new to the agent, 2 rejected by the agent", html);
     }
 
     private static async Task<string> Render(AgentCapabilitiesDTO? report, IReadOnlyList<PassingReplayRequestDTO> history)

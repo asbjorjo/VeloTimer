@@ -188,8 +188,10 @@
     internal string Counts(PassingReplayRequestDTO replay)
     {
         string summary = L["ReplayCountsSummary", replay.Read, replay.Recorded, replay.Duplicate, replay.Conflict, replay.Rejected];
-        // Source replays also say how many passings the agent itself had missed.
-        return replay.Mode == "Source" ? L["ReplayCountsWithNew", summary, replay.NewInAgentStore] : summary;
+        // Source replays also say how many passings the agent itself had missed, and how many records it could not map.
+        if (replay.Mode != "Source") return summary;
+        summary = L["ReplayCountsWithNew", summary, replay.NewInAgentStore];
+        return replay.AgentRejected > 0 ? L["ReplayCountsWithAgentRejected", summary, replay.AgentRejected] : summary;
     }
 
     public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }

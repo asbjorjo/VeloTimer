@@ -56,6 +56,18 @@ public static class PassingReplayRejectionReasons
     public const string Paused = "Paused";
 }
 
+/// <summary>
+/// Values of <see cref="Messages.Events.PassingReplayStatusV1.Reason"/> for a <c>Failed</c> replay with a known cause.
+/// Any other failure carries a free-text reason. Passings read before the failure were published.
+/// </summary>
+public static class PassingReplayFailureReasons
+{
+    /// <summary>The timing source went away while the replay read it (decoder or server disconnected). Retry later.</summary>
+    public const string SourceUnavailable = "SourceUnavailable";
+    /// <summary>The replay ran longer than the agent's maximum replay duration and was stopped.</summary>
+    public const string Timeout = "Timeout";
+}
+
 /// <summary>Topic, header and protocol constants shared by agents and the platform for the agent control plane.</summary>
 public static class AgentControl
 {

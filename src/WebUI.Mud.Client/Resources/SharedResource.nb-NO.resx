@@ -806,6 +806,7 @@
   <data name="ReplayRequestFailed" xml:space="preserve"><value>Forespørselen kunne ikke sendes.</value></data>
   <data name="ReplayCountsSummary" xml:space="preserve"><value>{0} lest, {1} registrert, {2} duplikater, {3} konflikter, {4} avvist</value></data>
   <data name="ReplayCountsWithNew" xml:space="preserve"><value>{0}, {1} nye for agenten</value></data>
+  <data name="ReplayCountsWithAgentRejected" xml:space="preserve"><value>{0}, {1} avvist av agenten</value></data>
   <data name="ReplayReasonNoCapabilityReport" xml:space="preserve"><value>Agenten har ikke sendt en funksjonsrapport ennå.</value></data>
   <data name="ReplayReasonUnsupportedMode" xml:space="preserve"><value>Agenten kan ikke sende på nytt fra denne kilden.</value></data>
   <data name="ReplayReasonInvalidRange" xml:space="preserve"><value>Starten må være før slutten.</value></data>
@@ -816,6 +817,7 @@
   <data name="ReplayReasonPaused" xml:space="preserve"><value>Agenten er satt på pause. Den sender ingen passeringer på nytt før den gjenopptas.</value></data>
   <data name="ReplayReasonExpired" xml:space="preserve"><value>Agenten mottok forespørselen etter at den var utløpt.</value></data>
   <data name="ReplayReasonSourceUnavailable" xml:space="preserve"><value>Tidtakingskilden er ikke tilgjengelig for agenten.</value></data>
+  <data name="ReplayReasonTimeout" xml:space="preserve"><value>Sendingen tok lengre tid enn agenten tillater og ble stoppet. Passeringer lest før det ble sendt.</value></data>
   <data name="ReplayReasonNoteTooLong" xml:space="preserve"><value>Merknaden er for lang.</value></data>
   <data name="ReplayStatePending" xml:space="preserve"><value>Venter på agenten</value></data>
   <data name="ReplayStateAccepted" xml:space="preserve"><value>Godtatt</value></data>
