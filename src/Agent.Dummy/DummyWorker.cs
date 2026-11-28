@@ -1,32 +1,24 @@
-using System.Globalization;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
-using VeloTime.Agent.Identity;
-using VeloTime.Agent.Interface;
 using VeloTime.Agent.Model;
 using VeloTime.Agent.Service;
 
 namespace VeloTime.Agent.Dummy
 {
     /// <summary>
-    /// Simulates a small group of riders circulating over a fixed set of loops. Every passing carries a stable
-    /// SourcePassingId from PassingId.Create. Everything goes through <see cref="MessagingService"/>, so passings land in
-    /// the agent store and the dummy advertises and serves <c>AgentStore</c> replays (which exercise Timing's
-    /// deduplication). Passings carry a numeric strength and hit count (occasionally flagged low), and
-    /// every loop sends a status sample every <see cref="StatusInterval"/> with random-walk noise, so the loop health
-    /// pages have data to graph in development.
+    /// Simulates a small group of riders circulating over a fixed set of loops, sending each passing of
+    /// <see cref="DummySchedule"/> as its time comes. Every passing carries a stable SourcePassingId from PassingId.Create.
+    /// Everything goes through <see cref="MessagingService"/>, so passings land in the agent store and the dummy
+    /// advertises and serves <c>AgentStore</c> replays; with <c>Dummy:ReplaySource:Enabled</c> it also serves
+    /// <c>Source</c> replays from the same timetable. Passings carry a numeric strength and hit count (occasionally
+    /// flagged low), and every loop sends a status sample every <see cref="StatusInterval"/> with random-walk noise, so
+    /// the loop health pages have data to graph in development.
     /// </summary>
     internal class DummyWorker : IHostedService
     {
-        private static readonly string[] Loops = ["dummy-loop-1", "dummy-loop-2", "dummy-loop-3"];
-        // Valid ProChip IDs (106187718 is printed HT-24422).
-        private static readonly string[] Transponders = ["106187718", "106187719", "106187720", "106187721", "106187722"];
-        private const double WeakReadProbability = 0.08;
-        private const double NominalStrength = 120;
-        private const double LowStrengthThreshold = 70;
-        private const int NominalHits = 40;
-        private const int LowHitsThreshold = 12;
+        private static readonly string[] Loops = DummySchedule.Loops;
+        private static readonly TimeSpan PassingPoll = TimeSpan.FromSeconds(1);
         private const double NominalNoise = 20;
         private static readonly TimeSpan StatusInterval = TimeSpan.FromSeconds(5);
         // 35 °C in kelvin; the contract uses SI units.
@@ -62,58 +54,30 @@ namespace VeloTime.Agent.Dummy
 
         private async Task RunAsync(CancellationToken cancellationToken)
         {
-            var random = new Random();
-            var nextLoop = Transponders.ToDictionary(t => t, _ => random.Next(Loops.Length));
-
+            // Passings while the dummy was down are not sent; a Source replay recovers them.
+            var sentUntil = DateTime.UtcNow;
             try
             {
-                while (!cancellationToken.IsCancellationRequested)
+                using var timer = new PeriodicTimer(PassingPoll);
+                while (await timer.WaitForNextTickAsync(cancellationToken))
                 {
-                    var transponder = Transponders[random.Next(Transponders.Length)];
-                    var loop = nextLoop[transponder];
-                    nextLoop[transponder] = (loop + 1) % Loops.Length;
-
-                    var time = DateTime.UtcNow;
-                    var passing = WithSignal(new Passing
+                    var now = DateTime.UtcNow;
+                    var due = DummySchedule.Between(sentUntil, now).ToList();
+                    try
                     {
-                        Id = PassingId.Create("Dummy", transponder, Loops[loop], time.ToString("O", CultureInfo.InvariantCulture)),
-                        Time = time,
-                        TransponderType = TransponderTypes.MylapsProChip,
-                        TransponderId = transponder,
-                        LoopId = Loops[loop]
-                    }, random);
-                    await SendAsync(service => service.SendEventsAsync([passing], cancellationToken));
-
-                    await Task.Delay(TimeSpan.FromSeconds(random.Next(1, 6)), cancellationToken);
+                        if (due.Count > 0) await SendAsync(service => service.SendEventsAsync(due, cancellationToken));
+                        sentUntil = now;
+                    }
+                    catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        // Not advancing means the same passings are tried again on the next tick.
+                        logger.LogWarning(exception, "Could not store {Count} passings; retrying.", due.Count);
+                    }
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
             }
-        }
-
-        private static Passing WithSignal(Passing passing, Random random)
-        {
-            var weak = random.NextDouble() < WeakReadProbability;
-            var strength = weak
-                ? LowStrengthThreshold * (0.6 + 0.4 * random.NextDouble())
-                : NominalStrength + 20 * (random.NextDouble() - 0.5);
-            var hits = weak && random.NextDouble() < 0.5
-                ? random.Next(4, LowHitsThreshold)
-                : NominalHits + random.Next(-8, 9);
-            return new Passing
-            {
-                Id = passing.Id,
-                Time = passing.Time,
-                TransponderType = passing.TransponderType,
-                TransponderId = passing.TransponderId,
-                LoopId = passing.LoopId,
-                Strength = Math.Round(strength, 1),
-                Hits = hits,
-                LowStrength = strength < LowStrengthThreshold,
-                LowHits = hits < LowHitsThreshold,
-                LowBattery = random.NextDouble() < 0.01
-            };
         }
 
         private async Task RunStatusAsync(CancellationToken cancellationToken)

@@ -89,6 +89,14 @@ namespace VeloTime.Agent.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("request_id");
 
+                    b.Property<Guid?>("CheckpointId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("checkpoint_id");
+
+                    b.Property<DateTime?>("CheckpointTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checkpoint_time");
+
                     b.Property<DateTime>("FromUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("from_utc");
@@ -103,6 +111,10 @@ namespace VeloTime.Agent.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("mode");
+
+                    b.Property<int>("NewInAgentStore")
+                        .HasColumnType("integer")
+                        .HasColumnName("new_in_agent_store");
 
                     b.Property<int>("Published")
                         .HasColumnType("integer")

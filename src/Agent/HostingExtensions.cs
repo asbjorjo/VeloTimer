@@ -191,6 +191,8 @@ public static class StartupExtensions
         services.AddOptions<ReplayOptions>().Bind(configuration.GetSection(ReplayOptions.Section));
         services.AddSingleton<AgentStoreReplayCapabilityProvider>();
         services.AddSingleton<IAgentCapabilityProvider>(provider => provider.GetRequiredService<AgentStoreReplayCapabilityProvider>());
+        services.AddSingleton<SourceReplayCapabilityProvider>();
+        services.AddSingleton<IAgentCapabilityProvider>(provider => provider.GetRequiredService<SourceReplayCapabilityProvider>());
         services.AddSingleton<IOutboxBacklog, PostgreSqlOutboxBacklog>();
         services.AddSingleton<PassingReplayService>();
         services.AddSingleton<PassingReplayWorker>();

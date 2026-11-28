@@ -38,6 +38,7 @@ public sealed class AgentReplayTests : IAsyncDisposable
         services.AddScoped<MessagingService>();
         services.AddSingleton(Options.Create(options));
         services.AddSingleton<AgentStoreReplayCapabilityProvider>();
+        services.AddSingleton<SourceReplayCapabilityProvider>();
         services.AddSingleton<IOutboxBacklog>(backlog);
         services.AddSingleton<PassingReplayService>();
         provider = services.BuildServiceProvider();
@@ -135,6 +136,7 @@ public sealed class AgentReplayTests : IAsyncDisposable
     public static TheoryData<string, Func<ReplayPassingsCommandV1>> Rejections => new()
     {
         { PassingReplayRejectionReasons.Expired, () => Command(T0, T0.AddMinutes(5), expires: DateTime.UtcNow.AddSeconds(-1)) },
+        // This agent registers no IPassingReplaySource.
         { PassingReplayRejectionReasons.UnsupportedMode, () => Command(T0, T0.AddMinutes(5), mode: PassingReplayModes.Source) },
         { PassingReplayRejectionReasons.InvalidRange, () => Command(T0, T0) },
         { PassingReplayRejectionReasons.RangeTooLong, () => Command(T0, T0.AddDays(31)) },
@@ -225,7 +227,7 @@ public sealed class AgentReplayTests : IAsyncDisposable
         Assert.Empty(await capability.GetCapabilitiesAsync(CancellationToken.None));
     }
 
-    private sealed class FakeBacklog : IOutboxBacklog
+    internal sealed class FakeBacklog : IOutboxBacklog
     {
         public Queue<int> Pending { get; } = new();
         public int Checks { get; private set; }
