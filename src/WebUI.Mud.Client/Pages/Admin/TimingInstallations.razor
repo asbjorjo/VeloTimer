@@ -29,7 +29,7 @@
                 <MudTd DataLabel="@L["Agent"]" Style="overflow-wrap:anywhere"><MudLink Href="@($"/admin/timing/installations/{context.Id}")">@context.AgentId</MudLink></MudTd>
                 <MudTd DataLabel="@L["Facility"]">@FacilityName(context.FacilityId)</MudTd><MudTd DataLabel="@L["System"]">@TimingSystemName(context.TimingSystem.Name)</MudTd>
                 <MudTd DataLabel="@L["TimingPoints"]">@context.TimingPoints.Count</MudTd><MudTd DataLabel="@L["LastSeen"]">@Display.Timestamp(context.LastSeen)</MudTd>
-                <MudTd DataLabel="@L["Actions"]"><MudTooltip Text="@L["DeleteInstallationAction"]"><MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Color="Color.Error" OnClick="() => Delete(context)" Disabled="_busy" aria-label="@L["DeleteInstallationAction"]" /></MudTooltip></MudTd>
+                <MudTd DataLabel="@L["Actions"]"><MudTooltip Text="@L["LoopHealthTitle"]"><MudIconButton Icon="@Icons.Material.Filled.ShowChart" Href="@($"/admin/timing/installations/{context.Id}/loop-health")" aria-label="@L["LoopHealthTitle"]" /></MudTooltip><MudTooltip Text="@L["DeleteInstallationAction"]"><MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Color="Color.Error" OnClick="() => Delete(context)" Disabled="_busy" aria-label="@L["DeleteInstallationAction"]" /></MudTooltip></MudTd>
             </RowTemplate>
             <NoRecordsContent><MudText>@L["NoInstallations"]</MudText></NoRecordsContent>
             <PagerContent><MudTablePager /></PagerContent>

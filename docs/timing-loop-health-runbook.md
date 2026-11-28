@@ -59,4 +59,9 @@ With an OTLP-to-Prometheus pipeline, dots become underscores and the unit is app
 
 ## Where to look in the UI
 
-The admin loop health pages (Phase 5 of the plan) show these series over time per installation and loop. Until they ship, query `timing.loop_status_rollup` for history (average noise is `noise_sum / samples`; each optional value has its own sample count) and `timing.passing` for flagged passings.
+Timing admins find **Loop health** under Timing administration, or through the chart button on each row of *Installations*.
+
+- **Loop health** (`/admin/timing/loop-health`) lists every loop by installation with a status chip, the latest status time and noise, a one-hour noise sparkline, and the last hour's passings with the share flagged low strength and low hits. Chips: *No status* (never sent one), *Stale* (no sample for 2 min), *No time sync*, *Weak reads* (at least 20 passings and more than 20% flagged), otherwise *OK*.
+- **Loop health history** (`/admin/timing/installations/{id}/loop-health`) charts noise, strength (mean and 10th percentile), the signal-to-noise estimate, passings and decoder warnings, distinct transponders with warnings, mean hits, decoder temperature (°C), input voltage and the unsynchronised share, for a range preset (1 h to 30 days, refreshed every 30 s) or custom days. Charts without data are hidden. Below the charts, *Weak transponders* lists flagged chips with links to their status pages.
+
+For raw history, query `timing.loop_status_rollup` (average noise is `noise_sum / samples`; each optional value has its own sample count) and `timing.passing` for flagged passings.

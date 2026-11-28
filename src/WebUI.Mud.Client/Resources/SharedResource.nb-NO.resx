@@ -822,4 +822,61 @@
   <data name="ReplayStateFailed" xml:space="preserve"><value>Feilet</value></data>
   <data name="ReplayStateRejected" xml:space="preserve"><value>Avvist</value></data>
   <data name="ReplayStateExpired" xml:space="preserve"><value>Utløpt, agenten svarte ikke</value></data>
+  <data name="LoopHealthTitle" xml:space="preserve"><value>Sløyfehelse</value></data>
+  <data name="LoopHealthIntro" xml:space="preserve"><value>Nåværende tilstand for hver tidtakingssløyfe. Lav styrke og få treff er dekoderens egne flagg for siste time.</value></data>
+  <data name="LoopHealthDetails" xml:space="preserve"><value>Historikk</value></data>
+  <data name="LoopHealthInstallationTitle" xml:space="preserve"><value>Historikk for sløyfehelse</value></data>
+  <data name="LoopHealthLoadFailed" xml:space="preserve"><value>Sløyfehelse kunne ikke lastes. Prøv igjen senere.</value></data>
+  <data name="LoopHealthRangeInvalid" xml:space="preserve"><value>Valgt periode eller intervall er ikke tillatt. Velg en kortere periode eller et grovere intervall.</value></data>
+  <data name="LoopHealthLoop" xml:space="preserve"><value>Sløyfe</value></data>
+  <data name="LoopHealthLoops" xml:space="preserve"><value>Sløyfer</value></data>
+  <data name="LoopHealthLastStatus" xml:space="preserve"><value>Siste status</value></data>
+  <data name="LoopHealthNoise" xml:space="preserve"><value>Støy</value></data>
+  <data name="LoopHealthNoiseLastHour" xml:space="preserve"><value>Støy, siste time</value></data>
+  <data name="LoopHealthPassingsLastHour" xml:space="preserve"><value>Passeringer, siste time</value></data>
+  <data name="LoopHealthPassings" xml:space="preserve"><value>Passeringer</value></data>
+  <data name="LoopHealthTransponders" xml:space="preserve"><value>Transpondere</value></data>
+  <data name="LoopHealthLowStrength" xml:space="preserve"><value>Lav styrke</value></data>
+  <data name="LoopHealthLowHits" xml:space="preserve"><value>Få treff</value></data>
+  <data name="LoopHealthLowBattery" xml:space="preserve"><value>Lavt batteri</value></data>
+  <data name="LoopHealthStateOk" xml:space="preserve"><value>OK</value></data>
+  <data name="LoopHealthStateNoStatus" xml:space="preserve"><value>Ingen status</value></data>
+  <data name="LoopHealthStateStale" xml:space="preserve"><value>Utdatert</value></data>
+  <data name="LoopHealthStateNoTimeSync" xml:space="preserve"><value>Ingen tidssynk</value></data>
+  <data name="LoopHealthStateWeakReads" xml:space="preserve"><value>Svake avlesninger</value></data>
+  <data name="LoopHealthRange1h" xml:space="preserve"><value>1 time</value></data>
+  <data name="LoopHealthRange6h" xml:space="preserve"><value>6 timer</value></data>
+  <data name="LoopHealthRange24h" xml:space="preserve"><value>24 timer</value></data>
+  <data name="LoopHealthRange7d" xml:space="preserve"><value>7 dager</value></data>
+  <data name="LoopHealthRange30d" xml:space="preserve"><value>30 dager</value></data>
+  <data name="LoopHealthRangeCustom" xml:space="preserve"><value>Egendefinert</value></data>
+  <data name="LoopHealthToDay" xml:space="preserve"><value>Til (inkludert)</value></data>
+  <data name="LoopHealthBucket" xml:space="preserve"><value>Intervall</value></data>
+  <data name="LoopHealthBucketauto" xml:space="preserve"><value>Automatisk</value></data>
+  <data name="LoopHealthBucket5m" xml:space="preserve"><value>5 minutter</value></data>
+  <data name="LoopHealthBucket1h" xml:space="preserve"><value>1 time</value></data>
+  <data name="LoopHealthBucket1d" xml:space="preserve"><value>1 dag</value></data>
+  <data name="LoopHealthAutoRefresh" xml:space="preserve"><value>Oppdateres hvert 30. sekund</value></data>
+  <data name="LoopHealthNoData" xml:space="preserve"><value>Ingen statusmålinger eller passeringer i denne perioden.</value></data>
+  <data name="LoopHealthDecoderUnits" xml:space="preserve"><value>I dekoderens egne enheter.</value></data>
+  <data name="LoopHealthMin" xml:space="preserve"><value>min</value></data>
+  <data name="LoopHealthMax" xml:space="preserve"><value>maks</value></data>
+  <data name="LoopHealthMean" xml:space="preserve"><value>snitt</value></data>
+  <data name="LoopHealthP10" xml:space="preserve"><value>10. persentil</value></data>
+  <data name="LoopHealthNoiseChart" xml:space="preserve"><value>Støy</value></data>
+  <data name="LoopHealthStrengthChart" xml:space="preserve"><value>Signalstyrke</value></data>
+  <data name="LoopHealthSnrChart" xml:space="preserve"><value>Estimert signal/støy</value></data>
+  <data name="LoopHealthSnrNote" xml:space="preserve"><value>Snittstyrke delt på snittstøy. Vises bare når agenten rapporterer begge på samme skala.</value></data>
+  <data name="LoopHealthPassingsChart" xml:space="preserve"><value>Passeringer og dekodervarsler</value></data>
+  <data name="LoopHealthWeakTranspondersChart" xml:space="preserve"><value>Unike transpondere med varsler</value></data>
+  <data name="LoopHealthHitsChart" xml:space="preserve"><value>Snitt treff per passering</value></data>
+  <data name="LoopHealthTemperatureChart" xml:space="preserve"><value>Dekodertemperatur (°C)</value></data>
+  <data name="LoopHealthVoltageChart" xml:space="preserve"><value>Dekoderens inngangsspenning (V)</value></data>
+  <data name="LoopHealthSyncChart" xml:space="preserve"><value>Andel målinger uten tidssynk</value></data>
+  <data name="LoopHealthWeakTransponders" xml:space="preserve"><value>Svake transpondere</value></data>
+  <data name="LoopHealthWeakTranspondersIntro" xml:space="preserve"><value>Transpondere som dekoderne flagget med lav styrke eller få treff i perioden. En transponder som er svak på de fleste sløyfer tyder på brikken; mange svake transpondere på én sløyfe tyder på sløyfen.</value></data>
+  <data name="LoopHealthWeakShare" xml:space="preserve"><value>Andel svake</value></data>
+  <data name="LoopHealthWeakLoops" xml:space="preserve"><value>Svak på sløyfer</value></data>
+  <data name="LoopHealthWeakLoopsOf" xml:space="preserve"><value>{0} av {1}</value></data>
+  <data name="LoopHealthNoWeakTransponders" xml:space="preserve"><value>Ingen transpondere ble flagget i perioden.</value></data>
 </root>

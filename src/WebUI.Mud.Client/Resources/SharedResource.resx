@@ -822,4 +822,61 @@
   <data name="ReplayStateFailed" xml:space="preserve"><value>Failed</value></data>
   <data name="ReplayStateRejected" xml:space="preserve"><value>Rejected</value></data>
   <data name="ReplayStateExpired" xml:space="preserve"><value>Expired, the agent did not answer</value></data>
+  <data name="LoopHealthTitle" xml:space="preserve"><value>Loop health</value></data>
+  <data name="LoopHealthIntro" xml:space="preserve"><value>Current state of each timing loop. Low strength and low hits are the decoder's own flags over the last hour.</value></data>
+  <data name="LoopHealthDetails" xml:space="preserve"><value>History</value></data>
+  <data name="LoopHealthInstallationTitle" xml:space="preserve"><value>Loop health history</value></data>
+  <data name="LoopHealthLoadFailed" xml:space="preserve"><value>Loop health could not be loaded. Retry later.</value></data>
+  <data name="LoopHealthRangeInvalid" xml:space="preserve"><value>The selected range or bucket size is not allowed. Pick a shorter range or a coarser bucket.</value></data>
+  <data name="LoopHealthLoop" xml:space="preserve"><value>Loop</value></data>
+  <data name="LoopHealthLoops" xml:space="preserve"><value>Loops</value></data>
+  <data name="LoopHealthLastStatus" xml:space="preserve"><value>Last status</value></data>
+  <data name="LoopHealthNoise" xml:space="preserve"><value>Noise</value></data>
+  <data name="LoopHealthNoiseLastHour" xml:space="preserve"><value>Noise, last hour</value></data>
+  <data name="LoopHealthPassingsLastHour" xml:space="preserve"><value>Passings, last hour</value></data>
+  <data name="LoopHealthPassings" xml:space="preserve"><value>Passings</value></data>
+  <data name="LoopHealthTransponders" xml:space="preserve"><value>Transponders</value></data>
+  <data name="LoopHealthLowStrength" xml:space="preserve"><value>Low strength</value></data>
+  <data name="LoopHealthLowHits" xml:space="preserve"><value>Low hits</value></data>
+  <data name="LoopHealthLowBattery" xml:space="preserve"><value>Low battery</value></data>
+  <data name="LoopHealthStateOk" xml:space="preserve"><value>OK</value></data>
+  <data name="LoopHealthStateNoStatus" xml:space="preserve"><value>No status</value></data>
+  <data name="LoopHealthStateStale" xml:space="preserve"><value>Stale</value></data>
+  <data name="LoopHealthStateNoTimeSync" xml:space="preserve"><value>No time sync</value></data>
+  <data name="LoopHealthStateWeakReads" xml:space="preserve"><value>Weak reads</value></data>
+  <data name="LoopHealthRange1h" xml:space="preserve"><value>1 hour</value></data>
+  <data name="LoopHealthRange6h" xml:space="preserve"><value>6 hours</value></data>
+  <data name="LoopHealthRange24h" xml:space="preserve"><value>24 hours</value></data>
+  <data name="LoopHealthRange7d" xml:space="preserve"><value>7 days</value></data>
+  <data name="LoopHealthRange30d" xml:space="preserve"><value>30 days</value></data>
+  <data name="LoopHealthRangeCustom" xml:space="preserve"><value>Custom</value></data>
+  <data name="LoopHealthToDay" xml:space="preserve"><value>To (inclusive)</value></data>
+  <data name="LoopHealthBucket" xml:space="preserve"><value>Interval</value></data>
+  <data name="LoopHealthBucketauto" xml:space="preserve"><value>Automatic</value></data>
+  <data name="LoopHealthBucket5m" xml:space="preserve"><value>5 minutes</value></data>
+  <data name="LoopHealthBucket1h" xml:space="preserve"><value>1 hour</value></data>
+  <data name="LoopHealthBucket1d" xml:space="preserve"><value>1 day</value></data>
+  <data name="LoopHealthAutoRefresh" xml:space="preserve"><value>Refreshes every 30 seconds</value></data>
+  <data name="LoopHealthNoData" xml:space="preserve"><value>No status samples or passings in this range.</value></data>
+  <data name="LoopHealthDecoderUnits" xml:space="preserve"><value>In the decoder's own units.</value></data>
+  <data name="LoopHealthMin" xml:space="preserve"><value>min</value></data>
+  <data name="LoopHealthMax" xml:space="preserve"><value>max</value></data>
+  <data name="LoopHealthMean" xml:space="preserve"><value>mean</value></data>
+  <data name="LoopHealthP10" xml:space="preserve"><value>10th percentile</value></data>
+  <data name="LoopHealthNoiseChart" xml:space="preserve"><value>Noise</value></data>
+  <data name="LoopHealthStrengthChart" xml:space="preserve"><value>Signal strength</value></data>
+  <data name="LoopHealthSnrChart" xml:space="preserve"><value>Signal-to-noise estimate</value></data>
+  <data name="LoopHealthSnrNote" xml:space="preserve"><value>Mean strength divided by mean noise. Shown only when the agent reports both on the same scale.</value></data>
+  <data name="LoopHealthPassingsChart" xml:space="preserve"><value>Passings and decoder warnings</value></data>
+  <data name="LoopHealthWeakTranspondersChart" xml:space="preserve"><value>Distinct transponders with warnings</value></data>
+  <data name="LoopHealthHitsChart" xml:space="preserve"><value>Mean hits per passing</value></data>
+  <data name="LoopHealthTemperatureChart" xml:space="preserve"><value>Decoder temperature (°C)</value></data>
+  <data name="LoopHealthVoltageChart" xml:space="preserve"><value>Decoder input voltage (V)</value></data>
+  <data name="LoopHealthSyncChart" xml:space="preserve"><value>Share of samples without time sync</value></data>
+  <data name="LoopHealthWeakTransponders" xml:space="preserve"><value>Weak transponders</value></data>
+  <data name="LoopHealthWeakTranspondersIntro" xml:space="preserve"><value>Transponders the decoders flagged with low strength or low hits in this range. A transponder weak on most loops points at the chip; many transponders weak on one loop point at the loop.</value></data>
+  <data name="LoopHealthWeakShare" xml:space="preserve"><value>Weak share</value></data>
+  <data name="LoopHealthWeakLoops" xml:space="preserve"><value>Weak at loops</value></data>
+  <data name="LoopHealthWeakLoopsOf" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="LoopHealthNoWeakTransponders" xml:space="preserve"><value>No transponders were flagged in this range.</value></data>
 </root>
