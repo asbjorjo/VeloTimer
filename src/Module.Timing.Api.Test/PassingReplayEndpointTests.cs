@@ -99,6 +99,34 @@ public sealed class PassingReplayEndpointTests(TimingApiFactory factory) : IClas
         Assert.Single(factory.Messages.ReplayCommands);
     }
 
+    [Fact]
+    public async Task Create_CountsALongRunningReplayAsBusyOnlyWhileItKeepsReporting()
+    {
+        var installation = await AddInstallationAsync();
+        var now = factory.Clock.UtcNow.UtcDateTime;
+        var running = new PassingReplayRequest
+        {
+            Id = Guid.NewGuid(), InstallationId = installation.Id, AgentId = installation.AgentId, Mode = "Source",
+            FromUtc = now.AddYears(-5), ToUtc = now.AddYears(-4), CreatedAt = now.AddHours(-3), ExpiresAt = now.AddHours(-3).AddMinutes(15),
+            State = PassingReplayRequestState.Running, UpdatedAt = now.AddMinutes(-1)
+        };
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<TimingDbContext>();
+            storage.Add(running);
+            await storage.SaveChangesAsync();
+        }
+        using var client = factory.CreateClient();
+        var url = $"/api/timing/admin/installations/{installation.Id}/passing-replays";
+
+        // Its command expired hours ago, but the agent reported a minute ago.
+        await AssertRejectedAsync(await client.PostAsJsonAsync(url, Request()), "Busy");
+
+        // Silent for longer than a command lives: leave the decision to the agent.
+        factory.Clock.UtcNow = factory.Clock.UtcNow.AddMinutes(20);
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync(url, Request())).StatusCode);
+    }
+
     public static TheoryData<string, CreatePassingReplayRequest> InvalidRequests => new()
     {
         { "UnsupportedMode", Request(mode: "Source") },

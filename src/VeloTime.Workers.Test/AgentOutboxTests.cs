@@ -129,6 +129,48 @@ public sealed class AgentOutboxTests : IAsyncLifetime
     }
 
     [PostgreSqlOutboxFact]
+    public async Task SourceReplayStoresMissingPassingsAndPublishesAllWithACheckpoint()
+    {
+        var t0 = new DateTime(2026, 11, 20, 12, 0, 0, DateTimeKind.Utc);
+        var passings = Enumerable.Range(0, 4).Select(i => new Passing
+        {
+            Id = VeloTime.Agent.Identity.PassingId.Create("Test", "source", i.ToString()),
+            Time = t0.AddSeconds(i),
+            TransponderType = "ProChip",
+            TransponderId = "106187718",
+            LoopId = "loop-1"
+        }).ToList();
+        var sender = new TestSender { Available = true };
+        var host = await StartHost(sender, replaySource: new ListSource(passings));
+        await using (var scope = host.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<MessagingService>().SendEventsAsync(passings.Take(2).ToList());
+
+        var replays = host.Services.GetRequiredService<VeloTime.Agent.Replay.PassingReplayService>();
+        var command = new VeloTime.Agent.Interface.Messages.Control.ReplayPassingsCommandV1(Guid.NewGuid(), "test-agent",
+            VeloTime.Agent.Interface.PassingReplayModes.Source, t0, t0.AddMinutes(1), null, DateTime.UtcNow.AddMinutes(15));
+        await replays.RunAsync((await replays.AcceptAsync(command, CancellationToken.None))!, CancellationToken.None);
+
+        bool Replayed(ServiceBusMessage m) => m.ApplicationProperties.TryGetValue("ReplayRequestId", out var id) && Equals(id, command.RequestId.ToString());
+        await WaitUntil(() => Task.FromResult(sender.Delivered.Count(Replayed) == 4));
+        Assert.Equal(4, await Scalar("SELECT count(*)::int FROM agent.passing"));
+        Assert.Equal(1, await Scalar($"SELECT count(*)::int FROM agent.replay_request WHERE request_id = '{command.RequestId}' " +
+            "AND state = 'Completed' AND read = 4 AND published = 4 AND new_in_agent_store = 2 AND checkpoint_time IS NOT NULL"));
+    }
+
+    private sealed class ListSource(IReadOnlyList<Passing> passings) : VeloTime.Agent.Replay.IPassingReplaySource
+    {
+        public bool ReadsInTimeOrder => true;
+        public PassingReplayCapability? Describe() => new(VeloTime.Agent.Interface.PassingReplayModes.Source, null, null, true);
+        public async IAsyncEnumerable<Passing> ReadAsync(VeloTime.Agent.Replay.PassingReplayRange range,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            foreach (var passing in passings) yield return passing;
+            await Task.CompletedTask;
+        }
+        public event EventHandler? CapabilityChanged { add { } remove { } }
+    }
+
+    [PostgreSqlOutboxFact]
     public async Task HostRemainsRunningAndAcceptsAnotherBatchAfterRepeatedBrokerFailures()
     {
         var host = await StartHost(new TestSender());
@@ -520,7 +562,8 @@ public sealed class AgentOutboxTests : IAsyncLifetime
 
     private static LoopConfig Loop(string id) => new() { LoopId = id, Name = id, SystemId = "system", Order = 1 };
 
-    private async Task<IHost> StartHost(TestSender sender, bool reportCapabilities = false)
+    private async Task<IHost> StartHost(TestSender sender, bool reportCapabilities = false,
+        VeloTime.Agent.Replay.IPassingReplaySource? replaySource = null)
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Logging.ClearProviders();
@@ -538,6 +581,7 @@ public sealed class AgentOutboxTests : IAsyncLifetime
         });
         builder.Services.AddSingleton<IControlService, TestControl>();
         builder.ConfigureAgent();
+        if (replaySource is not null) builder.Services.AddSingleton(replaySource);
         builder.Services.ConfigureDbContext<AgentDbContext>(options => options.AddInterceptors(commitFailure, insertGate), ServiceLifetime.Singleton);
         var host = builder.Build();
         hosts.Add(host);

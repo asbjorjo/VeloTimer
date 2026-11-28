@@ -143,7 +143,10 @@ the passings of a time range again. Timing deduplicates them, so replaying a ran
      agent had the passings but Timing lost or rejected them. It covers at most 30 days per request and nothing older
      than the agent's oldest stored passing.
    - **From the timing source** (`Source`) reads the decoder or timing server again. Use it when the agent itself
-     missed passings, for example while it was down. Only agents that implement it offer it.
+     missed passings, for example while it was down. Only agents that implement it offer it, and the source sets its
+     own limits: a decoder may keep only days, a database-backed source can have years and no range limit. What it
+     reads is also added to the agent's store, so a later store replay covers it. For a long history, replay a month
+     or a year per request so each request's counts are easy to check.
 3. Pick the range (start inclusive, end exclusive) and, if offered, the loops. Add a note saying why.
 4. Follow the request in the history list. It moves from *Pending* to *Accepted*, *Running* and *Completed*. One
    replay runs per agent at a time; a second request is refused as *Busy*. A request the agent does not answer
@@ -154,6 +157,7 @@ The counts mean:
 | Count | Meaning |
 |---|---|
 | read | passings the agent found in the range |
+| new to the agent | `Source` only: passings the agent did not have in its store before. Passings it missed while down show up here. |
 | recorded | new passings Timing stored. Statistics picks them up on its own; no recompute is needed. |
 | duplicates | passings Timing already had. Expected for most of a replay. |
 | conflicts | passings that contradict a recorded one; they are kept for review |
@@ -172,7 +176,13 @@ FROM timing.passing_replay_request ORDER BY created_at DESC LIMIT 20;
 
 On the agent, `agent.replay_request` holds each request it handled, so a redelivered command reports its earlier
 result instead of running again. Replays are sent in chunks (`Agent:Replay:ChunkSize`, default 200) and each chunk
-waits for the agent's outbox to drain, so live passings are not held behind a large replay.
+waits for the agent's outbox to drain, so live passings are not held behind a large replay. Each chunk also saves a
+checkpoint, so a replay interrupted by an agent restart continues where it stopped. The exception is a `Source` replay
+from a source that cannot read in time order: it starts the range again, and its counts start over.
+
+A replay of a long history can run for hours. While it keeps reporting progress the platform refuses a second
+request as *Busy* right away; if the agent has been silent for 15 minutes the request goes to the agent, which still
+refuses it while its replay runs.
 
 ### Outbox is not draining
 

@@ -43,6 +43,29 @@ public class MessagingService(IMessageBus messageBus, AgentDbContext dbContext, 
         EnqueueAsync(passings, m => m.ToMessage(), "Replay Passings", cancellationToken,
             headers: new Dictionary<string, object> { [Interface.AgentControl.ReplayRequestIdHeader] = replayRequestId.ToString() });
 
+    /// <summary>
+    /// Enqueues one replay chunk like <see cref="RepublishAsync"/>. With <paramref name="storeIfAbsent"/> (<c>Source</c>
+    /// replays) passings missing from the store are inserted in the same transaction; returns how many were.
+    /// <paramref name="sameTransaction"/> runs before the save with that count, so the replay's checkpoint commits with its chunk.
+    /// </summary>
+    internal async Task<int> ReplayChunkAsync(IReadOnlyCollection<Passing> passings, Guid replayRequestId, bool storeIfAbsent,
+        Action<AgentDbContext, int>? sameTransaction, CancellationToken cancellationToken)
+    {
+        var inserted = 0;
+        Func<Passing[], CancellationToken, Task<Passing[]>>? prepare = storeIfAbsent
+            ? async (batch, token) =>
+            {
+                inserted = (await PreparePassingsAsync(batch, token)).Length;
+                // Publish every passing read, not only the new ones: Timing may be missing any of them.
+                return batch.DistinctBy(p => p.Id).ToArray();
+            }
+            : null;
+        await EnqueueAsync(passings, m => m.ToMessage(), "Replay Passings", cancellationToken, prepare,
+            headers: new Dictionary<string, object> { [Interface.AgentControl.ReplayRequestIdHeader] = replayRequestId.ToString() },
+            beforeSave: sameTransaction is null ? null : () => sameTransaction(dbContext, inserted));
+        return inserted;
+    }
+
     public Task SendEventsAsync(IEnumerable<SegmentConfig> config) => SendEventsAsync(config, CancellationToken.None);
 
     public Task SendEventsAsync(IEnumerable<SegmentConfig> config, CancellationToken cancellationToken) =>
@@ -152,7 +175,7 @@ public class MessagingService(IMessageBus messageBus, AgentDbContext dbContext, 
     private async Task EnqueueAsync<TModel, TMessage>(IEnumerable<TModel> input, Func<TModel, TMessage> map,
         string operation, CancellationToken cancellationToken,
         Func<TModel[], CancellationToken, Task<TModel[]>>? prepare = null, bool processedPassing = false,
-        IDictionary<string, object>? headers = null)
+        IDictionary<string, object>? headers = null, Action? beforeSave = null)
         where TMessage : class
     {
         using var activity = Instrumentation.Source.StartActivity($"Send {operation}");
@@ -175,6 +198,7 @@ public class MessagingService(IMessageBus messageBus, AgentDbContext dbContext, 
                     headers: headers is null ? null : new Dictionary<string, object>(headers),
                     cancellationToken: cancellationToken);
             }
+            beforeSave?.Invoke();
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             accepted = batch.Length;

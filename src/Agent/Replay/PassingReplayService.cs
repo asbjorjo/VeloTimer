@@ -20,6 +20,7 @@ namespace VeloTime.Agent.Replay;
 public sealed class PassingReplayService(
     IServiceScopeFactory scopes,
     AgentStoreReplayCapabilityProvider agentStore,
+    SourceReplayCapabilityProvider source,
     IOutboxBacklog backlog,
     IOptions<ReplayOptions> options,
     ILogger<PassingReplayService> log,
@@ -89,7 +90,8 @@ public sealed class PassingReplayService(
 
     /// <summary>
     /// Returns replays a restart interrupted, reserved so new requests are rejected as <c>Busy</c> until they finish.
-    /// They run again from the start, which is safe: Timing counts passings it already has as duplicates.
+    /// They continue from their checkpoint when they have one, otherwise from the start, which is safe: Timing counts
+    /// passings it already has as duplicates.
     /// </summary>
     public async Task<IReadOnlyList<ReplayRequest>> ReserveInterruptedAsync(CancellationToken cancellationToken)
     {
@@ -107,65 +109,64 @@ public sealed class PassingReplayService(
     {
         // The platform checked against an earlier capability report; this check against current capabilities wins.
         if (now > AsUtc(command.ExpiresAtUtc)) return PassingReplayRejectionReasons.Expired;
-        if (command.Mode != PassingReplayModes.AgentStore || !options.Value.AgentStoreEnabled)
-            return PassingReplayRejectionReasons.UnsupportedMode;
+        PassingReplayCapability? capability;
+        switch (command.Mode)
+        {
+            case PassingReplayModes.AgentStore when options.Value.AgentStoreEnabled:
+                capability = await agentStore.DescribeAsync(cancellationToken);
+                break;
+            case PassingReplayModes.Source when source.Source is not null:
+                capability = source.Describe();
+                if (capability is null) return PassingReplayRejectionReasons.SourceUnavailable;
+                break;
+            default:
+                return PassingReplayRejectionReasons.UnsupportedMode;
+        }
         if (command.FromUtc >= command.ToUtc) return PassingReplayRejectionReasons.InvalidRange;
-        var capability = await agentStore.DescribeAsync(cancellationToken);
         if (capability.MaxRange is { } max && command.ToUtc - command.FromUtc > max) return PassingReplayRejectionReasons.RangeTooLong;
-        if (capability.OldestAvailableUtc is { } oldest && AsUtc(command.ToUtc) <= oldest) return PassingReplayRejectionReasons.OutOfRetention;
+        if (capability.OldestAvailableUtc is { } oldest && AsUtc(command.ToUtc) <= AsUtc(oldest)) return PassingReplayRejectionReasons.OutOfRetention;
         if (command.LoopIds is { Count: > 0 } && !capability.SupportsLoopFilter) return PassingReplayRejectionReasons.LoopFilterUnsupported;
         return null;
     }
 
     /// <summary>
-    /// Re-publishes every stored passing in the request's range in chunks, waiting for the outbox to drain between
-    /// chunks so live passings are never queued behind more than about one chunk. Cancellation (shutdown) leaves the
-    /// request running so it resumes on the next start.
+    /// Publishes every passing in the request's range in chunks, waiting for the outbox to drain before each chunk so
+    /// live passings are never queued behind more than about one chunk. <c>AgentStore</c> reads <c>agent.passing</c>;
+    /// <c>Source</c> reads the agent's <see cref="IPassingReplaySource"/> and stores what is missing. Each chunk commits
+    /// with the request's counts and checkpoint. Cancellation (shutdown) leaves the request running so it resumes on
+    /// the next start.
     /// </summary>
     public async Task RunAsync(ReplayRequest request, CancellationToken cancellationToken)
     {
-        var settings = options.Value;
-        var chunkSize = Math.Max(1, settings.ChunkSize);
-        var maxPending = Math.Max(1, settings.MaxPendingOutbox ?? chunkSize);
         try
         {
-            request.Read = request.Published = 0;
+            var isSource = request.Mode == PassingReplayModes.Source;
+            var replaySource = isSource
+                ? source.Source ?? throw new InvalidOperationException("The agent has no passing replay source.")
+                : null;
+            var resuming = request.CheckpointTime is not null && (!isSource || replaySource!.ReadsInTimeOrder);
+            if (!resuming)
+            {
+                request.Read = request.Published = request.NewInAgentStore = 0;
+                request.CheckpointTime = null;
+                request.CheckpointId = null;
+            }
+            else
+            {
+                log.LogInformation("Replay {RequestId} continues after its checkpoint {Checkpoint:o}.", request.RequestId, request.CheckpointTime);
+            }
             request.Reason = null;
             request.State = PassingReplayStates.Running;
             await SaveAndReportAsync(request, isNew: false, cancellationToken);
-            var lastProgress = time.GetUtcNow();
+            var progress = new Progress(time.GetUtcNow());
 
-            DateTime? afterTime = null;
-            Guid afterId = Guid.Empty;
-            while (true)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                while (await backlog.PendingAsync(cancellationToken) > maxPending)
-                    await Task.Delay(settings.ChunkPause, time, cancellationToken);
-
-                await using var scope = scopes.CreateAsyncScope();
-                var storage = scope.ServiceProvider.GetRequiredService<AgentDbContext>();
-                var chunk = await ReadChunkAsync(storage, request, afterTime, afterId, chunkSize, cancellationToken);
-                if (chunk.Count == 0) break;
-                await scope.ServiceProvider.GetRequiredService<MessagingService>()
-                    .RepublishAsync(chunk, request.RequestId, cancellationToken);
-                request.Read += chunk.Count;
-                request.Published += chunk.Count;
-                afterTime = chunk[^1].Time;
-                afterId = chunk[^1].Id;
-
-                if (time.GetUtcNow() - lastProgress >= settings.ProgressInterval)
-                {
-                    await SaveAndReportAsync(request, isNew: false, cancellationToken);
-                    lastProgress = time.GetUtcNow();
-                }
-                if (chunk.Count < chunkSize) break;
-                await Task.Delay(settings.ChunkPause, time, cancellationToken);
-            }
+            if (replaySource is null) await RunAgentStoreAsync(request, progress, cancellationToken);
+            else await RunSourceAsync(request, replaySource, progress, cancellationToken);
 
             request.State = PassingReplayStates.Completed;
             await SaveAndReportAsync(request, isNew: false, cancellationToken);
-            log.LogInformation("Replay {RequestId} completed: {Published} passings published.", request.RequestId, request.Published);
+            log.LogInformation("Replay {RequestId} completed: {Read} passings read, {Published} published, {New} new in the agent store.",
+                request.RequestId, request.Read, request.Published, request.NewInAgentStore);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -183,6 +184,132 @@ public sealed class PassingReplayService(
         finally
         {
             Interlocked.Decrement(ref outstanding);
+        }
+    }
+
+    private sealed class Progress(DateTimeOffset start)
+    {
+        public DateTimeOffset LastReport { get; set; } = start;
+    }
+
+    private int ChunkSize => Math.Max(1, options.Value.ChunkSize);
+
+    private async Task RunAgentStoreAsync(ReplayRequest request, Progress progress, CancellationToken cancellationToken)
+    {
+        var afterTime = request.CheckpointTime;
+        var afterId = request.CheckpointId ?? Guid.Empty;
+        while (true)
+        {
+            await WaitForOutboxAsync(cancellationToken);
+            List<Passing> chunk;
+            await using (var scope = scopes.CreateAsyncScope())
+            {
+                var storage = scope.ServiceProvider.GetRequiredService<AgentDbContext>();
+                chunk = await ReadChunkAsync(storage, request, afterTime, afterId, ChunkSize, cancellationToken);
+            }
+            if (chunk.Count == 0) break;
+            afterTime = chunk[^1].Time;
+            afterId = chunk[^1].Id;
+            await PublishChunkAsync(request, chunk, storeIfAbsent: false, afterTime, afterId, progress, cancellationToken);
+            if (chunk.Count < ChunkSize) break;
+            await Task.Delay(options.Value.ChunkPause, time, cancellationToken);
+        }
+    }
+
+    private async Task RunSourceAsync(ReplayRequest request, IPassingReplaySource replaySource, Progress progress,
+        CancellationToken cancellationToken)
+    {
+        var chunkSize = ChunkSize;
+        // Passings sharing one time stay in one chunk, so a checkpoint covers every passing up to it.
+        var maxTies = chunkSize * 10;
+        var checkpointing = replaySource.ReadsInTimeOrder;
+        var from = checkpointing && request.CheckpointTime is { } checkpoint ? checkpoint.AddTicks(1) : request.FromUtc;
+        if (from >= request.ToUtc) return;
+        var loops = request.LoopIds;
+        var range = new PassingReplayRange(from, request.ToUtc, loops.Count == 0 ? null : loops);
+        var chunk = new List<Passing>(chunkSize);
+        DateTime? latest = null;
+        var dropped = 0;
+
+        async Task FlushAsync(DateTime? checkpointTime)
+        {
+            await WaitForOutboxAsync(cancellationToken);
+            await PublishChunkAsync(request, chunk, storeIfAbsent: true, checkpointTime, null, progress, cancellationToken);
+            chunk.Clear();
+            await Task.Delay(options.Value.ChunkPause, time, cancellationToken);
+        }
+
+        await foreach (var passing in replaySource.ReadAsync(range, cancellationToken).WithCancellation(cancellationToken))
+        {
+            var at = AsUtc(passing.Time);
+            if (at < from || at >= request.ToUtc || (loops.Count > 0 && !loops.Contains(passing.LoopId)))
+            {
+                dropped++;
+                continue;
+            }
+            if (checkpointing && latest is { } seen && at < seen)
+            {
+                log.LogWarning("Replay {RequestId}: the source said it reads in time order but went back from {Latest:o} to {Time:o}; " +
+                    "this run keeps no checkpoint and a restart begins again from the start.", request.RequestId, seen, at);
+                checkpointing = false;
+                request.CheckpointTime = null;
+                await SaveAndReportAsync(request, isNew: false, cancellationToken);
+            }
+            if (chunk.Count >= chunkSize)
+            {
+                var last = AsUtc(chunk[^1].Time);
+                if (!checkpointing) await FlushAsync(null);
+                else if (at != last) await FlushAsync(last);
+                // Too many passings at one time: everything before it is done.
+                else if (chunk.Count >= maxTies) await FlushAsync(last.AddTicks(-1));
+            }
+            chunk.Add(passing);
+            latest = latest is { } l && l > at ? l : at;
+        }
+        if (chunk.Count > 0) await FlushAsync(checkpointing ? AsUtc(chunk[^1].Time) : null);
+        if (dropped > 0)
+            log.LogWarning("Replay {RequestId}: the source returned {Dropped} passings outside the requested range or loops; they were skipped.",
+                request.RequestId, dropped);
+    }
+
+    private async Task WaitForOutboxAsync(CancellationToken cancellationToken)
+    {
+        var maxPending = Math.Max(1, options.Value.MaxPendingOutbox ?? ChunkSize);
+        cancellationToken.ThrowIfCancellationRequested();
+        while (await backlog.PendingAsync(cancellationToken) > maxPending)
+            await Task.Delay(options.Value.ChunkPause, time, cancellationToken);
+    }
+
+    /// <summary>Enqueues a chunk and, in the same transaction, the request's new counts and checkpoint.</summary>
+    private async Task PublishChunkAsync(ReplayRequest request, List<Passing> chunk, bool storeIfAbsent, DateTime? checkpointTime,
+        Guid? checkpointId, Progress progress, CancellationToken cancellationToken)
+    {
+        var before = (request.Read, request.Published, request.NewInAgentStore, request.CheckpointTime, request.CheckpointId, request.UpdatedAtUtc);
+        var published = storeIfAbsent ? chunk.DistinctBy(p => p.Id).Count() : chunk.Count;
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<MessagingService>().ReplayChunkAsync(chunk, request.RequestId, storeIfAbsent,
+                (storage, inserted) =>
+                {
+                    request.Read += chunk.Count;
+                    request.Published += published;
+                    request.NewInAgentStore += inserted;
+                    request.CheckpointTime = checkpointTime;
+                    request.CheckpointId = checkpointId;
+                    request.UpdatedAtUtc = time.GetUtcNow().UtcDateTime;
+                    storage.Update(request);
+                }, cancellationToken);
+        }
+        catch
+        {
+            (request.Read, request.Published, request.NewInAgentStore, request.CheckpointTime, request.CheckpointId, request.UpdatedAtUtc) = before;
+            throw;
+        }
+        if (time.GetUtcNow() - progress.LastReport >= options.Value.ProgressInterval)
+        {
+            await SaveAndReportAsync(request, isNew: false, cancellationToken);
+            progress.LastReport = time.GetUtcNow();
         }
     }
 
@@ -224,7 +351,7 @@ public sealed class PassingReplayService(
     }
 
     private static PassingReplayStatusV1 Status(ReplayRequest request, string state, DateTime reportedAt) =>
-        new(request.RequestId, reportedAt, state, request.Read, request.Published, NewInAgentStore: 0, request.Reason);
+        new(request.RequestId, reportedAt, state, request.Read, request.Published, request.NewInAgentStore, request.Reason);
 
     private static DateTime AsUtc(DateTime value) => value.Kind switch
     {

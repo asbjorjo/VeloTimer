@@ -805,6 +805,7 @@
   <data name="ReplayRequestedMessage" xml:space="preserve"><value>Ny sending bedt om. Fremdriften vises i listen under.</value></data>
   <data name="ReplayRequestFailed" xml:space="preserve"><value>Forespørselen kunne ikke sendes.</value></data>
   <data name="ReplayCountsSummary" xml:space="preserve"><value>{0} lest, {1} registrert, {2} duplikater, {3} konflikter, {4} avvist</value></data>
+  <data name="ReplayCountsWithNew" xml:space="preserve"><value>{0}, {1} nye for agenten</value></data>
   <data name="ReplayReasonNoCapabilityReport" xml:space="preserve"><value>Agenten har ikke sendt en funksjonsrapport ennå.</value></data>
   <data name="ReplayReasonUnsupportedMode" xml:space="preserve"><value>Agenten kan ikke sende på nytt fra denne kilden.</value></data>
   <data name="ReplayReasonInvalidRange" xml:space="preserve"><value>Starten må være før slutten.</value></data>

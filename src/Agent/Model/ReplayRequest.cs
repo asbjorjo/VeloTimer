@@ -17,6 +17,16 @@ public class ReplayRequest
     public required string State { get; set; }
     public int Read { get; set; }
     public int Published { get; set; }
+    /// <summary>Passings a <c>Source</c> replay added to <c>agent.passing</c>; always 0 for <c>AgentStore</c>.</summary>
+    public int NewInAgentStore { get; set; }
+    /// <summary>
+    /// Resume point, saved with each chunk: every passing up to this time (and, for <c>AgentStore</c>, up to
+    /// <see cref="CheckpointId"/> at that time) is published and counted. Null until the first chunk, and always null
+    /// for a <c>Source</c> replay whose source does not read in time order.
+    /// </summary>
+    public DateTime? CheckpointTime { get; set; }
+    /// <summary>The last published passing at <see cref="CheckpointTime"/>; <c>AgentStore</c> only.</summary>
+    public Guid? CheckpointId { get; set; }
     public string? Reason { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
 

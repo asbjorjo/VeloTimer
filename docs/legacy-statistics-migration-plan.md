@@ -49,6 +49,8 @@ is used once. It calls `ConfigureAgent("VeloTimerV1")` and adds:
   - `HardwarePassingId = passing.id` for tracing.
   - `Id = PassingId.Create("VeloTimerV1", trackSlug, loopId, transponderSystemId, timeTicksUtc)`: canonical
     fields covered by v1's unique key, so IDs survive a dump and restore and never depend on row IDs.
+- **`ReadsInTimeOrder = true`**: the keyset paging by (`time`, `id`) returns passings in time order, so a long
+  replay interrupted by a restart continues from its last chunk instead of starting over (passing replay Phase 3).
 - **`Describe()`** returns mode `Source`, `OldestAvailableUtc = min(time)`, `MaxRange = null`,
   `SupportsLoopFilter = true`. Ranges past `Legacy:CutoverUtc` (see §3) return nothing.
 - **Layout on start.** Sends one `InstallationLayoutEvent` with the five loops (ID and description) so Timing creates
@@ -159,7 +161,7 @@ Per replay request, from the replay history panel: `Read` = selected v1 rows, an
 | Phase | Content | Depends on |
 |---|---|---|
 | 0 | Run preflight queries (§5) and share the numbers. | Access to v1 database (the `Users.Migration` connection) |
-| 1 | Passing replay Phase 3: `Source` mode in the shared agent library. | Already planned |
+| 1 | Passing replay Phase 3: `Source` mode in the shared agent library, with resume checkpoints. | Done (passing replay Phase 3) |
 | 2 | `Agent.Legacy` project: source, mapping, ID derivation, layout event, config, Aspire resource, Helm opt-in job, tests (mapping, ID stability, keyset paging, cutover cap, skipped systems). Make outbox batch size configurable if Phase 0 numbers call for it. | 1 |
 | 3 | Dev run: configure v2 (§2), replay one month, measure throughput and recompute lag, reconcile. Tune. | 2 |
 | 4 | Full replay in production by year, reconcile (§6). | 3 |

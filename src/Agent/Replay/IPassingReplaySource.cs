@@ -12,8 +12,10 @@ public sealed record PassingReplayRange(DateTime FromUtc, DateTime ToUtc, IReadO
 /// <summary>
 /// Implemented by hardware agents that can read passing history from the decoder or timing server behind them, so an
 /// admin can run a <c>Source</c> replay (see <c>docs/passing-replay-plan.md</c>). Optional: register at most one
-/// implementation as a singleton. The shared library wires it into capability reports and replays in Phase 3 of that
-/// plan; until then the contract is fixed so hardware agents can start implementing it.
+/// implementation as a singleton (<c>services.AddSingleton&lt;IPassingReplaySource, MySource&gt;()</c>). The shared
+/// library then advertises the <c>Source</c> mode from <see cref="Describe"/>, checks requests against it, and runs
+/// them: every passing read is stored in <c>agent.passing</c> if absent and published with the replay's
+/// <c>ReplayRequestId</c>, in chunks behind live passings.
 /// </summary>
 /// <remarks>
 /// A passing read here must get the same <see cref="Passing.Id"/> it got when it was read live: derive it with
@@ -29,8 +31,21 @@ public interface IPassingReplaySource
     /// </summary>
     PassingReplayCapability? Describe();
 
-    /// <summary>Reads every passing in <paramref name="range"/> from the source, in any order.</summary>
+    /// <summary>
+    /// Reads every passing in <paramref name="range"/> from the source. Passings outside the range or its loop filter
+    /// are dropped. The order is free unless <see cref="ReadsInTimeOrder"/> is true. Read lazily: the replay pulls one
+    /// chunk at a time, so a long range never needs to fit in memory.
+    /// </summary>
     IAsyncEnumerable<Passing> ReadAsync(PassingReplayRange range, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// True when <see cref="ReadAsync"/> returns passings in ascending <see cref="Passing.Time"/> (ties in any order).
+    /// The replay then saves a checkpoint with every chunk, and a replay interrupted by a restart continues after the
+    /// last complete passing time instead of from the start. Database-backed sources with a long history should say
+    /// yes (keyset paging by time and a unique key is enough). If a source says yes and then goes back in time, the
+    /// checkpoint is dropped for that run and a restart begins again from the start.
+    /// </summary>
+    bool ReadsInTimeOrder => false;
 
     /// <summary>Raised when <see cref="Describe"/> would return something different, so a new report is sent.</summary>
     event EventHandler? CapabilityChanged;
