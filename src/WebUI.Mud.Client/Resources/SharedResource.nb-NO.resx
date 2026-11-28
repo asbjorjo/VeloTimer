@@ -280,10 +280,7 @@
   <data name="LoadMoreOwners" xml:space="preserve"><value>Last inn flere eiere</value></data>
   <data name="OwnerSearchFailed" xml:space="preserve"><value>Kunne ikke fullføre eiersøket. Prøv igjen.</value></data>
   <data name="SelectOwner" xml:space="preserve"><value>Velg en eier fra søkeresultatene.</value></data>
-  <data name="SearchTransponder" xml:space="preserve"><value>Finn transponder etter etikett eller system-ID</value></data>
-  <data name="RetryTransponderSearch" xml:space="preserve"><value>Prøv transpondersøket på nytt</value></data>
   <data name="NoMatchingTransponders" xml:space="preserve"><value>Fant ingen samsvarende transpondere.</value></data>
-  <data name="LoadMoreTransponders" xml:space="preserve"><value>Last inn flere transpondere</value></data>
   <data name="SelectTransponder" xml:space="preserve"><value>Velg en transponder fra søkeresultatene.</value></data>
   <data name="SelectTransponderResults" xml:space="preserve"><value>Velg en transponder fra søkeresultatene.</value></data>
   <data name="AuthDebug" xml:space="preserve"><value>Autentiseringsdiagnostikk</value></data>
@@ -883,4 +880,7 @@
   <data name="LoopHealthWeakLoops" xml:space="preserve"><value>Svak på sløyfer</value></data>
   <data name="LoopHealthWeakLoopsOf" xml:space="preserve"><value>{0} av {1}</value></data>
   <data name="LoopHealthNoWeakTransponders" xml:space="preserve"><value>Ingen transpondere ble flagget i perioden.</value></data>
+  <data name="TransponderSearchHelp" xml:space="preserve"><value>Søk etter etikett, kode, system-ID eller eiernavn</value></data>
+  <data name="RefineTransponderSearch" xml:space="preserve"><value>Flere transpondere passer. Avgrens søket for å snevre inn listen.</value></data>
+  <data name="NoCurrentOwner" xml:space="preserve"><value>Ingen nåværende eier</value></data>
 </root>

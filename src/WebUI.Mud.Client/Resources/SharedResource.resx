@@ -280,10 +280,7 @@
   <data name="LoadMoreOwners" xml:space="preserve"><value>Load more owners</value></data>
   <data name="OwnerSearchFailed" xml:space="preserve"><value>Owner search could not be completed. Please retry.</value></data>
   <data name="SelectOwner" xml:space="preserve"><value>Select an owner from the search results.</value></data>
-  <data name="SearchTransponder" xml:space="preserve"><value>Find transponder by label or system ID</value></data>
-  <data name="RetryTransponderSearch" xml:space="preserve"><value>Retry transponder search</value></data>
   <data name="NoMatchingTransponders" xml:space="preserve"><value>No matching transponders.</value></data>
-  <data name="LoadMoreTransponders" xml:space="preserve"><value>Load more transponders</value></data>
   <data name="SelectTransponder" xml:space="preserve"><value>Select a transponder from the search results.</value></data>
   <data name="SelectTransponderResults" xml:space="preserve"><value>Select a transponder from the search results.</value></data>
   <data name="AuthDebug" xml:space="preserve"><value>Authentication diagnostics</value></data>
@@ -883,4 +880,7 @@
   <data name="LoopHealthWeakLoops" xml:space="preserve"><value>Weak at loops</value></data>
   <data name="LoopHealthWeakLoopsOf" xml:space="preserve"><value>{0} of {1}</value></data>
   <data name="LoopHealthNoWeakTransponders" xml:space="preserve"><value>No transponders were flagged in this range.</value></data>
+  <data name="TransponderSearchHelp" xml:space="preserve"><value>Search by label, code, system ID or owner name</value></data>
+  <data name="RefineTransponderSearch" xml:space="preserve"><value>More transponders match. Refine the search to narrow the list.</value></data>
+  <data name="NoCurrentOwner" xml:space="preserve"><value>No current owner</value></data>
 </root>

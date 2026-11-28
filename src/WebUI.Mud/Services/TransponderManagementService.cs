@@ -28,7 +28,7 @@ public sealed class TransponderManagementService(ITimingClient client, ITranspon
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var candidates = administration
-                        ? await client.LookupTranspondersAsync(candidatePage, 100, "", true, cancellationToken)
+                        ? await client.LookupTranspondersAsync(candidatePage, 100, "", true, null, cancellationToken)
                         : await client.LookupMyTranspondersAsync(candidatePage, 100, "", true, cancellationToken);
                     var names = new Dictionary<Guid, string>();
                     if (administration)
@@ -90,15 +90,6 @@ public sealed class TransponderManagementService(ITimingClient client, ITranspon
             StartInclusive = range.StartInclusive,
             EndExclusive = range.EndExclusive
         };
-
-    public Task<Contracts.TransponderLookupPage> LookupTranspondersAsync(int page, string search, CancellationToken cancellationToken = default) =>
-        Execute(async () =>
-        {
-            ValidatePage(page, 10);
-            var result = await client.LookupTranspondersAsync(page, 10, search, false, cancellationToken);
-            return new Contracts.TransponderLookupPage(result.Items.Select(item =>
-                new Contracts.TransponderLookupItem(item.Id, item.Label, item.SystemId, [])).ToList(), result.TotalCount);
-        });
 
     private static void ValidatePage(int page, int pageSize)
     {

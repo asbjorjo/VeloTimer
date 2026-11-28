@@ -338,18 +338,12 @@ public sealed class TransponderOwnerRenderingTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task TransponderPicker_KeepsSelectionAndOnlyLoadsABoundedLookupWhenEditable(bool disabled)
+    public async Task TransponderPicker_ShowsSelectionByNameCodeTypeAndOwnerWithoutLoadingUpfront(bool disabled)
     {
         var services = CreateServices();
-        var selected = new TransponderLookupItem(Guid.NewGuid(), "Selected transponder", "123", []);
-        var service = PlatformServiceTests.TestProxy.Create<ITransponderManagementService>((method, args) =>
-        {
-            Assert.False(disabled);
-            Assert.Equal(nameof(ITransponderManagementService.LookupTranspondersAsync), method.Name);
-            Assert.Equal(0, args[0]);
-            Assert.Equal("", args[1]);
-            return new TransponderLookupPage([new(Guid.NewGuid(), "Other result", "456", [])], 100);
-        });
+        var id = Guid.NewGuid();
+        var selected = new VeloTime.WebUI.Mud.Client.ViewModel.TransponderOption(id, "Selected transponder", "HT-24422", "MylapsProChip", "Kari");
+        var service = PlatformServiceTests.TestProxy.Create<IAdminLookupService>((_, _) => throw new NotSupportedException("The picker searches only when opened."));
         services.AddSingleton(service);
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
@@ -358,13 +352,9 @@ public sealed class TransponderOwnerRenderingTests
             {
                 [nameof(TransponderPicker.Value)] = selected, [nameof(TransponderPicker.Disabled)] = disabled
             }))).ToHtmlString());
-        Assert.Contains("Selected transponder", html);
-        if (!disabled)
-        {
-            Assert.Contains("Other result", html);
-            Assert.Contains("Load more transponders", html);
-        }
-        Assert.Equal(disabled ? 0 : 1, ((PlatformServiceTests.TestProxy)(object)service).Calls.Count);
+        Assert.Contains("Selected transponder · HT-24422 · MYLAPS ProChip · Kari", System.Net.WebUtility.HtmlDecode(html));
+        Assert.DoesNotContain(id.ToString(), html);
+        Assert.Empty(((PlatformServiceTests.TestProxy)(object)service).Calls);
     }
 
     public class DeferredManagementProxy : System.Reflection.DispatchProxy

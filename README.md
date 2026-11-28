@@ -442,7 +442,21 @@ ownership rows (not distinct transponders). Pages default to 10 rows, with 10/25
 available in the UI and a server maximum of 100. Include history is enabled by
 default; disabling it retains current ownerships and genuinely unassigned
 administrative transponders. Search and history changes restart at the first page.
-The add-ownership transponder selector also searches and loads bounded pages.
+The add-ownership transponder selector is a search field (see below).
+
+Administration pages never ask for or show database UUIDs; they stay only in URLs
+and selected values. Transponders are picked from a search field that matches
+label, printed code (e.g. `HT-24422`), system ID, or current or past owner
+Statistics profile name, and shows label, code, type and current owner for each
+match (10 per search; refine the text for more). Users are shown by Statistics
+profile name. The BFF routes behind this are `GET /api/admin/lookups/transponders`,
+`POST /api/admin/lookups/transponders/resolve`, and
+`POST /api/admin/lookups/users/resolve`, open to every administrator role (the
+`Administration.References` policy). They use Timing `GET /api/timing/transponders/lookup`
+(repeatable `ownerId` matches) and `POST /api/timing/transponders/resolve`, and the
+Statistics owner-profile search and resolve routes, which now accept any
+administrator. Owner names come from Statistics only, so they need no Keycloak
+directory permissions.
 
 **Breaking API change:** the Timing `GET /api/timing/transponders` and
 `GET /api/timing/my/transponders` endpoints, and the corresponding WebUI BFF

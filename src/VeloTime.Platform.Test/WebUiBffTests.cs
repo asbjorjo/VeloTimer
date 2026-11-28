@@ -643,7 +643,7 @@ public sealed partial class WebUiBffTests
 
     private static async Task<WebApplication> CreateAppAsync(IStatisticsService? statistics = null, IStatisticsAdministrationService? administration = null, IInfrastructureAdministrationService? infrastructure = null, IAuthDebugService? authDebug = null,
         ITransponderManagementService? transponders = null, ITransponderOwnerService? owners = null,
-        ITransponderStatusService? status = null, VeloTime.Module.Profiles.Client.IProfilesClient? profiles = null)
+        ITransponderStatusService? status = null, VeloTime.Module.Profiles.Client.IProfilesClient? profiles = null, IAdminLookupService? lookups = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -651,7 +651,7 @@ public sealed partial class WebUiBffTests
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(options => options.EventsType = typeof(TestCookieEvents));
         builder.Services.AddTransient<TestCookieEvents>();
-        AddBffServices(builder.Services, statistics, administration, infrastructure, authDebug, transponders, owners, status, profiles);
+        AddBffServices(builder.Services, statistics, administration, infrastructure, authDebug, transponders, owners, status, profiles, lookups);
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
@@ -673,7 +673,8 @@ public sealed partial class WebUiBffTests
     /// <summary>BFF dependencies shared by fake-cookie and real OIDC callback hosts; authentication is configured by the caller.</summary>
     private static void AddBffServices(IServiceCollection services, IStatisticsService? statistics = null, IStatisticsAdministrationService? administration = null,
         IInfrastructureAdministrationService? infrastructure = null, IAuthDebugService? authDebug = null, ITransponderManagementService? transponders = null,
-        ITransponderOwnerService? owners = null, ITransponderStatusService? status = null, VeloTime.Module.Profiles.Client.IProfilesClient? profiles = null)
+        ITransponderOwnerService? owners = null, ITransponderStatusService? status = null, VeloTime.Module.Profiles.Client.IProfilesClient? profiles = null,
+        IAdminLookupService? lookups = null)
     {
         services.AddSingleton(profiles ?? PlatformServiceTests.TestProxy.Create<VeloTime.Module.Profiles.Client.IProfilesClient>((_, _) => throw new NotSupportedException("Profiles calls require an explicit response.")));
         services.AddAdministrationAuthorization();
@@ -690,6 +691,8 @@ public sealed partial class WebUiBffTests
             nameof(ILoopHealthAdministrationService.GetOverviewAsync) => new TimingContracts.LoopHealthOverview(DateTimeOffset.UnixEpoch, 3600, []),
             _ => throw new NotSupportedException("Loop health series require an explicit test response.")
         }));
+        services.AddSingleton(lookups ?? PlatformServiceTests.TestProxy.Create<IAdminLookupService>((_, _) =>
+            throw new NotSupportedException("Admin lookups require an explicit test response.")));
         services.AddSingleton(owners ?? PlatformServiceTests.TestProxy.Create<ITransponderOwnerService>((_, _) =>
             throw new NotSupportedException("Owner lookups require an explicit test response.")));
         services.AddSingleton(statistics ?? PlatformServiceTests.TestProxy.Create<IStatisticsService>((_, _) => Array.Empty<SampleView>()));
@@ -702,7 +705,6 @@ public sealed partial class WebUiBffTests
         services.AddSingleton(transponders ?? PlatformServiceTests.TestProxy.Create<ITransponderManagementService>((method, _) => method.Name switch
         {
             nameof(ITransponderManagementService.GetTranspondersAsync) => new TimingContracts.TransponderPage([], 0),
-            nameof(ITransponderManagementService.LookupTranspondersAsync) => new TimingContracts.TransponderLookupPage([], 0),
             _ => null
         }));
         services.AddSingleton(infrastructure ?? PlatformServiceTests.TestProxy.Create<IInfrastructureAdministrationService>((method, arguments) => method.Name switch

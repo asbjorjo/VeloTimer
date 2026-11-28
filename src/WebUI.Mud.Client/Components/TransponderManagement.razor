@@ -106,16 +106,7 @@
                 </PropertyColumn>
             }
             <PropertyColumn Property="row => row.OwnerName" Title="@L["Owner"]" FilterOperators="@ContainsFilterOperators">
-                <CellTemplate Context="cell">
-                    @if (Administration && cell.Item.Row.Ownership is { } namedOwnership)
-                    {
-                        <MudTooltip Text="@L["UserId", namedOwnership.OwnerId]"><MudText>@cell.Item.OwnerName</MudText></MudTooltip>
-                    }
-                    else
-                    {
-                        @cell.Item.OwnerName
-                    }
-                </CellTemplate>
+                <CellTemplate Context="cell">@cell.Item.OwnerName</CellTemplate>
             </PropertyColumn>
             <PropertyColumn Property="row => row.OwnedFromDate" Title="@L["From"]" FilterOperators="@DateFilterOperators" Culture="Display.DateTimeCulture">
                 <CellTemplate Context="cell">@Format(cell.Item.Row.Ownership?.OwnedFrom)</CellTemplate>
@@ -165,7 +156,7 @@
     private Task<GridData<GridTransponderRow>> _pageLoad = Task.FromResult(new GridData<GridTransponderRow> { Items = [], TotalItems = 0 });
     private int _page, _version;
     private int _pageSize = 10;
-    private TransponderLookupItem? _selectedTransponder;
+    private TransponderOption? _selectedTransponder;
     private MudForm? _form;
     private bool _busy, _valid, _hasEnd, _showHistory = true;
     private string? _editor, _error;
@@ -381,7 +372,7 @@
         _error = null;
     }
 
-    private Task SelectTransponder(TransponderLookupItem? transponder)
+    private Task SelectTransponder(TransponderOption? transponder)
     {
         _selectedTransponder = transponder;
         _transponderId = transponder?.Id;
@@ -394,7 +385,7 @@
         var ownership = row.Ownership!;
         _ownershipId = ownership.Id;
         _transponderId = row.Transponder.Id;
-        _selectedTransponder = new(row.Transponder.Id, row.Transponder.Label, row.Transponder.SystemId, []);
+        _selectedTransponder = new(row.Transponder.Id, row.Transponder.Label, row.Transponder.SystemId, row.Transponder.Type, OwnerName(ownership.OwnerId));
         _owner = _owners[ownership.OwnerId];
         _from = ZonedInstantDraft.FromInstant(ownership.OwnedFrom, _editorSettings);
         _hasEnd = ownership.OwnedTo.HasValue;

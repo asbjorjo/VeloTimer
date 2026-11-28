@@ -182,6 +182,25 @@ public sealed partial class TimingEndpointTests
     }
 
     [Fact]
+    public async Task TransponderLookup_MatchesPrintedCodeAndOwnerIdsAndResolvesNames()
+    {
+        var sharedId = await SeedPagedTransponders();
+        using var client = factory.CreateClient();
+        var byCode = (await client.GetFromJsonAsync<TransponderLookupPage>("/api/timing/transponders/lookup?search=ht-24422"))!;
+        var shared = Assert.Single(byCode.Items);
+        Assert.Equal(sharedId, shared.Id);
+        Assert.Equal("HT-24422", shared.DisplayCode);
+        Assert.Equal("MylapsProChip", shared.Type);
+        Assert.Equal(TestAuthenticationHandler.DefaultOwnerId, shared.CurrentOwnerId);
+        var byOwner = (await client.GetFromJsonAsync<TransponderLookupPage>(
+            $"/api/timing/transponders/lookup?search=no-label-match&ownerId={TestAuthenticationHandler.DefaultOwnerId}"))!;
+        Assert.Contains(byOwner.Items, item => item.Id == sharedId);
+        using var resolve = await client.PostAsJsonAsync("/api/timing/transponders/resolve", new[] { sharedId, Guid.NewGuid() });
+        resolve.EnsureSuccessStatusCode();
+        Assert.Equal(sharedId, Assert.Single((await resolve.Content.ReadFromJsonAsync<List<TransponderLookupItem>>())!).Id);
+    }
+
+    [Fact]
     public async Task TransponderQuery_AcceptsLargeMatchingSetsWithoutUrlOrParameterTruncation()
     {
         var id = await SeedPagedTransponders();

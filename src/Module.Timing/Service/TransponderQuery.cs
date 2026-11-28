@@ -161,27 +161,62 @@ public static class TransponderQuery
     }
 
     public static async Task<TransponderLookupPage> LookupAsync(TimingDbContext storage, int page, int pageSize,
-        string? search, bool includeOwners, Guid? ownerId, CancellationToken cancellationToken)
+        string? search, bool includeOwners, Guid? ownerId, CancellationToken cancellationToken,
+        IReadOnlyCollection<Guid>? matchingOwnerIds = null)
     {
         Validate(page, pageSize);
+        if (matchingOwnerIds is { Count: > 100 })
+            throw new ArgumentException("At most 100 matching owner IDs are allowed.");
         var query = Visible(storage, ownerId);
         if (!string.IsNullOrEmpty(search))
         {
             var text = search.ToUpperInvariant();
-            query = query.Where(transponder => transponder.Label.ToUpper().Contains(text) || transponder.SystemId.ToUpper().Contains(text));
+            // A printed code such as HT-24422 is stored as its decoder system ID.
+            var codeSystemId = TransponderFactory.TryParseCode(TransponderType.MylapsProChip, search, out var parsed) ? parsed : null;
+            var owners = matchingOwnerIds?.Distinct().ToArray() ?? [];
+            query = query.Where(transponder => transponder.Label.ToUpper().Contains(text) || transponder.SystemId.ToUpper().Contains(text) ||
+                (codeSystemId != null && transponder is MylapsProChipTransponder && transponder.SystemId == codeSystemId) ||
+                transponder.Owners.Any(owner => owners.Contains(owner.OwnerId)));
         }
         var total = await query.CountAsync(cancellationToken);
         var items = await query.OrderBy(transponder => transponder.Label).ThenBy(transponder => transponder.Id)
-            .Skip(page * pageSize).Take(pageSize)
-            .Select(transponder => new { transponder.Id, transponder.Label, transponder.SystemId }).ToListAsync(cancellationToken);
+            .Skip(page * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        return new(await ToLookupItemsAsync(storage, items, includeOwners, ownerId, cancellationToken), total);
+    }
+
+    /// <summary>Resolves transponder IDs to lookup items, skipping unknown IDs.</summary>
+    public static async Task<IReadOnlyList<TransponderLookupItem>> ResolveAsync(TimingDbContext storage,
+        IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        if (ids is null || ids.Count > 100 || ids.Contains(Guid.Empty))
+            throw new ArgumentException("Provide at most 100 nonempty transponder IDs.");
+        var distinct = ids.Distinct().ToArray();
+        if (distinct.Length == 0) return [];
+        var items = await storage.Set<Transponder>().AsNoTracking().Where(transponder => distinct.Contains(transponder.Id))
+            .OrderBy(transponder => transponder.Label).ThenBy(transponder => transponder.Id).ToListAsync(cancellationToken);
+        return await ToLookupItemsAsync(storage, items, false, null, cancellationToken);
+    }
+
+    private static async Task<IReadOnlyList<TransponderLookupItem>> ToLookupItemsAsync(TimingDbContext storage,
+        IReadOnlyList<Transponder> items, bool includeOwners, Guid? ownerId, CancellationToken cancellationToken)
+    {
         var ids = items.Select(item => item.Id).ToArray();
-        var owners = includeOwners && ids.Length > 0
+        var owners = ids.Length > 0
             ? await storage.Set<TransponderOwner>().AsNoTracking()
                 .Where(owner => ids.Contains(owner.TransponderId) && (!ownerId.HasValue || owner.OwnerId == ownerId))
-                .OrderBy(owner => owner.Id).Select(owner => new { owner.TransponderId, owner.OwnerId }).ToListAsync(cancellationToken)
+                .OrderBy(owner => owner.Id)
+                .Select(owner => new { owner.TransponderId, owner.OwnerId, owner.OwnedFrom, owner.OwnedTo }).ToListAsync(cancellationToken)
             : [];
-        return new(items.Select(item => new TransponderLookupItem(item.Id, item.Label, item.SystemId,
-            owners.Where(owner => owner.TransponderId == item.Id).Select(owner => owner.OwnerId).ToList())).ToList(), total);
+        var now = DateTime.UtcNow;
+        return items.Select(item =>
+        {
+            var history = owners.Where(owner => owner.TransponderId == item.Id).ToList();
+            var current = history.Where(owner => owner.OwnedFrom <= now && (!owner.OwnedTo.HasValue || owner.OwnedTo > now))
+                .OrderByDescending(owner => owner.OwnedFrom).FirstOrDefault();
+            return new TransponderLookupItem(item.Id, item.Label, item.SystemId,
+                includeOwners ? history.Select(owner => owner.OwnerId).ToList() : [],
+                item.Type.ToString(), item.DisplayCode, current?.OwnerId);
+        }).ToList();
     }
 
     private static IQueryable<Transponder> Visible(TimingDbContext storage, Guid? ownerId) =>
