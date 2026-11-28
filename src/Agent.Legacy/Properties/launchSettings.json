@@ -1,0 +1,14 @@
+{
+  "profiles": {
+    "VeloTime.Agent.Legacy": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "DOTNET_ENVIRONMENT": "Development",
+        "VELOTIME_AGENT": "velotimer-v1"
+      }
+    },
+    "Container (.NET SDK)": {
+      "commandName": "SdkContainer"
+    }
+  }
+}

@@ -164,6 +164,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Module.Notifications.Api.Te
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VeloTime.Module.Notifications.Api.Test", "src\Module.Notifications.Api.Test\VeloTime.Module.Notifications.Api.Test.csproj", "{A214B23B-DE03-4D25-8151-0F935E37EB6B}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VeloTime.Agent.Legacy", "src\Agent.Legacy\VeloTime.Agent.Legacy.csproj", "{A9AD53A3-D4B8-484E-B958-2FC15D744B75}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -786,6 +788,18 @@ Global
 		{A214B23B-DE03-4D25-8151-0F935E37EB6B}.Release|x64.Build.0 = Release|Any CPU
 		{A214B23B-DE03-4D25-8151-0F935E37EB6B}.Release|x86.ActiveCfg = Release|Any CPU
 		{A214B23B-DE03-4D25-8151-0F935E37EB6B}.Release|x86.Build.0 = Release|Any CPU
+		{A9AD53A3-D4B8-484E-B958-2FC15D744B75}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A9AD53A3-D4B8-484E-B958-2FC15D744B75}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A9AD53A3-D4B8-484E-B958-2FC15D744B75}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{A9AD53A3-D4B8-484E-B958-2FC15D744B75}.Debug|x64.Build.0 = Debug|Any CPU
+		{A9AD53A3-D4B8-484E-B958-2FC15D744B75}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{A9AD53A3-D4B8-484E-B958-2FC15D744B75}.Debug|x86.Build.0 = Debug|Any CPU
+		{A9AD53A3-D4B8-484E-B958-2FC15D744B75}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A9AD53A3-D4B8-484E-B958-2FC15D744B75}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A9AD53A3-D4B8-484E-B958-2FC15D744B75}.Release|x64.ActiveCfg = Release|Any CPU
+		{A9AD53A3-D4B8-484E-B958-2FC15D744B75}.Release|x64.Build.0 = Release|Any CPU
+		{A9AD53A3-D4B8-484E-B958-2FC15D744B75}.Release|x86.ActiveCfg = Release|Any CPU
+		{A9AD53A3-D4B8-484E-B958-2FC15D744B75}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
