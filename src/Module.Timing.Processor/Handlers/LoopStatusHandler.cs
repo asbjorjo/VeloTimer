@@ -9,14 +9,14 @@ namespace VeloTime.Module.Timing.Handlers;
 /// Stores each loop status sample (deduplicated on timing point and decoder time) with its 5-minute rollup, then
 /// advances the installation's LastSeen.
 /// </summary>
-public class LoopStatusEventHandler(LoopStatusService loopStatusService, InstallationService installationService)
-    : IConsumer<LoopStatusEvent>, IConsumerWithContext
+public class LoopStatusHandler(LoopStatusService loopStatusService, InstallationService installationService)
+    : IConsumer<LoopStatusV1>, IConsumerWithContext
 {
     public required IConsumerContext Context { get; set; }
 
-    public async Task OnHandle(LoopStatusEvent message, CancellationToken cancellationToken)
+    public async Task OnHandle(LoopStatusV1 message, CancellationToken cancellationToken)
     {
-        using var activity = Instrumentation.Source.StartActivity("Handle LoopStatusEvent");
+        using var activity = Instrumentation.Source.StartActivity("Handle LoopStatusV1");
 
         activity?.SetTag("LoopId", message.LoopId);
 

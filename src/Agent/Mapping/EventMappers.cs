@@ -23,9 +23,9 @@ public static class EventMappers
         };
     }
 
-    public static LoopStatusEvent ToMessage(this LoopStatus loopStatus)
+    public static LoopStatusV1 ToMessage(this LoopStatus loopStatus)
     {
-        return new LoopStatusEvent
+        return new LoopStatusV1
         (
             Time: loopStatus.Time,
             LoopId: loopStatus.LoopId,

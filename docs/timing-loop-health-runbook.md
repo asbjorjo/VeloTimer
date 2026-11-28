@@ -5,7 +5,7 @@ This runbook covers the loop health signals from [loop-health-plan.md](loop-heal
 ## Where the data comes from
 
 ```
-Decoder ─▶ agent ─LoopStatusEvent (every few seconds per loop)─▶ Timing.Processor ─▶ timing.loop_status + timing.loop_status_rollup
+Decoder ─▶ agent ─LoopStatusV1 (every few seconds per loop)─▶ Timing.Processor ─▶ timing.loop_status + timing.loop_status_rollup
                  ─PassingObservedV1 (flags, strength, hits)────▶ Timing.Processor ─▶ timing.passing
 ```
 

@@ -54,10 +54,10 @@ says little; strength relative to noise is what tells you a loop is degrading, a
 
 ### 1. Contract (non-breaking JSON additions)
 
-Keep the message names so the external agents keep working, and add optional init-only properties:
+Add optional init-only properties. The status message was later renamed `LoopStatusV1` (Phase 3) to follow the versioned message naming; agents pick the name up from the `VeloTime.Agent` library.
 
 ```csharp
-public record LoopStatusEvent(DateTime Time, string LoopId, double Noise)
+public record LoopStatusV1(DateTime Time, string LoopId, double Noise)
 {
     public int? LoopTriggers { get; init; }
     public double? DecoderTemperature { get; init; }   // kelvin (SI); UI shows °C

@@ -63,11 +63,11 @@ public static class StartupExtensions
                 .SubscriptionSqlFilter($"MessageName = '{nameof(InstallationLayoutEvent)}'")
                 .WithConsumer<InstallationLayoutHandler>()
                 .Instances(1));
-            mbb.Consume<LoopStatusEvent>(x => x
+            mbb.Consume<LoopStatusV1>(x => x
                 .Topic("velotime-agent")
                 .SubscriptionName("infrastructure")
-                .SubscriptionSqlFilter($"MessageName = '{nameof(LoopStatusEvent)}'")
-                .WithConsumer<LoopStatusEventHandler>());
+                .SubscriptionSqlFilter($"MessageName = '{nameof(LoopStatusV1)}'")
+                .WithConsumer<LoopStatusHandler>());
             mbb.Consume<AgentCapabilitiesV1>(x => x
                 .Topic("velotime-agent")
                 .SubscriptionName("infrastructure")

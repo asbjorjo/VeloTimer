@@ -77,7 +77,7 @@ public record PassingObservedV1(Guid SourcePassingId, DateTime Time, string Tran
 /// noise in the decoder's own units, as reported (no SI unit). Every other field is optional: each agent sends what
 /// its decoder offers, and Timing handles any of them being absent.
 /// </summary>
-public record LoopStatusEvent(DateTime Time, string LoopId, double Noise)
+public record LoopStatusV1(DateTime Time, string LoopId, double Noise)
 {
     /// <summary>Loop triggers counted since the previous sample, if the decoder reports them.</summary>
     public int? LoopTriggers { get; init; }
