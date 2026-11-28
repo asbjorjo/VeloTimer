@@ -34,8 +34,11 @@ public record PassingReplayCapability(
 /// <summary>
 /// Progress of a <see cref="Control.ReplayPassingsCommandV1"/>. <paramref name="State"/> is one of
 /// <see cref="PassingReplayStates"/>; <paramref name="Reason"/> is set for <c>Rejected</c> (one of
-/// <see cref="PassingReplayRejectionReasons"/>) and <c>Failed</c>. <paramref name="NewInAgentStore"/> counts passings a
-/// <c>Source</c> replay added to the agent store and is 0 for <c>AgentStore</c> replays.
+/// <see cref="PassingReplayRejectionReasons"/>) and <c>Failed</c> (one of <see cref="PassingReplayFailureReasons"/>,
+/// or free text for any other failure). <paramref name="NewInAgentStore"/> counts passings a <c>Source</c> replay added
+/// to the agent store and is 0 for <c>AgentStore</c> replays. <paramref name="Rejected"/> counts records a
+/// <c>Source</c> replay read but the agent could not turn into passings (for example a decoder record without a
+/// passing number); they are not in <paramref name="Read"/> and were not published.
 /// </summary>
 public record PassingReplayStatusV1(
     Guid RequestId,
@@ -44,6 +47,7 @@ public record PassingReplayStatusV1(
     int Read,
     int Published,
     int NewInAgentStore,
+    int Rejected,
     string? Reason);
 
 /// <summary>

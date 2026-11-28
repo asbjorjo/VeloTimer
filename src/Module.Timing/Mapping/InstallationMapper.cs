@@ -79,6 +79,7 @@ public static class PassingReplayRequestMapper
         Read = replay.Read,
         Published = replay.Published,
         NewInAgentStore = replay.NewInAgentStore,
+        AgentRejected = replay.AgentRejected,
         Recorded = replay.Recorded,
         Duplicate = replay.Duplicate,
         Conflict = replay.Conflict,

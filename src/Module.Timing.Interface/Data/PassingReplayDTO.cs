@@ -15,7 +15,8 @@ public class CreatePassingReplayRequest
 /// <summary>
 /// A passing replay and its progress. <see cref="State"/> is <c>Pending</c>, <c>Accepted</c>, <c>Running</c>,
 /// <c>Completed</c>, <c>Failed</c>, <c>Rejected</c> or <c>Expired</c>. <see cref="Read"/> and <see cref="Published"/> are
-/// the agent's counts; <see cref="Recorded"/>, <see cref="Duplicate"/>, <see cref="Conflict"/> and
+/// the agent's counts, with <see cref="NewInAgentStore"/> and <see cref="AgentRejected"/> (records the agent read from
+/// its source but could not map to passings) for <c>Source</c> replays; <see cref="Recorded"/>, <see cref="Duplicate"/>, <see cref="Conflict"/> and
 /// <see cref="Rejected"/> are what Timing made of the replayed passings.
 /// </summary>
 public class PassingReplayRequestDTO
@@ -32,13 +33,17 @@ public class PassingReplayRequestDTO
     public DateTime CreatedAt { get; set; }
     public DateTime ExpiresAt { get; set; }
     public string State { get; set; } = string.Empty;
-    /// <summary>Set for <c>Rejected</c> (an agent or platform reason code) and <c>Failed</c>.</summary>
+    /// <summary>
+    /// Set for <c>Rejected</c> (an agent or platform reason code) and <c>Failed</c> (<c>SourceUnavailable</c>,
+    /// <c>Timeout</c>, or free text).
+    /// </summary>
     public string? Reason { get; set; }
     public DateTime? StatusReportedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public int Read { get; set; }
     public int Published { get; set; }
     public int NewInAgentStore { get; set; }
+    public int AgentRejected { get; set; }
     public int Recorded { get; set; }
     public int Duplicate { get; set; }
     public int Conflict { get; set; }

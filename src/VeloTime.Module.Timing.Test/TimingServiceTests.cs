@@ -533,7 +533,7 @@ public sealed class TimingServiceTests
         var service = new PassingReplayRequestService(database.Storage);
         var t = DateTime.UtcNow;
         VeloTime.Agent.Interface.Messages.Events.PassingReplayStatusV1 Status(string state, DateTime at, int published, string? reason = null) =>
-            new(replay.Id, at, state, published, published, 0, reason);
+            new(replay.Id, at, state, published, published, 0, published / 100, reason);
 
         Assert.True(await service.ApplyStatusAsync("status-agent", Status("Running", t, 200), default));
         Assert.False(await service.ApplyStatusAsync("status-agent", Status("Accepted", t.AddSeconds(-1), 0), default));
@@ -544,7 +544,7 @@ public sealed class TimingServiceTests
 
         database.Storage.ChangeTracker.Clear();
         var stored = await database.Storage.Set<PassingReplayRequest>().AsNoTracking().SingleAsync();
-        Assert.Equal((PassingReplayRequestState.Completed, 412, 412), (stored.State, stored.Read, stored.Published));
+        Assert.Equal((PassingReplayRequestState.Completed, 412, 412, 4), (stored.State, stored.Read, stored.Published, stored.AgentRejected));
     }
 
     [Fact]

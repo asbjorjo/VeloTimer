@@ -132,6 +132,10 @@ namespace VeloTime.Agent.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("received_at_utc");
 
+                    b.Property<int>("Rejected")
+                        .HasColumnType("integer")
+                        .HasColumnName("rejected");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(32)

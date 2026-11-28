@@ -35,7 +35,7 @@ internal sealed class DummyReplaySource(IOptions<DummyReplaySourceOptions> optio
     public PassingReplayCapability? Describe() => new(PassingReplayModes.Source,
         time.GetUtcNow().UtcDateTime - options.Value.Retention, options.Value.MaxRange, SupportsLoopFilter: true);
 
-    public async IAsyncEnumerable<Passing> ReadAsync(PassingReplayRange range, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<PassingReplayItem> ReadAsync(PassingReplayRange range, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow().UtcDateTime;
         var to = range.ToUtc < now ? range.ToUtc : now;

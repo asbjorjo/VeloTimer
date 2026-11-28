@@ -445,6 +445,10 @@ namespace VeloTime.Module.Timing.Migrations
                         .HasColumnType("text")
                         .HasColumnName("agent_id");
 
+                    b.Property<int>("AgentRejected")
+                        .HasColumnType("integer")
+                        .HasColumnName("agent_rejected");
+
                     b.Property<int>("Conflict")
                         .HasColumnType("integer")
                         .HasColumnName("conflict");

@@ -32,6 +32,8 @@ public class PassingReplayRequest
     public int Read { get; set; }
     public int Published { get; set; }
     public int NewInAgentStore { get; set; }
+    /// <summary>Records a <c>Source</c> replay read but the agent could not map to passings (never sent to Timing).</summary>
+    public int AgentRejected { get; set; }
 
     // What Timing made of the replayed passings.
     public int Recorded { get; set; }
