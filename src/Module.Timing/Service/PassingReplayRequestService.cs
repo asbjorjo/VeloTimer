@@ -44,9 +44,6 @@ public sealed class PassingReplayRequestService(TimingDbContext storage, IMessag
     private readonly ILogger _logger = logger ?? NullLogger<PassingReplayRequestService>.Instance;
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
 
-    private static readonly PassingReplayRequestState[] Active =
-        [PassingReplayRequestState.Pending, PassingReplayRequestState.Accepted, PassingReplayRequestState.Running];
-
     /// <summary>
     /// Validates the request against the agent's latest capability report and stores it together with the command in
     /// one outbox transaction. Throws <see cref="KeyNotFoundException"/> for an unknown installation and
@@ -67,9 +64,13 @@ public sealed class PassingReplayRequestService(TimingDbContext storage, IMessag
 
         var now = _time.GetUtcNow().UtcDateTime;
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
-        // One replay per agent at a time; the agent enforces it too, this just answers sooner.
+        // One replay per agent at a time; the agent enforces it too, this just answers sooner. A replay of a long
+        // history can run for hours past its command's expiry, so a running one counts while it keeps reporting.
+        var heardSince = now - CommandExpiry;
         if (await storage.Set<PassingReplayRequest>().AnyAsync(r => r.InstallationId == installationId
-                && Active.Contains(r.State) && r.ExpiresAt > now, cancellationToken))
+                && ((r.State == PassingReplayRequestState.Pending && r.ExpiresAt > now)
+                    || ((r.State == PassingReplayRequestState.Accepted || r.State == PassingReplayRequestState.Running)
+                        && r.UpdatedAt > heardSince)), cancellationToken))
             throw new PassingReplayValidationException(PassingReplayValidationReasons.Busy);
         var replay = new PassingReplayRequest
         {
