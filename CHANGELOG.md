@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.63"></a>
+## [2.1.0-alpha.63](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.63) (2026-11-28)
+
+### Features
+
+* **webui:** add admin loop health pages with charts ([#167](https://www.github.com/asbjorjo/VeloTimer/issues/167)) ([5971853](https://www.github.com/asbjorjo/VeloTimer/commit/5971853c168d11abdbeca04e1ba3fcd55bdf1902))
+
 <a name="2.1.0-alpha.62"></a>
 ## [2.1.0-alpha.62](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.62) (2026-11-28)
 
