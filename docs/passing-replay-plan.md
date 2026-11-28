@@ -1,7 +1,7 @@
 # Plan: passing replays from the source system, with per-agent capabilities
 
 Base: `v2` at `02b9fe7` (after #153 and #154). Branch from and target `v2`.
-Status: approved plan (owner, 2026-11-28). Phases 1 and 2 implemented; Phases 3 and 4 not started.
+Status: approved plan (owner, 2026-11-28). Phases 1 to 3 implemented; Phase 4 (external X2 and P3 agents) not started.
 
 ### Phase 1 as built
 
@@ -36,6 +36,32 @@ Status: approved plan (owner, 2026-11-28). Phases 1 and 2 implemented; Phases 3 
 - The dummy agent now sends through `MessagingService`. Its old redelivery simulation is removed; replays cover that.
 - The dummy agent's optional fake `Source` moves to Phase 3 with the `Source` mode.
 
+### Phase 3 as built
+
+- An agent opts in by registering one `IPassingReplaySource` singleton. `SourceReplayCapabilityProvider` (always
+  registered by `ConfigureAgent`) resolves it lazily, advertises `Source` from `Describe()` with the mode forced to
+  `Source`, and forwards `CapabilityChanged`. No source: `Source` requests are rejected as `UnsupportedMode`;
+  `Describe()` returning null: `SourceUnavailable`. The source's own `OldestAvailableUtc` and `MaxRange` apply,
+  and `MaxRange = null` means no limit, so a database-backed source with a long history (the planned `velotimer-v1`
+  agent in [legacy-statistics-migration-plan.md](legacy-statistics-migration-plan.md)) can replay years per request.
+- The replay pulls `ReadAsync` lazily, one chunk at a time, drops passings outside the range or loop filter (logged),
+  stores missing ones in `agent.passing` (counted as `NewInAgentStore`) and publishes every passing read, in the same
+  transaction as the request's new counts.
+- **Resume checkpoints.** `agent.replay_request` gains `checkpoint_time`, `checkpoint_id` and `new_in_agent_store`,
+  saved with every chunk. An interrupted replay continues after its checkpoint with its counts intact instead of
+  starting again. `AgentStore` checkpoints on its (`time`, `id`) keyset. A source opts in with
+  `IPassingReplaySource.ReadsInTimeOrder = true` (default false); passings that share a time are kept in one chunk so
+  the checkpoint never splits them. A source that claims order and then goes back in time loses its checkpoint for
+  that run (logged). Without order, a restart replays the range from the start, which is safe but slower.
+- Timing's `Busy` pre-check now counts an `Accepted` or `Running` request while the agent reported within the last
+  15 minutes, instead of only until the command expiry, since a long `Source` replay can run for hours.
+- The dummy agent's passings now come from a deterministic timetable (`DummySchedule`: five riders lapping three
+  loops, 40 minutes of every hour). With `Dummy:ReplaySource:Enabled` (on in `appsettings.Development.json`) it
+  registers `DummyReplaySource`, which regenerates the same passings for any range up to now within
+  `Dummy:ReplaySource:Retention` (default 30 days). Replaying a period the dummy ran gives duplicates, and a period it
+  was down gives new passings.
+
+## Goal
 
 An admin can ask an agent to send the passings for a time range again, either from the agent's own store or from
 the source system behind it (decoder memory, timing server). Each agent says which of these it supports, and the

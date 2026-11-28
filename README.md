@@ -805,6 +805,16 @@ same outbox in chunks and wait for it to drain, so live passings stay ahead. The
 operator procedure is in the
 [operations runbook](docs/statistics-operations-runbook.md#replay-passings).
 
+An agent that can read history from its decoder, timing server or database registers
+one `IPassingReplaySource` singleton (`services.AddSingleton<IPassingReplaySource,
+MySource>()`) and then also advertises `Source` replays, with the limits its
+`Describe()` returns (`MaxRange = null` for none). Passings it reads are stored in the
+agent store if missing and all of them are published. They must get the same passing
+ID as when read live, or Timing records them as `DuplicateObservation` conflicts. Set
+`ReadsInTimeOrder` when the source returns passings by ascending time, so a long
+replay interrupted by a restart continues from its checkpoint. The dummy agent's fake
+source (`Dummy:ReplaySource:Enabled`, on in Development) shows both modes locally.
+
 ### Transponder Ownership Events
 
 The Timing API queues [TransponderOwnershipChanged](src/Module.Timing.Interface/Messages/TransponderOwnershipChanged.cs)
