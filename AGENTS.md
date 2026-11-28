@@ -103,6 +103,7 @@ src/
 ├── Agent/                       # Library: shared infrastructure for concrete agent implementations (external)
 ├── Agent.Interface/             # Contracts: agent events/commands shared with processors
 ├── Agent.Dummy/                 # Dev tool: local agent simulator for development/testing only
+├── Agent.Legacy/                # Migration: replays VeloTimer v1 passings as installation velotimer-v1 (docs/legacy-statistics-migration-plan.md)
 │
 ├── Module.Common/               # Shared: module storage/cache registration, MigrationWorker, admin authorization
 ├── ServiceDefaults/             # Shared: Aspire defaults (health checks, OTEL, discovery, resilience)
@@ -195,6 +196,8 @@ Each **domain service** consists of:
 **`src/Agent.Interface/`** defines the shared contracts (events/commands) used by both agents and the processors that consume them (e.g., `PassingObservedV1`, `InstallationLayoutEvent`).
 
 **`src/Agent.Dummy/`** is a local in-solution agent simulator used for development and testing only.
+
+**`src/Agent.Legacy/`** is the one-off VeloTimer v1 migration agent: an `IPassingReplaySource` over the v1 database, deployed opt-in by the `velotime-migration` chart. See [docs/legacy-statistics-migration-plan.md](docs/legacy-statistics-migration-plan.md).
 
 **Building a concrete agent (outside this solution):**
 

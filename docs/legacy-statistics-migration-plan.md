@@ -1,6 +1,6 @@
 # Plan: migrate legacy (v1) statistics by replaying v1 passings
 
-Status: draft for owner review, 2026-11-28. Planning only, no code yet.
+Status: approved 2026-11-28. Phase 2 (`src/Agent.Legacy`) implemented; see [Running the migration](#running-the-migration).
 Replaces the earlier `docs/passing-migration-plan.md` (2026-11-01, deleted with this plan), which predates the replay-safe statistics pipeline and the
 replay control plane and solved problems that no longer exist (sample boundaries, maintenance windows, non-idempotent
 statistics).
@@ -162,12 +162,46 @@ Per replay request, from the replay history panel: `Read` = selected v1 rows, an
 
 | Phase | Content | Depends on |
 |---|---|---|
-| 0 | Run preflight queries (§5) and share the numbers. | Access to v1 database (the `Users.Migration` connection) |
+| 0 | Run preflight queries (§5, [`src/Agent.Legacy/preflight.sql`](../src/Agent.Legacy/preflight.sql)) and share the numbers. | Access to v1 database (the `Users.Migration` connection) |
 | 1 | Passing replay Phase 3: `Source` mode in the shared agent library, with resume checkpoints. | Done (passing replay Phase 3) |
-| 2 | `Agent.Legacy` project: source, mapping, ID derivation, layout event, config, Aspire resource, Helm opt-in job, tests (mapping, ID stability, keyset paging, cutover cap, skipped systems). Make outbox batch size configurable if Phase 0 numbers call for it. | 1 |
+| 2 | **Done.** `Agent.Legacy` project: source, mapping, ID derivation, layout event, config, Aspire resource, Helm opt-in job, tests (mapping, ID stability, keyset paging, cutover cap, skipped systems). Make outbox batch size configurable if Phase 0 numbers call for it. | 1 |
 | 3 | Dev run: configure v2 (§2), replay one month, measure throughput and recompute lag, reconcile. Tune. | 2 |
 | 4 | Full replay in production by year, reconcile (§6). | 3 |
 | 5 | Cutover tail replay, stop the legacy agent, archive the v1 dump. | 4 and X2 agent on v2 |
+
+## Running the migration
+
+What Phase 2 built, and how to use it:
+
+- **Agent.** `src/Agent.Legacy` (`ConfigureAgent("VeloTimerV1")`). `LegacyStartupWorker` reads the track, sends its
+  loops as the installation layout (timing point ID = v1 loop number, name = loop description) and only then
+  advertises the `Source` replay (no `MaxRange`, oldest = first v1 passing). It retries every
+  `Legacy:StartupRetry` while v1 is unreachable. `LegacyPassingSource` keyset pages `velotimer.passing` by
+  (`time`, `id`), `Legacy:PageSize` rows per query, and never reads at or past `Legacy:CutoverUtc`. Rows whose
+  timing system is not `Mylaps_X2` are counted as rejected (`Unsupported v1 timing system ...`). A lost database
+  connection fails the replay as `SourceUnavailable`.
+- **Passing IDs** are `PassingId.Create("VeloTimerV1", trackSlug, loopId, chipId, timeTicksUtc)`, pinned by a test.
+  Never change the agent type or the parts.
+- **Settings** (`appsettings.json`): `Agent:Replay:AgentStoreEnabled=false`, `ChunkSize=500`, `ChunkPause=100ms`,
+  `SourceMaxDuration=1 day`; `Legacy:TrackSlug=sola-arena`. Tune them in the dev run (Phase 3).
+- **Connections:** `ConnectionStrings:velotimerdb` (v1, read-only), `ConnectionStrings:AgentDb` (agent store; the
+  chart and AppHost use `velotimedb`, schema `agent`), `ConnectionStrings:MessageBus`. `VELOTIME_AGENT=velotimer-v1`.
+- **Local:** AppHost resource `agent-legacy`, started by hand.
+- **Cluster:** `velotime-migration` chart, `velotime-agent-legacy.enabled=true` (off by default), with the
+  connection strings in secret `velotime-agent-legacy` and an optional `velotime-agent-legacy.cutoverUtc`. The
+  `velotimer-v1` control subscription must exist on `velotime-agent-control` if the runtime bus connection
+  cannot manage topology (the development cluster declares it in its topology patch).
+
+Steps:
+
+1. Run `preflight.sql` against v1 and check the numbers (§5). If pre-2023 times are shifted, stop and fix the
+   mapping first.
+2. Deploy, run the topology job, then enable the agent. The installation `velotimer-v1` and its five timing points
+   appear in Timing admin.
+3. Configure v2 as in §2: facility assignments split at the provisional cutover, the five timing points associated
+   with course points, statistics items.
+4. In Timing admin, open the `velotimer-v1` installation and run **Replay passings** in `Source` mode, one month
+   first, then by year. Check each request's counters (§6).
 
 ## Owner answers (2026-11-28)
 
