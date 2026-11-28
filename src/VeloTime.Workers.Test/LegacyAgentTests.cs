@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -210,6 +211,21 @@ public sealed class LegacyAgentTests
         Assert.All(published, p => Assert.Equal(TransponderTypes.MylapsProChip, p.TransponderType));
         var last = recorder.Published.Select(m => m.Payload).OfType<PassingReplayStatusV1>().Last(s => s.RequestId == command.RequestId);
         Assert.Equal((PassingReplayStates.Completed, 3, 3, 1), (last.State, last.Read, last.Published, last.Rejected));
+    }
+
+    [Fact]
+    public void Defaults_BindToBulkReplaySettings_AndYieldToOtherSources()
+    {
+        var configuration = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+            .AddInMemoryCollection(LegacyDefaults.Settings)
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Legacy:TrackSlug"] = "other" })
+            .Build();
+
+        var replay = configuration.GetSection(ReplayOptions.Section).Get<ReplayOptions>()!;
+        var legacy = configuration.GetSection(LegacyOptions.Section).Get<LegacyOptions>()!;
+        Assert.Equal((false, 500, TimeSpan.FromMilliseconds(100), TimeSpan.FromDays(1)),
+            (replay.AgentStoreEnabled, replay.ChunkSize, replay.ChunkPause, replay.SourceMaxDuration));
+        Assert.Equal(("other", 1000, (DateTime?)null), (legacy.TrackSlug, legacy.PageSize, legacy.CutoverUtc));
     }
 
     internal sealed class FakeStore : ILegacyPassingStore

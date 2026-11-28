@@ -182,7 +182,7 @@ What Phase 2 built, and how to use it:
   connection fails the replay as `SourceUnavailable`.
 - **Passing IDs** are `PassingId.Create("VeloTimerV1", trackSlug, loopId, chipId, timeTicksUtc)`, pinned by a test.
   Never change the agent type or the parts.
-- **Settings** (`appsettings.json`): `Agent:Replay:AgentStoreEnabled=false`, `ChunkSize=500`, `ChunkPause=100ms`,
+- **Settings** (defaults in `LegacyDefaults`, overridable by any configuration source): `Agent:Replay:AgentStoreEnabled=false`, `ChunkSize=500`, `ChunkPause=100ms`,
   `SourceMaxDuration=1 day`; `Legacy:TrackSlug=sola-arena`. Tune them in the dev run (Phase 3).
 - **Connections:** `ConnectionStrings:velotimerdb` (v1, read-only), `ConnectionStrings:AgentDb` (agent store; the
   chart and AppHost use `velotimedb`, schema `agent`), `ConnectionStrings:MessageBus`. `VELOTIME_AGENT=velotimer-v1`.

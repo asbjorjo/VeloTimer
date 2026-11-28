@@ -23,3 +23,19 @@ internal sealed class LegacyOptions
     /// <summary>Time between attempts to read the v1 layout while the database cannot be reached.</summary>
     public TimeSpan StartupRetry { get; set; } = TimeSpan.FromSeconds(30);
 }
+
+/// <summary>Configuration defaults the legacy agent starts from; any configuration source overrides them.</summary>
+internal static class LegacyDefaults
+{
+    public static readonly IReadOnlyDictionary<string, string?> Settings = new Dictionary<string, string?>
+    {
+        // Passings are read from v1, never sent live, so the agent store has nothing to replay on its own.
+        ["Agent:Replay:AgentStoreEnabled"] = "false",
+        ["Agent:Replay:ChunkSize"] = "500",
+        ["Agent:Replay:ChunkPause"] = "00:00:00.100",
+        // One request may cover years of history.
+        ["Agent:Replay:SourceMaxDuration"] = "1.00:00:00",
+        ["Legacy:TrackSlug"] = "sola-arena",
+        ["Legacy:PageSize"] = "1000"
+    };
+}
