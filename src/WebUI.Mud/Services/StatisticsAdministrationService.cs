@@ -203,18 +203,14 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
     private async Task<IReadOnlyList<Contracts.StatisticsConfigurationDTO>> GetConfigurationsCoreAsync(CancellationToken cancellationToken)
     {
         var snapshots = await cache.GetAdminAsync(
-            AdministrationAuthorization.StatisticsPolicy, "statistics-admin-configurations", "all-configurations-required-points-v2",
+            AdministrationAuthorization.StatisticsPolicy, "statistics-admin-configurations", "all-configurations-required-points-v3",
             (IStatisticsClient factoryClient, CancellationToken token) => Execute(async () =>
                 (await factoryClient.ListStatisticsConfigurationsAsync(null, token)
                     ?? throw new InvalidDataException("The statistics configuration list is missing."))
-                .Select(config => Map(config)).ToArray()),
+                .Select(config => StatisticsConfigurationSnapshot.From(Map(config))).ToArray()),
             [DefinitionsTag], cancellationToken);
-        // The cache owns its nested snapshots too; do not expose mutable point arrays to callers.
-        return snapshots.Select(config => config with
-        {
-            RequiredCoursePoints = config.RequiredCoursePoints is { } requirements
-                ? new(requirements.CourseLayoutId, requirements.CoursePointIds!.ToArray()) : null
-        }).ToArray();
+        // Fresh contracts per call: the cache owns its snapshots, including the point arrays.
+        return snapshots.Select(snapshot => snapshot.ToContract()).ToArray();
     }
 
     public Task SaveItemAsync(Guid? id, Contracts.SaveStatisticsItemRequest request, CancellationToken cancellationToken = default) => Execute(async () =>

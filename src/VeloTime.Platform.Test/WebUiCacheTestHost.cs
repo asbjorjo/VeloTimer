@@ -19,12 +19,28 @@ internal sealed class WebUiCacheTestHost : IDisposable
     internal MutableAuthenticationState Authentication { get; } = new();
     internal HttpContextAccessor Http { get; } = new();
 
-    internal WebUiCacheTestHost(params object[] clients) : this(null, clients) { }
+    internal WebUiCacheTestHost(params object[] clients) : this((string?)null, clients) { }
 
-    internal WebUiCacheTestHost(string? redis, params object[] clients)
+    internal WebUiCacheTestHost(string? redis, params object[] clients) : this(redis, null, clients) { }
+
+    /// <summary>Uses the production serializer over <paramref name="distributed"/> as L2, so hosts sharing it read each other's entries.</summary>
+    internal WebUiCacheTestHost(Microsoft.Extensions.Caching.Distributed.IDistributedCache distributed, params object[] clients)
+        : this(null, distributed, clients) { }
+
+    private WebUiCacheTestHost(string? redis, Microsoft.Extensions.Caching.Distributed.IDistributedCache? distributed, object[] clients)
     {
         var builder = Host.CreateApplicationBuilder();
-        if (redis is not null)
+        if (distributed is not null)
+        {
+            builder.Services.AddMemoryCache();
+            builder.Services.AddFusionCache()
+                .WithSerializer(Microsoft.Extensions.Hosting.HostingExtensions.CreateModuleCacheSerializer())
+                .WithDistributedCache(distributed)
+                .AsHybridCache();
+            builder.Services.AddSingleton<FusionCacheCircuitBreakerState>();
+            builder.Services.AddSingleton<ICacheInvalidationOperations, FusionCacheInvalidationOperations>();
+        }
+        else if (redis is not null)
         {
             builder.Configuration["ConnectionStrings:cache"] = redis;
             builder.AddModuleCache();
