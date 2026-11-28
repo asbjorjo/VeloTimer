@@ -26,5 +26,7 @@ public class PauseAgentHandler(IServiceProvider services, IOptions<AgentOptions>
         }
         logger.LogInformation("Pausing agent.");
         await control.PauseAgent();
+        // After the call, so a failed pause leaves the tracked state as it was.
+        services.GetService<AgentPauseState>()?.Pause();
     }
 }
