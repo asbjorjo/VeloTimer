@@ -813,6 +813,7 @@
   <data name="ReplayReasonOutOfRetention" xml:space="preserve"><value>The agent no longer has passings that old.</value></data>
   <data name="ReplayReasonLoopFilterUnsupported" xml:space="preserve"><value>This source cannot filter by loop.</value></data>
   <data name="ReplayReasonBusy" xml:space="preserve"><value>A replay is already running for this agent.</value></data>
+  <data name="ReplayReasonPaused" xml:space="preserve"><value>The agent is paused. It sends no replayed passings until it is resumed.</value></data>
   <data name="ReplayReasonExpired" xml:space="preserve"><value>The agent received the request after it expired.</value></data>
   <data name="ReplayReasonSourceUnavailable" xml:space="preserve"><value>The timing source is not available to the agent.</value></data>
   <data name="ReplayReasonNoteTooLong" xml:space="preserve"><value>The note is too long.</value></data>
