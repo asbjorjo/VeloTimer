@@ -16,6 +16,9 @@ public static class DeterministicId
     public static Guid Sample(Guid startPassingId, Guid endPassingId) =>
         Create($"sample:v1:{startPassingId:D}:{endPassingId:D}");
 
+    /// <summary>A riding session, by its first passing (a passing belongs to one transponder and facility).</summary>
+    public static Guid Session(Guid firstPassingId) => Create($"session:v1:{firstPassingId:D}");
+
     public static Guid SimpleEntry(Guid configId, Guid startPassingId, Guid endPassingId) =>
         Create($"simple-entry:v1:{configId:D}:{startPassingId:D}:{endPassingId:D}");
 

@@ -267,7 +267,8 @@ public sealed partial class StatisticsValidityPostgreSqlTests : IAsyncLifetime
         public override void Customize(ModelBuilder modelBuilder, DbContext context)
         {
             base.Customize(modelBuilder, context);
-            modelBuilder.Entity<StatisticsEntry>().Ignore(e => e.StatisticsConfigVersionId);
+            modelBuilder.Entity<StatisticsEntry>().Ignore(e => e.StatisticsConfigVersionId).Ignore(e => e.SessionId);
+            modelBuilder.Entity<Sample>().Ignore(s => s.SessionId);
         }
     }
     /// <summary>
