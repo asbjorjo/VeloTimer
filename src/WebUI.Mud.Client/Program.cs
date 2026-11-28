@@ -33,6 +33,7 @@ builder.Services.AddScoped<ITransponderManagementService, TransponderManagementH
 builder.Services.AddScoped<ITransponderOwnerService, TransponderOwnerHttpService>();
 builder.Services.AddScoped<ITransponderStatusService, TransponderStatusHttpService>();
 builder.Services.AddScoped<IInfrastructureAdministrationService, InfrastructureAdministrationHttpService>();
+builder.Services.AddScoped<ILoopHealthAdministrationService, LoopHealthAdministrationHttpService>();
 builder.Services.AddScoped<IProfileService, ProfileHttpService>();
 builder.Services.AddScoped<IAuthDebugService, AuthDebugHttpService>();
 builder.Services.AddScoped<INotificationsService, NotificationsBrowserService>();

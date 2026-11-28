@@ -122,6 +122,27 @@ public sealed partial class WebUiBffTests
         Assert.Equal(status, (await client.GetAsync("api/admin/timing/transponders")).StatusCode);
     }
 
+    [Theory]
+    [InlineData("timing-admin", HttpStatusCode.OK)]
+    [InlineData("velotime-admin", HttpStatusCode.OK)]
+    [InlineData("statistics-admin", HttpStatusCode.Forbidden)]
+    [InlineData("facilities-admin", HttpStatusCode.Forbidden)]
+    [InlineData("user", HttpStatusCode.Forbidden)]
+    public async Task LoopHealth_EnforcesTimingRoleAndIsNotCached(string role, HttpStatusCode status)
+    {
+        await using var app = await CreateAppAsync();
+        using var client = CreateClient(app);
+        await client.GetAsync($"signin?role={role}");
+        using var response = await client.GetAsync("api/admin/timing/loop-health");
+        Assert.Equal(status, response.StatusCode);
+        if (status == HttpStatusCode.OK)
+        {
+            Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+            var overview = await new LoopHealthAdministrationHttpService(client).GetOverviewAsync();
+            Assert.Empty(overview.Installations);
+        }
+    }
+
     [Fact]
     public async Task TransponderHttpService_RoutesSelfAndAdminMutationsSeparately()
     {
@@ -354,6 +375,8 @@ public sealed partial class WebUiBffTests
     [InlineData("transponder-status/fa886b15-035b-43fe-984a-04c8ce566122")]
     [InlineData("admin/lookups/facilities")]
     [InlineData("admin/lookups/installations")]
+    [InlineData("admin/timing/loop-health")]
+    [InlineData("admin/timing/installations/fa886b15-035b-43fe-984a-04c8ce566122/loop-health?fromUtc=2026-11-28T00:00:00Z&toUtc=2026-11-28T01:00:00Z")]
     public async Task ProtectedReads_Return401WithoutRedirect(string path)
     {
         await using var app = await CreateAppAsync();
@@ -662,6 +685,11 @@ public sealed partial class WebUiBffTests
         services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
         services.AddSingleton(status ?? PlatformServiceTests.TestProxy.Create<ITransponderStatusService>((_, _) =>
             throw new NotSupportedException("Status lookups require an explicit test response.")));
+        services.AddSingleton(PlatformServiceTests.TestProxy.Create<ILoopHealthAdministrationService>((method, _) => method.Name switch
+        {
+            nameof(ILoopHealthAdministrationService.GetOverviewAsync) => new TimingContracts.LoopHealthOverview(DateTimeOffset.UnixEpoch, 3600, []),
+            _ => throw new NotSupportedException("Loop health series require an explicit test response.")
+        }));
         services.AddSingleton(owners ?? PlatformServiceTests.TestProxy.Create<ITransponderOwnerService>((_, _) =>
             throw new NotSupportedException("Owner lookups require an explicit test response.")));
         services.AddSingleton(statistics ?? PlatformServiceTests.TestProxy.Create<IStatisticsService>((_, _) => Array.Empty<SampleView>()));

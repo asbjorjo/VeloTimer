@@ -32,6 +32,7 @@ public sealed class LoopStatusPostgreSqlTests : IAsyncLifetime
             .AddScoped<InstallationService>()
             .AddScoped<LoopStatusService>()
             .AddScoped<LoopHealthQuery>()
+            .AddScoped<LoopHealthService>()
             .BuildServiceProvider();
         await using var scope = services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<TimingDbContext>().Database.MigrateAsync();
@@ -125,6 +126,84 @@ public sealed class LoopStatusPostgreSqlTests : IAsyncLifetime
         Assert.True(loop.TimeSynchronised);
         Assert.Equal(15, loop.RecentNoise);
         Assert.Equal((2, 1, 1, 1), (loop.RecentPassings, loop.RecentLowStrength, loop.RecentLowHits, loop.RecentLowBattery));
+    }
+
+    [PostgreSqlOutboxFact]
+    public async Task SeriesMergesRollupsAndBinsPassingsPerBucket()
+    {
+        var start = new DateTime(2026, 11, 28, 10, 0, 0, DateTimeKind.Utc);
+        // Two hours of status every minute; noise rises by one each minute. Every sample declares a shared scale.
+        for (var i = 0; i < 120; i++)
+            await Record(new LoopStatusObservation("pg-agent", "finish", start.AddMinutes(i), Noise: i, DecoderTemperature: 300,
+                TimeSynchronised: i != 30, NoiseSharesStrengthScale: true));
+        Guid installationId, pointId, weakId, strongId;
+        await using (var scope = services!.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<TimingDbContext>();
+            var point = await storage.Set<TimingPoint>().SingleAsync();
+            (installationId, pointId) = (point.InstallationId, point.Id);
+            var other = new TimingPoint { SystemId = "start", Description = "", InstallationId = installationId };
+            var weak = new MylapsProChipTransponder { SystemId = "106187718" };
+            var strong = new MylapsProChipTransponder { SystemId = "106187719" };
+            storage.AddRange(other, weak, strong);
+            await storage.SaveChangesAsync();
+            (weakId, strongId) = (weak.Id, strong.Id);
+            Passing At(Guid tp, Guid transponder, int minute, double? strength, int? hits, bool lowStrength = false, bool lowHits = false) => new()
+            {
+                SourcePassingId = Guid.NewGuid(), InstallationId = installationId, TimingPointId = tp, TransponderId = transponder,
+                Time = start.AddMinutes(minute), Strength = strength, Hits = hits, LowStrength = lowStrength, LowHits = lowHits
+            };
+            storage.AddRange(
+                // First hour at finish: strengths 10..100 (10 passings) from the strong chip, plus a weak read.
+                Enumerable.Range(1, 10).Select(i => At(pointId, strongId, i * 5, i * 10, 40))
+                    .Append(At(pointId, weakId, 3, 5, 4, lowStrength: true, lowHits: true))
+                    // Second hour at finish: one passing without signal values.
+                    .Append(At(pointId, strongId, 70, null, null))
+                    // The weak chip is weak at the other loop too.
+                    .Append(At(other.Id, weakId, 4, 6, 3, lowStrength: true))
+                    .Append(At(other.Id, weakId, 64, 50, 30)));
+            await storage.SaveChangesAsync();
+        }
+
+        await using var read = services!.CreateAsyncScope();
+        var service = read.ServiceProvider.GetRequiredService<LoopHealthService>();
+        var series = (await service.GetSeriesAsync(installationId, start, start.AddHours(2), "1h", [pointId]))!;
+
+        Assert.Equal(3600, series.BucketSeconds);
+        var loop = Assert.Single(series.Loops);
+        Assert.Equal("finish", loop.LoopId);
+        Assert.Equal(2, loop.Buckets.Count);
+        var first = loop.Buckets[0];
+        Assert.Equal(new DateTimeOffset(start), first.Start);
+        Assert.Equal((60, 0d, 29.5, 59d), (first.StatusSamples, first.NoiseMin!.Value, first.NoiseMean!.Value, first.NoiseMax!.Value));
+        Assert.Equal((300d, 300d, 300d), (first.TemperatureMin!.Value, first.TemperatureMean!.Value, first.TemperatureMax!.Value));
+        Assert.Null(first.VoltageMean);
+        Assert.Equal((60, 1), (first.SyncSamples, first.UnsynchronisedSamples));
+        Assert.Equal((11, 1, 1, 0), (first.Passings, first.LowStrengthPassings, first.LowHitsPassings, first.LowBatteryPassings));
+        Assert.Equal((2, 1, 1), (first.Transponders, first.LowStrengthTransponders, first.LowHitsTransponders));
+        Assert.Equal(555d / 11, first.MeanStrength!.Value, 6);
+        Assert.Equal(10, first.P10Strength!.Value, 6);
+        Assert.Equal(404d / 11, first.MeanHits!.Value, 6);
+        Assert.Equal(555d / 11 / 29.5, first.SignalToNoise!.Value, 6);
+        var second = loop.Buckets[1];
+        Assert.Equal((60, 1), (second.StatusSamples, second.Passings));
+        Assert.Null(second.MeanStrength);
+        Assert.Null(second.P10Strength);
+        Assert.Null(second.SignalToNoise);
+
+        var all = (await service.GetSeriesAsync(installationId, start, start.AddHours(2), "auto", null))!;
+        Assert.Equal(300, all.BucketSeconds);
+        Assert.Equal(["finish", "start"], all.Loops.Select(l => l.LoopId));
+        Assert.Equal(24, all.Loops[0].Buckets.Count); // Every passing falls in one of the 24 status buckets.
+        Assert.Equal(2, all.Loops[1].Buckets.Count);
+
+        var transponders = (await service.GetWeakTranspondersAsync(installationId, start, start.AddHours(2)))!;
+        var weakest = Assert.Single(transponders);
+        Assert.Equal(weakId, weakest.TransponderId);
+        Assert.Equal((3, 2, 1, 2d / 3, 2, 2), (weakest.Passings, weakest.LowStrengthPassings, weakest.LowHitsPassings, weakest.LowRatio,
+            weakest.Loops, weakest.WeakLoops));
+        Assert.Equal("HT-24422", weakest.DisplayCode);
+        Assert.Null(await service.GetSeriesAsync(Guid.NewGuid(), start, start.AddHours(1), "auto", null));
     }
 
     private async Task Record(LoopStatusObservation observation)
