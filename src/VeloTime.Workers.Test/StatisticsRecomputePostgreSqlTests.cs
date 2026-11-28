@@ -113,6 +113,46 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     }
 
     [PostgreSqlStatisticsFact]
+    public async Task SessionsArePersistedAndALatePassingAcrossTheGapMergesThem()
+    {
+        var rider = Guid.NewGuid();
+        await DefineLapAsync();
+        await RecordAsync(rider, 0, 20, 40 * 60, 40 * 60 + 20);
+        await StepAsync();
+
+        await using (var db = Db())
+        {
+            var sessions = await db.Set<RidingSession>().OrderBy(s => s.TimeStart).ToListAsync();
+            var facts = await db.Set<PassingFact>().OrderBy(f => f.Time).ToListAsync();
+            Assert.Equal(2, sessions.Count);
+            Assert.Equal([DeterministicId.Session(facts[0].PassingId), DeterministicId.Session(facts[2].PassingId)],
+                sessions.Select(s => s.Id));
+            Assert.All(sessions, s =>
+            {
+                Assert.Equal((rider, Facility), (s.TransponderId, s.FacilityId));
+                Assert.Equal((2, 1, 250d), (s.PassingCount, s.SampleCount, s.DistanceMetres));
+            });
+            Assert.Equal(facts[3].Time, sessions[1].TimeEnd);
+            var samples = await db.Set<Sample>().OrderBy(x => x.TimeStart).ToListAsync();
+            Assert.Equal([sessions[0].Id, sessions[1].Id], samples.Select(x => x.SessionId));
+            var entries = await db.Set<StatisticsEntry>().OrderBy(e => e.TimeStart).ToListAsync();
+            Assert.Equal([sessions[0].Id, sessions[1].Id], entries.Select(e => e.SessionId));
+        }
+
+        // A late passing 20 minutes in bridges the 30-minute gap: one session under the first passing's ID.
+        await RecordAsync(rider, 20 * 60);
+        Assert.Equal(RecomputeStepOutcome.Recomputed, (await StepAsync()).Outcome);
+
+        await using var verify = Db();
+        var merged = Assert.Single(await verify.Set<RidingSession>().ToListAsync());
+        var first = await verify.Set<PassingFact>().OrderBy(f => f.Time).FirstAsync();
+        Assert.Equal(DeterministicId.Session(first.PassingId), merged.Id);
+        Assert.Equal((5, 4, 1000d), (merged.PassingCount, merged.SampleCount, merged.DistanceMetres));
+        Assert.All(await verify.Set<Sample>().ToListAsync(), x => Assert.Equal(merged.Id, x.SessionId));
+        Assert.All(await verify.Set<StatisticsEntry>().ToListAsync(), e => Assert.Equal(merged.Id, e.SessionId));
+    }
+
+    [PostgreSqlStatisticsFact]
     public async Task FailureRollsBackAndBacksOffUntilDue()
     {
         var rider = Guid.NewGuid();
@@ -184,10 +224,13 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     private async Task<string> SnapshotAsync()
     {
         await using var db = Db();
-        var samples = await db.Set<Sample>().OrderBy(s => s.Id).Select(s => $"{s.Id}|{s.TimeStart:O}|{s.TimeEnd:O}|{s.Distance}").ToListAsync();
+        var sessions = await db.Set<RidingSession>().OrderBy(s => s.Id)
+            .Select(s => $"{s.Id}|{s.TimeStart:O}|{s.TimeEnd:O}|{s.PassingCount}|{s.SampleCount}|{s.DistanceMetres}").ToListAsync();
+        var samples = await db.Set<Sample>().OrderBy(s => s.Id)
+            .Select(s => $"{s.Id}|{s.SessionId}|{s.TimeStart:O}|{s.TimeEnd:O}|{s.Distance}").ToListAsync();
         var entries = await db.Set<StatisticsEntry>().OrderBy(e => e.Id)
-            .Select(e => $"{e.Id}|{e.TimeStart:O}|{e.TimeEnd:O}|{e.Speed}|{e.IsValid}").ToListAsync();
-        return string.Join("\n", samples.Concat(entries));
+            .Select(e => $"{e.Id}|{e.SessionId}|{e.TimeStart:O}|{e.TimeEnd:O}|{e.Speed}|{e.IsValid}").ToListAsync();
+        return string.Join("\n", sessions.Concat(samples).Concat(entries));
     }
 
     private StatisticsMetrics Metrics() => new(services.GetRequiredService<IMeterFactory>());

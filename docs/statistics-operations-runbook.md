@@ -224,6 +224,8 @@ refuses it while its replay runs.
 | `Statistics:Recompute:SessionGap` | 00:30:00 | Statistics.Processor |
 | `Statistics:Recompute:IdlePollInterval` | 00:00:30 | Statistics.Processor |
 | `Statistics:Recompute:FailureDelay` / `MaxFailureDelay` | 00:00:05 / 00:05:00 | Statistics.Processor |
+
+Riding sessions are stored in `statistics.riding_session` and rebuilt with each recompute. Changing `SessionGap` only regroups ranges that are recomputed, so queue a full-history recompute after changing it.
 | `Statistics:Operations:SampleInterval` | 00:00:30 | Statistics.Processor |
 | `Agent:Replay:AgentStoreEnabled` | true | agents |
 | `Agent:Replay:ChunkSize` / `ChunkPause` | 200 / 00:00:00.5 | agents |

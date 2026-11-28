@@ -77,6 +77,22 @@ public static class RecomputeDiff
         return new(inserts, byId.Values.Where(e => !seen.Contains(e.Id)).ToList(), updated);
     }
 
+    /// <summary>Copies changed values onto tracked stored sessions; new sessions are inserted, missing ones deleted.</summary>
+    public static Plan<RidingSession> Sessions(IEnumerable<RidingSession> stored, IEnumerable<RidingSession> derived)
+    {
+        var byId = stored.ToDictionary(s => s.Id);
+        var inserts = new List<RidingSession>();
+        var updated = 0;
+        var seen = new HashSet<Guid>();
+        foreach (var session in derived)
+        {
+            if (!seen.Add(session.Id)) continue;
+            if (!byId.TryGetValue(session.Id, out var current)) { inserts.Add(session); continue; }
+            if (Copy(session, current)) updated++;
+        }
+        return new(inserts, byId.Values.Where(s => !seen.Contains(s.Id)).ToList(), updated);
+    }
+
     private static bool IsManual(StatisticsEntry entry) => entry.InvalidReason == StatisticsEntryInvalidReason.ManuallyInvalidated;
 
     private static bool SameMeasurement(StatisticsEntry a, StatisticsEntry b) =>
@@ -118,6 +134,29 @@ public static class RecomputeDiff
         Set(to.ClosedLoopDistanceMetres, from.ClosedLoopDistanceMetres, v => to.ClosedLoopDistanceMetres = v);
         Set(to.Speed, from.Speed, v => to.Speed = v);
         Set(to.FacilityId, from.FacilityId, v => to.FacilityId = v);
+        Set(to.SessionId, from.SessionId, v => to.SessionId = v);
+        return changed;
+
+        void Set<T>(T current, T value, Action<T> assign)
+        {
+            if (EqualityComparer<T>.Default.Equals(current, value)) return;
+            assign(value);
+            changed = true;
+        }
+    }
+
+    private static bool Copy(RidingSession from, RidingSession to)
+    {
+        if (from.TransponderId != to.TransponderId || from.StartPassingId != to.StartPassingId)
+            throw new InvalidOperationException($"Riding session {to.Id} changed its identity.");
+        var changed = false;
+        Set(to.FacilityId, from.FacilityId, v => to.FacilityId = v);
+        Set(to.EndPassingId, from.EndPassingId, v => to.EndPassingId = v);
+        Set(to.TimeStart, from.TimeStart, v => to.TimeStart = v);
+        Set(to.TimeEnd, from.TimeEnd, v => to.TimeEnd = v);
+        Set(to.PassingCount, from.PassingCount, v => to.PassingCount = v);
+        Set(to.SampleCount, from.SampleCount, v => to.SampleCount = v);
+        Set(to.DistanceMetres, from.DistanceMetres, v => to.DistanceMetres = v);
         return changed;
 
         void Set<T>(T current, T value, Action<T> assign)
@@ -140,6 +179,7 @@ public static class RecomputeDiff
         Set(to.Speed, from.Speed, v => to.Speed = v);
         Set(to.DistanceMetres, from.DistanceMetres, v => to.DistanceMetres = v);
         Set(to.FacilityId, from.FacilityId, v => to.FacilityId = v);
+        Set(to.SessionId, from.SessionId, v => to.SessionId = v);
         Set(to.RequiredCoursePointsSatisfied, from.RequiredCoursePointsSatisfied, v => to.RequiredCoursePointsSatisfied = v);
         Set(to.IsValid, from.IsValid, v => to.IsValid = v);
         Set(to.InvalidReason, from.InvalidReason, v => to.InvalidReason = v);

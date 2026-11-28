@@ -273,6 +273,61 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.ToTable("recompute_request", "statistics");
                 });
 
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.RidingSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<double>("DistanceMetres")
+                        .HasColumnType("double precision")
+                        .HasColumnName("distance_metres");
+
+                    b.Property<Guid>("EndPassingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("end_passing_id");
+
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
+                    b.Property<int>("PassingCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("passing_count");
+
+                    b.Property<int>("SampleCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("sample_count");
+
+                    b.Property<Guid>("StartPassingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("start_passing_id");
+
+                    b.Property<DateTime>("TimeEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("time_end");
+
+                    b.Property<DateTime>("TimeStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("time_start");
+
+                    b.Property<Guid>("TransponderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transponder_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_riding_session");
+
+                    b.HasIndex("FacilityId", "TimeEnd")
+                        .HasDatabaseName("ix_riding_session_facility_time");
+
+                    b.HasIndex("TransponderId", "TimeStart", "TimeEnd")
+                        .HasDatabaseName("ix_riding_session_transponder_time");
+
+                    b.ToTable("riding_session", "statistics");
+                });
+
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.Sample", b =>
                 {
                     b.Property<Guid>("Id")
@@ -312,6 +367,10 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("facility_id");
 
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
                     b.Property<double>("Speed")
                         .HasColumnType("double precision")
                         .HasColumnName("speed");
@@ -334,6 +393,9 @@ namespace VeloTime.Module.Statistics.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_sample");
+
+                    b.HasIndex("SessionId")
+                        .HasDatabaseName("ix_sample_session");
 
                     b.HasIndex("StartPassingId", "EndPassingId")
                         .IsUnique()
@@ -489,6 +551,10 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("required_course_points_satisfied");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
 
                     b.Property<double>("Speed")
                         .HasColumnType("double precision")

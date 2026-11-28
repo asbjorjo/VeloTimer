@@ -70,6 +70,16 @@ public class StatisticsDbContext : BaseDbContext
                 .HasDatabaseName("ix_sample_transponder_time");
             e.HasIndex(s => new { s.TransponderId, s.FacilityId, s.TimeEnd, s.TimeStart })
                 .HasDatabaseName("ix_sample_transponder_facility_attempt");
+            e.HasIndex(s => s.SessionId).HasDatabaseName("ix_sample_session");
+        });
+        modelBuilder.Entity<RidingSession>(e =>
+        {
+            // No foreign keys from samples or entries: the worker replaces sessions, samples and entries together,
+            // and a moved row may point at a session inserted later in the same transaction.
+            e.HasIndex(s => new { s.TransponderId, s.TimeStart, s.TimeEnd })
+                .HasDatabaseName("ix_riding_session_transponder_time");
+            e.HasIndex(s => new { s.FacilityId, s.TimeEnd })
+                .HasDatabaseName("ix_riding_session_facility_time");
         });
         modelBuilder.Entity<StatisticsItem>(e =>
         {

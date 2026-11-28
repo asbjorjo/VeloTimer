@@ -81,6 +81,47 @@ public sealed class RecomputeBuildingBlockTests
     }
 
     [Fact]
+    public void SessionRow_IsIdentifiedByItsFirstPassingAndSummarisesItsSamples()
+    {
+        var session = Assert.Single(SessionBuilder.Sessions([
+            Passing(0, FinishLoop, Finish, id: Id(1)), Passing(10, PursuitLoop, Pursuit, id: Id(2)),
+            Passing(20, FinishLoop, Finish, id: Id(3))], SessionBuilder.DefaultSessionGap));
+        var samples = SessionBuilder.Samples(session, Course());
+
+        var row = session.ToRow(samples);
+
+        Assert.Equal(DeterministicId.Session(Id(1)), row.Id);
+        Assert.All(samples, s => Assert.Equal(row.Id, s.SessionId));
+        Assert.Equal((Id(1), Id(3)), (row.StartPassingId, row.EndPassingId));
+        Assert.Equal((T0, T0.AddSeconds(20)), (row.TimeStart, row.TimeEnd));
+        Assert.Equal((3, 2, 250d), (row.PassingCount, row.SampleCount, row.DistanceMetres));
+        // Pinned: a changed key format silently re-identifies every stored session.
+        Assert.Equal(DeterministicId.Create($"session:v1:{Id(1):D}"), row.Id);
+        Assert.NotEqual(DeterministicId.Session(Id(1)), DeterministicId.Session(Id(2)));
+    }
+
+    [Fact]
+    public void Sessions_LatePassingThatBridgesTheGapMergesIntoTheEarlierSessionsIdentity()
+    {
+        var gap = SessionBuilder.DefaultSessionGap;
+        var early = Passing(0, FinishLoop, Finish, id: Id(1));
+        var late = Passing(40 * 60, FinishLoop, Finish, id: Id(2));
+        var stored = SessionBuilder.Sessions([early, late], gap).Select(s => s.ToRow([])).ToList();
+        Assert.Equal(2, stored.Count);
+
+        var bridged = SessionBuilder.Sessions([early, late, Passing(20 * 60, FinishLoop, Finish, id: Id(3))], gap)
+            .Select(s => s.ToRow([])).ToList();
+        var plan = RecomputeDiff.Sessions(stored, bridged);
+
+        var merged = Assert.Single(bridged);
+        Assert.Equal(DeterministicId.Session(Id(1)), merged.Id);
+        Assert.Empty(plan.Inserts);
+        Assert.Equal(DeterministicId.Session(Id(2)), Assert.Single(plan.Deletes).Id);
+        Assert.Equal(1, plan.Updated);
+        Assert.Equal((Id(2), 3), (stored[0].EndPassingId, stored[0].PassingCount)); // copied onto the tracked row
+    }
+
+    [Fact]
     public void CourseHistory_ResolvesAssociationsAtTheirOwnTimeAndRejectsAmbiguity()
     {
         var loop = Guid.NewGuid();

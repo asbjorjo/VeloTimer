@@ -22,4 +22,7 @@ public class Sample
     public double? ClosedLoopDistanceMetres { get; set; }
     public double Speed { get; set; }
     public Guid FacilityId { get; set; }
+    /// <summary>The <see cref="RidingSession"/> the sample belongs to. Not part of the identity: a merge or split
+    /// of sessions moves the sample without replacing it.</summary>
+    public Guid SessionId { get; set; }
 }
