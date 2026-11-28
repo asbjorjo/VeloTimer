@@ -2,7 +2,10 @@
 @inherits PresentationComponentBase
 @attribute [Authorize(Policy = AdministrationPolicies.Statistics)]
 @using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
 @inject IStatisticsAdministrationService Administration
+@inject IAdminLookupService Lookups
+@inject IInfrastructureAdministrationService Infrastructure
 @inject ISnackbar Snackbar
 @implements IDisposable
 
@@ -54,10 +57,20 @@
             <MudSelectItem T="RecomputeScope" Value="RecomputeScope.Transponder">@L["StatisticsRecomputeScopeTransponder"]</MudSelectItem>
             <MudSelectItem T="RecomputeScope" Value="RecomputeScope.Installation">@L["StatisticsRecomputeScopeInstallation"]</MudSelectItem>
         </MudSelect>
-        @if (_scope != RecomputeScope.All)
+        @if (_scope == RecomputeScope.Transponder)
         {
-            <MudTextField T="string" @bind-Value="_scopeId" Label="@L[_scope == RecomputeScope.Transponder ? "TransponderId" : "StatisticsRecomputeInstallationId"]"
-                          Required="true" RequiredError="@L["RequiredError"]" Disabled="_saving" />
+            <TransponderPicker Value="_transponder" ValueChanged="SelectTransponder" Disabled="_saving" />
+        }
+        else if (_scope == RecomputeScope.Installation)
+        {
+            <MudSelect T="Guid?" @bind-Value="_installationId" Label="@L["Installation"]" Required="true" RequiredError="@L["SelectInstallation"]"
+                       Disabled="@(_saving || _installations is null)" data-testid="recompute-installation">
+                @foreach (var installation in _installations ?? [])
+                {
+                    <MudSelectItem T="Guid?" Value="@((Guid?)installation.Id)">@InstallationName(installation)</MudSelectItem>
+                }
+            </MudSelect>
+            @if (_installationsError is not null) { <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@_installationsError</MudText> }
         }
         <MudTextField T="string" @bind-Value="_note" Label="@L["StatisticsRecomputeNote"]" MaxLength="500" Lines="2" Disabled="_saving" />
         <MudText Typo="Typo.caption" Class="d-block mt-2">@L["StatisticsRecomputeSessionsHelp"]</MudText>
@@ -88,7 +101,7 @@
                 <RowTemplate>
                     <MudTd>
                         <MudText>@Display.Timestamp(context.CreatedAtUtc)</MudText>
-                        @if (context.RequestedByUserId is { } user) { <MudText Typo="Typo.caption">@user</MudText> }
+                        @if (context.RequestedByUserId is { } user) { <MudText Typo="Typo.caption">@UserName(user)</MudText> }
                     </MudTd>
                     <MudTd>@Range(context)</MudTd>
                     <MudTd>@Scope(context)</MudTd>
@@ -121,8 +134,12 @@
     private RecomputeOverviewDTO? _overview;
     private PeriodicTimer? _poll;
     private bool _loading, _saving, _fromUnbounded, _toUnbounded = true, _confirmAllHistory, _initialized;
-    private string? _error, _formError, _scopeId, _note;
+    private string? _error, _formError, _note, _installationsError;
     private RecomputeScope _scope = RecomputeScope.All;
+    private TransponderOption? _transponder;
+    private Guid? _installationId;
+    private IReadOnlyList<VeloTime.Module.Timing.Interface.Data.InstallationDTO>? _installations;
+    private readonly Dictionary<Guid, string> _transponderNames = [], _userNames = [];
 
     private enum RecomputeScope { All, Transponder, Installation }
 
@@ -150,11 +167,47 @@
         {
             _overview = await Administration.GetRecomputeOverviewAsync(_lifetime.Token);
             _error = null;
+            await ResolveNamesAsync(_overview);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
         catch (Exception) { _error = L["StatisticsRecomputeLoadFailed"].Value; }
         finally { _loading = false; }
         EnsurePolling();
+    }
+
+    /// <summary>Loads display names for job scopes and requesters; IDs stay hidden if a lookup fails.</summary>
+    private async Task ResolveNamesAsync(RecomputeOverviewDTO overview)
+    {
+        if (_installations is null) await LoadInstallationsAsync();
+        var transponders = overview.Jobs.Select(job => job.TransponderId).OfType<Guid>().Where(id => !_transponderNames.ContainsKey(id)).Distinct().Take(100).ToArray();
+        var users = overview.Jobs.Select(job => job.RequestedByUserId).OfType<Guid>().Where(id => !_userNames.ContainsKey(id)).Distinct().Take(100).ToArray();
+        try
+        {
+            foreach (var option in await Lookups.ResolveTranspondersAsync(transponders, _lifetime.Token))
+                _transponderNames[option.Id] = TransponderOptionText.Full(option);
+            foreach (var user in await Lookups.ResolveUserNamesAsync(users, _lifetime.Token))
+                _userNames[user.UserId] = string.IsNullOrWhiteSpace(user.Name) ? L["NoStatisticsProfile"].Value : user.Name;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { throw; }
+        catch (Exception) { }
+    }
+
+    private async Task LoadInstallationsAsync()
+    {
+        try
+        {
+            _installations = await Infrastructure.GetInstallationsAsync(_lifetime.Token);
+            _installationsError = null;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { throw; }
+        catch (Exception) { _installationsError = L["InstallationsLoadFailed"].Value; }
+    }
+
+    private Task SelectTransponder(TransponderOption? option)
+    {
+        _transponder = option;
+        if (option is not null) _transponderNames[option.Id] = TransponderOptionText.Full(option);
+        return Task.CompletedTask;
     }
 
     /// <summary>Refreshes every few seconds while work is pending, and stops once the backlog is empty.</summary>
@@ -198,11 +251,16 @@
         }
         catch (PresentationValidationException exception) { _formError = L[exception.ResourceKey].Value; return; }
         if (from.HasValue && to.HasValue && from.Value >= to.Value) { _formError = L["StatisticsRecomputeInvalidRange"].Value; return; }
-        Guid? scopeId = null;
-        if (_scope != RecomputeScope.All)
+        Guid? scopeId = _scope switch
         {
-            if (!Guid.TryParse(_scopeId?.Trim(), out var parsed) || parsed == Guid.Empty) { _formError = L["StatisticsRecomputeInvalidId"].Value; return; }
-            scopeId = parsed;
+            RecomputeScope.Transponder => _transponder?.Id,
+            RecomputeScope.Installation => _installationId,
+            _ => null
+        };
+        if (_scope != RecomputeScope.All && scopeId is null)
+        {
+            _formError = L[_scope == RecomputeScope.Transponder ? "SelectTransponder" : "SelectInstallation"].Value;
+            return;
         }
         _saving = true;
         try
@@ -229,9 +287,16 @@
         $"{(job.FromUtc.HasValue ? Display.Timestamp(job.FromUtc.Value) : L["NegativeInfinity"].Value)} — {(job.ToUtc.HasValue ? Display.Timestamp(job.ToUtc.Value) : L["PositiveInfinity"].Value)}";
 
     private string Scope(RecomputeJobDTO job) =>
-        job.TransponderId is { } transponder ? $"{L["StatisticsRecomputeScopeTransponder"].Value}: {transponder}"
-        : job.InstallationId is { } installation ? $"{L["StatisticsRecomputeScopeInstallation"].Value}: {installation}"
+        job.TransponderId is { } transponder
+            ? $"{L["StatisticsRecomputeScopeTransponder"].Value}: {_transponderNames.GetValueOrDefault(transponder, L["UnknownTransponder"].Value)}"
+        : job.InstallationId is { } installation
+            ? $"{L["StatisticsRecomputeScopeInstallation"].Value}: {(_installations?.FirstOrDefault(item => item.Id == installation) is { } found ? InstallationName(found) : L["UnknownInstallation"].Value)}"
         : L["StatisticsRecomputeScopeAll"].Value;
+
+    private string UserName(Guid id) => _userNames.GetValueOrDefault(id, L["Unknown"].Value);
+
+    private static string InstallationName(VeloTime.Module.Timing.Interface.Data.InstallationDTO installation) =>
+        string.IsNullOrWhiteSpace(installation.Description) ? installation.AgentId : $"{installation.Description} ({installation.AgentId})";
 
     public void Dispose()
     {

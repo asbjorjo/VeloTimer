@@ -190,7 +190,6 @@
   <data name="RetryStatus" xml:space="preserve"><value>Prøv statusen på nytt</value></data>
   <data name="Code" xml:space="preserve"><value>Kode</value></data>
   <data name="SystemId" xml:space="preserve"><value>System-ID</value></data>
-  <data name="TransponderId" xml:space="preserve"><value>Transponder-ID</value></data>
   <data name="LastSeen" xml:space="preserve"><value>Sist registrert</value></data>
   <data name="NoPassingsRecorded" xml:space="preserve"><value>Ingen passeringer er registrert.</value></data>
   <data name="NoOwnershipSightings" xml:space="preserve"><value>Ingen observasjoner i eierperiodene dine.</value></data>
@@ -224,7 +223,7 @@
   <data name="OwnerNamesUnavailable" xml:space="preserve"><value>Eiernavn er ikke tilgjengelige</value></data>
   <data name="OwnerNamesRetry" xml:space="preserve"><value>Kunne ikke laste inn eiernavn. Prøv på nytt for å finne navnene.</value></data>
   <data name="UnassignedFacility" xml:space="preserve"><value>Ikke tilknyttet anlegg</value></data>
-  <data name="FacilityNameUnavailable" xml:space="preserve"><value>Anleggsnavn er ikke tilgjengelig ({0})</value></data>
+  <data name="FacilityNameUnavailable" xml:space="preserve"><value>Anleggsnavn er ikke tilgjengelig</value></data>
   <data name="TransponderCode" xml:space="preserve"><value>MyLaps X2-transponderkode</value></data>
   <data name="RegistrationStart" xml:space="preserve"><value>Startdato for registrering</value></data>
   <data name="RegistrationEndOptional" xml:space="preserve"><value>Sluttdato for registrering (valgfritt)</value></data>
@@ -280,10 +279,7 @@
   <data name="LoadMoreOwners" xml:space="preserve"><value>Last inn flere eiere</value></data>
   <data name="OwnerSearchFailed" xml:space="preserve"><value>Kunne ikke fullføre eiersøket. Prøv igjen.</value></data>
   <data name="SelectOwner" xml:space="preserve"><value>Velg en eier fra søkeresultatene.</value></data>
-  <data name="SearchTransponder" xml:space="preserve"><value>Finn transponder etter etikett eller system-ID</value></data>
-  <data name="RetryTransponderSearch" xml:space="preserve"><value>Prøv transpondersøket på nytt</value></data>
   <data name="NoMatchingTransponders" xml:space="preserve"><value>Fant ingen samsvarende transpondere.</value></data>
-  <data name="LoadMoreTransponders" xml:space="preserve"><value>Last inn flere transpondere</value></data>
   <data name="SelectTransponder" xml:space="preserve"><value>Velg en transponder fra søkeresultatene.</value></data>
   <data name="SelectTransponderResults" xml:space="preserve"><value>Velg en transponder fra søkeresultatene.</value></data>
   <data name="AuthDebug" xml:space="preserve"><value>Autentiseringsdiagnostikk</value></data>
@@ -305,7 +301,6 @@
   <data name="TokenDetailsFailed" xml:space="preserve"><value>Kunne ikke laste inn autentiseringsdetaljer. Prøv igjen.</value></data>
   <data name="EnglishNative" xml:space="preserve"><value>English</value></data>
   <data name="NorwegianNative" xml:space="preserve"><value>Norsk bokmål</value></data>
-  <data name="UserId" xml:space="preserve"><value>Bruker-ID: {0}</value></data>
   <data name="FacilityNamesLoadFailed" xml:space="preserve"><value>Kunne ikke laste inn enkelte anleggsnavn. Prøv på nytt for å finne tilknyttede anlegg.</value></data>
   <data name="RequestRejected" xml:space="preserve"><value>Forespørselen ble avvist. Kontroller opplysningene og prøv igjen.</value></data>
   <data name="Transponder" xml:space="preserve"><value>Transponder</value></data>
@@ -377,7 +372,6 @@
   <data name="UnnamedCoursePoint" xml:space="preserve"><value>Punkt uten navn</value></data>
   <data name="SimpleConfigurationLabel" xml:space="preserve"><value>{0} – {1}</value></data>
   <data name="MultiConfigurationLabel" xml:space="preserve"><value>{0} repetisjoner: {1}</value></data>
-  <data name="ConfigurationLabelWithId" xml:space="preserve"><value>{0} ({1})</value></data>
   <data name="Edit" xml:space="preserve"><value>Rediger</value></data>
   <data name="New" xml:space="preserve"><value>Ny</value></data>
   <data name="Configuration" xml:space="preserve"><value>konfigurasjon</value></data>
@@ -406,9 +400,7 @@
   <data name="DeleteDefinitionConfirm" xml:space="preserve"><value>Slettingen er permanent. Definisjoner med avhengigheter eller registrerte resultater kan ikke slettes.</value></data>
   <data name="Deleted" xml:space="preserve"><value>Slettet.</value></data>
   <data name="Administration" xml:space="preserve"><value>Administrasjon</value></data>
-  <data name="MissingItem" xml:space="preserve"><value>Mangler element ({0})</value></data>
-  <data name="Point" xml:space="preserve"><value>Punkt {0}</value></data>
-  <data name="LayoutIdLabel" xml:space="preserve"><value>Bane {0}</value></data>
+  <data name="MissingItem" xml:space="preserve"><value>Manglende element</value></data>
   <data name="MissingCoursepoint" xml:space="preserve"><value>Mangler banepunkt</value></data>
   <data name="ConnectionTo" xml:space="preserve"><value>{0} til {1}</value></data>
   <data name="RepetitionsOf" xml:space="preserve"><value>{0} repetisjoner av {1}</value></data>
@@ -741,7 +733,6 @@
   <data name="StatisticsRecomputeScopeAll" xml:space="preserve"><value>Alle transpondere</value></data>
   <data name="StatisticsRecomputeScopeTransponder" xml:space="preserve"><value>Én transponder</value></data>
   <data name="StatisticsRecomputeScopeInstallation" xml:space="preserve"><value>Transpondere sett ved én installasjon</value></data>
-  <data name="StatisticsRecomputeInstallationId" xml:space="preserve"><value>Installasjons-ID</value></data>
   <data name="StatisticsRecomputeNote" xml:space="preserve"><value>Notat</value></data>
   <data name="StatisticsRecomputeSessionsHelp" xml:space="preserve"><value>Tidsrommet utvides til hele treningsøkter, så resultater like utenfor kan også endres.</value></data>
   <data name="StatisticsRecomputeAllHistoryWarning" xml:space="preserve"><value>Uten grenser eller omfang beregnes hele statistikkhistorikken på nytt. Det kjører i bakgrunnen og kan ta lang tid.</value></data>
@@ -750,7 +741,6 @@
   <data name="StatisticsRecomputeQueued" xml:space="preserve"><value>Ny beregning lagt i kø</value></data>
   <data name="StatisticsRecomputeQueueFailed" xml:space="preserve"><value>Den nye beregningen kunne ikke legges i kø.</value></data>
   <data name="StatisticsRecomputeLoadFailed" xml:space="preserve"><value>Status for ny beregning kunne ikke lastes.</value></data>
-  <data name="StatisticsRecomputeInvalidId" xml:space="preserve"><value>Skriv inn en gyldig ID.</value></data>
   <data name="StatisticsRecomputeInvalidRange" xml:space="preserve"><value>Slutten må være etter starten.</value></data>
   <data name="StatisticsRecomputeJobs" xml:space="preserve"><value>Siste beregninger</value></data>
   <data name="StatisticsRecomputeNoJobs" xml:space="preserve"><value>Ingen nye beregninger er bestilt.</value></data>
@@ -883,4 +873,14 @@
   <data name="LoopHealthWeakLoops" xml:space="preserve"><value>Svak på sløyfer</value></data>
   <data name="LoopHealthWeakLoopsOf" xml:space="preserve"><value>{0} av {1}</value></data>
   <data name="LoopHealthNoWeakTransponders" xml:space="preserve"><value>Ingen transpondere ble flagget i perioden.</value></data>
+  <data name="TransponderSearchHelp" xml:space="preserve"><value>Søk etter etikett, kode, system-ID eller eiernavn</value></data>
+  <data name="RefineTransponderSearch" xml:space="preserve"><value>Flere transpondere passer. Avgrens søket for å snevre inn listen.</value></data>
+  <data name="NoCurrentOwner" xml:space="preserve"><value>Ingen nåværende eier</value></data>
+  <data name="SelectInstallation" xml:space="preserve"><value>Velg en installasjon.</value></data>
+  <data name="UnknownTransponder" xml:space="preserve"><value>Ukjent transponder</value></data>
+  <data name="UnknownInstallation" xml:space="preserve"><value>Ukjent installasjon</value></data>
+  <data name="EditCourseLayout" xml:space="preserve"><value>Rediger baneløp</value></data>
+  <data name="EmptyCourseLayout" xml:space="preserve"><value>Baneløp uten segmenter</value></data>
+  <data name="CurrentCourseLayout" xml:space="preserve"><value>Nåværende baneløp</value></data>
+  <data name="ConfigurationLabelVariant" xml:space="preserve"><value>{0} (variant {1})</value></data>
 </root>

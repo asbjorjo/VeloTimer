@@ -173,7 +173,7 @@
         return Load();
     }
 
-    private string PointName(Guid id) => _points.FirstOrDefault(p => p.TimingPointId == id) is { } point ? LoopHealthView.Name(point) : id.ToString();
+    private string PointName(Guid id) => _points.FirstOrDefault(p => p.TimingPointId == id) is { } point ? LoopHealthView.Name(point) : L["Unknown"].Value;
 
     private static string TransponderName(LoopHealthTransponder transponder) =>
         string.IsNullOrWhiteSpace(transponder.Label) ? transponder.DisplayCode : $"{transponder.DisplayCode} ({transponder.Label})";

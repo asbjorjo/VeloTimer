@@ -189,7 +189,6 @@
   <data name="RetryStatus" xml:space="preserve"><value>Retry status</value></data>
   <data name="Code" xml:space="preserve"><value>Code</value></data>
   <data name="SystemId" xml:space="preserve"><value>System ID</value></data>
-  <data name="TransponderId" xml:space="preserve"><value>Transponder ID</value></data>
   <data name="LastSeen" xml:space="preserve"><value>Last seen</value></data>
   <data name="NoPassingsRecorded" xml:space="preserve"><value>No passings recorded.</value></data>
   <data name="NoOwnershipSightings" xml:space="preserve"><value>No sightings during your ownership periods.</value></data>
@@ -223,7 +222,7 @@
   <data name="OwnerNamesUnavailable" xml:space="preserve"><value>Owner names unavailable</value></data>
   <data name="OwnerNamesRetry" xml:space="preserve"><value>Owner names could not be loaded. Retry to resolve names.</value></data>
   <data name="UnassignedFacility" xml:space="preserve"><value>Unassigned facility</value></data>
-  <data name="FacilityNameUnavailable" xml:space="preserve"><value>Facility name unavailable ({0})</value></data>
+  <data name="FacilityNameUnavailable" xml:space="preserve"><value>Facility name unavailable</value></data>
   <data name="TransponderCode" xml:space="preserve"><value>MyLaps X2 transponder code</value></data>
   <data name="RegistrationStart" xml:space="preserve"><value>Registration start date</value></data>
   <data name="RegistrationEndOptional" xml:space="preserve"><value>Registration end date (optional)</value></data>
@@ -280,10 +279,7 @@
   <data name="LoadMoreOwners" xml:space="preserve"><value>Load more owners</value></data>
   <data name="OwnerSearchFailed" xml:space="preserve"><value>Owner search could not be completed. Please retry.</value></data>
   <data name="SelectOwner" xml:space="preserve"><value>Select an owner from the search results.</value></data>
-  <data name="SearchTransponder" xml:space="preserve"><value>Find transponder by label or system ID</value></data>
-  <data name="RetryTransponderSearch" xml:space="preserve"><value>Retry transponder search</value></data>
   <data name="NoMatchingTransponders" xml:space="preserve"><value>No matching transponders.</value></data>
-  <data name="LoadMoreTransponders" xml:space="preserve"><value>Load more transponders</value></data>
   <data name="SelectTransponder" xml:space="preserve"><value>Select a transponder from the search results.</value></data>
   <data name="SelectTransponderResults" xml:space="preserve"><value>Select a transponder from the search results.</value></data>
   <data name="AuthDebug" xml:space="preserve"><value>Authentication diagnostics</value></data>
@@ -305,7 +301,6 @@
   <data name="TokenDetailsFailed" xml:space="preserve"><value>Authentication details could not be loaded. Please retry.</value></data>
   <data name="EnglishNative" xml:space="preserve"><value>English</value></data>
   <data name="NorwegianNative" xml:space="preserve"><value>Norsk bokmål</value></data>
-  <data name="UserId" xml:space="preserve"><value>User ID: {0}</value></data>
   <data name="FacilityNamesLoadFailed" xml:space="preserve"><value>Some facility names could not be loaded. Retry to resolve assigned facilities.</value></data>
   <data name="RequestRejected" xml:space="preserve"><value>The request was rejected. Check the information and try again.</value></data>
   <data name="Transponder" xml:space="preserve"><value>Transponder</value></data>
@@ -376,7 +371,6 @@
   <data name="UnnamedCoursePoint" xml:space="preserve"><value>Unnamed point</value></data>
   <data name="SimpleConfigurationLabel" xml:space="preserve"><value>{0} – {1}</value></data>
   <data name="MultiConfigurationLabel" xml:space="preserve"><value>{0} repetitions: {1}</value></data>
-  <data name="ConfigurationLabelWithId" xml:space="preserve"><value>{0} ({1})</value></data>
   <data name="Edit" xml:space="preserve"><value>Edit</value></data>
   <data name="New" xml:space="preserve"><value>New</value></data>
   <data name="Configuration" xml:space="preserve"><value>configuration</value></data>
@@ -405,9 +399,7 @@
   <data name="DeleteDefinitionConfirm" xml:space="preserve"><value>Deletion is permanent. Definitions with dependencies or recorded results cannot be deleted.</value></data>
   <data name="Deleted" xml:space="preserve"><value>Deleted.</value></data>
   <data name="Administration" xml:space="preserve"><value>Administration</value></data>
-  <data name="MissingItem" xml:space="preserve"><value>Missing item ({0})</value></data>
-  <data name="Point" xml:space="preserve"><value>Point {0}</value></data>
-  <data name="LayoutIdLabel" xml:space="preserve"><value>Layout {0}</value></data>
+  <data name="MissingItem" xml:space="preserve"><value>Missing item</value></data>
   <data name="MissingCoursepoint" xml:space="preserve"><value>Missing coursepoint</value></data>
   <data name="ConnectionTo" xml:space="preserve"><value>{0} to {1}</value></data>
   <data name="RepetitionsOf" xml:space="preserve"><value>{0} repetitions of {1}</value></data>
@@ -741,7 +733,6 @@
   <data name="StatisticsRecomputeScopeAll" xml:space="preserve"><value>All transponders</value></data>
   <data name="StatisticsRecomputeScopeTransponder" xml:space="preserve"><value>One transponder</value></data>
   <data name="StatisticsRecomputeScopeInstallation" xml:space="preserve"><value>Transponders seen at one installation</value></data>
-  <data name="StatisticsRecomputeInstallationId" xml:space="preserve"><value>Installation ID</value></data>
   <data name="StatisticsRecomputeNote" xml:space="preserve"><value>Note</value></data>
   <data name="StatisticsRecomputeSessionsHelp" xml:space="preserve"><value>The range is widened to whole riding sessions, so results just outside it can change too.</value></data>
   <data name="StatisticsRecomputeAllHistoryWarning" xml:space="preserve"><value>Without bounds or a scope this recomputes all statistics history. It runs in the background and can take a long time.</value></data>
@@ -750,7 +741,6 @@
   <data name="StatisticsRecomputeQueued" xml:space="preserve"><value>Recompute queued</value></data>
   <data name="StatisticsRecomputeQueueFailed" xml:space="preserve"><value>The recompute could not be queued.</value></data>
   <data name="StatisticsRecomputeLoadFailed" xml:space="preserve"><value>The recompute status could not be loaded.</value></data>
-  <data name="StatisticsRecomputeInvalidId" xml:space="preserve"><value>Enter a valid ID.</value></data>
   <data name="StatisticsRecomputeInvalidRange" xml:space="preserve"><value>The end must be after the start.</value></data>
   <data name="StatisticsRecomputeJobs" xml:space="preserve"><value>Recent recomputes</value></data>
   <data name="StatisticsRecomputeNoJobs" xml:space="preserve"><value>No recomputes have been requested.</value></data>
@@ -883,4 +873,14 @@
   <data name="LoopHealthWeakLoops" xml:space="preserve"><value>Weak at loops</value></data>
   <data name="LoopHealthWeakLoopsOf" xml:space="preserve"><value>{0} of {1}</value></data>
   <data name="LoopHealthNoWeakTransponders" xml:space="preserve"><value>No transponders were flagged in this range.</value></data>
+  <data name="TransponderSearchHelp" xml:space="preserve"><value>Search by label, code, system ID or owner name</value></data>
+  <data name="RefineTransponderSearch" xml:space="preserve"><value>More transponders match. Refine the search to narrow the list.</value></data>
+  <data name="NoCurrentOwner" xml:space="preserve"><value>No current owner</value></data>
+  <data name="SelectInstallation" xml:space="preserve"><value>Select an installation.</value></data>
+  <data name="UnknownTransponder" xml:space="preserve"><value>Unknown transponder</value></data>
+  <data name="UnknownInstallation" xml:space="preserve"><value>Unknown installation</value></data>
+  <data name="EditCourseLayout" xml:space="preserve"><value>Edit course layout</value></data>
+  <data name="EmptyCourseLayout" xml:space="preserve"><value>Layout without segments</value></data>
+  <data name="CurrentCourseLayout" xml:space="preserve"><value>Current layout</value></data>
+  <data name="ConfigurationLabelVariant" xml:space="preserve"><value>{0} (variant {1})</value></data>
 </root>

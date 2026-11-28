@@ -1,81 +1,67 @@
-@using VeloTime.Module.Timing.Interface.Data
-@inject ITransponderManagementService Service
-@implements IDisposable
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inject IAdminLookupService Lookups
 
-<MudTextField T="string" Value="@Value?.Label" Label="@L["Transponder"]" ReadOnly="true" Required="true"
-              RequiredError="@L["SelectTransponder"]" Disabled="Disabled" />
-@if (!Disabled)
-{
-    <MudTextField T="string" Value="_search" ValueChanged="Search" DebounceInterval="300"
-                  Label="@L["SearchTransponder"]" Clearable="true" />
-    @if (_error is not null)
-    {
-        <MudAlert Severity="Severity.Error">@_error</MudAlert>
-        <MudButton OnClick="Fetch">@L["RetryTransponderSearch"]</MudButton>
-    }
-    @if (_loading) { <MudProgressLinear Indeterminate="true" /> }
-    @foreach (var item in _items)
-    {
-        <MudButton @key="item.Id" OnClick="() => ValueChanged.InvokeAsync(item)">@item.Label (@item.SystemId)</MudButton>
-    }
-    @if (!_loading && _error is null && _items.Count == 0) { <MudText>@L["NoMatchingTransponders"]</MudText> }
-    @if (_hasMore) { <MudButton OnClick="More" Disabled="_loading">@L["LoadMoreTransponders"]</MudButton> }
-}
+<MudAutocomplete T="TransponderOption" Value="Value" ValueChanged="Select" SearchFunc="Search" ToStringFunc="Text"
+                 Label="@(Label ?? L["Transponder"].Value)" HelperText="@L["TransponderSearchHelp"]" Required="Required"
+                 RequiredError="@L["SelectTransponder"]" Disabled="Disabled" Clearable="true" DebounceInterval="300"
+                 ResetValueOnEmptyText="true" CoerceText="true" MaxItems="null" ShowProgressIndicator="true"
+                 data-testid="transponder-picker">
+    <ItemTemplate Context="option">
+        <MudStack Spacing="0">
+            <MudText>@TransponderOptionText.Name(option)</MudText>
+            <MudText Typo="Typo.caption">@Details(option)</MudText>
+        </MudStack>
+    </ItemTemplate>
+    <NoItemsTemplate><MudText Class="pa-2">@(_error ?? L["NoMatchingTransponders"].Value)</MudText></NoItemsTemplate>
+    <AfterItemsTemplate>
+        @if (_more) { <MudText Typo="Typo.caption" Class="pa-2">@L["RefineTransponderSearch"]</MudText> }
+    </AfterItemsTemplate>
+</MudAutocomplete>
 
 @code {
-    [Parameter] public TransponderLookupItem? Value { get; set; }
-    [Parameter] public EventCallback<TransponderLookupItem?> ValueChanged { get; set; }
+    [Parameter] public TransponderOption? Value { get; set; }
+    [Parameter] public EventCallback<TransponderOption?> ValueChanged { get; set; }
     [Parameter] public bool Disabled { get; set; }
-    private readonly CancellationTokenSource _lifetime = new();
-    private CancellationTokenSource? _request;
-    private readonly List<TransponderLookupItem> _items = [];
-    private string _search = "";
+    [Parameter] public bool Required { get; set; } = true;
+    [Parameter] public string? Label { get; set; }
     private string? _error;
-    private int _page, _version;
-    private bool _loading, _hasMore;
+    private bool _more;
 
-    protected override Task OnInitializedAsync() => Disabled ? Task.CompletedTask : Fetch();
+    private static string? Text(TransponderOption? option) => option is null ? null : TransponderOptionText.Full(option);
 
-    private async Task Search(string search)
+    private string Details(TransponderOption option)
     {
-        _search = search ?? "";
-        _page = 0;
-        _items.Clear();
-        await Fetch();
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(option.Label)) parts.Add(option.DisplayCode);
+        if (TransponderTypeNames.Display(option.Type) is { Length: > 0 } type) parts.Add(type);
+        parts.Add(string.IsNullOrWhiteSpace(option.OwnerName) ? L["NoCurrentOwner"].Value : option.OwnerName);
+        return string.Join(" · ", parts);
     }
 
-    private async Task More() { _page++; await Fetch(); }
+    private Task Select(TransponderOption? option) => ValueChanged.InvokeAsync(option);
 
-    private async Task Fetch()
+    private async Task<IEnumerable<TransponderOption>> Search(string? text, CancellationToken token)
     {
-        _request?.Cancel();
-        _request?.Dispose();
-        _request = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
-        var token = _request.Token;
-        var version = ++_version;
-        _loading = true;
-        _hasMore = false;
         _error = null;
+        _more = false;
         try
         {
-            var result = await Service.LookupTranspondersAsync(_page, _search, token);
-            token.ThrowIfCancellationRequested();
-            if (version != _version) return;
-            foreach (var item in result.Items)
-                if (_items.All(existing => existing.Id != item.Id)) _items.Add(item);
-            _hasMore = (long)(_page + 1) * 10 < result.TotalCount;
+            var page = await Lookups.SearchTranspondersAsync(text?.Trim() ?? "", 0, token);
+            _more = page.TotalCount > page.Items.Count;
+            return page.Items;
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (HttpRequestException exception) { if (version == _version) _error = exception.StatusCode switch
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return []; }
+        catch (HttpRequestException exception)
         {
-            System.Net.HttpStatusCode.Unauthorized => L["SignInRequired"].Value,
-            System.Net.HttpStatusCode.Forbidden => L["TransponderAccessDenied"].Value,
-            System.Net.HttpStatusCode.ServiceUnavailable or System.Net.HttpStatusCode.GatewayTimeout => L["ServiceUnavailable"].Value,
-            _ => L["TransponderSearchFailed"].Value
-        }; }
-        catch (Exception) { if (version == _version) _error = L["TransponderSearchFailed"]; }
-        finally { if (version == _version) _loading = false; }
+            _error = exception.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Unauthorized => L["SignInRequired"].Value,
+                System.Net.HttpStatusCode.Forbidden => L["TransponderAccessDenied"].Value,
+                System.Net.HttpStatusCode.ServiceUnavailable or System.Net.HttpStatusCode.GatewayTimeout => L["ServiceUnavailable"].Value,
+                _ => L["TransponderSearchFailed"].Value
+            };
+            return [];
+        }
+        catch (Exception) { _error = L["TransponderSearchFailed"].Value; return []; }
     }
-
-    public void Dispose() { _lifetime.Cancel(); _request?.Cancel(); _request?.Dispose(); _lifetime.Dispose(); }
 }

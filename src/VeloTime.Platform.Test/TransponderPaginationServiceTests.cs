@@ -287,21 +287,23 @@ public sealed partial class WebUiBffTests
         Assert.Equal(123, page.TotalCount);
     }
 
-    [Fact]
-    public async Task TransponderLookup_ForwardsSearchAndRequiresAdministrator()
+    [InlineData("timing-admin")]
+    [InlineData("statistics-admin")]
+    [Theory]
+    public async Task AdminTransponderLookup_ForwardsSearchAndRequiresAnyAdministrator(string role)
     {
-        var backend = PlatformServiceTests.TestProxy.Create<ITransponderManagementService>((method, args) =>
+        var backend = PlatformServiceTests.TestProxy.Create<IAdminLookupService>((method, args) =>
         {
-            Assert.Equal(nameof(ITransponderManagementService.LookupTranspondersAsync), method.Name);
-            Assert.Equal(2, args[0]);
-            Assert.Equal("Code &", args[1]);
-            return new Contracts.TransponderLookupPage([], 27);
+            Assert.Equal(nameof(IAdminLookupService.SearchTranspondersAsync), method.Name);
+            Assert.Equal("Code &", args[0]);
+            Assert.Equal(2, args[1]);
+            return new VeloTime.WebUI.Mud.Client.ViewModel.TransponderOptionPage([], 27);
         });
-        await using var app = await CreateAppAsync(transponders: backend);
+        await using var app = await CreateAppAsync(lookups: backend);
         using var client = CreateClient(app);
         await client.GetAsync("signin?role=user");
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("api/admin/timing/transponders/lookup")).StatusCode);
-        await client.GetAsync("signin?role=timing-admin");
-        Assert.Equal(27, (await new TransponderManagementHttpService(client).LookupTranspondersAsync(2, "Code &")).TotalCount);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("api/admin/lookups/transponders")).StatusCode);
+        await client.GetAsync($"signin?role={role}");
+        Assert.Equal(27, (await new AdminLookupHttpService(client).SearchTranspondersAsync("Code &", 2)).TotalCount);
     }
 }

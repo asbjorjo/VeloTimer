@@ -712,9 +712,11 @@
         IReadOnlyList<PublicStatisticsConfigurationDTO> candidates)
     {
         var label = ConfigurationBaseLabel(configuration);
-        var ambiguous = candidates.Count(candidate => string.Equals(ConfigurationBaseLabel(candidate), label, StringComparison.Ordinal)) > 1;
-        return ambiguous
-            ? string.Format(CultureInfo.CurrentCulture, L["ConfigurationLabelWithId"].Value, label, configuration.Id.ToString("D"))
+        // Same-named configurations are told apart by a stable variant number instead of their ID.
+        var twins = candidates.Where(candidate => string.Equals(ConfigurationBaseLabel(candidate), label, StringComparison.Ordinal))
+            .OrderBy(candidate => candidate.Id.ToString("D"), StringComparer.Ordinal).ToList();
+        return twins.Count > 1
+            ? string.Format(CultureInfo.CurrentCulture, L["ConfigurationLabelVariant"].Value, label, twins.FindIndex(candidate => candidate.Id == configuration.Id) + 1)
             : label;
     }
 

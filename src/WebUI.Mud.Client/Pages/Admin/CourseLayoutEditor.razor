@@ -14,7 +14,7 @@
 <NavigationLock ConfirmExternalNavigation="_dirty" OnBeforeInternalNavigation="ConfirmNavigation" />
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
     <MudBreadcrumbs Items="@(new List<BreadcrumbItem> { new(L["Facilities"].Value, "/admin/facilities"), new(_facilityName, $"/admin/facilities/{FacilityId}/layouts"), new(L["Layout"].Value, null, true) })" />
-    <MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-4">@(_savedId.HasValue ? L["LayoutIdLabel", _savedId.Value.ToString()[..8]] : L["NewCourseLayout"])</MudText>
+    <MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-4">@(_savedId.HasValue ? L["EditCourseLayout"] : L["NewCourseLayout"])</MudText>
     @if (_error is not null) { <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert> }
     @if (_loading) { <MudProgressLinear Indeterminate="true" /> }
     else if (_found)
@@ -468,7 +468,7 @@
         _ => L["LayoutSaveFailed"].Value
     };
     private string CurrentTimingPoint(Guid? id) => id.HasValue
-        ? _timingPoints.FirstOrDefault(timing => timing.Id == id.Value)?.Name ?? L["MissingItem", id.Value.ToString()]
+        ? _timingPoints.FirstOrDefault(timing => timing.Id == id.Value)?.Name ?? L["MissingItem"]
         : L["Unlinked"].Value;
     private string AssociationScheduleError(HttpRequestException exception) => exception.StatusCode switch
     {
@@ -629,7 +629,7 @@
     {
         var point = _facilityPoints.FirstOrDefault(item => item.Id == conflict.Association.CoursePointId);
         return L["AssociationConflictWindow",
-            point?.Name ?? conflict.Association.CoursePointId.ToString(),
+            point?.Name ?? L["MissingCoursepoint"].Value,
             CurrentTimingPoint(conflict.Association.TimingPointId),
             FormatInterval(conflict.OverlapValidFromUtc, conflict.OverlapValidToUtc)].Value;
     }

@@ -160,6 +160,7 @@ builder.Services.AddScoped<ITransponderOwnerService, TransponderOwnerService>();
 builder.Services.AddScoped<ITransponderStatusService, TransponderStatusService>();
 builder.Services.AddScoped<IInfrastructureAdministrationService, InfrastructureAdministrationService>();
 builder.Services.AddScoped<ILoopHealthAdministrationService, LoopHealthAdministrationService>();
+builder.Services.AddScoped<IAdminLookupService, AdminLookupService>();
 builder.Services.AddScoped<ITimingService, TimingService>();
 builder.AddWebUiNotifications();
 

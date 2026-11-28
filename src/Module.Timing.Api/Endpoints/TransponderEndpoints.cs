@@ -20,12 +20,17 @@ internal static class TransponderEndpoints
 
         installations.MapGet("", ListTransponders);
         installations.MapPost("/query", QueryTransponders).WithName("QueryTransponders");
-        installations.MapGet("/lookup", LookupTransponders).WithName("LookupTransponders");
         installations.MapGet("{id}", GetTransponderById);
         installations.MapPost("", RegisterTransponder);
         installations.MapPost("{id}/owners", AddTransponderOwner);
         installations.MapPut("{id:guid}", UpdateTransponder).WithName("UpdateTransponder");
         installations.MapDelete("{id:guid}", DeleteTransponder).WithName("DeleteTransponder");
+
+        // Name lookups for any administrator's pickers; they expose only labels, codes and owner IDs.
+        var lookups = builder.MapGroup("/transponders").RequireAuthorization(AdministrationAuthorization.ReferencePolicy)
+            .AddEndpointFilter<AdministrationDependencyFilter>();
+        lookups.MapGet("/lookup", LookupTransponders).WithName("LookupTransponders");
+        lookups.MapPost("/resolve", ResolveTransponders).WithName("ResolveTransponders");
     }
 
     private static async Task<Results<Ok<Guid>, UnprocessableEntity<List<string>>>> RegisterTransponder(
@@ -81,9 +86,17 @@ internal static class TransponderEndpoints
     }
 
     static async Task<Results<Ok<TransponderLookupPage>, ProblemHttpResult>> LookupTransponders(
-        TimingDbContext storage, CancellationToken cancellationToken, int page = 0, int pageSize = 10, string search = "", bool includeOwners = false)
+        TimingDbContext storage, CancellationToken cancellationToken, int page = 0, int pageSize = 10, string search = "", bool includeOwners = false,
+        [FromQuery] Guid[]? ownerId = null)
     {
-        try { return TypedResults.Ok(await TransponderQuery.LookupAsync(storage, page, pageSize, search, includeOwners, null, cancellationToken)); }
+        try { return TypedResults.Ok(await TransponderQuery.LookupAsync(storage, page, pageSize, search, includeOwners, null, cancellationToken, ownerId)); }
+        catch (ArgumentException exception) { return TypedResults.Problem(detail: exception.Message, statusCode: 400); }
+    }
+
+    static async Task<Results<Ok<IReadOnlyList<TransponderLookupItem>>, ProblemHttpResult>> ResolveTransponders(
+        IReadOnlyList<Guid> ids, TimingDbContext storage, CancellationToken cancellationToken)
+    {
+        try { return TypedResults.Ok(await TransponderQuery.ResolveAsync(storage, ids, cancellationToken)); }
         catch (ArgumentException exception) { return TypedResults.Problem(detail: exception.Message, statusCode: 400); }
     }
 

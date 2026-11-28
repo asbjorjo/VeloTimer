@@ -84,6 +84,8 @@ namespace VeloTime.WebUI.Mud.Services
                 {
                     Id = segment.Id,
                     Name = $"{segment.Start.Name} - {segment.End.Name}",
+                    StartName = segment.Start.Name ?? string.Empty,
+                    EndName = segment.End.Name ?? string.Empty,
                     Distance = segment.Length,
                     Order = segment.Order,
                 }).OrderBy(s => s.Order),

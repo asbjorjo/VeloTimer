@@ -68,6 +68,7 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddScoped<IStatisticsService, FakeStatisticsService>();
         builder.Services.AddScoped<IFacilityService, FakeFacilityService>();
         builder.Services.AddScoped<ITransponderManagementService, FakeTransponderManagementService>();
+        builder.Services.AddScoped<IAdminLookupService, FakeAdminLookupService>();
         builder.Services.AddScoped<ITransponderOwnerService, FakeTransponderOwnerService>();
 
         await using var app = builder.Build();
@@ -363,6 +364,29 @@ public sealed class DisplaySettingsBrowserHostTests
             Task.FromResult(new TransponderOwnerPage(Owners.Where(owner => owner.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray(), null, null));
     }
 
+    public sealed class FakeAdminLookupService(HarnessStore store) : IAdminLookupService
+    {
+        public Task<TransponderOptionPage> SearchTranspondersAsync(string search, int page = 0, CancellationToken cancellationToken = default)
+        {
+            lock (store.Transponders)
+            {
+                var items = store.Transponders.Where(t => string.IsNullOrWhiteSpace(search) || t.Label.Contains(search, StringComparison.OrdinalIgnoreCase))
+                    .Select(t => new TransponderOption(t.Id, t.Label, t.SystemId, t.Type, null)).ToArray();
+                return Task.FromResult(new TransponderOptionPage(items.Skip(page * 10).Take(10).ToArray(), items.Length));
+            }
+        }
+
+        public Task<IReadOnlyList<TransponderOption>> ResolveTranspondersAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken = default)
+        {
+            lock (store.Transponders)
+                return Task.FromResult<IReadOnlyList<TransponderOption>>(store.Transponders.Where(t => ids.Contains(t.Id))
+                    .Select(t => new TransponderOption(t.Id, t.Label, t.SystemId, t.Type, null)).ToArray());
+        }
+
+        public Task<IReadOnlyList<UserNameOption>> ResolveUserNamesAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<UserNameOption>>(ids.Select(id => new UserNameOption(id, null)).ToArray());
+    }
+
     public sealed class FakeTransponderManagementService(HarnessStore store) : ITransponderManagementService
     {
         public Task<TransponderPage> GetTranspondersAsync(bool administration, int page = 0, int pageSize = 10, string search = "", bool includeHistory = true,
@@ -376,15 +400,6 @@ public sealed class DisplaySettingsBrowserHostTests
                         .DefaultIfEmpty(administration ? new TransponderRow(t, null) : null!))
                     .Where(row => row is not null).ToArray();
                 return Task.FromResult(new TransponderPage(rows.Skip(page * pageSize).Take(pageSize).ToArray(), rows.Length));
-            }
-        }
-        public Task<TransponderLookupPage> LookupTranspondersAsync(int page, string search, CancellationToken cancellationToken = default)
-        {
-            lock (store.Transponders)
-            {
-                var items = store.Transponders.Where(t => string.IsNullOrWhiteSpace(search) || t.Label.Contains(search, StringComparison.OrdinalIgnoreCase))
-                    .Select(t => new TransponderLookupItem(t.Id, t.Label, t.SystemId, t.Ownerships.Select(o => o.OwnerId).ToArray())).ToArray();
-                return Task.FromResult(new TransponderLookupPage(items, items.Length));
             }
         }
         public Task RegisterAsync(string code, bool administration, CancellationToken cancellationToken = default) => throw new NotSupportedException();

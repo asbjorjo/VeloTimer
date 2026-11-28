@@ -32,7 +32,6 @@
             <MudText Typo="Typo.h6">@status.Label</MudText>
             <MudText>@L["Code"]: @status.Code</MudText>
             <MudText>@L["SystemId"]: @status.SystemId (@TransponderTypeNames.Display(status.Type))</MudText>
-            <MudText Typo="Typo.caption">@L["TransponderId"]: @status.Id</MudText>
         </MudPaper>
         @if (view.FacilityError is not null)
         {
@@ -96,7 +95,7 @@
                             <td>
                                 @if (status.Administration)
                                 {
-                                    <MudTooltip Text="@L["UserId", ownership.OwnerId]">@OwnerName(ownership.OwnerId)</MudTooltip>
+                                    @OwnerName(ownership.OwnerId)
                                 }
                                 else
                                 {
@@ -209,9 +208,9 @@
     private string Location(TransponderSighting sighting)
     {
         var facility = sighting.FacilityId == Guid.Empty ? L["UnassignedFacility"].Value
-            : _view!.FacilityNames.GetValueOrDefault(sighting.FacilityId, L["FacilityNameUnavailable", sighting.FacilityId].Value);
-        var installation = string.IsNullOrWhiteSpace(sighting.Installation) ? sighting.InstallationId.ToString() : sighting.Installation;
-        var timingPoint = string.IsNullOrWhiteSpace(sighting.TimingPoint) ? sighting.TimingPointId.ToString() : sighting.TimingPoint;
+            : _view!.FacilityNames.GetValueOrDefault(sighting.FacilityId, L["FacilityNameUnavailable"].Value);
+        var installation = string.IsNullOrWhiteSpace(sighting.Installation) ? L["Unknown"].Value : sighting.Installation;
+        var timingPoint = string.IsNullOrWhiteSpace(sighting.TimingPoint) ? L["Unknown"].Value : sighting.TimingPoint;
         return $"{facility} / {installation} / {timingPoint}";
     }
 

@@ -52,7 +52,16 @@ public sealed record TransponderRow(TransponderDTO Transponder, TransponderOwner
 
 public sealed record TransponderPage(IReadOnlyList<TransponderRow> Items, int TotalCount);
 
-public sealed record TransponderLookupItem(Guid Id, string Label, string SystemId, IReadOnlyList<Guid> OwnerIds);
+/// <summary>A compact transponder choice for pickers and name lookups.</summary>
+/// <param name="Id">The transponder identifier, used only as the selected value.</param>
+/// <param name="Label">The administrator- or owner-set label.</param>
+/// <param name="SystemId">The decoder system ID.</param>
+/// <param name="OwnerIds">All owners in history, only when owners were requested.</param>
+/// <param name="Type">The transponder type name, e.g. MylapsProChip.</param>
+/// <param name="DisplayCode">The printed code (e.g. HT-24422), or the system ID when the type has none.</param>
+/// <param name="CurrentOwnerId">The owner whose ownership is active now, if any.</param>
+public sealed record TransponderLookupItem(Guid Id, string Label, string SystemId, IReadOnlyList<Guid> OwnerIds,
+    string Type = "", string DisplayCode = "", Guid? CurrentOwnerId = null);
 
 public sealed record TransponderLookupPage(IReadOnlyList<TransponderLookupItem> Items, int TotalCount);
 
