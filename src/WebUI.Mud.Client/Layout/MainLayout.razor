@@ -17,7 +17,7 @@
         <span class="@(_area == AppArea.Admin ? null : "d-md-none")">
             <MudStaticNavDrawerToggle DrawerId="nav-drawer" Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" aria-label="@L["ToggleNavigation"]" />
         </span>
-        <a href="" class="vt-brand ml-2 mr-6" aria-label="@L["HomeLink"]">
+        <a href="" class="vt-brand ml-1 ml-sm-2 mr-2 mr-md-6" aria-label="@L["HomeLink"]">
             <svg class="vt-brand-mark" width="34" height="22" viewBox="0 0 34 22" aria-hidden="true">
                 <rect x="1.5" y="1.5" width="31" height="19" rx="9.5" fill="none" stroke="#12A5D6" stroke-width="3" />
                 <rect x="6" y="6" width="22" height="10" rx="5" fill="none" stroke="#E5322D" stroke-width="2.5" />
@@ -37,20 +37,32 @@
         <MudSpacer />
         <NotificationsLoader />
         <NotificationBell />
-        <LanguageSelector IsAppBar="true" />
-        <MudMenu Icon="@ThemeIcon" Color="Color.Inherit" aria-label="@L["ThemeMode"]" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-            <MudMenuItem Icon="@Icons.Material.Filled.BrightnessAuto" OnClick="@(() => SetTheme(ThemeState.System))">@L["ThemeSystem"]@Check(ThemeState.System)</MudMenuItem>
-            <MudMenuItem Icon="@Icons.Material.Filled.LightMode" OnClick="@(() => SetTheme(ThemeState.Light))">@L["ThemeLight"]@Check(ThemeState.Light)</MudMenuItem>
-            <MudMenuItem Icon="@Icons.Material.Filled.DarkMode" OnClick="@(() => SetTheme(ThemeState.Dark))">@L["ThemeDark"]@Check(ThemeState.Dark)</MudMenuItem>
-        </MudMenu>
+        @* Language and theme live in the menu drawer on phones, so the bar keeps room for the account menu. *@
+        <div class="d-none d-sm-flex align-center">
+            <LanguageSelector IsAppBar="true" />
+            <MudMenu Icon="@ThemeIcon" Color="Color.Inherit" aria-label="@L["ThemeMode"]" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                <MudMenuItem Icon="@Icons.Material.Filled.BrightnessAuto" OnClick="@(() => SetTheme(ThemeState.System))">@L["ThemeSystem"]@Check(ThemeState.System)</MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Filled.LightMode" OnClick="@(() => SetTheme(ThemeState.Light))">@L["ThemeLight"]@Check(ThemeState.Light)</MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Filled.DarkMode" OnClick="@(() => SetTheme(ThemeState.Dark))">@L["ThemeDark"]@Check(ThemeState.Dark)</MudMenuItem>
+            </MudMenu>
+        </div>
         <AuthorizeView>
             <Authorized Context="auth">
-                <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" aria-label="@L["AccountMenu"]">
+                <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" aria-label="@L["AccountMenu"]" Class="vt-account-menu">
                     <ActivatorContent Context="menu">
-                        <MudAvatar Size="Size.Small" Class="vt-avatar" aria-label="@L["AccountMenu"]">@Initials(auth.User)</MudAvatar>
+                        <button type="button" class="vt-account-trigger" @onclick="menu.ToggleAsync" aria-haspopup="menu"
+                                aria-label="@($"{L["AccountMenu"]}: {DisplayName(auth.User)}")" title="@L["AccountMenu"]">
+                            <span class="vt-avatar">@Initials(auth.User)</span>
+                            <span class="vt-account-name d-none d-lg-inline">@DisplayName(auth.User)</span>
+                            <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" Class="d-none d-sm-inline" />
+                        </button>
                     </ActivatorContent>
                     <ChildContent>
-                        <MudText Typo="Typo.subtitle2" Class="px-4 pt-2 pb-1">@DisplayName(auth.User)</MudText>
+                        <div class="vt-account-menu-header">
+                            <span class="vt-avatar">@Initials(auth.User)</span>
+                            <span class="vt-account-menu-name">@DisplayName(auth.User)</span>
+                        </div>
+                        <MudDivider />
                         <MudMenuItem Href="profile" Icon="@Icons.Material.Filled.AccountCircle">@L["AccountTitle"]</MudMenuItem>
                         <MudMenuItem Href="sessions" Icon="@Icons.Material.Filled.DirectionsBike">@L["MySessions"]</MudMenuItem>
                         <MudMenuItem Href="transponders" Icon="@Icons.Material.Filled.Sensors">@L["MyTransponders"]</MudMenuItem>

@@ -356,7 +356,10 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-max-320 { max-width: 320px; }
 .vt-max-360 { max-width: 360px; }
 .vt-text-start { justify-content: flex-start; text-align: left; }
-.vt-avatar { background: var(--vt-timber); color: var(--vt-ink); font-weight: 700; cursor: pointer; }
+.vt-avatar {
+    display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; border-radius: 50%;
+    background: var(--vt-timber); color: var(--vt-ink); font-weight: 700; font-size: 0.8125rem; letter-spacing: 0.02em;
+}
 .vt-entries-table th:nth-child(-n+3) { white-space: nowrap; }
 
 /* Language menu in the app bar: a compact pill matching the icon buttons beside it. */
@@ -373,3 +376,20 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-language-option { display: flex; align-items: center; gap: 12px; min-width: 11rem; }
 .vt-language-option-code { font-weight: 700; font-size: 0.75rem; letter-spacing: 0.06em; color: var(--mud-palette-text-secondary); min-width: 1.75em; }
 .vt-language-error { color: var(--mud-palette-error); white-space: normal; }
+
+/* Account menu trigger: avatar, name on wide screens and a caret, in one button. */
+.vt-account-trigger {
+    display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 4px; margin-left: 4px;
+    border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+.vt-account-trigger:hover { background: rgba(255, 255, 255, 0.08); }
+.vt-account-trigger:focus-visible { outline: 2px solid var(--vt-azure); outline-offset: 2px; }
+.vt-account-name { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.vt-account-menu-header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-width: 15rem; }
+.vt-account-menu-name { font-weight: 600; overflow-wrap: anywhere; }
+
+/* Language and theme in the menu drawer (phones). */
+.vt-drawer-settings { display: flex; flex-direction: column; gap: 12px; padding: 8px 16px 16px; }
+.vt-theme-switch { display: inline-flex; gap: 4px; padding: 2px; border: 1px solid var(--mud-palette-lines-default); border-radius: 999px; width: fit-content; }
+.vt-theme-switch .active { background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); }
+.vt-drawer-signout { padding: 0 0 16px; }
