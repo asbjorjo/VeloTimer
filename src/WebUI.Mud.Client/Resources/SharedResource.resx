@@ -957,4 +957,12 @@
   <data name="SessionValid" xml:space="preserve"><value>Valid</value></data>
   <data name="SessionInvalid" xml:space="preserve"><value>Invalid</value></data>
   <data name="SessionBest" xml:space="preserve"><value>best</value></data>
+  <data name="SessionSpeedChart" xml:space="preserve"><value>Speed over the session</value></data>
+  <data name="SessionSpeedChartNote" xml:space="preserve"><value>Speed between consecutive timing points, in {0}. Pauses of 2 minutes or more are left out.</value></data>
+  <data name="SessionSpeed" xml:space="preserve"><value>Speed</value></data>
+  <data name="SessionSamplesLoadFailed" xml:space="preserve"><value>The speed data could not be loaded.</value></data>
+  <data name="SessionSamplesTruncated" xml:space="preserve"><value>Only the first 5,000 readings of this session are shown.</value></data>
+  <data name="SessionChartEmpty" xml:space="preserve"><value>Nothing to chart for this session.</value></data>
+  <data name="SessionItemTimesChart" xml:space="preserve"><value>Time per attempt</value></data>
+  <data name="SessionItemTimesChartNote" xml:space="preserve"><value>Seconds for each valid attempt at the chosen item, through the session.</value></data>
 </root>

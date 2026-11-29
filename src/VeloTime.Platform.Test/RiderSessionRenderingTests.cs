@@ -1,0 +1,105 @@
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
+using MudBlazor;
+using MudBlazor.Services;
+using VeloTime.Module.Statistics.Interface.Data;
+using VeloTime.WebUI.Mud.Client.Services;
+using VeloTime.WebUI.Mud.Client.ViewModel;
+using DetailPage = VeloTime.WebUI.Mud.Client.Pages.Sessions.Detail;
+
+namespace VeloTime.Platform.Test;
+
+public sealed class RiderSessionRenderingTests
+{
+    private static readonly DateTimeOffset Start = new(2026, 11, 28, 17, 0, 0, TimeSpan.Zero);
+    private static readonly Guid SessionId = Guid.Parse("5e55e55e-0000-4000-8000-000000000001");
+    private static readonly Guid FacilityId = Guid.Parse("5e55e55e-0000-4000-8000-000000000002");
+    private static readonly Guid Lap = Guid.Parse("5e55e55e-0000-4000-8000-000000000003");
+    private static readonly Guid Kilometre = Guid.Parse("5e55e55e-0000-4000-8000-000000000004");
+
+    [Fact]
+    public async Task Detail_RendersTilesBestsAndBothCharts()
+    {
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false));
+
+        Assert.Contains("Arena", html);
+        Assert.Contains("Speed over the session", html);
+        Assert.Contains("data-chart=\"speed\"", html);
+        Assert.Contains("Time per attempt", html);
+        Assert.Contains("data-chart=\"item-times\"", html);
+        Assert.Contains("0:17.500", html);
+        Assert.Contains("Only the first 5,000 readings", html);
+        Assert.DoesNotContain("Nothing to chart", html);
+        Assert.Contains("<svg", html);
+    }
+
+    [Fact]
+    public async Task Detail_ShowsSampleFailureWithoutLosingResults()
+    {
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: true));
+
+        Assert.Contains("The speed data could not be loaded.", html);
+        Assert.Contains("Time per attempt", html);
+        Assert.Contains("0:17.500", html);
+    }
+
+    private static async Task<string> Render(bool samplesFail)
+    {
+        var detail = new RiderSessionDetailDTO(
+            new(SessionId, FacilityId, Start, Start.AddMinutes(30), TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(25), 10000, 6.6, 15,
+                3, [new(Lap, "Lap"), new(Kilometre, "1 km")]),
+            [
+                new(Lap, "Lap", 250, Guid.NewGuid(), TimeSpan.FromSeconds(17.5), 250 / 17.5, Start.AddMinutes(5), 2, 3),
+                new(Kilometre, "1 km", 1000, Guid.NewGuid(), TimeSpan.FromSeconds(75), 1000 / 75.0, Start.AddMinutes(10), 1, 1)
+            ]);
+        IReadOnlyList<RiderSessionEntryDTO> entries =
+        [
+            new(Guid.NewGuid(), Lap, Start.AddMinutes(4), Start.AddMinutes(4).AddSeconds(18), TimeSpan.FromSeconds(18), 250 / 18.0, 250, true, null),
+            new(detail.Bests[0].BestEntryId!.Value, Lap, Start.AddMinutes(5).AddSeconds(-17.5), Start.AddMinutes(5), TimeSpan.FromSeconds(17.5), 250 / 17.5, 250, true, null),
+            new(Guid.NewGuid(), Kilometre, Start.AddMinutes(9), Start.AddMinutes(10), TimeSpan.FromSeconds(75), 1000 / 75.0, 1000, true, null)
+        ];
+        var samples = new RiderSessionSamplesDTO(Enumerable.Range(1, 60)
+            .Select(i => new RiderSessionSampleDTO(Start.AddSeconds(20 * (i - 1)), Start.AddSeconds(20 * i), TimeSpan.FromSeconds(20), 250, 12.5))
+            .ToList(), Truncated: true);
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddLocalization(options => options.ResourcesPath = "Resources");
+        services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
+        services.AddTransient<MudLocalizer, LocalizedMudLocalizer>();
+        services.AddSingleton<IJSRuntime, NoJavaScript>();
+        services.AddSingleton<NavigationManager, TestNavigation>();
+        services.AddSingleton(PlatformServiceTests.TestProxy.Create<IRiderSessionService>((method, _) => method.Name switch
+        {
+            nameof(IRiderSessionService.GetAsync) => detail,
+            nameof(IRiderSessionService.GetSelectedItemsAsync) => (IReadOnlyList<Guid>)[],
+            nameof(IRiderSessionService.GetEntriesAsync) => entries,
+            nameof(IRiderSessionService.GetSamplesAsync) => samplesFail ? throw new HttpRequestException("down") : samples,
+            _ => throw new NotSupportedException(method.Name)
+        }));
+        services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((method, _) => method.Name switch
+        {
+            nameof(IFacilityService.GetFacilitiesAsync) => (IEnumerable<FacilityView>)[new FacilityView { Id = FacilityId, Name = "Arena" }],
+            _ => throw new NotSupportedException(method.Name)
+        }));
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        return await renderer.Dispatcher.InvokeAsync(async () =>
+            (await renderer.RenderComponentAsync<CascadingValue<EffectiveDisplaySettings>>(DisplayTestRendering.Parameters<DetailPage>(
+                ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(DetailPage.Id)] = SessionId })))).ToHtmlString());
+    }
+
+    private sealed class TestNavigation : NavigationManager
+    {
+        public TestNavigation() => Initialize("http://localhost/", $"http://localhost/sessions/{SessionId}");
+    }
+
+    private sealed class NoJavaScript : IJSRuntime
+    {
+        public ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args) => throw new JSDisconnectedException("Static rendering");
+        public ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken cancellationToken, object?[]? args) => throw new JSDisconnectedException("Static rendering");
+    }
+}

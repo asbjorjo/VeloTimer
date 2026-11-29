@@ -957,4 +957,12 @@
   <data name="SessionValid" xml:space="preserve"><value>Gyldig</value></data>
   <data name="SessionInvalid" xml:space="preserve"><value>Ugyldig</value></data>
   <data name="SessionBest" xml:space="preserve"><value>beste</value></data>
+  <data name="SessionSpeedChart" xml:space="preserve"><value>Fart gjennom økten</value></data>
+  <data name="SessionSpeedChartNote" xml:space="preserve"><value>Fart mellom påfølgende tidspunkter, i {0}. Pauser på 2 minutter eller mer er utelatt.</value></data>
+  <data name="SessionSpeed" xml:space="preserve"><value>Fart</value></data>
+  <data name="SessionSamplesLoadFailed" xml:space="preserve"><value>Fartsdataene kunne ikke lastes.</value></data>
+  <data name="SessionSamplesTruncated" xml:space="preserve"><value>Bare de første 5 000 målingene i økten vises.</value></data>
+  <data name="SessionChartEmpty" xml:space="preserve"><value>Ingenting å vise i diagram for denne økten.</value></data>
+  <data name="SessionItemTimesChart" xml:space="preserve"><value>Tid per forsøk</value></data>
+  <data name="SessionItemTimesChartNote" xml:space="preserve"><value>Sekunder for hvert gyldige forsøk på valgt element, gjennom økten.</value></data>
 </root>
