@@ -28,19 +28,29 @@ public sealed class NotificationsBrowserService(IJSRuntime js) : INotificationsS
         var response = await module.InvokeAsync<BrowserResponse>("request", ct, id, path, method,
             body is null ? null : JsonSerializer.Serialize(body, _json));
         ct.ThrowIfCancellationRequested();
-        if (response.Status is < 200 or >= 300)
-        {
-            string code = "notifications.request_failed";
-            try
-            {
-                using var problem = JsonDocument.Parse(response.Body);
-                if (problem.RootElement.TryGetProperty("code", out var value)) code = value.GetString() ?? code;
-            }
-            catch (JsonException) { }
-            throw new NotificationUiException(response.Status, code);
-        }
+        if (response.Status is < 200 or >= 300) throw new NotificationUiException(response.Status, ProblemCode(response.Body));
         var result = JsonSerializer.Deserialize<T>(response.Body, _json) ?? throw new NotificationUiException(503, "notifications.request_failed");
         return new(result, response.Authenticated, response.Authenticated && response.HasSession);
+    }
+    private async Task Send(string path, string method, object? body, CancellationToken ct)
+    {
+        var module = await Module;
+        var id = Guid.NewGuid().ToString("N");
+        using var cancel = ct.Register(() => { _ = Abort(module, id); });
+        var response = await module.InvokeAsync<BrowserResponse>("request", ct, id, path, method,
+            body is null ? null : JsonSerializer.Serialize(body, _json));
+        ct.ThrowIfCancellationRequested();
+        if (response.Status is < 200 or >= 300) throw new NotificationUiException(response.Status, ProblemCode(response.Body));
+    }
+    private static string ProblemCode(string body)
+    {
+        try
+        {
+            using var problem = JsonDocument.Parse(body);
+            if (problem.RootElement.TryGetProperty("code", out var value) && value.GetString() is { } code) return code;
+        }
+        catch (JsonException) { }
+        return "notifications.request_failed";
     }
     private async Task<T> Request<T>(string path, string method, object? body, CancellationToken ct) =>
         (await RequestWithMetadata<T>(path, method, body, ct)).Body;
@@ -50,64 +60,17 @@ public sealed class NotificationsBrowserService(IJSRuntime js) : INotificationsS
         catch (Exception e) when (e is JSException or JSDisconnectedException or ObjectDisposedException) { }
     }
 
-    // Revision/expiry or a capability change restarts paging. Never publish partial pages.
-    private static async Task<(T Page, IReadOnlyList<TItem> Items)> Drain<T, TItem>(
-        Func<string?, Task<T>> fetch, Func<T, IReadOnlyList<TItem>> items, Func<T, string?> token,
-        Func<T, T, bool>? compatible = null)
-    {
-        for (var attempt = 0; ; attempt++)
-        {
-            try
-            {
-                var all = new List<TItem>();
-                var seen = new HashSet<string>(StringComparer.Ordinal);
-                string? next = null;
-                T page;
-                T first = default!;
-                var hasFirst = false;
-                do
-                {
-                    page = await fetch(next);
-                    if (hasFirst && compatible is not null && !compatible(first, page))
-                        throw new NotificationUiException(409, "notifications.snapshot_expired");
-                    if (!hasFirst) { first = page; hasFirst = true; }
-                    all.AddRange(items(page));
-                    next = token(page);
-                    if (next is not null && !seen.Add(next))
-                        throw new NotificationUiException(503, "notifications.request_failed");
-                } while (next is not null);
-                return (page, all);
-            }
-            catch (NotificationUiException e) when (e.Status == 409 &&
-                e.Code == "notifications.snapshot_expired" && attempt < 2) { }
-        }
-    }
-    private static string PageQuery(string? token) => "?pageSize=100" +
-        (token is null ? "" : "&continuationToken=" + Uri.EscapeDataString(token));
     public async Task<NotificationUiSnapshot> ActiveAsync(CancellationToken ct)
     {
-        var result = await Drain(t => RequestWithMetadata<ActiveNotificationsDTO>("/api/notifications/active" + PageQuery(t), "GET", null, ct),
-            p => p.Body.Items, p => p.Body.ContinuationToken,
-            (first, page) => first.Authenticated == page.Authenticated && first.HasSession == page.HasSession);
-        return new(result.Page.Body with { Items = result.Items, ContinuationToken = null },
-            result.Page.Authenticated, result.Page.HasSession);
+        var result = await RequestWithMetadata<ActiveNotificationsDTO>("/api/notifications/active", "GET", null, ct);
+        return new(result.Body, result.Authenticated, result.HasSession);
     }
-    public async Task<IReadOnlyList<NotificationDismissalListItemDTO>> DismissalsAsync(CancellationToken ct) =>
-        (await Drain(t => Request<NotificationDismissalsPageDTO>("/api/notifications/dismissals" + PageQuery(t), "GET", null, ct),
-            p => p.Items, p => p.ContinuationToken)).Items;
-    public async Task<IReadOnlyList<NotificationAdministrationDTO>> AdministrationAsync(CancellationToken ct) =>
-        (await Drain(t => Request<NotificationAdministrationPageDTO>("/api/admin/notifications" + PageQuery(t), "GET", null, ct),
-            p => p.Items, p => p.ContinuationToken)).Items;
-    public Task<NotificationDismissalDTO> DismissAsync(Guid id, NotificationDismissalScope scope, CancellationToken ct) =>
-        Request<NotificationDismissalDTO>($"/api/notifications/{id}/dismissal", "PUT", new DismissNotificationRequest(scope), ct);
-    public Task<RestoreNotificationDismissalDTO> RestoreAsync(Guid id, NotificationRestoreScope scope, CancellationToken ct) =>
-        Request<RestoreNotificationDismissalDTO>($"/api/notifications/{id}/dismissal?scope=" + (scope switch
-        {
-            NotificationRestoreScope.Account => "account",
-            NotificationRestoreScope.CurrentSession => "currentSession",
-            NotificationRestoreScope.AccountAndCurrentSession => "accountAndCurrentSession",
-            _ => throw new ArgumentOutOfRangeException(nameof(scope))
-        }), "DELETE", null, ct);
+    public Task<IReadOnlyList<NotificationAdministrationDTO>> AdministrationAsync(CancellationToken ct) =>
+        Request<IReadOnlyList<NotificationAdministrationDTO>>("/api/admin/notifications", "GET", null, ct);
+    public Task HideAsync(Guid id, NotificationHideOption option, CancellationToken ct) =>
+        Send($"/api/notifications/{id}/hide", "PUT", new HideNotificationRequest(option), ct);
+    public Task UnhideAsync(Guid id, CancellationToken ct) =>
+        Send($"/api/notifications/{id}/hide", "DELETE", null, ct);
     public Task<NotificationAdministrationDTO> GetAsync(Guid id, CancellationToken ct) =>
         Request<NotificationAdministrationDTO>($"/api/admin/notifications/{id}", "GET", null, ct);
     public Task<NotificationAdministrationDTO> CreateAsync(CreateNotificationRequest request, CancellationToken ct) =>

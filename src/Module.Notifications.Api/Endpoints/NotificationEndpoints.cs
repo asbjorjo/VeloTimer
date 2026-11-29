@@ -1,8 +1,8 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.Mvc;
+using VeloTime.Module.Notifications.Api.Identity;
 using VeloTime.Module.Notifications.Interface;
 using VeloTime.Module.Notifications.Interface.Data;
-using VeloTime.Module.Notifications.Interface.Identity;
 using VeloTime.Module.Notifications.Service;
 
 namespace VeloTime.Module.Notifications.Api.Endpoints;
@@ -11,62 +11,44 @@ public static class NotificationEndpoints
 {
     public static void MapNotificationEndpoints(this IEndpointRouteBuilder app)
     {
-        var reader = app.MapGroup("").WithTags("Notifications");
+        var reader = app.MapGroup("").WithTags("Notifications").AddEndpointFilter(Problems);
         reader.MapGet(NotificationRoutes.Active, Active).AllowAnonymous().WithName("GetActiveNotifications");
-        reader.MapGet(NotificationRoutes.Dismissals, Dismissals).RequireAuthorization().WithName("GetNotificationDismissals");
-        reader.MapPut(NotificationRoutes.Dismissal, Dismiss).RequireAuthorization().WithName("DismissNotification");
-        reader.MapDelete(NotificationRoutes.Dismissal, Restore).RequireAuthorization().WithName("RestoreNotificationDismissal");
-        var admin = app.MapGroup("").WithTags("NotificationsAdministration")
-            .RequireAuthorization(NotificationAuthorization.AdministrationPolicy);
-        // Admin routes always require Keycloak authentication and the existing permission policy.
-        admin.AddEndpointFilter(async (context, next) =>
-        {
-            context.HttpContext.RequestServices.GetRequiredService<INotificationReaderIdentityAccessor>().GetCurrent();
-            return await next(context);
-        });
+        reader.MapPut(NotificationRoutes.Hide, Hide).RequireAuthorization().WithName("HideNotification")
+            .ProducesValidationProblem().ProducesProblem(400).ProducesProblem(401);
+        reader.MapDelete(NotificationRoutes.Hide, Unhide).RequireAuthorization().WithName("UnhideNotification")
+            .ProducesProblem(401);
+
+        var admin = app.MapGroup("").WithTags("NotificationsAdministration").AddEndpointFilter(Problems)
+            .RequireAuthorization(NotificationAuthorization.AdministrationPolicy)
+            .ProducesProblem(401).ProducesProblem(403);
         admin.MapGet(NotificationRoutes.Administration, List).WithName("ListNotifications");
-        admin.MapGet(NotificationRoutes.AdministrationItem, Get).WithName("GetNotification");
-        admin.MapPost(NotificationRoutes.Administration, Create).WithName("CreateNotification");
-        admin.MapPut(NotificationRoutes.AdministrationItem, Update).WithName("UpdateNotification");
-        admin.MapPost(NotificationRoutes.End, End).WithName("EndNotification");
-        foreach (var group in new[] { reader, admin })
-            group.ProducesProblem(400).ProducesProblem(401).ProducesProblem(403).ProducesProblem(404)
-                .ProducesProblem(409).ProducesProblem(503);
+        admin.MapGet(NotificationRoutes.AdministrationItem, Get).WithName("GetNotification").ProducesProblem(404);
+        admin.MapPost(NotificationRoutes.Administration, Create).WithName("CreateNotification").ProducesValidationProblem();
+        admin.MapPut(NotificationRoutes.AdministrationItem, Update).WithName("UpdateNotification")
+            .ProducesValidationProblem().ProducesProblem(404).ProducesProblem(409);
+        admin.MapPost(NotificationRoutes.End, End).WithName("EndNotification").ProducesProblem(404).ProducesProblem(409);
     }
 
-    private static NotificationPageRequest Page(int? pageSize, string? continuationToken) =>
-        new(pageSize ?? NotificationLimits.DefaultPageSize, continuationToken);
-    private static NotificationReaderIdentity Required(INotificationReaderIdentityAccessor identity) =>
-        identity.GetCurrent() ?? throw new NotificationException(401, "notifications.authentication_required");
+    private static async Task<Ok<ActiveNotificationsDTO>> Active(NotificationService service, ClaimsPrincipal user, CancellationToken ct) =>
+        TypedResults.Ok(await service.ActiveAsync(user.Reader(), ct));
 
-    private static async Task<Ok<ActiveNotificationsDTO>> Active(NotificationSnapshotService service,
-        INotificationReaderIdentityAccessor identity, [FromQuery] int? pageSize, [FromQuery] string? continuationToken,
-        CancellationToken ct) => TypedResults.Ok(await service.ActiveAsync(identity.GetCurrent(), Page(pageSize, continuationToken), ct));
-
-    private static async Task<Ok<NotificationDismissalsPageDTO>> Dismissals(NotificationSnapshotService service,
-        INotificationReaderIdentityAccessor identity, [FromQuery] int? pageSize, [FromQuery] string? continuationToken,
-        CancellationToken ct) => TypedResults.Ok(await service.DismissalsAsync(Required(identity), Page(pageSize, continuationToken), ct));
-
-    private static async Task<Ok<NotificationDismissalDTO>> Dismiss(Guid id, DismissNotificationRequest request,
-        NotificationService service, INotificationReaderIdentityAccessor identity, CancellationToken ct) =>
-        TypedResults.Ok(await service.DismissAsync(id, Required(identity), request, ct));
-
-    private static async Task<Ok<RestoreNotificationDismissalDTO>> Restore(Guid id, [FromQuery] string? scope,
-        NotificationService service, INotificationReaderIdentityAccessor identity, CancellationToken ct)
+    private static async Task<IResult> Hide(Guid id, HideNotificationRequest request, NotificationService service,
+        ClaimsPrincipal user, CancellationToken ct)
     {
-        var parsed = scope switch
-        {
-            "account" => NotificationRestoreScope.Account,
-            "currentSession" => NotificationRestoreScope.CurrentSession,
-            "accountAndCurrentSession" => NotificationRestoreScope.AccountAndCurrentSession,
-            _ => throw new NotificationException(400, NotificationErrorCodes.InvalidRestoreScope)
-        };
-        return TypedResults.Ok(await service.RestoreAsync(id, Required(identity), parsed, ct));
+        if (user.Reader() is not { } reader) return TypedResults.Unauthorized();
+        await service.HideAsync(id, reader, request.For, ct);
+        return TypedResults.NoContent();
     }
 
-    private static async Task<Ok<NotificationAdministrationPageDTO>> List(NotificationSnapshotService service,
-        INotificationReaderIdentityAccessor identity, [FromQuery] int? pageSize, [FromQuery] string? continuationToken,
-        CancellationToken ct) => TypedResults.Ok(await service.AdministrationAsync(Required(identity), Page(pageSize, continuationToken), ct));
+    private static async Task<IResult> Unhide(Guid id, NotificationService service, ClaimsPrincipal user, CancellationToken ct)
+    {
+        if (user.Reader() is not { } reader) return TypedResults.Unauthorized();
+        await service.UnhideAsync(id, reader, ct);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<Ok<IReadOnlyList<NotificationAdministrationDTO>>> List(NotificationService service, CancellationToken ct) =>
+        TypedResults.Ok(await service.ListAsync(ct));
 
     private static async Task<Ok<NotificationAdministrationDTO>> Get(Guid id, NotificationService service, CancellationToken ct) =>
         TypedResults.Ok(await service.GetAsync(id, ct));
@@ -83,4 +65,23 @@ public static class NotificationEndpoints
 
     private static async Task<Ok<NotificationAdministrationDTO>> End(Guid id, EndNotificationRequest request,
         NotificationService service, CancellationToken ct) => TypedResults.Ok(await service.EndAsync(id, request, ct));
+
+    /// <summary>Maps domain failures to ProblemDetails with a stable <c>code</c>, and validation to a ValidationProblem.</summary>
+    private static async ValueTask<object?> Problems(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        try
+        {
+            return await next(context);
+        }
+        catch (NotificationValidationException e)
+        {
+            return TypedResults.ValidationProblem(e.Errors.ToDictionary(), extensions: Code(NotificationErrorCodes.Invalid));
+        }
+        catch (NotificationException e)
+        {
+            return TypedResults.Problem(statusCode: e.StatusCode, title: e.Code, extensions: Code(e.Code));
+        }
+    }
+
+    private static Dictionary<string, object?> Code(string code) => new() { ["code"] = code };
 }

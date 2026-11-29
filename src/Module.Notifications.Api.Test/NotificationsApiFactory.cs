@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -43,9 +42,7 @@ public sealed class NotificationsApiFactory(PostgresFixture database) : WebAppli
             {
                 ["OIDC_AUDIENCE"] = Audience,
                 ["ConnectionStrings:keycloak"] = Issuer,
-                ["ConnectionStrings:velotimedb"] = database.ConnectionString,
-                ["ConnectionStrings:cache"] = "localhost:6379,abortConnect=false",
-                ["Aspire:StackExchange:Redis:DisableHealthChecks"] = "true"
+                ["ConnectionStrings:velotimedb"] = database.ConnectionString
             }));
         builder.ConfigureTestServices(services =>
         {
@@ -61,8 +58,6 @@ public sealed class NotificationsApiFactory(PostgresFixture database) : WebAppli
                     postgres.MigrationsHistoryTable("__ef_migrations_history", "ef"))
                 .UseSnakeCaseNamingConvention());
 
-            services.RemoveAll<IDataProtectionProvider>();
-            services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
             {
                 options.Authority = null;

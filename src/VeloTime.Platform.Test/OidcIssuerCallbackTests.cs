@@ -242,7 +242,7 @@ public sealed partial class WebUiBffTests
                     harness.NotificationAuthorization.Add(request.Headers.Authorization?.ToString());
                     Assert.All(request.Headers, header => Assert.Contains(header.Key, new[] { "Authorization", "Accept" }));
                     var now = DateTimeOffset.UtcNow;
-                    return Task.FromResult(Json(new ActiveNotificationsDTO(now, now, now.AddMinutes(5), null, [], null)));
+                    return Task.FromResult(Json(new ActiveNotificationsDTO(now, null, [])));
                 }));
             builder.Services.AddAuthorization(options => options.AddPolicy("Notifications.Admin",
                 policy => policy.RequireAuthenticatedUser().RequireClaim("velotime_permission", "velotime.admin")));

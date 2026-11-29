@@ -32,10 +32,12 @@ public sealed class NotificationsBffTests
             parameter.Name?.Contains("sessionId", StringComparison.OrdinalIgnoreCase) == true ||
             parameter.Name?.Equals("sid", StringComparison.OrdinalIgnoreCase) == true);
 
-        AssertSignature("DismissNotificationAsync", "id", "body");
-        AssertSignature("DismissNotificationAsync", "id", "body", "cancellationToken");
-        AssertSignature("RestoreNotificationDismissalAsync", "id", "scope");
-        AssertSignature("RestoreNotificationDismissalAsync", "id", "scope", "cancellationToken");
+        AssertSignature("HideNotificationAsync", "id", "body");
+        AssertSignature("HideNotificationAsync", "id", "body", "cancellationToken");
+        AssertSignature("UnhideNotificationAsync", "id");
+        AssertSignature("UnhideNotificationAsync", "id", "cancellationToken");
+        AssertSignature("GetActiveNotificationsAsync", "cancellationToken");
+        AssertSignature("ListNotificationsAsync", "cancellationToken");
 
         void AssertSignature(string methodName, params string[] expected) =>
             Assert.Contains(clientMethods.Where(method => method.Name == methodName),
@@ -43,18 +45,18 @@ public sealed class NotificationsBffTests
     }
 
     [Fact]
-    public async Task ActiveAllowsActualAnonymousAndForwardsPageWithoutIdentity()
+    public async Task ActiveAllowsActualAnonymousAndForwardsWithoutIdentity()
     {
         var now = DateTimeOffset.UtcNow;
         var api = PlatformServiceTests.TestProxy.Create<INotificationsClient>((method, args) =>
         {
             Assert.Equal(nameof(INotificationsClient.GetActiveNotificationsAsync), method.Name);
-            Assert.Equal(100, args[0]); Assert.Equal("opaque", args[1]); Assert.IsType<CancellationToken>(args[2]);
-            return new ActiveNotificationsDTO(now, now, now.AddMinutes(5), null, [], null);
+            Assert.IsType<CancellationToken>(Assert.Single(args));
+            return new ActiveNotificationsDTO(now, null, []);
         });
         await using var app = await App(api);
         using var client = app.GetTestClient();
-        using var response = await client.GetAsync("/api/notifications/active?pageSize=100&continuationToken=opaque");
+        using var response = await client.GetAsync("/api/notifications/active");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(response.Headers.CacheControl!.NoStore);
         Assert.Equal("false", Assert.Single(response.Headers.GetValues("X-VeloTime-Authenticated")));
@@ -81,41 +83,42 @@ public sealed class NotificationsBffTests
     }
 
     [Fact]
-    public async Task MutationRequiresAuthenticationAndCsrfAndForwardsOnlyScope()
+    public async Task HideRequiresAuthenticationAndCsrfAndForwardsOnlyTheOption()
     {
         var id = Guid.NewGuid();
         var api = PlatformServiceTests.TestProxy.Create<INotificationsClient>((method, args) =>
         {
-            Assert.Equal(nameof(INotificationsClient.DismissNotificationAsync), method.Name);
             Assert.Equal(id, args[0]);
-            Assert.Equal(new DismissNotificationRequest(NotificationDismissalScope.Session), args[1]);
+            if (method.Name == nameof(INotificationsClient.UnhideNotificationAsync)) return null;
+            Assert.Equal(nameof(INotificationsClient.HideNotificationAsync), method.Name);
+            Assert.Equal(new HideNotificationRequest(NotificationHideOption.Day), args[1]);
             Assert.IsType<CancellationToken>(args[2]);
-            return new NotificationDismissalDTO(id, DateTimeOffset.UtcNow, null, null);
+            return null;
         });
         await using var app = await App(api);
         using var client = app.GetTestClient();
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PutAsJsonAsync($"/api/notifications/{id}/dismissal", new DismissNotificationRequest(NotificationDismissalScope.Session))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PutAsJsonAsync($"/api/notifications/{id}/hide", new HideNotificationRequest(NotificationHideOption.Day))).StatusCode);
         var cookie = await SignIn(client, admin: false);
         client.DefaultRequestHeaders.Add("Cookie", cookie);
         Assert.Equal(new NotificationSessionStatus(true, false),
             await client.GetFromJsonAsync<NotificationSessionStatus>("/api/notifications/session"));
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"/api/notifications/{id}/dismissal", new DismissNotificationRequest(NotificationDismissalScope.Session))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"/api/notifications/{id}/hide", new HideNotificationRequest(NotificationHideOption.Day))).StatusCode);
         using var csrf = await client.GetAsync("/csrf");
         var requestToken = await csrf.Content.ReadFromJsonAsync<string>();
         var antiCookie = Assert.Single(csrf.Headers.GetValues("Set-Cookie")).Split(';')[0];
         client.DefaultRequestHeaders.Remove("Cookie");
         client.DefaultRequestHeaders.Add("Cookie", cookie + "; " + antiCookie);
         client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", requestToken);
-        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/notifications/{id}/dismissal", new DismissNotificationRequest(NotificationDismissalScope.Session))).StatusCode);
-        Assert.Single(((PlatformServiceTests.TestProxy)(object)api).Calls);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync($"/api/notifications/{id}/hide", new HideNotificationRequest(NotificationHideOption.Day))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/notifications/{id}/hide")).StatusCode);
+        Assert.Equal(2, ((PlatformServiceTests.TestProxy)(object)api).Calls.Count);
     }
 
     [Fact]
     public async Task AdministrationRequiresExactGlobalPermission()
     {
-        var now = DateTimeOffset.UtcNow;
         var api = PlatformServiceTests.TestProxy.Create<INotificationsClient>((_, _) =>
-            new NotificationAdministrationPageDTO(now, now, now.AddMinutes(5), [], null));
+            new List<NotificationAdministrationDTO>());
         await using var app = await App(api);
         using var client = app.GetTestClient();
         client.DefaultRequestHeaders.Add("Cookie", await SignIn(client, admin: false));
@@ -152,13 +155,13 @@ public sealed class NotificationsBffTests
     {
         var api = PlatformServiceTests.TestProxy.Create<INotificationsClient>((_, _) =>
             throw new ApiException<ProblemDetails>("secret", 409, "secret", new Dictionary<string, IEnumerable<string>>(),
-                new ProblemDetails { Code = NotificationErrorCodes.SnapshotExpired, Detail = "private upstream payload" }, null));
+                new ProblemDetails { Code = NotificationErrorCodes.VersionConflict, Detail = "private upstream payload" }, null));
         await using var app = await App(api);
         using var client = app.GetTestClient();
         using var response = await client.GetAsync("/api/notifications/active");
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         var json = await response.Content.ReadAsStringAsync();
-        Assert.Contains(NotificationErrorCodes.SnapshotExpired, json);
+        Assert.Contains(NotificationErrorCodes.VersionConflict, json);
         Assert.DoesNotContain("private", json); Assert.DoesNotContain("secret", json);
     }
 
