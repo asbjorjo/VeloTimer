@@ -135,9 +135,14 @@ public class StatisticsService(
                 names.Add(id, await GetFacilityNameAsync(id, cancellationToken));
             }
 
-            return results.Select(result => new BestStatisticsResultView(
-                result.Id, result.StatisticsItemName, result.ProfileName, names[result.FacilityId],
-                TimeSpan.Parse(result.Duration, CultureInfo.InvariantCulture), result.Speed)).ToList();
+            var items = await GetItemDistancesAsync(cancellationToken);
+            return BestStatisticsResultView.Sort(results.Select(result =>
+            {
+                var item = items.GetValueOrDefault(result.StatisticsItemId);
+                return new BestStatisticsResultView(
+                    result.Id, result.StatisticsItemName, result.ProfileName, names[result.FacilityId],
+                    TimeSpan.Parse(result.Duration, CultureInfo.InvariantCulture), result.Speed, item.Distance, item.IsLap);
+            }));
         }
         catch (Module.Statistics.Client.ApiException exception)
         {
@@ -146,6 +151,25 @@ public class StatisticsService(
         catch (Module.Facilities.Client.ApiException exception)
         {
             throw new HttpRequestException("Result facilities could not be loaded.", exception, HttpStatusCode.BadGateway);
+        }
+    }
+
+    /// <summary>Item distances and lap flags for ordering result lists; ordering falls back to item names when discovery is unavailable.</summary>
+    private async Task<IReadOnlyDictionary<Guid, (double? Distance, bool IsLap)>> GetItemDistancesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var discovery = await GetPublicDiscoveryAsync(cancellationToken);
+            return discovery.Items.ToDictionary(item => item.Id, item =>
+            {
+                var lap = item.DistanceMode == Contracts.StatisticsDistanceMode.CourseLayout;
+                return (lap || item.Distance <= 0 ? (double?)null : item.Distance, lap);
+            });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception exception) when (exception is HttpRequestException or Module.Statistics.Client.ApiException or InvalidDataException or OperationCanceledException)
+        {
+            return new Dictionary<Guid, (double?, bool)>();
         }
     }
 

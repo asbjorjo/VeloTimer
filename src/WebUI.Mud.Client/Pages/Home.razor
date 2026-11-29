@@ -120,7 +120,7 @@
     private BestStatisticsResultView? Fastest => _best is null ? null :
         (_best.Any(IsLap) ? _best.Where(IsLap) : _best).OrderByDescending(result => result.Speed).ThenBy(result => result.Duration).FirstOrDefault();
 
-    private static bool IsLap(BestStatisticsResultView result) => StatisticsItemOrder.IsLap(result.StatisticsItemName);
+    private static bool IsLap(BestStatisticsResultView result) => result.IsLapItem || StatisticsItemOrder.IsLap(result.StatisticsItemName);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -153,7 +153,7 @@
             var start = DayStart(now);
             var best = Statistics.GetBestResultsAsync(_facilityId, start, now, _lifetime.Token);
             var activity = Statistics.GetActivityAsync(start, null, _facilityId, _lifetime.Token);
-            _best = StatisticsItemOrder.Sort(await best, result => result.StatisticsItemName).ToList();
+            _best = BestStatisticsResultView.Sort(await best);
             _activity = await activity;
             _error = null;
         }
