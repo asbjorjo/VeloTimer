@@ -50,7 +50,7 @@ internal static class PublicFacilityStatisticsEndpoints
             .ToListAsync(cancellationToken);
         var splits = await MultiSplits(storage, rows.Where(row => row.IsMulti).Select(row => row.Id).ToArray(), cancellationToken);
         return TypedResults.Ok(new PublicLatestEntriesDTO(rows.Select(row => new PublicLatestEntryDTO(
-            row.Id, row.ProfileName, row.Duration, row.Speed, row.DistanceMetres, Utc(row.TimeEnd),
+            row.Id, row.ProfileName, row.Duration, FiniteSpeed(row.Speed), row.DistanceMetres, Utc(row.TimeEnd),
             splits.GetValueOrDefault(row.Id, []))).ToList()));
     }
 
@@ -81,7 +81,7 @@ internal static class PublicFacilityStatisticsEndpoints
         // returned prefix equal competition ranks over all winners.
         var ranks = CompetitionRanks(rows, (left, right) => left.Duration == right.Duration);
         return TypedResults.Ok(new PublicLeaderboardDTO(rows.Select((row, index) => new PublicLeaderboardRowDTO(
-            ranks[index], row.Id, row.ProfileName, row.Duration, row.Speed, Utc(row.TimeEnd))).ToList()));
+            ranks[index], row.Id, row.ProfileName, row.Duration, FiniteSpeed(row.Speed), Utc(row.TimeEnd))).ToList()));
     }
 
     private static async Task<Results<Ok<PublicLapTotalsDTO>, ValidationProblem, ProblemHttpResult>> GetLapTotals(
@@ -198,4 +198,7 @@ internal static class PublicFacilityStatisticsEndpoints
 
     private static Dictionary<string, string?> Query(HttpContext http) =>
         http.Request.Query.ToDictionary(pair => pair.Key, pair => (string?)pair.Value[0]);
+
+    // JSON cannot carry NaN or infinity; a degenerate stored speed must not break the whole panel.
+    internal static double FiniteSpeed(double speed) => double.IsFinite(speed) ? speed : 0d;
 }
