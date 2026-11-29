@@ -342,7 +342,7 @@
   <data name="StatisticsAdministrationTitle" xml:space="preserve"><value>Statistikkadministrasjon</value></data>
   <data name="Statistics" xml:space="preserve"><value>Statistikk</value></data>
   <data name="PublicStatisticsNav" xml:space="preserve"><value>Offentlige resultater</value></data>
-  <data name="PublicStatisticsTitle" xml:space="preserve"><value>Offentlige statistikkresultater</value></data>
+  <data name="PublicStatisticsTitle" xml:space="preserve"><value>Alle resultater</value></data>
   <data name="PublicStatisticsDescription" xml:space="preserve"><value>Vis individuelle resultater fra profiler som for øyeblikket er offentlige.</value></data>
   <data name="LoadingPublicStatistics" xml:space="preserve"><value>Laster inn offentlige resultater</value></data>
   <data name="PublicStatisticsFilters" xml:space="preserve"><value>Filtre for offentlige resultater</value></data>
@@ -928,5 +928,8 @@
   </data>
   <data name="NeverSeen" xml:space="preserve">
     <value>Aldri sett</value>
+  </data>
+  <data name="HallOfFamePodium" xml:space="preserve">
+    <value>Pallen</value>
   </data>
 </root>

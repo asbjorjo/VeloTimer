@@ -56,6 +56,8 @@ public sealed record EffectiveDisplaySettings(DisplayPreferenceDTO Preference, T
     public DateTimeOffset Local(DateTimeOffset instant) => TimeZoneInfo.ConvertTime(instant, Zone ?? throw new PresentationValidationException("DisplaySettingsLoading"));
     public DateTimeOffset Local(DateTime utc) => Local(new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)));
     public string Timestamp(DateTimeOffset? instant) => instant.HasValue ? $"{Local(instant.Value).ToString("G", DateTimeCulture)} {Local(instant.Value).ToString("zzz", CultureInfo.InvariantCulture)} [{ZoneLabel}]" : "-";
+    /// <summary>Date and short time in the display zone, for table cells; <see cref="Timestamp(DateTimeOffset?)"/> gives the full form.</summary>
+    public string ShortTimestamp(DateTimeOffset instant) => Local(instant).ToString("g", DateTimeCulture);
     public string Timestamp(DateTime? utc) => Timestamp(utc.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(utc.Value, DateTimeKind.Utc)) : null);
     public DateOnly CalendarDate(DateTimeOffset instant) => DateOnly.FromDateTime(Local(instant).DateTime);
     public TimeSpan[] Offsets(DateTime wall)

@@ -39,8 +39,11 @@
                 }
                 else if (Rows.Count == 0)
                 {
-                    <tr class="empty-row"><td colspan="@ColumnCount" role="status">@EmptyText</td></tr>
-                    @for (var index = 1; index < (FixedRows ?? 0); index++)
+                    @if (EmptyText is not null)
+                    {
+                        <tr class="empty-row"><td colspan="@ColumnCount" role="status">@EmptyText</td></tr>
+                    }
+                    @for (var index = EmptyText is null ? 0 : 1; index < (FixedRows ?? 0); index++)
                     {
                         <tr class="placeholder-row" aria-hidden="true"><td colspan="@ColumnCount"></td></tr>
                     }
@@ -62,7 +65,7 @@
                             <td class="numeric primary">@row.Primary</td>
                             @if (SecondaryHeader is not null) { <td class="numeric">@row.Secondary</td> }
                             @if (FacilityHeader is not null) { <td title="@row.Facility">@row.Facility</td> }
-                            @if (DateHeader is not null) { <td>@row.Date</td> }
+                            @if (DateHeader is not null) { <td title="@row.DateTitle">@row.Date</td> }
                         </tr>
                     }
                     @for (var index = Rows.Count; index < (FixedRows ?? 0); index++)
