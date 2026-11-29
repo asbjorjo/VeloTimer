@@ -75,6 +75,12 @@ public sealed class RiderSessionExtrasTests
         var sessions = new[] { Summary([a, b]), Summary([b, c]) };
         Assert.Equal(["C", "A", "B"], RiderSessionExtras.TrendItems(sessions, [c.StatisticsItemId, Guid.NewGuid()]).Select(i => i.Name));
         Assert.Equal(["A", "B", "C"], RiderSessionExtras.TrendItems(sessions, []).Select(i => i.Name));
+
+        // Within each group the lap comes first, then increasing distance.
+        var lap = new RiderSessionItemDTO(Guid.NewGuid(), "Lap");
+        var kilo = new RiderSessionItemDTO(Guid.NewGuid(), "1000m");
+        var flying = new RiderSessionItemDTO(Guid.NewGuid(), "200m");
+        Assert.Equal(["Lap", "200m", "1000m"], RiderSessionExtras.TrendItems([Summary([kilo, flying, lap])], []).Select(i => i.Name));
     }
 
     [Fact]

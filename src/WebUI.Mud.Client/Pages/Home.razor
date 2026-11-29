@@ -120,9 +120,7 @@
     private BestStatisticsResultView? Fastest => _best is null ? null :
         (_best.Any(IsLap) ? _best.Where(IsLap) : _best).OrderByDescending(result => result.Speed).ThenBy(result => result.Duration).FirstOrDefault();
 
-    private static readonly string LapItemName = VeloTime.Module.Statistics.Interface.Data.HallOfFameQuery.ItemName("lap");
-
-    private static bool IsLap(BestStatisticsResultView result) => string.Equals(result.StatisticsItemName, LapItemName, StringComparison.OrdinalIgnoreCase);
+    private static bool IsLap(BestStatisticsResultView result) => StatisticsItemOrder.IsLap(result.StatisticsItemName);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -155,7 +153,7 @@
             var start = DayStart(now);
             var best = Statistics.GetBestResultsAsync(_facilityId, start, now, _lifetime.Token);
             var activity = Statistics.GetActivityAsync(start, null, _facilityId, _lifetime.Token);
-            _best = await best;
+            _best = StatisticsItemOrder.Sort(await best, result => result.StatisticsItemName).ToList();
             _activity = await activity;
             _error = null;
         }

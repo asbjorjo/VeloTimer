@@ -56,7 +56,7 @@
                     </MudSelect>
                     <MudSelect T="Guid" Strict="true" InputId="public-statistics-item" Value="_selectedItemId" ValueChanged="ItemChangedAsync" Label="@L["StatisticsItem"]"
                                Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(_discovery.Items.Count == 0)">
-                        @foreach (var item in _discovery.Items.OrderBy(item => item.Name, StringComparer.Ordinal).ThenBy(item => item.Id.ToString("D"), StringComparer.Ordinal))
+                        @foreach (var item in StatisticsItemOrder.Sort(_discovery.Items))
                         {
                             <MudSelectItem T="Guid" Value="@item.Id">@item.Name</MudSelectItem>
                         }

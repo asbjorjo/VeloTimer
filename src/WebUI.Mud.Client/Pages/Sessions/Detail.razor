@@ -257,6 +257,7 @@
         {
             _detail = await Sessions.GetAsync(Id, _lifetime.Token);
             if (_detail is null) { _notFound = true; return; }
+            _detail = _detail with { Bests = StatisticsItemOrder.Sort(_detail.Bests, b => b.Name, b => b.ItemDistanceMetres).ToList() };
             try { _saved = await Sessions.GetSelectedItemsAsync(_lifetime.Token); }
             catch (HttpRequestException) { _saved = []; } // Fall back to every item ridden.
             _shown = RiderSessionFormat.Shown(_saved, _detail.Bests.Select(b => b.StatisticsItemId)).ToList();

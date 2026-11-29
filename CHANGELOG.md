@@ -21,6 +21,27 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.87"></a>
+## [2.1.0-alpha.87](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.87) (2026-11-29)
+
+### Features
+
+* **webui:** list statistics items lap first, then by increasing distance ([#202](https://www.github.com/asbjorjo/VeloTimer/issues/202)) ([13255c0](https://www.github.com/asbjorjo/VeloTimer/commit/13255c069fe4d9cf8d65111828f083be6378e1d9))
+
+<a name="2.1.0-alpha.86"></a>
+## [2.1.0-alpha.86](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.86) (2026-11-29)
+
+### Bug Fixes
+
+* **webui:** keep the timing point editor open across layout re-renders ([#201](https://www.github.com/asbjorjo/VeloTimer/issues/201)) ([445d092](https://www.github.com/asbjorjo/VeloTimer/commit/445d092f996f7211c1ba9b7d1c373313f3e61704))
+
+<a name="2.1.0-alpha.85"></a>
+## [2.1.0-alpha.85](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.85) (2026-11-29)
+
+### Bug Fixes
+
+* **charts:** give module APIs http endpoints for reference checks ([#200](https://www.github.com/asbjorjo/VeloTimer/issues/200)) ([d677696](https://www.github.com/asbjorjo/VeloTimer/commit/d677696ed403c909de5bf35a3bc8311b1ce04952))
+
 <a name="2.1.0-alpha.84"></a>
 ## [2.1.0-alpha.84](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.84) (2026-11-29)
 

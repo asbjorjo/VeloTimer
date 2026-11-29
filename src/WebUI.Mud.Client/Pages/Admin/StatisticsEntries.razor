@@ -353,7 +353,7 @@
             var facilities = Facilities.GetFacilitiesAsync(_lifetime.Token);
             await Task.WhenAll(items, configurations, facilities);
             if (_lifetime.IsCancellationRequested) return;
-            _items = await items;
+            _items = StatisticsItemOrder.Sort(await items);
             _configurations = await configurations;
             _facilities = (await facilities).ToArray();
             var points = _configurations.SelectMany(config => new[] { config.CoursePointStart, config.CoursePointEnd })
