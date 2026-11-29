@@ -242,7 +242,7 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-tiles.mb-0 { margin-bottom: 0; }
 
 /* Account: tabs over sections, inline language and theme, linked sign-ins as rows. */
-.vt-account-tabs .mud-tabs-tabbar { background: transparent; border-bottom: 1px solid var(--mud-palette-lines-default); }
+.vt-account-tabs .mud-tabs-tabbar, .vt-tabs .mud-tabs-tabbar { background: transparent; border-bottom: 1px solid var(--mud-palette-lines-default); }
 .vt-account-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; }
 .vt-account-row .language-selector { min-width: 200px; }
 .vt-linked-accounts { display: grid; gap: 8px; }
@@ -275,3 +275,56 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-transponder-facts dt { color: var(--mud-palette-text-secondary); }
 .vt-transponder-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
 .vt-transponder-card-actions { display: flex; align-items: center; gap: 4px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--mud-palette-lines-default); }
+
+/* Admin editors: the save action sticks to the bottom of the viewport while there are unsaved changes. */
+.vt-save-bar { display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px; }
+.vt-save-bar-dirty { position: sticky; bottom: 0; z-index: 2; margin: 20px -20px -20px; padding: 12px 20px; background: var(--mud-palette-surface); border-top: 1px solid var(--mud-palette-lines-default); box-shadow: 0 -4px 12px rgba(10, 16, 32, 0.08); }
+
+/* Loop health overview: one card per installation, a strip with one segment per loop coloured by state. */
+.vt-wrap { overflow-wrap: anywhere; }
+.vt-loop-cards { display: grid; gap: 16px; }
+.vt-loop-card { display: grid; gap: 12px; padding: 18px 20px; background: var(--mud-palette-surface); border: 1px solid var(--mud-palette-lines-default); border-radius: var(--vt-radius-card); }
+.vt-loop-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
+.vt-loop-card-title { font-family: var(--vt-font-display); font-size: 1.35rem; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
+.vt-loop-strip { display: flex; gap: 3px; height: 12px; }
+.vt-loop-segment { flex: 1 1 0; border-radius: 3px; background: var(--vt-tone, var(--vt-tone-neutral)); }
+.vt-loop-segment.vt-tone-success, .loop-health-sparkline.vt-tone-success { --vt-tone: var(--vt-tone-success); color: var(--vt-tone-success); }
+.vt-loop-segment.vt-tone-warning, .loop-health-sparkline.vt-tone-warning { --vt-tone: var(--vt-tone-warning); color: var(--vt-tone-warning); }
+.vt-loop-segment.vt-tone-error, .loop-health-sparkline.vt-tone-error { --vt-tone: var(--vt-tone-error); color: var(--vt-tone-error); }
+.vt-loop-segment.vt-tone-neutral { --vt-tone: var(--mud-palette-lines-default); }
+.vt-loop-worst { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vt-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 16px; }
+.vt-section.mb-0 { margin-bottom: 0; }
+
+/* Course layout diagram: segments around an oval, timing points filled. */
+.vt-track { margin: 0; }
+.vt-track svg { width: 100%; max-width: 520px; height: auto; display: block; }
+.vt-track-base { stroke: var(--mud-palette-lines-default); stroke-width: 14; stroke-linecap: round; }
+.vt-track-segment { stroke-width: 6; stroke-linecap: round; }
+.vt-track-point circle { fill: var(--mud-palette-surface); stroke: var(--mud-palette-text-primary); stroke-width: 2; }
+.vt-track-point.timed circle { fill: var(--vt-sprint-red); stroke: var(--mud-palette-surface); }
+.vt-track-point text { font-size: 10px; font-weight: 600; fill: var(--mud-palette-text-primary); paint-order: stroke; stroke: var(--mud-palette-background); stroke-width: 3px; }
+.vt-layout-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 420px); gap: 24px; align-items: start; }
+@media (max-width: 959.98px) { .vt-layout-grid { grid-template-columns: 1fr; } }
+.vt-save-bar-page { margin: 0 0 24px; border: 1px solid var(--mud-palette-lines-default); border-radius: var(--vt-radius-card); }
+
+/* Utilities replacing inline styles (phase 5) */
+.vt-scroll-x { overflow-x: auto; width: 100%; }
+.vt-wide-table { min-width: 56rem; }
+.vt-pre-wrap { white-space: pre-wrap; }
+.vt-actions-col { width: 1%; }
+.vt-filter-row > .vt-filter-field { flex: 1 1 14rem; min-width: 12rem; max-width: 22rem; }
+.vt-entries-table { min-width: 80rem; overflow-wrap: anywhere; }
+.vt-break-all { word-break: break-all; }
+.vt-min-0 { min-width: 0; }
+.vt-clip { min-width: 0; overflow: hidden; }
+.vt-tabs-fluid { min-width: 0; max-width: 100%; }
+.vt-full-row { flex-basis: 100%; }
+.vt-select-wide { min-width: 14rem; }
+.vt-select-facility { min-width: 220px; }
+.vt-max-320 { max-width: 320px; }
+.vt-max-360 { max-width: 360px; }
+.vt-text-start { justify-content: flex-start; text-align: left; }
+.vt-avatar { background: var(--vt-timber); color: var(--vt-ink); font-weight: 700; cursor: pointer; }
+.vt-language-appbar { width: 128px; }
+.vt-entries-table th:nth-child(-n+3) { white-space: nowrap; }

@@ -209,6 +209,37 @@ public sealed class UiComponentRenderingTests
         Assert.Equal("", ChartColors.SparklinePoints([null, null], 100, 20));
     }
 
+    [Fact]
+    public void TrackGeometry_WalksTheOvalAnticlockwiseFromTheHomeStraight()
+    {
+        var (startX, startY) = TrackGeometry.At(0);
+        Assert.Equal(TrackGeometry.Width / 2, startX, 3);
+        Assert.Equal(TrackGeometry.Height - TrackGeometry.Inset, startY, 3);
+        var (halfX, halfY) = TrackGeometry.At(0.5);
+        Assert.Equal(TrackGeometry.Width / 2, halfX, 3);
+        Assert.Equal(TrackGeometry.Inset, halfY, 3);
+        Assert.True(TrackGeometry.At(0.25).X > TrackGeometry.Width / 2);
+        Assert.Equal(TrackGeometry.At(0), TrackGeometry.At(1));
+    }
+
+    [Fact]
+    public async Task TrackDiagram_DrawsOneArcPerSegmentAndMarksTimedPoints()
+    {
+        var html = await Render<TrackDiagram>(new()
+        {
+            [nameof(TrackDiagram.Segments)] = (IReadOnlyList<TrackDiagram.Segment>)
+            [
+                new("Finish", "200 m", 50, true, false),
+                new("200 m", "Finish", 200, false, true)
+            ],
+            [nameof(TrackDiagram.Label)] = "Layout"
+        });
+        Assert.Equal(2, Count(html, "class=\"vt-track-segment\""));
+        Assert.Equal(1, Count(html, "vt-track-point timed"));
+        Assert.Equal(2, Count(html, "<circle"));
+        Assert.Contains("aria-label=\"Layout\"", html);
+    }
+
     private static int Count(string text, string value) => (text.Length - text.Replace(value, "").Length) / value.Length;
 
     private static async Task<string> Render<TComponent>(Dictionary<string, object?> parameters) where TComponent : IComponent

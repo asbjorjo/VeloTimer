@@ -1074,4 +1074,13 @@
   <data name="NoTranspondersHelp" xml:space="preserve">
     <value>Register the code on your transponder to link your passings to your profile.</value>
   </data>
+  <data name="InstallationOverview" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="CourseLayoutDiagram" xml:space="preserve">
+    <value>Course layout diagram</value>
+  </data>
+  <data name="CourseLayoutDiagramHelp" xml:space="preserve">
+    <value>Segments drawn to scale around one lap, in riding order. Filled points have a timing loop.</value>
+  </data>
 </root>

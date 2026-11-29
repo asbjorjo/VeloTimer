@@ -1,5 +1,6 @@
 @inherits PresentationComponentBase
 @page "/debug/auth"
+@page "/admin/debug/auth"
 
 @using System.Security.Claims
 @using System.Text.Json
@@ -12,24 +13,25 @@
 
 <PageTitle>@L["AuthDebug"]</PageTitle>
 
-<MudText Typo="Typo.h3" GutterBottom="true">@L["AuthDebug"]</MudText>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+<PageHeader Title="@L["AuthDebug"]" Subtitle="@L["DevelopmentOnly"]" />
 
 @if (loading)
 {
-    <MudProgressLinear Indeterminate="true" />
+    <LoadState Loading="true" HasContent="false" />
 }
 else if (error is not null)
 {
-    <MudAlert Severity="Severity.Error">@error</MudAlert>
+    <ErrorState Message="@error" />
 }
 else if (tokenInfo is null)
 {
-    <MudAlert Severity="Severity.Info">@L["DevelopmentOnly"]</MudAlert>
+    <EmptyState Title="@L["DevelopmentOnly"]" Icon="@Icons.Material.Outlined.BugReport" />
 }
 else
 {
     <MudStack Spacing="4">
-        <MudPaper Class="pa-4">
+        <MudPaper Outlined="true" Class="pa-4">
             <MudText Typo="Typo.h5" GutterBottom="true">@L["AccessToken"]</MudText>
             @if (!tokenInfo.HasAccessToken)
             {
@@ -52,7 +54,7 @@ else
             }
         </MudPaper>
 
-        <MudPaper Class="pa-4">
+        <MudPaper Outlined="true" Class="pa-4">
             <MudText Typo="Typo.h5" GutterBottom="true">@L["Identity"]</MudText>
             <MudSimpleTable Dense="true">
                 <tbody>
@@ -64,7 +66,7 @@ else
             @Chips(identityRealmRoles)
         </MudPaper>
 
-        <MudPaper Class="pa-4">
+        <MudPaper Outlined="true" Class="pa-4">
             <MudText Typo="Typo.h5" GutterBottom="true">@L["Claims"]</MudText>
             <MudSimpleTable Dense="true" Striped="true">
                 <thead>
@@ -75,7 +77,7 @@ else
                     {
                         <tr>
                             <td>@claim.Type</td>
-                            <td style="word-break: break-all;">@claim.Value</td>
+                            <td class="vt-break-all">@claim.Value</td>
                         </tr>
                     }
                 </tbody>
@@ -83,6 +85,7 @@ else
         </MudPaper>
     </MudStack>
 }
+</MudContainer>
 
 @code {
     [CascadingParameter]

@@ -8,8 +8,7 @@
 <div class="@(IsAppBar ? "app-bar-language-selector" : null)">
     <MudSelect T="string" Value="@_language" ValueChanged="ChangeLanguage" Label="@L["Language"]"
                Dense="true"
-               Style="@(IsAppBar ? "width: 128px;" : null)"
-               Variant="Variant.Outlined" Class="language-selector" Disabled="_loading"
+               Variant="Variant.Outlined" Class="@(IsAppBar ? "language-selector vt-language-appbar" : "language-selector")" Disabled="_loading"
                aria-label="@L["ChangeLanguage"]">
         <MudSelectItem Value="@("en")">@L["EnglishNative"]</MudSelectItem>
         <MudSelectItem Value="@("nb-NO")">@L["NorwegianNative"]</MudSelectItem>

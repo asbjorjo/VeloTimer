@@ -8,20 +8,23 @@
 
 <PageTitle>@L["Auth"]</PageTitle>
 
-<MudText Typo="Typo.h3" GutterBottom="true">@L["Authenticated"]</MudText>
-
-<AuthorizeView>
-    <MudText Class="mb-4">@L["Hello"] @context.User.Identity?.Name!</MudText>
-    <MudText>
-        @if (string.IsNullOrWhiteSpace(username))
-        {
-            <MudSkeleton />
-        } else
-        {
-            @username
-        }
-    </MudText>
-</AuthorizeView>
+<MudContainer MaxWidth="MaxWidth.Medium" Class="py-6">
+    <PageHeader Title="@L["Authenticated"]" />
+    <AuthorizeView>
+        <EmptyState Title="@($"{L["Hello"]} {context.User.Identity?.Name}!")" Icon="@Icons.Material.Outlined.VerifiedUser">
+            <Action>
+                @if (string.IsNullOrWhiteSpace(username))
+                {
+                    <MudSkeleton Width="12rem" />
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Class="vt-muted">@username</MudText>
+                }
+            </Action>
+        </EmptyState>
+    </AuthorizeView>
+</MudContainer>
 
 @code {
     private string username = string.Empty;

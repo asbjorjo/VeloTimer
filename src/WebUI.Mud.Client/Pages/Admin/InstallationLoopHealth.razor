@@ -9,64 +9,75 @@
 
 <PageTitle>@L["LoopHealthInstallationTitle"]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
-    <MudBreadcrumbs Items="@_breadcrumbs" Class="px-0" />
-    <MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-4" Style="overflow-wrap:anywhere">@L["LoopHealthInstallationTitle"]@(_name is null ? "" : $": {_name}")</MudText>
+    <PageHeader Title="@($"{L["LoopHealthInstallationTitle"]}{(_name is null ? "" : $": {_name}")}")"
+                Subtitle="@(_preset != Custom ? L["LoopHealthAutoRefresh"].Value : null)">
+        <Actions>
+            <MudButton Href="/admin/timing/loop-health" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack">@L["LoopHealthTitle"]</MudButton>
+            <MudButton Href="@($"/admin/timing/installations/{Id}")" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Edit">@L["InstallationEditor"]</MudButton>
+            <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_loading" aria-label="@L["Refresh"]" /></MudTooltip>
+        </Actions>
+    </PageHeader>
 
-    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-4">
+    <FilterBar>
         <MudChipSet T="string" SelectedValue="@_preset" SelectedValueChanged="SelectPreset" SelectionMode="SelectionMode.SingleSelection" CheckMark="false">
             @foreach (var (key, _) in LoopHealthView.Presets) { <MudChip T="string" Value="@key" Text="@L[$"LoopHealthRange{key}"]" /> }
             <MudChip T="string" Value="@Custom" Text="@L["LoopHealthRangeCustom"]" />
         </MudChipSet>
         @if (_preset == Custom)
         {
-            <MudDatePicker Label="@L["From"]" Date="_fromDay" DateChanged="d => { _fromDay = d; return Load(); }" Margin="Margin.Dense" Style="max-width:12rem" />
-            <MudDatePicker Label="@L["LoopHealthToDay"]" Date="_toDay" DateChanged="d => { _toDay = d; return Load(); }" Margin="Margin.Dense" Style="max-width:12rem" />
+            <MudDatePicker Label="@L["From"]" Date="_fromDay" DateChanged="d => { _fromDay = d; return Load(); }" Margin="Margin.Dense" Variant="Variant.Outlined" />
+            <MudDatePicker Label="@L["LoopHealthToDay"]" Date="_toDay" DateChanged="d => { _toDay = d; return Load(); }" Margin="Margin.Dense" Variant="Variant.Outlined" />
         }
-        <MudSelect T="string" Value="_bucket" ValueChanged="b => { _bucket = b; return Load(); }" Label="@L["LoopHealthBucket"]" Margin="Margin.Dense" Style="max-width:10rem">
+        <MudSelect T="string" Value="_bucket" ValueChanged="b => { _bucket = b; return Load(); }" Label="@L["LoopHealthBucket"]" Margin="Margin.Dense" Variant="Variant.Outlined">
             @foreach (var bucket in Buckets) { <MudSelectItem T="string" Value="@bucket">@L[$"LoopHealthBucket{bucket}"]</MudSelectItem> }
         </MudSelect>
         @if (_points.Count > 0)
         {
             <MudSelect T="Guid" MultiSelection="true" SelectedValues="_selected" SelectedValuesChanged="SelectPoints" Label="@L["LoopHealthLoops"]"
-                       Margin="Margin.Dense" Style="min-width:14rem" ToStringFunc="PointName">
+                       Margin="Margin.Dense" Variant="Variant.Outlined" ToStringFunc="PointName">
                 @foreach (var point in _points) { <MudSelectItem T="Guid" Value="@point.TimingPointId">@LoopHealthView.Name(point)</MudSelectItem> }
             </MudSelect>
         }
-        <MudSpacer />
-        @if (_preset != Custom) { <MudText Typo="Typo.caption">@L["LoopHealthAutoRefresh"]</MudText> }
-        <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_loading" aria-label="@L["Refresh"]" /></MudTooltip>
-    </MudStack>
+    </FilterBar>
 
-    @if (_error is not null) { <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert> }
-    @if (_loading) { <MudProgressLinear Indeterminate="true" Class="mb-2" /> }
+    @if (_error is not null) { <ErrorState Message="@_error" OnRetry="Load" Retrying="_loading" /> }
+    @if (_loading) { <MudProgressLinear Indeterminate="true" Class="mb-2" aria-label="@L["Loading"]" /> }
 
     @if (_series is { } series)
     {
         @if (!series.Loops.Any(l => l.Buckets.Count > 0))
         {
-            <MudAlert Severity="Severity.Info" Class="mb-4">@L["LoopHealthNoData"]</MudAlert>
+            <EmptyState Title="@L["LoopHealthNoData"]" Icon="@Icons.Material.Outlined.ShowChart" />
         }
         else
         {
-            <MudGrid Spacing="3">
+            var buckets = series.Loops.SelectMany(loop => loop.Buckets).ToList();
+            var passings = buckets.Sum(bucket => bucket.Passings);
+            <div class="vt-tiles" data-testid="loop-health-summary">
+                <StatTile Label="@L["LoopHealthPassings"]" Value="@passings.ToString("N0", Display.NumberCulture)" Tone="StatusTone.Info" />
+                <StatTile Label="@L["LoopHealthLowStrength"]" Value="@Share(buckets.Sum(bucket => bucket.LowStrengthPassings), passings)"
+                          Tone="@ShareTone(buckets.Sum(bucket => bucket.LowStrengthPassings), passings)" />
+                <StatTile Label="@L["LoopHealthLowHits"]" Value="@Share(buckets.Sum(bucket => bucket.LowHitsPassings), passings)"
+                          Tone="@ShareTone(buckets.Sum(bucket => bucket.LowHitsPassings), passings)" />
+                <StatTile Label="@L["LoopHealthWeakTransponders"]" Value="@_transponders.Count.ToString("N0", Display.NumberCulture)"
+                          Tone="@(_transponders.Count > 0 ? StatusTone.Warning : StatusTone.Success)" />
+            </div>
+            <div class="vt-chart-grid">
                 @foreach (var chart in Charts(series))
                 {
-                    <MudItem xs="12" lg="6">
-                        <MudPaper Class="pa-3" Outlined="true" Elevation="0" data-chart="@chart.Key">
-                            <MudText Typo="Typo.subtitle1" HtmlTag="h2">@chart.Title</MudText>
-                            @if (chart.Note is not null) { <MudText Typo="Typo.caption">@chart.Note</MudText> }
-                            <MudChart T="double" ChartType="ChartType.Timeseries" ChartSeries="@chart.Series" ChartOptions="@_options" Width="100%" Height="260px"
-                                      LegendPosition="Position.Bottom" />
-                        </MudPaper>
-                    </MudItem>
+                    <section class="vt-section mb-0" data-chart="@chart.Key">
+                        <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="font-weight-bold">@chart.Title</MudText>
+                        @if (chart.Note is not null) { <MudText Typo="Typo.caption" Class="vt-muted">@chart.Note</MudText> }
+                        <MudChart T="double" ChartType="ChartType.Timeseries" ChartSeries="@chart.Series" ChartOptions="@_options" Width="100%" Height="260px"
+                                  LegendPosition="Position.Bottom" />
+                    </section>
                 }
-            </MudGrid>
+            </div>
         }
     }
 
-    <MudText Typo="Typo.h6" HtmlTag="h2" Class="mt-6 mb-2">@L["LoopHealthWeakTransponders"]</MudText>
-    <MudText Typo="Typo.body2" Class="mb-2">@L["LoopHealthWeakTranspondersIntro"]</MudText>
-    <MudTable T="LoopHealthTransponder" Items="@_transponders" Dense="true" Hover="true" Elevation="0">
+    <PageSection Title="@L["LoopHealthWeakTransponders"]" Subtitle="@L["LoopHealthWeakTranspondersIntro"]" Class="mt-6" TestId="loop-health-weak">
+    <MudTable T="LoopHealthTransponder" Items="@_transponders" Dense="true" Hover="true" Elevation="0" Class="vt-admin-table">
         <HeaderContent>
             <MudTh>@L["Transponder"]</MudTh><MudTh>@L["LoopHealthPassings"]</MudTh><MudTh>@L["LoopHealthLowStrength"]</MudTh><MudTh>@L["LoopHealthLowHits"]</MudTh>
             <MudTh>@L["LoopHealthLowBattery"]</MudTh><MudTh>@L["LoopHealthWeakShare"]</MudTh><MudTh>@L["LoopHealthWeakLoops"]</MudTh>
@@ -82,9 +93,13 @@
         </RowTemplate>
         <NoRecordsContent><MudText>@L["LoopHealthNoWeakTransponders"]</MudText></NoRecordsContent>
     </MudTable>
+    </PageSection>
 </MudContainer>
 
 @code {
+    private string Share(int count, int total) => LoopHealthView.Ratio(count, total)?.ToString("P0", Display.NumberCulture) ?? "-";
+    private static StatusTone ShareTone(int count, int total) => LoopHealthView.Ratio(count, total) is not { } ratio ? StatusTone.Neutral
+        : ratio > LoopHealthView.WeakReadsRatio ? StatusTone.Error : ratio > LoopHealthView.WeakReadsRatio / 2 ? StatusTone.Warning : StatusTone.Success;
     private const string Custom = "custom";
     private static readonly string[] Buckets = ["auto", "5m", "1h", "1d"];
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(30);
@@ -98,7 +113,6 @@
     private IReadOnlyList<LoopHealthTransponder> _transponders = [];
     private IReadOnlyList<LoopHealthCurrent> _points = [];
     private IReadOnlyCollection<Guid> _selected = [];
-    private List<BreadcrumbItem> _breadcrumbs = [];
     private string? _name;
     private string _preset = "24h";
     private string _bucket = "auto";
@@ -111,7 +125,6 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _breadcrumbs = [new(L["LoopHealthTitle"], "/admin/timing/loop-health"), new(L["LoopHealthInstallationTitle"], null, disabled: true)];
         try
         {
             var overview = await Service.GetOverviewAsync(_lifetime.Token);

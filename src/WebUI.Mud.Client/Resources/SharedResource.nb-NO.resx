@@ -1074,4 +1074,13 @@
   <data name="NoTranspondersHelp" xml:space="preserve">
     <value>Registrer koden på brikken din for å knytte passeringene til profilen din.</value>
   </data>
+  <data name="InstallationOverview" xml:space="preserve">
+    <value>Oversikt</value>
+  </data>
+  <data name="CourseLayoutDiagram" xml:space="preserve">
+    <value>Diagram over banelayout</value>
+  </data>
+  <data name="CourseLayoutDiagramHelp" xml:space="preserve">
+    <value>Segmentene tegnet i skala rundt én runde, i kjørerekkefølge. Fylte punkter har en tidtakersløyfe.</value>
+  </data>
 </root>

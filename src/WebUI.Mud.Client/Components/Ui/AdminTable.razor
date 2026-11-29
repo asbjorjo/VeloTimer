@@ -6,7 +6,7 @@
           OnRowClick="OnRowClick" RowClass="@(OnRowClick.HasDelegate ? "vt-clickable" : null)" RowsPerPage="RowsPerPage">
     <HeaderContent>
         @HeaderContent
-        @if (RowActions is not null) { <MudTh Style="width: 1%"><span class="mud-sr-only">@L["Actions"]</span></MudTh> }
+        @if (RowActions is not null) { <MudTh Class="vt-actions-col"><span class="mud-sr-only">@L["Actions"]</span></MudTh> }
     </HeaderContent>
     <RowTemplate>
         @RowTemplate(context)

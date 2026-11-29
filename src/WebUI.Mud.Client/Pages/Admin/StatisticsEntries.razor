@@ -14,50 +14,43 @@
 
 <PageTitle>@L["StatisticsEntries"]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
-    <MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-4">@L["StatisticsEntries"]</MudText>
-    <MudText Class="mb-4">@L["StatisticsEntriesHelp"]</MudText>
+    <PageHeader Title="@L["StatisticsEntries"]" Subtitle="@L["StatisticsEntriesHelp"]">
+        <Actions>
+            <MudButton OnClick="Refresh" Disabled="Busy" StartIcon="@Icons.Material.Filled.Refresh">@L["Refresh"]</MudButton>
+        </Actions>
+    </PageHeader>
     @if (_referenceError is not null)
     {
-        <MudAlert Severity="Severity.Warning" Class="mb-3" role="alert">
-            @_referenceError
-            <MudButton OnClick="LoadReferences" Disabled="_referencesLoading">@L["Retry"]</MudButton>
-        </MudAlert>
+        <ErrorState Message="@_referenceError" OnRetry="LoadReferences" Retrying="_referencesLoading" />
     }
-    <MudGrid Class="mb-4">
-        <MudItem xs="12" sm="6" md="4">
-            <MudSelect T="Guid?" Value="_itemId" ValueChanged="SelectItem" Label="@L["StatisticsItemLabel"]" Disabled="Busy">
-                <MudSelectItem T="Guid?" Value="@((Guid?)null)">@L["StatisticsAllItems"]</MudSelectItem>
-                @foreach (var item in _items) { <MudSelectItem T="Guid?" Value="@((Guid?)item.Id)">@item.Name</MudSelectItem> }
-            </MudSelect>
-        </MudItem>
-        <MudItem xs="12" sm="6" md="4">
-            <MudSelect T="Guid?" @bind-Value="_configurationId" Label="@L["Configuration"]" Disabled="Busy">
-                <MudSelectItem T="Guid?" Value="@((Guid?)null)">@L["StatisticsAllConfigurations"]</MudSelectItem>
-                @foreach (var config in _configurations.Where(config => !_itemId.HasValue || config.StatisticsItemId == _itemId))
-                { <MudSelectItem T="Guid?" Value="@((Guid?)config.Id)">@ConfigurationLabel(config)</MudSelectItem> }
-            </MudSelect>
-        </MudItem>
-        <MudItem xs="12" sm="6" md="4">
-            <TransponderPicker Value="_transponderFilter" ValueChanged="SelectTransponderFilter" Required="false" Disabled="Busy" />
-        </MudItem>
-        <MudItem xs="12" sm="6" md="4">
-            <MudSelect T="Guid?" @bind-Value="_facilityId" Label="@L["Facility"]" Disabled="Busy">
-                <MudSelectItem T="Guid?" Value="@((Guid?)null)">@L["HallOfFameAllFacilities"]</MudSelectItem>
-                @foreach (var facility in _facilities) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
-            </MudSelect>
-        </MudItem>
-    </MudGrid>
-    <MudStack Row="true" Wrap="Wrap.Wrap" Class="mb-4">
+    <FilterBar Label="@L["Filters"]">
+        <MudSelect T="Guid?" Value="_itemId" ValueChanged="SelectItem" Label="@L["StatisticsItemLabel"]" Disabled="Busy"
+                   Variant="Variant.Outlined" Margin="Margin.Dense" Class="vt-filter-field">
+            <MudSelectItem T="Guid?" Value="@((Guid?)null)">@L["StatisticsAllItems"]</MudSelectItem>
+            @foreach (var item in _items) { <MudSelectItem T="Guid?" Value="@((Guid?)item.Id)">@item.Name</MudSelectItem> }
+        </MudSelect>
+        <MudSelect T="Guid?" @bind-Value="_configurationId" Label="@L["Configuration"]" Disabled="Busy"
+                   Variant="Variant.Outlined" Margin="Margin.Dense" Class="vt-filter-field">
+            <MudSelectItem T="Guid?" Value="@((Guid?)null)">@L["StatisticsAllConfigurations"]</MudSelectItem>
+            @foreach (var config in _configurations.Where(config => !_itemId.HasValue || config.StatisticsItemId == _itemId))
+            { <MudSelectItem T="Guid?" Value="@((Guid?)config.Id)">@ConfigurationLabel(config)</MudSelectItem> }
+        </MudSelect>
+        <div class="vt-filter-field"><TransponderPicker Value="_transponderFilter" ValueChanged="SelectTransponderFilter" Required="false" Disabled="Busy" /></div>
+        <MudSelect T="Guid?" @bind-Value="_facilityId" Label="@L["Facility"]" Disabled="Busy"
+                   Variant="Variant.Outlined" Margin="Margin.Dense" Class="vt-filter-field">
+            <MudSelectItem T="Guid?" Value="@((Guid?)null)">@L["HallOfFameAllFacilities"]</MudSelectItem>
+            @foreach (var facility in _facilities) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
+        </MudSelect>
         <MudButton OnClick="ApplyFilters" Disabled="Busy" Variant="Variant.Filled" Color="Color.Primary">@L["ApplyFilters"]</MudButton>
-        <MudButton OnClick="Refresh" Disabled="Busy" StartIcon="@Icons.Material.Filled.Refresh">@L["Refresh"]</MudButton>
-    </MudStack>
-    @if (_error is not null) { <MudAlert Severity="Severity.Error" Class="mb-4" role="alert">@_error</MudAlert> }
+    </FilterBar>
+    @if (_error is not null) { <ErrorState Message="@_error" OnRetry="Refresh" Retrying="_loading" /> }
     @if (_loading)
     {
         <div role="status" aria-live="polite"><MudProgressLinear Indeterminate="true" Color="Color.Primary" /><MudText>@L["Loading"]</MudText></div>
     }
-    <div role="region" aria-label="@L["StatisticsEntries"]" tabindex="0" style="overflow-x:auto; width:100%;">
-    <MudTable T="AdminStatisticsEntryDTO" Items="Rows" Dense="true" Hover="true" Elevation="0" Breakpoint="Breakpoint.None" OnRowClick="EntryRowClicked" Style="min-width:80rem; overflow-wrap:anywhere">
+    <div role="region" aria-label="@L["StatisticsEntries"]" tabindex="0" class="vt-scroll-x">
+    <MudTable T="AdminStatisticsEntryDTO" Items="Rows" Dense="true" Hover="true" Elevation="0" Outlined="true" Breakpoint="Breakpoint.None" OnRowClick="EntryRowClicked"
+              Class="vt-admin-table vt-entries-table" RowClass="vt-clickable">
         <HeaderContent>
             <MudTh>@L["StatisticsEntry"]</MudTh>
             <MudTh>@L["Profile"] / @L["Transponder"]</MudTh>
@@ -138,7 +131,7 @@
             <MudTd DataLabel="@L["Duration"]">@context.Duration.ToString("g", Display.NumberCulture)</MudTd>
             <MudTd DataLabel="@L["SpeedInUnit", Display.SpeedUnit]">@Speed(context.SpeedMetresPerSecond)</MudTd>
             <MudTd DataLabel="@L["StatisticsValidity"]">
-                <MudText>@L[context.IsValid ? "StatisticsValid" : "StatisticsInvalid"]</MudText>
+                <StatusChip Tone="@(context.IsValid ? StatusTone.Success : StatusTone.Error)" Text="@L[context.IsValid ? "StatisticsValid" : "StatisticsInvalid"]" />
                 @if (!context.IsValid) { <MudText Typo="Typo.caption">@Reason(context.InvalidReason)</MudText> }
             </MudTd>
             <MudTd DataLabel="@L["StatisticsManualAudit"]">
@@ -147,7 +140,7 @@
                 {
                     <MudText Typo="Typo.caption">@Display.Timestamp(context.ManualInvalidationChangedAtUtc)</MudText>
                     <MudText Typo="Typo.caption">@L["StatisticsManualActor"]: @UserName(context.ManualInvalidationChangedByUserId)</MudText>
-                    <MudText Typo="Typo.body2" Style="white-space:pre-wrap">@(context.ManualInvalidationNote ?? L["StatisticsNoNote"].Value)</MudText>
+                    <MudText Typo="Typo.body2" Class="vt-pre-wrap">@(context.ManualInvalidationNote ?? L["StatisticsNoNote"].Value)</MudText>
                 }
             </MudTd>
             <MudTd DataLabel="@L["Actions"]">

@@ -8,55 +8,83 @@
 
 <PageTitle>@L["LoopHealthTitle"]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
-        <MudText Typo="Typo.h5" HtmlTag="h1">@L["LoopHealthTitle"]</MudText>
-        <MudSpacer />
-        <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_loading" aria-label="@L["Refresh"]" /></MudTooltip>
-    </MudStack>
-    <MudText Typo="Typo.body2" Class="mb-4">@L["LoopHealthIntro"]</MudText>
-    @if (_error is not null) { <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert> }
-    @if (_loading && _overview is null) { <MudProgressLinear Indeterminate="true" /> }
+    <PageHeader Title="@L["LoopHealthTitle"]" Subtitle="@L["LoopHealthIntro"]">
+        <Actions>
+            <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_loading" aria-label="@L["Refresh"]" /></MudTooltip>
+        </Actions>
+    </PageHeader>
+    @if (_error is not null) { <ErrorState Message="@_error" OnRetry="Load" Retrying="_loading" /> }
+    @if (_loading && _overview is null) { <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="3" /> }
     else if (_overview is { } overview)
     {
-        @if (overview.Installations.Count == 0) { <MudText>@L["NoInstallations"]</MudText> }
+        @if (overview.Installations.Count == 0) { <EmptyState Title="@L["NoInstallations"]" Icon="@Icons.Material.Outlined.Sensors" /> }
+        <div class="vt-loop-cards">
         @foreach (var installation in overview.Installations)
         {
-            <MudPaper Class="pa-4 mb-4" Elevation="0" Outlined="true">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
-                    <MudText Typo="Typo.h6" HtmlTag="h2" Style="overflow-wrap:anywhere">@InstallationName(installation)</MudText>
-                    <MudText Typo="Typo.caption">@L["LastSeen"]: @Display.Timestamp(installation.LastSeen)</MudText>
-                    <MudSpacer />
-                    <MudButton Href="@($"/admin/timing/installations/{installation.InstallationId}/loop-health")" Variant="Variant.Text" Color="Color.Primary"
+            var states = installation.Loops.Select(loop => (Loop: loop, State: LoopHealthView.State(loop, overview.ObservedAt))).ToList();
+            var worst = states.OrderByDescending(item => Severity(item.State)).ThenByDescending(item => LoopHealthView.WeakRatio(item.Loop)).FirstOrDefault();
+            <article class="vt-loop-card" data-testid="loop-health-installation">
+                <div class="vt-loop-card-head">
+                    <div>
+                        <h2 class="vt-loop-card-title">@InstallationName(installation)</h2>
+                        <div class="vt-muted">@L["LastSeen"]: @Display.Timestamp(installation.LastSeen)</div>
+                    </div>
+                    <MudButton Href="@($"/admin/timing/installations/{installation.InstallationId}/loop-health")" Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
                                StartIcon="@Icons.Material.Filled.ShowChart">@L["LoopHealthDetails"]</MudButton>
-                </MudStack>
-                <MudTable T="LoopHealthCurrent" Items="@installation.Loops" Dense="true" Hover="true" Elevation="0">
+                </div>
+                @if (states.Count > 0)
+                {
+                    <div class="vt-loop-strip" role="list" aria-label="@L["LoopHealthLoop"]">
+                        @foreach (var (loop, state) in states)
+                        {
+                            <span role="listitem" class="@($"vt-loop-segment vt-tone-{Tone(state).ToString().ToLowerInvariant()}")" title="@($"{LoopHealthView.Name(loop)}: {L[$"LoopHealthState{state}"]}")"></span>
+                        }
+                    </div>
+                    <div class="vt-loop-worst">
+                        <StatusChip Tone="@Tone(worst.State)" State="@worst.State.ToString()" Text="@L[$"LoopHealthState{worst.State}"]" />
+                        <span>@LoopHealthView.Name(worst.Loop)</span>
+                        @if (worst.Loop.Passings > 0)
+                        {
+                            <span class="vt-muted">· @L["LoopHealthPassingsLastHour"]: @worst.Loop.Passings</span>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="vt-muted">@L["NoTimingPoints"]</div>
+                }
+                <details class="vt-collapsible">
+                    <summary><span>@L["LoopHealthLoop"] (@states.Count)</span></summary>
+                <MudTable T="LoopHealthCurrent" Items="@installation.Loops" Dense="true" Hover="true" Elevation="0" Class="vt-admin-table mt-2">
                     <HeaderContent>
                         <MudTh>@L["LoopHealthLoop"]</MudTh><MudTh>@L["Status"]</MudTh><MudTh>@L["LoopHealthLastStatus"]</MudTh><MudTh>@L["LoopHealthNoise"]</MudTh>
                         <MudTh>@L["LoopHealthNoiseLastHour"]</MudTh><MudTh>@L["LoopHealthPassingsLastHour"]</MudTh><MudTh>@L["LoopHealthLowStrength"]</MudTh><MudTh>@L["LoopHealthLowHits"]</MudTh>
                     </HeaderContent>
                     <RowTemplate>
                         @{ var state = LoopHealthView.State(context, overview.ObservedAt); }
-                        <MudTd DataLabel="@L["LoopHealthLoop"]" Style="overflow-wrap:anywhere">@LoopHealthView.Name(context)</MudTd>
-                        <MudTd DataLabel="@L["Status"]"><MudChip T="string" Size="Size.Small" Color="@LoopHealthView.StateColor(state)" data-state="@state">@L[$"LoopHealthState{state}"]</MudChip></MudTd>
+                        <MudTd DataLabel="@L["LoopHealthLoop"]" Class="vt-wrap">@LoopHealthView.Name(context)</MudTd>
+                        <MudTd DataLabel="@L["Status"]"><StatusChip Tone="@Tone(state)" State="@state.ToString()" Text="@L[$"LoopHealthState{state}"]" /></MudTd>
                         <MudTd DataLabel="@L["LoopHealthLastStatus"]">@Display.Timestamp(context.LastStatusAt)</MudTd>
-                        <MudTd DataLabel="@L["LoopHealthNoise"]">@Number(context.LatestNoise)</MudTd>
+                        <MudTd DataLabel="@L["LoopHealthNoise"]" Class="vt-num">@Number(context.LatestNoise)</MudTd>
                         <MudTd DataLabel="@L["LoopHealthNoiseLastHour"]">
                             @if (context.NoiseTrend.Any(v => v.HasValue))
                             {
-                                <svg width="96" height="24" viewBox="0 0 96 24" role="img" aria-label="@L["LoopHealthNoiseLastHour"]" class="loop-health-sparkline">
+                                <svg width="96" height="24" viewBox="0 0 96 24" role="img" aria-label="@L["LoopHealthNoiseLastHour"]" class="@($"loop-health-sparkline vt-tone-{Tone(state).ToString().ToLowerInvariant()}")">
                                     <polyline fill="none" stroke="currentColor" stroke-width="1.5" points="@LoopHealthView.SparklinePoints(context.NoiseTrend, 96, 22)" />
                                 </svg>
                             }
                             else { <span>-</span> }
                         </MudTd>
-                        <MudTd DataLabel="@L["LoopHealthPassingsLastHour"]">@context.Passings</MudTd>
-                        <MudTd DataLabel="@L["LoopHealthLowStrength"]">@Percent(context.LowStrengthPassings, context.Passings)</MudTd>
-                        <MudTd DataLabel="@L["LoopHealthLowHits"]">@Percent(context.LowHitsPassings, context.Passings)</MudTd>
+                        <MudTd DataLabel="@L["LoopHealthPassingsLastHour"]" Class="vt-num">@context.Passings</MudTd>
+                        <MudTd DataLabel="@L["LoopHealthLowStrength"]" Class="vt-num">@Percent(context.LowStrengthPassings, context.Passings)</MudTd>
+                        <MudTd DataLabel="@L["LoopHealthLowHits"]" Class="vt-num">@Percent(context.LowHitsPassings, context.Passings)</MudTd>
                     </RowTemplate>
                     <NoRecordsContent><MudText>@L["NoTimingPoints"]</MudText></NoRecordsContent>
                 </MudTable>
-            </MudPaper>
+                </details>
+            </article>
         }
+        </div>
     }
 </MudContainer>
 
@@ -79,6 +107,23 @@
 
     private static string InstallationName(LoopHealthInstallation installation) =>
         string.IsNullOrWhiteSpace(installation.Description) ? installation.AgentId : $"{installation.Description} ({installation.AgentId})";
+
+    private static StatusTone Tone(LoopHealthState state) => state switch
+    {
+        LoopHealthState.Ok => StatusTone.Success,
+        LoopHealthState.NoStatus => StatusTone.Neutral,
+        LoopHealthState.Stale => StatusTone.Warning,
+        _ => StatusTone.Error
+    };
+
+    /// <summary>Order for the "worst loop" call-out: errors, then stale, then missing status, then healthy.</summary>
+    private static int Severity(LoopHealthState state) => state switch
+    {
+        LoopHealthState.Ok => 0,
+        LoopHealthState.NoStatus => 1,
+        LoopHealthState.Stale => 2,
+        _ => 3
+    };
 
     private string Number(double? value) => value?.ToString("0.#", Display.NumberCulture) ?? "-";
 
