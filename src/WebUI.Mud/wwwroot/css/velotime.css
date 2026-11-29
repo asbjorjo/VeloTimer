@@ -480,7 +480,8 @@ html.vt-display-document, html.vt-display-document > body { margin: 0; height: 1
 }
 .vt-display *, .vt-display *::before, .vt-display *::after { box-sizing: border-box; }
 .vt-display-layout-threecolumns, .vt-display-layout-grid2x2 { --vt-display-row-font: 2.2vmin; --vt-display-row-height: 4vmin; }
-/* Custom properties are not validated when declared, so their container-unit values need @supports to fall back. */
+/* A declaration using var() is only checked when computed, so it cannot fall back to an earlier one: custom properties
+   and such declarations take their container-unit values under @supports (or split the var() into another longhand). */
 @supports (width: 1cqmin) {
     .vt-display { --vt-display-row-font: 2.7cqmin; --vt-display-row-height: 4.8cqmin; }
     .vt-display-layout-threecolumns, .vt-display-layout-grid2x2 { --vt-display-row-font: 2.2cqmin; --vt-display-row-height: 4cqmin; }
@@ -520,7 +521,7 @@ html.vt-display-document, html.vt-display-document > body { margin: 0; height: 1
 
 .vt-display-panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--vt-display-surface); border: 1px solid var(--vt-display-line); border-radius: 1.2vmin; border-radius: 1.2cqmin; }
 .vt-display-panel-empty { background: transparent; border-color: transparent; }
-.vt-display-panel-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 2vmin; gap: 2cqmin; padding: 1.3vmin 1.8vmin 1vmin; padding: 1.3cqmin 1.8cqmin 1cqmin; border-bottom: 0.35vmin solid var(--vt-display-accent); border-bottom: 0.35cqmin solid var(--vt-display-accent); }
+.vt-display-panel-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 2vmin; gap: 2cqmin; padding: 1.3vmin 1.8vmin 1vmin; padding: 1.3cqmin 1.8cqmin 1cqmin; border-bottom: solid var(--vt-display-accent); border-bottom-width: 0.35vmin; border-bottom-width: 0.35cqmin; }
 .vt-display-panel-title { margin: 0; min-width: 0; font-family: var(--vt-font-display); font-weight: 700; font-size: 3.4vmin; font-size: 3.4cqmin; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vt-display-panel-period { flex: none; font-size: 1.9vmin; font-size: 1.9cqmin; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--vt-display-muted); }
 .vt-display-panel-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
@@ -533,7 +534,8 @@ html.vt-display-document, html.vt-display-document > body { margin: 0; height: 1
 .vt-display-row { flex: none; width: 100%; overflow: hidden; display: flex; align-items: center; gap: 1.2vmin; gap: 1.2cqmin; height: var(--vt-display-row-height); padding: 0 1.8vmin; padding: 0 1.8cqmin; border-bottom: 1px solid var(--vt-display-line); }
 .vt-display-rows > .vt-display-row:nth-child(even) { background: var(--vt-display-zebra); }
 .vt-display-row-head { height: calc(var(--vt-display-row-height) * 0.72); font-size: 0.68em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--vt-display-muted); }
-.vt-display-rows > .vt-display-row.vt-display-row-new { background: var(--vt-display-new); box-shadow: inset 0.6vmin 0 0 var(--vt-sprint-red); box-shadow: inset 0.6cqmin 0 0 var(--vt-sprint-red); }
+.vt-display-rows > .vt-display-row.vt-display-row-new { background: var(--vt-display-new); box-shadow: inset 0.6vmin 0 0 var(--vt-sprint-red); }
+@supports (width: 1cqmin) { .vt-display-rows > .vt-display-row.vt-display-row-new { box-shadow: inset 0.6cqmin 0 0 var(--vt-sprint-red); } }
 .vt-display-cell { flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; font-variant-numeric: tabular-nums; }
 .vt-display-cell-name { flex: 1 1 auto; min-width: 4em; text-align: left; font-weight: 600; }
 .vt-display-cell-rank { width: 2.2em; text-align: center; font-weight: 700; border-radius: 999px; }

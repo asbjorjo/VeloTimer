@@ -590,9 +590,19 @@ public sealed class DisplayScreenTests
         var start = css.IndexOf(".vt-display {", StringComparison.Ordinal);
         Assert.True(start > 0);
         var block = System.Text.RegularExpressions.Regex.Replace(css[start..], @"/\*.*?\*/", "", System.Text.RegularExpressions.RegexOptions.Singleline);
-        var supports = block.IndexOf("@supports (width: 1cqmin)", StringComparison.Ordinal);
-        Assert.True(supports > 0);
-        var supportsEnd = block.IndexOf("\n}", supports, StringComparison.Ordinal);
+        // Ranges of the @supports (width: 1cqmin) blocks, where container units need no fallback.
+        var supported = new List<(int Start, int End)>();
+        for (var at = block.IndexOf("@supports (width: 1cqmin)", StringComparison.Ordinal); at >= 0;
+             at = block.IndexOf("@supports (width: 1cqmin)", at + 1, StringComparison.Ordinal))
+        {
+            var depth = 0;
+            var end = block.IndexOf('{', at);
+            for (; end < block.Length; end++)
+                if (block[end] == '{') depth++;
+                else if (block[end] == '}' && --depth == 0) break;
+            supported.Add((at, end));
+        }
+        Assert.NotEmpty(supported);
         var cq = new System.Text.RegularExpressions.Regex(@"\b(\d*\.?\d+)(cqmin|cqmax|cqw|cqh|cqi|cqb)\b");
         var checkedDeclarations = 0;
         var offset = 0;
@@ -602,12 +612,11 @@ public sealed class DisplayScreenTests
             offset = at + declaration.Length;
             var trimmed = declaration.Trim();
             if (!cq.IsMatch(declaration) || trimmed.StartsWith('@')) continue;
-            if (trimmed.StartsWith("--", StringComparison.Ordinal))
-            {
-                // Custom properties: viewport units by default, container units only under @supports.
-                Assert.True(at > supports && at < supportsEnd, $"Custom property outside @supports: {trimmed}");
-                continue;
-            }
+            if (supported.Any(range => at > range.Start && at < range.End)) continue;
+            // A custom property or a declaration with var() is checked only when computed, so it cannot fall back to an
+            // earlier declaration: those take container units under @supports only.
+            Assert.False(trimmed.StartsWith("--", StringComparison.Ordinal) || trimmed.Contains("var(", StringComparison.Ordinal),
+                $"Container units with no possible fallback outside @supports: {trimmed}");
             var fallback = cq.Replace(trimmed, m => m.Groups[1].Value + m.Groups[2].Value switch
             {
                 "cqmin" => "vmin", "cqmax" => "vmax", "cqw" or "cqi" => "vw", _ => "vh"
