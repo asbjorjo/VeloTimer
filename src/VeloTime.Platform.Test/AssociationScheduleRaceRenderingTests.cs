@@ -183,6 +183,34 @@ public sealed class AssociationScheduleRaceRenderingTests
         await renderer.Dispatcher.InvokeAsync(root.ToHtmlString);
     }
 
+    [Fact]
+    public async Task InstallationEditor_LayoutRerenderKeepsOpenTimingPointEditor()
+    {
+        var coursePointId = Guid.NewGuid();
+        var provider = CreateServices((_, _) => Task.FromResult<IReadOnlyList<CoursePointTimingAssociationSnapshot>>([]));
+        await using var services = provider;
+        await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+        InstallationHost? host = null;
+        InstallationEditor? editor = null;
+        var root = await renderer.Dispatcher.InvokeAsync(() => renderer.BeginRenderingComponent<InstallationHost>(
+            ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                [nameof(InstallationHost.Capture)] = (Action<InstallationEditor>)(component => editor = component),
+                [nameof(InstallationHost.CaptureHost)] = (Action<InstallationHost>)(component => host = component)
+            })));
+        await root.QuiescenceTask;
+        PrepareExistingInstallationEditor(editor!, coursePointId);
+        await await StartEditPoint(renderer, editor!);
+        Assert.True(Field<bool>(editor!, "_pointEditing"));
+
+        // The main layout re-renders on theme, notice and drawer changes, re-sending the cascaded display settings.
+        await renderer.Dispatcher.InvokeAsync(host!.Rerender);
+        await root.QuiescenceTask;
+
+        Assert.True(Field<bool>(editor!, "_pointEditing"));
+        Assert.Equal(coursePointId, Field<Guid?>(editor!, "_coursePointId"));
+    }
+
     private static TaskCompletionSource<IReadOnlyList<CoursePointTimingAssociationSnapshot>> PendingSchedule() =>
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -356,6 +384,11 @@ public sealed class AssociationScheduleRaceRenderingTests
     public sealed class InstallationHost : ComponentBase
     {
         [Parameter] public Action<InstallationEditor>? Capture { get; set; }
+        [Parameter] public Action<InstallationHost>? CaptureHost { get; set; }
+
+        public void Rerender() => StateHasChanged();
+
+        protected override void OnInitialized() => CaptureHost?.Invoke(this);
 
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
