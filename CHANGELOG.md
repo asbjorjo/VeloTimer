@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.90"></a>
+## [2.1.0-alpha.90](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.90) (2026-11-29)
+
+### Features
+
+* **agent:** add a Docker Compose deployment for the legacy agent ([#205](https://www.github.com/asbjorjo/VeloTimer/issues/205)) ([47eeb29](https://www.github.com/asbjorjo/VeloTimer/commit/47eeb29fdc099010159a8eb7c3898e0f48d5467e))
+
 <a name="2.1.0-alpha.89"></a>
 ## [2.1.0-alpha.89](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.89) (2026-11-29)
 
