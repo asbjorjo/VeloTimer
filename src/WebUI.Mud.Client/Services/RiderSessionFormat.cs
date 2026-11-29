@@ -1,0 +1,44 @@
+using System.Globalization;
+using VeloTime.Module.Statistics.Interface.Data;
+
+namespace VeloTime.WebUI.Mud.Client.Services;
+
+/// <summary>Display helpers for the rider session pages; units and time zones come from the rider's display settings.</summary>
+public static class RiderSessionFormat
+{
+    /// <summary>A result time: "m:ss.fff" below an hour, "h:mm:ss.fff" above.</summary>
+    public static string Result(TimeSpan value) =>
+        value.ToString(value.TotalHours >= 1 ? @"h\:mm\:ss\.fff" : @"m\:ss\.fff", CultureInfo.InvariantCulture);
+
+    /// <summary>A span of riding: "h:mm:ss".</summary>
+    public static string Span(TimeSpan value) =>
+        $"{(int)value.TotalHours}:{value.Minutes:00}:{value.Seconds:00}";
+
+    public static string Speed(EffectiveDisplaySettings display, double? metresPerSecond) =>
+        metresPerSecond is { } speed && double.IsFinite(speed) ? display.StatisticsSpeed(speed * 3.6) : "-";
+
+    public static string Distance(EffectiveDisplaySettings display, double metres) => display.Distance(metres, "N0");
+
+    public static string Day(EffectiveDisplaySettings display, DateTimeOffset instant) =>
+        display.Local(instant).ToString("D", display.DateTimeCulture);
+
+    public static string Clock(EffectiveDisplaySettings display, DateTimeOffset instant) =>
+        display.Local(instant).ToString("T", display.DateTimeCulture);
+
+    /// <summary>The items to show: the rider's saved choice where it covers this session, otherwise every item ridden.</summary>
+    public static IReadOnlyList<Guid> Shown(IReadOnlyList<Guid> saved, IEnumerable<Guid> ridden)
+    {
+        var inSession = ridden.ToList();
+        var chosen = saved.Where(inSession.Contains).ToList();
+        return chosen.Count > 0 ? chosen : inSession;
+    }
+
+    /// <summary>
+    /// The rider's new saved choice after changing the items shown for one session: the session's chosen items in
+    /// session order, then earlier choices for items this session does not have, so other sessions keep theirs.
+    /// </summary>
+    public static IReadOnlyList<Guid> Save(IReadOnlyList<Guid> saved, IReadOnlyList<Guid> ridden, IReadOnlyCollection<Guid> shown) =>
+        ridden.Where(shown.Contains).Concat(saved.Where(id => !ridden.Contains(id))).ToList();
+
+    public static string InvalidReasonKey(StatisticsEntryInvalidReason reason) => $"StatisticsInvalidReason{reason}";
+}

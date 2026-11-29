@@ -119,6 +119,30 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
             Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"{Root}?{query}")).StatusCode);
     }
 
+    [Fact]
+    public async Task SelectedItems_AreSavedPerRiderInOrderAndValidated()
+    {
+        await SeedAsync();
+        using var client = RiderClient();
+        const string items = "/api/statistics/me/session-items";
+        Assert.Empty((await client.GetFromJsonAsync<RiderSessionItemsDTO>(items))!.StatisticsItemIds);
+
+        var saved = await client.PutAsJsonAsync(items, new RiderSessionItemsDTO([lap.Id, flying.Id]));
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Equal([lap.Id, flying.Id], (await client.GetFromJsonAsync<RiderSessionItemsDTO>(items))!.StatisticsItemIds);
+        await client.PutAsJsonAsync(items, new RiderSessionItemsDTO([flying.Id]));
+        Assert.Equal([flying.Id], (await client.GetFromJsonAsync<RiderSessionItemsDTO>(items))!.StatisticsItemIds);
+
+        using var other = factory.CreateClient();
+        other.DefaultRequestHeaders.Add("X-Test-Subject", Other.ToString());
+        Assert.Empty((await other.GetFromJsonAsync<RiderSessionItemsDTO>(items))!.StatisticsItemIds);
+
+        foreach (var invalid in new[] { new RiderSessionItemsDTO([Guid.NewGuid()]), new RiderSessionItemsDTO([lap.Id, lap.Id]),
+                     new RiderSessionItemsDTO([Guid.Empty]), new RiderSessionItemsDTO(Enumerable.Range(0, 51).Select(_ => lap.Id).ToList()) })
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(items, invalid)).StatusCode);
+        Assert.Equal([flying.Id], (await client.GetFromJsonAsync<RiderSessionItemsDTO>(items))!.StatisticsItemIds);
+    }
+
     private HttpClient RiderClient()
     {
         var client = factory.CreateClient();

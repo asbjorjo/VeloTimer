@@ -929,4 +929,32 @@
   <data name="NeverSeen" xml:space="preserve">
     <value>Never seen</value>
   </data>
+  <data name="MySessions" xml:space="preserve"><value>My sessions</value></data>
+  <data name="MySessionsDescription" xml:space="preserve"><value>Your rides, newest first. Sessions without a valid result, such as warm-ups, are not listed.</value></data>
+  <data name="MySessionsEmpty" xml:space="preserve"><value>No sessions yet. Ride with your transponder and your sessions show up here.</value></data>
+  <data name="MySessionsLoadFailed" xml:space="preserve"><value>Your sessions could not be loaded.</value></data>
+  <data name="SessionsLoadMore" xml:space="preserve"><value>Load more sessions</value></data>
+  <data name="SessionStart" xml:space="preserve"><value>Start</value></data>
+  <data name="SessionTimeOnTrack" xml:space="preserve"><value>Time on track</value></data>
+  <data name="SessionMovingTime" xml:space="preserve"><value>Moving time</value></data>
+  <data name="SessionItems" xml:space="preserve"><value>Statistics items</value></data>
+  <data name="SessionTitle" xml:space="preserve"><value>Session</value></data>
+  <data name="SessionNotFound" xml:space="preserve"><value>This session does not exist or is not yours.</value></data>
+  <data name="SessionLoadFailed" xml:space="preserve"><value>The session could not be loaded.</value></data>
+  <data name="SessionAverageSpeed" xml:space="preserve"><value>Average speed</value></data>
+  <data name="SessionTopSpeed" xml:space="preserve"><value>Top speed</value></data>
+  <data name="SessionValidResults" xml:space="preserve"><value>Valid results</value></data>
+  <data name="SessionSelectedItems" xml:space="preserve"><value>Statistics items shown</value></data>
+  <data name="SessionSelectionNotSaved" xml:space="preserve"><value>Your choice of items could not be saved; it applies to this page only.</value></data>
+  <data name="SessionBestPerItem" xml:space="preserve"><value>Best of each statistics item</value></data>
+  <data name="SessionItem" xml:space="preserve"><value>Statistics item</value></data>
+  <data name="SessionBestTime" xml:space="preserve"><value>Best time</value></data>
+  <data name="SessionAttempts" xml:space="preserve"><value>Attempts (valid / all)</value></data>
+  <data name="SessionAttemptsValue" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="SessionEntries" xml:space="preserve"><value>Results</value></data>
+  <data name="SessionEntriesLoadFailed" xml:space="preserve"><value>The results could not be loaded.</value></data>
+  <data name="SessionValidity" xml:space="preserve"><value>Status</value></data>
+  <data name="SessionValid" xml:space="preserve"><value>Valid</value></data>
+  <data name="SessionInvalid" xml:space="preserve"><value>Invalid</value></data>
+  <data name="SessionBest" xml:space="preserve"><value>best</value></data>
 </root>

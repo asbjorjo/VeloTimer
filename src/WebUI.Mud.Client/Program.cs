@@ -29,6 +29,7 @@ builder.Services.AddScoped(_ =>
 builder.Services.AddScoped<IFacilityService, FacilityHttpService>();
 builder.Services.AddScoped<ITimingService, TimingHttpService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsHttpService>();
+builder.Services.AddScoped<IRiderSessionService, RiderSessionHttpService>();
 builder.Services.AddScoped<IStatisticsAdministrationService, StatisticsAdministrationHttpService>();
 builder.Services.AddScoped<ITransponderManagementService, TransponderManagementHttpService>();
 builder.Services.AddScoped<ITransponderOwnerService, TransponderOwnerHttpService>();

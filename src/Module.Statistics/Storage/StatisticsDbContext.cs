@@ -72,6 +72,11 @@ public class StatisticsDbContext : BaseDbContext
                 .HasDatabaseName("ix_sample_transponder_facility_attempt");
             e.HasIndex(s => s.SessionId).HasDatabaseName("ix_sample_session");
         });
+        modelBuilder.Entity<RiderSessionItemPreference>(e =>
+        {
+            e.HasKey(p => new { p.UserId, p.StatisticsItemId });
+            e.HasOne<StatisticsItem>().WithMany().HasForeignKey(p => p.StatisticsItemId).OnDelete(DeleteBehavior.Cascade);
+        });
         modelBuilder.Entity<RidingSession>(e =>
         {
             // No foreign keys from samples or entries: the worker replaces sessions, samples and entries together,

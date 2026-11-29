@@ -37,6 +37,13 @@ The rider's entries in the session, valid or not, ordered by end time, optionall
 
 The session's samples in start-time order, at most 5000; `Truncated` is true when there were more.
 
+## Selected items
+
+`GET /api/statistics/me/session-items` (`GetOwnSessionItems`) returns the rider's saved selection as
+`RiderSessionItemsDTO` (item IDs in display order; empty when nothing is saved, and the UI then shows every item).
+`PUT /api/statistics/me/session-items` (`SaveOwnSessionItems`) replaces it. At most 50 distinct, non-empty IDs of
+existing statistics items, otherwise 400. Deleting a statistics item removes it from every selection.
+
 ## Summary fields
 
 | Field | Meaning |

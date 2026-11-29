@@ -16,10 +16,23 @@ internal static class RiderSessionEndpoints
 {
     internal const int MaxPageSize = 100;
     internal const int MaxSamples = 5000;
+    internal const int MaxSelectedItems = 50;
 
     internal static void MapRiderSessionEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var sessions = endpoints.MapGroup("/me/sessions").RequireAuthorization().WithTags(["RiderSessions"]);
+        var me = endpoints.MapGroup("/me").RequireAuthorization().WithTags(["RiderSessions"]);
+        me.MapGet("/session-items", GetSelectedItems).WithName("GetOwnSessionItems")
+            .WithSummary("Get the statistics items the signed-in rider shows on their session pages")
+            .Produces<RiderSessionItemsDTO>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+        me.MapPut("/session-items", SaveSelectedItems).WithName("SaveOwnSessionItems")
+            .WithSummary($"Replace the statistics items the signed-in rider shows on their session pages (at most {MaxSelectedItems})")
+            .Produces<RiderSessionItemsDTO>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+        var sessions = me.MapGroup("/sessions");
         sessions.MapGet("", List).WithName("ListOwnRidingSessions")
             .WithSummary("List the signed-in rider's riding sessions with at least one valid result, newest first")
             .Produces<RiderSessionsPageDTO>(StatusCodes.Status200OK)
@@ -44,6 +57,34 @@ internal static class RiderSessionEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);
+    }
+
+    private static async Task<Results<Ok<RiderSessionItemsDTO>, ForbidHttpResult>> GetSelectedItems(
+        ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
+    {
+        if (Rider(user) is not { } rider) return TypedResults.Forbid();
+        http.Response.Headers.CacheControl = "no-store";
+        return TypedResults.Ok(new RiderSessionItemsDTO(await storage.Set<RiderSessionItemPreference>().AsNoTracking()
+            .Where(p => p.UserId == rider).OrderBy(p => p.Order).Select(p => p.StatisticsItemId).ToListAsync(cancellationToken)));
+    }
+
+    private static async Task<Results<Ok<RiderSessionItemsDTO>, ProblemHttpResult, ForbidHttpResult>> SaveSelectedItems(
+        RiderSessionItemsDTO request, ClaimsPrincipal user, StatisticsDbContext storage, CancellationToken cancellationToken)
+    {
+        if (Rider(user) is not { } rider) return TypedResults.Forbid();
+        var ids = request.StatisticsItemIds ?? [];
+        if (ids.Count > MaxSelectedItems || ids.Any(id => id == Guid.Empty) || ids.Distinct().Count() != ids.Count)
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
+                detail: $"Select at most {MaxSelectedItems} distinct, nonempty statistics items.");
+        var known = await storage.Set<StatisticsItem>().Where(i => ids.Contains(i.Id)).CountAsync(cancellationToken);
+        if (known != ids.Count)
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, detail: "Every selected statistics item must exist.");
+        await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+        await storage.Set<RiderSessionItemPreference>().Where(p => p.UserId == rider).ExecuteDeleteAsync(cancellationToken);
+        storage.AddRange(ids.Select((id, index) => new RiderSessionItemPreference { UserId = rider, StatisticsItemId = id, Order = index }));
+        await storage.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.Ok(new RiderSessionItemsDTO(ids.ToList()));
     }
 
     private static async Task<Results<Ok<RiderSessionsPageDTO>, ProblemHttpResult, ForbidHttpResult>> List(

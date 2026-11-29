@@ -929,4 +929,32 @@
   <data name="NeverSeen" xml:space="preserve">
     <value>Aldri sett</value>
   </data>
+  <data name="MySessions" xml:space="preserve"><value>Mine økter</value></data>
+  <data name="MySessionsDescription" xml:space="preserve"><value>Øktene dine, nyeste først. Økter uten gyldige resultater, som oppvarming, vises ikke.</value></data>
+  <data name="MySessionsEmpty" xml:space="preserve"><value>Ingen økter ennå. Sykle med transponderen din, så dukker øktene opp her.</value></data>
+  <data name="MySessionsLoadFailed" xml:space="preserve"><value>Kunne ikke laste øktene dine.</value></data>
+  <data name="SessionsLoadMore" xml:space="preserve"><value>Last flere økter</value></data>
+  <data name="SessionStart" xml:space="preserve"><value>Start</value></data>
+  <data name="SessionTimeOnTrack" xml:space="preserve"><value>Tid på banen</value></data>
+  <data name="SessionMovingTime" xml:space="preserve"><value>Tid i bevegelse</value></data>
+  <data name="SessionItems" xml:space="preserve"><value>Statistikkelementer</value></data>
+  <data name="SessionTitle" xml:space="preserve"><value>Økt</value></data>
+  <data name="SessionNotFound" xml:space="preserve"><value>Denne økten finnes ikke, eller er ikke din.</value></data>
+  <data name="SessionLoadFailed" xml:space="preserve"><value>Kunne ikke laste økten.</value></data>
+  <data name="SessionAverageSpeed" xml:space="preserve"><value>Snittfart</value></data>
+  <data name="SessionTopSpeed" xml:space="preserve"><value>Toppfart</value></data>
+  <data name="SessionValidResults" xml:space="preserve"><value>Gyldige resultater</value></data>
+  <data name="SessionSelectedItems" xml:space="preserve"><value>Viste statistikkelementer</value></data>
+  <data name="SessionSelectionNotSaved" xml:space="preserve"><value>Valget ditt kunne ikke lagres; det gjelder bare denne siden.</value></data>
+  <data name="SessionBestPerItem" xml:space="preserve"><value>Beste for hvert statistikkelement</value></data>
+  <data name="SessionItem" xml:space="preserve"><value>Statistikkelement</value></data>
+  <data name="SessionBestTime" xml:space="preserve"><value>Beste tid</value></data>
+  <data name="SessionAttempts" xml:space="preserve"><value>Forsøk (gyldige / alle)</value></data>
+  <data name="SessionAttemptsValue" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="SessionEntries" xml:space="preserve"><value>Resultater</value></data>
+  <data name="SessionEntriesLoadFailed" xml:space="preserve"><value>Kunne ikke laste resultatene.</value></data>
+  <data name="SessionValidity" xml:space="preserve"><value>Status</value></data>
+  <data name="SessionValid" xml:space="preserve"><value>Gyldig</value></data>
+  <data name="SessionInvalid" xml:space="preserve"><value>Ugyldig</value></data>
+  <data name="SessionBest" xml:space="preserve"><value>beste</value></data>
 </root>

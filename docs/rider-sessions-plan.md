@@ -20,8 +20,9 @@ wireframe lives in the project's "Rider sessions UI plan" document; this file re
    `valid_entry_count`, all set by the recompute. Rider-scoped endpoints under `/api/statistics/me/sessions`
    ([contract](../api/rider-sessions-contract.md)).
 2. **List and detail pages.** `/sessions` and `/sessions/{id}` in the WebUI with BFF routes, header tiles, the
-   best-per-item table, entries of the selected item, and the selected items saved per rider in the Profiles
-   display preferences.
+   best-per-item table, entries of the selected item, and the selected items saved per rider. The selection is
+   stored in the Statistics module (`statistics.rider_session_item_preference`) rather than the Profiles display
+   preferences, so it is removed with its statistics item and needs no cross-service lookup.
 3. **Charts.** Speed over the session and time per item over the session (`MudChart` time series).
 4. **Extras.** Personal best badges, lap-time consistency, fastest flying 1 km and 500 m, a trend across sessions,
    the gap to the previous session, and CSV export.

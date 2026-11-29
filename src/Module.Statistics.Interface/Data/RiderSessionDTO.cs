@@ -76,3 +76,7 @@ public sealed record RiderSessionSampleDTO(
     TimeSpan Duration,
     double DistanceMetres,
     double Speed);
+
+/// <summary>The statistics items a rider shows on their session pages, in their order (at most 50).</summary>
+/// <param name="StatisticsItemIds">Item identifiers; an empty list means "every item ridden".</param>
+public sealed record RiderSessionItemsDTO(IReadOnlyList<Guid> StatisticsItemIds);
