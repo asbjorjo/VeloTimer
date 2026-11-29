@@ -191,6 +191,16 @@ public sealed class HallOfFameTests
     }
 
     [Fact]
+    public async Task Table_SpeedPodiumHeadlinesSpeedAndShowsTimeAsDetail()
+    {
+        var view = new HallOfFameView(true, [new("Rider", TimeSpan.FromSeconds(20.123), 12.5, "Arena")], []);
+        var html = await Render(new() { [nameof(HallOfFameTable.Results)] = view, [nameof(HallOfFameTable.SpeedPodium)] = true });
+        Assert.Contains("<span class=\"vt-podium-value\">45.000 km/h</span>", html);
+        Assert.Contains("<span class=\"vt-podium-detail\">20.123", html);
+        Assert.DoesNotContain("<span class=\"vt-podium-value\">20.123", html);
+    }
+
+    [Fact]
     public async Task Table_WithoutResultsShowsEmptyStatusAndVacantPodium()
     {
         var html = await Render(new() { [nameof(HallOfFameTable.Results)] = new HallOfFameView(true, [], []) });
