@@ -131,6 +131,7 @@ public sealed partial class TimingEndpointTests(TimingApiFactory factory) : ICla
             $"/api/timing/installations/{installation.Id}/facility-assignments");
         Assert.Equal([request.FacilityId!.Value, moved.FacilityId!.Value], assignments!.Select(a => a.FacilityId));
         Assert.Equal(assignments[0].ValidToUtc, assignments[1].ValidFromUtc);
+        Assert.Equal(0, assignments[1].ValidFromUtc!.Value.Ticks % TimeSpan.TicksPerMinute); // Undated moves start on a whole minute.
         Assert.Null(assignments[1].ValidToUtc);
         Assert.Contains(factory.Messages.FacilityChanges, c => c.InstallationId == installation.Id && c.FromUtc == assignments[1].ValidFromUtc);
         Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(root, moved)).StatusCode); // No change, no new assignment.

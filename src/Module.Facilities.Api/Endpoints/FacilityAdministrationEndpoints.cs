@@ -197,7 +197,7 @@ internal static class FacilityAdministrationEndpoints
                 new SetCoursePointTimingAssociationRequest
                 {
                     TimingPointId = request.TimingPointId,
-                    ValidFromUtc = TimingAssociationService.Normalize(now),
+                    ValidFromUtc = TimingAssociationService.StartOfMinute(now),
                     ValidToUtc = null
                 }, now, references, publisher.EnqueueAsync, cancellationToken);
             if (edit.ConflictPreview is not null)

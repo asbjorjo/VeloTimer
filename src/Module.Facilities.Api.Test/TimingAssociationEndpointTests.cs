@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using VeloTime.Module.Facilities.Interface.Data;
 using VeloTime.Module.Facilities.Model;
 using VeloTime.Module.Facilities.Storage;
+using VeloTime.Module.Facilities.Service;
 
 namespace VeloTime.Module.Facilities.Api.Test;
 
@@ -262,7 +263,7 @@ public sealed class TimingAssociationEndpointTests(FacilitiesApiFactory factory)
         factory.References.FacilityId = graph.Facility;
         using var client = factory.CreateClient();
         var replacement = Guid.NewGuid();
-        var before = DateTimeOffset.UtcNow.AddTicks(-10);
+        var before = TimingAssociationService.StartOfMinute(DateTimeOffset.UtcNow);
         using var response = await client.PutAsJsonAsync($"/api/facilities/coursepoint/{graph.End}/timing-link",
             new SetCoursePointTimingLinkRequest(replacement));
         var after = DateTimeOffset.UtcNow;
@@ -273,6 +274,8 @@ public sealed class TimingAssociationEndpointTests(FacilitiesApiFactory factory)
         Assert.Equal(graph.EndTiming, history[0].TimingPointId);
         Assert.Null(history[0].ValidFromUtc);
         Assert.InRange(history[0].ValidToUtc!.Value, before, after);
+        // "Now" starts on a whole minute, matching the minute precision of the editors.
+        Assert.Equal(0, history[0].ValidToUtc!.Value.UtcTicks % TimeSpan.TicksPerMinute);
         Assert.Equal(history[0].ValidToUtc, history[1].ValidFromUtc);
         Assert.Equal(replacement, history[1].TimingPointId);
         Assert.Null(history[1].ValidToUtc);

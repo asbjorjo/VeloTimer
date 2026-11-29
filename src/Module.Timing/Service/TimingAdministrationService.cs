@@ -28,6 +28,13 @@ public sealed class TimingAdministrationService(TimingDbContext storage, IAdmini
         return system;
     }
 
+    /// <summary>An undated facility change starts on the current whole UTC minute, not the exact clock time.</summary>
+    private static DateTime StartOfCurrentMinute()
+    {
+        var now = DateTime.UtcNow;
+        return new DateTime(now.Ticks - now.Ticks % TimeSpan.TicksPerMinute, DateTimeKind.Utc);
+    }
+
     public async Task<Installation> SaveInstallationAsync(Guid? id, SaveInstallationRequest request, CancellationToken cancellationToken)
     {
         // The facility edit and its InstallationFacilityChangedV1 outbox row commit together.
@@ -55,7 +62,7 @@ public sealed class TimingAdministrationService(TimingDbContext storage, IAdmini
             // A facility change is dated, so recorded passings keep the facility they were made at.
             var assigned = await storage.Set<InstallationFacilityAssignment>()
                 .AnyAsync(assignment => assignment.InstallationId == installation.Id, cancellationToken);
-            var from = request.FacilityValidFromUtc ?? (assigned ? DateTime.UtcNow : null);
+            var from = request.FacilityValidFromUtc ?? (assigned ? StartOfCurrentMinute() : null);
             await InstallationFacilityService.AssignAsync(storage, messageBus, installation, facilityId, from, cancellationToken);
         }
         var newIdentity = TimingInstallationCacheIdentity.Capture(installation);

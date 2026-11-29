@@ -20,7 +20,7 @@ Backend/persistence times remain UTC; API timestamps use DateTimeOffset. Admin i
 ## Confirmed scope boundaries
 
 - Backdated edits must eventually trigger recalculation of existing Statistics. This plan adds the integration-event contract and reliable event publication, but does not implement the recalculation consumer, replay, sample repair or aggregate rebuilding. Until that follow-up is delivered, previously stored Statistics can remain stale after a correction; document that limitation in API/admin guidance.
-- Edits affect only the specified interval, preserving prior mappings outside it. Omitted effective time on the legacy immediate-write path means now, not unbounded history. Explicitly unbounded interval input must be distinguishable from an omitted timestamp.
+- Edits affect only the specified interval, preserving prior mappings outside it. Omitted effective time on the legacy immediate-write path means now (the start of the current whole UTC minute, matching the editors' minute precision), not unbounded history. Explicitly unbounded interval input must be distinguishable from an omitted timestamp.
 
 ## Repository findings
 
