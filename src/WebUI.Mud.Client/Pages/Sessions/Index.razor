@@ -1,0 +1,128 @@
+@page "/sessions"
+@attribute [Authorize]
+@inherits PresentationComponentBase
+@using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inject IRiderSessionService Sessions
+@inject IFacilityService Facilities
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<PageTitle>@L["MySessions"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+    <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@L["MySessions"]</MudText>
+    <MudText Class="mb-4">@L["MySessionsDescription"]</MudText>
+    <MudSelect T="string" Value="@(_facilityId?.ToString("D") ?? "")" ValueChanged="FacilityChanged" Label="@L["Facility"]" Class="mb-4">
+        <MudSelectItem T="string" Value="@string.Empty">@L["HallOfFameAllFacilities"]</MudSelectItem>
+        @foreach (var facility in _facilities)
+        {
+            <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.Name</MudSelectItem>
+        }
+    </MudSelect>
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" role="alert">@L[_error]</MudAlert>
+        <MudButton OnClick="ReloadAsync">@L["Retry"]</MudButton>
+    }
+    else if (_loading && _sessions.Count == 0)
+    {
+        <MudProgressLinear Indeterminate="true" aria-label="@L["Loading"]" />
+    }
+    else if (_sessions.Count == 0)
+    {
+        <MudText>@L["MySessionsEmpty"]</MudText>
+    }
+    else if (Display.IsReady)
+    {
+        <MudTable T="RiderSessionSummaryDTO" Items="_sessions" Dense="true" Hover="true" Elevation="0" OnRowClick="Open" RowClass="cursor-pointer">
+            <HeaderContent>
+                <MudTh>@L["Date"]</MudTh>
+                <MudTh>@L["SessionStart"]</MudTh>
+                <MudTh>@L["Facility"]</MudTh>
+                <MudTh Class="numeric">@L["SessionTimeOnTrack"]</MudTh>
+                <MudTh Class="numeric">@L["SessionMovingTime"]</MudTh>
+                <MudTh Class="numeric">@L["Distance"]</MudTh>
+                <MudTh>@L["SessionItems"]</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="@L["Date"]"><MudLink Href="@($"sessions/{context.Id:D}")">@RiderSessionFormat.Day(Display, context.TimeStart)</MudLink></MudTd>
+                <MudTd DataLabel="@L["SessionStart"]">@RiderSessionFormat.Clock(Display, context.TimeStart)</MudTd>
+                <MudTd DataLabel="@L["Facility"]">@FacilityName(context.FacilityId)</MudTd>
+                <MudTd DataLabel="@L["SessionTimeOnTrack"]" Class="numeric">@RiderSessionFormat.Span(context.TimeOnTrack)</MudTd>
+                <MudTd DataLabel="@L["SessionMovingTime"]" Class="numeric">@RiderSessionFormat.Span(context.MovingTime)</MudTd>
+                <MudTd DataLabel="@L["Distance"]" Class="numeric">@RiderSessionFormat.Distance(Display, context.DistanceMetres)</MudTd>
+                <MudTd DataLabel="@L["SessionItems"]">@string.Join(", ", context.Items.Select(item => item.Name))</MudTd>
+            </RowTemplate>
+        </MudTable>
+        @if (_nextOffset is not null)
+        {
+            <MudButton Class="mt-2" OnClick="LoadMoreAsync" Disabled="_loading">@L["SessionsLoadMore"]</MudButton>
+        }
+    }
+</MudContainer>
+
+@code {
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly List<RiderSessionSummaryDTO> _sessions = [];
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private Guid? _facilityId;
+    private int? _nextOffset;
+    private bool _loading;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { _facilities = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).OrderBy(f => f.Name, StringComparer.CurrentCulture).ToList(); }
+        catch (HttpRequestException) { _facilities = []; } // Names are a convenience; the list still works.
+        await ReloadAsync();
+    }
+
+    private async Task FacilityChanged(string value)
+    {
+        _facilityId = Guid.TryParse(value, out var id) ? id : null;
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _sessions.Clear();
+        _nextOffset = 0;
+        await LoadMoreAsync();
+    }
+
+    private async Task LoadMoreAsync()
+    {
+        if (_nextOffset is not { } offset) return;
+        _loading = true;
+        _error = null;
+        try
+        {
+            var page = await Sessions.ListAsync(_facilityId, null, null, offset, RiderSessionRoutes.PageSize, _lifetime.Token);
+            _sessions.AddRange(page.Sessions);
+            _nextOffset = page.NextOffset;
+        }
+        catch (HttpRequestException exception)
+        {
+            _error = exception.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Unauthorized => "SignInRequired",
+                System.Net.HttpStatusCode.Forbidden => "NoPermission",
+                _ => "MySessionsLoadFailed"
+            };
+        }
+        finally { _loading = false; }
+    }
+
+    private string FacilityName(Guid id) => _facilities.FirstOrDefault(f => f.Id == id)?.Name ?? "-";
+
+    private void Open(TableRowClickEventArgs<RiderSessionSummaryDTO> args)
+    {
+        if (args.Item is { } session) Navigation.NavigateTo($"sessions/{session.Id:D}");
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

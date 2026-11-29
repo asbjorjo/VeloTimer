@@ -154,6 +154,7 @@ builder.Services.AddScoped<DisplayPreferenceState>();
 builder.Services.AddScoped<IAuthDebugService, AuthDebugService>();
 builder.Services.AddScoped<IFacilityService, FacilityService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
+builder.Services.AddScoped<IRiderSessionService, RiderSessionService>();
 builder.Services.AddScoped<IStatisticsAdministrationService, StatisticsAdministrationService>();
 builder.Services.AddScoped<ITransponderManagementService, TransponderManagementService>();
 builder.Services.AddScoped<ITransponderOwnerService, TransponderOwnerService>();

@@ -1,0 +1,199 @@
+@page "/sessions/{Id:guid}"
+@attribute [Authorize]
+@inherits PresentationComponentBase
+@using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inject IRiderSessionService Sessions
+@inject IFacilityService Facilities
+@implements IDisposable
+
+<PageTitle>@L["SessionTitle"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+    <MudLink Href="sessions" Class="mb-2 d-inline-block">@L["MySessions"]</MudLink>
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" role="alert">@L[_error]</MudAlert>
+        <MudButton OnClick="LoadAsync">@L["Retry"]</MudButton>
+    }
+    else if (_notFound)
+    {
+        <MudAlert Severity="Severity.Warning" role="alert">@L["SessionNotFound"]</MudAlert>
+    }
+    else if (_detail is null || !Display.IsReady)
+    {
+        <MudProgressLinear Indeterminate="true" aria-label="@L["Loading"]" />
+    }
+    else
+    {
+        var session = _detail.Session;
+        <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-1">@RiderSessionFormat.Day(Display, session.TimeStart)</MudText>
+        <MudText Class="mb-4">@_facilityName · @RiderSessionFormat.Clock(Display, session.TimeStart) – @RiderSessionFormat.Clock(Display, session.TimeEnd)</MudText>
+
+        <MudGrid Spacing="2" Class="mb-4">
+            @Tile(L["Distance"], RiderSessionFormat.Distance(Display, session.DistanceMetres))
+            @Tile(L["SessionTimeOnTrack"], RiderSessionFormat.Span(session.TimeOnTrack))
+            @Tile(L["SessionMovingTime"], RiderSessionFormat.Span(session.MovingTime))
+            @Tile(L["SessionAverageSpeed"], RiderSessionFormat.Speed(Display, session.AverageSpeed))
+            @Tile(L["SessionTopSpeed"], RiderSessionFormat.Speed(Display, session.MaxSpeed))
+            @Tile(L["SessionValidResults"], session.ValidEntryCount.ToString(Display.NumberCulture))
+        </MudGrid>
+
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-1">@L["SessionSelectedItems"]</MudText>
+        <MudChipSet T="Guid" SelectedValues="_shown" SelectedValuesChanged="ShownChanged" SelectionMode="SelectionMode.MultiSelection"
+                    CheckMark="true" Class="mb-4" aria-label="@L["SessionSelectedItems"]">
+            @foreach (var best in _detail.Bests)
+            {
+                <MudChip T="Guid" Value="best.StatisticsItemId" Text="@best.Name" />
+            }
+        </MudChipSet>
+        @if (_saveFailed)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2" role="status">@L["SessionSelectionNotSaved"]</MudAlert>
+        }
+
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-1">@L["SessionBestPerItem"]</MudText>
+        <MudSimpleTable Dense="true" Elevation="0" Class="mb-6">
+            <thead>
+                <tr>
+                    <th scope="col">@L["SessionItem"]</th>
+                    <th scope="col" class="numeric">@L["SessionBestTime"]</th>
+                    <th scope="col" class="numeric">@L["SpeedInUnit", Display.SpeedUnit]</th>
+                    <th scope="col" class="numeric">@L["SessionAttempts"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var best in _detail.Bests.Where(b => _shown.Contains(b.StatisticsItemId)))
+                {
+                    <tr>
+                        <td>@best.Name</td>
+                        <td class="numeric">@(best.BestDuration is { } time ? RiderSessionFormat.Result(time) : "-")</td>
+                        <td class="numeric">@RiderSessionFormat.Speed(Display, best.BestSpeed)</td>
+                        <td class="numeric">@L["SessionAttemptsValue", best.ValidCount, best.TotalCount]</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-1">@L["SessionEntries"]</MudText>
+        <MudSelect T="Guid" Value="_entriesItem" ValueChanged="EntriesItemChanged" Label="@L["SessionItem"]" Class="mb-2" Style="max-width:24rem">
+            @foreach (var best in _detail.Bests.Where(b => _shown.Contains(b.StatisticsItemId)))
+            {
+                <MudSelectItem T="Guid" Value="best.StatisticsItemId">@best.Name</MudSelectItem>
+            }
+        </MudSelect>
+        @if (_entriesError)
+        {
+            <MudAlert Severity="Severity.Error" role="alert">@L["SessionEntriesLoadFailed"]</MudAlert>
+        }
+        else
+        {
+            <MudSimpleTable Dense="true" Elevation="0">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["Time"]</th>
+                        <th scope="col" class="numeric">@L["Duration"]</th>
+                        <th scope="col" class="numeric">@L["SpeedInUnit", Display.SpeedUnit]</th>
+                        <th scope="col">@L["SessionValidity"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var entry in _entries)
+                    {
+                        var best = entry.Id == _bestOfEntriesItem;
+                        <tr class="@(best ? "mud-theme-primary-text" : null)">
+                            <td>@RiderSessionFormat.Clock(Display, entry.TimeEnd)</td>
+                            <td class="numeric">@RiderSessionFormat.Result(entry.Duration)@(best ? $" ({L["SessionBest"]})" : "")</td>
+                            <td class="numeric">@RiderSessionFormat.Speed(Display, entry.Speed)</td>
+                            <td>@(entry.IsValid ? L["SessionValid"] : entry.InvalidReason is { } reason ? L[RiderSessionFormat.InvalidReasonKey(reason)] : L["SessionInvalid"])</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+    }
+</MudContainer>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private RiderSessionDetailDTO? _detail;
+    private IReadOnlyList<Guid> _saved = [];
+    private IReadOnlyCollection<Guid> _shown = [];
+    private IReadOnlyList<RiderSessionEntryDTO> _entries = [];
+    private Guid _entriesItem;
+    private Guid? _bestOfEntriesItem;
+    private string _facilityName = "";
+    private string? _error;
+    private bool _notFound, _entriesError, _saveFailed;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        _notFound = false;
+        try
+        {
+            _detail = await Sessions.GetAsync(Id, _lifetime.Token);
+            if (_detail is null) { _notFound = true; return; }
+            try { _saved = await Sessions.GetSelectedItemsAsync(_lifetime.Token); }
+            catch (HttpRequestException) { _saved = []; } // Fall back to every item ridden.
+            _shown = RiderSessionFormat.Shown(_saved, _detail.Bests.Select(b => b.StatisticsItemId)).ToList();
+            try
+            {
+                _facilityName = (await Facilities.GetFacilitiesAsync(_lifetime.Token))
+                    .FirstOrDefault(f => f.Id == _detail.Session.FacilityId)?.Name ?? "";
+            }
+            catch (HttpRequestException) { _facilityName = ""; }
+            await EntriesItemChanged(_shown.FirstOrDefault());
+        }
+        catch (HttpRequestException exception)
+        {
+            _error = exception.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Unauthorized => "SignInRequired",
+                System.Net.HttpStatusCode.Forbidden => "NoPermission",
+                _ => "SessionLoadFailed"
+            };
+        }
+    }
+
+    private async Task ShownChanged(IReadOnlyCollection<Guid>? values)
+    {
+        if (_detail is null) return;
+        var ridden = _detail.Bests.Select(b => b.StatisticsItemId).ToList();
+        _shown = ridden.Where(id => values?.Contains(id) == true).ToList();
+        if (!_shown.Contains(_entriesItem)) await EntriesItemChanged(_shown.FirstOrDefault());
+        _saveFailed = false;
+        try { _saved = await Sessions.SaveSelectedItemsAsync(RiderSessionFormat.Save(_saved, ridden, _shown), _lifetime.Token); }
+        catch (HttpRequestException) { _saveFailed = true; }
+    }
+
+    private async Task EntriesItemChanged(Guid item)
+    {
+        _entriesItem = item;
+        _entries = [];
+        _entriesError = false;
+        _bestOfEntriesItem = _detail?.Bests.FirstOrDefault(b => b.StatisticsItemId == item)?.BestEntryId;
+        if (item == Guid.Empty) return;
+        try { _entries = await Sessions.GetEntriesAsync(Id, item, _lifetime.Token); }
+        catch (HttpRequestException) { _entriesError = true; }
+    }
+
+    private RenderFragment Tile(string label, string value) => __builder =>
+    {
+        <MudItem xs="6" sm="4" md="2">
+            <MudPaper Outlined="true" Class="pa-3">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@label</MudText>
+                <MudText Typo="Typo.h6">@value</MudText>
+            </MudPaper>
+        </MudItem>
+    };
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}
