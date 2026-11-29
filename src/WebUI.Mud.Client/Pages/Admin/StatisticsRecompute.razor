@@ -14,6 +14,8 @@
     <PageHeader Title="@L["StatisticsRecompute"]" Subtitle="@L["StatisticsRecomputeHelp"]">
         <Actions>
             <MudButton OnClick="Refresh" Disabled="_loading" StartIcon="@Icons.Material.Filled.Refresh">@L["Refresh"]</MudButton>
+            <MudButton OnClick="OpenForm" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow"
+                       data-testid="recompute-open">@L["StatisticsRecomputeStart"]</MudButton>
         </Actions>
     </PageHeader>
 
@@ -38,7 +40,8 @@
         </LoadState>
     </section>
 
-    <PageSection Title="@L["StatisticsRecomputeStart"]">
+    <EditorDrawer Open="_formOpen" Title="@L["StatisticsRecomputeStart"]" Busy="_saving" OnClose="CloseForm" Width="min(560px, 100vw)">
+        <ChildContent>
         <MudCheckBox T="bool" @bind-Value="_fromUnbounded" Label="@L["NoLowerBound"]" Disabled="_saving" />
         @if (!_fromUnbounded) { <ZonedInstantEditor Draft="_fromDraft" EditorSettings="Display" Label="@L["From"]" Required="false" Disabled="_saving" /> }
         <MudCheckBox T="bool" @bind-Value="_toUnbounded" Label="@L["NoUpperBound"]" Disabled="_saving" />
@@ -71,16 +74,20 @@
             <MudCheckBox T="bool" @bind-Value="_confirmAllHistory" Label="@L["StatisticsRecomputeConfirmAllHistory"]" Disabled="_saving" />
         }
         @if (_formError is not null) { <MudAlert Severity="Severity.Error" Class="my-2" role="alert">@_formError</MudAlert> }
-        <MudButton OnClick="Submit" Disabled="@(_saving || !Display.IsReady || (AllHistory && !_confirmAllHistory))" Variant="Variant.Filled" Color="Color.Primary" Class="mt-2">
-            @L["StatisticsRecomputeSubmit"]
-        </MudButton>
-    </PageSection>
+        </ChildContent>
+        <Actions>
+            <MudButton OnClick="CloseForm" Disabled="_saving">@L["Cancel"]</MudButton>
+            <MudButton OnClick="Submit" Disabled="@(_saving || !Display.IsReady || (AllHistory && !_confirmAllHistory))" Variant="Variant.Filled" Color="Color.Primary">
+                @L["StatisticsRecomputeSubmit"]
+            </MudButton>
+        </Actions>
+    </EditorDrawer>
 
     <PageSection Title="@L["StatisticsRecomputeJobs"]">
         @if (_overview is not null)
         {
-            <div role="region" aria-label="@L["StatisticsRecomputeJobs"]" tabindex="0" style="overflow-x:auto; width:100%;">
-                <AdminTable T="RecomputeJobDTO" Items="_overview.Jobs" Breakpoint="Breakpoint.None" Style="min-width:56rem" Paged="false"
+            <div role="region" aria-label="@L["StatisticsRecomputeJobs"]" tabindex="0" class="vt-scroll-x">
+                <AdminTable T="RecomputeJobDTO" Items="_overview.Jobs" Breakpoint="Breakpoint.None" Class="vt-wide-table" Paged="false"
                             EmptyTitle="@L["StatisticsRecomputeNoJobs"]" EmptyIcon="@Icons.Material.Outlined.History">
                     <HeaderContent>
                         <MudTh>@L["StatisticsRecomputeRequested"]</MudTh>
@@ -107,11 +114,11 @@
                             @if (context.FailingTransponders > 0)
                             {
                                 <MudText Typo="Typo.caption" Color="Color.Error" Class="d-block">@L["StatisticsRecomputeRetrying", context.FailingTransponders]</MudText>
-                                @if (context.LastError is not null) { <MudText Typo="Typo.caption" Color="Color.Error" Style="overflow-wrap:anywhere">@context.LastError</MudText> }
+                                @if (context.LastError is not null) { <MudText Typo="Typo.caption" Color="Color.Error" Class="vt-wrap">@context.LastError</MudText> }
                             }
                             @if (context.CompletedAtUtc is { } completed) { <MudText Typo="Typo.caption" Class="d-block vt-muted">@Display.Timestamp(completed)</MudText> }
                         </MudTd>
-                        <MudTd Style="white-space:pre-wrap">@context.Note</MudTd>
+                        <MudTd Class="vt-pre-wrap">@context.Note</MudTd>
                     </RowTemplate>
                 </AdminTable>
             </div>
@@ -125,7 +132,7 @@
     private readonly ZonedInstantDraft _fromDraft = new(), _toDraft = new();
     private RecomputeOverviewDTO? _overview;
     private PeriodicTimer? _poll;
-    private bool _loading, _saving, _fromUnbounded, _toUnbounded = true, _confirmAllHistory, _initialized;
+    private bool _loading, _saving, _fromUnbounded, _toUnbounded = true, _confirmAllHistory, _initialized, _formOpen;
     private string? _error, _formError, _note, _installationsError;
     private RecomputeScope _scope = RecomputeScope.All;
     private TransponderOption? _transponder;
@@ -232,6 +239,10 @@
         }
     }
 
+    private void OpenForm() { _formError = null; _formOpen = true; }
+
+    private void CloseForm() { if (!_saving) _formOpen = false; }
+
     private async Task Submit()
     {
         _formError = null;
@@ -263,6 +274,7 @@
             Snackbar.Add(L["StatisticsRecomputeQueued"].Value, Severity.Success);
             _note = null;
             _confirmAllHistory = false;
+            _formOpen = false;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
         catch (HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.BadRequest)

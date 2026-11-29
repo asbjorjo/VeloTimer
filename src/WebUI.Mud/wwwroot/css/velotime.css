@@ -286,3 +286,24 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-layout-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 420px); gap: 24px; align-items: start; }
 @media (max-width: 959.98px) { .vt-layout-grid { grid-template-columns: 1fr; } }
 .vt-save-bar-page { margin: 0 0 24px; border: 1px solid var(--mud-palette-lines-default); border-radius: var(--vt-radius-card); }
+
+/* Utilities replacing inline styles (phase 5) */
+.vt-scroll-x { overflow-x: auto; width: 100%; }
+.vt-wide-table { min-width: 56rem; }
+.vt-pre-wrap { white-space: pre-wrap; }
+.vt-actions-col { width: 1%; }
+.vt-filter-row > .vt-filter-field { flex: 1 1 14rem; min-width: 12rem; max-width: 22rem; }
+.vt-entries-table { min-width: 80rem; overflow-wrap: anywhere; }
+.vt-break-all { word-break: break-all; }
+.vt-min-0 { min-width: 0; }
+.vt-clip { min-width: 0; overflow: hidden; }
+.vt-tabs-fluid { min-width: 0; max-width: 100%; }
+.vt-full-row { flex-basis: 100%; }
+.vt-select-wide { min-width: 14rem; }
+.vt-select-facility { min-width: 220px; }
+.vt-max-320 { max-width: 320px; }
+.vt-max-360 { max-width: 360px; }
+.vt-text-start { justify-content: flex-start; text-align: left; }
+.vt-snackbar-body { max-width: min(32rem, 80vw); white-space: pre-wrap; overflow-wrap: anywhere; }
+.vt-avatar { background: var(--vt-timber); color: var(--vt-ink); font-weight: 700; cursor: pointer; }
+.vt-language-appbar { width: 128px; }
