@@ -115,13 +115,6 @@ var notificationsapi = builder.AddProject<Projects.VeloTime_Module_Notifications
     .WithReference(keycloak)
     .WaitFor(velotimedb);
 
-var notificationsproc = builder.AddProject<Projects.VeloTime_Module_Notifications_Processor>("module-notifications-processor")
-    .WithReference(cache)
-    .WithReference(velotimedb)
-    .WithReference(servicebusconnection)
-    .WaitFor(cache)
-    .WaitFor(velotimedb);
-
 statisticsapi.WithReference(facilityapi);
 facilityapi.WithReference(timingapi).WithReference(statisticsapi);
 timingapi.WithReference(facilityapi).WithReference(statisticsapi);
@@ -182,7 +175,6 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["ConnectionStrings:MessageB
     facilityapi.WaitForCompletion(messagebustopology);
     statisticsapi.WaitForCompletion(messagebustopology);
     timingapi.WaitForCompletion(messagebustopology);
-    notificationsproc.WaitForCompletion(messagebustopology);
     statsproc.WaitForCompletion(messagebustopology);
     timingproc.WaitForCompletion(messagebustopology);
 }
@@ -221,7 +213,6 @@ if (migrate)
     timingapi.WaitForCompletion(timingmigrator);
     profilesapi.WaitForCompletion(profilesmigrator);
     notificationsapi.WaitForCompletion(notificationsmigrator);
-    notificationsproc.WaitForCompletion(notificationsmigrator);
     statsproc.WaitForCompletion(statisticsmigrator);
     timingproc.WaitForCompletion(timingmigrator);
 
