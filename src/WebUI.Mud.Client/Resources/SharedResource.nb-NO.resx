@@ -1196,4 +1196,215 @@
   <data name="ScreenNotFoundText" xml:space="preserve"><value>Denne infoskjermen finnes ikke eller er slått av.</value></data>
   <data name="ScreenUnavailableTitle" xml:space="preserve"><value>Skjermen er utilgjengelig</value></data>
   <data name="ScreenUnavailableText" xml:space="preserve"><value>VeloTime kunne ikke laste denne skjermen. Den prøver igjen om litt.</value></data>
+  <data name="AdminDisplaysGroup" xml:space="preserve"><value>Infoskjermer</value></data>
+  <data name="DisplaysTitle" xml:space="preserve"><value>Infoskjermer</value></data>
+  <data name="DisplaysListSubtitle" xml:space="preserve"><value>Skjermer for anleggets vestibyle og banekant: topptekst, bunntekst og roterende sider med direkte resultater.</value></data>
+  <data name="DisplaysNew" xml:space="preserve"><value>Ny skjerm</value></data>
+  <data name="DisplaysCreate" xml:space="preserve"><value>Opprett</value></data>
+  <data name="DisplaysCreated" xml:space="preserve"><value>Skjermen er opprettet</value></data>
+  <data name="DisplaysSearch" xml:space="preserve"><value>Søk i navn eller adresse</value></data>
+  <data name="DisplaysEmpty" xml:space="preserve"><value>Ingen infoskjermer ennå</value></data>
+  <data name="DisplaysEmptyHelp" xml:space="preserve"><value>Opprett en skjerm, legg til sider med paneler og åpne adressen i en nettleser på skjermen.</value></data>
+  <data name="DisplaysNoneMatch" xml:space="preserve"><value>Ingen skjermer passer filtrene</value></data>
+  <data name="DisplaysSlug" xml:space="preserve"><value>Adresse</value></data>
+  <data name="DisplaysSlugHelp" xml:space="preserve"><value>Små bokstaver, sifre og bindestreker. Skjermen åpnes på {0}.</value></data>
+  <data name="DisplaysSlugInvalid" xml:space="preserve"><value>Bruk små bokstaver og sifre, skilt med enkle bindestreker.</value></data>
+  <data name="DisplaysSlugTaken" xml:space="preserve"><value>En annen skjerm bruker allerede denne adressen.</value></data>
+  <data name="DisplaysPages" xml:space="preserve"><value>Sider</value></data>
+  <data name="DisplaysEnabled" xml:space="preserve"><value>På</value></data>
+  <data name="DisplaysDisabled" xml:space="preserve"><value>Av</value></data>
+  <data name="DisplaysOnline" xml:space="preserve"><value>Tilkoblet</value></data>
+  <data name="DisplaysNeverSeen" xml:space="preserve"><value>Aldri sett</value></data>
+  <data name="DisplaysLastSeenAt" xml:space="preserve"><value>Sist sett {0}</value></data>
+  <data name="DisplaysUnknownFacility" xml:space="preserve"><value>Ukjent anlegg</value></data>
+  <data name="DisplaysOpenScreen" xml:space="preserve"><value>Åpne skjerm</value></data>
+  <data name="DisplaysOpenScreenDisabled" xml:space="preserve"><value>Slå på skjermen og lagre for å åpne den.</value></data>
+  <data name="DisplaysDuplicate" xml:space="preserve"><value>Dupliser</value></data>
+  <data name="DisplaysDuplicateTitle" xml:space="preserve"><value>Dupliser skjerm</value></data>
+  <data name="DisplaysDuplicateNote" xml:space="preserve"><value>Kopien av {0} får sin egen adresse og er slått av, så den vises ikke før du slår den på.</value></data>
+  <data name="DisplaysDuplicated" xml:space="preserve"><value>Skjermen er duplisert. Kopien er slått av.</value></data>
+  <data name="DisplaysCopyName" xml:space="preserve"><value>{0} (kopi)</value></data>
+  <data name="DisplaysDeleteQuestion" xml:space="preserve"><value>Slette skjermen?</value></data>
+  <data name="DisplaysDeleteConfirm" xml:space="preserve"><value>Slette {0} med alle sidene? Skjermer som viser den, viser «Fant ikke skjermen».</value></data>
+  <data name="DisplaysDeleted" xml:space="preserve"><value>Skjermen er slettet</value></data>
+  <data name="DisplaysDiscard" xml:space="preserve"><value>Forkast</value></data>
+  <data name="DisplaysNotFound" xml:space="preserve"><value>Denne skjermen finnes ikke lenger.</value></data>
+  <data name="DisplaysRequestFailed" xml:space="preserve"><value>Infoskjermene kunne ikke lastes. Prøv igjen.</value></data>
+  <data name="DisplaysDependencyUnavailable" xml:space="preserve"><value>Anlegget kunne ikke kontrolleres nå. Ingenting ble lagret; prøv igjen.</value></data>
+  <data name="DisplaysSaveFailed" xml:space="preserve"><value>Skjermen kunne ikke lagres. Prøv igjen.</value></data>
+  <data name="DisplaysSaved" xml:space="preserve"><value>Skjermen er lagret</value></data>
+  <data name="DisplaysVersionConflict" xml:space="preserve"><value>Noen andre lagret denne skjermen mens du redigerte.</value></data>
+  <data name="DisplaysLoadTheirs" xml:space="preserve"><value>Last inn deres versjon</value></data>
+  <data name="DisplaysKeepMine" xml:space="preserve"><value>Behold mine endringer og lagre</value></data>
+  <data name="DisplaysLoadedTheirs" xml:space="preserve"><value>Lastet inn siste lagrede versjon</value></data>
+  <data name="DisplaysFixFields" xml:space="preserve"><value>Noen felt må rettes.</value></data>
+  <data name="DisplaysAssetInUse" xml:space="preserve"><value>Dette bildet er i bruk.</value></data>
+  <data name="DisplaysBackToList" xml:space="preserve"><value>Alle skjermer</value></data>
+  <data name="DisplaysEditor" xml:space="preserve"><value>Skjermredigering</value></data>
+  <data name="DisplaysTabGeneral" xml:space="preserve"><value>Generelt</value></data>
+  <data name="DisplaysTabHeaderFooter" xml:space="preserve"><value>Topp- og bunntekst</value></data>
+  <data name="DisplaysTabPages" xml:space="preserve"><value>Sider</value></data>
+  <data name="DisplaysTabImages" xml:space="preserve"><value>Bilder</value></data>
+  <data name="DisplaysUnsaved" xml:space="preserve"><value>Ulagrede endringer</value></data>
+  <data name="DisplaysRevert" xml:space="preserve"><value>Angre endringer</value></data>
+  <data name="DisplaysEnabledHelp" xml:space="preserve"><value>På: skjermen vises på adressen sin</value></data>
+  <data name="DisplaysDisabledHelp" xml:space="preserve"><value>Av: adressen viser «Fant ikke skjermen»</value></data>
+  <data name="DisplaysTheme" xml:space="preserve"><value>Tema</value></data>
+  <data name="DisplaysThemeLight" xml:space="preserve"><value>Lyst</value></data>
+  <data name="DisplaysThemeDark" xml:space="preserve"><value>Mørkt</value></data>
+  <data name="DisplaysLanguageEnglish" xml:space="preserve"><value>Engelsk</value></data>
+  <data name="DisplaysLanguageNorwegianBokmal" xml:space="preserve"><value>Norsk (bokmål)</value></data>
+  <data name="DisplaysTimeZone" xml:space="preserve"><value>Tidssone</value></data>
+  <data name="DisplaysTimeZoneHelp" xml:space="preserve"><value>Bestemmer skjermklokken og når i dag, denne uken og denne måneden begynner.</value></data>
+  <data name="DisplaysTimeZoneInvalid" xml:space="preserve"><value>Velg en tidssone, for eksempel Europe/Oslo.</value></data>
+  <data name="DisplaysRefreshSeconds" xml:space="preserve"><value>Oppdater hvert (sekunder)</value></data>
+  <data name="DisplaysRefreshHelp" xml:space="preserve"><value>Hvor ofte skjermen henter nye resultater, {0}–{1} sekunder.</value></data>
+  <data name="DisplaysSeasonStart" xml:space="preserve"><value>Sesongen starter</value></data>
+  <data name="DisplaysSeasonEnd" xml:space="preserve"><value>Sesongen slutter</value></data>
+  <data name="DisplaysSeasonHelp" xml:space="preserve"><value>Brukes av periodene Sesong og Forrige sesong.</value></data>
+  <data name="DisplaysUpdatedBy" xml:space="preserve"><value>Lagret {0} av {1}</value></data>
+  <data name="DisplaysHeader" xml:space="preserve"><value>Topptekst</value></data>
+  <data name="DisplaysShowHeader" xml:space="preserve"><value>Vis topptekst</value></data>
+  <data name="DisplaysLeftImage" xml:space="preserve"><value>Bilde til venstre</value></data>
+  <data name="DisplaysRightImage" xml:space="preserve"><value>Bilde til høyre</value></data>
+  <data name="DisplaysRightImageHelp" xml:space="preserve"><value>For eksempel en sponsorlogo.</value></data>
+  <data name="DisplaysHeaderTitle" xml:space="preserve"><value>Tittel</value></data>
+  <data name="DisplaysTitleImage" xml:space="preserve"><value>Tittelbilde</value></data>
+  <data name="DisplaysTitleImageHelp" xml:space="preserve"><value>Vises i stedet for tittelteksten.</value></data>
+  <data name="DisplaysSubtitle" xml:space="preserve"><value>Undertittel</value></data>
+  <data name="DisplaysShowClock" xml:space="preserve"><value>Vis klokke</value></data>
+  <data name="DisplaysFooter" xml:space="preserve"><value>Bunntekst</value></data>
+  <data name="DisplaysShowFooter" xml:space="preserve"><value>Vis bunntekst</value></data>
+  <data name="DisplaysFooterText" xml:space="preserve"><value>Bunntekst</value></data>
+  <data name="DisplaysSponsors" xml:space="preserve"><value>Sponsorbilder ({0} av {1})</value></data>
+  <data name="DisplaysAddSponsor" xml:space="preserve"><value>Legg til sponsorbilde</value></data>
+  <data name="DisplaysRemoveSponsor" xml:space="preserve"><value>Fjern {0}</value></data>
+  <data name="DisplaysShowUpdated" xml:space="preserve"><value>Vis når skjermen ble oppdatert</value></data>
+  <data name="DisplaysShowMark" xml:space="preserve"><value>Vis VeloTime-merket</value></data>
+  <data name="DisplaysNoImage" xml:space="preserve"><value>Ikke noe bilde</value></data>
+  <data name="DisplaysNoImagesYet" xml:space="preserve"><value>Ingen bilder ennå. Last dem opp under Bilder.</value></data>
+  <data name="DisplaysMissingImage" xml:space="preserve"><value>Manglende bilde</value></data>
+  <data name="DisplaysPagesHelp" xml:space="preserve"><value>Sidene roterer i denne rekkefølgen, hver i sin egen varighet. Én side betyr ingen rotasjon.</value></data>
+  <data name="DisplaysAddPage" xml:space="preserve"><value>Legg til side</value></data>
+  <data name="DisplaysNoPages" xml:space="preserve"><value>Ingen sider</value></data>
+  <data name="DisplaysNoPagesHelp" xml:space="preserve"><value>Legg til en side og fyll plassene med paneler.</value></data>
+  <data name="DisplaysPageNumber" xml:space="preserve"><value>Side {0}</value></data>
+  <data name="DisplaysPageOf" xml:space="preserve"><value>Side {0} av {1}</value></data>
+  <data name="DisplaysMoveUp" xml:space="preserve"><value>Flytt opp</value></data>
+  <data name="DisplaysMoveDown" xml:space="preserve"><value>Flytt ned</value></data>
+  <data name="DisplaysRemovePage" xml:space="preserve"><value>Fjern side</value></data>
+  <data name="DisplaysRemovePageConfirm" xml:space="preserve"><value>Fjerne side {0} og dens {1} paneler?</value></data>
+  <data name="DisplaysLayout" xml:space="preserve"><value>Oppsett</value></data>
+  <data name="DisplaysLayoutSingle" xml:space="preserve"><value>Ett panel</value></data>
+  <data name="DisplaysLayoutTwoColumns" xml:space="preserve"><value>To kolonner</value></data>
+  <data name="DisplaysLayoutThreeColumns" xml:space="preserve"><value>Tre kolonner</value></data>
+  <data name="DisplaysLayoutGrid2x2" xml:space="preserve"><value>Rutenett med fire</value></data>
+  <data name="DisplaysDuration" xml:space="preserve"><value>Vises i (sekunder)</value></data>
+  <data name="DisplaysPageTitle" xml:space="preserve"><value>Sidetittel</value></data>
+  <data name="DisplaysPageTitleHelp" xml:space="preserve"><value>Erstatter topptekstens tittel mens denne siden vises.</value></data>
+  <data name="DisplaysAddPanel" xml:space="preserve"><value>Legg til panel</value></data>
+  <data name="DisplaysEditPanel" xml:space="preserve"><value>Rediger panel</value></data>
+  <data name="DisplaysRemovePanel" xml:space="preserve"><value>Fjern panel</value></data>
+  <data name="DisplaysApplyPanel" xml:space="preserve"><value>Ferdig</value></data>
+  <data name="DisplaysPanelHasErrors" xml:space="preserve"><value>Må rettes</value></data>
+  <data name="DisplaysHiddenPanels" xml:space="preserve"><value>{0} paneler passer ikke i dette oppsettet. Fjern dem eller velg et oppsett med flere plasser.</value></data>
+  <data name="DisplaysPanelWhere" xml:space="preserve"><value>side {0}, plass {1}</value></data>
+  <data name="DisplaysPanelKind" xml:space="preserve"><value>Paneltype</value></data>
+  <data name="DisplaysKindLatestResults" xml:space="preserve"><value>Siste resultater</value></data>
+  <data name="DisplaysKindLeaderboard" xml:space="preserve"><value>Toppliste</value></data>
+  <data name="DisplaysKindLapTotals" xml:space="preserve"><value>Rundetotaler</value></data>
+  <data name="DisplaysKindActivity" xml:space="preserve"><value>Aktivitet</value></data>
+  <data name="DisplaysKindText" xml:space="preserve"><value>Tekst</value></data>
+  <data name="DisplaysKindImage" xml:space="preserve"><value>Bilde</value></data>
+  <data name="DisplaysPanelTitle" xml:space="preserve"><value>Paneltittel</value></data>
+  <data name="DisplaysPanelTitleHelp" xml:space="preserve"><value>Valgfritt; standard er distansen eller paneltypen.</value></data>
+  <data name="DisplaysItem" xml:space="preserve"><value>Distanse</value></data>
+  <data name="DisplaysItemHelp" xml:space="preserve"><value>Distanser som tas tid på ved dette anlegget.</value></data>
+  <data name="DisplaysNoItems" xml:space="preserve"><value>Ingen distanser tas tid på ved dette anlegget ennå.</value></data>
+  <data name="DisplaysUnknownItem" xml:space="preserve"><value>Ukjent distanse</value></data>
+  <data name="DisplaysPeriod" xml:space="preserve"><value>Periode</value></data>
+  <data name="DisplaysPeriodToday" xml:space="preserve"><value>I dag</value></data>
+  <data name="DisplaysPeriodThisWeek" xml:space="preserve"><value>Denne uken</value></data>
+  <data name="DisplaysPeriodThisMonth" xml:space="preserve"><value>Denne måneden</value></data>
+  <data name="DisplaysPeriodSeason" xml:space="preserve"><value>Sesong</value></data>
+  <data name="DisplaysPeriodPreviousSeason" xml:space="preserve"><value>Forrige sesong</value></data>
+  <data name="DisplaysPeriodAllTime" xml:space="preserve"><value>Alle tider</value></data>
+  <data name="DisplaysPeriodLastNDays" xml:space="preserve"><value>Siste dager</value></data>
+  <data name="DisplaysPeriodFixedWindow" xml:space="preserve"><value>Faste datoer</value></data>
+  <data name="DisplaysDays" xml:space="preserve"><value>Antall dager</value></data>
+  <data name="DisplaysFromDate" xml:space="preserve"><value>Første dag</value></data>
+  <data name="DisplaysToDate" xml:space="preserve"><value>Siste dag</value></data>
+  <data name="DisplaysFixedWindowHelp" xml:space="preserve"><value>Hele dager i skjermens tidssone ({0}), begge dagene medregnet.</value></data>
+  <data name="DisplaysRows" xml:space="preserve"><value>Rader</value></data>
+  <data name="DisplaysRowsHelp" xml:space="preserve"><value>{0}–{1} rader, {2} når tomt. Rader som ikke får plass, kuttes.</value></data>
+  <data name="DisplaysColumns" xml:space="preserve"><value>Kolonner</value></data>
+  <data name="DisplaysColumnTime" xml:space="preserve"><value>Tid</value></data>
+  <data name="DisplaysColumnSpeed" xml:space="preserve"><value>Fart eller tempo</value></data>
+  <data name="DisplaysColumnSplit" xml:space="preserve"><value>Mellomtid</value></data>
+  <data name="DisplaysColumnClockTime" xml:space="preserve"><value>Klokkeslett</value></data>
+  <data name="DisplaysHighlightSeconds" xml:space="preserve"><value>Fremhev nye resultater (sekunder)</value></data>
+  <data name="DisplaysHighlightHelp" xml:space="preserve"><value>Resultater nyere enn dette fremheves. Tomt eller 0: av.</value></data>
+  <data name="DisplaysMeasure" xml:space="preserve"><value>Ranger etter</value></data>
+  <data name="DisplaysMeasureLaps" xml:space="preserve"><value>Runder</value></data>
+  <data name="DisplaysMeasureDistance" xml:space="preserve"><value>Distanse</value></data>
+  <data name="DisplaysColumnCount" xml:space="preserve"><value>Kolonner med ryttere</value></data>
+  <data name="DisplaysText" xml:space="preserve"><value>Tekst</value></data>
+  <data name="DisplaysTextHelp" xml:space="preserve"><value>**fet**, *kursiv* og linjeskift vises på skjermen.</value></data>
+  <data name="DisplaysImage" xml:space="preserve"><value>Bilde</value></data>
+  <data name="DisplaysFit" xml:space="preserve"><value>Bildetilpasning</value></data>
+  <data name="DisplaysFitFit" xml:space="preserve"><value>Tilpass (hele bildet)</value></data>
+  <data name="DisplaysFitFill" xml:space="preserve"><value>Fyll (beskjær til plassen)</value></data>
+  <data name="DisplaysImages" xml:space="preserve"><value>Bilder</value></data>
+  <data name="DisplaysImagesHelp" xml:space="preserve"><value>PNG, JPEG, WebP eller SVG på opptil {0} MB. Bildene deles av alle skjermer.</value></data>
+  <data name="DisplaysImagesFailed" xml:space="preserve"><value>Bildene kunne ikke lastes.</value></data>
+  <data name="DisplaysUpload" xml:space="preserve"><value>Last opp bilde</value></data>
+  <data name="DisplaysUploaded" xml:space="preserve"><value>Lastet opp {0}</value></data>
+  <data name="DisplaysUploadedAt" xml:space="preserve"><value>Lastet opp</value></data>
+  <data name="DisplaysUploadFailed" xml:space="preserve"><value>Bildet kunne ikke lastes opp. Prøv igjen.</value></data>
+  <data name="DisplaysSanitized" xml:space="preserve"><value>Deler av SVG-filen som kunne kjøre kode eller laste andre filer, ble fjernet: {0}.</value></data>
+  <data name="DisplaysImageType" xml:space="preserve"><value>Type</value></data>
+  <data name="DisplaysImageSize" xml:space="preserve"><value>Størrelse</value></data>
+  <data name="DisplaysImageDimensions" xml:space="preserve"><value>{0} × {1} px, {2} kB</value></data>
+  <data name="DisplaysRename" xml:space="preserve"><value>Gi nytt navn</value></data>
+  <data name="DisplaysDeleteImage" xml:space="preserve"><value>Slette bildet?</value></data>
+  <data name="DisplaysDeleteImageConfirm" xml:space="preserve"><value>Slette {0}?</value></data>
+  <data name="DisplaysImageDeleted" xml:space="preserve"><value>Bildet er slettet</value></data>
+  <data name="DisplaysAssetInUseList" xml:space="preserve"><value>{0} er i bruk og kan ikke slettes. Fjern det fra disse skjermene først:</value></data>
+  <data name="DisplaysUploadEmpty" xml:space="preserve"><value>Filen er tom.</value></data>
+  <data name="DisplaysUploadInvalid" xml:space="preserve"><value>Filen kunne ikke leses.</value></data>
+  <data name="DisplaysUploadTooLarge" xml:space="preserve"><value>Bildet er større enn {0} MB.</value></data>
+  <data name="DisplaysUploadUnsupported" xml:space="preserve"><value>Bruk et PNG-, JPEG-, WebP- eller SVG-bilde.</value></data>
+  <data name="DisplaysUploadMalformed" xml:space="preserve"><value>Bildefilen er skadet eller ugyldig.</value></data>
+  <data name="DisplaysUploadNotSvg" xml:space="preserve"><value>Filen er XML, men ikke et SVG-bilde.</value></data>
+  <data name="DisplaysUploadNoSize" xml:space="preserve"><value>SVG-filen har ingen viewBox eller størrelse.</value></data>
+  <data name="DisplaysUploadInvalidSize" xml:space="preserve"><value>Bredde og høyde må være 1–{0} piksler.</value></data>
+  <data name="DisplaysUploadMismatch" xml:space="preserve"><value>Filtypen stemmer ikke med innholdet.</value></data>
+  <data name="DisplaysFieldTooLong" xml:space="preserve"><value>Høyst {0} tegn.</value></data>
+  <data name="DisplaysFieldOutOfRange" xml:space="preserve"><value>Bruk en verdi fra {0} til {1}.</value></data>
+  <data name="DisplaysFieldOutOfRangeGeneral" xml:space="preserve"><value>Verdien er utenfor tillatt område.</value></data>
+  <data name="DisplaysFieldInvalid" xml:space="preserve"><value>Denne verdien er ikke gyldig.</value></data>
+  <data name="DisplaysFieldNotAllowed" xml:space="preserve"><value>Topplister kan ikke vise mellomtider.</value></data>
+  <data name="DisplaysFieldDuplicate" xml:space="preserve"><value>Denne er brukt to ganger.</value></data>
+  <data name="DisplaysFieldEndBeforeStart" xml:space="preserve"><value>Siste dag må være samme dag som eller etter første dag.</value></data>
+  <data name="DisplaysTooManyPages" xml:space="preserve"><value>Høyst {0} sider.</value></data>
+  <data name="DisplaysTooManySponsors" xml:space="preserve"><value>Høyst {0} sponsorbilder.</value></data>
+  <data name="DisplaysTooManyPanels" xml:space="preserve"><value>Flere paneler enn oppsettet har plasser.</value></data>
+  <data name="DisplaysFacilityNotFound" xml:space="preserve"><value>Dette anlegget finnes ikke lenger.</value></data>
+  <data name="DisplaysImageNotFound" xml:space="preserve"><value>Dette bildet finnes ikke lenger.</value></data>
+  <data name="DisplaysPreview" xml:space="preserve"><value>Forhåndsvisning</value></data>
+  <data name="DisplaysResolution" xml:space="preserve"><value>Oppløsning</value></data>
+  <data name="DisplaysResolutionLandscape" xml:space="preserve"><value>{0} × {1}</value></data>
+  <data name="DisplaysResolutionPortrait" xml:space="preserve"><value>{0} × {1} stående</value></data>
+  <data name="DisplaysResolutionCustom" xml:space="preserve"><value>Egendefinert</value></data>
+  <data name="DisplaysWidthPixels" xml:space="preserve"><value>Bredde (px)</value></data>
+  <data name="DisplaysHeightPixels" xml:space="preserve"><value>Høyde (px)</value></data>
+  <data name="DisplaysStepPages" xml:space="preserve"><value>Bla i sidene</value></data>
+  <data name="DisplaysPreviousPage" xml:space="preserve"><value>Forrige side</value></data>
+  <data name="DisplaysNextPage" xml:space="preserve"><value>Neste side</value></data>
+  <data name="DisplaysPreviewUpdating" xml:space="preserve"><value>Oppdaterer forhåndsvisningen</value></data>
+  <data name="DisplaysPreviewInvalid" xml:space="preserve"><value>Forhåndsvisningen viser siste gyldige utkast. Rett de markerte feltene for å oppdatere den.</value></data>
+  <data name="DisplaysPreviewFailed" xml:space="preserve"><value>Forhåndsvisningen kunne ikke oppdateres.</value></data>
+  <data name="DisplaysPreviewEmpty" xml:space="preserve"><value>Legg til en side med et panel for å se forhåndsvisningen.</value></data>
+  <data name="DisplaysPreviewLanguageNote" xml:space="preserve"><value>Skjermtekst i denne forhåndsvisningen kan vises på engelsk; selve skjermen bruker norsk.</value></data>
+  <data name="DisplaysPanelPosition" xml:space="preserve"><value>Side {0}, plass {1}</value></data>
 </root>

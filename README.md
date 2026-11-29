@@ -389,6 +389,23 @@ Displays outage on first load is a 503 page that retries after 30 s. See
 `WebUI.Mud.Client/Components/Displays`; `node --test src/VeloTime.Platform.Test/DisplayScreen.test.mjs` covers the
 script's timing rules.
 
+Admins with the `Displays.Admin` policy (realm role `displays-admin` or `velotime-admin`) manage screens under
+**Info screens** in the admin rail. `/admin/displays` lists every screen with its address, facility, page count,
+on/off state and last seen time (browser-local; "Online" within two minutes), filtered by facility and text, with
+actions to edit, open the screen, duplicate (the copy starts turned off) and delete. `/admin/displays/{id}` edits
+one screen in tabs (General, Header and footer, Pages with a panel drawer per slot, Images) and saves the whole draft
+in one `PUT` with its version: a version conflict offers to reload the other admin's version or keep the draft and
+save over it, and API validation errors show at the fields and in a summary. Images (PNG, JPEG, WebP, SVG up to
+1 MB) are shared by all screens; an image in use cannot be deleted, and the editor lists the screens that use it.
+Beside the tabs (below them on narrow screens) a live preview renders the unsaved draft with the screen's own
+`DisplayFrame` in a box of the chosen resolution's aspect ratio (1920×1080 by default, 1280×720, 1366×768,
+3840×2160, 1080×1920 portrait, 1024×768 or custom), composed by the Displays preview endpoint about half a second
+after each change, with page stepping and an "Open screen" link. In WebAssembly rendering, Norwegian screen text in
+the preview may fall back to English (the browser loads resources for the admin's own language only); the screen
+itself always renders on the server. WebAssembly reaches the Displays admin API through the cookie-authenticated
+BFF routes under `/api/admin/displays` (same paths and bodies as the API, antiforgery on writes, `no-store`, problem
+`code`, `errors` and `displays` passed through); server rendering calls the API directly with the user's token.
+
 ### Hall of Fame
 
 The anonymous `/hall-of-fame` page, linked in navigation, has six fixed tabs:

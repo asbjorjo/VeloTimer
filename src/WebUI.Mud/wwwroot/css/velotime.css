@@ -418,6 +418,54 @@ html.vt-display-document, html.vt-display-document > body { margin: 0; height: 1
 /* Admin preview box: the chosen preset's aspect ratio (--vt-display-aspect, e.g. 1080 / 1920), width of its column. */
 .vt-display-preview { width: 100%; aspect-ratio: var(--vt-display-aspect, 16 / 9); overflow: hidden; border-radius: var(--vt-radius-card); }
 
+/* Info-screen admin: list, editor with tabs and the preview pinned beside them on wide screens, below on narrow ones. */
+.vt-display-slug { font-size: 0.8125rem; padding: 1px 6px; border-radius: 4px; background: var(--mud-palette-background-gray); }
+.vt-display-error-list { margin: 6px 0 0; padding-left: 20px; }
+.vt-display-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (min-width: 1280px) {
+    .vt-display-editor { grid-template-columns: minmax(0, 1fr) minmax(380px, 0.85fr); }
+    .vt-display-editor-preview { position: sticky; top: 72px; }
+}
+.vt-display-editor-main { min-width: 0; }
+.vt-display-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 20px; align-items: start; }
+.vt-display-sponsor-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.vt-display-sponsor-chip { display: inline-flex; align-items: center; gap: 8px; padding: 2px 2px 2px 8px; border: 1px solid var(--mud-palette-lines-default); border-radius: 999px; }
+.vt-display-sponsor-chip-error { border-color: var(--mud-palette-error); }
+.vt-display-asset-option { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.vt-display-asset-thumb { display: block; flex: none; width: 40px; height: 24px; object-fit: contain; border-radius: 4px; background: var(--mud-palette-background-gray); }
+.vt-display-asset-preview { display: block; width: 96px; height: 54px; object-fit: contain; border-radius: 6px; background: var(--mud-palette-background-gray); }
+.vt-display-rename { display: flex; align-items: center; gap: 4px; min-width: 220px; }
+.vt-display-page-list { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.vt-display-page-card { border: 1px solid var(--mud-palette-lines-default); border-radius: var(--vt-radius-card); padding: 12px 16px 16px; background: var(--mud-palette-surface); }
+.vt-display-page-head { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+.vt-display-page-number { font-family: var(--vt-font-display); font-weight: 700; }
+.vt-display-page-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.vt-display-slot-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.vt-display-slot-grid-twocolumns, .vt-display-slot-grid-grid2x2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vt-display-slot-grid-threecolumns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 600px) { .vt-display-slot-grid-twocolumns, .vt-display-slot-grid-threecolumns, .vt-display-slot-grid-grid2x2 { grid-template-columns: minmax(0, 1fr); } }
+.vt-display-slot { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-height: 72px; padding: 10px 8px 10px 12px;
+    border: 1px solid var(--mud-palette-lines-default); border-radius: 8px; background: var(--mud-palette-background); }
+.vt-display-slot-error { border-color: var(--mud-palette-error); }
+.vt-display-slot-empty { align-items: center; justify-content: center; gap: 6px; border-style: dashed; color: var(--mud-palette-text-secondary); font: inherit; cursor: pointer; }
+.vt-display-slot-empty:hover:not(:disabled), .vt-display-slot-empty:focus-visible { border-color: var(--mud-palette-primary); color: var(--mud-palette-primary); }
+.vt-display-slot-empty:disabled { cursor: default; opacity: 0.6; }
+.vt-display-slot-text { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.vt-display-slot-kind { font-weight: 600; }
+.vt-display-slot-title { color: var(--mud-palette-text-secondary); font-size: 0.875rem; overflow-wrap: anywhere; }
+.vt-display-slot-actions { display: flex; flex: none; }
+.vt-display-columns { border: 1px solid var(--mud-palette-lines-default); border-radius: 8px; margin: 0; padding: 4px 12px 8px; }
+.vt-display-columns legend { padding: 0 4px; font-size: 0.75rem; color: var(--mud-palette-text-secondary); }
+.vt-display-preview-pane { background: var(--mud-palette-surface); border: 1px solid var(--mud-palette-lines-default); border-radius: var(--vt-radius-card); padding: 16px; }
+.vt-display-preview-toolbar, .vt-display-preview-controls, .vt-display-preview-custom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.vt-display-preview-preset { max-width: 240px; }
+.vt-display-preview-custom .mud-input-control { max-width: 140px; }
+.vt-display-preview-step { font-size: 0.875rem; color: var(--mud-palette-text-secondary); font-variant-numeric: tabular-nums; }
+/* The box keeps the preset's aspect ratio and fits both the column width and 70% of the viewport height. */
+.vt-display-preview-stage { display: flex; justify-content: center; }
+.vt-display-preview-stage .vt-display-preview { width: min(100%, calc(70vh * var(--vt-display-aspect, 16 / 9))); flex: none; box-shadow: 0 0 0 1px var(--mud-palette-lines-default); }
+.vt-display-preview-empty { display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center; color: var(--mud-palette-text-secondary); background: var(--mud-palette-background-gray); }
+
 .vt-display {
     container-type: size; position: relative; box-sizing: border-box; width: 100%; height: 100%; overflow: hidden;
     display: flex; flex-direction: column; background: var(--vt-display-bg); color: var(--vt-display-text);

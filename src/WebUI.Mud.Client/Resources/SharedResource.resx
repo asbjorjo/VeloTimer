@@ -1196,4 +1196,215 @@
   <data name="ScreenNotFoundText" xml:space="preserve"><value>This info screen does not exist or is turned off.</value></data>
   <data name="ScreenUnavailableTitle" xml:space="preserve"><value>Screen unavailable</value></data>
   <data name="ScreenUnavailableText" xml:space="preserve"><value>VeloTime could not load this screen. It tries again shortly.</value></data>
+  <data name="AdminDisplaysGroup" xml:space="preserve"><value>Info screens</value></data>
+  <data name="DisplaysTitle" xml:space="preserve"><value>Info screens</value></data>
+  <data name="DisplaysListSubtitle" xml:space="preserve"><value>Screens for facility lobbies and tracksides: header, footer and rotating pages of live results.</value></data>
+  <data name="DisplaysNew" xml:space="preserve"><value>New screen</value></data>
+  <data name="DisplaysCreate" xml:space="preserve"><value>Create</value></data>
+  <data name="DisplaysCreated" xml:space="preserve"><value>Screen created</value></data>
+  <data name="DisplaysSearch" xml:space="preserve"><value>Search name or address</value></data>
+  <data name="DisplaysEmpty" xml:space="preserve"><value>No info screens yet</value></data>
+  <data name="DisplaysEmptyHelp" xml:space="preserve"><value>Create a screen, add pages of panels, then open its address in a browser on the screen.</value></data>
+  <data name="DisplaysNoneMatch" xml:space="preserve"><value>No screens match the filters</value></data>
+  <data name="DisplaysSlug" xml:space="preserve"><value>Address</value></data>
+  <data name="DisplaysSlugHelp" xml:space="preserve"><value>Lowercase letters, digits and hyphens. The screen opens at {0}.</value></data>
+  <data name="DisplaysSlugInvalid" xml:space="preserve"><value>Use lowercase letters and digits, separated by single hyphens.</value></data>
+  <data name="DisplaysSlugTaken" xml:space="preserve"><value>Another screen already uses this address.</value></data>
+  <data name="DisplaysPages" xml:space="preserve"><value>Pages</value></data>
+  <data name="DisplaysEnabled" xml:space="preserve"><value>On</value></data>
+  <data name="DisplaysDisabled" xml:space="preserve"><value>Off</value></data>
+  <data name="DisplaysOnline" xml:space="preserve"><value>Online</value></data>
+  <data name="DisplaysNeverSeen" xml:space="preserve"><value>Never seen</value></data>
+  <data name="DisplaysLastSeenAt" xml:space="preserve"><value>Last seen {0}</value></data>
+  <data name="DisplaysUnknownFacility" xml:space="preserve"><value>Unknown facility</value></data>
+  <data name="DisplaysOpenScreen" xml:space="preserve"><value>Open screen</value></data>
+  <data name="DisplaysOpenScreenDisabled" xml:space="preserve"><value>Turn the screen on and save to open it.</value></data>
+  <data name="DisplaysDuplicate" xml:space="preserve"><value>Duplicate</value></data>
+  <data name="DisplaysDuplicateTitle" xml:space="preserve"><value>Duplicate screen</value></data>
+  <data name="DisplaysDuplicateNote" xml:space="preserve"><value>The copy of {0} gets its own address and starts turned off, so it does not show until you turn it on.</value></data>
+  <data name="DisplaysDuplicated" xml:space="preserve"><value>Screen duplicated. The copy is turned off.</value></data>
+  <data name="DisplaysCopyName" xml:space="preserve"><value>{0} (copy)</value></data>
+  <data name="DisplaysDeleteQuestion" xml:space="preserve"><value>Delete screen?</value></data>
+  <data name="DisplaysDeleteConfirm" xml:space="preserve"><value>Delete {0} with all its pages? Screens showing it will show "Screen not found".</value></data>
+  <data name="DisplaysDeleted" xml:space="preserve"><value>Screen deleted</value></data>
+  <data name="DisplaysDiscard" xml:space="preserve"><value>Discard</value></data>
+  <data name="DisplaysNotFound" xml:space="preserve"><value>This screen no longer exists.</value></data>
+  <data name="DisplaysRequestFailed" xml:space="preserve"><value>Info screens could not be loaded. Try again.</value></data>
+  <data name="DisplaysDependencyUnavailable" xml:space="preserve"><value>The facility could not be checked right now. Nothing was saved; try again.</value></data>
+  <data name="DisplaysSaveFailed" xml:space="preserve"><value>The screen could not be saved. Try again.</value></data>
+  <data name="DisplaysSaved" xml:space="preserve"><value>Screen saved</value></data>
+  <data name="DisplaysVersionConflict" xml:space="preserve"><value>Someone else saved this screen while you were editing.</value></data>
+  <data name="DisplaysLoadTheirs" xml:space="preserve"><value>Reload their version</value></data>
+  <data name="DisplaysKeepMine" xml:space="preserve"><value>Keep my changes and save</value></data>
+  <data name="DisplaysLoadedTheirs" xml:space="preserve"><value>Loaded the latest saved version</value></data>
+  <data name="DisplaysFixFields" xml:space="preserve"><value>Some fields need attention.</value></data>
+  <data name="DisplaysAssetInUse" xml:space="preserve"><value>This image is in use.</value></data>
+  <data name="DisplaysBackToList" xml:space="preserve"><value>All screens</value></data>
+  <data name="DisplaysEditor" xml:space="preserve"><value>Screen editor</value></data>
+  <data name="DisplaysTabGeneral" xml:space="preserve"><value>General</value></data>
+  <data name="DisplaysTabHeaderFooter" xml:space="preserve"><value>Header and footer</value></data>
+  <data name="DisplaysTabPages" xml:space="preserve"><value>Pages</value></data>
+  <data name="DisplaysTabImages" xml:space="preserve"><value>Images</value></data>
+  <data name="DisplaysUnsaved" xml:space="preserve"><value>Unsaved changes</value></data>
+  <data name="DisplaysRevert" xml:space="preserve"><value>Undo changes</value></data>
+  <data name="DisplaysEnabledHelp" xml:space="preserve"><value>On: the screen shows at its address</value></data>
+  <data name="DisplaysDisabledHelp" xml:space="preserve"><value>Off: the address shows "Screen not found"</value></data>
+  <data name="DisplaysTheme" xml:space="preserve"><value>Theme</value></data>
+  <data name="DisplaysThemeLight" xml:space="preserve"><value>Light</value></data>
+  <data name="DisplaysThemeDark" xml:space="preserve"><value>Dark</value></data>
+  <data name="DisplaysLanguageEnglish" xml:space="preserve"><value>English</value></data>
+  <data name="DisplaysLanguageNorwegianBokmal" xml:space="preserve"><value>Norwegian (Bokmål)</value></data>
+  <data name="DisplaysTimeZone" xml:space="preserve"><value>Time zone</value></data>
+  <data name="DisplaysTimeZoneHelp" xml:space="preserve"><value>Sets the screen clock and where today, this week and this month begin.</value></data>
+  <data name="DisplaysTimeZoneInvalid" xml:space="preserve"><value>Choose a time zone such as Europe/Oslo.</value></data>
+  <data name="DisplaysRefreshSeconds" xml:space="preserve"><value>Refresh every (seconds)</value></data>
+  <data name="DisplaysRefreshHelp" xml:space="preserve"><value>How often the screen fetches new results, {0}–{1} seconds.</value></data>
+  <data name="DisplaysSeasonStart" xml:space="preserve"><value>Season starts</value></data>
+  <data name="DisplaysSeasonEnd" xml:space="preserve"><value>Season ends</value></data>
+  <data name="DisplaysSeasonHelp" xml:space="preserve"><value>Used by the Season and Previous season periods.</value></data>
+  <data name="DisplaysUpdatedBy" xml:space="preserve"><value>Saved {0} by {1}</value></data>
+  <data name="DisplaysHeader" xml:space="preserve"><value>Header</value></data>
+  <data name="DisplaysShowHeader" xml:space="preserve"><value>Show the header</value></data>
+  <data name="DisplaysLeftImage" xml:space="preserve"><value>Left image</value></data>
+  <data name="DisplaysRightImage" xml:space="preserve"><value>Right image</value></data>
+  <data name="DisplaysRightImageHelp" xml:space="preserve"><value>For example a sponsor logo.</value></data>
+  <data name="DisplaysHeaderTitle" xml:space="preserve"><value>Title</value></data>
+  <data name="DisplaysTitleImage" xml:space="preserve"><value>Title image</value></data>
+  <data name="DisplaysTitleImageHelp" xml:space="preserve"><value>Shown instead of the title text.</value></data>
+  <data name="DisplaysSubtitle" xml:space="preserve"><value>Subtitle</value></data>
+  <data name="DisplaysShowClock" xml:space="preserve"><value>Show a clock</value></data>
+  <data name="DisplaysFooter" xml:space="preserve"><value>Footer</value></data>
+  <data name="DisplaysShowFooter" xml:space="preserve"><value>Show the footer</value></data>
+  <data name="DisplaysFooterText" xml:space="preserve"><value>Footer text</value></data>
+  <data name="DisplaysSponsors" xml:space="preserve"><value>Sponsor images ({0} of {1})</value></data>
+  <data name="DisplaysAddSponsor" xml:space="preserve"><value>Add a sponsor image</value></data>
+  <data name="DisplaysRemoveSponsor" xml:space="preserve"><value>Remove {0}</value></data>
+  <data name="DisplaysShowUpdated" xml:space="preserve"><value>Show when the screen was updated</value></data>
+  <data name="DisplaysShowMark" xml:space="preserve"><value>Show the VeloTime mark</value></data>
+  <data name="DisplaysNoImage" xml:space="preserve"><value>No image</value></data>
+  <data name="DisplaysNoImagesYet" xml:space="preserve"><value>No images yet. Upload them on the Images tab.</value></data>
+  <data name="DisplaysMissingImage" xml:space="preserve"><value>Missing image</value></data>
+  <data name="DisplaysPagesHelp" xml:space="preserve"><value>Pages rotate in this order, each for its own duration. One page means no rotation.</value></data>
+  <data name="DisplaysAddPage" xml:space="preserve"><value>Add page</value></data>
+  <data name="DisplaysNoPages" xml:space="preserve"><value>No pages</value></data>
+  <data name="DisplaysNoPagesHelp" xml:space="preserve"><value>Add a page and fill its slots with panels.</value></data>
+  <data name="DisplaysPageNumber" xml:space="preserve"><value>Page {0}</value></data>
+  <data name="DisplaysPageOf" xml:space="preserve"><value>Page {0} of {1}</value></data>
+  <data name="DisplaysMoveUp" xml:space="preserve"><value>Move up</value></data>
+  <data name="DisplaysMoveDown" xml:space="preserve"><value>Move down</value></data>
+  <data name="DisplaysRemovePage" xml:space="preserve"><value>Remove page</value></data>
+  <data name="DisplaysRemovePageConfirm" xml:space="preserve"><value>Remove page {0} and its {1} panels?</value></data>
+  <data name="DisplaysLayout" xml:space="preserve"><value>Layout</value></data>
+  <data name="DisplaysLayoutSingle" xml:space="preserve"><value>One panel</value></data>
+  <data name="DisplaysLayoutTwoColumns" xml:space="preserve"><value>Two columns</value></data>
+  <data name="DisplaysLayoutThreeColumns" xml:space="preserve"><value>Three columns</value></data>
+  <data name="DisplaysLayoutGrid2x2" xml:space="preserve"><value>Grid of four</value></data>
+  <data name="DisplaysDuration" xml:space="preserve"><value>Shown for (seconds)</value></data>
+  <data name="DisplaysPageTitle" xml:space="preserve"><value>Page title</value></data>
+  <data name="DisplaysPageTitleHelp" xml:space="preserve"><value>Replaces the header title while this page shows.</value></data>
+  <data name="DisplaysAddPanel" xml:space="preserve"><value>Add panel</value></data>
+  <data name="DisplaysEditPanel" xml:space="preserve"><value>Edit panel</value></data>
+  <data name="DisplaysRemovePanel" xml:space="preserve"><value>Remove panel</value></data>
+  <data name="DisplaysApplyPanel" xml:space="preserve"><value>Done</value></data>
+  <data name="DisplaysPanelHasErrors" xml:space="preserve"><value>Needs attention</value></data>
+  <data name="DisplaysHiddenPanels" xml:space="preserve"><value>{0} panels do not fit this layout. Remove them or choose a layout with more slots.</value></data>
+  <data name="DisplaysPanelWhere" xml:space="preserve"><value>page {0}, slot {1}</value></data>
+  <data name="DisplaysPanelKind" xml:space="preserve"><value>Panel type</value></data>
+  <data name="DisplaysKindLatestResults" xml:space="preserve"><value>Latest results</value></data>
+  <data name="DisplaysKindLeaderboard" xml:space="preserve"><value>Leaderboard</value></data>
+  <data name="DisplaysKindLapTotals" xml:space="preserve"><value>Lap totals</value></data>
+  <data name="DisplaysKindActivity" xml:space="preserve"><value>Activity</value></data>
+  <data name="DisplaysKindText" xml:space="preserve"><value>Text</value></data>
+  <data name="DisplaysKindImage" xml:space="preserve"><value>Image</value></data>
+  <data name="DisplaysPanelTitle" xml:space="preserve"><value>Panel title</value></data>
+  <data name="DisplaysPanelTitleHelp" xml:space="preserve"><value>Optional; defaults to the distance or panel type.</value></data>
+  <data name="DisplaysItem" xml:space="preserve"><value>Distance</value></data>
+  <data name="DisplaysItemHelp" xml:space="preserve"><value>Distances timed at this facility.</value></data>
+  <data name="DisplaysNoItems" xml:space="preserve"><value>No distances are timed at this facility yet.</value></data>
+  <data name="DisplaysUnknownItem" xml:space="preserve"><value>Unknown distance</value></data>
+  <data name="DisplaysPeriod" xml:space="preserve"><value>Period</value></data>
+  <data name="DisplaysPeriodToday" xml:space="preserve"><value>Today</value></data>
+  <data name="DisplaysPeriodThisWeek" xml:space="preserve"><value>This week</value></data>
+  <data name="DisplaysPeriodThisMonth" xml:space="preserve"><value>This month</value></data>
+  <data name="DisplaysPeriodSeason" xml:space="preserve"><value>Season</value></data>
+  <data name="DisplaysPeriodPreviousSeason" xml:space="preserve"><value>Previous season</value></data>
+  <data name="DisplaysPeriodAllTime" xml:space="preserve"><value>All time</value></data>
+  <data name="DisplaysPeriodLastNDays" xml:space="preserve"><value>Last days</value></data>
+  <data name="DisplaysPeriodFixedWindow" xml:space="preserve"><value>Fixed dates</value></data>
+  <data name="DisplaysDays" xml:space="preserve"><value>Number of days</value></data>
+  <data name="DisplaysFromDate" xml:space="preserve"><value>First day</value></data>
+  <data name="DisplaysToDate" xml:space="preserve"><value>Last day</value></data>
+  <data name="DisplaysFixedWindowHelp" xml:space="preserve"><value>Whole days in the screen's time zone ({0}), both days included.</value></data>
+  <data name="DisplaysRows" xml:space="preserve"><value>Rows</value></data>
+  <data name="DisplaysRowsHelp" xml:space="preserve"><value>{0}–{1} rows, {2} when empty. Rows that do not fit are cut.</value></data>
+  <data name="DisplaysColumns" xml:space="preserve"><value>Columns</value></data>
+  <data name="DisplaysColumnTime" xml:space="preserve"><value>Time</value></data>
+  <data name="DisplaysColumnSpeed" xml:space="preserve"><value>Speed or pace</value></data>
+  <data name="DisplaysColumnSplit" xml:space="preserve"><value>Split</value></data>
+  <data name="DisplaysColumnClockTime" xml:space="preserve"><value>Clock time</value></data>
+  <data name="DisplaysHighlightSeconds" xml:space="preserve"><value>Highlight new results (seconds)</value></data>
+  <data name="DisplaysHighlightHelp" xml:space="preserve"><value>Results newer than this are highlighted. Empty or 0: off.</value></data>
+  <data name="DisplaysMeasure" xml:space="preserve"><value>Rank by</value></data>
+  <data name="DisplaysMeasureLaps" xml:space="preserve"><value>Laps</value></data>
+  <data name="DisplaysMeasureDistance" xml:space="preserve"><value>Distance</value></data>
+  <data name="DisplaysColumnCount" xml:space="preserve"><value>Columns of riders</value></data>
+  <data name="DisplaysText" xml:space="preserve"><value>Text</value></data>
+  <data name="DisplaysTextHelp" xml:space="preserve"><value>**bold**, *italic* and line breaks are shown on the screen.</value></data>
+  <data name="DisplaysImage" xml:space="preserve"><value>Image</value></data>
+  <data name="DisplaysFit" xml:space="preserve"><value>Image fit</value></data>
+  <data name="DisplaysFitFit" xml:space="preserve"><value>Fit (whole image)</value></data>
+  <data name="DisplaysFitFill" xml:space="preserve"><value>Fill (crop to the slot)</value></data>
+  <data name="DisplaysImages" xml:space="preserve"><value>Images</value></data>
+  <data name="DisplaysImagesHelp" xml:space="preserve"><value>PNG, JPEG, WebP or SVG up to {0} MB. Images are shared by all screens.</value></data>
+  <data name="DisplaysImagesFailed" xml:space="preserve"><value>Images could not be loaded.</value></data>
+  <data name="DisplaysUpload" xml:space="preserve"><value>Upload image</value></data>
+  <data name="DisplaysUploaded" xml:space="preserve"><value>Uploaded {0}</value></data>
+  <data name="DisplaysUploadedAt" xml:space="preserve"><value>Uploaded</value></data>
+  <data name="DisplaysUploadFailed" xml:space="preserve"><value>The image could not be uploaded. Try again.</value></data>
+  <data name="DisplaysSanitized" xml:space="preserve"><value>Parts of the SVG that could run code or load other files were removed: {0}.</value></data>
+  <data name="DisplaysImageType" xml:space="preserve"><value>Type</value></data>
+  <data name="DisplaysImageSize" xml:space="preserve"><value>Size</value></data>
+  <data name="DisplaysImageDimensions" xml:space="preserve"><value>{0} × {1} px, {2} kB</value></data>
+  <data name="DisplaysRename" xml:space="preserve"><value>Rename</value></data>
+  <data name="DisplaysDeleteImage" xml:space="preserve"><value>Delete image?</value></data>
+  <data name="DisplaysDeleteImageConfirm" xml:space="preserve"><value>Delete {0}?</value></data>
+  <data name="DisplaysImageDeleted" xml:space="preserve"><value>Image deleted</value></data>
+  <data name="DisplaysAssetInUseList" xml:space="preserve"><value>{0} is in use and cannot be deleted. Remove it from these screens first:</value></data>
+  <data name="DisplaysUploadEmpty" xml:space="preserve"><value>The file is empty.</value></data>
+  <data name="DisplaysUploadInvalid" xml:space="preserve"><value>The file could not be read.</value></data>
+  <data name="DisplaysUploadTooLarge" xml:space="preserve"><value>The image is larger than {0} MB.</value></data>
+  <data name="DisplaysUploadUnsupported" xml:space="preserve"><value>Use a PNG, JPEG, WebP or SVG image.</value></data>
+  <data name="DisplaysUploadMalformed" xml:space="preserve"><value>The image file is damaged or not valid.</value></data>
+  <data name="DisplaysUploadNotSvg" xml:space="preserve"><value>The file is XML but not an SVG image.</value></data>
+  <data name="DisplaysUploadNoSize" xml:space="preserve"><value>The SVG has no viewBox or size.</value></data>
+  <data name="DisplaysUploadInvalidSize" xml:space="preserve"><value>Width and height must be 1–{0} pixels.</value></data>
+  <data name="DisplaysUploadMismatch" xml:space="preserve"><value>The file type does not match its content.</value></data>
+  <data name="DisplaysFieldTooLong" xml:space="preserve"><value>At most {0} characters.</value></data>
+  <data name="DisplaysFieldOutOfRange" xml:space="preserve"><value>Use a value from {0} to {1}.</value></data>
+  <data name="DisplaysFieldOutOfRangeGeneral" xml:space="preserve"><value>The value is out of range.</value></data>
+  <data name="DisplaysFieldInvalid" xml:space="preserve"><value>This value is not valid.</value></data>
+  <data name="DisplaysFieldNotAllowed" xml:space="preserve"><value>Leaderboards cannot show splits.</value></data>
+  <data name="DisplaysFieldDuplicate" xml:space="preserve"><value>This is used twice.</value></data>
+  <data name="DisplaysFieldEndBeforeStart" xml:space="preserve"><value>The last day must be on or after the first day.</value></data>
+  <data name="DisplaysTooManyPages" xml:space="preserve"><value>At most {0} pages.</value></data>
+  <data name="DisplaysTooManySponsors" xml:space="preserve"><value>At most {0} sponsor images.</value></data>
+  <data name="DisplaysTooManyPanels" xml:space="preserve"><value>More panels than the layout has slots.</value></data>
+  <data name="DisplaysFacilityNotFound" xml:space="preserve"><value>This facility no longer exists.</value></data>
+  <data name="DisplaysImageNotFound" xml:space="preserve"><value>This image no longer exists.</value></data>
+  <data name="DisplaysPreview" xml:space="preserve"><value>Preview</value></data>
+  <data name="DisplaysResolution" xml:space="preserve"><value>Resolution</value></data>
+  <data name="DisplaysResolutionLandscape" xml:space="preserve"><value>{0} × {1}</value></data>
+  <data name="DisplaysResolutionPortrait" xml:space="preserve"><value>{0} × {1} portrait</value></data>
+  <data name="DisplaysResolutionCustom" xml:space="preserve"><value>Custom</value></data>
+  <data name="DisplaysWidthPixels" xml:space="preserve"><value>Width (px)</value></data>
+  <data name="DisplaysHeightPixels" xml:space="preserve"><value>Height (px)</value></data>
+  <data name="DisplaysStepPages" xml:space="preserve"><value>Step pages</value></data>
+  <data name="DisplaysPreviousPage" xml:space="preserve"><value>Previous page</value></data>
+  <data name="DisplaysNextPage" xml:space="preserve"><value>Next page</value></data>
+  <data name="DisplaysPreviewUpdating" xml:space="preserve"><value>Updating the preview</value></data>
+  <data name="DisplaysPreviewInvalid" xml:space="preserve"><value>The preview shows the last valid draft. Fix the highlighted fields to update it.</value></data>
+  <data name="DisplaysPreviewFailed" xml:space="preserve"><value>The preview could not be updated.</value></data>
+  <data name="DisplaysPreviewEmpty" xml:space="preserve"><value>Add a page with a panel to see the preview.</value></data>
+  <data name="DisplaysPreviewLanguageNote" xml:space="preserve"><value>Screen text in this preview may show in English; the screen itself uses Norwegian.</value></data>
+  <data name="DisplaysPanelPosition" xml:space="preserve"><value>Page {0}, slot {1}</value></data>
 </root>

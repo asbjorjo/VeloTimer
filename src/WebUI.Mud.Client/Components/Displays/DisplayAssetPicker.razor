@@ -1,0 +1,36 @@
+@namespace VeloTime.WebUI.Mud.Client.Components.Displays
+@using VeloTime.Module.Displays.Interface.Data
+@* Picks an uploaded image (Images tab) for a header, footer or image panel. Thumbnails load through the anonymous
+   asset proxy as <img>, where SVG script never runs. *@
+<MudSelect T="Guid?" Value="Value" ValueChanged="ValueChanged" Label="@Label" Variant="Variant.Outlined" Disabled="Disabled" Clearable="@(!Required)"
+           Error="@(ErrorText is not null)" ErrorText="@ErrorText" HelperText="@(Images.Count == 0 ? L["DisplaysNoImagesYet"].Value : HelperText)"
+           ToStringFunc="Name" Class="vt-display-asset-picker" data-testid="@TestId">
+    @if (!Required)
+    {
+        <MudSelectItem T="Guid?" Value="null">@L["DisplaysNoImage"]</MudSelectItem>
+    }
+    @foreach (var asset in Images)
+    {
+        <MudSelectItem T="Guid?" Value="@((Guid?)asset.Id)">
+            <span class="vt-display-asset-option">
+                <img class="vt-display-asset-thumb" src="@DisplayFrame.DefaultAssetUrl(asset.Id)" alt="" loading="lazy" />
+                <span>@asset.Name</span>
+            </span>
+        </MudSelectItem>
+    }
+</MudSelect>
+
+@code {
+    [Parameter] public Guid? Value { get; set; }
+    [Parameter] public EventCallback<Guid?> ValueChanged { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<DisplayAssetDTO> Images { get; set; } = [];
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public bool Required { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string? ErrorText { get; set; }
+    [Parameter] public string? HelperText { get; set; }
+    [Parameter] public string? TestId { get; set; }
+
+    private string Name(Guid? id) => id is not { } value ? "" :
+        Images.FirstOrDefault(asset => asset.Id == value)?.Name ?? L["DisplaysMissingImage"];
+}
