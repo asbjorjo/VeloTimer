@@ -9,7 +9,7 @@
     <meta name="robots" content="noindex" />
     @if (RetrySeconds is { } retry)
     {
-        <meta http-equiv="refresh" content="@retry" />
+        <meta http-equiv="refresh" content="@(RefreshUrl is { } url ? $"{retry};url={url}" : retry.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
     }
     <title>@Format[TitleKey] · VeloTime</title>
     <link rel="stylesheet" href="/css/velotime.css" />
@@ -29,6 +29,8 @@
     /// <summary>False: not found. True: unavailable, with <see cref="RetrySeconds"/>.</summary>
     [Parameter] public bool Unavailable { get; set; }
     [Parameter] public int? RetrySeconds { get; set; }
+    /// <summary>Relative URL the refresh loads instead of the current one, e.g. to keep a basic screen basic.</summary>
+    [Parameter] public string? RefreshUrl { get; set; }
 
     private DisplayFormat Format = default!;
     protected override void OnParametersSet() => Format = DisplayFormat.For(Language, "UTC");
