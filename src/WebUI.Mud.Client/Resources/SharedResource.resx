@@ -1,17 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
-  <data name="NotificationsHideOptionsBySeverity" xml:space="preserve"><value>Readers can hide info notices for good, warnings for good or for a day, and errors only for their current browser session.</value></data>
   <data name="NotificationsNoActive" xml:space="preserve"><value>No active notifications.</value></data>
-  <data name="NotificationsRefreshList" xml:space="preserve"><value>Refresh list</value></data>
   <data name="Notifications" xml:space="preserve"><value>Notifications</value></data>
-  <data name="NotificationsLoading" xml:space="preserve"><value>Loading notifications…</value></data>
-  <data name="NotificationsFailed" xml:space="preserve"><value>Notifications could not be updated. Nothing was dismissed. Please retry.</value></data>
-  <data name="NotificationsNotAvailable" xml:space="preserve"><value>This notification is no longer available. Refresh and retry.</value></data>
-  <data name="NotificationsVersionConflict" xml:space="preserve"><value>The notification changed. Reload before editing again; reloading discards this draft.</value></data>
-  <data name="NotificationsInvalidContent" xml:space="preserve"><value>Provide nonblank titles and bodies in both languages (200 / 4000 characters maximum).</value></data>
-  <data name="NotificationsInvalidAudience" xml:space="preserve"><value>Provide the exact role or both recipient issuer and subject for the selected audience.</value></data>
-  <data name="NotificationsInvalidSchedule" xml:space="preserve"><value>The end must be after the start.</value></data>
-  <data name="NotificationsInvalidRequest" xml:space="preserve"><value>The notification request was rejected. Check the values and retry.</value></data>
+  <data name="NotificationsFailed" xml:space="preserve"><value>Notices could not be loaded right now. Try again in a moment.</value></data>
+  <data name="NotificationsNotAvailable" xml:space="preserve"><value>This notice no longer exists. Refresh the list.</value></data>
+  <data name="NotificationsVersionConflict" xml:space="preserve"><value>Someone else changed this notice while you were editing. Your draft is still here.</value></data>
+  <data name="NotificationsInvalidRequest" xml:space="preserve"><value>The notice was rejected. Check the values and save again.</value></data>
   <data name="NotificationsHideForGood" xml:space="preserve"><value>Don't show again</value></data>
   <data name="NotificationsHideForDay" xml:space="preserve"><value>Hide for a day</value></data>
   <data name="NotificationsHideForSession" xml:space="preserve"><value>Hide until I close the browser</value></data>
@@ -20,12 +14,10 @@
   <data name="NotificationsMore" xml:space="preserve"><value>+{0} more</value></data>
   <data name="NotificationsHideOptions" xml:space="preserve"><value>More ways to hide</value></data>
   <data name="NotificationsShowAgain" xml:space="preserve"><value>Show again</value></data>
-  <data name="NotificationsCreate" xml:space="preserve"><value>Create notification</value></data>
-  <data name="NotificationsEmpty" xml:space="preserve"><value>No notifications have been authored.</value></data>
+  <data name="NotificationsCreate" xml:space="preserve"><value>New notice</value></data>
+  <data name="NotificationsEmpty" xml:space="preserve"><value>No notices yet. Create one to show a message in the banner and the bell.</value></data>
   <data name="NotificationsEnd" xml:space="preserve"><value>End now</value></data>
-  <data name="NotificationsConfirmEnd" xml:space="preserve"><value>End this notice now? A future notice will be cancelled without becoming active.</value></data>
-  <data name="NotificationsReloadEditor" xml:space="preserve"><value>Discard draft and reload</value></data>
-  <data name="NotificationsPlainText" xml:space="preserve"><value>Plain text only. A materially new message should use a new notification, not reuse a dismissed UUID.</value></data>
+  <data name="NotificationsPlainText" xml:space="preserve"><value>Plain text only: links and formatting show exactly as typed. For a new message, create a new notice so readers who hid this one see it.</value></data>
   <data name="NotificationsTitleEn" xml:space="preserve"><value>Title (English)</value></data>
   <data name="NotificationsBodyEn" xml:space="preserve"><value>Body (English)</value></data>
   <data name="NotificationsTitleNb" xml:space="preserve"><value>Title (Norwegian Bokmål)</value></data>
@@ -42,12 +34,12 @@
   <data name="NotificationsRole" xml:space="preserve"><value>Exact role name</value></data>
   <data name="NotificationsRecipientIssuer" xml:space="preserve"><value>Recipient issuer</value></data>
   <data name="NotificationsRecipientSubject" xml:space="preserve"><value>Recipient subject</value></data>
-  <data name="NotificationsExactIdentity" xml:space="preserve"><value>Issuer and subject must match exactly; do not normalize or trim.</value></data>
+  <data name="NotificationsExactIdentity" xml:space="preserve"><value>Matched exactly as typed, including case and spaces.</value></data>
   <data name="NotificationsStart" xml:space="preserve"><value>Starts</value></data>
   <data name="NotificationsHasEnd" xml:space="preserve"><value>Set an end time</value></data>
   <data name="NotificationsEndTime" xml:space="preserve"><value>Ends</value></data>
-  <data name="NotificationsSaved" xml:space="preserve"><value>Notification saved.</value></data>
-  <data name="NotificationsEnded" xml:space="preserve"><value>Notification ended.</value></data>
+  <data name="NotificationsSaved" xml:space="preserve"><value>Notice saved.</value></data>
+  <data name="NotificationsEnded" xml:space="preserve"><value>Notice ended.</value></data>
   <data name="HallOfFame" xml:space="preserve"><value>Hall of Fame</value></data>
   <data name="HallOfFameDescription" xml:space="preserve"><value>All-time top ten public profiles. Only valid results count.</value></data>
   <data name="HallOfFameLap" xml:space="preserve"><value>Lap</value></data>
@@ -1083,4 +1075,43 @@
   <data name="CourseLayoutDiagramHelp" xml:space="preserve">
     <value>Segments drawn to scale around one lap, in riding order. Filled points have a timing loop.</value>
   </data>
+  <data name="NotificationsEdit" xml:space="preserve"><value>Edit notice</value></data>
+  <data name="NotificationsNoneMatch" xml:space="preserve"><value>No notices match these filters.</value></data>
+  <data name="NotificationsSaveFailed" xml:space="preserve"><value>The notice could not be saved right now. Your draft is kept, so try again in a moment.</value></data>
+  <data name="NotificationsEndFailed" xml:space="preserve"><value>The notice could not be ended right now. Try again in a moment.</value></data>
+  <data name="NotificationsEndConflict" xml:space="preserve"><value>Someone else changed this notice. The list is refreshed, so check it and try again.</value></data>
+  <data name="NotificationsLoadTheirs" xml:space="preserve"><value>Load their version</value></data>
+  <data name="NotificationsKeepMine" xml:space="preserve"><value>Save mine over theirs</value></data>
+  <data name="NotificationsLoadedTheirs" xml:space="preserve"><value>Loaded the latest version.</value></data>
+  <data name="NotificationsSubtitle" xml:space="preserve"><value>Messages shown to riders in the banner and the bell.</value></data>
+  <data name="NotificationsSearch" xml:space="preserve"><value>Search notices</value></data>
+  <data name="NotificationsShow" xml:space="preserve"><value>Show</value></data>
+  <data name="NotificationsShowCurrent" xml:space="preserve"><value>Live and scheduled</value></data>
+  <data name="NotificationsShowEnded" xml:space="preserve"><value>Ended</value></data>
+  <data name="NotificationsColumnNotice" xml:space="preserve"><value>Notice</value></data>
+  <data name="NotificationsStateLive" xml:space="preserve"><value>Live</value></data>
+  <data name="NotificationsStateScheduled" xml:space="preserve"><value>Scheduled</value></data>
+  <data name="NotificationsStateEnded" xml:space="preserve"><value>Ended</value></data>
+  <data name="NotificationsNoEnd" xml:space="preserve"><value>No end</value></data>
+  <data name="NotificationsAudienceRoleNamed" xml:space="preserve"><value>Role: {0}</value></data>
+  <data name="NotificationsAudienceUserNamed" xml:space="preserve"><value>User: {0}</value></data>
+  <data name="NotificationsGroupMessage" xml:space="preserve"><value>Message</value></data>
+  <data name="NotificationsGroupAudience" xml:space="preserve"><value>Who sees it</value></data>
+  <data name="NotificationsGroupSchedule" xml:space="preserve"><value>When</value></data>
+  <data name="NotificationsSeverityHelpInfo" xml:space="preserve"><value>Shown in the bell only. Readers can hide it for good.</value></data>
+  <data name="NotificationsSeverityHelpWarning" xml:space="preserve"><value>Shown in the banner and the bell. Readers can hide it for a day or for good.</value></data>
+  <data name="NotificationsSeverityHelpError" xml:space="preserve"><value>Shown in the banner and the bell. Readers can hide it only until they close the browser.</value></data>
+  <data name="NotificationsFieldTooLong" xml:space="preserve"><value>Use at most {0} characters.</value></data>
+  <data name="NotificationsFieldEndBeforeStart" xml:space="preserve"><value>The end must be after the start.</value></data>
+  <data name="NotificationsFieldInvalid" xml:space="preserve"><value>Check this value.</value></data>
+  <data name="NotificationsFixFields" xml:space="preserve"><value>Fix the highlighted fields, then save again.</value></data>
+  <data name="NotificationsEndQuestion" xml:space="preserve"><value>End this notice now?</value></data>
+  <data name="NotificationsEndConfirm" xml:space="preserve"><value>Readers stop seeing “{0}” at once. A notice that has not started is cancelled.</value></data>
+  <data name="NotificationsDiscard" xml:space="preserve"><value>Discard</value></data>
+  <data name="NotificationsPreview" xml:space="preserve"><value>Preview</value></data>
+  <data name="NotificationsPreviewTitle" xml:space="preserve"><value>Title</value></data>
+  <data name="NotificationsPreviewBody" xml:space="preserve"><value>Message text</value></data>
+  <data name="NotificationsPreviewBanner" xml:space="preserve"><value>Banner</value></data>
+  <data name="NotificationsPreviewBell" xml:space="preserve"><value>Bell</value></data>
+  <data name="NotificationsPreviewNoBanner" xml:space="preserve"><value>Info notices show in the bell only.</value></data>
 </root>

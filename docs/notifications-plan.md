@@ -102,8 +102,8 @@ It stores a choice the visitor made, so it is strictly functional and needs no c
   the cookie.
 - Admin editor: the same validation rules as the server (shared from the Interface project) run in the form and are
   shown on the field. The server returns `ValidationProblem` keyed by field. A version conflict shows "Someone else
-  changed this notice" with "Load their version", keeping the draft visible. A server outage is shown to admins,
-  who can retry.
+  changed this notice" with "Load their version" or "Save mine over theirs", keeping the draft visible. A server
+  outage is shown to admins, who can retry; a failed save keeps the draft.
 
 ## Architecture
 

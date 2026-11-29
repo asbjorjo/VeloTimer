@@ -1,0 +1,54 @@
+@using VeloTime.Module.Notifications.Interface
+@using VeloTime.Module.Notifications.Interface.Data
+
+@* What readers will see, in either language. Uses the banner and bell markup classes; the buttons are inert. *@
+<section class="vt-notice-preview" aria-label="@L["NotificationsPreview"]">
+    <div class="vt-notice-preview-head">
+        <MudText Typo="Typo.subtitle2" HtmlTag="h3">@L["NotificationsPreview"]</MudText>
+        <MudToggleGroup T="bool" @bind-Value="_norwegian" SelectionMode="SelectionMode.SingleSelection" Size="Size.Small" Dense="true">
+            <MudToggleItem Value="false" Text="@L["English"]" />
+            <MudToggleItem Value="true" Text="@L["NorwegianBokmal"]" />
+        </MudToggleGroup>
+    </div>
+    @{
+        var text = _norwegian ? Content.NorwegianBokmal : Content.English;
+        var title = string.IsNullOrWhiteSpace(text.Title) ? L["NotificationsPreviewTitle"].Value : text.Title;
+        var body = string.IsNullOrWhiteSpace(text.Body) ? L["NotificationsPreviewBody"].Value : text.Body;
+        var options = NotificationHideOptions.For(Severity);
+        var tone = NotificationLabels.Tone(Severity);
+    }
+    <p class="vt-notice-preview-label">@L["NotificationsPreviewBanner"]</p>
+    @if (Severity == NotificationSeverity.Info)
+    {
+        <p class="vt-notice-preview-none">@L["NotificationsPreviewNoBanner"]</p>
+    }
+    else
+    {
+        <div class="@($"vt-banner vt-tone-{tone.ToString().ToLowerInvariant()}")" data-preview="banner">
+            <MudIcon Icon="@NotificationLabels.Icon(Severity)" Size="Size.Small" Class="vt-banner-icon" />
+            <div class="vt-banner-text"><strong>@title</strong><span>@body</span></div>
+            @if (options.Count > 1) { <MudIcon Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" /> }
+            @if (options.Count > 0) { <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" /> }
+        </div>
+    }
+    <p class="vt-notice-preview-label">@L["NotificationsPreviewBell"]</p>
+    <article class="vt-notice vt-notice-preview-bell" data-preview="bell">
+        <div class="vt-notice-head">
+            <StatusChip Tone="tone" Icon="@NotificationLabels.Icon(Severity)" Text="@NotificationLabels.Severity(Severity, L)" />
+        </div>
+        <h4 class="vt-notice-title">@title</h4>
+        <p class="vt-notice-body">@body</p>
+        <div class="vt-notice-actions">
+            @foreach (var option in options)
+            {
+                <span class="vt-notice-preview-action">@NotificationLabels.Option(option, L)</span>
+            }
+        </div>
+    </article>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public NotificationContentDTO Content { get; set; } = default!;
+    [Parameter] public NotificationSeverity Severity { get; set; }
+    private bool _norwegian;
+}

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Reflection;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Infrastructure;
 using Microsoft.AspNetCore.Components.Rendering;
@@ -225,21 +224,75 @@ public sealed class NotificationsRenderingTests
     [Fact]
     public void EditorKeepsExactRecipientAndStart()
     {
-        var editor = new VeloTime.WebUI.Mud.Client.Pages.Admin.Notifications();
-        typeof(PresentationComponentBase).GetProperty(nameof(PresentationComponentBase.Display))!.SetValue(editor, DisplayTestRendering.Utc);
-        Invoke(editor, "New");
-        Assert.Equal(NotificationSeverity.Info, Field(editor, "_severity"));
+        Assert.Equal(NotificationSeverity.Info, NotificationDraft.New(DateTimeOffset.UtcNow, DisplayTestRendering.Utc).Severity);
         var notice = Notice();
-        Invoke(editor, "Edit", new NotificationAdministrationDTO(notice.Id, 9, notice.Content, notice.Severity,
+        var draft = NotificationDraft.From(new NotificationAdministrationDTO(notice.Id, 9, notice.Content, notice.Severity,
             new(NotificationAudienceKind.User, RecipientIssuer: "https://Exact.invalid/", RecipientSubject: "Subject "),
-            notice.StartsAtUtc, notice.EndsAtUtc, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow));
-        Assert.Equal(NotificationSeverity.Warning, Field(editor, "_severity"));
-        Assert.Equal("https://Exact.invalid/", Field(editor, "_issuer"));
-        Assert.Equal("Subject ", Field(editor, "_subject"));
-        Assert.Equal(notice.StartsAtUtc, ((ZonedInstantDraft)Field(editor, "_start")!).Resolve(DisplayTestRendering.Utc));
+            notice.StartsAtUtc, notice.EndsAtUtc, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow), DisplayTestRendering.Utc);
+
+        var request = draft.Build(DisplayTestRendering.Utc).Request!;
+
+        Assert.Equal(NotificationSeverity.Warning, request.Severity);
+        Assert.Equal(new NotificationAudienceDTO(NotificationAudienceKind.User, null, "https://Exact.invalid/", "Subject "), request.Audience);
+        Assert.Equal(notice.StartsAtUtc, request.StartsAtUtc);
     }
 
-    private static async Task<string> Render<T>(string culture, ActiveNotificationsDTO? seed, FakeNotices? service = null) where T : IComponent
+    [Fact]
+    public void EditorChecksFieldsLikeTheApi()
+    {
+        var draft = NotificationDraft.New(DateTimeOffset.UtcNow, DisplayTestRendering.Utc);
+        draft.EnglishTitle = new string('x', NotificationLimits.MaximumTitleLength + 1);
+        draft.Audience = NotificationAudienceKind.Role;
+        draft.Role = " ";
+        draft.HasEnd = true;
+        draft.End = draft.Start;
+
+        var result = draft.Build(DisplayTestRendering.Utc);
+
+        Assert.Null(result.Request);
+        Assert.Equal([NotificationRules.TooLong], result.Errors["content.english.title"]);
+        Assert.Equal([NotificationRules.Required], result.Errors["content.norwegianBokmal.body"]);
+        Assert.Equal([NotificationRules.Required], result.Errors["audience.role"]);
+        Assert.Equal([NotificationRules.EndBeforeStart], result.Errors["endsAtUtc"]);
+        Assert.DoesNotContain("audience.recipientIssuer", result.Errors.Keys);
+    }
+
+    [Fact]
+    public void EditorSendsOnlyTheChosenAudienceFields()
+    {
+        var draft = NotificationDraft.New(DateTimeOffset.UtcNow, DisplayTestRendering.Utc);
+        draft.EnglishTitle = draft.EnglishBody = draft.NorwegianTitle = draft.NorwegianBody = "x";
+        draft.Audience = NotificationAudienceKind.User;
+        draft.Issuer = "issuer";
+        draft.Subject = "subject";
+        var before = draft.Signature;
+        draft.Audience = NotificationAudienceKind.Everyone;
+
+        var request = draft.Build(DisplayTestRendering.Utc).Request!;
+
+        Assert.Equal(new NotificationAudienceDTO(NotificationAudienceKind.Everyone), request.Audience);
+        Assert.NotEqual(before, draft.Signature);
+    }
+
+    [Theory]
+    [InlineData(NotificationSeverity.Info, "Info notices show in the bell only.")]
+    [InlineData(NotificationSeverity.Error, "Hide until I close the browser")]
+    public async Task PreviewShowsWhatReadersSee(NotificationSeverity severity, string expected)
+    {
+        var notice = Notice(severity, title: "Track closed");
+        var html = await Render<NotificationPreview>("en", null, parameters: new Dictionary<string, object?>
+        {
+            [nameof(NotificationPreview.Content)] = notice.Content,
+            [nameof(NotificationPreview.Severity)] = severity
+        });
+        Assert.Contains("Track closed", html);
+        Assert.Contains(expected, html);
+        Assert.Contains("data-preview=\"bell\"", html);
+        Assert.Equal(severity != NotificationSeverity.Info, html.Contains("data-preview=\"banner\""));
+    }
+
+    private static async Task<string> Render<T>(string culture, ActiveNotificationsDTO? seed, FakeNotices? service = null,
+        IDictionary<string, object?>? parameters = null) where T : IComponent
     {
         var services = new ServiceCollection();
         services.AddLogging(); services.AddMudServices();
@@ -256,23 +309,23 @@ public sealed class NotificationsRenderingTests
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
-            return (await renderer.RenderComponentAsync<WithPopovers<T>>()).ToHtmlString();
+            return (await renderer.RenderComponentAsync<WithPopovers<T>>(ParameterView.FromDictionary(new Dictionary<string, object?>
+                { [nameof(WithPopovers<T>.Values)] = parameters }))).ToHtmlString();
         });
     }
 
-    private static object? Field(object component, string name) =>
-        component.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(component);
-    private static object? Invoke(object component, string name, params object[] args) =>
-        component.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, args);
 
     /// <summary>Like the layout: the popover provider renders before the components that use it.</summary>
     public sealed class WithPopovers<T> : ComponentBase where T : IComponent
     {
+        [Parameter] public IDictionary<string, object?>? Values { get; set; }
+
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
             builder.OpenComponent<MudBlazor.MudPopoverProvider>(0);
             builder.CloseComponent();
             builder.OpenComponent<T>(1);
+            foreach (var (name, value) in Values ?? new Dictionary<string, object?>()) builder.AddComponentParameter(2, name, value);
             builder.CloseComponent();
         }
     }
@@ -326,10 +379,43 @@ public sealed class NotificationsRenderingTests
             return Task.CompletedTask;
         }
 
-        public Task<IReadOnlyList<NotificationAdministrationDTO>> AdministrationAsync(CancellationToken ct) => throw new NotSupportedException();
-        public Task<NotificationAdministrationDTO> GetAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
-        public Task<NotificationAdministrationDTO> CreateAsync(CreateNotificationRequest request, CancellationToken ct) => throw new NotSupportedException();
-        public Task<NotificationAdministrationDTO> UpdateAsync(Guid id, UpdateNotificationRequest request, CancellationToken ct) => throw new NotSupportedException();
-        public Task<NotificationAdministrationDTO> EndAsync(Guid id, long version, CancellationToken ct) => throw new NotSupportedException();
+        /// <summary>The admin list; saves bump the version and a stale version is a conflict, like the API.</summary>
+        public List<NotificationAdministrationDTO> Admin { get; } = [];
+
+        public Task<IReadOnlyList<NotificationAdministrationDTO>> AdministrationAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<NotificationAdministrationDTO>>(Admin.ToList());
+
+        public Task<NotificationAdministrationDTO> GetAsync(Guid id, CancellationToken ct) => Task.FromResult(Find(id));
+
+        public Task<NotificationAdministrationDTO> CreateAsync(CreateNotificationRequest request, CancellationToken ct)
+        {
+            var now = DateTimeOffset.UtcNow;
+            var created = new NotificationAdministrationDTO(Guid.NewGuid(), 1, request.Content, request.Severity, request.Audience,
+                request.StartsAtUtc, request.EndsAtUtc, now, now);
+            Admin.Add(created);
+            return Task.FromResult(created);
+        }
+
+        public Task<NotificationAdministrationDTO> UpdateAsync(Guid id, UpdateNotificationRequest request, CancellationToken ct) =>
+            Task.FromResult(Replace(id, request.ExpectedVersion, old => old with
+            {
+                Content = request.Content, Severity = request.Severity, Audience = request.Audience,
+                StartsAtUtc = request.StartsAtUtc, EndsAtUtc = request.EndsAtUtc
+            }));
+
+        public Task<NotificationAdministrationDTO> EndAsync(Guid id, long version, CancellationToken ct) =>
+            Task.FromResult(Replace(id, version, old => old with { EndsAtUtc = DateTimeOffset.UtcNow }));
+
+        private NotificationAdministrationDTO Find(Guid id) =>
+            Admin.FirstOrDefault(n => n.Id == id) ?? throw new NotificationUiException(404, NotificationErrorCodes.NotFound);
+
+        private NotificationAdministrationDTO Replace(Guid id, long expected, Func<NotificationAdministrationDTO, NotificationAdministrationDTO> change)
+        {
+            var old = Find(id);
+            if (old.Version != expected) throw new NotificationUiException(409, NotificationErrorCodes.VersionConflict);
+            var updated = change(old) with { Version = old.Version + 1, UpdatedAtUtc = DateTimeOffset.UtcNow };
+            Admin[Admin.IndexOf(old)] = updated;
+            return updated;
+        }
     }
 }
