@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
+  <data name="NotificationsHideOptionsBySeverity" xml:space="preserve"><value>Readers can hide info notices for good, warnings for good or for a day, and errors only for their current browser session.</value></data>
   <data name="NotificationsNoActive" xml:space="preserve"><value>No active notifications.</value></data>
   <data name="NotificationsRefreshList" xml:space="preserve"><value>Refresh list</value></data>
   <data name="NotificationsSaving" xml:space="preserve"><value>Saving dismissal…</value></data>

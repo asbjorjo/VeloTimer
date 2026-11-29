@@ -7,7 +7,7 @@ public sealed class CiWorkflowTests
 {
     private const string FacilitiesConnectionKey = "FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION";
     private static readonly string[] NotificationConnectionKeys =
-        ["NOTIFICATIONS_API_TEST_ADMIN_CONNECTION", "NOTIFICATIONS_WORKER_TEST_ADMIN_CONNECTION"];
+        ["NOTIFICATIONS_API_TEST_ADMIN_CONNECTION"];
 
     private const string RequirePostgresKey = "VELOTIME_TEST_REQUIRE_POSTGRES";
     private const string TestCommand = "dotnet test VeloTimer.sln --logger \"trx\" /p:CollectCoverage=true /p:CoverletOutputFormat=lcov";
@@ -107,7 +107,6 @@ public sealed class CiWorkflowTests
 
     [Theory]
     [InlineData("NOTIFICATIONS_API_TEST_ADMIN_CONNECTION")]
-    [InlineData("NOTIFICATIONS_WORKER_TEST_ADMIN_CONNECTION")]
     public void IntegrationCi_RequiresNotificationEnvironmentSoGatedTestsCannotSilentlySkip(string key)
     {
         if (!string.Equals(Environment.GetEnvironmentVariable(RequirePostgresKey), "true", StringComparison.OrdinalIgnoreCase))

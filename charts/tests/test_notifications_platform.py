@@ -106,34 +106,16 @@ class NotificationsPlatformTests(unittest.TestCase):
     def test_ci_runs_notifications_api_and_worker_postgres_fixtures(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
         job = workflow["jobs"]["integration"]
-        connection_names = (
-            "NOTIFICATIONS_API_TEST_ADMIN_CONNECTION",
-            "NOTIFICATIONS_WORKER_TEST_ADMIN_CONNECTION",
-        )
-        connections = [job["env"].get(name) for name in connection_names]
-        self.assertTrue(all(connections))
-        self.assertTrue(connections[0] == connections[1])
-        self.assertTrue(all("Host=localhost;" in connection for connection in connections))
+        connection = job["env"].get("NOTIFICATIONS_API_TEST_ADMIN_CONNECTION")
+        self.assertTrue(connection)
+        self.assertIn("Host=localhost;", connection)
+        self.assertNotIn("NOTIFICATIONS_WORKER_TEST_ADMIN_CONNECTION", job["env"])
         self.assertEqual("postgres:17-alpine", job["services"]["postgres"]["image"])
 
-    def test_processor_is_enabled_by_default_and_receives_runtime_dependencies(self):
+    def test_notifications_processor_is_not_deployed(self):
         documents = render()
-        processor = self.named(documents, "Deployment", "module-notifications-processor")
-        global_image = yaml.safe_load(
-            (ROOT / "charts/velotime/values.yaml").read_text()
-        )["global"]["image"]
-        self.assertEqual(
-            f"{global_image['repository']}velotime-module-notifications-processor:{global_image['tag']}",
-            container(processor)["image"],
-        )
-        self.assertIn(
-            "ConnectionStrings__MessageBus",
-            (ROOT / "charts/velotime/charts/module-notifications-processor/templates/secrets.yaml").read_text(),
-        )
-        self.assertIn("ConnectionStrings__velotimedb",
-                      (ROOT / "charts/velotime/charts/module-notifications-processor/templates/secrets.yaml").read_text())
-        self.assertIn("ConnectionStrings__cache",
-                      (ROOT / "charts/velotime/charts/module-notifications-processor/templates/secrets.yaml").read_text())
+        self.assertFalse(any(doc["metadata"]["name"] == "module-notifications-processor" for doc in documents))
+        self.assertFalse((ROOT / "charts/velotime/charts/module-notifications-processor").exists())
 
     def test_webui_has_api_discovery_and_messagebus_secret(self):
         runtime_documents = render("webui.secrets.MessageBus=synthetic-bus")
@@ -165,10 +147,8 @@ class NotificationsPlatformTests(unittest.TestCase):
         self.assertNotIn("SessionAssertion", apphost)
         self.assertNotIn("notification-session-assertion-private-key", apphost)
         self.assertNotIn("RSA.Create", apphost)
-        self.assertIn("AddProject<Projects.VeloTime_Module_Notifications_Processor>", apphost)
+        self.assertNotIn("VeloTime_Module_Notifications_Processor", apphost)
         self.assertIn("notificationsapi.WaitForCompletion(notificationsmigrator)", apphost)
-        self.assertIn("notificationsproc.WaitForCompletion(notificationsmigrator)", apphost)
-        self.assertIn("notificationsproc.WaitForCompletion(messagebustopology)", apphost)
         self.assertIn("frontend.WaitForCompletion(messagebustopology)", apphost)
 
     def test_notifications_migration_job_is_enabled_by_api_migration_setting(self):
@@ -180,19 +160,6 @@ class NotificationsPlatformTests(unittest.TestCase):
         ]
         self.assertEqual(1, len(jobs))
         self.assertIn("velotime-module-notifications-migration:", jobs[0]["spec"]["template"]["spec"]["containers"][0]["image"])
-
-    def test_processor_migration_setting_also_enables_notifications_migration(self):
-        documents = render(
-            "module-notifications-api.migration.enabled=false",
-            "module-notifications-processor.migration.enabled=true",
-        )
-        jobs = [
-            doc for doc in documents
-            if doc["kind"] == "Job"
-            and doc["metadata"].get("labels", {}).get("velotime.io/migration-domain") == "notifications"
-        ]
-        self.assertEqual(1, len(jobs))
-
 
 if __name__ == "__main__":
     unittest.main()
