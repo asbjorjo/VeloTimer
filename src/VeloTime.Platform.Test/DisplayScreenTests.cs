@@ -303,6 +303,32 @@ public sealed class DisplayScreenTests
     }
 
     [Fact]
+    public async Task ScreenAnswersCarryTheVeloTimeMarkerAndFrameNotFoundNamesItsCode()
+    {
+        var (app, api) = await App();
+        await using var _ = app;
+        var client = app.GetTestClient();
+
+        using (var screen = await client.GetAsync("/display/sample"))
+            Assert.Equal("1", screen.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
+        using (var missing = await client.GetAsync("/display/nope"))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+            Assert.Equal("1", missing.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
+        }
+        using (var frame = await client.GetAsync("/bff/displays/nope/frame?page=0"))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, frame.StatusCode);
+            Assert.Equal("application/problem+json", frame.Content.Headers.ContentType!.MediaType);
+            Assert.Contains($"\"code\":\"{DisplayErrorCodes.NotFound}\"", await frame.Content.ReadAsStringAsync());
+        }
+        api.Override = _ => throw new HttpRequestException("down");
+        using var outage = await client.GetAsync("/display/sample");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, outage.StatusCode);
+        Assert.Equal("1", outage.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
+    }
+
+    [Fact]
     public async Task AnonymousReaderDoesNotRetryAFailedUpstreamRead()
     {
         var api = new DisplaySamples.FakeDisplaysApi(_ => null)

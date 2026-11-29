@@ -1,13 +1,20 @@
 // Info screen driver for /display/{slug} (docs/info-screens-plan.md, "Screens, refresh and preview").
 // No framework and no cookies: polls the current page's HTML fragment with an ETag and swaps it in only when it
 // changed, rotates pages on their durations, keeps the last content and shows "offline since" when the network
-// drops (retrying with backoff up to 60 s), reloads after an admin saves (new display version) and once a night,
-// and ticks the header clock every second. The pure helpers are exported for node --test.
+// drops (retrying with backoff up to 60 s), reloads after an admin saves (new display version), when the display
+// is gone and once a night, and ticks the header clock every second. A reload only happens after a probe of the
+// screen document shows VeloTime answering, so a proxy or ingress error never replaces the screen with a page that
+// has no script. The pure helpers and start() (with injectable fetch, clock, reload and timers) are exported for
+// node --test.
 
 export const MaximumBackoffMs = 60_000;
 export const NightlyReloadHour = 3;
 export const RequestTimeoutMs = 10_000;
 export const DefaultPageSeconds = 15;
+/** Header on every VeloTime /display/{slug} answer, including its 404 and 503 pages. */
+export const MarkerHeader = "X-VeloTime-Display";
+/** Problem code of a frame 404 for an unknown or disabled display (DisplayErrorCodes.NotFound). */
+export const NotFoundCode = "displays.not_found";
 
 /** Delay before the next poll: the refresh interval, doubled per consecutive failure, at most 60 s. */
 export function backoffDelay(failures, refreshSeconds) {
@@ -65,8 +72,28 @@ export function versionChanged(pageVersion, responseVersion) {
         String(responseVersion) !== String(pageVersion);
 }
 
+/** True for VeloTime's own frame 404 (problem+json with the displays.not_found code), not a proxy's 404. */
+export async function isDisplayNotFound(response) {
+    if (response.status !== 404) return false;
+    const type = response.headers.get("Content-Type") || "";
+    if (!type.toLowerCase().startsWith("application/problem+json")) return false;
+    try { return (await response.json())?.code === NotFoundCode; } catch { return false; }
+}
+
+/** True when a probe of the screen document shows that reloading lands on a VeloTime page with its script or refresh. */
+export function screenAnswers(response) {
+    return response.status === 200 || (response.status === 404 && response.headers.get(MarkerHeader) === "1");
+}
+
+function defaultCreateFrame(html) {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    return template.content.querySelector("[data-display-frame]");
+}
+
 export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThis), now = () => new Date(),
-    reload = () => location.reload(), setTimer = setTimeout, clearTimer = clearTimeout, setTicker = setInterval } = {}) {
+    reload = () => location.reload(), setTimer = setTimeout, clearTimer = clearTimeout, setTicker = setInterval,
+    createFrame = defaultCreateFrame } = {}) {
     const slug = root.dataset.slug;
     const version = root.dataset.version;
     const timeZone = root.dataset.timeZone || "UTC";
@@ -80,16 +107,39 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
     let failures = 0;
     let offlineSince = null;
     let pollTimer = null;
-    let reloading = false;
+    let reloading = false; // a reload probe is underway
+    let reloaded = false; // reload() was called: stop polling and rotating
+    let inFlight = null;
     const current = () => root.querySelector("[data-display-frame]");
     if (root.dataset.frameEtag && current()) frames.set(0, { etag: root.dataset.frameEtag, html: current().outerHTML });
 
-    const doReload = () => { if (!reloading) { reloading = true; reload(); } };
+    /** fetch with the 10 s timeout; credentials are never sent. */
+    const request = async (url, headers = {}) => {
+        const controller = typeof AbortController === "function" ? new AbortController() : null;
+        const timeout = controller ? setTimer(() => controller.abort(), RequestTimeoutMs) : null;
+        try {
+            return await fetchImpl(url, { cache: "no-store", credentials: "omit", signal: controller?.signal, headers });
+        } finally {
+            if (timeout !== null) clearTimer(timeout);
+        }
+    };
+
+    /**
+     * Reload only when the screen document answers as VeloTime's; otherwise keep the content, show offline and let
+     * the next poll (or the nightly check after it) try again.
+     */
+    const requestReload = async () => {
+        if (reloading) return;
+        reloading = true;
+        let answers = false;
+        try { answers = screenAnswers(await request(`/display/${encodeURIComponent(slug)}`)); } catch { answers = false; }
+        if (answers) { reloaded = true; reload(); return; }
+        reloading = false;
+        markOffline();
+    };
 
     const swap = html => {
-        const template = document.createElement("template");
-        template.innerHTML = html;
-        const next = template.content.querySelector("[data-display-frame]");
+        const next = createFrame(html);
         const existing = current();
         if (next && existing) existing.replaceWith(next);
         tickClock();
@@ -111,23 +161,27 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
         });
     };
 
-    const load = async index => {
+    const pageOfFrame = () => Number(current()?.dataset.page ?? 0);
+
+    /** Show the cached frame of the current page, when this screen has seen it and is showing another page. */
+    const showCached = () => {
+        const cached = frames.get(page);
+        if (cached && page !== pageOfFrame()) swap(cached.html);
+    };
+
+    const fetchFrame = async index => {
         const cached = frames.get(index);
-        const controller = typeof AbortController === "function" ? new AbortController() : null;
-        const timeout = controller ? setTimer(() => controller.abort(), RequestTimeoutMs) : null;
         try {
-            const response = await fetchImpl(`/bff/displays/${encodeURIComponent(slug)}/frame?page=${index}`, {
-                cache: "no-store", credentials: "omit", signal: controller?.signal,
-                headers: cached ? { "If-None-Match": cached.etag } : {}
-            });
-            if (response.status === 404) { doReload(); return; }
+            const response = await request(`/bff/displays/${encodeURIComponent(slug)}/frame?page=${index}`,
+                cached ? { "If-None-Match": cached.etag } : {});
+            if (response.status === 404 && await isDisplayNotFound(response)) { await requestReload(); return; }
             if (response.status === 304 && cached) {
-                if (index === page && index !== pageOfFrame()) swap(cached.html);
+                if (index === page) showCached();
                 markOnline();
                 return;
             }
             if (response.status !== 200) throw new Error(`frame ${response.status}`);
-            if (versionChanged(version, response.headers.get("X-Display-Version"))) { doReload(); return; }
+            if (versionChanged(version, response.headers.get("X-Display-Version"))) { await requestReload(); return; }
             const html = await response.text();
             const etag = response.headers.get("ETag");
             if (etag) frames.set(index, { etag, html });
@@ -135,30 +189,41 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
             markOnline();
         } catch {
             // Keep the last content; on a page change show the cached page if this screen has seen it before.
-            if (cached && index === page && index !== pageOfFrame()) swap(cached.html);
+            if (index === page) showCached();
             markOffline();
-        } finally {
-            if (timeout !== null) clearTimer(timeout);
         }
     };
 
-    const pageOfFrame = () => Number(current()?.dataset.page ?? 0);
+    /** Fetch the current page; at most one request is in flight, and a caller during one waits for it. */
+    const load = () => inFlight ??= fetchFrame(page).finally(() => { inFlight = null; });
 
     const schedulePoll = () => {
         if (pollTimer !== null) clearTimer(pollTimer);
+        if (reloaded) return;
         pollTimer = setTimer(async () => {
             pollTimer = null;
-            await load(page);
+            await load();
             schedulePoll();
         }, backoffDelay(failures, refreshSeconds));
     };
 
     const rotate = () => {
-        if (count < 2) return;
+        if (count < 2 || reloaded) return;
         setTimer(async () => {
+            if (reloaded) return;
             page = nextPage(page, count);
-            await load(page);
-            schedulePoll();
+            if (failures > 0 || reloading) {
+                // Offline: rotate through what this screen has seen and leave fetching to the backed-off poll.
+                showCached();
+            } else {
+                if (inFlight) await inFlight;
+                if (failures === 0 && !reloading) {
+                    await load();
+                    schedulePoll();
+                } else {
+                    showCached();
+                }
+            }
             rotate();
         }, pageDuration(durations, page));
     };
@@ -166,14 +231,14 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
     function tickClock() {
         const date = now();
         root.querySelectorAll("[data-display-clock]").forEach(clock => { clock.textContent = formatClock(date, timeZone); });
-        if (failures === 0 && shouldNightlyReload(date, loadedAt, timeZone)) doReload();
+        if (failures === 0 && !reloading && shouldNightlyReload(date, loadedAt, timeZone)) requestReload();
     }
 
     tickClock();
     setTicker(tickClock, 1000);
     schedulePoll();
     rotate();
-    return { state: () => ({ page, failures, offlineSince, frames: frames.size }) };
+    return { state: () => ({ page, failures, offlineSince, frames: frames.size, reloading, inFlight: inFlight !== null }) };
 }
 
 if (typeof document !== "undefined") {

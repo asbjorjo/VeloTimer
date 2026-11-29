@@ -379,16 +379,20 @@ to the browser. The table distinguishes loading, empty data, and retryable error
 cookie banner or cookies), in the display's language and theme, with page 0 inline so it shows without script.
 `wwwroot/display.js` polls `GET /bff/displays/{slug}/frame?page={n}` every `refreshSeconds` with `If-None-Match`
 and swaps the frame only on 200, rotates pages on their durations, keeps the last content with an "offline since"
-marker during outages (retrying with backoff up to 60 s), and reloads after a save (`X-Display-Version`) and once
-a night between 03:00 and 04:00 display time. The other anonymous BFF reads are `GET /bff/displays/{slug}/content`
+marker during outages (retrying with backoff up to 60 s; while offline it rotates only through frames it has
+cached), and reloads after a save (`X-Display-Version`), when the frame answers VeloTime's own 404
+(`application/problem+json` with `code` `displays.not_found`) and once a night between 03:00 and 04:00 display
+time. Any other 404 counts as an outage. Before reloading it probes `GET /display/{slug}` and reloads only on a 200 or
+a 404 carrying `X-VeloTime-Display: 1` (set on the screen document and its 404 and 503 pages); otherwise it keeps the
+last content, shows offline and tries again on a later poll, so a proxy error page never replaces the screen. The other anonymous BFF reads are `GET /bff/displays/{slug}/content`
 (the Displays content JSON and ETag passed through, 304 on a match) and `GET /bff/displays/assets/{id}` (asset bytes
 with the API's ETag, immutable caching, `nosniff` and the asset CSP). WebUI reads Displays without a token through
 the `displays-anonymous` client, which does not retry and gives up after 8 s (the screen retries on its own
 schedule). An unknown or disabled slug is a plain 404 page that retries every 5 minutes; a
 Displays outage on first load is a 503 page that retries after 30 s. See
 [docs/info-screens-plan.md](docs/info-screens-plan.md) and the `DisplayFrame` components in
-`WebUI.Mud.Client/Components/Displays`; `node --test src/VeloTime.Platform.Test/DisplayScreen.test.mjs` covers the
-script's timing rules.
+`WebUI.Mud.Client/Components/Displays`; `node --test src/VeloTime.Platform.Test/DisplayScreen.test.mjs` (run in CI)
+covers the script's timing rules and its poll, rotation and reload loop.
 
 Admins with the `Displays.Admin` policy (realm role `displays-admin` or `velotime-admin`) manage screens under
 **Info screens** in the admin rail. `/admin/displays` lists every screen with its address, facility, page count,

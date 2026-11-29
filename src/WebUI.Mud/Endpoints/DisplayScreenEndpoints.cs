@@ -25,6 +25,11 @@ internal static class DisplayScreenEndpoints
     internal const string AssetRoute = "/bff/displays/assets/{id:guid}";
     /// <summary>Response header on a 200 frame: the display version, so the screen reloads after a save.</summary>
     internal const string VersionHeader = "X-Display-Version";
+    /// <summary>
+    /// Marks every <c>/display/{slug}</c> answer (screen, 404 and 503 pages) as VeloTime's, so display.js reloads
+    /// only when the reload lands on a page that can carry on, never on a proxy or ingress error page.
+    /// </summary>
+    internal const string MarkerHeader = "X-VeloTime-Display";
     internal const string AssetSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; img-src data:";
     internal const string ScreenSecurityPolicy =
         "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; " +
@@ -51,6 +56,7 @@ internal static class DisplayScreenEndpoints
         NoSniff(http);
         http.Response.Headers.CacheControl = "no-cache";
         http.Response.Headers.ContentSecurityPolicy = ScreenSecurityPolicy;
+        http.Response.Headers[MarkerHeader] = "1";
         DisplayContentReader.ContentResult result;
         try { result = await reader.ReadContentAsync(slug, null, ct); }
         catch (Exception e) when (Dependency(e, http))
