@@ -1099,4 +1099,7 @@
   <data name="NoTranspondersHelp" xml:space="preserve">
     <value>Registrer koden på brikken din for å knytte passeringene til profilen din.</value>
   </data>
+  <data name="InstallationOverview" xml:space="preserve">
+    <value>Oversikt</value>
+  </data>
 </root>

@@ -221,7 +221,7 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-tiles.mb-0 { margin-bottom: 0; }
 
 /* Account: tabs over sections, inline language and theme, linked sign-ins as rows. */
-.vt-account-tabs .mud-tabs-tabbar { background: transparent; border-bottom: 1px solid var(--mud-palette-lines-default); }
+.vt-account-tabs .mud-tabs-tabbar, .vt-tabs .mud-tabs-tabbar { background: transparent; border-bottom: 1px solid var(--mud-palette-lines-default); }
 .vt-account-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; }
 .vt-account-row .language-selector { min-width: 200px; }
 .vt-linked-accounts { display: grid; gap: 8px; }
@@ -254,3 +254,23 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-transponder-facts dt { color: var(--mud-palette-text-secondary); }
 .vt-transponder-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
 .vt-transponder-card-actions { display: flex; align-items: center; gap: 4px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--mud-palette-lines-default); }
+
+/* Admin editors: the save action sticks to the bottom of the viewport while there are unsaved changes. */
+.vt-save-bar { display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px; }
+.vt-save-bar-dirty { position: sticky; bottom: 0; z-index: 2; margin: 20px -20px -20px; padding: 12px 20px; background: var(--mud-palette-surface); border-top: 1px solid var(--mud-palette-lines-default); box-shadow: 0 -4px 12px rgba(10, 16, 32, 0.08); }
+
+/* Loop health overview: one card per installation, a strip with one segment per loop coloured by state. */
+.vt-wrap { overflow-wrap: anywhere; }
+.vt-loop-cards { display: grid; gap: 16px; }
+.vt-loop-card { display: grid; gap: 12px; padding: 18px 20px; background: var(--mud-palette-surface); border: 1px solid var(--mud-palette-lines-default); border-radius: var(--vt-radius-card); }
+.vt-loop-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
+.vt-loop-card-title { font-family: var(--vt-font-display); font-size: 1.35rem; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
+.vt-loop-strip { display: flex; gap: 3px; height: 12px; }
+.vt-loop-segment { flex: 1 1 0; border-radius: 3px; background: var(--vt-tone, var(--vt-tone-neutral)); }
+.vt-loop-segment.vt-tone-success, .loop-health-sparkline.vt-tone-success { --vt-tone: var(--vt-tone-success); color: var(--vt-tone-success); }
+.vt-loop-segment.vt-tone-warning, .loop-health-sparkline.vt-tone-warning { --vt-tone: var(--vt-tone-warning); color: var(--vt-tone-warning); }
+.vt-loop-segment.vt-tone-error, .loop-health-sparkline.vt-tone-error { --vt-tone: var(--vt-tone-error); color: var(--vt-tone-error); }
+.vt-loop-segment.vt-tone-neutral { --vt-tone: var(--mud-palette-lines-default); }
+.vt-loop-worst { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vt-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 16px; }
+.vt-section.mb-0 { margin-bottom: 0; }

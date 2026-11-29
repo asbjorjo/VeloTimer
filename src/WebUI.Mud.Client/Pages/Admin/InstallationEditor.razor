@@ -16,12 +16,33 @@
 <PageTitle>@L["InstallationEditor"]</PageTitle>
 <NavigationLock ConfirmExternalNavigation="@(_dirty || _pointEditing)" OnBeforeInternalNavigation="ConfirmNavigation" />
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
-    <MudBreadcrumbs Items="@(new List<BreadcrumbItem> { new(L["Installations"].Value, "/admin/timing/installations"), new(_installation?.AgentId ?? L["NewInstallation"].Value, null, true) })" />
-    <MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-4">@(_installation?.AgentId ?? L["NewInstallation"])</MudText>
-    @if (_error is not null) { <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert> }
-    @if (_loading) { <MudProgressLinear Indeterminate="true" /> }
+    <PageHeader Title="@(_installation?.AgentId ?? L["NewInstallation"].Value)" Subtitle="@(_installation?.Description)">
+        <Actions>
+            <MudButton Href="/admin/timing/installations" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Disabled="_busy">@L["BackToInstallations"]</MudButton>
+            @if (_installation is not null)
+            {
+                <MudButton Href="@($"/admin/timing/installations/{_installation.Id}/loop-health")" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ShowChart">@L["LoopHealthTitle"]</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+    @if (_error is not null) { <ErrorState Message="@_error" /> }
+    @if (_loading) { <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="3" /> }
     else if (_found)
     {
+        @if (_installation is not null)
+        {
+            var (tone, statusText) = Status(_installation.LastSeen);
+            <div class="vt-tiles">
+                <StatTile Label="@L["Status"]" Value="@statusText" Tone="tone" TestId="installation-status" />
+                <StatTile Label="@L["LastSeen"]" Value="@(_installation.LastSeen is { } seen ? Display.ShortTimestamp(new DateTimeOffset(DateTime.SpecifyKind(seen, DateTimeKind.Utc))) : "-")" Tone="StatusTone.Info" />
+                <StatTile Label="@L["TimingPoints"]" Value="@_installation.TimingPoints.Count.ToString(Display.NumberCulture)" Tone="StatusTone.Neutral" />
+                <StatTile Label="@L["Facility"]" Value="@(_facilities.FirstOrDefault(facility => facility.Id == _installation.FacilityId)?.Name ?? L["Unassigned"].Value)" Tone="StatusTone.Neutral" />
+            </div>
+        }
+        <MudTabs Elevation="0" Rounded="false" Border="false" ApplyEffectsToContainer="true" PanelClass="pt-4" Class="vt-tabs" KeepPanelsAlive="true"
+                 aria-label="@L["InstallationEditor"]">
+        <MudTabPanel Text="@L["InstallationOverview"]" ID="@("overview")">
+        <PageSection>
         <MudForm @ref="_installationForm">
             <MudGrid>
                 <MudItem xs="12" md="6"><MudTextField @bind-Value="_agentId" @bind-Value:after="MarkDirty" Label="@L["AgentId"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _pointEditing || _installation?.LastSeen is not null)" /></MudItem>
@@ -33,26 +54,50 @@
                 </MudSelect></MudItem>
                 <MudItem xs="12" md="6"><MudTextField @bind-Value="_description" @bind-Value:after="MarkDirty" Label="@L["Description"]" Disabled="@(_busy || _pointEditing)" /></MudItem>
             </MudGrid>
-            <MudStack Row="true" Spacing="3" Class="my-5">
+            <div class="@(_dirty ? "vt-save-bar vt-save-bar-dirty" : "vt-save-bar")">
                 <MudButton StartIcon="@Icons.Material.Filled.Save" Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveInstallation" Disabled="@(_busy || _pointEditing || !_dirty)">@L["SaveInstallation"]</MudButton>
-                <MudButton Href="/admin/timing/installations" Disabled="_busy">@L["BackToInstallations"]</MudButton>
-            </MudStack>
+            </div>
         </MudForm>
+        </PageSection>
+        </MudTabPanel>
         @if (_installation is not null)
         {
-            <MudDivider Class="my-6" />
-            <AgentCapabilitiesPanel InstallationId="_installation.Id" Report="_installation.Capabilities" Disabled="_busy" />
-            <MudDivider Class="my-6" />
-            <PassingReplayPanel InstallationId="_installation.Id" Report="_installation.Capabilities" LastSeen="_installation.LastSeen"
-                                LoopIds="@_installation.TimingPoints.Select(point => point.SystemId).OrderBy(id => id).ToList()" Disabled="_busy" />
-            <MudDivider Class="my-6" />
-            <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-4">
-                <MudText Typo="Typo.h6">@L["TimingPoints"]</MudText><MudSpacer />
-                <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="() => EditPoint(null)" Disabled="@(_busy || _dirty || _pointEditing)">@L["NewTimingPoint"]</MudButton>
-            </MudStack>
+            <MudTabPanel Text="@L["TimingPoints"]" ID="@("points")">
+            <PageSection Title="@L["TimingPoints"]">
+                <Actions>
+                    <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Outlined" Color="Color.Primary" OnClick="() => EditPoint(null)" Disabled="@(_busy || _dirty || _pointEditing)">@L["NewTimingPoint"]</MudButton>
+                </Actions>
+                <ChildContent>
+            <AdminTable T="TimingPointDTO" Items="_installation.TimingPoints" Paged="false" EmptyTitle="@L["NoTimingPoints"]" EmptyIcon="@Icons.Material.Outlined.Sensors">
+                <HeaderContent><MudTh>@L["SystemId"]</MudTh><MudTh>@L["Description"]</MudTh><MudTh>@L["Coursepoint"]</MudTh></HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="@L["SystemId"]">@context.SystemId</MudTd><MudTd DataLabel="@L["Description"]">@context.Description</MudTd>
+                    <MudTd DataLabel="@L["Coursepoint"]">@(_coursePoints.FirstOrDefault(point => point.TimingPointId == context.Id)?.Name ?? L["Unlinked"])</MudTd>
+                </RowTemplate>
+                <RowActions>
+                    <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="() => EditPoint(context)" Disabled="@(_busy || _dirty || _pointEditing)">@L["EditTimingPoint"]</MudMenuItem>
+                    <MudMenuItem Icon="@Icons.Material.Filled.DeleteOutline" IconColor="Color.Error" OnClick="() => DeletePoint(context)" Disabled="@(_busy || _dirty || _pointEditing)">@L["DeleteTimingPoint"]</MudMenuItem>
+                </RowActions>
+            </AdminTable>
+                </ChildContent>
+            </PageSection>
+            </MudTabPanel>
+            <MudTabPanel Text="@L["AgentCapabilities"]" ID="@("capabilities")">
+                <PageSection><AgentCapabilitiesPanel InstallationId="_installation.Id" Report="_installation.Capabilities" Disabled="_busy" /></PageSection>
+            </MudTabPanel>
+            <MudTabPanel Text="@L["PassingReplays"]" ID="@("replay")">
+                <PageSection><PassingReplayPanel InstallationId="_installation.Id" Report="_installation.Capabilities" LastSeen="_installation.LastSeen"
+                                    LoopIds="@_installation.TimingPoints.Select(point => point.SystemId).OrderBy(id => id).ToList()" Disabled="_busy" /></PageSection>
+            </MudTabPanel>
+        }
+        </MudTabs>
+        @if (_installation is not null)
+        {
+            <EditorDrawer Open="_pointEditing" Title="@(_pointId.HasValue ? L["EditTimingPoint"] : L["NewTimingPoint"])" Busy="_busy" OnClose="CancelPoint" Width="min(640px, 100vw)">
+            <ChildContent>
             @if (_pointEditing)
             {
-                <MudForm @ref="_pointForm" Class="mb-6">
+                <MudForm @ref="_pointForm">
                     <MudGrid>
                         <MudItem xs="12" md="4"><MudTextField @bind-Value="_pointSystemId" Label="@L["HardwareSystemId"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="_busy" /></MudItem>
                         <MudItem xs="12" md="4"><MudTextField @bind-Value="_pointDescription" Label="@L["Description"]" Disabled="_busy" /></MudItem>
@@ -109,24 +154,14 @@
                             <MudButton OnClick="ClearAssociationConflict" Disabled="_busy">@L["Cancel"]</MudButton>
                         </MudStack>
                     }
-                    <MudStack Row="true" Class="mt-4" Spacing="3">
-                        <MudButton StartIcon="@Icons.Material.Filled.Save" Color="Color.Primary" Variant="Variant.Filled" OnClick="SavePoint" Disabled="@(_busy || _conflictPreview is not null || (_associationMode == "interval" && !Display.IsReady))">@L["SaveTimingPoint"]</MudButton>
-                        <MudButton OnClick="CancelPoint" Disabled="_busy">@L["Cancel"]</MudButton>
-                    </MudStack>
                 </MudForm>
             }
-            <MudTable T="TimingPointDTO" Items="_installation.TimingPoints" Dense="true" Hover="true" Elevation="0">
-                <HeaderContent><MudTh>@L["SystemId"]</MudTh><MudTh>@L["Description"]</MudTh><MudTh>@L["Coursepoint"]</MudTh><MudTh /></HeaderContent>
-                <RowTemplate>
-                    <MudTd DataLabel="@L["SystemId"]">@context.SystemId</MudTd><MudTd DataLabel="@L["Description"]">@context.Description</MudTd>
-                    <MudTd DataLabel="@L["Coursepoint"]">@(_coursePoints.FirstOrDefault(point => point.TimingPointId == context.Id)?.Name ?? L["Unlinked"])</MudTd>
-                    <MudTd DataLabel="@L["Actions"]">
-                        <MudTooltip Text="@L["EditTimingPoint"]"><MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="() => EditPoint(context)" Disabled="@(_busy || _dirty || _pointEditing)" aria-label="@L["EditTimingPoint"]" /></MudTooltip>
-                        <MudTooltip Text="@L["DeleteTimingPoint"]"><MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Color="Color.Error" OnClick="() => DeletePoint(context)" Disabled="@(_busy || _dirty || _pointEditing)" aria-label="@L["DeleteTimingPoint"]" /></MudTooltip>
-                    </MudTd>
-                </RowTemplate>
-                <NoRecordsContent><MudText>@L["NoTimingPoints"]</MudText></NoRecordsContent>
-            </MudTable>
+            </ChildContent>
+            <Actions>
+                <MudButton OnClick="CancelPoint" Disabled="_busy">@L["Cancel"]</MudButton>
+                <MudButton StartIcon="@Icons.Material.Filled.Save" Color="Color.Primary" Variant="Variant.Filled" OnClick="SavePoint" Disabled="@(_busy || _conflictPreview is not null || (_associationMode == "interval" && !Display.IsReady))">@L["SaveTimingPoint"]</MudButton>
+            </Actions>
+            </EditorDrawer>
         }
     }
 </MudContainer>
@@ -190,6 +225,15 @@
         finally { _loading = false; }
     }
     private void MarkDirty() => _dirty = true;
+    /// <summary>Agent reachability from its last message: online within two minutes, idle within an hour.</summary>
+    private (StatusTone, string) Status(DateTime? lastSeen)
+    {
+        if (lastSeen is not { } seen) return (StatusTone.Neutral, L["NeverSeen"]);
+        var age = DateTime.UtcNow - DateTime.SpecifyKind(seen, DateTimeKind.Utc);
+        return age <= TimeSpan.FromMinutes(2) ? (StatusTone.Success, L["Online"])
+            : age <= TimeSpan.FromHours(1) ? (StatusTone.Warning, L["Idle"])
+            : (StatusTone.Error, L["Offline"]);
+    }
     private async Task SaveInstallation()
     {
         await _installationForm!.ValidateAsync();
