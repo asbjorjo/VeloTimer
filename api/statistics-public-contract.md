@@ -123,6 +123,16 @@ SQL query and both transports and refreshes OpenAPI/NSwag through the build pipe
 UI, indexing migration and runtime regression/query-plan validation are separate gates.
 Existing best-results, samples, and admin contracts/authorization remain unchanged.
 
+## Activity summary (Today page)
+
+`GET /api/statistics/activity?from=&to=&facilityId=` is anonymous and returns `ActivitySummaryDTO`. The WebUI BFF proxies it at `/api/statistics/activity` with the same query and `Cache-Control: no-store`.
+
+- `from` is required and `to` defaults to now. The range must be non-empty and at most 31 days. `facilityId`, when given, must not be the empty UUID. Anything else is `400`.
+- The summary covers riding sessions linked to **public** statistics profiles only. Sessions without a profile, or with a private one, are never counted, so the counts cannot reveal a private rider at a track.
+- `Sessions` counts sessions that overlap `[from, to)`, using `TimeEnd >= from` and `TimeStart < to`. `Riders` counts distinct profiles among them, and `DistanceMetres` sums their distance in metres.
+- `ActiveNow` counts distinct profiles among those sessions whose latest passing (`TimeEnd`) is at most `ActiveWindow` (2 minutes) before `AsOfUtc`. `AsOfUtc` is the server's UTC time.
+- The UI computes the local day's start in the viewer's time zone and sends it as UTC. The server never receives a local time.
+
 ## Owned artifacts and transport
 
 - `Module.Statistics.Interface/Data/PublicStatisticsDTO.cs`: public DTOs.

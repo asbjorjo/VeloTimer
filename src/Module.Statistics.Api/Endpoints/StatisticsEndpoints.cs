@@ -8,6 +8,7 @@ internal static class StatisticsEndpoints
 
         statistics.MapSampleEndpoints();
         statistics.MapBestStatisticsResultsEndpoints();
+        statistics.MapActivityEndpoints();
         statistics.MapHallOfFameEndpoints();
         statistics.MapPublicStatisticsEndpoints();
         statistics.MapStatsProfileEndpoints();

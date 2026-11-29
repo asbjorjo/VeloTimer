@@ -100,6 +100,54 @@
         }
       }
     },
+    "/api/statistics/activity": {
+      "get": {
+        "tags": [
+          "Statistics"
+        ],
+        "summary": "Count public riding sessions, riders and distance in a time range, and riders on track now; distance is in metres",
+        "operationId": "GetActivitySummary",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "facilityId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivitySummaryDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/statistics/hall-of-fame": {
       "get": {
         "tags": [
@@ -1641,6 +1689,43 @@
   },
   "components": {
     "schemas": {
+      "ActivitySummaryDTO": {
+        "required": [
+          "sessions",
+          "riders",
+          "activeNow",
+          "distanceMetres",
+          "activeWindow",
+          "asOfUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "riders": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "activeNow": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "distanceMetres": {
+            "type": "number",
+            "format": "double"
+          },
+          "activeWindow": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          },
+          "asOfUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "AdminStatisticsEntriesPageDTO": {
         "required": [
           "items",
