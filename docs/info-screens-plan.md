@@ -99,6 +99,13 @@ Screens are static server-rendered pages with a small polling script, not intera
 4. If a fetch fails, the screen keeps the last content and shows a small "offline since hh:mm" marker in the footer. It retries with backoff up to 60 s.
 5. The page reloads itself when the display's Version changes (an admin saved) and once a night, to pick up new releases. It also reloads on the frame route's own 404 (`displays.not_found`), never on another 404. Before any reload it probes `/display/{slug}` and reloads only on a 200 or a 404 carrying `X-VeloTime-Display: 1`, so a proxy or ingress error cannot leave a script-less error page on the screen; otherwise it keeps the content, shows offline and tries again later.
 
+**Basic screens** (added after phase 5, for kiosk browsers without JavaScript, as v1 used `<meta http-equiv="refresh">`):
+`/display/{slug}/basic` renders page 0 server-side with no script and a meta refresh to `/display/{slug}/basic/{n}`,
+after that page's duration (several pages) or `RefreshSeconds` (one page). The clock is the render time and does not
+tick, and there is no offline marker. The screen CSS gives every container unit a viewport-unit fallback and a media
+query for portrait stacking, so browsers without container queries still scale the full-viewport screen. No API or data
+change; see the [README](../README.md#info-screens).
+
 A disabled or unknown slug returns 404 with a plain VeloTime page. Every fetch records "last seen" per display in the cache, so admins can see that a screen is alive.
 
 **Layout that scales.** The frame root is a CSS size container and all display sizes use container units (`cqh`, `cqw`), so text and rows scale with the screen instead of breakpoints. Rows that don't fit are cut, never scrolled. New classes go in `velotime.css` as `vt-display-*`; no inline styles.
