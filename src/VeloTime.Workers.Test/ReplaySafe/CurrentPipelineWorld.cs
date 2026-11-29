@@ -264,10 +264,11 @@ internal sealed class CurrentPipelineWorld : IPipelineWorld
         throw new InvalidOperationException("The layout revision was not confirmed.");
     }
 
-    public async Task ChangeItemAsync(string name, ItemChange change, DateTime validFrom)
+    public async Task ChangeItemAsync(string name, ItemChange change, DateTime? validFrom)
     {
         // As StatisticsDefinitionEndpoints does: item values (thresholds) on the item, the rest on its configuration,
-        // each applied to the version history from validFrom, which marks results from validFrom dirty.
+        // each applied to the version history from validFrom, which marks results from validFrom dirty. Without a
+        // date, item values apply from now and course points to all history (ApplyEditAsync).
         await using var db = StatisticsDb();
         await using var transaction = await db.Database.BeginTransactionAsync();
         var config = await db.Set<SimpleStatisticsItemConfig>().Include(c => c.StatisticsItem).SingleAsync(c => c.Id == simpleItems[name].Id);
@@ -275,14 +276,15 @@ internal sealed class CurrentPipelineWorld : IPipelineWorld
         {
             var before = StatisticsConfigVersioning.Detach(config.StatisticsItem);
             config.StatisticsItem.MaxDuration = maxDuration;
-            await StatisticsConfigVersioning.ApplyItemFromAsync(db, before, config.StatisticsItem, validFrom, DateTime.UtcNow, CancellationToken.None);
+            await StatisticsConfigVersioning.ApplyItemFromAsync(db, before, config.StatisticsItem, validFrom ?? DateTime.UtcNow,
+                DateTime.UtcNow, CancellationToken.None);
         }
         if (change.RequiredCoursePoints is { } required)
         {
             var before = StatisticsConfigVersioning.Snapshot(config.StatisticsItem, config);
             config.RequiredCoursePointIds = required.Select(point => coursePoints[point]).ToArray();
             config.RequiredCourseLayoutId = config.RequiredCoursePointIds.Length == 0 ? null : layouts[pointFacilities[required[0]]];
-            await StatisticsConfigVersioning.ApplyFromAsync(db, before, StatisticsConfigVersioning.Snapshot(config.StatisticsItem, config),
+            await StatisticsConfigVersioning.ApplyEditAsync(db, before, StatisticsConfigVersioning.Snapshot(config.StatisticsItem, config),
                 validFrom, DateTime.UtcNow, CancellationToken.None);
         }
         await db.SaveChangesAsync();

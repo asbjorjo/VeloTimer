@@ -62,8 +62,11 @@ public interface IPipelineWorld : IAsyncDisposable
     /// <summary>Changes a facility's segment lengths from <paramref name="validFrom"/> (a new layout revision).</summary>
     Task ChangeSegmentLengthsAsync(string facility, IReadOnlyList<SegmentInput> segments, DateTime validFrom);
 
-    /// <summary>Changes a statistics definition from <paramref name="validFrom"/> (a new config version).</summary>
-    Task ChangeItemAsync(string name, ItemChange change, DateTime validFrom);
+    /// <summary>
+    /// Changes a statistics definition from <paramref name="validFrom"/> (a new config version). Null is an admin edit
+    /// without an effective date: thresholds apply from now, required course points to all history.
+    /// </summary>
+    Task ChangeItemAsync(string name, ItemChange change, DateTime? validFrom);
 
     // ---- Input ------------------------------------------------------------------------------
 

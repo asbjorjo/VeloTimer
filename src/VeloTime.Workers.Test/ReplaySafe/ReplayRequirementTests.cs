@@ -81,4 +81,27 @@ public sealed class ReplayRequirementTests
         Assert.True(before.WithIds() == after.WithIds(),
             OrderIndependenceRequirementTests.Difference("Agent replay", before.WithIds(), after.WithIds(), world));
     }
+
+    /// <summary>
+    /// An agent replay of passings from before a required-checkpoint edit made without an effective date (the admin
+    /// UI sends none) must not produce valid entries that skipped the checkpoints.
+    /// </summary>
+    [RequirementFact]
+    public async Task ReplayOfPassingsBeforeAnUndatedCheckpointEdit_AppliesTheCheckpoints()
+    {
+        await using var world = await PipelineWorlds.CreateAsync();
+        await SetUpAsync(world);
+        await world.ChangeItemAsync(Lap, new ItemChange(RequiredCoursePoints: [A, B]), validFrom: null);
+        await world.DrainAsync();
+
+        // Replayed laps from before the edit: the first lap misses B, the others pass every checkpoint.
+        var replay = Session("R", Day.AddHours(10), 3, 1).Where((p, i) => i != 2).ToList();
+        foreach (var passing in replay) await world.DeliverAsync(passing);
+        await world.DrainAsync();
+
+        var laps = (await world.SnapshotAsync()).Entries.Where(e => e.Item == Lap).OrderBy(e => e.TimeStart).ToList();
+        Assert.Equal(3, laps.Count);
+        Assert.Equal((false, "RequiredCoursePointsNotSatisfied"), (laps[0].IsValid, laps[0].InvalidReason));
+        Assert.All(laps.Skip(1), lap => Assert.True(lap.IsValid, lap.Content()));
+    }
 }
