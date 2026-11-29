@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.77"></a>
+## [2.1.0-alpha.77](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.77) (2026-11-29)
+
+### Features
+
+* **agent:** add VeloTimer v1 legacy replay agent ([#173](https://www.github.com/asbjorjo/VeloTimer/issues/173)) ([e9fcf64](https://www.github.com/asbjorjo/VeloTimer/commit/e9fcf64508eb4461f462fe0c7b787c251a01f14f))
+* **notifications:** add bell and banner with cookie hides and prerender ([#190](https://www.github.com/asbjorjo/VeloTimer/issues/190)) ([e587c6e](https://www.github.com/asbjorjo/VeloTimer/commit/e587c6e9f96c68f56dc128cb9f069c166eab1528))
+
 <a name="2.1.0-alpha.76"></a>
 ## [2.1.0-alpha.76](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.76) (2026-11-29)
 
