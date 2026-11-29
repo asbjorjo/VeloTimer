@@ -583,6 +583,55 @@ public sealed class DisplayScreenTests
         Assert.Equal("1", outage.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
     }
 
+    [Fact]
+    public void ScreenCss_EveryContainerUnitHasAViewportFallbackAndPortraitStacksWithoutContainerQueries()
+    {
+        var css = File.ReadAllText(Path.Combine(FindRepository(), "src", "WebUI.Mud", "wwwroot", "css", "velotime.css"));
+        var start = css.IndexOf(".vt-display {", StringComparison.Ordinal);
+        Assert.True(start > 0);
+        var block = System.Text.RegularExpressions.Regex.Replace(css[start..], @"/\*.*?\*/", "", System.Text.RegularExpressions.RegexOptions.Singleline);
+        var supports = block.IndexOf("@supports (width: 1cqmin)", StringComparison.Ordinal);
+        Assert.True(supports > 0);
+        var supportsEnd = block.IndexOf("\n}", supports, StringComparison.Ordinal);
+        var cq = new System.Text.RegularExpressions.Regex(@"\b(\d*\.?\d+)(cqmin|cqmax|cqw|cqh|cqi|cqb)\b");
+        var checkedDeclarations = 0;
+        var offset = 0;
+        foreach (var declaration in block.Split(';', '{', '}'))
+        {
+            var at = block.IndexOf(declaration, offset, StringComparison.Ordinal);
+            offset = at + declaration.Length;
+            var trimmed = declaration.Trim();
+            if (!cq.IsMatch(declaration) || trimmed.StartsWith('@')) continue;
+            if (trimmed.StartsWith("--", StringComparison.Ordinal))
+            {
+                // Custom properties: viewport units by default, container units only under @supports.
+                Assert.True(at > supports && at < supportsEnd, $"Custom property outside @supports: {trimmed}");
+                continue;
+            }
+            var fallback = cq.Replace(trimmed, m => m.Groups[1].Value + m.Groups[2].Value switch
+            {
+                "cqmin" => "vmin", "cqmax" => "vmax", "cqw" or "cqi" => "vw", _ => "vh"
+            });
+            var preceding = block[..at].TrimEnd();
+            Assert.True(preceding.EndsWith(fallback + ";", StringComparison.Ordinal) || preceding.EndsWith(fallback, StringComparison.Ordinal),
+                $"No viewport fallback before: {trimmed}");
+            checkedDeclarations++;
+        }
+        Assert.True(checkedDeclarations > 30, $"Only {checkedDeclarations} container-unit declarations found.");
+        Assert.Contains("@media (max-aspect-ratio: 999/1000)", block);
+        Assert.Contains(".vt-display-screen .vt-display-layout-twocolumns .vt-display-body", block);
+        // Theme colours avoid color-mix, which older engines drop (custom properties cannot fall back).
+        var themes = css[css.IndexOf(".vt-display-theme-light {", StringComparison.Ordinal)..start];
+        Assert.DoesNotContain("color-mix", themes[..themes.IndexOf("html.vt-display-document", StringComparison.Ordinal)]);
+    }
+
+    private static string FindRepository()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+            if (File.Exists(Path.Combine(directory.FullName, "VeloTimer.sln"))) return directory.FullName;
+        throw new InvalidOperationException("Could not locate the repository.");
+    }
+
     /// <summary>The basic screen's render time.</summary>
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider
     {
