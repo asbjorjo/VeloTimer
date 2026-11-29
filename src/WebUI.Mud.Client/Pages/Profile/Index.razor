@@ -1,44 +1,92 @@
-﻿@page "/profile"
+@page "/profile"
 @attribute [Authorize]
-
+@using Microsoft.AspNetCore.WebUtilities
+@using VeloTime.WebUI.Mud.Client.Theme
 @inject NavigationManager Navigation
 @inject IProfileService Profile
+@inject ThemeState ThemeState
 @implements IDisposable
 
-<PageTitle>@L["Profile"]</PageTitle>
-<MudText Typo="Typo.h4" Class="mb-4">@L["Profile"]</MudText>
-<LanguageSelector />
-<DisplaySettings />
+<PageTitle>@L["AccountTitle"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+    <PageHeader Title="@L["AccountTitle"]" Subtitle="@L["AccountSubtitle"]" />
 
-@if (_loading) { <MudProgressLinear Indeterminate="true" aria-label="@L["Loading"]" /> }
-else if (_error is not null)
-{
-    <MudAlert Severity="Severity.Error" role="alert">@L[_error]</MudAlert>
-    <MudButton OnClick="Load">@L["Retry"]</MudButton>
-}
-else if (!linkedAccounts.Any()) { <MudText>@L["NoLinkedAccounts"]</MudText> }
-else
-{
-    @foreach (var linkedAccount in linkedAccounts) { <Account account="@linkedAccount" /> }
-}
-
-<MudButton Href="/authentication/changepass">@L["ChangePassword"]</MudButton>
+    <MudTabs ActivePanelIndex="_tab" ActivePanelIndexChanged="TabChanged" Elevation="0" Rounded="false" Border="false"
+             ApplyEffectsToContainer="true" PanelClass="pt-4" Class="vt-account-tabs" aria-label="@L["AccountTabs"]">
+        <MudTabPanel Text="@L["AccountTabDisplay"]" ID="@("display")">
+            <PageSection Title="@L["LanguageAndTheme"]" Subtitle="@L["ThemeHelp"]" TestId="language-theme">
+                <div class="vt-account-row">
+                    <LanguageSelector />
+                    <MudRadioGroup T="string" Value="@ThemeState.Mode" ValueChanged="ThemeState.SetAsync" aria-label="@L["ThemeMode"]">
+                        <MudRadio T="string" Value="@ThemeState.System" Color="Color.Primary">@L["ThemeSystem"]</MudRadio>
+                        <MudRadio T="string" Value="@ThemeState.Light" Color="Color.Primary">@L["ThemeLight"]</MudRadio>
+                        <MudRadio T="string" Value="@ThemeState.Dark" Color="Color.Primary">@L["ThemeDark"]</MudRadio>
+                    </MudRadioGroup>
+                </div>
+            </PageSection>
+            <HomeFacilitySetting />
+            <DisplaySettings />
+        </MudTabPanel>
+        <MudTabPanel Text="@L["AccountTabLinked"]" ID="@("linked")">
+            <PageSection Title="@L["AccountTabLinked"]" Subtitle="@L["LinkedAccountsHelp"]" TestId="linked-accounts">
+                @if (_loading) { <LoadState Loading="true" Rows="2" /> }
+                else if (_error is not null) { <ErrorState Message="@L[_error]" OnRetry="Load" /> }
+                else if (!linkedAccounts.Any()) { <EmptyState Title="@L["NoLinkedAccounts"]" Icon="@Icons.Material.Outlined.Link" /> }
+                else
+                {
+                    <div class="vt-linked-accounts">
+                        @foreach (var linkedAccount in linkedAccounts) { <Account account="@linkedAccount" OnChanged="Load" /> }
+                    </div>
+                }
+            </PageSection>
+        </MudTabPanel>
+        <MudTabPanel Text="@L["AccountTabSecurity"]" ID="@("security")">
+            <PageSection Title="@L["ChangePassword"]" Subtitle="@L["SecurityPasswordHelp"]" TestId="security">
+                <MudButton Href="/authentication/changepass" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Key">@L["ChangePassword"]</MudButton>
+            </PageSection>
+        </MudTabPanel>
+    </MudTabs>
+</MudContainer>
 
 @code {
+    private static readonly string[] Tabs = ["display", "linked", "security"];
+
+    [Parameter, SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
+
     private readonly CancellationTokenSource _lifetime = new();
     private IEnumerable<LinkedAccountView> linkedAccounts = [];
     private bool _loading;
+    private bool _linkedLoaded;
     private string? _error;
-    protected override Task OnInitializedAsync() => Load();
+    private int _tab;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _tab = Math.Max(0, Array.IndexOf(Tabs, TabQuery?.ToLowerInvariant()));
+        if (Tabs[_tab] == "linked" && !_linkedLoaded) await Load();
+    }
+
+    private async Task TabChanged(int index)
+    {
+        _tab = index;
+        Navigation.NavigateTo(index == 0 ? "profile" : QueryHelpers.AddQueryString("profile", "tab", Tabs[index]), replace: true);
+        if (Tabs[index] == "linked" && !_linkedLoaded) await Load();
+    }
+
     private async Task Load()
     {
         _loading = true; _error = null;
-        try { linkedAccounts = (await Profile.GetLinkedAccountsAsync(_lifetime.Token)).ToList(); }
+        try
+        {
+            linkedAccounts = (await Profile.GetLinkedAccountsAsync(_lifetime.Token)).ToList();
+            _linkedLoaded = true;
+        }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (HttpRequestException exception) { _error = exception.StatusCode switch
             { System.Net.HttpStatusCode.Unauthorized => "SignInRequired", System.Net.HttpStatusCode.Forbidden => "NoPermission", _ => "LinkedAccountsLoadFailed" }; }
         catch (Exception) { _error = "LinkedAccountsLoadFailed"; }
         finally { _loading = false; }
     }
+
     public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
 }

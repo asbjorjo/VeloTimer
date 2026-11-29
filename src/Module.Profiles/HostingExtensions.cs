@@ -12,6 +12,7 @@ public static class StartupExtensions
         builder.AddModuleStorage<ProfilesDbContext>(connectionName: "velotimedb");
         builder.Services.AddScoped<ILanguagePreferenceService, LanguagePreferenceService>();
         builder.Services.AddScoped<DisplayPreferenceService>();
+        builder.Services.AddScoped<HomeFacilityPreferenceService>();
         return builder;
     }
 }

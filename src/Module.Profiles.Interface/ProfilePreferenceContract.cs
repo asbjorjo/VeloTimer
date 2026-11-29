@@ -7,6 +7,7 @@ public static class ProfilePreferenceRoutes
     public const string CurrentDisplayPreference = "/api/profiles/me/preferences/display";
     public const string UpdateDisplayPreference = "/api/profiles/me/preferences/display";
     public const string SupportedTimeZoneCatalogue = "/api/profiles/me/preferences/time-zones";
+    public const string HomeFacility = "/api/profiles/me/preferences/home-facility";
 }
 
 public static class ProfileLanguageCodes
@@ -58,4 +59,5 @@ public static class ProfilePreferenceErrorCodes
     public const string InvalidDateTimeCulture = "profiles.invalid_date_time_culture";
     public const string TimeZoneRequired = "profiles.time_zone_required";
     public const string TimeZoneNotAllowed = "profiles.time_zone_not_allowed";
+    public const string InvalidFacility = "profiles.invalid_facility";
 }

@@ -10,112 +10,129 @@
 @inject ILogger<TransponderStatus> Logger
 @implements IDisposable
 
-<PageTitle>@L["TransponderStatus"]</PageTitle>
+<PageTitle>@(_view?.Status.Label ?? L["TransponderStatus"].Value)</PageTitle>
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
-        <MudText Typo="Typo.h5" HtmlTag="h1">@L["TransponderStatus"]</MudText>
-        <MudButton OnClick="Load" Disabled="_busy" StartIcon="@Icons.Material.Filled.Refresh">@L["Refresh"]</MudButton>
-    </MudStack>
+    <PageHeader Title="@(_view?.Status.Label ?? L["TransponderStatus"].Value)"
+                Subtitle="@(_view is { } header ? $"{L["Code"]} {header.Status.Code} · {L["SystemId"]} {header.Status.SystemId} ({TransponderTypeNames.Display(header.Status.Type)})" : null)">
+        <Actions>
+            @if (_view is { Status.Administration: false })
+            {
+                <MudButton Href="/transponders" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack">@L["MyTransponders"]</MudButton>
+            }
+            else if (_view is { Status.Administration: true })
+            {
+                <MudButton Href="/admin/timing/transponders" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack">@L["TransponderAdministration"]</MudButton>
+            }
+            <MudButton OnClick="Load" Disabled="_busy" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh">@L["Refresh"]</MudButton>
+        </Actions>
+    </PageHeader>
     @if (_error is not null)
     {
-        <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
-        <MudButton OnClick="Load" Disabled="_busy">@L["RetryStatus"]</MudButton>
+        <ErrorState Message="@_error" OnRetry="Load" Retrying="_busy" RetryText="@L["RetryStatus"]" />
     }
     @if (_busy)
     {
-        <MudProgressLinear Indeterminate="true" Class="mb-4" />
+        <MudProgressLinear Indeterminate="true" Class="mb-4" aria-label="@L["Loading"]" />
     }
     @if (_view is { } view)
     {
         var status = view.Status;
-        <MudPaper Class="pa-4 mb-4" Outlined="true">
-            <MudText Typo="Typo.h6">@status.Label</MudText>
-            <MudText>@L["Code"]: @status.Code</MudText>
-            <MudText>@L["SystemId"]: @status.SystemId (@TransponderTypeNames.Display(status.Type))</MudText>
-        </MudPaper>
+        <div class="vt-status-chips mb-4" data-testid="transponder-health">
+            <StatusChip Tone="@(status.LowBattery ? StatusTone.Warning : StatusTone.Success)" State="@(status.LowBattery ? "warning" : "ok")"
+                        Text="@($"{L["LowBattery"]}: {(status.LowBattery ? L["Reported"] : L["NoReports"])}")" />
+            <StatusChip Tone="@(status.LowStrength ? StatusTone.Warning : StatusTone.Success)" State="@(status.LowStrength ? "warning" : "ok")"
+                        Text="@($"{L["LowSignalStrength"]}: {(status.LowStrength ? L["Reported"] : L["NoReports"])}")" />
+            <StatusChip Tone="@(status.LowHits ? StatusTone.Warning : StatusTone.Success)" State="@(status.LowHits ? "warning" : "ok")"
+                        Text="@($"{L["LowHitCount"]}: {(status.LowHits ? L["Reported"] : L["NoReports"])}")" />
+        </div>
         @if (view.FacilityError is not null)
         {
-            <MudAlert Severity="Severity.Error" Class="mb-4">@L["FacilityNamesLoadFailed"]</MudAlert>
+            <ErrorState Message="@L["FacilityNamesLoadFailed"]" />
         }
-        <MudText Typo="Typo.h6" HtmlTag="h2">@L["LastSeen"]</MudText>
-        @if (status.LastSeen is { } last)
-        {
-            <MudText Class="mb-4">@Format(last.Time) - @Location(last)</MudText>
-        }
-        else
-        {
-            <MudText Class="mb-4">@(status.Administration ? L["NoPassingsRecorded"] : L["NoOwnershipSightings"])</MudText>
-        }
-        <MudText Typo="Typo.h6" HtmlTag="h2">@L["WarningsLast7Days"]</MudText>
-        <MudText Typo="Typo.caption">@Format(status.WarningWindowStart) — @Format(status.WarningWindowEnd)</MudText>
-        <MudStack Row="true" Wrap="Wrap.Wrap" Class="my-3">
-            <MudChip T="string" Color="@(status.LowBattery ? Color.Warning : Color.Default)">@L["LowBattery"]: @(status.LowBattery ? L["Reported"] : L["NoReports"])</MudChip>
-            <MudChip T="string" Color="@(status.LowStrength ? Color.Warning : Color.Default)">@L["LowSignalStrength"]: @(status.LowStrength ? L["Reported"] : L["NoReports"])</MudChip>
-            <MudChip T="string" Color="@(status.LowHits ? Color.Warning : Color.Default)">@L["LowHitCount"]: @(status.LowHits ? L["Reported"] : L["NoReports"])</MudChip>
-        </MudStack>
-        @if (status.WarningCount == 0)
-        {
-            <MudText Class="mb-4">@L["NoWarningsHealth"]</MudText>
-        }
-        else
-        {
-            <MudSimpleTable Dense="true" Class="mb-2">
-                <thead><tr><th>@L["Time"]</th><th>@L["Location"]</th><th>@L["Warnings"]</th></tr></thead>
-                <tbody>
+        <div class="vt-tiles">
+            @if (status.LastSeen is { } last)
+            {
+                <StatTile Label="@L["LastSeen"]" Value="@Display.Local(last.Time).ToString("t", Display.DateTimeCulture)"
+                          Caption="@($"{Display.Local(last.Time).ToString("d", Display.DateTimeCulture)} · {Location(last)}")" Tone="StatusTone.Info" TestId="transponder-last-seen" />
+            }
+            else
+            {
+                <StatTile Label="@L["LastSeen"]" Value="-" Caption="@(status.Administration ? L["NoPassingsRecorded"] : L["NoOwnershipSightings"])" TestId="transponder-last-seen" />
+            }
+            <StatTile Label="@L["WarningsLast7Days"]" Value="@status.WarningCount.ToString("N0", Display.NumberCulture)"
+                      Tone="@(status.WarningCount > 0 ? StatusTone.Warning : StatusTone.Success)"
+                      Caption="@($"{Display.ShortTimestamp(status.WarningWindowStart)} – {Display.ShortTimestamp(status.WarningWindowEnd)}")" TestId="transponder-warning-count" />
+            <StatTile Label="@(status.Administration ? L["OwnerHistory"] : L["YourOwnershipHistory"])" Value="@status.OwnershipCount.ToString("N0", Display.NumberCulture)" Tone="StatusTone.Neutral" />
+        </div>
+
+        <PageSection Title="@L["WarningsLast7Days"]" TestId="transponder-warnings">
+            @if (status.WarningCount == 0)
+            {
+                <EmptyState Title="@L["NoWarningsHealth"]" Icon="@Icons.Material.Outlined.CheckCircle" />
+            }
+            else
+            {
+                <ol class="vt-timeline">
                     @foreach (var warning in status.Warnings)
                     {
-                        <tr><td>@Format(warning.Time)</td><td>@Location(warning)</td><td>@WarningText(warning)</td></tr>
+                        <li class="vt-timeline-item">
+                            <div class="vt-timeline-time">@Format(warning.Time)</div>
+                            <div class="vt-timeline-body">
+                                <div class="vt-muted">@Location(warning)</div>
+                                <div class="vt-status-chips">
+                                    @foreach (var text in Warnings(warning))
+                                    {
+                                        <StatusChip Tone="StatusTone.Warning" Text="@text" />
+                                    }
+                                </div>
+                            </div>
+                        </li>
                     }
-                </tbody>
-            </MudSimpleTable>
-            <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
-                <MudButton OnClick="PreviousWarnings" Disabled="@(_busy || _warningPage == 0)">@L["PreviousWarnings"]</MudButton>
-                <MudText>@L["PageCountWarnings", _warningPage + 1, status.WarningCount]</MudText>
-                <MudButton OnClick="NextWarnings" Disabled="@(_busy || (long)(_warningPage + 1) * PageSize >= status.WarningCount)">@L["NextWarnings"]</MudButton>
-            </MudStack>
-        }
-        <MudText Typo="Typo.h6" HtmlTag="h2">@(status.Administration ? L["OwnerHistory"] : L["YourOwnershipHistory"])</MudText>
-        @if (_ownerError is not null)
-        {
-            <MudAlert Severity="Severity.Error" Class="my-3">@_ownerError</MudAlert>
-            <MudButton OnClick="Load" Disabled="_busy">@L["RetryOwnerNames"]</MudButton>
-        }
-        @if (status.OwnershipCount == 0)
-        {
-            <MudText>@L["NoOwnershipHistory"]</MudText>
-        }
-        else
-        {
-            <MudSimpleTable Dense="true" Class="my-3">
-                <thead><tr><th>@L["Owner"]</th><th>@L["From"]</th><th>@L["ToExclusive"]</th></tr></thead>
-                <tbody>
-                    @foreach (var ownership in status.Ownerships)
-                    {
-                        <tr>
-                            <td>
-                                @if (status.Administration)
-                                {
-                                    @OwnerName(ownership.OwnerId)
-                                }
-                                else
-                                {
-                                    @OwnerName(ownership.OwnerId)
-                                }
-                            </td>
-                            <td>@Format(ownership.OwnedFrom)</td><td>@(ownership.OwnedTo is { } end ? Format(end) : L["NoExpiry"])</td>
-                        </tr>
-                    }
-                </tbody>
-            </MudSimpleTable>
-            <MudStack Row="true" AlignItems="AlignItems.Center">
-                <MudButton OnClick="PreviousOwners" Disabled="@(_busy || _ownershipPage == 0)">@L["PreviousOwners"]</MudButton>
-                <MudText>@L["PageCountOwnership", _ownershipPage + 1, status.OwnershipCount]</MudText>
-                <MudButton OnClick="NextOwners" Disabled="@(_busy || (long)(_ownershipPage + 1) * PageSize >= status.OwnershipCount)">@L["NextOwners"]</MudButton>
-            </MudStack>
-        }
+                </ol>
+                <div class="vt-pager">
+                    <MudButton OnClick="PreviousWarnings" Disabled="@(_busy || _warningPage == 0)" Size="Size.Small">@L["PreviousWarnings"]</MudButton>
+                    <MudText Typo="Typo.body2">@L["PageCountWarnings", _warningPage + 1, status.WarningCount]</MudText>
+                    <MudButton OnClick="NextWarnings" Disabled="@(_busy || (long)(_warningPage + 1) * PageSize >= status.WarningCount)" Size="Size.Small">@L["NextWarnings"]</MudButton>
+                </div>
+            }
+        </PageSection>
+
+        <details class="vt-section vt-collapsible" data-testid="transponder-ownership" open="@(_ownershipPage > 0 || _ownerError is not null)">
+            <summary><span class="mud-typography mud-typography-h6">@(status.Administration ? L["OwnerHistory"] : L["YourOwnershipHistory"])</span></summary>
+            <div class="mt-3">
+                @if (_ownerError is not null)
+                {
+                    <ErrorState Message="@_ownerError" OnRetry="Load" Retrying="_busy" RetryText="@L["RetryOwnerNames"]" />
+                }
+                @if (status.OwnershipCount == 0)
+                {
+                    <MudText>@L["NoOwnershipHistory"]</MudText>
+                }
+                else
+                {
+                    <MudSimpleTable Dense="true" Elevation="0" Class="vt-admin-table">
+                        <thead><tr><th scope="col">@L["Owner"]</th><th scope="col">@L["From"]</th><th scope="col">@L["ToExclusive"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var ownership in status.Ownerships)
+                            {
+                                <tr>
+                                    <td>@OwnerName(ownership.OwnerId)</td>
+                                    <td>@Format(ownership.OwnedFrom)</td><td>@(ownership.OwnedTo is { } end ? Format(end) : L["NoExpiry"])</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                    <div class="vt-pager">
+                        <MudButton OnClick="PreviousOwners" Disabled="@(_busy || _ownershipPage == 0)" Size="Size.Small">@L["PreviousOwners"]</MudButton>
+                        <MudText Typo="Typo.body2">@L["PageCountOwnership", _ownershipPage + 1, status.OwnershipCount]</MudText>
+                        <MudButton OnClick="NextOwners" Disabled="@(_busy || (long)(_ownershipPage + 1) * PageSize >= status.OwnershipCount)" Size="Size.Small">@L["NextOwners"]</MudButton>
+                    </div>
+                }
+            </div>
+        </details>
         @if (!status.Administration)
         {
-            <MudText Typo="Typo.caption" Class="mt-4">@L["OwnershipSightingsNotice"]</MudText>
+            <MudText Typo="Typo.caption" Class="vt-muted">@L["OwnershipSightingsNotice"]</MudText>
         }
     }
 </MudContainer>
@@ -215,9 +232,9 @@
     }
 
     private string Format(DateTimeOffset value) => Display.Timestamp(value);
-    private string WarningText(TransponderSighting sighting) => string.Join(", ",
+    private IEnumerable<string> Warnings(TransponderSighting sighting) =>
         new[] { sighting.LowBattery ? L["LowBattery"].Value : null, sighting.LowStrength ? L["LowSignalStrength"].Value : null, sighting.LowHits ? L["LowHitCount"].Value : null }
-            .Where(warning => warning is not null));
+            .OfType<string>();
     private Task PreviousWarnings() { _warningPage--; return Load(); }
     private Task NextWarnings() { _warningPage++; return Load(); }
     private Task PreviousOwners() { _ownershipPage--; return Load(); }

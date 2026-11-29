@@ -53,25 +53,33 @@ public sealed class TransponderOwnerRenderingTests
                     [nameof(ManagementHost.Administration)] = administration,
                     [nameof(ManagementHost.Capture)] = (Action<TransponderManagement>)(value => component = value)
                 }));
-            // Static rendering does not run MudDataGrid's interactive OnAfterRender load.
-            var grid = Grid(component!);
-            Assert.True(grid.Filterable);
-            Assert.Equal(DataGridFilterMode.ColumnFilterRow, grid.FilterMode);
-            Assert.Equal(SortMode.Single, grid.SortMode);
-            await grid.ReloadServerData();
+            if (administration)
+            {
+                // Static rendering does not run MudDataGrid's interactive OnAfterRender load.
+                var grid = Grid(component!);
+                Assert.True(grid.Filterable);
+                Assert.Equal(DataGridFilterMode.ColumnFilterRow, grid.FilterMode);
+                Assert.Equal(SortMode.Single, grid.SortMode);
+                await grid.ReloadServerData();
+            }
+            else
+            {
+                // Riders get cards, loaded once display settings are ready; there is no grid.
+                Assert.Null(typeof(TransponderManagement).GetField("_grid", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(component));
+            }
             return root.ToHtmlString();
         });
 
-        Assert.Contains(profile ?? "No statistics profile", html);
         Assert.Contains("HT-24422", html);
         Assert.Contains($"href=\"/transponders/{transponderId}\"", html);
-        Assert.Contains("Transponder", html);
-        Assert.Contains("Type", html);
         Assert.Contains("MYLAPS ProChip", html);
-        Assert.Contains("Owner", html);
-        Assert.Contains("Status", html);
         if (administration)
         {
+            Assert.Contains(profile ?? "No statistics profile", html);
+            Assert.Contains("Transponder", html);
+            Assert.Contains("Type", html);
+            Assert.Contains("Owner", html);
+            Assert.Contains("Status", html);
             Assert.Contains("KeycloakFirst KeycloakLast", html);
             Assert.Contains("Last seen", html);
             Assert.DoesNotContain("Last seen (UTC)", html);
@@ -79,6 +87,9 @@ public sealed class TransponderOwnerRenderingTests
         }
         else
         {
+            Assert.Contains("data-testid=\"transponder-card\"", html);
+            Assert.Contains("Active", html);
+            Assert.Contains("View status", html);
             Assert.DoesNotContain("KeycloakFirst", html);
             Assert.DoesNotContain(OwnerId.ToString(), html);
             Assert.DoesNotContain("Last seen", html);
@@ -268,7 +279,8 @@ public sealed class TransponderOwnerRenderingTests
                     [nameof(ManagementHost.Administration)] = administration,
                     [nameof(ManagementHost.Capture)] = (Action<TransponderManagement>)(value => component = value)
                 }));
-            await Grid(component!).ReloadServerData();
+            // Riders' cards load on first render; administrators' grid loads on request.
+            if (administration) await Grid(component!).ReloadServerData();
         });
 
         var call = Assert.Single(((PlatformServiceTests.TestProxy)(object)

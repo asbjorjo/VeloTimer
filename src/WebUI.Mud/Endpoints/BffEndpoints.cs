@@ -127,6 +127,17 @@ internal static class BffEndpoints
             return Results.Ok(await preferences.GetTimeZonesAsync(cancellationToken));
         });
 
+        api.MapGet("/profile/preferences/home-facility", async (IHomeFacilityService preferences, CancellationToken cancellationToken) =>
+            TypedResults.Ok(new VeloTime.Module.Profiles.Interface.Data.HomeFacilityPreferenceDTO(await preferences.GetAsync(cancellationToken))));
+        api.MapPut("/profile/preferences/home-facility", async (
+            VeloTime.Module.Profiles.Interface.Data.UpdateHomeFacilityPreferenceRequest? request,
+            IHomeFacilityService preferences,
+            CancellationToken cancellationToken) =>
+            request is null || request.FacilityId == Guid.Empty
+                ? Results.BadRequest()
+                : Results.Ok(new VeloTime.Module.Profiles.Interface.Data.HomeFacilityPreferenceDTO(
+                    await preferences.SaveAsync(request.FacilityId, cancellationToken))));
+
         api.MapGet("/profile/username", async (IProfileService service, CancellationToken cancellationToken) =>
             TypedResults.Ok(await service.GetUsernameAsync(cancellationToken)));
         api.MapGet("/profile/accounts", async (IProfileService service, CancellationToken cancellationToken) =>

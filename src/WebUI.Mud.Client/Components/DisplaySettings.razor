@@ -7,10 +7,8 @@
 @implements IDisposable
 
 <NavigationLock ConfirmExternalNavigation="_dirty" OnBeforeInternalNavigation="ConfirmNavigation" />
-<MudPaper Class="pa-4 my-4" Outlined="true">
-    <MudText Typo="Typo.h6">@L["DisplaySettings"]</MudText>
-    <MudText Class="mb-3">@L["DisplaySettingsHelp"]</MudText>
-    <MudText Typo="Typo.caption">@L["EffectiveTimeZone", Display.ZoneLabel]</MudText>
+<PageSection Title="@L["DisplaySettings"]" Subtitle="@L["DisplaySettingsHelp"]" TestId="display-settings">
+    <MudText Typo="Typo.caption" Class="vt-muted">@L["EffectiveTimeZone", Display.ZoneLabel]</MudText>
     @if (_error is not null)
     {
         <MudAlert Severity="Severity.Error" role="alert">@L[_error]</MudAlert>
@@ -61,7 +59,7 @@
         <MudButton OnClick="Save" Disabled="@(_busy || !_dirty)" Color="Color.Primary" Variant="Variant.Filled">@L["Save"]</MudButton>
         <MudButton OnClick="Discard" Disabled="@(_busy || !_dirty)">@L["DiscardChanges"]</MudButton>
     </MudStack>
-</MudPaper>
+</PageSection>
 
 @code {
     private readonly CancellationTokenSource _lifetime = new();

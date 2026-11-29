@@ -999,4 +999,79 @@
   <data name="SessionSetName" xml:space="preserve"><value>Set {0}</value></data>
   <data name="SessionBreakBefore" xml:space="preserve"><value>Break before</value></data>
   <data name="SessionSetBests" xml:space="preserve"><value>Best results</value></data>
+  <data name="HomeFacilityMarker" xml:space="preserve">
+    <value>home</value>
+  </data>
+  <data name="AccountTitle" xml:space="preserve">
+    <value>Account</value>
+  </data>
+  <data name="AccountSubtitle" xml:space="preserve">
+    <value>Your settings, linked sign-ins and security</value>
+  </data>
+  <data name="AccountTabDisplay" xml:space="preserve">
+    <value>Display</value>
+  </data>
+  <data name="AccountTabLinked" xml:space="preserve">
+    <value>Linked accounts</value>
+  </data>
+  <data name="AccountTabSecurity" xml:space="preserve">
+    <value>Security</value>
+  </data>
+  <data name="AccountTabs" xml:space="preserve">
+    <value>Account sections</value>
+  </data>
+  <data name="HomeFacility" xml:space="preserve">
+    <value>Home facility</value>
+  </data>
+  <data name="HomeFacilityHelp" xml:space="preserve">
+    <value>Today opens on this facility. You can still pick another one there.</value>
+  </data>
+  <data name="HomeFacilityNone" xml:space="preserve">
+    <value>None (all facilities)</value>
+  </data>
+  <data name="HomeFacilitySaved" xml:space="preserve">
+    <value>Home facility saved.</value>
+  </data>
+  <data name="HomeFacilitySaveFailed" xml:space="preserve">
+    <value>Could not save the home facility.</value>
+  </data>
+  <data name="HomeFacilityLoadFailed" xml:space="preserve">
+    <value>Could not load your home facility.</value>
+  </data>
+  <data name="LanguageAndTheme" xml:space="preserve">
+    <value>Language and theme</value>
+  </data>
+  <data name="ThemeHelp" xml:space="preserve">
+    <value>The theme is kept in this browser.</value>
+  </data>
+  <data name="LinkedAccountsHelp" xml:space="preserve">
+    <value>Sign in to the same VeloTime account with another provider.</value>
+  </data>
+  <data name="LinkedAccountConnected" xml:space="preserve">
+    <value>Linked</value>
+  </data>
+  <data name="LinkedAccountNotConnected" xml:space="preserve">
+    <value>Not linked</value>
+  </data>
+  <data name="UnlinkFailed" xml:space="preserve">
+    <value>Could not unlink the account.</value>
+  </data>
+  <data name="SecurityPasswordHelp" xml:space="preserve">
+    <value>Change the password you use to sign in to VeloTime.</value>
+  </data>
+  <data name="ViewStatus" xml:space="preserve">
+    <value>View status</value>
+  </data>
+  <data name="ShowMore" xml:space="preserve">
+    <value>Show more</value>
+  </data>
+  <data name="MyTranspondersSubtitle" xml:space="preserve">
+    <value>The chips you ride with, and how they are doing</value>
+  </data>
+  <data name="NoTransponders" xml:space="preserve">
+    <value>No transponders yet</value>
+  </data>
+  <data name="NoTranspondersHelp" xml:space="preserve">
+    <value>Register the code on your transponder to link your passings to your profile.</value>
+  </data>
 </root>
