@@ -21,6 +21,17 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.82"></a>
+## [2.1.0-alpha.82](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.82) (2026-11-29)
+
+### Features
+
+* **webui:** add cookie consent policy, Privacy page and a disabled consent banner ([#197](https://www.github.com/asbjorjo/VeloTimer/issues/197)) ([a914794](https://www.github.com/asbjorjo/VeloTimer/commit/a914794ec27a3f32ebe2b3efd14aa4df89299ef3))
+
+### Bug Fixes
+
+* **agent:** use the aspnet base image for agent containers ([#196](https://www.github.com/asbjorjo/VeloTimer/issues/196)) ([c787221](https://www.github.com/asbjorjo/VeloTimer/commit/c7872217321c6a81d89c0d4bc0394b6fe160fd31))
+
 <a name="2.1.0-alpha.81"></a>
 ## [2.1.0-alpha.81](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.81) (2026-11-29)
 

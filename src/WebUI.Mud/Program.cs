@@ -22,6 +22,7 @@ using VeloTime.WebUI.Mud.Localization;
 using Yarp.ReverseProxy.Transforms;
 using VeloTime.Module.Profiles.Client;
 using VeloTime.WebUI.Mud.Notifications;
+using VeloTime.WebUI.Mud.Privacy;
 
 const string VELOTIME_OIDC_SCHEME = "VeloTimeOIDC";
 
@@ -51,6 +52,8 @@ builder.Services.AddAuthentication(options =>
             options.Scope.Add("velotime");
 
             options.SaveTokens = true;
+            options.CorrelationCookie.IsEssential = true;
+            options.NonceCookie.IsEssential = true;
             if (builder.Environment.IsDevelopment())
             {
                 options.RequireHttpsMetadata = false;
@@ -61,7 +64,10 @@ builder.Services.AddAuthentication(options =>
             }
         })
     .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
-        options.AccessDeniedPath = "/access-denied");
+    {
+        options.AccessDeniedPath = "/access-denied";
+        options.Cookie.IsEssential = true;
+    });
 
 builder.Services.AddScoped<AuthenticationStateProvider, ServerAuthenticationStateProvider>();
 builder.Services.AddCascadingAuthenticationState();
@@ -69,7 +75,12 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.ConfigureCookieOidc(CookieAuthenticationDefaults.AuthenticationScheme, VELOTIME_OIDC_SCHEME);
 
 builder.Services.AddAdministrationAuthorization();
-builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-TOKEN";
+    options.Cookie.IsEssential = true;
+});
+builder.AddVeloTimeCookiePolicy();
 
 //builder.Services.AddMemoryCache();
 builder.AddModuleCache();
@@ -153,6 +164,7 @@ builder.Services.AddScoped<IHomeFacilityService, HomeFacilityService>();
 builder.Services.AddScoped<ILanguagePreferenceService, LanguagePreferenceService>();
 builder.Services.AddScoped<DisplayPreferenceState>();
 builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
+builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Privacy.CookieConsentState>();
 builder.Services.AddScoped<IAuthDebugService, AuthDebugService>();
 builder.Services.AddScoped<IFacilityService, FacilityService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
@@ -190,6 +202,8 @@ else
 
 app.UseHttpsRedirection();
 
+// Before anything that writes cookies: drops non-essential cookies until the visitor consents.
+app.UseCookiePolicy();
 app.UseAuthentication();
 app.UseRequestLocalization();
 app.UseAuthorization();
@@ -206,5 +220,6 @@ app.MapGroup("/authentication").MapLoginAndLogout();
 app.MapBffEndpoints();
 app.MapNotificationBffEndpoints();
 app.MapLanguageSelectionEndpoints();
+app.MapCookieConsentEndpoints();
 
 app.Run();

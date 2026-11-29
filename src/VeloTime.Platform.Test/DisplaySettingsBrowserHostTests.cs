@@ -75,6 +75,15 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddScoped<ITransponderOwnerService, FakeTransponderOwnerService>();
         // MainLayout hosts the notification banner: no active notices in the harness.
         var notices = EmptyNotifications.Add(builder.Services);
+        // VELOTIMER_HARNESS_CONSENT=1 turns on the cookie consent banner and its /consent endpoint.
+        var consent = Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_CONSENT") == "1";
+        builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Privacy.CookieConsentState>();
+        if (consent)
+        {
+            builder.Configuration["CookieConsent:Enabled"] = "true";
+            builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
+            VeloTime.WebUI.Mud.Privacy.CookieConsentHosting.AddVeloTimeCookiePolicy(builder);
+        }
         // VELOTIMER_HARNESS_NOTICES=1 shows sample notices in the bell and banner.
         if (Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_NOTICES") == "1")
             notices.Default = () => new(new(DateTimeOffset.UtcNow, null,
@@ -141,10 +150,17 @@ public sealed class DisplaySettingsBrowserHostTests
         await using var app = builder.Build();
         var shutdown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var deadline = DateTimeOffset.UtcNow.AddMinutes(minutes);
+        if (consent) app.UseCookiePolicy();
         app.UseRequestLocalization();
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseAntiforgery();
+        if (consent)
+        {
+            VeloTime.WebUI.Mud.Privacy.CookieConsentHosting.MapCookieConsentEndpoints(app);
+            app.MapGet("/api/antiforgery", (HttpContext context, Microsoft.AspNetCore.Antiforgery.IAntiforgery antiforgery) =>
+                Http.Ok(antiforgery.GetAndStoreTokens(context).RequestToken));
+        }
 
         app.MapGet("/__test/ready", () => Http.Json(new { ready = true, deadlineUtc = deadline, webAssemblyHosted = false, renderMode = "InteractiveServer(prerender:false)" }));
         app.MapGet("/__test/evidence", () => Http.Json(store.Evidence()));
