@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.71"></a>
+## [2.1.0-alpha.71](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.71) (2026-11-29)
+
+### Features
+
+* **webui:** track-lines theme and three-area app shell (redesign phase 1) ([#181](https://www.github.com/asbjorjo/VeloTimer/issues/181)) ([b301270](https://www.github.com/asbjorjo/VeloTimer/commit/b30127056f50d1809090ba2764187cec520bb05e))
+
 <a name="2.1.0-alpha.70"></a>
 ## [2.1.0-alpha.70](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.70) (2026-11-29)
 
