@@ -21,6 +21,20 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.75"></a>
+## [2.1.0-alpha.75](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.75) (2026-11-29)
+
+### Bug Fixes
+
+* **statistics:** apply undated course point edits to all history ([#188](https://www.github.com/asbjorjo/VeloTimer/issues/188)) ([fd54aa6](https://www.github.com/asbjorjo/VeloTimer/commit/fd54aa69aea7ee1c09cfeefd3a588fc9dbbb02a3))
+
+<a name="2.1.0-alpha.74"></a>
+## [2.1.0-alpha.74](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.74) (2026-11-29)
+
+### Features
+
+* **webui:** Today home, All results and Hall of Fame podium (redesign phase 3) ([#186](https://www.github.com/asbjorjo/VeloTimer/issues/186)) ([fe1b5cd](https://www.github.com/asbjorjo/VeloTimer/commit/fe1b5cda7a3bb767fe6aa5348cbd61e03b0261ae))
+
 <a name="2.1.0-alpha.73"></a>
 ## [2.1.0-alpha.73](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.73) (2026-11-29)
 

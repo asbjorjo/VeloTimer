@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Microsoft.AspNetCore.DataProtection;
 using VeloTime.Module.Notifications.Storage;
 using Xunit.Sdk;
 
@@ -23,7 +22,6 @@ public sealed class PostgresFixture : IAsyncLifetime
     private bool created;
 
     public string ConnectionString { get; private set; } = null!;
-    public IDataProtectionProvider DataProtection { get; } = new EphemeralDataProtectionProvider();
 
     public async Task InitializeAsync()
     {
@@ -66,12 +64,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
-        command.CommandText = """
-            TRUNCATE notifications.notification CASCADE;
-            TRUNCATE notifications.account_dismissal, notifications.session_dismissal,
-                notifications.refresh_outbox, notifications.scheduled_work CASCADE;
-            UPDATE notifications.snapshot_revision SET revision = 0 WHERE id = 1;
-            """;
+        command.CommandText = "TRUNCATE notifications.notice CASCADE;";
         await command.ExecuteNonQueryAsync();
     }
 

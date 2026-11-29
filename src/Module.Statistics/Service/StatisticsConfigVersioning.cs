@@ -86,6 +86,48 @@ public static class StatisticsConfigVersioning
     }
 
     /// <summary>
+    /// Applies a configuration edit as the admin API does. With <paramref name="effectiveFrom"/> every changed value
+    /// applies from that instant. Without it, changed course points (start, end, required checkpoints and their
+    /// layout) apply to all history, because they define what an entry measures: an entry that skipped a required
+    /// checkpoint must not count before the edit either, also when its passings are replayed later. Every other
+    /// changed value (duration bounds, Multi parent and repetitions) applies from <paramref name="now"/>.
+    /// Saves between the two steps, so call it inside the caller's transaction.
+    /// </summary>
+    public static async Task<bool> ApplyEditAsync(StatisticsDbContext storage, StatisticsConfigVersion before,
+        StatisticsConfigVersion after, DateTime? effectiveFrom, DateTime now, CancellationToken cancellationToken)
+    {
+        if (effectiveFrom is not null)
+            return await ApplyFromAsync(storage, before, after, effectiveFrom, now, cancellationToken);
+        var course = WithCoursePoints(before, after);
+        var changed = await ApplyFromAsync(storage, before, course, null, now, cancellationToken);
+        // ApplyFromAsync reads the stored versions, so the all-history step must be saved before the next one.
+        if (changed) await storage.SaveChangesAsync(cancellationToken);
+        return await ApplyFromAsync(storage, course, after, now, now, cancellationToken) | changed;
+    }
+
+    /// <summary><paramref name="before"/> with the course points of <paramref name="after"/>.</summary>
+    private static StatisticsConfigVersion WithCoursePoints(StatisticsConfigVersion before, StatisticsConfigVersion after)
+    {
+        return new StatisticsConfigVersion
+        {
+            StatisticsItemConfigId = before.StatisticsItemConfigId,
+            StatisticsItemId = before.StatisticsItemId,
+            Distance = before.Distance,
+            DistanceMode = before.DistanceMode,
+            ItemMinDuration = before.ItemMinDuration,
+            ItemMaxDuration = before.ItemMaxDuration,
+            MinDuration = before.MinDuration,
+            MaxDuration = before.MaxDuration,
+            CoursePointStart = after.CoursePointStart,
+            CoursePointEnd = after.CoursePointEnd,
+            RequiredCourseLayoutId = after.RequiredCourseLayoutId,
+            RequiredCoursePointIds = after.RequiredCoursePointIds.ToArray(),
+            ParentConfigId = before.ParentConfigId,
+            Repetitions = before.Repetitions
+        };
+    }
+
+    /// <summary>
     /// Applies an item edit to every configuration of the item from <paramref name="from"/> onward.
     /// <paramref name="before"/> is the item as it was; the tracked <paramref name="item"/> holds the new values.
     /// </summary>

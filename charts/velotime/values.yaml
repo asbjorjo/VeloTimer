@@ -1,7 +1,7 @@
 global:
   image:
     repository: ghcr.io/asbjorjo/
-    tag: 2.1.0-alpha.73
+    tag: 2.1.0-alpha.75
   oidcAudience: ""
   oidcAuthority: ""
   imagePullSecrets:
@@ -31,11 +31,6 @@ module-profiles-api:
   cache: *sharedCache
 module-notifications-api:
   cache: *sharedCache
-module-notifications-processor:
-  enabled: true
-  cache: *sharedCache
-  secrets:
-    MessageBus: ""
 module-statistics-processor:
   cache: *sharedCache
 module-timing-processor:

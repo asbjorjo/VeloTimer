@@ -9,195 +9,71 @@ namespace VeloTime.Platform.Test;
 public sealed class NotificationsUiTransportTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-11-06T10:00:00Z");
-    private static NotificationPresentationDTO Notice() => new(Guid.NewGuid(), 1,
-        new(new("English", "<b>plain</b>"), new("Norsk", "Ren tekst")), NotificationSeverity.Info,
-        Now, null, new([NotificationDismissalScope.Session, NotificationDismissalScope.Permanent],
-            NotificationDismissalScope.Permanent, null));
-    private static ActiveNotificationsDTO Page(string? next, params NotificationPresentationDTO[] notices) =>
-        new(Now, Now, Now.AddMinutes(5), Now.AddMinutes(1), notices, next);
+    private static NotificationDTO Notice() => new(Guid.NewGuid(), 1,
+        new(new("English", "<b>plain</b>"), new("Norsk", "Ren tekst")), NotificationSeverity.Info, Now, null, null);
 
     [Fact]
-    public async Task ActiveDrainsAllPagesBeforeReturning()
+    public async Task ActiveIsOneRequestWithCapabilities()
     {
-        var first = Notice(); var second = Notice();
+        var notice = Notice();
         var js = new Browser();
-        js.Replies.Enqueue((200, Page("opaque", first), true, null));
-        js.Replies.Enqueue((200, Page(null, second), true, null));
+        js.Replies.Enqueue((200, new ActiveNotificationsDTO(Now, null, [notice]), true, null));
         await using var service = new NotificationsBrowserService(js);
         var result = await service.ActiveAsync(default);
-        Assert.Equal(new[] { first.Id, second.Id }, result.Snapshot.Items.Select(n => n.Id));
-        Assert.Null(result.Snapshot.ContinuationToken);
+        Assert.Equal(notice.Id, Assert.Single(result.Snapshot.Items).Id);
         Assert.True(result.Authenticated);
-        Assert.True(result.HasSession);
-        Assert.Contains("continuationToken=opaque", js.Requests[1].Path);
-    }
-
-    [Theory]
-    [InlineData(true, true, true, true, false, true)]
-    [InlineData(true, true, true, false, false, true)]
-    [InlineData(true, false, true, true, false, false)]
-    [InlineData(true, false, false, false, false, false)]
-    [InlineData(false, false, true, true, false, true)]
-    [InlineData(true, true, false, false, true, true)]
-    [InlineData(true, true, false, false, true, false)]
-    public async Task OverlappingRequestCannotChangeCompletedActiveCapabilities(
-        bool authenticated, bool hasSession, bool otherAuthenticated, bool otherHasSession, bool otherFails, bool admin)
-    {
-        var js = new Browser { DelayRequestNumber = 2 };
-        js.Replies.Enqueue((200, Page("next", Notice()), authenticated, hasSession));
-        js.Replies.Enqueue((200, Page(null, Notice()), authenticated, hasSession));
-        js.Replies.Enqueue((otherFails ? 403 : 200,
-            otherFails ? new { code = "notifications.request_failed" } : admin
-                ? (object)new NotificationAdministrationPageDTO(Now, Now, Now.AddMinutes(5), [], null)
-                : new NotificationDismissalsPageDTO(Now, Now, Now.AddMinutes(5), [], null),
-            otherAuthenticated, otherHasSession));
-        await using var service = new NotificationsBrowserService(js);
-        var context = new QueuedContext();
-        var original = SynchronizationContext.Current;
-        Task<NotificationUiSnapshot> active;
-        Task other;
-        try
-        {
-            SynchronizationContext.SetSynchronizationContext(context);
-            active = service.ActiveAsync(default);
-            Assert.False(active.IsCompleted);
-            SynchronizationContext.SetSynchronizationContext(null);
-            js.CompleteDelayed();
-            context.RunOne(); // Finish the active request; its paging continuation is still queued.
-            Assert.False(active.IsCompleted);
-            other = admin ? service.AdministrationAsync(default) : service.DismissalsAsync(default);
-            Assert.True(other.IsCompleted);
-            context.RunAll();
-        }
-        finally
-        {
-            SynchronizationContext.SetSynchronizationContext(original);
-        }
-        if (otherFails) await Assert.ThrowsAsync<NotificationUiException>(() => other);
-        else await other;
-        var snapshot = await active;
-        Assert.Equal(authenticated, snapshot.Authenticated);
-        Assert.Equal(authenticated && hasSession, snapshot.HasSession);
+        Assert.Equal(("/api/notifications/active", "GET"), (Assert.Single(js.Requests).Path, js.Requests[0].Method));
     }
 
     [Fact]
     public async Task MissingSessionHeaderDoesNotInventASession()
     {
         var js = new Browser { OmitSessionHeader = true };
-        js.Replies.Enqueue((200, Page(null, Notice()), true, true));
+        js.Replies.Enqueue((200, new ActiveNotificationsDTO(Now, null, [Notice()]), true, true));
         await using var service = new NotificationsBrowserService(js);
         var snapshot = await service.ActiveAsync(default);
         Assert.True(snapshot.Authenticated);
         Assert.False(snapshot.HasSession);
     }
 
-    [Theory]
-    [InlineData(true, true, false, false)]
-    [InlineData(true, true, true, false)]
-    [InlineData(false, false, true, false)]
-    public async Task CapabilityChangeRestartsAndDiscardsPartialPages(bool firstAuth, bool firstSession, bool nextAuth, bool nextSession)
-    {
-        var stale = Notice(); var fresh = Notice();
-        var js = new Browser();
-        js.Replies.Enqueue((200, Page("next", stale), firstAuth, firstSession));
-        js.Replies.Enqueue((200, Page(null, Notice()), nextAuth, nextSession));
-        js.Replies.Enqueue((200, Page(null, fresh), nextAuth, nextSession));
-        await using var service = new NotificationsBrowserService(js);
-        var result = await service.ActiveAsync(default);
-        Assert.Equal(fresh.Id, Assert.Single(result.Snapshot.Items).Id);
-        Assert.Equal(nextAuth, result.Authenticated);
-        Assert.Equal(nextAuth && nextSession, result.HasSession);
-        Assert.DoesNotContain("continuationToken", js.Requests[2].Path);
-    }
-
     [Fact]
-    public async Task RepeatedCapabilityChangesFailAfterThreeSnapshots()
-    {
-        var js = new Browser();
-        for (var i = 0; i < 3; i++)
-        {
-            js.Replies.Enqueue((200, Page("next", Notice()), true, true));
-            js.Replies.Enqueue((200, Page(null, Notice()), true, false));
-        }
-        await using var service = new NotificationsBrowserService(js);
-        var error = await Assert.ThrowsAsync<NotificationUiException>(() => service.ActiveAsync(default));
-        Assert.Equal(409, error.Status);
-        Assert.Equal(NotificationErrorCodes.SnapshotExpired, error.Code);
-        Assert.Equal(6, js.Requests.Count);
-    }
-
-    [Fact]
-    public async Task ExplicitRevisionConflictRestartsAndDiscardsPartialItems()
-    {
-        var stale = Notice(); var fresh = Notice();
-        var js = new Browser();
-        js.Replies.Enqueue((200, Page("old", stale), false, null));
-        js.Replies.Enqueue((409, new { code = NotificationErrorCodes.SnapshotExpired }, false, null));
-        js.Replies.Enqueue((200, Page(null, fresh), false, null));
-        await using var service = new NotificationsBrowserService(js);
-        var result = await service.ActiveAsync(default);
-        Assert.Equal(fresh.Id, Assert.Single(result.Snapshot.Items).Id);
-        Assert.DoesNotContain("continuationToken", js.Requests[2].Path);
-    }
-
-    [Fact]
-    public async Task RevisionRetriesAreBoundedToThreeSnapshots()
-    {
-        var js = new Browser();
-        for (var i = 0; i < 3; i++) js.Replies.Enqueue((409, new { code = NotificationErrorCodes.SnapshotExpired }, false, null));
-        await using var service = new NotificationsBrowserService(js);
-        await Assert.ThrowsAsync<NotificationUiException>(() => service.ActiveAsync(default));
-        Assert.Equal(3, js.Requests.Count);
-    }
-
-    [Theory]
-    [InlineData(409, "notifications.version_conflict")]
-    [InlineData(400, "notifications.invalid_continuation_token")]
-    [InlineData(503, "notifications.dependency_unavailable")]
-    public async Task OtherErrorsNeverReturnPartialOrRestart(int status, string code)
-    {
-        var js = new Browser();
-        js.Replies.Enqueue((200, Page("next", Notice()), true, null));
-        js.Replies.Enqueue((status, new { code }, true, null));
-        await using var service = new NotificationsBrowserService(js);
-        var exception = await Assert.ThrowsAsync<NotificationUiException>(() => service.ActiveAsync(default));
-        Assert.Equal(code, exception.Code);
-        Assert.Equal(2, js.Requests.Count);
-    }
-
-    [Fact]
-    public async Task DismissalSendsScopeOnlyAndRestoreHasQueryWithoutBody()
+    public async Task HideSendsTheOptionAndShowAgainHasNoBody()
     {
         var id = Guid.NewGuid();
-        var state = new NotificationDismissalDTO(id, Now, null, new(NotificationDismissalScope.Session, Now, null));
         var js = new Browser();
-        js.Replies.Enqueue((200, state, true, null));
-        js.Replies.Enqueue((200, new RestoreNotificationDismissalDTO(state, false), true, null));
+        js.Replies.Enqueue((204, "", true, null));
+        js.Replies.Enqueue((204, "", true, null));
         await using var service = new NotificationsBrowserService(js);
-        await service.DismissAsync(id, NotificationDismissalScope.Session, default);
-        Assert.Equal("{\"scope\":\"session\"}", js.Requests[0].Body);
-        await service.RestoreAsync(id, NotificationRestoreScope.CurrentSession, default);
-        Assert.Equal("DELETE", js.Requests[1].Method);
-        Assert.EndsWith("?scope=currentSession", js.Requests[1].Path);
-        Assert.Null(js.Requests[1].Body);
+        await service.HideAsync(id, NotificationHideOption.Day, default);
+        Assert.Equal(($"/api/notifications/{id}/hide", "PUT", "{\"for\":\"day\"}"), js.Requests[0]);
+        await service.UnhideAsync(id, default);
+        Assert.Equal(($"/api/notifications/{id}/hide", "DELETE", (string?)null), js.Requests[1]);
+    }
+
+    [Theory]
+    [InlineData(409, NotificationErrorCodes.VersionConflict)]
+    [InlineData(503, NotificationErrorCodes.DependencyUnavailable)]
+    public async Task ProblemCodesBecomeUiExceptions(int status, string code)
+    {
+        var js = new Browser();
+        js.Replies.Enqueue((status, new { code }, true, null));
+        js.Replies.Enqueue((status, new { code }, true, null));
+        await using var service = new NotificationsBrowserService(js);
+        Assert.Equal(code, (await Assert.ThrowsAsync<NotificationUiException>(() => service.ActiveAsync(default))).Code);
+        Assert.Equal(code, (await Assert.ThrowsAsync<NotificationUiException>(() => service.HideAsync(Guid.NewGuid(), NotificationHideOption.Good, default))).Code);
     }
 
     [Fact]
-    public async Task AdministrationAndDismissalsAlsoDrainAllPages()
+    public async Task AdministrationIsOneUnpagedRequest()
     {
         var n = Notice();
         var admin = new NotificationAdministrationDTO(n.Id, n.Version, n.Content, n.Severity,
-            new(NotificationAudienceKind.Everyone), n.StartsAtUtc, n.EndsAtUtc, n.DismissalPolicy, Now, Now);
+            new(NotificationAudienceKind.Everyone), n.StartsAtUtc, n.EndsAtUtc, Now, Now);
         var js = new Browser();
-        js.Replies.Enqueue((200, new NotificationAdministrationPageDTO(Now, Now, Now.AddMinutes(5), [admin], "next"), true, null));
-        js.Replies.Enqueue((200, new NotificationAdministrationPageDTO(Now, Now, Now.AddMinutes(5), [], null), true, null));
-        js.Replies.Enqueue((200, new NotificationDismissalsPageDTO(Now, Now, Now.AddMinutes(5), [], "next"), true, null));
-        js.Replies.Enqueue((200, new NotificationDismissalsPageDTO(Now, Now, Now.AddMinutes(5),
-            [new(n, null, new(NotificationDismissalScope.Session, Now, null))], null), true, null));
+        js.Replies.Enqueue((200, new[] { admin }, true, null));
         await using var service = new NotificationsBrowserService(js);
         Assert.Single(await service.AdministrationAsync(default));
-        Assert.Single(await service.DismissalsAsync(default));
-        Assert.Equal(4, js.Requests.Count);
+        Assert.Equal("/api/admin/notifications", Assert.Single(js.Requests).Path);
     }
 
     internal sealed class Browser : IJSRuntime, IJSObjectReference
@@ -243,16 +119,5 @@ public sealed class NotificationsUiTransportTests
             return new ValueTask<TValue>(pending.Task);
         }
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
-    }
-    private sealed class QueuedContext : SynchronizationContext
-    {
-        private readonly Queue<(SendOrPostCallback Callback, object? State)> _callbacks = [];
-        public override void Post(SendOrPostCallback callback, object? state) => _callbacks.Enqueue((callback, state));
-        public void RunOne()
-        {
-            var (callback, state) = _callbacks.Dequeue();
-            callback(state);
-        }
-        public void RunAll() { while (_callbacks.Count > 0) RunOne(); }
     }
 }

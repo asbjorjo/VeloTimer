@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <UserSecretsId>103fca41-9f30-4779-8f62-678337e4f92c</UserSecretsId>
-	<Version>2.1.0-alpha.73</Version>
+	<Version>2.1.0-alpha.75</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -29,7 +29,6 @@
     <ProjectReference Include="..\Module.Profiles.Migration\VeloTime.Module.Profiles.Migration.csproj" />
     <ProjectReference Include="..\Module.Notifications.Api\VeloTime.Module.Notifications.Api.csproj" />
     <ProjectReference Include="..\Module.Notifications.Migration\VeloTime.Module.Notifications.Migration.csproj" />
-    <ProjectReference Include="..\Module.Notifications.Processor\VeloTime.Module.Notifications.Processor.csproj" />
     <ProjectReference Include="..\Module.Statistics.Api\VeloTime.Module.Statistics.Api.csproj" />
     <ProjectReference Include="..\Module.Statistics.Migration\VeloTime.Module.Statistics.Migration.csproj" />
     <ProjectReference Include="..\Module.Statistics.Processor\VeloTime.Module.Statistics.Processor.csproj" />

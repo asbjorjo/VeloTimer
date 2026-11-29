@@ -95,8 +95,10 @@ public sealed record SaveStatisticsConfigurationRequest(
     public DateTime? ValidFromUtc { get; init; }
 
     /// <summary>
-    /// PUT only: UTC instant from which changed values apply to results. Omitted means now. Results before it keep
-    /// the values that held then; backdating recomputes results from that instant.
+    /// PUT only: UTC instant from which changed values apply to results. Results before it keep the values that held
+    /// then; backdating recomputes results from that instant. Omitted: changed course points (start, end, required
+    /// checkpoints and their layout) apply to all history, so replayed or older passings get the same checkpoint rules,
+    /// and every other changed value applies from now.
     /// </summary>
     public DateTime? EffectiveFromUtc { get; init; }
 }

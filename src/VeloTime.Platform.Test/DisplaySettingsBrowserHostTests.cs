@@ -79,7 +79,7 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<INotificationsService>((method, _) => method.Name switch
         {
             nameof(INotificationsService.ActiveAsync) => new NotificationUiSnapshot(new VeloTime.Module.Notifications.Interface.Data.ActiveNotificationsDTO(
-                DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddMinutes(5), null, [], null), true),
+                DateTimeOffset.UtcNow, null, []), true),
             _ => throw new NotSupportedException(method.Name)
         }));
 

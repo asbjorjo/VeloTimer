@@ -2,10 +2,7 @@ using VeloTime.Module.Notifications.Interface;
 
 namespace VeloTime.Module.Notifications.Model;
 
-/// <summary>
-/// Authored notice and its effective (creation-time) dismissal policy.
-/// Dismissals remain attached to this UUID when the presentation is edited.
-/// </summary>
+/// <summary>Admin-authored notice. Hides stay attached to the id when the text is edited.</summary>
 public sealed class Notification
 {
     public Guid Id { get; set; }
@@ -23,19 +20,11 @@ public sealed class Notification
     public string? RecipientSubject { get; set; }
 
     public DateTimeOffset StartsAtUtc { get; set; }
-    /// <summary>
-    /// Exclusive effective end in UTC. Null means no end; end at or before start
-    /// represents cancellation (an empty active interval), preserving the authored start.
-    /// Create/update require end after start; End may set it to server UTC now.
-    /// </summary>
+    /// <summary>Exclusive end in UTC; null means open-ended. An end at or before the start is a cancelled notice.</summary>
     public DateTimeOffset? EndsAtUtc { get; set; }
-
-    public bool AllowsDurationDismissal { get; set; }
-    public bool AllowsSessionDismissal { get; set; }
-    public bool AllowsPermanentDismissal { get; set; }
-    public NotificationDismissalScope DefaultDismissalScope { get; set; }
-    public int? DismissalDurationSeconds { get; set; }
 
     public DateTimeOffset CreatedAtUtc { get; set; }
     public DateTimeOffset UpdatedAtUtc { get; set; }
+
+    public List<NotificationHide> Hides { get; set; } = [];
 }

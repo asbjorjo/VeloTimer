@@ -11,90 +11,7 @@
           "Notifications"
         ],
         "operationId": "GetActiveNotifications",
-        "parameters": [
-          {
-            "name": "pageSize",
-            "in": "query",
-            "schema": {
-              "maximum": 100,
-              "minimum": 1,
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32"
-            }
-          },
-          {
-            "name": "continuationToken",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "200": {
             "description": "OK",
             "content": {
@@ -108,120 +25,12 @@
         }
       }
     },
-    "/api/notifications/dismissals": {
-      "get": {
-        "tags": [
-          "Notifications"
-        ],
-        "operationId": "GetNotificationDismissals",
-        "parameters": [
-          {
-            "name": "pageSize",
-            "in": "query",
-            "schema": {
-              "maximum": 100,
-              "minimum": 1,
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32"
-            }
-          },
-          {
-            "name": "continuationToken",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationDismissalsPageDTO"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ]
-      }
-    },
-    "/api/notifications/{id}/dismissal": {
+    "/api/notifications/{id}/hide": {
       "put": {
         "tags": [
           "Notifications"
         ],
-        "operationId": "DismissNotification",
+        "operationId": "HideNotification",
         "parameters": [
           {
             "name": "id",
@@ -237,7 +46,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DismissNotificationRequest"
+                "$ref": "#/components/schemas/HideNotificationRequest"
               }
             }
           },
@@ -263,56 +72,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationDismissalDTO"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -325,7 +84,7 @@
         "tags": [
           "Notifications"
         ],
-        "operationId": "RestoreNotificationDismissal",
+        "operationId": "UnhideNotification",
         "parameters": [
           {
             "name": "id",
@@ -335,83 +94,15 @@
               "type": "string",
               "format": "uuid"
             }
-          },
-          {
-            "name": "scope",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RestoreNotificationDismissalDTO"
                 }
               }
             }
@@ -430,40 +121,7 @@
           "NotificationsAdministration"
         ],
         "operationId": "ListNotifications",
-        "parameters": [
-          {
-            "name": "pageSize",
-            "in": "query",
-            "schema": {
-              "maximum": 100,
-              "minimum": 1,
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32"
-            }
-          },
-          {
-            "name": "continuationToken",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -484,42 +142,15 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NotificationAdministrationPageDTO"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationAdministrationDTO"
+                  }
                 }
               }
             }
@@ -547,16 +178,6 @@
           "required": true
         },
         "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -577,42 +198,22 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "201": {
             "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/NotificationAdministrationDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -643,16 +244,6 @@
           }
         ],
         "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -673,42 +264,22 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/NotificationAdministrationDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -747,16 +318,6 @@
           "required": true
         },
         "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -777,6 +338,26 @@
               }
             }
           },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationAdministrationDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -793,26 +374,6 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationAdministrationDTO"
                 }
               }
             }
@@ -853,16 +414,6 @@
           "required": true
         },
         "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -879,6 +430,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationAdministrationDTO"
                 }
               }
             }
@@ -902,26 +463,6 @@
                 }
               }
             }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationAdministrationDTO"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -937,23 +478,12 @@
       "ActiveNotificationsDTO": {
         "required": [
           "serverNowUtc",
-          "asOfUtc",
-          "snapshotExpiresAtUtc",
           "nextChangeAtUtc",
-          "items",
-          "continuationToken"
+          "items"
         ],
         "type": "object",
         "properties": {
           "serverNowUtc": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "asOfUtc": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "snapshotExpiresAtUtc": {
             "type": "string",
             "format": "date-time"
           },
@@ -967,17 +497,10 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/NotificationPresentationDTO"
+              "$ref": "#/components/schemas/NotificationDTO"
             }
-          },
-          "continuationToken": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
-        },
-        "additionalProperties": false
+        }
       },
       "CreateNotificationRequest": {
         "required": [
@@ -1007,31 +530,8 @@
               "string"
             ],
             "format": "date-time"
-          },
-          "dismissalPolicy": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/NotificationDismissalPolicyDTO"
-              }
-            ]
           }
-        },
-        "additionalProperties": false
-      },
-      "DismissNotificationRequest": {
-        "required": [
-          "scope"
-        ],
-        "type": "object",
-        "properties": {
-          "scope": {
-            "$ref": "#/components/schemas/NotificationDismissalScope"
-          }
-        },
-        "additionalProperties": false
+        }
       },
       "EndNotificationRequest": {
         "required": [
@@ -1047,8 +547,68 @@
             ],
             "format": "int64"
           }
-        },
-        "additionalProperties": false
+        }
+      },
+      "HideNotificationRequest": {
+        "required": [
+          "for"
+        ],
+        "type": "object",
+        "properties": {
+          "for": {
+            "$ref": "#/components/schemas/NotificationHideOption"
+          }
+        }
+      },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "code": {
+            "type": "string"
+          }
+        }
       },
       "NotificationAdministrationDTO": {
         "required": [
@@ -1059,7 +619,6 @@
           "audience",
           "startsAtUtc",
           "endsAtUtc",
-          "dismissalPolicy",
           "createdAtUtc",
           "updatedAtUtc"
         ],
@@ -1097,9 +656,6 @@
             ],
             "format": "date-time"
           },
-          "dismissalPolicy": {
-            "$ref": "#/components/schemas/NotificationDismissalPolicyDTO"
-          },
           "createdAtUtc": {
             "type": "string",
             "format": "date-time"
@@ -1108,45 +664,7 @@
             "type": "string",
             "format": "date-time"
           }
-        },
-        "additionalProperties": false
-      },
-      "NotificationAdministrationPageDTO": {
-        "required": [
-          "serverNowUtc",
-          "asOfUtc",
-          "snapshotExpiresAtUtc",
-          "items",
-          "continuationToken"
-        ],
-        "type": "object",
-        "properties": {
-          "serverNowUtc": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "asOfUtc": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "snapshotExpiresAtUtc": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/NotificationAdministrationDTO"
-            }
-          },
-          "continuationToken": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        },
-        "additionalProperties": false
+        }
       },
       "NotificationAudienceDTO": {
         "required": [
@@ -1175,8 +693,7 @@
               "string"
             ]
           }
-        },
-        "additionalProperties": false
+        }
       },
       "NotificationAudienceKind": {
         "enum": [
@@ -1200,180 +717,9 @@
           "norwegianBokmal": {
             "$ref": "#/components/schemas/NotificationTextDTO"
           }
-        },
-        "additionalProperties": false
+        }
       },
-      "NotificationDismissalDTO": {
-        "required": [
-          "notificationId",
-          "serverNowUtc",
-          "account",
-          "currentSession"
-        ],
-        "type": "object",
-        "properties": {
-          "notificationId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "serverNowUtc": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "account": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/NotificationDismissalStateDTO"
-              }
-            ]
-          },
-          "currentSession": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/NotificationDismissalStateDTO"
-              }
-            ]
-          }
-        },
-        "additionalProperties": false
-      },
-      "NotificationDismissalListItemDTO": {
-        "required": [
-          "notification",
-          "account",
-          "currentSession"
-        ],
-        "type": "object",
-        "properties": {
-          "notification": {
-            "$ref": "#/components/schemas/NotificationPresentationDTO"
-          },
-          "account": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/NotificationDismissalStateDTO"
-              }
-            ]
-          },
-          "currentSession": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/NotificationDismissalStateDTO"
-              }
-            ]
-          }
-        },
-        "additionalProperties": false
-      },
-      "NotificationDismissalPolicyDTO": {
-        "required": [
-          "allowedScopes",
-          "defaultScope",
-          "durationSeconds"
-        ],
-        "type": "object",
-        "properties": {
-          "allowedScopes": {
-            "type": "array"
-          },
-          "defaultScope": {
-            "$ref": "#/components/schemas/NotificationDismissalScope"
-          },
-          "durationSeconds": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          }
-        },
-        "additionalProperties": false
-      },
-      "NotificationDismissalScope": {
-        "enum": [
-          "duration",
-          "session",
-          "permanent"
-        ],
-        "type": "string"
-      },
-      "NotificationDismissalsPageDTO": {
-        "required": [
-          "serverNowUtc",
-          "asOfUtc",
-          "snapshotExpiresAtUtc",
-          "items",
-          "continuationToken"
-        ],
-        "type": "object",
-        "properties": {
-          "serverNowUtc": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "asOfUtc": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "snapshotExpiresAtUtc": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/NotificationDismissalListItemDTO"
-            }
-          },
-          "continuationToken": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        },
-        "additionalProperties": false
-      },
-      "NotificationDismissalStateDTO": {
-        "required": [
-          "scope",
-          "dismissedAtUtc",
-          "dismissedUntilUtc"
-        ],
-        "type": "object",
-        "properties": {
-          "scope": {
-            "$ref": "#/components/schemas/NotificationDismissalScope"
-          },
-          "dismissedAtUtc": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "dismissedUntilUtc": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          }
-        },
-        "additionalProperties": false
-      },
-      "NotificationPresentationDTO": {
+      "NotificationDTO": {
         "required": [
           "id",
           "version",
@@ -1381,7 +727,7 @@
           "severity",
           "startsAtUtc",
           "endsAtUtc",
-          "dismissalPolicy"
+          "hide"
         ],
         "type": "object",
         "properties": {
@@ -1414,11 +760,49 @@
             ],
             "format": "date-time"
           },
-          "dismissalPolicy": {
-            "$ref": "#/components/schemas/NotificationDismissalPolicyDTO"
+          "hide": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NotificationHideDTO"
+              }
+            ]
           }
-        },
-        "additionalProperties": false
+        }
+      },
+      "NotificationHideDTO": {
+        "required": [
+          "option",
+          "hiddenAtUtc",
+          "hiddenUntilUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "option": {
+            "$ref": "#/components/schemas/NotificationHideOption"
+          },
+          "hiddenAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "hiddenUntilUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "NotificationHideOption": {
+        "enum": [
+          "good",
+          "day",
+          "session"
+        ],
+        "type": "string"
       },
       "NotificationSeverity": {
         "enum": [
@@ -1441,13 +825,9 @@
           "body": {
             "type": "string"
           }
-        },
-        "additionalProperties": false
+        }
       },
       "ProblemDetails": {
-        "required": [
-          "code"
-        ],
         "type": "object",
         "properties": {
           "type": {
@@ -1488,30 +868,13 @@
           }
         }
       },
-      "RestoreNotificationDismissalDTO": {
-        "required": [
-          "dismissal",
-          "isActive"
-        ],
-        "type": "object",
-        "properties": {
-          "dismissal": {
-            "$ref": "#/components/schemas/NotificationDismissalDTO"
-          },
-          "isActive": {
-            "type": "boolean"
-          }
-        },
-        "additionalProperties": false
-      },
       "UpdateNotificationRequest": {
         "required": [
           "expectedVersion",
           "content",
           "severity",
           "audience",
-          "startsAtUtc",
-          "dismissalPolicy"
+          "startsAtUtc"
         ],
         "type": "object",
         "properties": {
@@ -1542,12 +905,8 @@
               "string"
             ],
             "format": "date-time"
-          },
-          "dismissalPolicy": {
-            "$ref": "#/components/schemas/NotificationDismissalPolicyDTO"
           }
-        },
-        "additionalProperties": false
+        }
       }
     },
     "securitySchemes": {
