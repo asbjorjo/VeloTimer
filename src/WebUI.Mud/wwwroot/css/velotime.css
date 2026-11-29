@@ -275,7 +275,7 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 /* Account: tabs over sections, inline language and theme, linked sign-ins as rows. */
 .vt-account-tabs .mud-tabs-tabbar, .vt-tabs .mud-tabs-tabbar { background: transparent; border-bottom: 1px solid var(--mud-palette-lines-default); }
 .vt-account-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; }
-.vt-account-row .language-selector { min-width: 200px; }
+.vt-account-row .language-selector { min-width: 200px; max-width: 360px; }
 .vt-linked-accounts { display: grid; gap: 8px; }
 .vt-linked-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px; border: 1px solid var(--mud-palette-lines-default); border-radius: var(--vt-radius-card); }
 .vt-linked-account-name { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
@@ -357,5 +357,19 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-max-360 { max-width: 360px; }
 .vt-text-start { justify-content: flex-start; text-align: left; }
 .vt-avatar { background: var(--vt-timber); color: var(--vt-ink); font-weight: 700; cursor: pointer; }
-.vt-language-appbar { width: 128px; }
 .vt-entries-table th:nth-child(-n+3) { white-space: nowrap; }
+
+/* Language menu in the app bar: a compact pill matching the icon buttons beside it. */
+.vt-language-pill {
+    display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 6px 0 10px;
+    border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 999px; background: transparent; color: inherit;
+    font-family: inherit; font-weight: 600; font-size: 0.8125rem; line-height: 1; letter-spacing: 0.06em; cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+.vt-language-pill:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.5); }
+.vt-language-pill:focus-visible { outline: 2px solid var(--vt-azure); outline-offset: 2px; }
+.vt-language-pill:disabled { opacity: 0.6; cursor: default; }
+.vt-language-code { min-width: 1.5em; text-align: center; }
+.vt-language-option { display: flex; align-items: center; gap: 12px; min-width: 11rem; }
+.vt-language-option-code { font-weight: 700; font-size: 0.75rem; letter-spacing: 0.06em; color: var(--mud-palette-text-secondary); min-width: 1.75em; }
+.vt-language-error { color: var(--mud-palette-error); white-space: normal; }

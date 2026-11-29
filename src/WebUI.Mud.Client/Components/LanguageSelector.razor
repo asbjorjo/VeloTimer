@@ -5,24 +5,66 @@
 @inject NavigationManager Navigation
 @inject UnsavedChangesTracker UnsavedChanges
 
-<div class="@(IsAppBar ? "app-bar-language-selector" : null)">
-    <MudSelect T="string" Value="@_language" ValueChanged="ChangeLanguage" Label="@L["Language"]"
-               Dense="true"
-               Variant="Variant.Outlined" Class="@(IsAppBar ? "language-selector vt-language-appbar" : "language-selector")" Disabled="_loading"
-               aria-label="@L["ChangeLanguage"]">
-        <MudSelectItem Value="@("en")">@L["EnglishNative"]</MudSelectItem>
-        <MudSelectItem Value="@("nb-NO")">@L["NorwegianNative"]</MudSelectItem>
-    </MudSelect>
-</div>
-@if (_error is not null)
+@if (IsAppBar)
 {
-    <MudAlert Severity="Severity.Error" Dense="true" aria-live="assertive">@L[_error]</MudAlert>
-    <MudButton Size="Size.Small" OnClick="Retry">@L["Retry"]</MudButton>
+    @* App bar: a compact pill (globe + language code) that opens a menu, like the theme menu beside it. *@
+    <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Disabled="_loading" Class="vt-language-menu"
+             aria-label="@L["ChangeLanguage"]">
+        <ActivatorContent Context="menu">
+            <button type="button" class="vt-language-pill" disabled="@_loading" @onclick="menu.ToggleAsync" aria-haspopup="menu" aria-label="@($"{L["ChangeLanguage"]}: {NativeName(_language)}")"
+                    title="@L["Language"]">
+                <MudIcon Icon="@(_error is null ? Icons.Material.Outlined.Translate : Icons.Material.Outlined.ErrorOutline)" Size="Size.Small" />
+                <span class="vt-language-code">@ShortCode(_language)</span>
+                <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" />
+            </button>
+        </ActivatorContent>
+        <ChildContent>
+            @foreach (var language in Languages)
+            {
+                <MudMenuItem OnClick="@(() => ChangeLanguage(language))" aria-current="@(language == _language ? "true" : null)">
+                    <span class="vt-language-option">
+                        <span class="vt-language-option-code">@ShortCode(language)</span>
+                        <span>@NativeName(language)</span>
+                        @if (language == _language) { <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Primary" Class="ml-auto" /> }
+                    </span>
+                </MudMenuItem>
+            }
+            @if (_error is not null)
+            {
+                <MudDivider />
+                <MudMenuItem OnClick="Retry" Icon="@Icons.Material.Filled.Refresh">
+                    <span class="vt-language-error" role="alert">@L[_error]</span>
+                </MudMenuItem>
+            }
+        </ChildContent>
+    </MudMenu>
+}
+else
+{
+    <MudSelect T="string" Value="@_language" ValueChanged="ChangeLanguage" Label="@L["Language"]"
+               Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined" Class="language-selector" Disabled="_loading"
+               aria-label="@L["ChangeLanguage"]">
+        @foreach (var language in Languages)
+        {
+            <MudSelectItem Value="@language">@NativeName(language)</MudSelectItem>
+        }
+    </MudSelect>
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Dense="true" aria-live="assertive">@L[_error]</MudAlert>
+        <MudButton Size="Size.Small" OnClick="Retry">@L["Retry"]</MudButton>
+    }
 }
 
 @code {
     [Parameter]
     public bool IsAppBar { get; set; }
+
+    private static readonly string[] Languages = ["en", "nb-NO"];
+
+    private static string ShortCode(string language) => language == "nb-NO" ? "NB" : "EN";
+
+    private string NativeName(string language) => L[language == "nb-NO" ? "NorwegianNative" : "EnglishNative"];
 
     private string _language = "en";
     private string? _error;
