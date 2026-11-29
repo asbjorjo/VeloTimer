@@ -10,7 +10,7 @@ draft handling and the test command, and the split into two jobs:
   `workflow_dispatch` runs. It sets `VELOTIME_TEST_RELEASE_PUBLISH=true`, which enables
   `NotificationsPublishedAssetTests` (a Release WebUI publish that keeps the Platform tests
   waiting for over ten minutes). It starts the PostgreSQL 17 service, and the test checks that
-  Facilities, outbox, statistics and notification connections match the service's published
+  Facilities, outbox, statistics, notification and displays connections match the service's published
   port and ephemeral credentials.
 
 After the test step, CI writes an overall and per-project pass/fail/skip summary,
@@ -26,8 +26,8 @@ actionlint .github/workflows/ci.yml
 ```
 
 The integration job sets `VELOTIME_TEST_REQUIRE_POSTGRES=true`. With it, a missing/blank
-`FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION` (or notification connection) fails the
-platform and notification guard tests instead of letting CI succeed with PostgreSQL tests
+`FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION` (or notification or displays connection) fails the
+platform, notification and displays guard tests instead of letting CI succeed with PostgreSQL tests
 skipped. Local runs and the unit job retain the existing explicit PostgreSQL opt-in.
 
 For integration validation, use a disposable `postgres:17-alpine` server with the
