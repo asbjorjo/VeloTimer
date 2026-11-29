@@ -89,6 +89,7 @@
     [Parameter] public EventCallback<DisplayContentDTO> OnContent { get; set; }
 
     private CancellationTokenSource? _pending;
+    private bool _disposed;
     private string? _requested;
     private DisplayContentDTO? _content;
     private DisplayDraftDTO? _last;
@@ -138,26 +139,32 @@
 
     private async Task Compose(DisplayDraftDTO draft, int delay)
     {
-        _pending?.Cancel();
+        if (_disposed) return;
+        // Cancel and release the superseded request; it observes its own token, which stays readable after disposal.
+        var previous = _pending;
         var pending = _pending = new CancellationTokenSource();
+        var token = pending.Token;
+        previous?.Cancel();
+        previous?.Dispose();
         try
         {
-            if (delay > 0) await Task.Delay(delay, pending.Token);
+            if (delay > 0) await Task.Delay(delay, token);
+            if (token.IsCancellationRequested || _disposed) return;
             _loading = true;
             await InvokeAsync(StateHasChanged);
-            var content = await Displays.PreviewAsync(draft, pending.Token);
-            if (pending.IsCancellationRequested) return;
+            var content = await Displays.PreviewAsync(draft, token);
+            if (token.IsCancellationRequested || _disposed) return;
             _content = content;
             _error = null;
             if (OnContent.HasDelegate) await OnContent.InvokeAsync(content);
             if (PageCount > 0) _step = Math.Min(_step, PageCount - 1); else _step = 0;
         }
-        catch (OperationCanceledException) when (pending.IsCancellationRequested) { return; }
+        catch (Exception) when (token.IsCancellationRequested || _disposed) { return; }
         catch (DisplayUiException e) { _error = e.Status == 400 ? "DisplaysPreviewInvalid" : e.ResourceKey; }
         catch (Exception) { _error = "DisplaysPreviewFailed"; }
         finally
         {
-            if (ReferenceEquals(_pending, pending))
+            if (!_disposed && ReferenceEquals(_pending, pending))
             {
                 _loading = false;
                 await InvokeAsync(StateHasChanged);
@@ -167,7 +174,9 @@
 
     public void Dispose()
     {
+        _disposed = true;
         _pending?.Cancel();
         _pending?.Dispose();
+        _pending = null;
     }
 }
