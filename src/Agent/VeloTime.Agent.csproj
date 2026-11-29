@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <Version>2.1.0-alpha.73</Version>
+    <Version>2.1.0-alpha.74</Version>
   </PropertyGroup>
 
   <ItemGroup>
