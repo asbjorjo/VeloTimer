@@ -96,6 +96,7 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-stat-tile.vt-tone-info { --vt-tone: var(--vt-azure); }
 .vt-stat-tile.vt-tone-live { --vt-tone: var(--vt-tone-live); }
 .vt-stat-value { font-family: var(--vt-font-display); font-weight: 700; font-size: 2.25rem; line-height: 1.1; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.vt-stat-tile.vt-compact .vt-stat-value { font-family: inherit; font-size: 1rem; font-weight: 600; line-height: 1.4; margin-top: 10px; }
 .vt-stat-unit { font-size: 1rem; font-weight: 600; margin-left: 4px; color: var(--mud-palette-text-secondary); }
 .vt-stat-delta { font-size: 0.8125rem; font-weight: 600; margin-top: 2px; }
 .vt-stat-delta.up { color: var(--mud-palette-success); }
