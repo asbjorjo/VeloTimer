@@ -18,29 +18,17 @@
 else if (_items.Count == 0 && _error is null) { <MudText role="status">@L["NotificationsNoDismissals"]</MudText> }
 @foreach (var item in _items)
 {
-    <MudPaper Class="pa-3 my-2" @key="item.Notification.Id">
-        <MudText Typo="Typo.subtitle1">@NotificationLabels.Text(item.Notification.Content).Title</MudText>
-        @if (item.Account is not null)
-        {
-            <MudText>@NotificationLabels.Scope(item.Account.Scope, SavedDuration(item.Account), L, Display.NumberCulture)</MudText>
-            @if (item.Account.DismissedUntilUtc is not null) { <MudText>@L["NotificationsHiddenUntil"]: @Display.Timestamp(item.Account.DismissedUntilUtc)</MudText> }
-            <MudButton OnClick="() => Restore(item, NotificationRestoreScope.Account)" Disabled="_busy || UiState.Authenticated == false">@L["NotificationsRestoreAccount"]</MudButton>
-        }
-        @if (UiState.HasSession && item.CurrentSession is not null)
-        {
-            <MudText>@L["NotificationsHideSession"]</MudText>
-            <MudButton OnClick="() => Restore(item, NotificationRestoreScope.CurrentSession)" Disabled="_busy || UiState.Authenticated == false">@L["NotificationsRestoreSession"]</MudButton>
-        }
-        @if (UiState.HasSession && item.Account is not null && item.CurrentSession is not null)
-        {
-            <MudButton OnClick="() => Restore(item, NotificationRestoreScope.AccountAndCurrentSession)" Disabled="_busy || UiState.Authenticated == false">@L["NotificationsRestoreBoth"]</MudButton>
-        }
+    <MudPaper Class="pa-3 my-2" @key="item.Id">
+        <MudText Typo="Typo.subtitle1">@NotificationLabels.Text(item.Content).Title</MudText>
+        <MudText>@NotificationLabels.Option(item.Hide!.Option, L, Display.NumberCulture)</MudText>
+        @if (item.Hide.HiddenUntilUtc is not null) { <MudText>@L["NotificationsHiddenUntil"]: @Display.Timestamp(item.Hide.HiddenUntilUtc)</MudText> }
+        <MudButton OnClick="() => Restore(item)" Disabled="_busy || UiState.Authenticated == false">@L["NotificationsShowAgain"]</MudButton>
     </MudPaper>
 }
 
 @code {
     private readonly CancellationTokenSource _lifetime = new();
-    private IReadOnlyList<NotificationDismissalListItemDTO> _items = [];
+    private IReadOnlyList<NotificationDTO> _items = [];
     private string? _error, _status;
     private bool _busy;
     private int _epoch;
@@ -67,29 +55,30 @@ else if (_items.Count == 0 && _error is null) { <MudText role="status">@L["Notif
         if (_busy) { _pending = true; return; }
         _busy = true; _error = null;
         var epoch = _epoch;
-        try { var items = await Notices.DismissalsAsync(_lifetime.Token); if (epoch == _epoch && !_disposed) _items = items; }
+        try
+        {
+            var active = await Notices.ActiveAsync(_lifetime.Token);
+            if (epoch == _epoch && !_disposed) _items = active.Snapshot.Items.Where(n => n.Hide is not null).ToList();
+        }
         catch (NotificationUiException e) { if (epoch == _epoch && !_disposed) { _error = e.ResourceKey; if (e.Status is 401 or 403) _items = []; } }
         catch (OperationCanceledException) { }
         catch (Exception) { if (epoch == _epoch && !_disposed) _error = "NotificationsFailed"; }
         finally { CompleteOperation(); }
     }
-    private async Task Restore(NotificationDismissalListItemDTO item, NotificationRestoreScope scope)
+    private async Task Restore(NotificationDTO item)
     {
         if (_disposed) return;
         if (UiState.Authenticated == false) { RequireSignIn(); return; }
-        if (!UiState.HasSession && scope != NotificationRestoreScope.Account) return;
         if (_busy) return;
         _busy = true; _error = null; _status = null;
         var epoch = _epoch;
         try
         {
-            var result = await Notices.RestoreAsync(item.Notification.Id, scope, _lifetime.Token);
+            await Notices.UnhideAsync(item.Id, _lifetime.Token);
             if (epoch != _epoch || _disposed) return;
-            _status = result.IsActive ? "NotificationsRestored" : "NotificationsRestoredNotActive";
-            // Use authoritative remaining layers even if the following refresh fails.
-            _items = _items.Where(i => i.Notification.Id != item.Notification.Id).ToList();
-            if (result.Dismissal.Account is not null || result.Dismissal.CurrentSession is not null)
-                _items = _items.Append(item with { Account = result.Dismissal.Account, CurrentSession = result.Dismissal.CurrentSession }).ToList();
+            _status = "NotificationsRestored";
+            _items = _items.Where(i => i.Id != item.Id).ToList();
+            UiState.Refresh();
         }
         catch (NotificationUiException e) { if (epoch == _epoch && !_disposed) { _error = e.ResourceKey; if (e.Status is 401 or 403) _items = []; } }
         catch (OperationCanceledException) { }
@@ -105,9 +94,6 @@ else if (_items.Count == 0 && _error is null) { <MudText role="status">@L["Notif
         _busy = false;
         if (_pending && !_disposed) { _pending = false; RefreshRequested(); }
     }
-    // A policy edit must not relabel an already-saved duration using the new policy.
-    private static int? SavedDuration(NotificationDismissalStateDTO state) =>
-        state.DismissedUntilUtc is { } until ? (int)Math.Ceiling((until - state.DismissedAtUtc).TotalSeconds) : null;
     public void Dispose()
     {
         _disposed = true; _epoch++;

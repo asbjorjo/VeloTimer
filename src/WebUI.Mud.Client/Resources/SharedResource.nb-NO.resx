@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
+  <data name="NotificationsHideOptionsBySeverity" xml:space="preserve"><value>Lesere kan skjule informasjon permanent, advarsler permanent eller i ett døgn, og feil bare for gjeldende nettleserøkt.</value></data>
   <data name="NotificationsNoActive" xml:space="preserve"><value>Ingen aktive varsler.</value></data>
   <data name="NotificationsRefreshList" xml:space="preserve"><value>Oppdater liste</value></data>
   <data name="NotificationsSaving" xml:space="preserve"><value>Lagrer skjuling…</value></data>

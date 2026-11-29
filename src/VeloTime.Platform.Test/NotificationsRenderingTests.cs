@@ -23,21 +23,22 @@ namespace VeloTime.Platform.Test;
 
 public sealed class NotificationsRenderingTests
 {
-    private static NotificationPresentationDTO Notice(NotificationSeverity severity = NotificationSeverity.Warning,
-        long version = 1) => new(Guid.Parse("10000000-0000-0000-0000-000000000001"), version,
+    private static NotificationDTO Notice(NotificationSeverity severity = NotificationSeverity.Warning, long version = 1,
+        NotificationHideDTO? hide = null) => new(Guid.Parse("10000000-0000-0000-0000-000000000001"), version,
             new(new("English <script>", "<b>plain text</b>"), new("Norsk <script>", "<b>ren tekst</b>")),
-            severity, DateTimeOffset.UtcNow.AddHours(-1), null,
-            severity == NotificationSeverity.Info ?
-                new([NotificationDismissalScope.Session, NotificationDismissalScope.Permanent], NotificationDismissalScope.Permanent, null) :
-                new([NotificationDismissalScope.Duration, NotificationDismissalScope.Session, NotificationDismissalScope.Permanent],
-                    NotificationDismissalScope.Duration, severity == NotificationSeverity.Error ? 3600 : 86400));
+            severity, DateTimeOffset.UtcNow.AddHours(-1), null, hide);
+
+    private static NotificationUiSnapshot Snapshot(bool authenticated, params NotificationDTO[] items) =>
+        new(new(DateTimeOffset.UtcNow, null, items), authenticated);
 
     [Theory]
-    [InlineData("en", NotificationSeverity.Warning, "Hide for 1 day(s)")]
-    [InlineData("en", NotificationSeverity.Error, "Hide for 1 hour(s)")]
-    [InlineData("en", NotificationSeverity.Info, "Hide permanently")]
-    [InlineData("nb-NO", NotificationSeverity.Warning, "Skjul i 1 dag(er)")]
-    public async Task SnackbarLocalizesPlainTextAndAllAllowedActions(string culture, NotificationSeverity severity, string expected)
+    [InlineData("en", NotificationSeverity.Info, false, "Hide permanently", "Hide for 1 day(s)")]
+    [InlineData("en", NotificationSeverity.Warning, false, "Hide for 1 day(s)", "Hide for this browser tab")]
+    [InlineData("en", NotificationSeverity.Error, false, "Hide for this browser tab", "Hide permanently")]
+    [InlineData("en", NotificationSeverity.Info, true, "Hide for this browser tab", "Hide permanently")]
+    [InlineData("nb-NO", NotificationSeverity.Warning, false, "Skjul i 1 dag(er)", "Skjul for denne nettleserfanen")]
+    public async Task SnackbarShowsPlainTextAndTheHideOptionsForItsSeverity(string culture, NotificationSeverity severity,
+        bool anonymous, string expected, string absent)
     {
         await using var provider = Services().BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
@@ -47,190 +48,76 @@ public sealed class NotificationsRenderingTests
             var root = await renderer.RenderComponentAsync<NotificationSnackbar>(ParameterView.FromDictionary(new Dictionary<string, object?>
             {
                 [nameof(NotificationSnackbar.Notice)] = Notice(severity),
-                [nameof(NotificationSnackbar.HasSession)] = true,
+                [nameof(NotificationSnackbar.Anonymous)] = anonymous,
                 [nameof(NotificationSnackbar.Settings)] = DisplayTestRendering.Utc,
-                [nameof(NotificationSnackbar.Dismiss)] = (Func<NotificationDismissalScope, Task>)(_ => Task.CompletedTask)
+                [nameof(NotificationSnackbar.Hide)] = (Func<NotificationHideOption, Task>)(_ => Task.CompletedTask)
             }));
             return root.ToHtmlString();
         });
         Assert.Contains(expected, html);
+        Assert.DoesNotContain(absent, html);
         Assert.DoesNotContain("<script>", html);
-        Assert.DoesNotContain("<b>plain", html);
         Assert.Contains("&lt;b&gt;", html);
         Assert.Contains("aria-live=\"polite\"", html);
-        Assert.Contains(culture == "nb-NO" ? "Skjul for denne innloggingen" : "Hide for this login", html);
     }
 
     [Fact]
-    public async Task AnonymousHasTabActionEvenWhenPermanentIsForbidden()
+    public async Task HostSkipsHiddenAndNotYetStartedNotices()
     {
-        await using var provider = Services().BuildServiceProvider();
-        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
-        var html = await renderer.Dispatcher.InvokeAsync(async () =>
-        {
-            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
-            var notice = Notice() with { DismissalPolicy = new([NotificationDismissalScope.Session], NotificationDismissalScope.Session, null) };
-            var root = await renderer.RenderComponentAsync<NotificationSnackbar>(ParameterView.FromDictionary(new Dictionary<string, object?>
-            { [nameof(NotificationSnackbar.Notice)] = notice, [nameof(NotificationSnackbar.Anonymous)] = true }));
-            return root.ToHtmlString();
-        });
-        Assert.Contains("Hide for this browser tab", html);
-        Assert.DoesNotContain("Hide permanently", html);
-        Assert.DoesNotContain("Hide for this login", html);
-    }
-
-    [Fact]
-    public async Task MissingSessionHidesSessionActionsWithoutSavingFallback()
-    {
-        var saves = 0;
-        await using var provider = Services().BuildServiceProvider();
+        var hidden = Notice(NotificationSeverity.Error, hide: new(NotificationHideOption.Good, DateTimeOffset.UtcNow, null))
+            with { Id = Guid.NewGuid() };
+        var future = Notice(NotificationSeverity.Error) with { Id = Guid.NewGuid(), StartsAtUtc = DateTimeOffset.UtcNow.AddHours(1) };
+        var visible = Notice(NotificationSeverity.Info);
+        var services = Services();
+        services.AddSingleton<AuthenticationStateProvider>(new AnonymousAuthentication());
+        services.AddSingleton(PlatformServiceTests.TestProxy.Create<INotificationsService>((_, _) => Snapshot(true, hidden, future, visible)));
+        await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
         await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
-            NotificationSnackbar? component = null;
-            var root = await renderer.RenderComponentAsync<Capture<NotificationSnackbar>>(ParameterView.FromDictionary(new Dictionary<string, object?>
-            {
-                ["Captured"] = (Action<NotificationSnackbar>)(value => component = value),
-                ["Parameters"] = new Dictionary<string, object?>
-                {
-                    [nameof(NotificationSnackbar.Notice)] = Notice() with
-                    {
-                        DismissalPolicy = new([NotificationDismissalScope.Session, NotificationDismissalScope.Permanent],
-                            NotificationDismissalScope.Session, null)
-                    },
-                    [nameof(NotificationSnackbar.Dismiss)] = (Func<NotificationDismissalScope, Task>)(_ => { saves++; return Task.CompletedTask; })
-                }
-            }));
-            Assert.DoesNotContain("Hide for this login", root.ToHtmlString());
-            Assert.Contains("Hide permanently", root.ToHtmlString());
-            Assert.Equal(0, saves);
-            await Call(component!, "Save", NotificationDismissalScope.Session);
-            Assert.Equal(0, saves);
-            await Call(component!, "Save", NotificationDismissalScope.Permanent);
-            Assert.Equal(1, saves);
+            NotificationsHost? host = null;
+            await renderer.RenderComponentAsync<Capture<NotificationsHost>>(ParameterView.FromDictionary(new Dictionary<string, object?>
+            { ["Captured"] = (Action<NotificationsHost>)(value => host = value) }));
+            await host!.Refresh();
+            var shown = Assert.Single(provider.GetRequiredService<ISnackbar>().ShownSnackbars);
+            Assert.Equal(Severity.Info, shown.Severity);
         });
     }
 
     [Fact]
-    public async Task MissingSessionKeepsAccountRestoreButBlocksCombinedRestore()
+    public async Task HideIsOptimisticAndAFailedSaveShowsNoError()
     {
-        var item = new NotificationDismissalListItemDTO(Notice(),
-            new(NotificationDismissalScope.Permanent, DateTimeOffset.UtcNow, null),
-            new(NotificationDismissalScope.Session, DateTimeOffset.UtcNow, null));
-        var restores = new List<NotificationRestoreScope>();
+        var notice = Notice(NotificationSeverity.Info);
         var services = Services();
-        services.AddSingleton(PlatformServiceTests.TestProxy.Create<INotificationsService>((method, args) => method.Name switch
+        services.AddSingleton<AuthenticationStateProvider>(new AnonymousAuthentication());
+        services.AddSingleton(PlatformServiceTests.TestProxy.Create<INotificationsService>((method, _) => method.Name switch
         {
-            nameof(INotificationsService.DismissalsAsync) => (IReadOnlyList<NotificationDismissalListItemDTO>)new[] { item },
-            nameof(INotificationsService.RestoreAsync) => Restore(args),
+            nameof(INotificationsService.ActiveAsync) => Snapshot(true, notice),
+            nameof(INotificationsService.HideAsync) => throw new NotificationUiException(503, NotificationErrorCodes.DependencyUnavailable),
             _ => throw new NotSupportedException(method.Name)
         }));
-        RestoreNotificationDismissalDTO Restore(object?[] args)
-        {
-            restores.Add((NotificationRestoreScope)args[1]!);
-            return new(new(item.Notification.Id, DateTimeOffset.UtcNow, null, item.CurrentSession), false);
-        }
         await using var provider = services.BuildServiceProvider();
-        provider.GetRequiredService<NotificationUiState>().SetAuthenticated(true, false);
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
         await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
-            NotificationDismissals? component = null;
-            var root = await renderer.RenderComponentAsync<Capture<NotificationDismissals>>(ParameterView.FromDictionary(new Dictionary<string, object?>
-            { ["Captured"] = (Action<NotificationDismissals>)(value => component = value) }));
-            await Call(component!, "Load"); Rerender(component!);
-            Assert.Contains("Clear account dismissal", root.ToHtmlString());
-            Assert.DoesNotContain("Clear current-login dismissal", root.ToHtmlString());
-            Assert.DoesNotContain("Clear account and current-login dismissals", root.ToHtmlString());
-            await Call(component!, "Restore", item, NotificationRestoreScope.AccountAndCurrentSession);
-            Assert.Empty(restores);
-            Assert.Single((IReadOnlyList<NotificationDismissalListItemDTO>)Field(component!, "_items")!);
-            await Call(component!, "Restore", item, NotificationRestoreScope.Account);
-            Assert.Equal(new[] { NotificationRestoreScope.Account }, restores);
+            NotificationsHost? host = null;
+            var root = await renderer.RenderComponentAsync<Capture<NotificationsHost>>(ParameterView.FromDictionary(new Dictionary<string, object?>
+            { ["Captured"] = (Action<NotificationsHost>)(value => host = value) }));
+            await host!.Refresh();
+            Assert.Single(provider.GetRequiredService<ISnackbar>().ShownSnackbars);
+            await Call(host, "Hide", notice, NotificationHideOption.Good, (int)Field(host, "_epoch")!);
+            Assert.Empty(provider.GetRequiredService<ISnackbar>().ShownSnackbars);
+            Assert.DoesNotContain("role=\"alert\"", root.ToHtmlString());
         });
     }
 
     [Fact]
-    public async Task FailedSaveStaysVisibleAndAllowsRetryWithoutFalseSavedMessage()
+    public async Task SignedInHideIsSentToTheBff()
     {
-        var tries = 0;
-        await using var provider = Services().BuildServiceProvider();
-        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
-        await renderer.Dispatcher.InvokeAsync(async () =>
-        {
-            NotificationSnackbar? component = null;
-            var root = await renderer.RenderComponentAsync<Capture<NotificationSnackbar>>(ParameterView.FromDictionary(new Dictionary<string, object?>
-            {
-                ["Captured"] = (Action<NotificationSnackbar>)(value => component = value),
-                ["Parameters"] = new Dictionary<string, object?>
-                {
-                    [nameof(NotificationSnackbar.Notice)] = Notice(),
-                    [nameof(NotificationSnackbar.HasSession)] = true,
-                    [nameof(NotificationSnackbar.Dismiss)] = (Func<NotificationDismissalScope, Task>)(_ =>
-                    {
-                        if (++tries == 1) throw new NotificationUiException(503, "notifications.dependency_unavailable");
-                        return Task.CompletedTask;
-                    })
-                }
-            }));
-            await Call(component!, "Save", NotificationDismissalScope.Duration);
-            Rerender(component!);
-            Assert.Contains("Nothing was dismissed", root.ToHtmlString());
-            Assert.Contains("English", root.ToHtmlString());
-            await Call(component!, "Save", NotificationDismissalScope.Session);
-            Rerender(component!);
-            Assert.DoesNotContain("Nothing was dismissed", root.ToHtmlString());
-            Assert.Equal(2, tries);
-        });
-    }
-
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    public async Task SnackbarJsFailureReflectsModeAtSaveStart(bool anonymous, bool nextAnonymous)
-    {
-        var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var provider = Services().BuildServiceProvider();
-        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
-        await renderer.Dispatcher.InvokeAsync(async () =>
-        {
-            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
-            NotificationSnackbar? component = null;
-            var root = await renderer.RenderComponentAsync<Capture<NotificationSnackbar>>(ParameterView.FromDictionary(new Dictionary<string, object?>
-            {
-                ["Captured"] = (Action<NotificationSnackbar>)(value => component = value),
-                ["Parameters"] = new Dictionary<string, object?>
-                {
-                    [nameof(NotificationSnackbar.Notice)] = Notice(),
-                    [nameof(NotificationSnackbar.Anonymous)] = anonymous,
-                    [nameof(NotificationSnackbar.Dismiss)] = (Func<NotificationDismissalScope, Task>)(_ => pending.Task)
-                }
-            }));
-            var save = Call(component!, "Save", NotificationDismissalScope.Permanent);
-            typeof(NotificationSnackbar).GetProperty(nameof(NotificationSnackbar.Anonymous))!.SetValue(component, nextAnonymous);
-            pending.SetException(new JSException("network or storage failure"));
-            await save;
-            Rerender(component!);
-            var html = root.ToHtmlString();
-            Assert.Contains(anonymous ? "Tab storage is unavailable" : "Notifications could not be updated", html);
-            Assert.DoesNotContain(anonymous ? "Notifications could not be updated" : "Tab storage is unavailable", html);
-        });
-    }
-
-    [Fact]
-    public async Task AuthenticatedBrowserSnapshotUsesAccountDismissalWithoutSession()
-    {
-        var notice = Notice();
-        var now = DateTimeOffset.UtcNow;
+        var notice = Notice(NotificationSeverity.Info);
         var js = new NotificationsUiTransportTests.Browser();
-        js.Replies.Enqueue((200, new ActiveNotificationsDTO(now, now, now.AddMinutes(5), null, [notice], null), true, false));
-        js.Replies.Enqueue((200, new NotificationDismissalDTO(notice.Id, now,
-            new(NotificationDismissalScope.Permanent, now, null), null), true, false));
-        js.Replies.Enqueue((200, new ActiveNotificationsDTO(now, now, now.AddMinutes(5), null, [], null), true, false));
+        js.Replies.Enqueue((200, new ActiveNotificationsDTO(DateTimeOffset.UtcNow, null, [notice]), true, false));
+        js.Replies.Enqueue((204, "", true, false));
         var services = Services();
         services.AddSingleton<INotificationsService>(new NotificationsBrowserService(js));
         services.AddSingleton<AuthenticationStateProvider>(new AnonymousAuthentication());
@@ -243,11 +130,9 @@ public sealed class NotificationsRenderingTests
             { ["Captured"] = (Action<NotificationsHost>)(value => host = value) }));
             await host!.Refresh();
             Assert.False((bool)Field(host, "_anonymous")!);
-            Assert.False(provider.GetRequiredService<NotificationUiState>().HasSession);
-            Assert.Single(provider.GetRequiredService<ISnackbar>().ShownSnackbars);
-            await Call(host, "Dismiss", notice, NotificationDismissalScope.Permanent, (int)Field(host, "_epoch")!);
-            Assert.Contains(js.Requests, r => r.Method == "PUT" && r.Path.EndsWith("/dismissal") &&
-                r.Body == "{\"scope\":\"permanent\"}");
+            await Call(host, "Hide", notice, NotificationHideOption.Good, (int)Field(host, "_epoch")!);
+            Assert.Contains(js.Requests, r => r.Method == "PUT" && r.Path == $"/api/notifications/{notice.Id}/hide" &&
+                r.Body == "{\"for\":\"good\"}");
         });
     }
 
@@ -261,7 +146,7 @@ public sealed class NotificationsRenderingTests
             Assert.Equal(nameof(INotificationsService.ActiveAsync), method.Name);
             var now = DateTimeOffset.UtcNow;
             // Fresh object/collection each time, just as after JSON deserialization.
-            return new NotificationUiSnapshot(new(now, now, now.AddMinutes(5), null, [current with { }], null), true);
+            return new NotificationUiSnapshot(new(now, null, [current with { }]), true);
         }));
         var authentication = new AnonymousAuthentication();
         services.AddSingleton<AuthenticationStateProvider>(authentication);
@@ -306,8 +191,7 @@ public sealed class NotificationsRenderingTests
             Assert.Equal(nameof(INotificationsService.ActiveAsync), method.Name);
             calls++;
             var now = DateTimeOffset.UtcNow;
-            return new NotificationUiSnapshot(new(now, now, now.AddMinutes(5), null,
-                authenticated ? [Notice()] : [], null), authenticated);
+            return new NotificationUiSnapshot(new(now, null, authenticated ? [Notice()] : []), authenticated);
         }));
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
@@ -371,7 +255,7 @@ public sealed class NotificationsRenderingTests
             Assert.Equal(nameof(INotificationsService.ActiveAsync), method.Name);
             Interlocked.Increment(ref snapshots);
             var now = DateTimeOffset.UtcNow;
-            return new NotificationUiSnapshot(new(now, now, now.AddMinutes(5), null, [], null), false);
+            return new NotificationUiSnapshot(new(now, null, []), false);
         }));
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
@@ -404,7 +288,7 @@ public sealed class NotificationsRenderingTests
         {
             calls++;
             var now = DateTimeOffset.UtcNow;
-            return new NotificationUiSnapshot(new(now, now, now.AddMinutes(5), null, [Notice()], null), true);
+            return new NotificationUiSnapshot(new(now, null, [Notice()]), true);
         }));
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
@@ -426,7 +310,7 @@ public sealed class NotificationsRenderingTests
     [Theory]
     [InlineData(401)]
     [InlineData(403)]
-    public async Task HostAuthorizationFailureClearsPrivateSnapshotAndShowsError(int status)
+    public async Task HostAuthorizationFailureClearsPrivateSnapshotWithoutAnError(int status)
     {
         var rejected = false;
         var services = Services();
@@ -435,7 +319,7 @@ public sealed class NotificationsRenderingTests
         {
             if (rejected) throw new NotificationUiException(status, "notifications.forbidden");
             var now = DateTimeOffset.UtcNow;
-            return new NotificationUiSnapshot(new(now, now, now.AddMinutes(5), null, [Notice()], null), true);
+            return new NotificationUiSnapshot(new(now, null, [Notice()]), true);
         }));
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
@@ -451,29 +335,25 @@ public sealed class NotificationsRenderingTests
             Assert.Empty(provider.GetRequiredService<ISnackbar>().ShownSnackbars);
             Assert.False(provider.GetRequiredService<NotificationUiState>().Authenticated);
             Assert.False((bool)Field(host, "_hasSnapshot")!);
-            Assert.Contains("role=\"alert\"", root.ToHtmlString());
+            Assert.DoesNotContain("role=\"alert\"", root.ToHtmlString()); // Readers never see notification errors.
         });
     }
 
     [Fact]
-    public async Task ProfileRestoresExactlySelectedLayerAndClearsImmediatelyOnLogout()
+    public async Task ProfileListsHiddenNoticesShowsAgainAndClearsOnLogout()
     {
-        var notice = Notice();
-        var session = new NotificationDismissalStateDTO(NotificationDismissalScope.Session, DateTimeOffset.UtcNow, null);
-        var item = new NotificationDismissalListItemDTO(notice,
-            new(NotificationDismissalScope.Permanent, DateTimeOffset.UtcNow, null), session);
+        var hidden = Notice(hide: new(NotificationHideOption.Good, DateTimeOffset.UtcNow, null));
+        var unhidden = new List<Guid>();
         var services = Services();
-        services.AddSingleton(PlatformServiceTests.TestProxy.Create<INotificationsService>((method, args) => method.Name switch
+        services.AddSingleton(PlatformServiceTests.TestProxy.Create<INotificationsService>((method, args) =>
         {
-            nameof(INotificationsService.DismissalsAsync) => (IReadOnlyList<NotificationDismissalListItemDTO>)new[] { item },
-            nameof(INotificationsService.RestoreAsync) => Restore(args),
-            _ => throw new NotSupportedException()
+            switch (method.Name)
+            {
+                case nameof(INotificationsService.ActiveAsync): return Snapshot(true, unhidden.Count == 0 ? hidden : hidden with { Hide = null }, Notice() with { Id = Guid.NewGuid() });
+                case nameof(INotificationsService.UnhideAsync): unhidden.Add((Guid)args[0]!); return Task.CompletedTask;
+                default: throw new NotSupportedException(method.Name);
+            }
         }));
-        RestoreNotificationDismissalDTO Restore(object?[] args)
-        {
-            Assert.Equal(notice.Id, args[0]); Assert.Equal(NotificationRestoreScope.Account, args[1]);
-            return new(new(notice.Id, DateTimeOffset.UtcNow, null, session), false);
-        }
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
         await renderer.Dispatcher.InvokeAsync(async () =>
@@ -483,11 +363,13 @@ public sealed class NotificationsRenderingTests
             var root = await renderer.RenderComponentAsync<Capture<NotificationDismissals>>(ParameterView.FromDictionary(new Dictionary<string, object?>
             { ["Captured"] = (Action<NotificationDismissals>)(value => component = value) }));
             await Call(component!, "Load"); Rerender(component!);
-            Assert.Contains("English", root.ToHtmlString());
-            await Call(component!, "Restore", item, NotificationRestoreScope.Account); Rerender(component!);
-            var remaining = Assert.Single((IReadOnlyList<NotificationDismissalListItemDTO>)Field(component!, "_items")!);
-            Assert.Null(remaining.Account); Assert.Equal(session, remaining.CurrentSession);
-            Assert.Contains("another dismissal still applies", root.ToHtmlString());
+            Assert.Single((IReadOnlyList<NotificationDTO>)Field(component!, "_items")!);
+            Assert.Contains("Hide permanently", root.ToHtmlString());
+            await Call(component!, "Restore", hidden); Rerender(component!);
+            Assert.Equal([hidden.Id], unhidden);
+            Assert.Empty((IReadOnlyList<NotificationDTO>)Field(component!, "_items")!);
+
+            await Call(component!, "Load"); Rerender(component!);
             provider.GetRequiredService<NotificationUiState>().SetAuthenticated(false);
             Rerender(component!);
             Assert.DoesNotContain("English", root.ToHtmlString());
@@ -495,7 +377,7 @@ public sealed class NotificationsRenderingTests
     }
 
     [Fact]
-    public async Task DismissalRefreshRetryAndRestoreAreBlockedWhenLoggedOut()
+    public async Task ProfileListIsBlockedWhenLoggedOut()
     {
         var serviceCalls = new List<string>();
         var services = Services();
@@ -510,85 +392,29 @@ public sealed class NotificationsRenderingTests
         await renderer.Dispatcher.InvokeAsync(async () =>
         {
             NotificationDismissals? component = null;
-            var root = await renderer.RenderComponentAsync<Capture<NotificationDismissals>>(ParameterView.FromDictionary(new Dictionary<string, object?>
+            await renderer.RenderComponentAsync<Capture<NotificationDismissals>>(ParameterView.FromDictionary(new Dictionary<string, object?>
             { ["Captured"] = (Action<NotificationDismissals>)(value => component = value) }));
-            await Call(component!, "Load"); // Refresh callback
-            Rerender(component!);
-            var html = root.ToHtmlString();
-            Assert.True(html.Split("disabled", StringSplitOptions.None).Length - 1 >= 2); // Refresh and Retry.
-            Assert.Empty(serviceCalls);
-
-            await Call(component!, "Load"); // Retry callback
-            await Call(component!, "Restore",
-                new NotificationDismissalListItemDTO(Notice(), null, null), NotificationRestoreScope.Account);
+            await Call(component!, "Load");
+            await Call(component!, "Restore", Notice());
             Assert.Empty(serviceCalls);
             Assert.Equal("SignInRequired", Field(component!, "_error"));
-            Assert.False((bool)Field(component!, "_busy")!);
-            Assert.False((bool)Field(component!, "_pending")!);
         });
     }
 
     [Fact]
-    public async Task InFlightDismissalLoadCannotRepublishPrivateItemsAfterLogout()
-    {
-        var notice = Notice();
-        var item = new NotificationDismissalListItemDTO(notice,
-            new(NotificationDismissalScope.Permanent, DateTimeOffset.UtcNow, null), null);
-        var pending = new TaskCompletionSource<IReadOnlyList<NotificationDismissalListItemDTO>>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var blockingService = new BlockingDismissalsService(pending);
-        var services = Services();
-        services.AddSingleton<INotificationsService>(blockingService);
-        await using var provider = services.BuildServiceProvider();
-        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
-        await renderer.Dispatcher.InvokeAsync(async () =>
-        {
-            NotificationDismissals? component = null;
-            var root = await renderer.RenderComponentAsync<Capture<NotificationDismissals>>(ParameterView.FromDictionary(new Dictionary<string, object?>
-            { ["Captured"] = (Action<NotificationDismissals>)(value => component = value) }));
-            var load = Call(component!, "Load");
-            Assert.True((bool)Field(component!, "_busy")!);
-
-            provider.GetRequiredService<NotificationUiState>().SetAuthenticated(false);
-            Rerender(component!);
-            Assert.Empty((IReadOnlyList<NotificationDismissalListItemDTO>)Field(component!, "_items")!);
-            Assert.DoesNotContain("English", root.ToHtmlString());
-
-            pending.SetResult([item]);
-            await load;
-            await Call(component!, "Load"); // A manual Refresh/Retry after logout is still rejected.
-            await Call(component!, "Restore", item, NotificationRestoreScope.Account);
-            Rerender(component!);
-            Assert.Empty((IReadOnlyList<NotificationDismissalListItemDTO>)Field(component!, "_items")!);
-            Assert.DoesNotContain("English", root.ToHtmlString());
-            Assert.Equal("SignInRequired", Field(component!, "_error"));
-            Assert.Equal(1, blockingService.DismissalCalls);
-        });
-    }
-
-    [Fact]
-    public void AuthoringAppliesSeverityDefaultsOnlyToNewNoticesAndKeepsExplicitOverrideOnEdit()
+    public void EditorKeepsExactRecipientAndStart()
     {
         var editor = new VeloTime.WebUI.Mud.Client.Pages.Admin.Notifications();
         typeof(PresentationComponentBase).GetProperty(nameof(PresentationComponentBase.Display))!.SetValue(editor, DisplayTestRendering.Utc);
         Invoke(editor, "New");
-        Assert.Equal(NotificationDismissalScope.Permanent, Field(editor, "_default"));
-        Assert.False((bool)Field(editor, "_duration")!);
-        Invoke(editor, "SeverityChanged", NotificationSeverity.Warning);
-        Assert.Equal(86400, Field(editor, "_seconds"));
-        Assert.Equal(NotificationDismissalScope.Duration, Field(editor, "_default"));
-        Invoke(editor, "SeverityChanged", NotificationSeverity.Error);
-        Assert.Equal(3600, Field(editor, "_seconds"));
-        var notice = Notice() with { DismissalPolicy = new([NotificationDismissalScope.Session], NotificationDismissalScope.Session, null) };
+        Assert.Equal(NotificationSeverity.Info, Field(editor, "_severity"));
+        var notice = Notice();
         Invoke(editor, "Edit", new NotificationAdministrationDTO(notice.Id, 9, notice.Content, notice.Severity,
             new(NotificationAudienceKind.User, RecipientIssuer: "https://Exact.invalid/", RecipientSubject: "Subject "),
-            notice.StartsAtUtc, notice.EndsAtUtc, notice.DismissalPolicy, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow));
-        Invoke(editor, "SeverityChanged", NotificationSeverity.Info);
-        Assert.Equal(NotificationDismissalScope.Session, Field(editor, "_default"));
-        Assert.False((bool)Field(editor, "_permanent")!);
+            notice.StartsAtUtc, notice.EndsAtUtc, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow));
+        Assert.Equal(NotificationSeverity.Warning, Field(editor, "_severity"));
         Assert.Equal("https://Exact.invalid/", Field(editor, "_issuer"));
         Assert.Equal("Subject ", Field(editor, "_subject"));
-        Assert.Equal(new[] { NotificationDismissalScope.Session }, Invoke(editor, "Allowed"));
         Assert.Equal(notice.StartsAtUtc, ((ZonedInstantDraft)Field(editor, "_start")!).Resolve(DisplayTestRendering.Utc));
     }
 
@@ -647,20 +473,5 @@ public sealed class NotificationsRenderingTests
             builder.AddComponentReferenceCapture(2, value => Captured?.Invoke((T)value));
             builder.CloseComponent();
         }
-    }
-    private sealed class BlockingDismissalsService(
-        TaskCompletionSource<IReadOnlyList<NotificationDismissalListItemDTO>> pending) : INotificationsService
-    {
-        public int DismissalCalls { get; private set; }
-        public Task<IReadOnlyList<NotificationDismissalListItemDTO>> DismissalsAsync(CancellationToken ct)
-        { DismissalCalls++; return pending.Task; }
-        public Task<NotificationUiSnapshot> ActiveAsync(CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<NotificationAdministrationDTO>> AdministrationAsync(CancellationToken ct) => throw new NotSupportedException();
-        public Task<NotificationDismissalDTO> DismissAsync(Guid id, NotificationDismissalScope scope, CancellationToken ct) => throw new NotSupportedException();
-        public Task<RestoreNotificationDismissalDTO> RestoreAsync(Guid id, NotificationRestoreScope scope, CancellationToken ct) => throw new NotSupportedException();
-        public Task<NotificationAdministrationDTO> GetAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
-        public Task<NotificationAdministrationDTO> CreateAsync(CreateNotificationRequest request, CancellationToken ct) => throw new NotSupportedException();
-        public Task<NotificationAdministrationDTO> UpdateAsync(Guid id, UpdateNotificationRequest request, CancellationToken ct) => throw new NotSupportedException();
-        public Task<NotificationAdministrationDTO> EndAsync(Guid id, long version, CancellationToken ct) => throw new NotSupportedException();
     }
 }
