@@ -40,15 +40,16 @@
                 </tbody>
             </table>
         </div>
+        <CookieConsentSettings />
     </PageSection>
 
     <PageSection Title="@L["PrivacyRightsTitle"]" TestId="privacy-contact">
         <MudText Typo="Typo.body1" Class="mb-2">@L["PrivacyRightsBody"]</MudText>
         <MudText Typo="Typo.body1" Class="mb-2">
-            @L["PrivacyContactLead"] <a href="mailto:@PrivacyContact.Email" data-testid="privacy-email">@PrivacyContact.Email</a>
+            @L["PrivacyContactLead"] <MudLink Href="@($"mailto:{PrivacyContact.Email}")" data-testid="privacy-email">@PrivacyContact.Email</MudLink>
         </MudText>
         <MudText Typo="Typo.body2" Class="vt-muted">
-            @L["PrivacyAuthority"] <a href="@PrivacyContact.AuthorityUrl" rel="noopener" target="_blank">Datatilsynet</a>
+            @L["PrivacyAuthority"] <MudLink Href="@PrivacyContact.AuthorityUrl" Target="_blank" rel="noopener">Datatilsynet</MudLink>.
         </MudText>
     </PageSection>
 </MudContainer>
@@ -58,7 +59,7 @@
     {
         null => L["CookieLifetimeSession"],
         { TotalDays: >= 1 } value => L["CookieLifetimeDays", (int)value.TotalDays],
-        { TotalHours: >= 1 } value => L["CookieLifetimeHours", (int)value.TotalHours],
+        { TotalHours: >= 2 } value => L["CookieLifetimeHours", (int)value.TotalHours],
         { } value => L["CookieLifetimeMinutes", (int)value.TotalMinutes],
     };
 }

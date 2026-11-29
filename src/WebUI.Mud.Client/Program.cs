@@ -15,6 +15,7 @@ builder.Services.AddScoped<IDisplayPreferenceService, DisplayPreferenceHttpServi
 builder.Services.AddScoped<IHomeFacilityService, HomeFacilityHttpService>();
 builder.Services.AddScoped<DisplayPreferenceState>();
 builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
+builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Privacy.CookieConsentState>();
 
 builder.Services.AddAuthorizationCore(AdministrationPolicies.Configure);
 builder.Services.AddCascadingAuthenticationState();

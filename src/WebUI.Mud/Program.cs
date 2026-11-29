@@ -164,6 +164,7 @@ builder.Services.AddScoped<IHomeFacilityService, HomeFacilityService>();
 builder.Services.AddScoped<ILanguagePreferenceService, LanguagePreferenceService>();
 builder.Services.AddScoped<DisplayPreferenceState>();
 builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
+builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Privacy.CookieConsentState>();
 builder.Services.AddScoped<IAuthDebugService, AuthDebugService>();
 builder.Services.AddScoped<IFacilityService, FacilityService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
@@ -219,5 +220,6 @@ app.MapGroup("/authentication").MapLoginAndLogout();
 app.MapBffEndpoints();
 app.MapNotificationBffEndpoints();
 app.MapLanguageSelectionEndpoints();
+app.MapCookieConsentEndpoints();
 
 app.Run();

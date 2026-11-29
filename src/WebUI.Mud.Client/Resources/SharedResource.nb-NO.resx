@@ -1149,4 +1149,14 @@
   <data name="PrivacyRightsBody" xml:space="preserve"><value>Du kan be om å se opplysningene vi har om deg, få dem rettet eller slettet, eller få en kopi du kan ta med deg.</value></data>
   <data name="PrivacyContactLead" xml:space="preserve"><value>Send spørsmål og forespørsler til</value></data>
   <data name="PrivacyAuthority" xml:space="preserve"><value>Hvis du mener vi behandler opplysningene dine feil, kan du klage til</value></data>
+  <data name="CookieConsentLabel" xml:space="preserve"><value>Valg om informasjonskapsler</value></data>
+  <data name="CookieConsentBody" xml:space="preserve"><value>VeloTime vil gjerne bruke valgfrie informasjonskapsler. De er av med mindre du tillater dem.</value></data>
+  <data name="CookieConsentMore" xml:space="preserve"><value>Les mer</value></data>
+  <data name="CookieConsentAllow" xml:space="preserve"><value>Tillat</value></data>
+  <data name="CookieConsentDecline" xml:space="preserve"><value>Bare nødvendige</value></data>
+  <data name="CookieConsentFailed" xml:space="preserve"><value>Valget ditt kunne ikke lagres. Valgfrie informasjonskapsler forblir av; prøv igjen.</value></data>
+  <data name="CookieConsentSwitch" xml:space="preserve"><value>Tillat valgfrie informasjonskapsler</value></data>
+  <data name="CookieConsentAllowed" xml:space="preserve"><value>Tillatt</value></data>
+  <data name="CookieConsentDeclined" xml:space="preserve"><value>Ikke tillatt</value></data>
+  <data name="CookieConsentNotChosen" xml:space="preserve"><value>Ikke valgt ennå</value></data>
 </root>

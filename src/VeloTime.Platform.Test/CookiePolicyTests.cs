@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.AspNetCore.Antiforgery;
@@ -159,4 +160,78 @@ public sealed partial class CookiePolicyTests
 
     [GeneratedRegex("const \\w+Cookie = \"([^\"]+)\"")]
     private static partial Regex CookieConstant();
+}
+
+public sealed class CookieConsentEndpointTests
+{
+    [Fact]
+    public async Task Disabled_EndpointIsNotFound_AndWritesNothing()
+    {
+        await using var app = await CookiePolicyTests.CreateApp(enabled: false);
+        using var client = await AntiforgeryClient(app);
+
+        using var response = await client.PostAsJsonAsync("/consent", new CookieConsentChoice(true));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.DoesNotContain(CookiePolicyTests.SetCookies(response), value => value.StartsWith(CookieRegister.ConsentCookie, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Choice_RequiresAntiforgery()
+    {
+        await using var app = await CookiePolicyTests.CreateApp(enabled: true);
+        using var client = app.GetTestClient();
+
+        using var response = await client.PostAsJsonAsync("/consent", new CookieConsentChoice(true));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(true, CookieRegister.ConsentGranted)]
+    [InlineData(false, CookieRegister.ConsentDeclined)]
+    public async Task Choice_IsRememberedForAYear(bool allow, string expected)
+    {
+        await using var app = await CookiePolicyTests.CreateApp(enabled: true);
+        using var client = await AntiforgeryClient(app);
+
+        using var response = await client.PostAsJsonAsync("/consent", new CookieConsentChoice(allow));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var snapshot = await response.Content.ReadFromJsonAsync<CookieConsentSnapshot>();
+        Assert.Equal(new CookieConsentSnapshot(true, true, allow), snapshot);
+        var cookie = Assert.Single(CookiePolicyTests.SetCookies(response),
+            value => value.StartsWith(CookieRegister.ConsentCookie + "=", StringComparison.Ordinal));
+        Assert.StartsWith($"{CookieRegister.ConsentCookie}={expected};", cookie);
+        Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.True(cookie.Contains("max-age=31536000", StringComparison.OrdinalIgnoreCase)
+            || cookie.Contains("expires=", StringComparison.OrdinalIgnoreCase), cookie);
+    }
+
+    [Theory]
+    [InlineData(null, false, false)]
+    [InlineData(CookieRegister.ConsentDeclined, true, false)]
+    [InlineData(CookieRegister.ConsentGranted, true, true)]
+    public void Snapshot_ReadsTheConsentCookie(string? value, bool chosen, bool granted)
+    {
+        var http = new DefaultHttpContext();
+        if (value is not null) http.Request.Headers.Cookie = $"{CookieRegister.ConsentCookie}={value}";
+
+        var snapshot = CookieConsentHosting.Snapshot(http, new CookieConsentOptions { Enabled = true });
+
+        Assert.Equal(new CookieConsentSnapshot(true, chosen, granted), snapshot);
+        Assert.Equal(!chosen, snapshot.ShouldAsk);
+        Assert.False((snapshot with { Enabled = false }).ShouldAsk);
+    }
+
+    private static async Task<HttpClient> AntiforgeryClient(WebApplication app)
+    {
+        var client = app.GetTestClient();
+        using var tokenResponse = await client.GetAsync("/api/antiforgery");
+        var token = await tokenResponse.Content.ReadFromJsonAsync<string>();
+        var cookie = CookiePolicyTests.SetCookies(tokenResponse).First(value => value.StartsWith(".AspNetCore.Antiforgery.", StringComparison.Ordinal));
+        client.DefaultRequestHeaders.Add("Cookie", cookie.Split(';')[0]);
+        client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", token);
+        return client;
+    }
 }

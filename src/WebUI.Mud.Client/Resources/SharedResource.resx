@@ -1149,4 +1149,14 @@
   <data name="PrivacyRightsBody" xml:space="preserve"><value>You can ask to see the data we hold about you, have it corrected or deleted, or get a copy to take elsewhere.</value></data>
   <data name="PrivacyContactLead" xml:space="preserve"><value>Send questions and requests to</value></data>
   <data name="PrivacyAuthority" xml:space="preserve"><value>If you think we handle your data wrongly, you can complain to the Norwegian Data Protection Authority,</value></data>
+  <data name="CookieConsentLabel" xml:space="preserve"><value>Cookie choice</value></data>
+  <data name="CookieConsentBody" xml:space="preserve"><value>VeloTime would like to use optional cookies. They stay off unless you allow them.</value></data>
+  <data name="CookieConsentMore" xml:space="preserve"><value>Read more</value></data>
+  <data name="CookieConsentAllow" xml:space="preserve"><value>Allow</value></data>
+  <data name="CookieConsentDecline" xml:space="preserve"><value>Only necessary</value></data>
+  <data name="CookieConsentFailed" xml:space="preserve"><value>Your choice could not be saved. Optional cookies stay off; try again.</value></data>
+  <data name="CookieConsentSwitch" xml:space="preserve"><value>Allow optional cookies</value></data>
+  <data name="CookieConsentAllowed" xml:space="preserve"><value>Allowed</value></data>
+  <data name="CookieConsentDeclined" xml:space="preserve"><value>Not allowed</value></data>
+  <data name="CookieConsentNotChosen" xml:space="preserve"><value>Not chosen yet</value></data>
 </root>
