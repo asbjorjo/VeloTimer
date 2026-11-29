@@ -118,6 +118,8 @@ internal static class DisplaySamples
         private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
         public List<HttpRequestMessage> Requests { get; } = [];
         public Func<HttpRequestMessage, HttpResponseMessage?>? Override { get; set; }
+        /// <summary>Further assets by id, e.g. uploads in the admin harness.</summary>
+        public Func<Guid, (byte[] Bytes, string ContentType)?>? ExtraAssets { get; set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -144,13 +146,14 @@ internal static class DisplaySamples
             if (path.StartsWith("/api/displays/assets/", StringComparison.Ordinal) && Guid.TryParse(path["/api/displays/assets/".Length..], out var id))
             {
                 var known = id == LeftLogo || id == RightLogo || id == Poster || Sponsors.Contains(id);
-                if (!known) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
-                var bytes = Encoding.UTF8.GetBytes(Svg(id));
+                var extra = known ? null : ExtraAssets?.Invoke(id);
+                if (!known && extra is null) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+                var bytes = extra?.Bytes ?? Encoding.UTF8.GetBytes(Svg(id));
                 var etag = "\"" + Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant() + "\"";
                 var response = Matches(ifNoneMatch, etag)
                     ? new HttpResponseMessage(HttpStatusCode.NotModified)
                     : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
-                if (response.StatusCode == HttpStatusCode.OK) response.Content.Headers.ContentType = new(DisplayContentTypes.Svg);
+                if (response.StatusCode == HttpStatusCode.OK) response.Content.Headers.ContentType = new(extra?.ContentType ?? DisplayContentTypes.Svg);
                 response.Headers.ETag = EntityTagHeaderValue.Parse(etag);
                 response.Headers.CacheControl = CacheControlHeaderValue.Parse("public, max-age=31536000, immutable");
                 return Task.FromResult(response);
