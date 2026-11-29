@@ -11,6 +11,7 @@ public static class AdministrationPolicies
     public const string StatisticsPermission = "statistics.admin";
     public const string TimingLinkPermission = "coursepoint-timing-link.write";
     public const string ReferencesPermission = "administration.references.read";
+    public const string DisplaysPermission = "displays.admin";
 
     public const string Facilities = "Facilities.Admin";
     public const string Timing = "Timing.Admin";
@@ -18,6 +19,8 @@ public static class AdministrationPolicies
     public const string TimingLink = "CoursePointTimingLink.Write";
     public const string References = "Administration.References";
     public const string TransponderStatusAdmin = "Transponder.Status.Admin";
+    /// <summary>Info screens; realm role <c>displays-admin</c> or <c>velotime-admin</c>, as in Module.Common AdministrationAuthorization.</summary>
+    public const string Displays = "Displays.Admin";
 
     public static void Configure(AuthorizationOptions options)
     {
@@ -25,6 +28,7 @@ public static class AdministrationPolicies
         Add(options, Facilities, GlobalPermission, FacilitiesPermission);
         Add(options, Timing, GlobalPermission, TimingPermission);
         Add(options, Statistics, GlobalPermission, StatisticsPermission);
+        Add(options, Displays, GlobalPermission, DisplaysPermission);
         Add(options, TimingLink, GlobalPermission, FacilitiesPermission, TimingPermission);
         Add(options, References, GlobalPermission, FacilitiesPermission, TimingPermission, StatisticsPermission);
         Add(options, TransponderStatusAdmin, GlobalPermission, FacilitiesPermission, TimingPermission, StatisticsPermission);

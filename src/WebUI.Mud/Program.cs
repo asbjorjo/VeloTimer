@@ -222,6 +222,7 @@ app.MapGroup("/authentication").MapLoginAndLogout();
 app.MapBffEndpoints();
 app.MapNotificationBffEndpoints();
 app.MapDisplayScreenEndpoints();
+app.MapDisplayAdministrationBffEndpoints();
 app.MapLanguageSelectionEndpoints();
 app.MapCookieConsentEndpoints();
 
