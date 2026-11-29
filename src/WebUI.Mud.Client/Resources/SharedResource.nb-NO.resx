@@ -923,4 +923,10 @@
   <data name="BadgeRecord" xml:space="preserve">
     <value>Rekord</value>
   </data>
+  <data name="Idle" xml:space="preserve">
+    <value>Inaktiv</value>
+  </data>
+  <data name="NeverSeen" xml:space="preserve">
+    <value>Aldri sett</value>
+  </data>
 </root>
