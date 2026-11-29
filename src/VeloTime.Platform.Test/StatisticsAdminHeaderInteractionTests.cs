@@ -174,6 +174,8 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         await test.Start();
         await test.Edit(2, "10");
         await test.Edit(3, "20");
+        // Both 350 ms debounces must have applied; a fixed delay alone races on slow CI runners.
+        await test.WaitForLast(request => request.MinSpeedMetresPerSecond.HasValue && request.MaxSpeedMetresPerSecond.HasValue);
         await test.Settle();
 
         var applied = test.Last;
@@ -399,6 +401,15 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
                 await Task.Delay(20);
             }
             Assert.Fail($"Expected {count} course-point name requests, got {NameRequests.Count}.");
+        }
+        public async Task WaitForLast(Func<GetAdminStatisticsEntriesRequest, bool> applied)
+        {
+            for (var i = 0; i < 250; i++)
+            {
+                if (await Renderer.Dispatcher.InvokeAsync(() => Queries.Count > 0 && applied(Last))) return;
+                await Task.Delay(20);
+            }
+            Assert.Fail("The expected statistics query was not applied.");
         }
         public async Task WaitForQueries(int count)
         {
