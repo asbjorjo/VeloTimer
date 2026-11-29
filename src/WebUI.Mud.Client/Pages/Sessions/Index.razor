@@ -3,88 +3,93 @@
 @inherits PresentationComponentBase
 @using VeloTime.Module.Statistics.Interface.Data
 @using VeloTime.WebUI.Mud.Client.ViewModel
-@using MudBlazor.Charts
 @inject IRiderSessionService Sessions
 @inject IFacilityService Facilities
 @inject NavigationManager Navigation
 @implements IDisposable
 
 <PageTitle>@L["MySessions"]</PageTitle>
-<MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
-    <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@L["MySessions"]</MudText>
-    <MudText Class="mb-4">@L["MySessionsDescription"]</MudText>
-    <MudSelect T="string" Value="@(_facilityId?.ToString("D") ?? "")" ValueChanged="FacilityChanged" Label="@L["Facility"]" Class="mb-4">
-        <MudSelectItem T="string" Value="@string.Empty">@L["HallOfFameAllFacilities"]</MudSelectItem>
-        @foreach (var facility in _facilities)
-        {
-            <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.Name</MudSelectItem>
-        }
-    </MudSelect>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6" Style="min-width:0;">
+    <PageHeader Title="@L["MySessions"]" Subtitle="@L["MySessionsDescription"]" />
+    <FilterBar Active="@ActiveFilters" OnClearAll="ClearFacilityAsync">
+        <MudSelect T="string" Value="@(_facilityId?.ToString("D") ?? "")" ValueChanged="FacilityChanged" Label="@L["Facility"]"
+                   Variant="Variant.Outlined" Dense="true">
+            <MudSelectItem T="string" Value="@string.Empty">@L["HallOfFameAllFacilities"]</MudSelectItem>
+            @foreach (var facility in _facilities)
+            {
+                <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.Name</MudSelectItem>
+            }
+        </MudSelect>
+    </FilterBar>
     @if (_error is not null)
     {
-        <MudAlert Severity="Severity.Error" role="alert">@L[_error]</MudAlert>
-        <MudButton OnClick="ReloadAsync">@L["Retry"]</MudButton>
+        <ErrorState Message="@L[_error]" OnRetry="ReloadAsync" />
     }
-    else if (_loading && _sessions.Count == 0)
+    else if (!Display.IsReady || (_loading && _sessions.Count == 0))
     {
-        <MudProgressLinear Indeterminate="true" aria-label="@L["Loading"]" />
+        <LoadState Loading="true" Rows="6" />
     }
     else if (_sessions.Count == 0)
     {
-        <MudText>@L["MySessionsEmpty"]</MudText>
+        <EmptyState Title="@L["MySessionsEmpty"]" Icon="@Icons.Material.Outlined.DirectionsBike" />
     }
-    else if (Display.IsReady)
+    else
     {
         @if (_trendItems.Count > 0)
         {
-            <MudPaper Outlined="true" Elevation="0" Class="pa-3 mb-4" data-chart="trend">
-                <MudText Typo="Typo.subtitle1" HtmlTag="h2">@L["SessionTrend"]</MudText>
-                <MudText Typo="Typo.caption">@L["SessionTrendNote", RiderSessionRoutes.TrendSessions]</MudText>
-                <MudSelect T="Guid" Value="_trendItem" ValueChanged="TrendItemChanged" Label="@L["SessionItem"]" Class="mb-2" Style="max-width:24rem">
-                    @foreach (var item in _trendItems)
+            <PageSection Title="@L["SessionTrend"]" Subtitle="@L["SessionTrendNote", RiderSessionRoutes.TrendSessions]" TestId="trend">
+                <Actions>
+                    <MudSelect T="Guid" Value="_trendItem" ValueChanged="TrendItemChanged" Label="@L["SessionItem"]" Variant="Variant.Outlined"
+                               Dense="true" Style="min-width:14rem">
+                        @foreach (var item in _trendItems)
+                        {
+                            <MudSelectItem T="Guid" Value="item.StatisticsItemId">@item.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                </Actions>
+                <ChildContent>
+                    @if (_trendError)
                     {
-                        <MudSelectItem T="Guid" Value="item.StatisticsItemId">@item.Name</MudSelectItem>
+                        <ErrorState Message="@L["SessionTrendLoadFailed"]" OnRetry="@(() => TrendItemChanged(_trendItem))" />
                     }
-                </MudSelect>
-                @if (_trendError)
-                {
-                    <MudAlert Severity="Severity.Error" Dense="true" role="alert">@L["SessionTrendLoadFailed"]</MudAlert>
-                }
-                else if (_trend is { Sessions.Count: > 1 } trend)
-                {
-                    <MudChart T="double" ChartType="ChartType.Timeseries" ChartOptions="@RiderSessionExtras.TrendOptions(trend)"
-                              ChartSeries="@([RiderSessionExtras.Trend(trend, Display, _trendItems.FirstOrDefault(i => i.StatisticsItemId == _trendItem)?.Name ?? "")])"
-                              Width="100%" Height="220px" aria-label="@L["SessionTrend"]" />
-                }
-                else if (_trend is not null)
-                {
-                    <MudText Typo="Typo.body2">@L["SessionTrendTooFew"]</MudText>
-                }
-            </MudPaper>
+                    else if (_trend is null)
+                    {
+                        <LoadState Loading="true" Kind="LoadState.LoadKind.Block" Rows="4" />
+                    }
+                    else
+                    {
+                        <TrendChart Key="trend" Height="220px" EmptyText="@L["SessionTrendTooFew"]"
+                                    Options="@RiderSessionExtras.TrendOptions(_trend)"
+                                    Series="@(_trend.Sessions.Count > 1 ? [RiderSessionExtras.Trend(_trend, Display, _trendItems.FirstOrDefault(i => i.StatisticsItemId == _trendItem)?.Name ?? "")] : [])" />
+                    }
+                </ChildContent>
+            </PageSection>
         }
-        <MudTable T="RiderSessionSummaryDTO" Items="_sessions" Dense="true" Hover="true" Elevation="0" OnRowClick="Open" RowClass="cursor-pointer">
-            <HeaderContent>
-                <MudTh>@L["Date"]</MudTh>
-                <MudTh>@L["SessionStart"]</MudTh>
-                <MudTh>@L["Facility"]</MudTh>
-                <MudTh Class="numeric">@L["SessionTimeOnTrack"]</MudTh>
-                <MudTh Class="numeric">@L["SessionMovingTime"]</MudTh>
-                <MudTh Class="numeric">@L["Distance"]</MudTh>
-                <MudTh>@L["SessionItems"]</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="@L["Date"]"><MudLink Href="@($"sessions/{context.Id:D}")">@RiderSessionFormat.Day(Display, context.TimeStart)</MudLink></MudTd>
-                <MudTd DataLabel="@L["SessionStart"]">@RiderSessionFormat.Clock(Display, context.TimeStart)</MudTd>
-                <MudTd DataLabel="@L["Facility"]">@FacilityName(context.FacilityId)</MudTd>
-                <MudTd DataLabel="@L["SessionTimeOnTrack"]" Class="numeric">@RiderSessionFormat.Span(context.TimeOnTrack)</MudTd>
-                <MudTd DataLabel="@L["SessionMovingTime"]" Class="numeric">@RiderSessionFormat.Span(context.MovingTime)</MudTd>
-                <MudTd DataLabel="@L["Distance"]" Class="numeric">@RiderSessionFormat.Distance(Display, context.DistanceMetres)</MudTd>
-                <MudTd DataLabel="@L["SessionItems"]">@string.Join(", ", context.Items.Select(item => item.Name))</MudTd>
-            </RowTemplate>
-        </MudTable>
+        <LoadState Loading="_loading" HasContent="true">
+            <AdminTable T="RiderSessionSummaryDTO" Items="_sessions" OnRowClick="Open" Paged="false" RowsPerPage="@Math.Max(1, _sessions.Count)">
+                <HeaderContent>
+                    <MudTh>@L["Date"]</MudTh>
+                    <MudTh>@L["SessionStart"]</MudTh>
+                    <MudTh>@L["Facility"]</MudTh>
+                    <MudTh Class="numeric">@L["SessionTimeOnTrack"]</MudTh>
+                    <MudTh Class="numeric">@L["SessionMovingTime"]</MudTh>
+                    <MudTh Class="numeric">@L["Distance"]</MudTh>
+                    <MudTh>@L["SessionItems"]</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="@L["Date"]"><MudLink Href="@($"sessions/{context.Id:D}")">@RiderSessionFormat.Day(Display, context.TimeStart)</MudLink></MudTd>
+                    <MudTd DataLabel="@L["SessionStart"]">@RiderSessionFormat.Clock(Display, context.TimeStart)</MudTd>
+                    <MudTd DataLabel="@L["Facility"]">@FacilityName(context.FacilityId)</MudTd>
+                    <MudTd DataLabel="@L["SessionTimeOnTrack"]" Class="numeric">@RiderSessionFormat.Span(context.TimeOnTrack)</MudTd>
+                    <MudTd DataLabel="@L["SessionMovingTime"]" Class="numeric">@RiderSessionFormat.Span(context.MovingTime)</MudTd>
+                    <MudTd DataLabel="@L["Distance"]" Class="numeric">@RiderSessionFormat.Distance(Display, context.DistanceMetres)</MudTd>
+                    <MudTd DataLabel="@L["SessionItems"]">@string.Join(", ", context.Items.Select(item => item.Name))</MudTd>
+                </RowTemplate>
+            </AdminTable>
+        </LoadState>
         @if (_nextOffset is not null)
         {
-            <MudButton Class="mt-2" OnClick="LoadMoreAsync" Disabled="_loading">@L["SessionsLoadMore"]</MudButton>
+            <MudButton Class="mt-3" Variant="Variant.Outlined" OnClick="LoadMoreAsync" Disabled="_loading">@L["SessionsLoadMore"]</MudButton>
         }
     }
 </MudContainer>
@@ -159,6 +164,12 @@
         try { _trend = await Sessions.GetTrendAsync(item, RiderSessionRoutes.TrendSessions, _lifetime.Token); }
         catch (HttpRequestException) { _trendError = true; }
     }
+
+    private IReadOnlyList<ActiveFilter> ActiveFilters => _facilityId is { } id
+        ? [new ActiveFilter(FacilityName(id), ClearFacilityAsync)]
+        : [];
+
+    private Task ClearFacilityAsync() => FacilityChanged("");
 
     private string FacilityName(Guid id) => _facilities.FirstOrDefault(f => f.Id == id)?.Name ?? "-";
 

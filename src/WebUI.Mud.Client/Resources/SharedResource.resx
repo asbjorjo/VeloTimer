@@ -967,7 +967,6 @@
   <data name="SessionItemTimesChartNote" xml:space="preserve"><value>Seconds for each valid attempt at the chosen item, through the session.</value></data>
   <data name="SessionExportCsv" xml:space="preserve"><value>Download CSV</value></data>
   <data name="SessionFastestFlying" xml:space="preserve"><value>Fastest flying {0}</value></data>
-  <data name="SessionPersonalBest" xml:space="preserve"><value>PB</value></data>
   <data name="SessionPersonalBestHint" xml:space="preserve"><value>Your best ever for this item</value></data>
   <data name="SessionConsistency" xml:space="preserve"><value>Spread (median)</value></data>
   <data name="SessionConsistencyValue" xml:space="preserve"><value>±{0} s ({1})</value></data>

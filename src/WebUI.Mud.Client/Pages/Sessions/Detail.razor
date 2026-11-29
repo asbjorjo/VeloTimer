@@ -9,201 +9,223 @@
 @implements IDisposable
 
 <PageTitle>@L["SessionTitle"]</PageTitle>
-<MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
-    <MudLink Href="sessions" Class="mb-2 d-inline-block">@L["MySessions"]</MudLink>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6" Style="min-width:0;">
     @if (_error is not null)
     {
-        <MudAlert Severity="Severity.Error" role="alert">@L[_error]</MudAlert>
-        <MudButton OnClick="LoadAsync">@L["Retry"]</MudButton>
+        <PageHeader Title="@L["SessionTitle"]" Breadcrumbs="@Crumbs(L["SessionTitle"])" />
+        <ErrorState Message="@L[_error]" OnRetry="LoadAsync" />
     }
     else if (_notFound)
     {
-        <MudAlert Severity="Severity.Warning" role="alert">@L["SessionNotFound"]</MudAlert>
+        <PageHeader Title="@L["SessionTitle"]" Breadcrumbs="@Crumbs(L["SessionTitle"])" />
+        <EmptyState Title="@L["SessionNotFound"]" Icon="@Icons.Material.Outlined.SearchOff">
+            <Action><MudButton Href="sessions" Variant="Variant.Outlined">@L["MySessions"]</MudButton></Action>
+        </EmptyState>
     }
     else if (_detail is null || !Display.IsReady)
     {
-        <MudProgressLinear Indeterminate="true" aria-label="@L["Loading"]" />
+        <PageHeader Title="@L["SessionTitle"]" Breadcrumbs="@Crumbs(L["SessionTitle"])" />
+        <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="6" />
     }
     else
     {
         var session = _detail.Session;
-        <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-1">@RiderSessionFormat.Day(Display, session.TimeStart)</MudText>
-        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Class="mb-4">
-            <MudText>@_facilityName · @RiderSessionFormat.Clock(Display, session.TimeStart) – @RiderSessionFormat.Clock(Display, session.TimeEnd)</MudText>
-            <MudButton Href="@RiderSessionRoutes.CsvUrl(session.Id)" StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Outlined"
-                       Size="Size.Small" UserAttributes="@(new Dictionary<string, object> { ["download"] = "" })">@L["SessionExportCsv"]</MudButton>
-        </MudStack>
+        var day = RiderSessionFormat.Day(Display, session.TimeStart);
+        <PageHeader Title="@day" Breadcrumbs="@Crumbs(day)"
+                    Subtitle="@($"{_facilityName} · {RiderSessionFormat.Clock(Display, session.TimeStart)} – {RiderSessionFormat.Clock(Display, session.TimeEnd)}".TrimStart(' ', '·'))">
+            <Actions>
+                <MudButton Href="@RiderSessionRoutes.CsvUrl(session.Id)" StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Text"
+                           UserAttributes="@(new Dictionary<string, object> { ["download"] = "" })">@L["SessionExportCsv"]</MudButton>
+            </Actions>
+        </PageHeader>
 
-        <MudGrid Spacing="2" Class="mb-4">
-            @Tile(L["Distance"], RiderSessionFormat.Distance(Display, session.DistanceMetres))
-            @Tile(L["SessionTimeOnTrack"], RiderSessionFormat.Span(session.TimeOnTrack))
-            @Tile(L["SessionMovingTime"], RiderSessionFormat.Span(session.MovingTime))
-            @Tile(L["SessionAverageSpeed"], RiderSessionFormat.Speed(Display, session.AverageSpeed))
-            @Tile(L["SessionTopSpeed"], RiderSessionFormat.Speed(Display, session.MaxSpeed))
-            @Tile(L["SessionValidResults"], session.ValidEntryCount.ToString(Display.NumberCulture))
+        <div class="vt-tiles" data-testid="session-tiles">
+            <StatTile Label="@L["Distance"]" Value="@RiderSessionFormat.Distance(Display, session.DistanceMetres)" />
+            <StatTile Label="@L["SessionTimeOnTrack"]" Value="@RiderSessionFormat.Span(session.TimeOnTrack)" />
+            <StatTile Label="@L["SessionMovingTime"]" Value="@RiderSessionFormat.Span(session.MovingTime)" />
+            <StatTile Label="@L["SessionAverageSpeed"]" Value="@RiderSessionFormat.Speed(Display, session.AverageSpeed)" />
+            <StatTile Label="@L["SessionTopSpeed"]" Value="@RiderSessionFormat.Speed(Display, session.MaxSpeed)" />
+            <StatTile Label="@L["SessionValidResults"]" Value="@session.ValidEntryCount.ToString(Display.NumberCulture)" />
             @foreach (var flying in _flying)
             {
-                @Tile(L["SessionFastestFlying", Display.Distance(flying.TargetMetres, "N0")],
-                    $"{RiderSessionFormat.Result(flying.Time)} · {RiderSessionFormat.Speed(Display, flying.SpeedMetresPerSecond)}")
+                <StatTile Label="@L["SessionFastestFlying", Display.Distance(flying.TargetMetres, "N0")]" Tone="StatusTone.Info"
+                          Value="@RiderSessionFormat.Result(flying.Time)" Caption="@RiderSessionFormat.Speed(Display, flying.SpeedMetresPerSecond)" />
             }
-        </MudGrid>
+        </div>
 
         var speed = SpeedSeries();
-        <MudPaper Outlined="true" Elevation="0" Class="pa-3 mb-4" data-chart="speed">
-            <MudText Typo="Typo.subtitle1" HtmlTag="h2">@L["SessionSpeedChart"]</MudText>
-            <MudText Typo="Typo.caption">@L["SessionSpeedChartNote", Display.SpeedUnit]</MudText>
+        <PageSection Title="@L["SessionSpeedChart"]" Subtitle="@L["SessionSpeedChartNote", Display.SpeedUnit]" TestId="speed">
             @if (_samplesError)
             {
-                <MudAlert Severity="Severity.Error" Dense="true" role="alert">@L["SessionSamplesLoadFailed"]</MudAlert>
-            }
-            else if (speed.All(series => series.Data.Count == 0))
-            {
-                <MudText Typo="Typo.body2">@L["SessionChartEmpty"]</MudText>
+                <ErrorState Message="@L["SessionSamplesLoadFailed"]" OnRetry="LoadSamplesAsync" />
             }
             else
             {
-                <MudChart T="double" ChartType="ChartType.Timeseries" ChartSeries="@speed" ChartOptions="@RiderSessionChartView.Options(session.TimeOnTrack, speed.Sum(series => series.Data.Count) <= 40)"
-                          Width="100%" Height="260px" aria-label="@L["SessionSpeedChart"]"
-                          LegendPosition="Position.Bottom" />
+                <TrendChart Key="speed" Series="speed" EmptyText="@L["SessionChartEmpty"]"
+                            Options="@RiderSessionChartView.Options(session.TimeOnTrack, speed.Sum(series => series.Data.Count) <= 40)" />
                 @if (_samplesTruncated)
                 {
-                    <MudText Typo="Typo.caption">@L["SessionSamplesTruncated"]</MudText>
+                    <MudText Typo="Typo.caption" Class="vt-muted">@L["SessionSamplesTruncated"]</MudText>
                 }
             }
-        </MudPaper>
+        </PageSection>
 
         @if (_sets.Count > 0)
         {
-            <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-1">@L["SessionSets"]</MudText>
-            <MudText Typo="Typo.caption" Class="mb-1 d-block">@L["SessionSetsNote"]</MudText>
-            <MudSimpleTable Dense="true" Elevation="0" Class="mb-6" data-table="sets">
-                <thead>
-                    <tr>
-                        <th scope="col">@L["SessionSet"]</th>
-                        <th scope="col">@L["SessionStart"]</th>
-                        <th scope="col" class="numeric">@L["Duration"]</th>
-                        <th scope="col" class="numeric">@L["SessionBreakBefore"]</th>
-                        <th scope="col" class="numeric">@L["Distance"]</th>
-                        <th scope="col" class="numeric">@L["SessionAverageSpeed"]</th>
-                        <th scope="col" class="numeric">@L["SessionTopSpeed"]</th>
-                        <th scope="col">@L["SessionSetBests"]</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var set in _sets)
-                    {
-                        <tr>
-                            <td>@set.Number.ToString(Display.NumberCulture)</td>
-                            <td>@RiderSessionFormat.Clock(Display, set.Start)</td>
-                            <td class="numeric">@RiderSessionFormat.Span(set.Duration)</td>
-                            <td class="numeric">@(set.BreakBefore is { } pause ? RiderSessionFormat.Span(pause) : "-")</td>
-                            <td class="numeric">@RiderSessionFormat.Distance(Display, set.DistanceMetres)</td>
-                            <td class="numeric">@RiderSessionFormat.Speed(Display, set.AverageSpeed)</td>
-                            <td class="numeric">@RiderSessionFormat.Speed(Display, set.MaxSpeed)</td>
-                            <td>@SetBests(set)</td>
-                        </tr>
-                    }
-                </tbody>
-            </MudSimpleTable>
-        }
-
-        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-1">@L["SessionSelectedItems"]</MudText>
-        <MudChipSet T="Guid" SelectedValues="_shown" SelectedValuesChanged="ShownChanged" SelectionMode="SelectionMode.MultiSelection"
-                    CheckMark="true" Class="mb-4" aria-label="@L["SessionSelectedItems"]">
-            @foreach (var best in _detail.Bests)
-            {
-                <MudChip T="Guid" Value="best.StatisticsItemId" Text="@best.Name" />
-            }
-        </MudChipSet>
-        @if (_saveFailed)
-        {
-            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2" role="status">@L["SessionSelectionNotSaved"]</MudAlert>
-        }
-
-        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-1">@L["SessionBestPerItem"]</MudText>
-        <MudSimpleTable Dense="true" Elevation="0" Class="mb-6">
-            <thead>
-                <tr>
-                    <th scope="col">@L["SessionItem"]</th>
-                    <th scope="col" class="numeric">@L["SessionBestTime"]</th>
-                    <th scope="col" class="numeric">@L["SpeedInUnit", Display.SpeedUnit]</th>
-                    <th scope="col" class="numeric">@L["SessionAttempts"]</th>
-                    <th scope="col" class="numeric">@L["SessionConsistency"]</th>
-                    <th scope="col" class="numeric">@L["SessionGapToPrevious"]</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var best in _detail.Bests.Where(b => _shown.Contains(b.StatisticsItemId)))
-                {
-                    <tr>
-                        <td>
-                            @best.Name
-                            @if (best.IsPersonalBest)
+            <PageSection Title="@L["SessionSets"]" Subtitle="@L["SessionSetsNote"]" TestId="sets">
+                <div class="table-scroll" tabindex="0" role="region" aria-label="@L["SessionSets"]">
+                    <table class="vt-results-table vt-session-table" data-table="sets">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["SessionSet"]</th>
+                                <th scope="col">@L["SessionStart"]</th>
+                                <th scope="col" class="numeric">@L["Duration"]</th>
+                                <th scope="col" class="numeric">@L["SessionBreakBefore"]</th>
+                                <th scope="col" class="numeric">@L["Distance"]</th>
+                                <th scope="col" class="numeric">@L["SessionAverageSpeed"]</th>
+                                <th scope="col" class="numeric">@L["SessionTopSpeed"]</th>
+                                <th scope="col">@L["SessionSetBests"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var set in _sets)
                             {
-                                <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined" title="@L["SessionPersonalBestHint"]">@L["SessionPersonalBest"]</MudChip>
+                                <tr>
+                                    <td><span class="vt-rank">@set.Number.ToString(Display.NumberCulture)</span></td>
+                                    <td>@RiderSessionFormat.Clock(Display, set.Start)</td>
+                                    <td class="numeric">@RiderSessionFormat.Span(set.Duration)</td>
+                                    <td class="numeric">@(set.BreakBefore is { } pause ? RiderSessionFormat.Span(pause) : "-")</td>
+                                    <td class="numeric">@RiderSessionFormat.Distance(Display, set.DistanceMetres)</td>
+                                    <td class="numeric">@RiderSessionFormat.Speed(Display, set.AverageSpeed)</td>
+                                    <td class="numeric">@RiderSessionFormat.Speed(Display, set.MaxSpeed)</td>
+                                    <td>@SetBests(set)</td>
+                                </tr>
                             }
-                        </td>
-                        <td class="numeric">@(best.BestDuration is { } time ? RiderSessionFormat.Result(time) : "-")</td>
-                        <td class="numeric">@RiderSessionFormat.Speed(Display, best.BestSpeed)</td>
-                        <td class="numeric">@L["SessionAttemptsValue", best.ValidCount, best.TotalCount]</td>
-                        <td class="numeric">@Consistency(best.StatisticsItemId)</td>
-                        <td class="numeric">@Gap(best)</td>
-                    </tr>
-                }
-            </tbody>
-        </MudSimpleTable>
-
-        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-1">@L["SessionEntries"]</MudText>
-        <MudSelect T="Guid" Value="_entriesItem" ValueChanged="EntriesItemChanged" Label="@L["SessionItem"]" Class="mb-2" Style="max-width:24rem">
-            @foreach (var best in _detail.Bests.Where(b => _shown.Contains(b.StatisticsItemId)))
-            {
-                <MudSelectItem T="Guid" Value="best.StatisticsItemId">@best.Name</MudSelectItem>
-            }
-        </MudSelect>
-        @if (_entriesError)
-        {
-            <MudAlert Severity="Severity.Error" role="alert">@L["SessionEntriesLoadFailed"]</MudAlert>
+                        </tbody>
+                    </table>
+                </div>
+            </PageSection>
         }
-        else
-        {
-            var itemTimes = ItemTimes();
-            <MudPaper Outlined="true" Elevation="0" Class="pa-3 mb-2" data-chart="item-times">
-                <MudText Typo="Typo.subtitle1" HtmlTag="h3">@L["SessionItemTimesChart"]</MudText>
-                <MudText Typo="Typo.caption">@L["SessionItemTimesChartNote"]</MudText>
-                @if (itemTimes.Data.Count == 0)
+
+        <PageSection Title="@L["SessionBestPerItem"]" TestId="bests">
+            <Actions>
+                <MudChipSet T="Guid" SelectedValues="_shown" SelectedValuesChanged="ShownChanged" SelectionMode="SelectionMode.MultiSelection"
+                            CheckMark="true" Size="Size.Small" aria-label="@L["SessionSelectedItems"]">
+                    @foreach (var best in _detail.Bests)
+                    {
+                        <MudChip T="Guid" Value="best.StatisticsItemId" Text="@best.Name" />
+                    }
+                </MudChipSet>
+            </Actions>
+            <ChildContent>
+                @if (_saveFailed)
                 {
-                    <MudText Typo="Typo.body2">@L["SessionChartEmpty"]</MudText>
+                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2" role="status">@L["SessionSelectionNotSaved"]</MudAlert>
+                }
+                <div class="table-scroll" tabindex="0" role="region" aria-label="@L["SessionBestPerItem"]">
+                    <table class="vt-results-table vt-session-table" data-table="bests">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["SessionItem"]</th>
+                                <th scope="col" class="numeric">@L["SessionBestTime"]</th>
+                                <th scope="col" class="numeric">@L["SpeedInUnit", Display.SpeedUnit]</th>
+                                <th scope="col" class="numeric">@L["SessionAttempts"]</th>
+                                <th scope="col" class="numeric">@L["SessionConsistency"]</th>
+                                <th scope="col" class="numeric">@L["SessionGapToPrevious"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var best in _detail.Bests.Where(b => _shown.Contains(b.StatisticsItemId)))
+                            {
+                                var gap = RiderSessionExtras.GapToPreviousSeconds(best);
+                                <tr>
+                                    <td>
+                                        @best.Name
+                                        @if (best.IsPersonalBest)
+                                        {
+                                            <span class="vt-badge vt-badge-pb" title="@L["SessionPersonalBestHint"]">@L["BadgePersonalBest"]</span>
+                                        }
+                                    </td>
+                                    <td class="numeric primary">@(best.BestDuration is { } time ? RiderSessionFormat.Result(time) : "-")</td>
+                                    <td class="numeric">@RiderSessionFormat.Speed(Display, best.BestSpeed)</td>
+                                    <td class="numeric">@L["SessionAttemptsValue", best.ValidCount, best.TotalCount]</td>
+                                    <td class="numeric">@Consistency(best.StatisticsItemId)</td>
+                                    <td class="numeric">
+                                        @if (gap is { } seconds)
+                                        {
+                                            <span class="vt-stat-delta @(seconds > 0 ? "down" : "up")">@Gap(best)</span>
+                                        }
+                                        else
+                                        {
+                                            <text>-</text>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </ChildContent>
+        </PageSection>
+
+        <PageSection Title="@L["SessionEntries"]" TestId="entries">
+            <Actions>
+                <MudSelect T="Guid" Value="_entriesItem" ValueChanged="EntriesItemChanged" Label="@L["SessionItem"]" Variant="Variant.Outlined"
+                           Dense="true" Style="min-width:14rem">
+                    @foreach (var best in _detail.Bests.Where(b => _shown.Contains(b.StatisticsItemId)))
+                    {
+                        <MudSelectItem T="Guid" Value="best.StatisticsItemId">@best.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </Actions>
+            <ChildContent>
+                @if (_entriesError)
+                {
+                    <ErrorState Message="@L["SessionEntriesLoadFailed"]" OnRetry="LoadEntriesAsync" />
                 }
                 else
                 {
-                    <MudChart T="double" ChartType="ChartType.Timeseries" ChartSeries="@([itemTimes])"
-                              ChartOptions="@RiderSessionChartView.Options(_detail.Session.TimeOnTrack, itemTimes.Data.Count <= 40)"
-                              Width="100%" Height="220px" aria-label="@L["SessionItemTimesChart"]" />
+                    var itemTimes = ItemTimes();
+                    <TrendChart Key="item-times" Title="@L["SessionItemTimesChart"]" Note="@L["SessionItemTimesChartNote"]" Height="220px"
+                                Series="@([itemTimes])" EmptyText="@L["SessionChartEmpty"]"
+                                Options="@RiderSessionChartView.Options(_detail.Session.TimeOnTrack, itemTimes.Data.Count <= 40)" />
+                    <div class="table-scroll mt-4" tabindex="0" role="region" aria-label="@L["SessionEntries"]">
+                        <table class="vt-results-table vt-session-table" data-table="entries">
+                            <thead>
+                                <tr>
+                                    <th scope="col">@L["Time"]</th>
+                                    <th scope="col" class="numeric">@L["Duration"]</th>
+                                    <th scope="col" class="numeric">@L["SpeedInUnit", Display.SpeedUnit]</th>
+                                    <th scope="col">@L["SessionValidity"]</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var entry in _entries.Where(e => e.StatisticsItemId == _entriesItem))
+                                {
+                                    var isBest = entry.Id == _bestOfEntriesItem;
+                                    <tr class="result-row @(isBest ? "highlight" : null)">
+                                        <td>@RiderSessionFormat.Clock(Display, entry.TimeEnd)</td>
+                                        <td class="numeric primary">@RiderSessionFormat.Result(entry.Duration)@(isBest ? $" ({L["SessionBest"]})" : "")</td>
+                                        <td class="numeric">@RiderSessionFormat.Speed(Display, entry.Speed)</td>
+                                        <td>
+                                            @if (entry.IsValid)
+                                            {
+                                                <StatusChip Tone="StatusTone.Success" Text="@L["SessionValid"]" />
+                                            }
+                                            else
+                                            {
+                                                <StatusChip Tone="StatusTone.Warning"
+                                                            Text="@(entry.InvalidReason is { } reason ? L[RiderSessionFormat.InvalidReasonKey(reason)] : L["SessionInvalid"])" />
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
                 }
-            </MudPaper>
-            <MudSimpleTable Dense="true" Elevation="0">
-                <thead>
-                    <tr>
-                        <th scope="col">@L["Time"]</th>
-                        <th scope="col" class="numeric">@L["Duration"]</th>
-                        <th scope="col" class="numeric">@L["SpeedInUnit", Display.SpeedUnit]</th>
-                        <th scope="col">@L["SessionValidity"]</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var entry in _entries.Where(e => e.StatisticsItemId == _entriesItem))
-                    {
-                        var best = entry.Id == _bestOfEntriesItem;
-                        <tr class="@(best ? "mud-theme-primary-text" : null)">
-                            <td>@RiderSessionFormat.Clock(Display, entry.TimeEnd)</td>
-                            <td class="numeric">@RiderSessionFormat.Result(entry.Duration)@(best ? $" ({L["SessionBest"]})" : "")</td>
-                            <td class="numeric">@RiderSessionFormat.Speed(Display, entry.Speed)</td>
-                            <td>@(entry.IsValid ? L["SessionValid"] : entry.InvalidReason is { } reason ? L[RiderSessionFormat.InvalidReasonKey(reason)] : L["SessionInvalid"])</td>
-                        </tr>
-                    }
-                </tbody>
-            </MudSimpleTable>
-        }
+            </ChildContent>
+        </PageSection>
     }
 </MudContainer>
 
@@ -335,15 +357,8 @@
         ? L[gap < 0 ? "SessionGapFaster" : gap > 0 ? "SessionGapSlower" : "SessionGapSame", Math.Abs(gap).ToString("N3", Display.NumberCulture)]
         : "-";
 
-    private RenderFragment Tile(string label, string value) => __builder =>
-    {
-        <MudItem xs="6" sm="4" md="2">
-            <MudPaper Outlined="true" Class="pa-3">
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">@label</MudText>
-                <MudText Typo="Typo.h6">@value</MudText>
-            </MudPaper>
-        </MudItem>
-    };
+    private List<BreadcrumbItem> Crumbs(string current) =>
+        [new(L["MySessions"].Value, "sessions"), new(current, null, true)];
 
     public void Dispose()
     {

@@ -9,6 +9,7 @@ using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.WebUI.Mud.Client.Services;
 using VeloTime.WebUI.Mud.Client.ViewModel;
 using DetailPage = VeloTime.WebUI.Mud.Client.Pages.Sessions.Detail;
+using ListPage = VeloTime.WebUI.Mud.Client.Pages.Sessions.Index;
 
 namespace VeloTime.Platform.Test;
 
@@ -54,7 +55,21 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains("0:17.500", html);
     }
 
-    private static async Task<string> Render(bool samplesFail)
+    [Fact]
+    public async Task List_RendersSessionsAndTheTrendForTheFirstSavedItem()
+    {
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, list: true));
+
+        Assert.Contains("My sessions", html);
+        Assert.Contains("Arena", html);
+        Assert.Contains($"sessions/{SessionId:D}", html);
+        Assert.Contains("Trend across sessions", html);
+        Assert.Contains("data-chart=\"trend\"", html);
+        Assert.Contains("<svg", html);
+        Assert.Contains("1 km", html); // the saved item comes first
+    }
+
+    private static async Task<string> Render(bool samplesFail, bool list = false)
     {
         var detail = new RiderSessionDetailDTO(
             new(SessionId, FacilityId, Start, Start.AddMinutes(30), TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(25), 10000, 6.6, 15,
@@ -85,7 +100,13 @@ public sealed class RiderSessionRenderingTests
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<IRiderSessionService>((method, _) => method.Name switch
         {
             nameof(IRiderSessionService.GetAsync) => detail,
-            nameof(IRiderSessionService.GetSelectedItemsAsync) => (IReadOnlyList<Guid>)[],
+            nameof(IRiderSessionService.GetSelectedItemsAsync) => list ? (IReadOnlyList<Guid>)[Kilometre] : (IReadOnlyList<Guid>)[],
+            nameof(IRiderSessionService.ListAsync) => new RiderSessionsPageDTO([detail.Session], null),
+            nameof(IRiderSessionService.GetTrendAsync) => new RiderItemTrendDTO(Kilometre,
+            [
+                new(Guid.NewGuid(), Start.AddDays(-7), TimeSpan.FromSeconds(78), 1000 / 78.0),
+                new(SessionId, Start, TimeSpan.FromSeconds(75), 1000 / 75.0)
+            ]),
             nameof(IRiderSessionService.GetEntriesAsync) => entries,
             nameof(IRiderSessionService.GetSamplesAsync) => samplesFail ? throw new HttpRequestException("down") : samples,
             _ => throw new NotSupportedException(method.Name)
@@ -98,8 +119,10 @@ public sealed class RiderSessionRenderingTests
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
-            (await renderer.RenderComponentAsync<CascadingValue<EffectiveDisplaySettings>>(DisplayTestRendering.Parameters<DetailPage>(
-                ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(DetailPage.Id)] = SessionId })))).ToHtmlString());
+            (await renderer.RenderComponentAsync<CascadingValue<EffectiveDisplaySettings>>(list
+                ? DisplayTestRendering.Parameters<ListPage>()
+                : DisplayTestRendering.Parameters<DetailPage>(
+                    ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(DetailPage.Id)] = SessionId })))).ToHtmlString());
     }
 
     private sealed class TestNavigation : NavigationManager
