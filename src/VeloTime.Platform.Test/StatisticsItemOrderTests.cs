@@ -21,6 +21,15 @@ public class StatisticsItemOrderTests
         Assert.Equal(["Round", "Flying", "Kilo", "Team 4000m"], StatisticsItemOrder.Sort(items).Select(item => item.Name));
     }
 
+    [Fact]
+    public void BestResults_UseTheItemDistanceAndLapFlagFromTheBff()
+    {
+        BestStatisticsResultView Result(string item, double? distance = null, bool lap = false) =>
+            new(Guid.NewGuid(), item, "Rider", "Arena", TimeSpan.FromSeconds(20), 12, distance, lap);
+        var sorted = BestStatisticsResultView.Sort([Result("Kilo", 1000), Result("Pursuit", 4000), Result("Runde", null, lap: true), Result("Flying", 200)]);
+        Assert.Equal(["Runde", "Flying", "Kilo", "Pursuit"], sorted.Select(result => result.StatisticsItemName));
+    }
+
     [Theory]
     [InlineData("200m", 200d)]
     [InlineData("Flying 500 m", 500d)]
