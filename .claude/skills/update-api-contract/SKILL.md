@@ -16,6 +16,7 @@ The OpenAPI document is a build output of each Api project: `OpenApiDocumentsDir
 | `Module.Statistics.Client` | `WebUI.Mud`, `Users.Migration` |
 | `Module.Profiles.Client` | `WebUI.Mud`, `Module.Profiles.Api.Test` |
 | `Module.Notifications.Client` | `WebUI.Mud` |
+| `Module.Displays.Client` | none yet (WebUI.Mud from info screens phase 3) |
 
 Recheck with `grep -l "Module.<Domain>.Client" src/*/*.csproj` if in doubt.
 

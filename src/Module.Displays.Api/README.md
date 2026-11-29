@@ -1,0 +1,11 @@
+# Displays API
+
+Internal API behind the WebUI BFF; see [api/displays-contract.md](../../api/displays-contract.md) and
+[docs/info-screens-plan.md](../../docs/info-screens-plan.md).
+
+Admin routes need the `Displays.Admin` policy (`displays.admin` permission from the `displays-admin` realm role, or
+`velotime.admin`). The public display by slug and asset bytes are anonymous. The facility dependency route uses
+`Administration.References`. Creating a display, or moving it to another facility, looks the facility up through the
+Facilities references API with the caller's bearer, so the API needs `services__module-facilities-api__http__0`.
+
+Tests: `src/Module.Displays.Api.Test`, PostgreSQL via `DISPLAYS_API_TEST_ADMIN_CONNECTION`.

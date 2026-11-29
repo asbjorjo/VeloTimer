@@ -77,6 +77,10 @@
         }
       },
       {
+        "name": "displays-admin",
+        "description": "Info screens (displays) administrator"
+      },
+      {
         "name": "velotime-users-migration",
         "description": "Import users and their timing and statistics records",
         "composite": true,

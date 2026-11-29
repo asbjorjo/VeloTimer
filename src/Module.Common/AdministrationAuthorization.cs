@@ -14,6 +14,7 @@ public static class AdministrationAuthorization
     public const string FacilitiesPermission = "facilities.admin";
     public const string TimingPermission = "timing.admin";
     public const string StatisticsPermission = "statistics.admin";
+    public const string DisplaysPermission = "displays.admin";
     public const string TimingLinkPermission = "coursepoint-timing-link.write";
     public const string ReferencesPermission = "administration.references.read";
     public const string OwnershipReadPermission = "timing.ownership.read";
@@ -21,6 +22,7 @@ public static class AdministrationAuthorization
     public const string FacilitiesPolicy = "Facilities.Admin";
     public const string TimingPolicy = "Timing.Admin";
     public const string StatisticsPolicy = "Statistics.Admin";
+    public const string DisplaysPolicy = "Displays.Admin";
     public const string TimingLinkPolicy = "CoursePointTimingLink.Write";
     public const string ReferencePolicy = "Administration.References";
     public const string OwnershipReadPolicy = "Timing.Ownership.Read";
@@ -33,6 +35,7 @@ public static class AdministrationAuthorization
             .AddPolicy(FacilitiesPolicy, policy => RequireAnyPermission(policy, GlobalPermission, FacilitiesPermission))
             .AddPolicy(TimingPolicy, policy => RequireAnyPermission(policy, GlobalPermission, TimingPermission))
             .AddPolicy(StatisticsPolicy, policy => RequireAnyPermission(policy, GlobalPermission, StatisticsPermission))
+            .AddPolicy(DisplaysPolicy, policy => RequireAnyPermission(policy, GlobalPermission, DisplaysPermission))
             .AddPolicy(TimingLinkPolicy, policy => RequireAnyPermission(policy, GlobalPermission, TimingLinkPermission))
             .AddPolicy(ReferencePolicy, policy => RequireAnyPermission(policy, GlobalPermission, ReferencesPermission))
             .AddPolicy(TransponderStatusAdminPolicy, policy => RequireAnyPermission(policy, GlobalPermission, FacilitiesPermission, TimingPermission, StatisticsPermission))
@@ -57,11 +60,13 @@ public sealed class RealmPermissionClaimsTransformation : IClaimsTransformation
             AdministrationAuthorization.FacilitiesPermission,
             AdministrationAuthorization.TimingPermission,
             AdministrationAuthorization.StatisticsPermission,
+            AdministrationAuthorization.DisplaysPermission,
             AdministrationAuthorization.TimingLinkPermission,
             AdministrationAuthorization.ReferencesPermission],
         ["facilities-admin"] = [AdministrationAuthorization.FacilitiesPermission, AdministrationAuthorization.TimingLinkPermission, AdministrationAuthorization.ReferencesPermission],
         ["timing-admin"] = [AdministrationAuthorization.TimingPermission, AdministrationAuthorization.TimingLinkPermission, AdministrationAuthorization.ReferencesPermission],
-        ["statistics-admin"] = [AdministrationAuthorization.StatisticsPermission, AdministrationAuthorization.ReferencesPermission]
+        ["statistics-admin"] = [AdministrationAuthorization.StatisticsPermission, AdministrationAuthorization.ReferencesPermission],
+        ["displays-admin"] = [AdministrationAuthorization.DisplaysPermission, AdministrationAuthorization.ReferencesPermission]
     };
 
     public Task<ClaimsPrincipal> TransformAsync(ClaimsPrincipal principal)

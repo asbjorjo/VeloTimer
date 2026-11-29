@@ -1,0 +1,200 @@
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using VeloTime.Module.Common;
+using VeloTime.Module.Displays.Interface;
+using VeloTime.Module.Displays.Interface.Data;
+using VeloTime.Module.Displays.Mapping;
+using VeloTime.Module.Displays.Model;
+using VeloTime.Module.Displays.Storage;
+
+namespace VeloTime.Module.Displays.Service;
+
+/// <summary>Admin CRUD for displays and the anonymous read by slug. A save replaces the whole display atomically.</summary>
+public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferences references, TimeProvider clock)
+{
+    public async Task<IReadOnlyList<DisplaySummaryDTO>> ListAsync(Guid? facilityId = null, CancellationToken ct = default)
+    {
+        var query = db.Displays.AsNoTracking();
+        if (facilityId is { } facility) query = query.Where(d => d.FacilityId == facility);
+        return await query.OrderBy(d => d.Name).ThenBy(d => d.Slug)
+            .Select(d => new DisplaySummaryDTO(d.Id, d.FacilityId, d.Slug, d.Name, d.IsEnabled, d.Pages.Count, d.Version,
+                d.UpdatedAtUtc, d.UpdatedBy))
+            .ToListAsync(ct);
+    }
+
+    public async Task<DisplayAdministrationDTO> GetAsync(Guid id, CancellationToken ct = default) =>
+        (await Load(id, tracking: false, ct)).ToAdministrationDto();
+
+    /// <summary>The saved configuration of an enabled display; 404 for unknown or disabled slugs.</summary>
+    public async Task<PublicDisplayDTO> GetPublicAsync(string slug, CancellationToken ct = default)
+    {
+        if (!DisplayRules.IsValidSlug(slug)) throw new DisplayException(404, DisplayErrorCodes.NotFound);
+        var display = await WithChildren(db.Displays.AsNoTracking()).SingleOrDefaultAsync(d => d.Slug == slug && d.IsEnabled, ct)
+            ?? throw new DisplayException(404, DisplayErrorCodes.NotFound);
+        return display.ToPublicDto();
+    }
+
+    /// <summary>Validates and normalises a draft without saving (composition with live data comes later).</summary>
+    public async Task<DisplayDraftDTO> PreviewAsync(DisplayDraftDTO draft, CancellationToken ct = default)
+    {
+        var normalised = Normalize(draft);
+        await RequireAssets(normalised, ct);
+        return normalised;
+    }
+
+    public async Task<DisplayAdministrationDTO> CreateAsync(DisplayDraftDTO draft, string? author, CancellationToken ct = default)
+    {
+        var normalised = Normalize(draft);
+        await RequireAssets(normalised, ct);
+        await RequireFacility(normalised.FacilityId, ct);
+        await RequireFreeSlug(normalised.Slug, null, ct);
+
+        var display = new Display { Id = Guid.CreateVersion7(), Slug = "", Name = "" };
+        display.Apply(normalised);
+        display.Pages = normalised.ToPages(display.Id, new HashSet<Guid>());
+        display.AssetUses = Uses(normalised, display.Id);
+        display.UpdatedAtUtc = DisplayMapper.Microseconds(clock.GetUtcNow());
+        display.UpdatedBy = author;
+        db.Displays.Add(display);
+        await Save(normalised.Slug, ct);
+        return display.ToAdministrationDto();
+    }
+
+    public async Task<DisplayAdministrationDTO> UpdateAsync(Guid id, UpdateDisplayRequest request, string? author, CancellationToken ct = default)
+    {
+        var normalised = Normalize(request.Display);
+        var display = await db.Displays.SingleOrDefaultAsync(d => d.Id == id, ct)
+            ?? throw new DisplayException(404, DisplayErrorCodes.NotFound);
+        if (display.Version != request.ExpectedVersion) throw new DisplayException(409, DisplayErrorCodes.VersionConflict);
+        await RequireAssets(normalised, ct);
+        if (display.FacilityId != normalised.FacilityId) await RequireFacility(normalised.FacilityId, ct);
+        await RequireFreeSlug(normalised.Slug, id, ct);
+
+        var reusable = (await db.Pages.Where(p => p.DisplayId == id).Select(p => p.Id).ToListAsync(ct))
+            .Concat(await db.Panels.Where(p => db.Pages.Any(page => page.Id == p.PageId && page.DisplayId == id)).Select(p => p.Id).ToListAsync(ct))
+            .ToHashSet();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        display.Apply(normalised);
+        display.Version++;
+        display.UpdatedAtUtc = DisplayMapper.Microseconds(clock.GetUtcNow());
+        display.UpdatedBy = author;
+        // The versioned row update runs first: it takes the row lock and fails a concurrent writer with 409.
+        await Save(normalised.Slug, ct);
+
+        await db.Pages.Where(p => p.DisplayId == id).ExecuteDeleteAsync(ct);
+        await db.AssetUses.Where(u => u.DisplayId == id).ExecuteDeleteAsync(ct);
+        var pages = normalised.ToPages(id, reusable);
+        var uses = Uses(normalised, id);
+        db.Pages.AddRange(pages);
+        db.AssetUses.AddRange(uses);
+        await Save(normalised.Slug, ct);
+        await transaction.CommitAsync(ct);
+
+        display.Pages = pages;
+        return display.ToAdministrationDto();
+    }
+
+    public async Task<DisplayAdministrationDTO> DuplicateAsync(Guid id, DuplicateDisplayRequest request, string? author, CancellationToken ct = default)
+    {
+        var source = await Load(id, tracking: false, ct);
+        var draft = source.ToDraft();
+        var name = request.Name;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            name = $"{source.Name} (copy)";
+            if (name.Length > DisplayLimits.MaximumNameLength) name = name[..DisplayLimits.MaximumNameLength];
+        }
+        var copy = draft with
+        {
+            Slug = request.Slug, Name = name,
+            Pages = draft.Pages.Select(p => p with { Id = null, Panels = p.Panels.Select(x => x with { Id = null }).ToArray() }).ToArray()
+        };
+        return await CreateAsync(copy, author, ct);
+    }
+
+    public async Task DeleteAsync(Guid id, CancellationToken ct = default)
+    {
+        if (await db.Displays.Where(d => d.Id == id).ExecuteDeleteAsync(ct) == 0)
+            throw new DisplayException(404, DisplayErrorCodes.NotFound);
+    }
+
+    /// <summary>Displays bound to a facility, for the facility deletion check.</summary>
+    public async Task<DependencySummary> FacilityDependenciesAsync(Guid facilityId, CancellationToken ct = default)
+    {
+        var names = await db.Displays.AsNoTracking().Where(d => d.FacilityId == facilityId)
+            .OrderBy(d => d.Name).Select(d => d.Name).ToListAsync(ct);
+        return new(names.Count, names.Count == 0
+            ? "This facility has no info screens."
+            : $"This facility has {names.Count} info screen(s): {string.Join(", ", names)}.");
+    }
+
+    private static IQueryable<Display> WithChildren(IQueryable<Display> query) =>
+        query.Include(d => d.Pages).ThenInclude(p => p.Panels).AsSplitQuery();
+
+    private async Task<Display> Load(Guid id, bool tracking, CancellationToken ct)
+    {
+        var query = WithChildren(tracking ? db.Displays : db.Displays.AsNoTracking());
+        return await query.SingleOrDefaultAsync(d => d.Id == id, ct) ?? throw new DisplayException(404, DisplayErrorCodes.NotFound);
+    }
+
+    private static DisplayDraftDTO Normalize(DisplayDraftDTO draft) =>
+        DisplayRules.Normalize(draft, out var errors) ?? throw new DisplayValidationException(errors);
+
+    private static List<DisplayAssetUse> Uses(DisplayDraftDTO draft, Guid displayId) =>
+        DisplayRules.AssetIds(draft).Select(asset => new DisplayAssetUse { DisplayId = displayId, AssetId = asset }).ToList();
+
+    private async Task RequireAssets(DisplayDraftDTO draft, CancellationToken ct)
+    {
+        var ids = DisplayRules.AssetIds(draft);
+        if (ids.Count == 0) return;
+        var known = (await db.Assets.Where(a => ids.Contains(a.Id)).Select(a => a.Id).ToListAsync(ct)).ToHashSet();
+        var errors = DisplayRules.AssetPaths(draft).Where(p => !known.Contains(p.AssetId))
+            .ToDictionary(p => p.Path, _ => new[] { DisplayRules.NotFound }, StringComparer.Ordinal);
+        if (errors.Count > 0) throw new DisplayValidationException(errors);
+    }
+
+    private async Task RequireFacility(Guid facilityId, CancellationToken ct)
+    {
+        EntityReference? facility;
+        try
+        {
+            facility = await references.GetAsync("facilities", "facilities", facilityId, ct);
+        }
+        catch (ReferenceUnavailableException)
+        {
+            throw new DisplayException(503, DisplayErrorCodes.DependencyUnavailable);
+        }
+        if (facility is null)
+            throw new DisplayValidationException(new Dictionary<string, string[]> { ["facilityId"] = [DisplayRules.NotFound] });
+    }
+
+    private async Task RequireFreeSlug(string slug, Guid? id, CancellationToken ct)
+    {
+        if (await db.Displays.AnyAsync(d => d.Slug == slug && d.Id != id, ct)) throw SlugTaken();
+    }
+
+    private static DisplayValidationException SlugTaken() =>
+        new(new Dictionary<string, string[]> { ["slug"] = [DisplayRules.Taken] });
+
+    private async Task Save(string slug, CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new DisplayException(409, DisplayErrorCodes.VersionConflict);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: DisplaysDbContext.SlugIndex })
+        {
+            throw SlugTaken();
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        {
+            // An asset referenced by the draft was deleted after validation.
+            throw new DisplayValidationException(new Dictionary<string, string[]> { ["assets"] = [DisplayRules.NotFound] });
+        }
+    }
+}
