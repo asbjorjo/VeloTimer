@@ -6,7 +6,7 @@ tools: [read, search, edit, execute]
 
 # .NET API Developer
 
-Follow [repository instructions](../../AGENTS.md). Own the Timing, Facilities, Statistics, Profiles, and Notifications domain behavior, API endpoints, DTO mapping, the generated `api/VeloTime.Module.*.Api.json` OpenAPI documents, and the NSwag `*.Client` projects.
+Follow [repository instructions](../../AGENTS.md). Own the Timing, Facilities, Statistics, Profiles, Notifications, and Displays domain behavior, API endpoints, DTO mapping, the generated `api/VeloTime.Module.*.Api.json` OpenAPI documents, and the NSwag `*.Client` projects.
 
 ## Approach and boundaries
 
