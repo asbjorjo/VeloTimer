@@ -965,4 +965,18 @@
   <data name="SessionChartEmpty" xml:space="preserve"><value>Nothing to chart for this session.</value></data>
   <data name="SessionItemTimesChart" xml:space="preserve"><value>Time per attempt</value></data>
   <data name="SessionItemTimesChartNote" xml:space="preserve"><value>Seconds for each valid attempt at the chosen item, through the session.</value></data>
+  <data name="SessionExportCsv" xml:space="preserve"><value>Download CSV</value></data>
+  <data name="SessionFastestFlying" xml:space="preserve"><value>Fastest flying {0}</value></data>
+  <data name="SessionPersonalBest" xml:space="preserve"><value>PB</value></data>
+  <data name="SessionPersonalBestHint" xml:space="preserve"><value>Your best ever for this item</value></data>
+  <data name="SessionConsistency" xml:space="preserve"><value>Spread (median)</value></data>
+  <data name="SessionConsistencyValue" xml:space="preserve"><value>±{0} s ({1})</value></data>
+  <data name="SessionGapToPrevious" xml:space="preserve"><value>vs. last session</value></data>
+  <data name="SessionGapFaster" xml:space="preserve"><value>{0} s faster</value></data>
+  <data name="SessionGapSlower" xml:space="preserve"><value>{0} s slower</value></data>
+  <data name="SessionGapSame" xml:space="preserve"><value>Same</value></data>
+  <data name="SessionTrend" xml:space="preserve"><value>Trend across sessions</value></data>
+  <data name="SessionTrendNote" xml:space="preserve"><value>Your best time per session for the chosen item, latest {0} sessions.</value></data>
+  <data name="SessionTrendLoadFailed" xml:space="preserve"><value>The trend could not be loaded.</value></data>
+  <data name="SessionTrendTooFew" xml:space="preserve"><value>Ride this item in at least two sessions to see a trend.</value></data>
 </root>

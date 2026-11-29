@@ -29,3 +29,12 @@ wireframe lives in the project's "Rider sessions UI plan" document; this file re
    results table. The detail page loads the session's entries once and filters them per item.
 4. **Extras.** Personal best badges, lap-time consistency, fastest flying 1 km and 500 m, a trend across sessions,
    the gap to the previous session, and CSV export.
+   - The Statistics API marks each item best that is the rider's all-time best and adds the best of the previous
+     session with that item; a trend endpoint lists the best per session for one item.
+   - The page derives consistency (median and sample standard deviation of valid attempts) from the entries, and
+     the fastest flying 500 m and 1 km from the samples: the fastest run of consecutive moving samples covering the
+     distance, without crossing a pause, timed at the run's average speed. It is an estimate between timing points.
+   - The list page shows the trend for one item, defaulting to the rider's first selected item.
+   - The BFF serves `GET /api/me/sessions/{id}/entries.csv`: one row per result with UTC ISO 8601 times and SI
+     units named in the header, so the file reads the same in every locale. Names starting with a formula
+     character are prefixed with `'`.

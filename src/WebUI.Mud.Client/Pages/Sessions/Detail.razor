@@ -28,7 +28,11 @@
     {
         var session = _detail.Session;
         <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-1">@RiderSessionFormat.Day(Display, session.TimeStart)</MudText>
-        <MudText Class="mb-4">@_facilityName · @RiderSessionFormat.Clock(Display, session.TimeStart) – @RiderSessionFormat.Clock(Display, session.TimeEnd)</MudText>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Class="mb-4">
+            <MudText>@_facilityName · @RiderSessionFormat.Clock(Display, session.TimeStart) – @RiderSessionFormat.Clock(Display, session.TimeEnd)</MudText>
+            <MudButton Href="@RiderSessionRoutes.CsvUrl(session.Id)" StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Outlined"
+                       Size="Size.Small" UserAttributes="@(new Dictionary<string, object> { ["download"] = "" })">@L["SessionExportCsv"]</MudButton>
+        </MudStack>
 
         <MudGrid Spacing="2" Class="mb-4">
             @Tile(L["Distance"], RiderSessionFormat.Distance(Display, session.DistanceMetres))
@@ -37,6 +41,11 @@
             @Tile(L["SessionAverageSpeed"], RiderSessionFormat.Speed(Display, session.AverageSpeed))
             @Tile(L["SessionTopSpeed"], RiderSessionFormat.Speed(Display, session.MaxSpeed))
             @Tile(L["SessionValidResults"], session.ValidEntryCount.ToString(Display.NumberCulture))
+            @foreach (var flying in _flying)
+            {
+                @Tile(L["SessionFastestFlying", Display.Distance(flying.TargetMetres, "N0")],
+                    $"{RiderSessionFormat.Result(flying.Time)} · {RiderSessionFormat.Speed(Display, flying.SpeedMetresPerSecond)}")
+            }
         </MudGrid>
 
         var speed = SpeedSeries();
@@ -83,16 +92,26 @@
                     <th scope="col" class="numeric">@L["SessionBestTime"]</th>
                     <th scope="col" class="numeric">@L["SpeedInUnit", Display.SpeedUnit]</th>
                     <th scope="col" class="numeric">@L["SessionAttempts"]</th>
+                    <th scope="col" class="numeric">@L["SessionConsistency"]</th>
+                    <th scope="col" class="numeric">@L["SessionGapToPrevious"]</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var best in _detail.Bests.Where(b => _shown.Contains(b.StatisticsItemId)))
                 {
                     <tr>
-                        <td>@best.Name</td>
+                        <td>
+                            @best.Name
+                            @if (best.IsPersonalBest)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined" title="@L["SessionPersonalBestHint"]">@L["SessionPersonalBest"]</MudChip>
+                            }
+                        </td>
                         <td class="numeric">@(best.BestDuration is { } time ? RiderSessionFormat.Result(time) : "-")</td>
                         <td class="numeric">@RiderSessionFormat.Speed(Display, best.BestSpeed)</td>
                         <td class="numeric">@L["SessionAttemptsValue", best.ValidCount, best.TotalCount]</td>
+                        <td class="numeric">@Consistency(best.StatisticsItemId)</td>
+                        <td class="numeric">@Gap(best)</td>
                     </tr>
                 }
             </tbody>
@@ -164,6 +183,7 @@
     private Guid? _bestOfEntriesItem;
     private string _facilityName = "";
     private IReadOnlyList<RiderSessionSampleDTO> _samples = [];
+    private IReadOnlyList<RiderFlyingEffort> _flying = [];
     private (IReadOnlyList<RiderSessionSampleDTO> Samples, EffectiveDisplaySettings Display, ChartSeries<double> Series)? _speedCache;
     private string? _error;
     private bool _notFound, _entriesError, _saveFailed, _samplesError, _samplesTruncated;
@@ -237,10 +257,13 @@
         {
             var samples = await Sessions.GetSamplesAsync(Id, _lifetime.Token);
             (_samples, _samplesTruncated) = (samples.Samples, samples.Truncated);
+            _flying = RiderSessionExtras.FlyingDistances.Select(metres => RiderSessionExtras.FastestFlying(_samples, metres))
+                .OfType<RiderFlyingEffort>().ToList();
         }
         catch (HttpRequestException)
         {
             _samples = [];
+            _flying = [];
             _samplesError = true;
         }
     }
@@ -255,6 +278,14 @@
 
     private ChartSeries<double> ItemTimes() => RiderSessionChartView.ItemTimes(_entries, _entriesItem, Display,
         _detail?.Bests.FirstOrDefault(b => b.StatisticsItemId == _entriesItem)?.Name ?? "");
+
+    private string Consistency(Guid item) => RiderSessionExtras.Consistency(_entries, item) is { } spread
+        ? L["SessionConsistencyValue", spread.StandardDeviationSeconds.ToString("N3", Display.NumberCulture), RiderSessionFormat.Result(spread.Median)]
+        : "-";
+
+    private string Gap(RiderSessionItemBestDTO best) => RiderSessionExtras.GapToPreviousSeconds(best) is { } gap
+        ? L[gap < 0 ? "SessionGapFaster" : gap > 0 ? "SessionGapSlower" : "SessionGapSame", Math.Abs(gap).ToString("N3", Display.NumberCulture)]
+        : "-";
 
     private RenderFragment Tile(string label, string value) => __builder =>
     {

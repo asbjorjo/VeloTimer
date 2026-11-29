@@ -15,6 +15,9 @@ public interface IRiderSessionService
 
     Task<RiderSessionSamplesDTO> GetSamplesAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>The rider's best per session for one item over their latest sessions, oldest first.</summary>
+    Task<RiderItemTrendDTO> GetTrendAsync(Guid statisticsItemId, int limit, CancellationToken cancellationToken = default);
+
     /// <summary>The rider's selected statistics items in their order; empty means every item ridden.</summary>
     Task<IReadOnlyList<Guid>> GetSelectedItemsAsync(CancellationToken cancellationToken = default);
 
@@ -26,6 +29,12 @@ public static class RiderSessionRoutes
 {
     public const string Sessions = "api/me/sessions";
     public const string SelectedItems = "api/me/session-items";
+    public const int TrendSessions = 30;
+
+    public static string TrendUrl(Guid statisticsItemId, int limit) => $"api/me/items/{statisticsItemId:D}/session-bests?limit={limit}";
+
+    /// <summary>The session's results as CSV, served by the BFF as a file download.</summary>
+    public static string CsvUrl(Guid sessionId) => $"{Sessions}/{sessionId:D}/entries.csv";
     public const int PageSize = 20;
 
     public static string ListUrl(Guid? facilityId, DateTimeOffset? from, DateTimeOffset? to, int offset, int pageSize)
