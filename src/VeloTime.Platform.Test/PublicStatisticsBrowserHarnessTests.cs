@@ -140,6 +140,7 @@ public sealed class PublicStatisticsBrowserHarnessTests
         builder.Services.AddScoped<DisplayPreferenceState>();
         builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
         builder.Services.AddScoped<IDisplayPreferenceService, DisplaySettingsBrowserHostTests.FakeDisplayPreferenceService>();
+        builder.Services.AddSingleton<IHomeFacilityService, DisplaySettingsBrowserHostTests.FakeHomeFacilityService>();
         builder.Services.AddSingleton<INotificationRefreshSource, RecordingNotificationRefreshSource>();
         builder.Services.AddSingleton<DisplaySettingsBrowserHostTests.HarnessStore>();
         var state = new HarnessState();

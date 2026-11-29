@@ -1021,4 +1021,82 @@
   <data name="SessionSetName" xml:space="preserve"><value>Drag {0}</value></data>
   <data name="SessionBreakBefore" xml:space="preserve"><value>Pause før</value></data>
   <data name="SessionSetBests" xml:space="preserve"><value>Beste resultater</value></data>
+  <data name="HomeFacilityMarker" xml:space="preserve">
+    <value>hjemme</value>
+  </data>
+  <data name="AccountTitle" xml:space="preserve">
+    <value>Konto</value>
+  </data>
+  <data name="AccountSubtitle" xml:space="preserve">
+    <value>Innstillinger, tilknyttede pålogginger og sikkerhet</value>
+  </data>
+  <data name="AccountTabDisplay" xml:space="preserve">
+    <value>Visning</value>
+  </data>
+  <data name="AccountTabLinked" xml:space="preserve">
+    <value>Tilknyttede kontoer</value>
+  </data>
+  <data name="AccountTabNotices" xml:space="preserve">
+    <value>Varsler</value>
+  </data>
+  <data name="AccountTabSecurity" xml:space="preserve">
+    <value>Sikkerhet</value>
+  </data>
+  <data name="AccountTabs" xml:space="preserve">
+    <value>Kontoseksjoner</value>
+  </data>
+  <data name="HomeFacility" xml:space="preserve">
+    <value>Hjemmeanlegg</value>
+  </data>
+  <data name="HomeFacilityHelp" xml:space="preserve">
+    <value>I dag åpner med dette anlegget. Du kan fortsatt velge et annet der.</value>
+  </data>
+  <data name="HomeFacilityNone" xml:space="preserve">
+    <value>Ingen (alle anlegg)</value>
+  </data>
+  <data name="HomeFacilitySaved" xml:space="preserve">
+    <value>Hjemmeanlegget er lagret.</value>
+  </data>
+  <data name="HomeFacilitySaveFailed" xml:space="preserve">
+    <value>Kunne ikke lagre hjemmeanlegget.</value>
+  </data>
+  <data name="HomeFacilityLoadFailed" xml:space="preserve">
+    <value>Kunne ikke laste hjemmeanlegget ditt.</value>
+  </data>
+  <data name="LanguageAndTheme" xml:space="preserve">
+    <value>Språk og tema</value>
+  </data>
+  <data name="ThemeHelp" xml:space="preserve">
+    <value>Temaet lagres i denne nettleseren.</value>
+  </data>
+  <data name="LinkedAccountsHelp" xml:space="preserve">
+    <value>Logg inn på den samme VeloTime-kontoen med en annen leverandør.</value>
+  </data>
+  <data name="LinkedAccountConnected" xml:space="preserve">
+    <value>Tilknyttet</value>
+  </data>
+  <data name="LinkedAccountNotConnected" xml:space="preserve">
+    <value>Ikke tilknyttet</value>
+  </data>
+  <data name="UnlinkFailed" xml:space="preserve">
+    <value>Kunne ikke fjerne tilknytningen.</value>
+  </data>
+  <data name="SecurityPasswordHelp" xml:space="preserve">
+    <value>Endre passordet du bruker for å logge inn på VeloTime.</value>
+  </data>
+  <data name="ViewStatus" xml:space="preserve">
+    <value>Vis status</value>
+  </data>
+  <data name="ShowMore" xml:space="preserve">
+    <value>Vis flere</value>
+  </data>
+  <data name="MyTranspondersSubtitle" xml:space="preserve">
+    <value>Brikkene du sykler med, og hvordan de har det</value>
+  </data>
+  <data name="NoTransponders" xml:space="preserve">
+    <value>Ingen brikker ennå</value>
+  </data>
+  <data name="NoTranspondersHelp" xml:space="preserve">
+    <value>Registrer koden på brikken din for å knytte passeringene til profilen din.</value>
+  </data>
 </root>

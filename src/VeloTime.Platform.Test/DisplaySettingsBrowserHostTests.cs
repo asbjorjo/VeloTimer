@@ -63,12 +63,14 @@ public sealed class DisplaySettingsBrowserHostTests
         var store = new HarnessStore();
         builder.Services.AddSingleton(store);
         builder.Services.AddScoped<IDisplayPreferenceService, FakeDisplayPreferenceService>();
+        builder.Services.AddSingleton<IHomeFacilityService, DisplaySettingsBrowserHostTests.FakeHomeFacilityService>();
         builder.Services.AddScoped<DisplayPreferenceState>();
         builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
         builder.Services.AddScoped<IProfileService, FakeProfileService>();
         builder.Services.AddScoped<IStatisticsService, FakeStatisticsService>();
         builder.Services.AddScoped<IFacilityService, FakeFacilityService>();
         builder.Services.AddScoped<ITransponderManagementService, FakeTransponderManagementService>();
+        builder.Services.AddScoped<ITransponderStatusService, FakeTransponderStatusService>();
         builder.Services.AddScoped<IAdminLookupService, FakeAdminLookupService>();
         builder.Services.AddScoped<ITransponderOwnerService, FakeTransponderOwnerService>();
         // MainLayout hosts the notification banner: no active notices in the harness.
@@ -253,6 +255,13 @@ public sealed class DisplaySettingsBrowserHostTests
         public override Task<AuthenticationState> GetAuthenticationStateAsync() => Task.FromResult(new AuthenticationState(User()));
     }
 
+    public sealed class FakeHomeFacilityService : IHomeFacilityService
+    {
+        public Guid? Current { get; private set; }
+        public Task<Guid?> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(Current);
+        public Task<Guid?> SaveAsync(Guid? facilityId, CancellationToken cancellationToken = default) => Task.FromResult(Current = facilityId);
+    }
+
     public sealed record SubmittedPreference(DateTimeOffset AtUtc, UpdateDisplayPreferenceRequest Request, string Outcome, DisplayPreferenceDTO? Persisted);
     public sealed record PreferenceRead(DateTimeOffset AtUtc, string Outcome, DisplayPreferenceDTO? Snapshot);
     public sealed record OwnershipSubmission(DateTimeOffset AtUtc, string Operation, Guid? OwnershipId, Guid? TransponderId, Guid? OwnerId,
@@ -292,7 +301,7 @@ public sealed class DisplaySettingsBrowserHostTests
                 Transponders.Add(new(dst, "MyLaps X2", "DST-1001", "Oslo repeated hour",
                     [new(Guid.Parse("000000e1-0000-0000-0000-000000000001"), dst, UserId,
                         new DateTimeOffset(2026, 10, 25, 0, 30, 0, TimeSpan.Zero), new DateTimeOffset(2026, 10, 25, 1, 30, 0, TimeSpan.Zero))],
-                    new DateTimeOffset(2026, 10, 25, 1, 15, 0, TimeSpan.Zero)));
+                    new DateTimeOffset(2026, 10, 25, 1, 15, 0, TimeSpan.Zero), CanViewStatus: true));
                 Transponders.Add(new(plain, "MyLaps X2", "PLN-2002", "Open ownership",
                     [new(Guid.Parse("000000e2-0000-0000-0000-000000000001"), plain, OtherOwnerId,
                         new DateTimeOffset(2026, 3, 29, 0, 30, 0, TimeSpan.Zero), null)],
@@ -368,6 +377,23 @@ public sealed class DisplaySettingsBrowserHostTests
     private static readonly Guid FacilityId = Guid.Parse("000000f1-0000-0000-0000-000000000001");
     private static readonly Guid ItemId = Guid.Parse("000000a1-0000-0000-0000-000000000001");
     private static readonly Guid ConfigId = Guid.Parse("000000c1-0000-0000-0000-000000000001");
+
+    /// <summary>Status for the harness's own transponder, with a few warnings for the timeline.</summary>
+    public sealed class FakeTransponderStatusService : ITransponderStatusService
+    {
+        public Task<TransponderStatusView> GetAsync(Guid id, int ownershipPage = 0, int warningPage = 0, int pageSize = 10,
+            CancellationToken cancellationToken = default)
+        {
+            var end = DateTimeOffset.UtcNow;
+            TransponderSighting Sighting(int hours, bool battery, bool strength, bool hits) =>
+                new(Guid.NewGuid(), end.AddHours(-hours), FacilityId, Guid.NewGuid(), "Track loop", Guid.NewGuid(), "Finish", battery, strength, hits);
+            var warnings = new[] { Sighting(3, true, false, false), Sighting(27, true, true, false), Sighting(75, false, false, true) };
+            var status = new TransponderStatus(id, "Oslo repeated hour", "DST-1001", "DST-1001", "MyLaps X2", false,
+                Sighting(1, false, false, false), end.AddDays(-7), end, true, true, true,
+                [new(Guid.NewGuid(), id, UserId, end.AddDays(-120), null)], 1, warnings.Take(pageSize).ToArray(), warnings.Length);
+            return Task.FromResult(new TransponderStatusView(status, new Dictionary<Guid, string> { [FacilityId] = "Harness Arena" }, null));
+        }
+    }
 
     public sealed class FakeFacilityService : IFacilityService
     {

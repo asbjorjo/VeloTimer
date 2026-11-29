@@ -1,0 +1,86 @@
+@inject IFacilityService Facilities
+@inject IHomeFacilityService HomeFacility
+@inject ILogger<HomeFacilitySetting> Logger
+@implements IDisposable
+
+<PageSection Title="@L["HomeFacility"]" Subtitle="@L["HomeFacilityHelp"]" TestId="home-facility">
+    @if (_loadError)
+    {
+        <ErrorState Message="@L["HomeFacilityLoadFailed"]" OnRetry="LoadAsync" Retrying="_busy" />
+    }
+    else
+    {
+        <MudSelect T="string" InputId="home-facility-select" Value="@(_selected?.ToString("D") ?? "")" ValueChanged="SaveAsync"
+                   Label="@L["HomeFacility"]" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(_busy || !_loaded)" Style="max-width:360px">
+            <MudSelectItem T="string" Value="@string.Empty">@L["HomeFacilityNone"]</MudSelectItem>
+            @foreach (var facility in _facilities)
+            {
+                <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.Name</MudSelectItem>
+            }
+        </MudSelect>
+        @if (_status is not null)
+        {
+            <MudText Typo="Typo.body2" Class="@(_saveFailed ? "mud-error-text mt-2" : "vt-muted mt-2")" role="status">@L[_status]</MudText>
+        }
+    }
+</PageSection>
+
+@code {
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private Guid? _selected;
+    private bool _busy;
+    private bool _loaded;
+    private bool _loadError;
+    private bool _saveFailed;
+    private string? _status;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _busy = true; _loadError = false;
+        try
+        {
+            var facilities = Facilities.GetFacilitiesAsync(_lifetime.Token);
+            var home = HomeFacility.GetAsync(_lifetime.Token);
+            _facilities = (await facilities).OrderBy(facility => facility.Name, StringComparer.CurrentCulture).ToArray();
+            var selected = await home;
+            // A facility that no longer exists reads as "none", like Today does.
+            _selected = selected is { } id && _facilities.Any(facility => facility.Id == id) ? id : null;
+            _loaded = true;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            Logger.LogWarning(exception, "Home facility could not be loaded.");
+            _loadError = true;
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task SaveAsync(string value)
+    {
+        var selected = Guid.TryParse(value, out var id) && id != Guid.Empty ? id : (Guid?)null;
+        _busy = true; _status = null; _saveFailed = false;
+        try
+        {
+            _selected = await HomeFacility.SaveAsync(selected, _lifetime.Token);
+            _status = "HomeFacilitySaved";
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            Logger.LogWarning(exception, "Home facility could not be saved.");
+            _saveFailed = true;
+            _status = "HomeFacilitySaveFailed";
+        }
+        finally { _busy = false; }
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}
