@@ -45,6 +45,50 @@
         }
       }
     },
+    "/api/displays/slug/{slug}/content": {
+      "get": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Composed live content of an enabled display, with a strong ETag; 304 on a matching If-None-Match",
+        "operationId": "GetPublicDisplayContent",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayContentDTO"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/displays/assets/{id}": {
       "get": {
         "tags": [
@@ -277,7 +321,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DisplayDraftDTO"
+                  "$ref": "#/components/schemas/DisplayContentDTO"
                 }
               }
             }
@@ -966,6 +1010,54 @@
           }
         }
       },
+      "DisplayActivityDTO": {
+        "required": [
+          "activeNow",
+          "sessions",
+          "riders",
+          "distanceMetres",
+          "activeWindow"
+        ],
+        "type": "object",
+        "properties": {
+          "activeNow": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "sessions": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "riders": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "distanceMetres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "activeWindow": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          }
+        }
+      },
       "DisplayAdministrationDTO": {
         "required": [
           "id",
@@ -1000,6 +1092,13 @@
               "null",
               "string"
             ]
+          },
+          "lastSeenUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -1078,6 +1177,280 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "DisplayContentDTO": {
+        "required": [
+          "id",
+          "version",
+          "slug",
+          "name",
+          "theme",
+          "language",
+          "refreshSeconds",
+          "timeZone",
+          "facility",
+          "header",
+          "footer",
+          "pages",
+          "generatedAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "theme": {
+            "$ref": "#/components/schemas/DisplayTheme"
+          },
+          "language": {
+            "$ref": "#/components/schemas/DisplayLanguage"
+          },
+          "refreshSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "facility": {
+            "$ref": "#/components/schemas/DisplayContentFacilityDTO"
+          },
+          "header": {
+            "$ref": "#/components/schemas/DisplayHeaderDTO"
+          },
+          "footer": {
+            "$ref": "#/components/schemas/DisplayFooterDTO"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayContentPageDTO"
+            }
+          },
+          "generatedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isPreview": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "DisplayContentFacilityDTO": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DisplayContentPageDTO": {
+        "required": [
+          "id",
+          "order",
+          "title",
+          "durationSeconds",
+          "layout",
+          "panels"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "order": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "durationSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/DisplayPageLayout"
+          },
+          "panels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayContentPanelDTO"
+            }
+          }
+        }
+      },
+      "DisplayContentPanelDTO": {
+        "required": [
+          "id",
+          "slot",
+          "kind",
+          "title",
+          "settings",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slot": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DisplayPanelKind"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "settings": {
+            "$ref": "#/components/schemas/DisplayPanelSettingsDTO"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DisplayPanelStatus"
+          },
+          "reason": {
+            "enum": [
+              "dependencyFailed",
+              "itemNotAtFacility",
+              "noDefaultLapItem",
+              "periodTooLong",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "period": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayResolvedPeriodDTO"
+              }
+            ]
+          },
+          "itemName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latestResults": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayLatestResultsDTO"
+              }
+            ]
+          },
+          "leaderboard": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayLeaderboardDTO"
+              }
+            ]
+          },
+          "lapTotals": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayLapTotalsDTO"
+              }
+            ]
+          },
+          "activity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayActivityDTO"
+              }
+            ]
+          },
+          "text": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayTextDTO"
+              }
+            ]
+          },
+          "image": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayImageDTO"
+              }
+            ]
           }
         }
       },
@@ -1238,12 +1611,231 @@
           }
         }
       },
+      "DisplayImageDTO": {
+        "required": [
+          "assetId",
+          "fit"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fit": {
+            "$ref": "#/components/schemas/DisplayImageFit"
+          }
+        }
+      },
+      "DisplayImageFit": {
+        "enum": [
+          "fit",
+          "fill"
+        ],
+        "type": "string"
+      },
       "DisplayLanguage": {
         "enum": [
           "en",
           "nb-NO"
         ],
         "type": "string"
+      },
+      "DisplayLapMeasure": {
+        "enum": [
+          "laps",
+          "distance"
+        ],
+        "type": "string"
+      },
+      "DisplayLapTotalsDTO": {
+        "required": [
+          "isAvailable",
+          "measure",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "isAvailable": {
+            "type": "boolean"
+          },
+          "measure": {
+            "$ref": "#/components/schemas/DisplayLapMeasure"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayLapTotalsRowDTO"
+            }
+          }
+        }
+      },
+      "DisplayLapTotalsRowDTO": {
+        "required": [
+          "rank",
+          "profileName",
+          "lapCount",
+          "distanceMetres"
+        ],
+        "type": "object",
+        "properties": {
+          "rank": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "profileName": {
+            "type": "string"
+          },
+          "lapCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "distanceMetres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "DisplayLatestResultRowDTO": {
+        "required": [
+          "entryId",
+          "profileName",
+          "duration",
+          "speedMetresPerSecond",
+          "distanceMetres",
+          "timeEndUtc",
+          "splitDurations",
+          "isNew"
+        ],
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profileName": {
+            "type": "string"
+          },
+          "duration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          },
+          "speedMetresPerSecond": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "distanceMetres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "timeEndUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "splitDurations": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+              "type": "string"
+            }
+          },
+          "isNew": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DisplayLatestResultsDTO": {
+        "required": [
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayLatestResultRowDTO"
+            }
+          }
+        }
+      },
+      "DisplayLeaderboardDTO": {
+        "required": [
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayLeaderboardRowDTO"
+            }
+          }
+        }
+      },
+      "DisplayLeaderboardRowDTO": {
+        "required": [
+          "rank",
+          "entryId",
+          "profileName",
+          "duration",
+          "speedMetresPerSecond",
+          "timeEndUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "rank": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "entryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profileName": {
+            "type": "string"
+          },
+          "duration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          },
+          "speedMetresPerSecond": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "timeEndUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       },
       "DisplayPageDTO": {
         "required": [
@@ -1441,6 +2033,14 @@
           }
         }
       },
+      "DisplayPanelStatus": {
+        "enum": [
+          "ok",
+          "unavailable",
+          "notConfigured"
+        ],
+        "type": "string"
+      },
       "DisplayPeriodDTO": {
         "required": [
           "kind"
@@ -1487,6 +2087,60 @@
           "fixedWindow"
         ],
         "type": "string"
+      },
+      "DisplayResolvedPeriodDTO": {
+        "required": [
+          "kind",
+          "fromUtc",
+          "toUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/DisplayPeriodKind"
+          },
+          "fromUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "toUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "days": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "seasonStartYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "seasonEndYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
       },
       "DisplaySummaryDTO": {
         "required": [
@@ -1544,6 +2198,24 @@
               "null",
               "string"
             ]
+          },
+          "lastSeenUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "DisplayTextDTO": {
+        "required": [
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
           }
         }
       },

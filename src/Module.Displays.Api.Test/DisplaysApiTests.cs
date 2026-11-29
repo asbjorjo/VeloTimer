@@ -210,10 +210,13 @@ public sealed class DisplaysApiTests(PostgresFixture database) : IClassFixture<P
         await database.ResetAsync();
         using var factory = new DisplaysApiFactory(database);
         using var client = Client(factory, Admin);
-        var preview = await Read<DisplayDraftDTO>(await client.PostAsJsonAsync(DisplayRoutes.Preview,
+        var preview = await Read<DisplayContentDTO>(await client.PostAsJsonAsync(DisplayRoutes.Preview,
             Records(Guid.NewGuid()) with { Name = "  Draft " }), HttpStatusCode.OK);
         Assert.Equal("Draft", preview.Name);
+        Assert.True(preview.IsPreview);
         Assert.Equal(10, preview.Pages[0].Panels[0].Settings.Rows);
+        // The random item has no configuration at the facility.
+        Assert.Equal(DisplayPanelStatus.NotConfigured, preview.Pages[0].Panels[0].Status);
         Assert.Empty(await Read<List<DisplaySummaryDTO>>(await client.GetAsync(DisplayRoutes.Administration), HttpStatusCode.OK));
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(DisplayRoutes.Preview, Draft() with { RefreshSeconds = 0 })).StatusCode);
         using var rider = Client(factory, new Claim("sub", "rider"));

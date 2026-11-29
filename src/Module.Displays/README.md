@@ -18,3 +18,9 @@
 and panels in one transaction; the versioned row update runs first, so a concurrent writer gets a 409. Validation
 rules live in `DisplayRules` in the Interface project so the editor can share them. `Assets/AssetInspector` detects
 the type from the content and `Assets/SvgSanitizer` sanitizes SVG. There is no outbox or processor.
+
+`Content/` composes what screens render: `DisplayPeriodResolver` turns panel periods into UTC bounds in the display's
+time zone, `DisplayContentComposer` reads the anonymous Statistics info-screen endpoints and the facility name through
+the generated Statistics and Facilities clients and caches each panel in the shared HybridCache, `DisplayContentETag`
+computes the public ETag, and `DisplayLastSeen` keeps "last seen" per display in the cache only. See
+[Composed content](../../api/displays-contract.md#composed-content).

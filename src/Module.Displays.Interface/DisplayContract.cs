@@ -98,6 +98,31 @@ public enum DisplayImageFit
     [JsonStringEnumMemberName("fill")] Fill = 2
 }
 
+/// <summary>Composition outcome of one panel; other panels are unaffected.</summary>
+[JsonConverter(typeof(DisplayEnumConverter<DisplayPanelStatus>))]
+public enum DisplayPanelStatus
+{
+    /// <summary>Composed; the kind's data field is set.</summary>
+    [JsonStringEnumMemberName("ok")] Ok = 1,
+    /// <summary>A dependency (Statistics) failed or refused the read; retried within a few seconds.</summary>
+    [JsonStringEnumMemberName("unavailable")] Unavailable = 2,
+    /// <summary>The panel cannot show data as configured (see the reason); the editor should flag it.</summary>
+    [JsonStringEnumMemberName("notConfigured")] NotConfigured = 3
+}
+
+[JsonConverter(typeof(DisplayEnumConverter<DisplayPanelStatusReason>))]
+public enum DisplayPanelStatusReason
+{
+    /// <summary>unavailable: Statistics failed, timed out or answered with an error.</summary>
+    [JsonStringEnumMemberName("dependencyFailed")] DependencyFailed = 1,
+    /// <summary>notConfigured: the item has no public Statistics configuration at the display's facility.</summary>
+    [JsonStringEnumMemberName("itemNotAtFacility")] ItemNotAtFacility = 2,
+    /// <summary>notConfigured: lap totals, but the facility has no default lap item.</summary>
+    [JsonStringEnumMemberName("noDefaultLapItem")] NoDefaultLapItem = 3,
+    /// <summary>notConfigured: activity over more than 31 days (or all time), which Statistics does not summarise.</summary>
+    [JsonStringEnumMemberName("periodTooLong")] PeriodTooLong = 4
+}
+
 public static class DisplayRoutes
 {
     public const string Administration = "/api/admin/displays";
@@ -108,6 +133,8 @@ public static class DisplayRoutes
     public const string AssetItem = "/api/admin/displays/assets/{id:guid}";
     /// <summary>Anonymous: a saved, enabled display by slug.</summary>
     public const string BySlug = "/api/displays/slug/{slug}";
+    /// <summary>Anonymous: the composed content of an enabled display, with a strong ETag.</summary>
+    public const string ContentBySlug = "/api/displays/slug/{slug}/content";
     /// <summary>Anonymous: asset bytes, immutable per id.</summary>
     public const string AssetContent = "/api/displays/assets/{id:guid}";
     public const string FacilityDependencies = "/api/displays/references/facilities/{id:guid}/dependencies";
@@ -116,6 +143,7 @@ public static class DisplayRoutes
     public static string AssetPath(Guid id) => $"/api/admin/displays/assets/{id}";
     public static string AssetContentPath(Guid id) => $"/api/displays/assets/{id}";
     public static string BySlugPath(string slug) => $"/api/displays/slug/{Uri.EscapeDataString(slug)}";
+    public static string ContentBySlugPath(string slug) => $"/api/displays/slug/{Uri.EscapeDataString(slug)}/content";
 }
 
 public static class DisplayLimits
@@ -142,6 +170,8 @@ public static class DisplayLimits
     public const int MaximumHighlightSeconds = 3_600;
     public const int MinimumColumnCount = 1;
     public const int MaximumColumnCount = 3;
+    /// <summary>Longest activity period Statistics summarises (GET /api/statistics/activity).</summary>
+    public static readonly TimeSpan MaximumActivityPeriod = TimeSpan.FromDays(31);
 
     /// <summary>Asset size cap in bytes, applied to the upload and to the stored (sanitized) bytes.</summary>
     public const int MaximumAssetBytes = 1_048_576;

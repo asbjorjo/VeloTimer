@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using VeloTime.Module.Common;
+using VeloTime.Module.Displays.Content;
 using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
 using VeloTime.Module.Displays.Mapping;
@@ -9,21 +10,38 @@ using VeloTime.Module.Displays.Storage;
 
 namespace VeloTime.Module.Displays.Service;
 
-/// <summary>Admin CRUD for displays and the anonymous read by slug. A save replaces the whole display atomically.</summary>
-public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferences references, TimeProvider clock)
+/// <summary>
+/// Admin CRUD for displays, the anonymous reads by slug (configuration and composed content) and the draft preview.
+/// A save replaces the whole display atomically.
+/// </summary>
+public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferences references, TimeProvider clock,
+    DisplayContentComposer composer, DisplayLastSeen lastSeen)
 {
     public async Task<IReadOnlyList<DisplaySummaryDTO>> ListAsync(Guid? facilityId = null, CancellationToken ct = default)
     {
         var query = db.Displays.AsNoTracking();
         if (facilityId is { } facility) query = query.Where(d => d.FacilityId == facility);
-        return await query.OrderBy(d => d.Name).ThenBy(d => d.Slug)
+        var rows = await query.OrderBy(d => d.Name).ThenBy(d => d.Slug)
             .Select(d => new DisplaySummaryDTO(d.Id, d.FacilityId, d.Slug, d.Name, d.IsEnabled, d.Pages.Count, d.Version,
-                d.UpdatedAtUtc, d.UpdatedBy))
+                d.UpdatedAtUtc, d.UpdatedBy, null))
             .ToListAsync(ct);
+        var seen = await lastSeen.GetManyAsync(rows.Select(r => r.Id), ct);
+        return rows.Select(r => r with { LastSeenUtc = seen[r.Id] }).ToList();
     }
 
     public async Task<DisplayAdministrationDTO> GetAsync(Guid id, CancellationToken ct = default) =>
-        (await Load(id, tracking: false, ct)).ToAdministrationDto();
+        (await Load(id, tracking: false, ct)).ToAdministrationDto() with { LastSeenUtc = await lastSeen.GetAsync(id, ct) };
+
+    /// <summary>
+    /// The composed content of an enabled display (404 for unknown or disabled slugs). Records "last seen" in the
+    /// cache, best effort.
+    /// </summary>
+    public async Task<DisplayContentDTO> GetContentAsync(string slug, CancellationToken ct = default)
+    {
+        var display = await GetPublicAsync(slug, ct);
+        await lastSeen.RecordAsync(display.Id, ct);
+        return await composer.ComposeAsync(display, ct);
+    }
 
     /// <summary>The saved configuration of an enabled display; 404 for unknown or disabled slugs.</summary>
     public async Task<PublicDisplayDTO> GetPublicAsync(string slug, CancellationToken ct = default)
@@ -34,12 +52,12 @@ public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferenc
         return display.ToPublicDto();
     }
 
-    /// <summary>Validates and normalises a draft without saving (composition with live data comes later).</summary>
-    public async Task<DisplayDraftDTO> PreviewAsync(DisplayDraftDTO draft, CancellationToken ct = default)
+    /// <summary>Validates and normalises a draft, then composes it with live data without saving anything.</summary>
+    public async Task<DisplayContentDTO> PreviewAsync(DisplayDraftDTO draft, CancellationToken ct = default)
     {
         var normalised = Normalize(draft);
         await RequireAssets(normalised, ct);
-        return normalised;
+        return await composer.ComposePreviewAsync(normalised, ct);
     }
 
     public async Task<DisplayAdministrationDTO> CreateAsync(DisplayDraftDTO draft, string? author, CancellationToken ct = default)
@@ -104,7 +122,7 @@ public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferenc
         await transaction.CommitAsync(ct);
 
         display.Pages = pages;
-        return display.ToAdministrationDto();
+        return display.ToAdministrationDto() with { LastSeenUtc = await lastSeen.GetAsync(id, ct) };
     }
 
     public async Task<DisplayAdministrationDTO> DuplicateAsync(Guid id, DuplicateDisplayRequest request, string? author, CancellationToken ct = default)

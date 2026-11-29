@@ -1,6 +1,8 @@
 # Facility info screens
 
-Status: approved plan, not implemented. Decisions confirmed by the owner on 2026-11-29.
+Status: approved plan; phases 1 and 2 and the phase 3 backend (composition, caching, content endpoint, last seen) are
+implemented, see [api/displays-contract.md](../api/displays-contract.md#composed-content). Decisions confirmed by the
+owner on 2026-11-29.
 
 ## Summary
 

@@ -1,7 +1,8 @@
 # Displays API contract
 
-Phase 1 of [docs/info-screens-plan.md](../docs/info-screens-plan.md): storage, admin CRUD, assets and the saved
-configuration. Composition with live data (the snapshot endpoint, caching, last seen) is phase 3. The OpenAPI
+Phases 1 and 3 (backend) of [docs/info-screens-plan.md](../docs/info-screens-plan.md): storage, admin CRUD, assets,
+the saved configuration, and the composed content with live data (content endpoint, preview, caching, last seen); see
+[Composed content](#composed-content). The OpenAPI
 document is [VeloTime.Module.Displays.Api.json](VeloTime.Module.Displays.Api.json); the NSwag client is
 `Module.Displays.Client` (`AddDisplaysClient()`, service `module-displays-api`). DTOs and enums live in
 `Module.Displays.Interface`, and the generated client uses them directly.
@@ -11,14 +12,15 @@ document is [VeloTime.Module.Displays.Api.json](VeloTime.Module.Displays.Api.jso
 | Route | Auth | Result |
 | --- | --- | --- |
 | `GET /api/displays/slug/{slug}` | anonymous | `PublicDisplayDTO`: the saved configuration of an enabled display. Unknown, disabled or malformed slug: 404 |
+| `GET /api/displays/slug/{slug}/content` | anonymous | `DisplayContentDTO`: the composed content of an enabled display, `ETag` (strong) and `Cache-Control: no-cache`; 304 on a matching `If-None-Match`; 404 as above. Records last seen |
 | `GET /api/displays/assets/{id}` | anonymous | asset bytes; 304 on a matching `If-None-Match`; 404 when unknown |
-| `GET /api/admin/displays?facilityId=` | `Displays.Admin` | `DisplaySummaryDTO[]` by name, optionally for one facility |
+| `GET /api/admin/displays?facilityId=` | `Displays.Admin` | `DisplaySummaryDTO[]` by name, optionally for one facility, with `lastSeenUtc` |
 | `POST /api/admin/displays` | `Displays.Admin` | 201 `DisplayAdministrationDTO`; body `DisplayDraftDTO` |
-| `GET /api/admin/displays/{id}` | `Displays.Admin` | `DisplayAdministrationDTO` with pages and panels |
+| `GET /api/admin/displays/{id}` | `Displays.Admin` | `DisplayAdministrationDTO` with pages, panels and `lastSeenUtc` |
 | `PUT /api/admin/displays/{id}` | `Displays.Admin` | `DisplayAdministrationDTO`; body `UpdateDisplayRequest(expectedVersion, display)`. Replaces the whole display atomically; 409 on a stale version, 404 when the display was deleted meanwhile |
 | `DELETE /api/admin/displays/{id}` | `Displays.Admin` | 204; pages, panels and asset uses cascade |
 | `POST /api/admin/displays/{id}/duplicate` | `Displays.Admin` | 201 `DisplayAdministrationDTO`; body `DuplicateDisplayRequest(slug, name?)`; name defaults to "{name} (copy)"; the copy is always disabled |
-| `POST /api/admin/displays/preview` | `Displays.Admin` | `DisplayDraftDTO`: the draft validated and normalised, not saved |
+| `POST /api/admin/displays/preview` | `Displays.Admin` | `DisplayContentDTO`: the draft validated, normalised (400 and asset checks as on create) and composed with live data; nothing is saved |
 | `GET /api/admin/displays/assets` | `Displays.Admin` | `DisplayAssetDTO[]` by name (no bytes) |
 | `POST /api/admin/displays/assets` | `Displays.Admin` | 201 `DisplayAssetUploadDTO(asset, sanitized, removed)`; body `UploadDisplayAssetRequest(name, data, contentType?)` |
 | `PUT /api/admin/displays/assets/{id}` | `Displays.Admin` | `DisplayAssetDTO`; body `RenameDisplayAssetRequest(name)` |
@@ -78,15 +80,17 @@ fields get the defaults below. Normalising a normalised draft changes nothing.
 | `leaderboard` | `itemId` and `period` required; `rows` 3–25 (default 10); `columns` as above without `split` |
 | `lapTotals` | `period` required; `measure` (default `laps`); `rows` 3–48 (default 24); `columnCount` 1–3 (default 1) |
 | `activity` | `period` required |
-| `text` | `text` 1–1000 characters (not trimmed; bold, italic and line breaks are rendered in phase 3) |
+| `text` | `text` 1–1000 characters (not trimmed; bold, italic and line breaks are rendered by the screen) |
 | `image` | `assetId` required; `fit` (default `fit`) |
 
 Periods: `lastNDays` needs `days` 1–366; `fixedWindow` needs `fromUtc` (inclusive) before `toUtc` (exclusive),
 converted to UTC; other kinds carry no fields. Periods resolve to UTC bounds at request time in the display's time
-zone (phase 3).
+zone; see [Periods](#periods).
 
-`DisplayAdministrationDTO(id, version, display, updatedAtUtc, updatedBy)`: `updatedBy` is the saving user's
-`preferred_username`, else `name`, else `sub`. `PublicDisplayDTO` carries the same configuration plus `id`,
+`DisplayAdministrationDTO(id, version, display, updatedAtUtc, updatedBy, lastSeenUtc?)`: `updatedBy` is the saving
+user's `preferred_username`, else `name`, else `sub`. `DisplaySummaryDTO(id, facilityId, slug, name, isEnabled,
+pageCount, version, updatedAtUtc, updatedBy, lastSeenUtc?)` is the list row. `lastSeenUtc` is when a screen last
+fetched the display's content (see [Last seen](#last-seen)); null when never seen or unknown. `PublicDisplayDTO` carries the same configuration plus `id`,
 `version` and `updatedAtUtc`, without `isEnabled` or author data.
 
 ## Assets
@@ -122,3 +126,101 @@ Screens and the editor show assets through `<img>`.
 
 An asset is in use while any display references it (header, footer or an image panel). The `display_asset_use`
 table records this on every save, and its restricting foreign key refuses the delete even under a concurrent save.
+
+## Composed content
+
+`DisplayContentDTO` is what the screen and the admin preview render. All times are UTC and all quantities SI:
+durations are TimeSpan strings (`"00:00:11.4000000"`, `[d.]hh:mm:ss[.fffffff]`), distances metres, speeds metres per
+second. The UI converts to km/h or pace and to local time, and localizes period names.
+
+| DTO | Fields |
+| --- | --- |
+| `DisplayContentDTO` | `id`, `version` (preview: `00000000-…` and `0`), `slug`, `name`, `theme`, `language`, `refreshSeconds`, `timeZone`, `facility`, `header` (`DisplayHeaderDTO`), `footer` (`DisplayFooterDTO`, `sponsorAssetIds` always a list), `pages`, `generatedAtUtc`, `isPreview` |
+| `DisplayContentFacilityDTO` | `id`, `name` (null when Facilities is unreachable or no longer knows it) |
+| `DisplayContentPageDTO` | `id`, `order` (zero-based rotation position), `title?` (replaces the header title), `durationSeconds`, `layout`, `panels` (by slot) |
+| `DisplayContentPanelDTO` | `id`, `slot`, `kind`, `title?`, `settings` (the normalised `DisplayPanelSettingsDTO`, so `columns`, `rows`, `measure`, `columnCount`, `highlightSeconds` are available to the renderer), `status`, `reason?`, `period?`, `itemName?`, and one data field: `latestResults?`, `leaderboard?`, `lapTotals?`, `activity?`, `text?`, `image?` |
+| `DisplayResolvedPeriodDTO` | `kind`, `fromUtc?` (inclusive), `toUtc?` (exclusive), `days?` (lastNDays), `seasonStartYear?`, `seasonEndYear?` (season and previousSeason) |
+| `DisplayLatestResultsDTO` | `rows`: `DisplayLatestResultRowDTO(entryId, profileName, duration, speedMetresPerSecond, distanceMetres?, timeEndUtc, splitDurations, isNew)`, newest first |
+| `DisplayLeaderboardDTO` | `rows`: `DisplayLeaderboardRowDTO(rank, entryId, profileName, duration, speedMetresPerSecond, timeEndUtc)`, competition ranks (1, 1, 3) |
+| `DisplayLapTotalsDTO` | `isAvailable`, `measure`, `rows`: `DisplayLapTotalsRowDTO(rank, profileName, lapCount, distanceMetres)` ranked by `measure` |
+| `DisplayActivityDTO` | `activeNow`, `sessions`, `riders`, `distanceMetres`, `activeWindow` (TimeSpan; "on track now" means a passing within it) |
+| `DisplayTextDTO` | `text` (bold `**`, italic `*`, line breaks; rendered by the UI) |
+| `DisplayImageDTO` | `assetId` (served by `GET /api/displays/assets/{id}`), `fit` |
+
+Panel data by kind, all for the display's facility and only public riders, from the anonymous Statistics reads in
+[statistics-public-contract.md](statistics-public-contract.md#facility-info-screen-reads):
+
+- `latestResults`: `GET latest?itemId&limit=rows`. `isNew` is true when `timeEndUtc` is within `highlightSeconds`
+  before `generatedAtUtc` (never when `highlightSeconds` is null); it is computed per request, not cached.
+  `splitDurations` is empty for Simple items.
+- `leaderboard`: `GET leaderboard?itemId&from&to&limit=rows` over the resolved period.
+- `lapTotals`: `GET lap-totals?from&to&limit=rows&measure`. No default lap item: `notConfigured`/`noDefaultLapItem`
+  with `lapTotals.isAvailable = false` and no rows.
+- `activity`: `GET /api/statistics/activity?from&to&facilityId`, which summarises at most 31 days. A resolved period
+  longer than 31 days plus one hour (the DST hour of a calendar month), and allTime, is
+  `notConfigured`/`periodTooLong` (season and previousSeason always are). The window ends at the earlier of the
+  period end and now, and starts at most 31 days before that. A period that has not started is all zeros.
+- `text`, `image`: from the settings, always `ok`.
+- `latestResults` and `leaderboard` also check the item against Statistics discovery (`GET public/discovery`): an item
+  without a public configuration at the facility is `notConfigured`/`itemNotAtFacility`, and `itemName` is the
+  item's name. When discovery fails the read runs anyway and `itemName` is null.
+
+`status` is `ok` (the data field is set), `unavailable` (`reason: dependencyFailed`: Statistics failed, timed out
+after 5 s or answered an error; other panels are unaffected) or `notConfigured` (see the reasons above; the editor
+should flag the panel). The snapshot itself fails only when the display cannot be loaded.
+
+Pages and panels of a preview without an `id` get placeholder ids `00000000-0000-0000-PPPP-SSSSSSSSSSSS`, with `PPPP`
+the page index plus one and `SSSSSSSSSSSS` the slot plus one (zero for the page itself), all hexadecimal, so keys are
+stable and unique within the draft. Ids the draft carries are kept.
+
+### Periods
+
+Resolved by `DisplayPeriodResolver` at request time in the display's IANA `timeZone`. Calendar boundaries are local
+midnights converted to UTC; a midnight inside a DST gap moves to the first valid local time, an ambiguous midnight
+takes the earlier instant.
+
+| Kind | `[fromUtc, toUtc)` |
+| --- | --- |
+| `today` | today's local midnight to tomorrow's (23 or 25 hours on DST days) |
+| `thisWeek` | Monday 00:00 of the ISO week to the next Monday |
+| `thisMonth` | the 1st of the month to the 1st of the next |
+| `season` | the 1st of `seasonStartMonth` to the 1st after `seasonEndMonth`, of the latest season that has started; when the start month is after the end month the season spans the year end (September 2026 to March 2027 is `seasonStartYear` 2026, `seasonEndYear` 2027). Between seasons it is the season that just ended |
+| `previousSeason` | the season before `season` |
+| `allTime` | no bounds |
+| `lastNDays` | local midnight N-1 days ago to tomorrow's midnight (today and the N-1 days before; `days: 1` equals today) |
+| `fixedWindow` | `fromUtc` to `toUtc` as saved |
+
+Bounds go to the Statistics latest, leaderboard and lap-totals reads as round-trip UTC strings (`"O"`, with
+`+00:00`), URL-encoded by the generated client. The generated client sends the activity bounds as whole UTC seconds
+without an offset (`"s"`), which the Statistics API reads in its host time zone: UTC in the deployed containers.
+
+### ETag and caching
+
+The content route sets `ETag` to a strong tag over the content's JSON with `generatedAtUtc` left out (SHA-256,
+first 32 hex digits) and `Cache-Control: no-cache`. A matching `If-None-Match` (weak comparison, `*` matches) returns
+304 with the same headers and no body. The tag changes when the configuration is saved (new version) or the data
+changes, including `isNew` flags flipping and `itemName`/facility name lookups failing.
+
+Composition uses the shared HybridCache (FusionCache with Redis, Module.Common `AddModuleCache`). Values are stored
+as JSON strings. Keys and lifetimes:
+
+| Key | Lifetime |
+| --- | --- |
+| `velotime:displays:panel:v1:{displayId}:{version}:{panelId}:{fromTicks or -}:{toTicks or -}` | `min(refreshSeconds, 10)` s, local and distributed |
+| `velotime:displays:preview-panel:v1:{sha256(facilityId, kind, settings JSON, bounds)}` (drafts, never by id) | as above, with the draft's `refreshSeconds` |
+| `velotime:displays:facility-name:v1:{facilityId}` | 60 s |
+| `velotime:displays:facility-items:v1:{facilityId}` (discovery: item ids and names at the facility) | 60 s |
+| `velotime:displays:last-seen:v1:{displayId}` | 30 days |
+
+Stampede protection shares one Statistics read per key across concurrent screens. A failed read (an `unavailable`
+panel or a failed facility or discovery lookup) is not stored by the cache factory; it is set separately for 3 s, so
+an outage is retried within a few seconds without every screen calling Statistics. If the cache itself fails the
+panel is loaded directly. Nothing is invalidated on save: a save changes the version and so the panel keys, and the
+other entries expire on their own. The display row itself is read from PostgreSQL on every content request.
+
+### Last seen
+
+Every content request for an enabled display (200 or 304) records the time in `velotime:displays:last-seen:v1:{id}`,
+best effort: at most once per 5 s per display and API replica, with a 1 s timeout, failures logged and ignored, no
+database write. The admin list, detail and update responses read it (`lastSeenUtc`); reads never create an entry. The
+configuration route `GET /api/displays/slug/{slug}` and the preview do not record it.
