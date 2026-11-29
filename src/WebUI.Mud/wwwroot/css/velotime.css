@@ -274,3 +274,15 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-loop-worst { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .vt-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 16px; }
 .vt-section.mb-0 { margin-bottom: 0; }
+
+/* Course layout diagram: segments around an oval, timing points filled. */
+.vt-track { margin: 0; }
+.vt-track svg { width: 100%; max-width: 520px; height: auto; display: block; }
+.vt-track-base { stroke: var(--mud-palette-lines-default); stroke-width: 14; stroke-linecap: round; }
+.vt-track-segment { stroke-width: 6; stroke-linecap: round; }
+.vt-track-point circle { fill: var(--mud-palette-surface); stroke: var(--mud-palette-text-primary); stroke-width: 2; }
+.vt-track-point.timed circle { fill: var(--vt-sprint-red); stroke: var(--mud-palette-surface); }
+.vt-track-point text { font-size: 10px; font-weight: 600; fill: var(--mud-palette-text-primary); paint-order: stroke; stroke: var(--mud-palette-background); stroke-width: 3px; }
+.vt-layout-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 420px); gap: 24px; align-items: start; }
+@media (max-width: 959.98px) { .vt-layout-grid { grid-template-columns: 1fr; } }
+.vt-save-bar-page { margin: 0 0 24px; border: 1px solid var(--mud-palette-lines-default); border-radius: var(--vt-radius-card); }

@@ -5,46 +5,50 @@
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
 @inject UnsavedChangesTracker UnsavedChanges
+@inject NavigationManager Navigation
 @implements IDisposable
 
 <PageTitle>@L["FacilitiesAdministration"]</PageTitle>
 <NavigationLock ConfirmExternalNavigation="_editing" OnBeforeInternalNavigation="ConfirmNavigation" />
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
-    <MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-4">@L["Facilities"]</MudText>
-    @if (_error is not null) { <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert> }
-    @if (_loading) { <MudProgressLinear Indeterminate="true" /> }
-    else if (_editing)
-    {
-        <MudForm @ref="_form">
-            <MudText Typo="Typo.h6">@(_id.HasValue ? L["EditFacility"] : L["NewFacility"])</MudText>
-            <MudTextField @bind-Value="_name" Label="@L["FacilityName"]" Required="true" Disabled="_busy" Class="my-4" />
-            <MudStack Row="true" Spacing="3">
-                <MudButton StartIcon="@Icons.Material.Filled.Save" Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="_busy">@L["Save"]</MudButton>
-                <MudButton OnClick="Cancel" Disabled="_busy">@L["Cancel"]</MudButton>
-            </MudStack>
-        </MudForm>
-    }
-    else
-    {
-        <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-4">
-            <MudTextField @bind-Value="_search" Immediate="true" Placeholder="@L["SearchFacilities"]" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Margin="Margin.Dense" />
-            <MudButton StartIcon="@Icons.Material.Filled.Add" Color="Color.Primary" Variant="Variant.Filled" OnClick="() => Edit(null)">@L["NewFacility"]</MudButton>
-            <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_busy" /></MudTooltip>
-        </MudStack>
-        <MudTable T="FacilityDTO" Items="@_facilities.Where(facility => facility.Name.Contains(_search, StringComparison.OrdinalIgnoreCase))" Dense="true" Hover="true" Elevation="0">
-            <HeaderContent><MudTh>@L["Name"]</MudTh><MudTh>@L["CourseLayouts"]</MudTh><MudTh /></HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="@L["Name"]"><MudLink Href="@($"/admin/facilities/{context.Id}/layouts")">@context.Name</MudLink></MudTd>
-                <MudTd DataLabel="@L["CourseLayouts"]">@context.Layouts.Count</MudTd>
-                <MudTd DataLabel="@L["Actions"]">
-                    <MudTooltip Text="@L["EditFacilityAction"]"><MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="() => Edit(context)" Disabled="_busy" aria-label="@L["EditFacilityAction"]" /></MudTooltip>
-                    <MudTooltip Text="@L["DeleteFacilityAction"]"><MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Color="Color.Error" OnClick="() => Delete(context)" Disabled="_busy" aria-label="@L["DeleteFacilityAction"]" /></MudTooltip>
-                </MudTd>
-            </RowTemplate>
-            <NoRecordsContent><MudText>@L["NoFacilities"]</MudText></NoRecordsContent>
-            <PagerContent><MudTablePager /></PagerContent>
-        </MudTable>
-    }
+    <PageHeader Title="@L["Facilities"]">
+        <Actions>
+            <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_busy || _loading" aria-label="@L["Refresh"]" /></MudTooltip>
+            <MudButton StartIcon="@Icons.Material.Filled.Add" Color="Color.Primary" Variant="Variant.Filled" OnClick="() => Edit(null)" Disabled="_busy">@L["NewFacility"]</MudButton>
+        </Actions>
+    </PageHeader>
+    @if (_error is not null) { <ErrorState Message="@_error" OnRetry="Load" Retrying="_loading" /> }
+    <FilterBar>
+        <MudTextField @bind-Value="_search" Immediate="true" Placeholder="@L["SearchFacilities"]" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@L["SearchFacilities"]" />
+    </FilterBar>
+    <AdminTable T="FacilityDTO" Items="@_facilities.Where(facility => facility.Name.Contains(_search, StringComparison.OrdinalIgnoreCase))" Loading="_loading"
+                OnRowClick="Open" EmptyTitle="@L["NoFacilities"]" EmptyIcon="@Icons.Material.Outlined.Stadium">
+        <HeaderContent><MudTh>@L["Name"]</MudTh><MudTh>@L["CourseLayouts"]</MudTh></HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="@L["Name"]"><MudLink Href="@($"/admin/facilities/{context.Id}/layouts")" Typo="Typo.body2" Class="font-weight-medium">@context.Name</MudLink></MudTd>
+            <MudTd DataLabel="@L["CourseLayouts"]" Class="vt-num">@context.Layouts.Count</MudTd>
+        </RowTemplate>
+        <RowActions>
+            <MudMenuItem Href="@($"/admin/facilities/{context.Id}/layouts")" Icon="@Icons.Material.Filled.Route">@L["CourseLayouts"]</MudMenuItem>
+            <MudMenuItem OnClick="() => Edit(context)" Disabled="_busy" Icon="@Icons.Material.Filled.Edit">@L["EditFacilityAction"]</MudMenuItem>
+            <MudMenuItem OnClick="() => Delete(context)" Disabled="_busy" Icon="@Icons.Material.Filled.DeleteOutline" IconColor="Color.Error">@L["DeleteFacilityAction"]</MudMenuItem>
+        </RowActions>
+    </AdminTable>
+    <EditorDrawer Open="_editing" Title="@(_id.HasValue ? L["EditFacility"] : L["NewFacility"])" Busy="_busy" OnClose="Cancel">
+        <ChildContent>
+            @if (_editing)
+            {
+                <MudForm @ref="_form">
+                    <MudTextField @bind-Value="_name" Label="@L["FacilityName"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="_busy" Variant="Variant.Outlined" />
+                </MudForm>
+            }
+        </ChildContent>
+        <Actions>
+            <MudButton OnClick="Cancel" Disabled="_busy">@L["Cancel"]</MudButton>
+            <MudButton StartIcon="@Icons.Material.Filled.Save" Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="_busy">@L["Save"]</MudButton>
+        </Actions>
+    </EditorDrawer>
 </MudContainer>
 
 @code {
@@ -70,6 +74,7 @@
         catch (Exception) { _error = L["FacilitiesLoadFailed"]; }
         finally { _loading = false; }
     }
+    private void Open(TableRowClickEventArgs<FacilityDTO> args) { if (args.Item is { } item) Navigation.NavigateTo($"/admin/facilities/{item.Id}/layouts"); }
     private void Edit(FacilityDTO? facility) { _id = facility?.Id; _name = facility?.Name ?? ""; _editing = true; _error = null; }
     private async Task Save()
     {
