@@ -7,7 +7,7 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parents[2]
-DOMAINS = ("facilities", "statistics", "timing", "profiles", "notifications")
+DOMAINS = ("facilities", "statistics", "timing", "profiles", "notifications", "displays")
 HELM = os.environ.get("HELM", "helm")
 
 

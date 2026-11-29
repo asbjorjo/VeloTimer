@@ -35,6 +35,9 @@ dependencies:
   - name: module-notifications-api
     version: 0.1.0
     repository: "file://charts/module-notifications-api"
+  - name: module-displays-api
+    version: 0.1.0
+    repository: "file://charts/module-displays-api"
   - name: module-statistics-processor
     version: 0.2.0
     repository: "file://charts/module-statistics-processor"

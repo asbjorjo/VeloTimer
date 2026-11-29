@@ -6,5 +6,6 @@ data:
   # Administration reference checks (Module.Common AdministrationReferences) resolve https+http://module-*-api.
   services__module-statistics-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "statistics")}}
   services__module-timing-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "timing")}}
+  services__module-displays-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "displays")}}
   OIDC_AUDIENCE: {{ .Values.oidcAudience | default .Values.global.oidcAudience | quote }}
   {{- include "velotime.oidcConfig" . | nindent 2 }}

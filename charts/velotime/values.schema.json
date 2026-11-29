@@ -41,6 +41,9 @@
             },
             "notifications": {
               "$ref": "#/definitions/domain"
+            },
+            "displays": {
+              "$ref": "#/definitions/domain"
             }
           }
         }
