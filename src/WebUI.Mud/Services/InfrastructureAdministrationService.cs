@@ -317,7 +317,8 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
         FacilityLookupSnapshots.ToContract(FacilityLookupSnapshots.From(layout));
     private static Timing.InstallationDTO ToDto(VeloTime.Module.Timing.Client.InstallationDTO installation)
     {
-        if (installation is null || installation.Id == Guid.Empty || installation.FacilityId == Guid.Empty ||
+        // FacilityId is Guid.Empty for an unassigned installation, such as one a new agent just created; the UI shows it as Unassigned.
+        if (installation is null || installation.Id == Guid.Empty ||
             installation.TimingSystem is null || string.IsNullOrWhiteSpace(installation.TimingSystem.Name) ||
             installation.TimingPoints is null)
             throw new InvalidDataException("The installation response is invalid.");
