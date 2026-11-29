@@ -147,7 +147,9 @@ public static partial class SvgSanitizer
     {
         var settings = new XmlReaderSettings
         {
-            DtdProcessing = DtdProcessing.Prohibit,
+            // Ignore (not Parse): a DOCTYPE, common in editor exports, is skipped and never resolved;
+            // any entity it would have defined is then undefined, so the document is refused.
+            DtdProcessing = DtdProcessing.Ignore,
             XmlResolver = null,
             IgnoreComments = true,
             IgnoreProcessingInstructions = false,

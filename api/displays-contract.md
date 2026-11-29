@@ -100,8 +100,9 @@ SVG `viewBox` (else `width`/`height` in px); 1–16384 each.
 
 SVG is sanitized before storing, and `removed` lists what went (for the editor note):
 
-- parsed with DTDs prohibited and no XML resolver: a DOCTYPE, entity or external document is refused as
-  `malformed`; so is anything not well-formed;
+- parsed with DTD processing ignored and no XML resolver: a DOCTYPE (common in editor exports) is dropped
+  and never fetched; an entity reference is then undefined, so the file is refused as `malformed`, as is
+  anything not well-formed;
 - removed elements: `script`, `foreignObject`, `iframe`, `embed`, `object`, `frame`, `frameset`, `applet`,
   `handler`, `listener`, `link`, `meta`, `base`, `audio`, `video`, `canvas`, and every element outside the SVG
   namespace; `animate`, `animateMotion`, `animateTransform`, `animateColor`, `set` and `discard` when they target

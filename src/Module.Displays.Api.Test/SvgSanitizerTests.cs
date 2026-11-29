@@ -161,11 +161,23 @@ public sealed class SvgSanitizerTests
     [Theory]
     [InlineData("<!DOCTYPE svg [<!ENTITY x SYSTEM \"file:///etc/passwd\">]><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\"><text>&x;</text></svg>")]
     [InlineData("<!DOCTYPE svg [<!ENTITY a \"aaaaaaaaaa\"><!ENTITY b \"&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;\">]><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\"><text>&b;</text></svg>")]
-    [InlineData("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\"><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\"/>")]
-    public void DocumentTypeDeclarationsAreRefused(string xml)
+    public void EntityDefinitionsAreRefused(string xml)
     {
         var e = Assert.Throws<AssetRejectedException>(() => SvgSanitizer.Sanitize(Encoding.UTF8.GetBytes(xml)));
         Assert.Equal(AssetRejections.Malformed, e.Code);
+    }
+
+    [Fact]
+    public void ExternalDocumentTypeIsDroppedWithoutBeingFetched()
+    {
+        var xml = "<?xml version=\"1.0\"?><!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://evil.example/svg11.dtd\"><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 4 2\"><rect width=\"1\" height=\"1\"/></svg>";
+        var result = SvgSanitizer.Sanitize(Encoding.UTF8.GetBytes(xml));
+        var svg = Encoding.UTF8.GetString(result.Bytes);
+        Assert.DoesNotContain("DOCTYPE", svg);
+        Assert.DoesNotContain("evil.example", svg);
+        Assert.Contains("<rect", svg);
+        Assert.Equal(4, result.Width);
+        Assert.Equal(2, result.Height);
     }
 
     [Theory]
