@@ -203,3 +203,16 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
     .vt-podium-value, .vt-podium-place.podium-1 .vt-podium-value { font-size: 1.5rem; margin-left: auto; }
     .vt-podium-detail { display: none; }
 }
+
+/* Today hero: ink panel with the track lines and the day's fastest time in large display type. */
+.vt-hero { position: relative; overflow: hidden; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 24px; padding: 28px 28px 32px; border-radius: var(--vt-radius-card); background: var(--vt-ink); color: #fff; }
+.vt-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--vt-stripe); }
+.vt-hero .vt-hero-overline { color: rgba(255, 255, 255, 0.7); }
+.vt-hero-time { font-family: var(--vt-font-display); font-weight: 700; font-size: clamp(3rem, 9vw, 5.5rem); line-height: 1; letter-spacing: -0.02em; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.vt-hero-detail { margin-top: 10px; color: rgba(255, 255, 255, 0.85); font-variant-numeric: tabular-nums; }
+.vt-hero-empty { font-family: var(--vt-font-display); font-weight: 600; font-size: 1.75rem; margin-top: 8px; color: rgba(255, 255, 255, 0.85); }
+.vt-hero .mud-skeleton { background-color: rgba(255, 255, 255, 0.12); }
+.vt-hero .vt-status { background: rgba(255, 255, 255, 0.1); }
+.vt-hero .vt-status.vt-tone-live { color: #FF6A5C; }
+.vt-hero .vt-status.vt-tone-neutral { color: rgba(255, 255, 255, 0.75); }
+.vt-tiles.mb-0 { margin-bottom: 0; }
