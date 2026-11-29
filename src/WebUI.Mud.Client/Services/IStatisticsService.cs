@@ -14,5 +14,9 @@ public interface IStatisticsService
     Task<IReadOnlyList<BestStatisticsResultView>> GetBestResultsAsync(Guid? facilityId = null, DateTimeOffset? from = null,
         DateTimeOffset? to = null, CancellationToken cancellationToken = default);
 
+    /// <summary>Public riding activity from <paramref name="from"/> to <paramref name="to"/> (default now), optionally at one facility.</summary>
+    Task<ActivitySummaryDTO> GetActivityAsync(DateTimeOffset from, DateTimeOffset? to = null, Guid? facilityId = null,
+        CancellationToken cancellationToken = default);
+
     Task<IEnumerable<SampleView>> GetSamplesAsync(DateTime? cursor, bool isNextPage, int pageSize, CancellationToken cancellationToken = default);
 }

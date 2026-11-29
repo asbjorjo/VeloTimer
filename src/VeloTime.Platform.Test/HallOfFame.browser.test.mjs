@@ -21,7 +21,7 @@ test('Hall of Fame preserves URL selections and fixed skeleton table geometry', 
   };
   const table = () => page.locator('.hall-of-fame-table:visible');
   const waitForName = name => page.waitForFunction(expected =>
-    [...document.querySelectorAll('tbody th[scope="row"]')].some(cell => cell.textContent === expected), name);
+    [...document.querySelectorAll('tbody th[scope="row"], .vt-podium-rider')].some(cell => cell.textContent === expected), name);
   const requestCount = async () => (await (await page.request.get(baseUrl + '/__test/evidence')).json()).hallOfFameRequests;
   const categoryRequestCounts = async () =>
     (await (await page.request.get(baseUrl + '/__test/evidence')).json()).hallOfFameCategoryRequests;
@@ -63,8 +63,8 @@ test('Hall of Fame preserves URL selections and fixed skeleton table geometry', 
     await page.goto(`${baseUrl}/hall-of-fame`);
     await table().locator('.skeleton-row').first().waitFor();
     assert.equal(await table().getAttribute('aria-busy'), 'true');
-    assert.equal(await table().locator('.skeleton-row').count(), 10);
-    assert.equal(await table().locator('.mud-skeleton').count(), 50);
+    assert.equal(await table().locator('.skeleton-row').count(), 7);
+    assert.equal(await table().locator('.mud-skeleton').count(), 41);
     const before = await geometry();
     await waitForName('lap global');
     await waitForRequestCount(6);
@@ -72,7 +72,7 @@ test('Hall of Fame preserves URL selections and fixed skeleton table geometry', 
       { '1000m': 1, '200m': 1, '3000m': 1, '4000m': 1, lap: 1, laps: 1 },
       'initial preload requests every category exactly once');
     stable(before, await geometry());
-    assert.equal(await table().locator('.placeholder-row').count(), 9);
+    assert.equal(await table().locator('.placeholder-row').count(), 7);
     assert.equal(await page.locator('a[href="hall-of-fame"]').count(), 1);
     assert.deepEqual(await table().locator('thead th').allTextContents(),
       ['#', 'Profile', 'Time', 'Speed (km/h)', 'Facility']);
@@ -161,7 +161,7 @@ test('Hall of Fame preserves URL selections and fixed skeleton table geometry', 
     await page.getByRole('tab', { name: '200m', exact: true }).click();
     await waitForName('200m global');
     await page.waitForTimeout(1200);
-    assert.equal(await table().locator('tbody th[scope="row"]').first().textContent(), '200m global');
+    assert.equal(await table().locator('.vt-podium-rider').first().textContent(), '200m global');
     assert.equal(await requestCount() - beforeInFlight, 6, 'in-flight tab changes reuse the initial preload');
     await assertCategoryDelta(beforeInFlightCategories,
       { '1000m': 1, '200m': 1, '3000m': 1, '4000m': 1, lap: 1, laps: 1 },
@@ -188,7 +188,7 @@ test('Hall of Fame preserves URL selections and fixed skeleton table geometry', 
     await scenario('hof-empty');
     await page.reload();
     await table().getByText('No eligible public results yet.', { exact: true }).waitFor();
-    assert.equal(await table().locator('tbody tr').count(), 10);
+    assert.equal(await table().locator('tbody tr').count(), 7);
     await page.goto(`${baseUrl}/hall-of-fame?tab=lap&category=laps`);
     await page.getByRole('alert').filter({ hasText: 'Select an available facility' }).waitFor();
     await page.getByRole('link', { name: 'Show global lap rankings', exact: true }).click();

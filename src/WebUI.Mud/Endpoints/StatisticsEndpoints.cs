@@ -20,6 +20,16 @@ internal static class StatisticsEndpoints
             return Results.Ok(await statistics.GetBestResultsAsync(facilityId, from, to, cancellationToken));
         }).AllowAnonymous();
 
+        endpoints.MapGet("/statistics/activity", async (HttpContext http, IStatisticsService statistics, CancellationToken cancellationToken,
+            DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? facilityId = null) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            if (from is not { } start || facilityId == Guid.Empty || (to.HasValue && start >= to))
+                return Results.Problem(detail: "Provide a start, a nonempty facility ID and a time range with from before to.", statusCode: 400);
+
+            return Results.Ok(await statistics.GetActivityAsync(start, to, facilityId, cancellationToken));
+        }).AllowAnonymous();
+
         endpoints.MapGet("/statistics/samples", async (IStatisticsService statistics, CancellationToken cancellationToken,
             DateTime? cursor = null, bool isNextPage = false, int pageSize = 10) =>
         {

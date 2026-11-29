@@ -27,7 +27,7 @@
         <nav class="d-none d-md-flex gap-1" aria-label="@L["MainNavigation"]">
             <MudButton Href="" Class="@AreaClass(AppArea.Results)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.Results)">@L["AreaResults"]</MudButton>
             <AuthorizeView>
-                <MudButton Href="transponders" Class="@AreaClass(AppArea.MyRiding)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.MyRiding)">@L["AreaMyRiding"]</MudButton>
+                <MudButton Href="sessions" Class="@AreaClass(AppArea.MyRiding)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.MyRiding)">@L["AreaMyRiding"]</MudButton>
             </AuthorizeView>
             @if (_canAdminister)
             {
@@ -50,6 +50,7 @@
                     <ChildContent>
                         <MudText Typo="Typo.subtitle2" Class="px-4 pt-2 pb-1">@DisplayName(auth.User)</MudText>
                         <MudMenuItem Href="profile" Icon="@Icons.Material.Filled.AccountCircle">@L["Profile"]</MudMenuItem>
+                        <MudMenuItem Href="sessions" Icon="@Icons.Material.Filled.DirectionsBike">@L["MySessions"]</MudMenuItem>
                         <MudMenuItem Href="transponders" Icon="@Icons.Material.Filled.Sensors">@L["MyTransponders"]</MudMenuItem>
                         <MudDivider />
                         <form action="authentication/logout" method="post">
@@ -140,12 +141,13 @@
     private sealed record SectionLink(string Href, string Label, NavLinkMatch Match);
     private static readonly IReadOnlyList<SectionLink> ResultsLinks =
     [
-        new("", "BestTimes", NavLinkMatch.All),
-        new("statistics", "AllResultsNav", NavLinkMatch.Prefix),
+        new("", "Today", NavLinkMatch.All),
+        new("results", "AllResultsNav", NavLinkMatch.Prefix),
         new("hall-of-fame", "HallOfFame", NavLinkMatch.Prefix),
     ];
     private static readonly IReadOnlyList<SectionLink> MyRidingLinks =
     [
+        new("sessions", "MySessions", NavLinkMatch.Prefix),
         new("transponders", "MyTransponders", NavLinkMatch.Prefix),
     ];
     private static readonly (string Policy, string Home)[] AdminHomes =

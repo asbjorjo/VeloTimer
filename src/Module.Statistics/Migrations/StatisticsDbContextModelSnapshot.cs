@@ -273,6 +273,29 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.ToTable("recompute_request", "statistics");
                 });
 
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.RiderSessionItemPreference", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("StatisticsItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("statistics_item_id");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer")
+                        .HasColumnName("order");
+
+                    b.HasKey("UserId", "StatisticsItemId")
+                        .HasName("pk_rider_session_item_preference");
+
+                    b.HasIndex("StatisticsItemId")
+                        .HasDatabaseName("ix_rider_session_item_preference_statistics_item_id");
+
+                    b.ToTable("rider_session_item_preference", "statistics");
+                });
+
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.RidingSession", b =>
                 {
                     b.Property<Guid>("Id")
@@ -868,6 +891,16 @@ namespace VeloTime.Module.Statistics.Migrations
                         });
 
                     b.HasDiscriminator().HasValue("SimpleStatisticsItemConfig");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.RiderSessionItemPreference", b =>
+                {
+                    b.HasOne("VeloTime.Module.Statistics.Model.StatisticsItem", null)
+                        .WithMany()
+                        .HasForeignKey("StatisticsItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_rider_session_item_preference_statistics_item_statistics_it");
                 });
 
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.StatisticsConfigVersion", b =>

@@ -22,7 +22,7 @@ test('real Results router restores refresh/history and server-backed paging/filt
   });
   page.on('requestfailed', request => console.error('BROWSER REQUEST FAILED:', request.url(), request.failure()));
   const id = index => `${index.toString(16).padStart(8, '0')}-0000-0000-0000-000000000001`;
-  const canonical = `/statistics/${id(1)}/${id(3)}/${id(4)}`;
+  const canonical = `/results/${id(1)}/${id(3)}/${id(4)}`;
   const names = () => page.locator('tbody th[scope="row"]').allTextContents();
   const input = label => page.getByLabel(label, { exact: true });
   const choose = async (label, option) => {
@@ -40,26 +40,26 @@ test('real Results router restores refresh/history and server-backed paging/filt
   const waitForName = text => page.waitForFunction(expected =>
     document.querySelector('tbody th[scope="row"]')?.textContent === expected, text);
   try {
-    await page.goto(`${baseUrl}/statistics`);
+    await page.goto(`${baseUrl}/results`);
     await waitForName('Rider 60 Group A');
     assert.equal(new URL(page.url()).pathname, canonical);
     assert.equal((await names()).length, 25);
     assert.equal(await input('Facility').inputValue(), id(1));
     assert.equal(await input('Statistics item').inputValue(), id(3));
     assert.equal(await input('Configuration').inputValue(), id(4));
-    assert.deepEqual(await page.locator('thead th').allTextContents(), ['Profile', 'Duration', 'Speed (km/h)']);
-    assert.deepEqual(await page.locator('tbody tr').first().locator('td').allTextContents(), ['00:01:00.000', '96.000 km/h']);
+    assert.deepEqual(await page.locator('thead th').allTextContents(), ['Profile', 'Duration', 'Speed (km/h)', 'Date']);
+    assert.deepEqual((await page.locator('tbody tr').first().locator('td').allTextContents()).slice(0, 2), ['00:01:00.000', '96.000 km/h']);
     assert.equal(await previous().isDisabled(), true);
-    const navigation = page.locator('a[href="statistics"]');
+    const navigation = page.locator('a[href="results"]');
     assert.equal(await navigation.count(), 1, 'real public navigation link');
     // A clean, freshly loaded page must never hold the user or pull them back; only edited drafts may prompt.
     await page.locator('a[href=""]').click();
     await page.waitForURL(baseUrl + '/', { timeout: 10_000 });
     assert.equal(await page.getByRole('dialog').count(), 0, 'clean page must not prompt on leave');
-    await page.getByRole('heading', { level: 1 }).filter({ hasText: 'Public statistics results' }).waitFor({ state: 'detached' });
+    await page.getByRole('heading', { level: 1 }).filter({ hasText: 'All results' }).waitFor({ state: 'detached' });
     await page.waitForTimeout(1_000);
     assert.equal(new URL(page.url()).pathname, '/', 'leaving statistics must not bounce back');
-    assert.equal(await page.getByRole('heading', { level: 1 }).filter({ hasText: 'Public statistics results' }).count(), 0);
+    assert.equal(await page.getByRole('heading', { level: 1 }).filter({ hasText: 'All results' }).count(), 0);
     await navigation.click();
     await page.waitForURL(`${baseUrl}${canonical}`);
     await waitForName('Rider 60 Group A');
@@ -86,6 +86,7 @@ test('real Results router restores refresh/history and server-backed paging/filt
     assert.equal(new URL(page.url()).searchParams.get('direction'), 'previous');
 
     await input('Profile name contains').fill('Group A');
+    await page.getByRole('button', { name: 'More filters', exact: true }).click();
     await input('Minimum duration (hh:mm:ss.fff)').fill('00:00:20.000');
     await input('Maximum duration (hh:mm:ss.fff)').fill('00:00:40.000');
     await input('Minimum speed (km/h)').fill('56');
@@ -130,7 +131,7 @@ test('real Results router restores refresh/history and server-backed paging/filt
     await waitForName('Rider 35 Group B');
     await choose('Facility', 'Zulu');
     await waitForName('Rider 60 Group A');
-    assert.equal(new URL(page.url()).pathname, `/statistics/${id(2)}/${id(3)}/${id(5)}`);
+    assert.equal(new URL(page.url()).pathname, `/results/${id(2)}/${id(3)}/${id(5)}`);
     assert.equal(new URL(page.url()).searchParams.has('cursor'), false);
     await page.reload();
     await waitForName('Rider 60 Group A');
@@ -144,12 +145,12 @@ test('real Results router restores refresh/history and server-backed paging/filt
     await next().click();
     await waitForName('Rider 35 Group B');
     await choose('Configuration', '3 repetitions: Start – Finish');
-    await page.waitForURL(`**/statistics/${id(1)}/${id(3)}/${id(9)}`);
+    await page.waitForURL(`**/results/${id(1)}/${id(3)}/${id(9)}`);
     await waitForName('Rider 60 Group A');
-    assert.equal(new URL(page.url()).pathname, `/statistics/${id(1)}/${id(3)}/${id(9)}`);
+    assert.equal(new URL(page.url()).pathname, `/results/${id(1)}/${id(3)}/${id(9)}`);
     assert.equal(new URL(page.url()).search, '');
     await choose('Statistics item', 'Sprint');
-    await page.waitForURL(`**/statistics/${id(1)}/${id(7)}/${id(8)}`);
+    await page.waitForURL(`**/results/${id(1)}/${id(7)}/${id(8)}`);
     await waitForName('Rider 60 Group A');
     // Both selections show the same mocked rows. URL and row text alone can
     // settle before Blazor updates the new configuration's input value.
@@ -181,16 +182,16 @@ test('real Results router restores refresh/history and server-backed paging/filt
     }
     await page.goto(`${baseUrl}${canonical}?name=a&name=b`);
     await alert('repeated query parameter');
-    await page.goto(`${baseUrl}/statistics/${id(2)}/${id(3)}/${id(4)}`);
+    await page.goto(`${baseUrl}/results/${id(2)}/${id(3)}/${id(4)}`);
     await alert('selection is invalid or unavailable');
-    assert.equal(new URL(page.url()).pathname, `/statistics/${id(2)}/${id(3)}/${id(4)}`, 'no silent fallback');
+    assert.equal(new URL(page.url()).pathname, `/results/${id(2)}/${id(3)}/${id(4)}`, 'no silent fallback');
 
     for (const mode of ['no-facilities', 'no-lap', 'no-configurations']) {
       await scenario(mode);
       const before = (await evidence()).requests;
-      await page.goto(`${baseUrl}/statistics`);
+      await page.goto(`${baseUrl}/results`);
       await page.getByRole('status').filter({ hasText: 'default public-results selection is unavailable' }).waitFor();
-      assert.equal(new URL(page.url()).pathname, '/statistics');
+      assert.equal(new URL(page.url()).pathname, '/results');
       assert.equal((await evidence()).requests, before);
     }
     for (const mode of ['discovery-error', 'results-error', 'denied']) {
@@ -243,11 +244,11 @@ test('real Results router restores refresh/history and server-backed paging/filt
       await norwegian.addCookies([{ name: '.AspNetCore.Culture', value: 'c=nb-NO|uic=nb-NO', url: baseUrl }]);
       const translated = await norwegian.newPage();
       await translated.goto(`${baseUrl}${canonical}`);
-      await translated.getByRole('heading', { name: 'Offentlige statistikkresultater', exact: true }).waitFor();
+      await translated.getByRole('heading', { name: 'Alle resultater', exact: true }).waitFor();
       await translated.locator('tbody th[scope="row"]').first().waitFor();
       assert.deepEqual(await translated.locator('thead th').allTextContents(),
-        ['Profil', 'Varighet', 'Hastighet (km/h)']);
-      assert.deepEqual(await translated.locator('tbody tr').first().locator('td').allTextContents(),
+        ['Profil', 'Varighet', 'Hastighet (km/h)', 'Dato']);
+      assert.deepEqual((await translated.locator('tbody tr').first().locator('td').allTextContents()).slice(0, 2),
         ['00:01:00.000', '96,000 km/h']);
       assert.equal(await translated.getByRole('button', { name: 'Neste resultater', exact: true }).count(), 1);
     } finally {

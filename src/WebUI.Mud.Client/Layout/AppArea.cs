@@ -8,9 +8,9 @@ public static class AppAreas
     public static AppArea FromPath(string relativePath)
     {
         var path = relativePath.Split('?', '#')[0].Trim('/').ToLowerInvariant();
-        if (path.Length == 0 || path == "statistics" || path.StartsWith("statistics/") || path == "hall-of-fame")
+        if (path.Length == 0 || path == "results" || path.StartsWith("results/") || path == "hall-of-fame")
             return AppArea.Results;
-        if (path == "transponders" || path.StartsWith("transponders/"))
+        if (path == "transponders" || path.StartsWith("transponders/") || path == "sessions" || path.StartsWith("sessions/"))
             return AppArea.MyRiding;
         if (path == "admin" || path.StartsWith("admin/") || path.StartsWith("debug/"))
             return AppArea.Admin;

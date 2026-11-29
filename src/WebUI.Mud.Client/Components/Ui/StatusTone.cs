@@ -16,7 +16,8 @@ public sealed record ResultsTableRow(
     int? Rank = null,
     ResultBadge Badge = ResultBadge.None,
     bool Highlight = false,
-    string? Href = null);
+    string? Href = null,
+    string? DateTitle = null);
 
 /// <summary>An active filter shown as a removable chip in a <see cref="FilterBar"/>.</summary>
 public sealed record ActiveFilter(string Label, Func<Task> Remove);

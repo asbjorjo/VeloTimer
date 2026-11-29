@@ -155,12 +155,14 @@ public sealed class HallOfFameTests
     }
 
     [Theory]
-    [InlineData(false, 50)]
-    [InlineData(true, 40)]
-    public async Task Table_SkeletonsPreserveTenRowsAndFixedHeaders(bool laps, int cells)
+    [InlineData(false, 41)]
+    [InlineData(true, 34)]
+    public async Task Table_SkeletonsPreserveTenPlacesAndFixedHeaders(bool laps, int cells)
     {
         var html = await Render(new() { [nameof(HallOfFameTable.Loading)] = true, [nameof(HallOfFameTable.LapCounter)] = laps });
-        Assert.Equal(10, Count(html, "class=\"skeleton-row\""));
+        // Three podium places with two skeleton lines each, then seven table rows.
+        Assert.Equal(3, Count(html, "vt-podium-place podium-"));
+        Assert.Equal(7, Count(html, "class=\"skeleton-row\""));
         Assert.Equal(cells, Count(html, "mud-skeleton-text"));
         Assert.Contains("aria-busy=\"true\"", html);
         Assert.Contains("Loading Hall of Fame", html);
@@ -177,12 +179,24 @@ public sealed class HallOfFameTests
         var view = new HallOfFameView(true, laps ? [] : [new("Rider", TimeSpan.FromSeconds(20.123), 12.5, "Arena")],
             laps ? [new("Rider", 10, 2500)] : []);
         var html = await Render(new() { [nameof(HallOfFameTable.Results)] = view, [nameof(HallOfFameTable.LapCounter)] = laps });
-        Assert.Equal(9, Count(html, "class=\"placeholder-row\""));
-        Assert.Contains("Rider", html);
+        // The only result takes first place on the podium; the other places and all seven table rows stay reserved.
+        Assert.Equal(7, Count(html, "class=\"placeholder-row\""));
+        Assert.Equal(2, Count(html, " vacant\""));
+        Assert.Contains("<span class=\"vt-podium-rider\" title=\"Rider\">Rider</span>", html);
+        Assert.DoesNotContain("role=\"status\">No eligible", html);
         Assert.Contains(laps ? "2,500 m" : "45.000 km/h", html);
         if (laps) Assert.DoesNotContain("Arena", html);
-        else Assert.Contains(">20.123<", html);
+        else Assert.Contains("<span class=\"vt-podium-value\">20.123</span>", html);
         Assert.Contains("aria-busy=\"false\"", html);
+    }
+
+    [Fact]
+    public async Task Table_WithoutResultsShowsEmptyStatusAndVacantPodium()
+    {
+        var html = await Render(new() { [nameof(HallOfFameTable.Results)] = new HallOfFameView(true, [], []) });
+        Assert.Equal(3, Count(html, " vacant\""));
+        Assert.Contains("role=\"status\">No eligible public results yet.</td>", html);
+        Assert.Equal(6, Count(html, "class=\"placeholder-row\""));
     }
 
     private static int Count(string text, string value) => (text.Length - text.Replace(value, "").Length) / value.Length;

@@ -5,11 +5,12 @@
     @if (ShowAll)
     {
         <div class="vt-rail-heading">@L["AreaResults"]</div>
-        <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.EmojiEvents">@L["BestTimes"]</MudNavLink>
-        <MudNavLink Href="statistics" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Leaderboard">@L["AllResultsNav"]</MudNavLink>
+        <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Today">@L["Today"]</MudNavLink>
+        <MudNavLink Href="results" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Leaderboard">@L["AllResultsNav"]</MudNavLink>
         <MudNavLink Href="hall-of-fame" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.WorkspacePremium">@L["HallOfFame"]</MudNavLink>
         <AuthorizeView>
             <div class="vt-rail-heading">@L["AreaMyRiding"]</div>
+            <MudNavLink Href="sessions" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.DirectionsBike">@L["MySessions"]</MudNavLink>
             <MudNavLink Href="transponders" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Sensors">@L["MyTransponders"]</MudNavLink>
         </AuthorizeView>
     }

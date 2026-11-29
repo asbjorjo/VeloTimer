@@ -63,6 +63,9 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
                 Assert.Equal(flying.Id, best.StatisticsItemId);
                 Assert.Equal(TimeSpan.FromSeconds(12), best.BestDuration);
                 Assert.Equal((1, 1), (best.ValidCount, best.TotalCount));
+                Assert.True(best.IsPersonalBest);
+                Assert.Null(best.PreviousSessionId);
+                Assert.Null(best.PreviousBestDuration);
             },
             best =>
             {
@@ -70,7 +73,15 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
                 Assert.Equal(TimeSpan.FromSeconds(20), best.BestDuration); // the faster 18 s lap is invalid
                 Assert.Equal(250d / 20, best.BestSpeed);
                 Assert.Equal((2, 3), (best.ValidCount, best.TotalCount)); // the other rider's lap is not counted
+                Assert.True(best.IsPersonalBest); // the other rider's 15 s lap does not count
+                Assert.Equal(lastWeek.Id, best.PreviousSessionId);
+                Assert.Equal(TimeSpan.FromSeconds(21), best.PreviousBestDuration);
+                Assert.Equal(lastWeek.TimeStart, best.PreviousSessionStart!.Value.UtcDateTime);
             });
+
+        var older = Assert.Single((await client.GetFromJsonAsync<RiderSessionDetailDTO>($"{Root}/{lastWeek.Id}"))!.Bests);
+        Assert.False(older.IsPersonalBest);
+        Assert.Null(older.PreviousSessionId);
 
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Root}/{someoneElse.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Root}/{someoneElse.Id}/entries")).StatusCode);
@@ -89,6 +100,24 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         var laps = (await client.GetFromJsonAsync<List<RiderSessionEntryDTO>>($"{Root}/{today.Id}/entries?statisticsItemId={lap.Id}"))!;
         Assert.Equal([20d, 18d, 22d], laps.Select(e => e.Duration.TotalSeconds));
         Assert.Equal(StatisticsEntryInvalidReason.ManuallyInvalidated, laps[1].InvalidReason);
+    }
+
+    [Fact]
+    public async Task Trend_ListsTheBestPerOwnSessionOldestFirst()
+    {
+        await SeedAsync();
+        using var client = RiderClient();
+        var route = $"/api/statistics/me/items/{lap.Id}/session-bests";
+
+        var trend = (await client.GetFromJsonAsync<RiderItemTrendDTO>(route))!;
+        Assert.Equal(lap.Id, trend.StatisticsItemId);
+        Assert.Equal([lastWeek.Id, today.Id], trend.Sessions.Select(p => p.SessionId));
+        Assert.Equal([21d, 20d], trend.Sessions.Select(p => p.BestDuration.TotalSeconds));
+        Assert.Equal(today.Id, Assert.Single((await client.GetFromJsonAsync<RiderItemTrendDTO>($"{route}?limit=1"))!.Sessions).SessionId);
+        Assert.Empty((await client.GetFromJsonAsync<RiderItemTrendDTO>($"/api/statistics/me/items/{Guid.NewGuid()}/session-bests"))!.Sessions);
+        foreach (var query in new[] { "limit=0", "limit=101" })
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"{route}?{query}")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/statistics/me/items/{Guid.Empty}/session-bests")).StatusCode);
     }
 
     [Fact]
@@ -117,6 +146,30 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         foreach (var query in new[] { "offset=-1", "pageSize=0", "pageSize=101", $"facilityId={Guid.Empty}",
                      "from=2026-11-28T00:00:00Z&to=2026-11-27T00:00:00Z" })
             Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"{Root}?{query}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task SelectedItems_AreSavedPerRiderInOrderAndValidated()
+    {
+        await SeedAsync();
+        using var client = RiderClient();
+        const string items = "/api/statistics/me/session-items";
+        Assert.Empty((await client.GetFromJsonAsync<RiderSessionItemsDTO>(items))!.StatisticsItemIds);
+
+        var saved = await client.PutAsJsonAsync(items, new RiderSessionItemsDTO([lap.Id, flying.Id]));
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Equal([lap.Id, flying.Id], (await client.GetFromJsonAsync<RiderSessionItemsDTO>(items))!.StatisticsItemIds);
+        await client.PutAsJsonAsync(items, new RiderSessionItemsDTO([flying.Id]));
+        Assert.Equal([flying.Id], (await client.GetFromJsonAsync<RiderSessionItemsDTO>(items))!.StatisticsItemIds);
+
+        using var other = factory.CreateClient();
+        other.DefaultRequestHeaders.Add("X-Test-Subject", Other.ToString());
+        Assert.Empty((await other.GetFromJsonAsync<RiderSessionItemsDTO>(items))!.StatisticsItemIds);
+
+        foreach (var invalid in new[] { new RiderSessionItemsDTO([Guid.NewGuid()]), new RiderSessionItemsDTO([lap.Id, lap.Id]),
+                     new RiderSessionItemsDTO([Guid.Empty]), new RiderSessionItemsDTO(Enumerable.Range(0, 51).Select(_ => lap.Id).ToList()) })
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(items, invalid)).StatusCode);
+        Assert.Equal([flying.Id], (await client.GetFromJsonAsync<RiderSessionItemsDTO>(items))!.StatisticsItemIds);
     }
 
     private HttpClient RiderClient()

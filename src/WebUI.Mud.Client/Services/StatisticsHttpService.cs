@@ -47,6 +47,20 @@ public class StatisticsHttpService(HttpClient httpClient) : IStatisticsService
             ?? throw new HttpRequestException("The statistics response was empty.");
     }
 
+    public async Task<ActivitySummaryDTO> GetActivityAsync(DateTimeOffset from, DateTimeOffset? to = null, Guid? facilityId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var parameters = new Dictionary<string, string> { ["from"] = from.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture) };
+        if (to.HasValue)
+            parameters["to"] = to.Value.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+        if (facilityId.HasValue)
+            parameters["facilityId"] = facilityId.Value.ToString();
+        using var query = new FormUrlEncodedContent(parameters);
+        var url = "api/statistics/activity?" + await query.ReadAsStringAsync(cancellationToken);
+        return await httpClient.GetFromJsonAsync<ActivitySummaryDTO>(url, cancellationToken)
+            ?? throw new HttpRequestException("The activity response was empty.");
+    }
+
     public async Task<IEnumerable<SampleView>> GetSamplesAsync(DateTime? cursor, bool isNextPage, int pageSize, CancellationToken cancellationToken = default)
     {
         var parameters = new Dictionary<string, string>
