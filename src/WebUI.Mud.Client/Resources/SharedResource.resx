@@ -1083,4 +1083,19 @@
   <data name="SecurityPasswordHelp" xml:space="preserve">
     <value>Change the password you use to sign in to VeloTime.</value>
   </data>
+  <data name="ViewStatus" xml:space="preserve">
+    <value>View status</value>
+  </data>
+  <data name="ShowMore" xml:space="preserve">
+    <value>Show more</value>
+  </data>
+  <data name="MyTranspondersSubtitle" xml:space="preserve">
+    <value>The chips you ride with, and how they are doing</value>
+  </data>
+  <data name="NoTransponders" xml:space="preserve">
+    <value>No transponders yet</value>
+  </data>
+  <data name="NoTranspondersHelp" xml:space="preserve">
+    <value>Register the code on your transponder to link your passings to your profile.</value>
+  </data>
 </root>

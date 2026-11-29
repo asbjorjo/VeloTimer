@@ -1083,4 +1083,19 @@
   <data name="SecurityPasswordHelp" xml:space="preserve">
     <value>Endre passordet du bruker for å logge inn på VeloTime.</value>
   </data>
+  <data name="ViewStatus" xml:space="preserve">
+    <value>Vis status</value>
+  </data>
+  <data name="ShowMore" xml:space="preserve">
+    <value>Vis flere</value>
+  </data>
+  <data name="MyTranspondersSubtitle" xml:space="preserve">
+    <value>Brikkene du sykler med, og hvordan de har det</value>
+  </data>
+  <data name="NoTransponders" xml:space="preserve">
+    <value>Ingen brikker ennå</value>
+  </data>
+  <data name="NoTranspondersHelp" xml:space="preserve">
+    <value>Registrer koden på brikken din for å knytte passeringene til profilen din.</value>
+  </data>
 </root>
