@@ -147,6 +147,18 @@ in dev before the full run:
   server's time zone. Compare the hour-of-day distribution before and after that date; a one or two hour shift
   means pre-2023 rows need correcting in the source mapping.
 
+Results (owner, 2026-11-29):
+
+- 15,127,851 passings from 2020-08-12 to now (v1 is live): 2020 13.6k, 2021 541k, 2022 3.02M, 2023 3.36M,
+  2024 3.07M, 2025 2.79M, 2026 2.33M so far. Recent months range from 48k (July 2026) to 463k (January 2026).
+- All rows are `Mylaps_X2` (673 transponders), and every `system_id` is numeric, so nothing should be rejected.
+- Only `sola-arena`, loops 0 to 4, about 3M passings each.
+- No time zone shift: before and after 2023 the activity ends at the same UTC hour (20:00 to 21:00) and peaks at
+  17:00. Only the morning start differs, which looks like a schedule change rather than a shift. The source keeps
+  v1 times as they are.
+- Throughput is the open question: 15M passings is about 42 hours at 100 per second. Measure it in the dev run
+  (Phase 3) with a quiet month (July 2026) and then a busy one (January 2026) before the full replay.
+
 ### 6. Reconciliation
 
 Per replay request, from the replay history panel: `Read` = selected v1 rows, and
@@ -162,7 +174,7 @@ Per replay request, from the replay history panel: `Read` = selected v1 rows, an
 
 | Phase | Content | Depends on |
 |---|---|---|
-| 0 | Run preflight queries (§5, [`src/Agent.Legacy/preflight.sql`](../src/Agent.Legacy/preflight.sql)) and share the numbers. | Access to v1 database (the `Users.Migration` connection) |
+| 0 | **Done 2026-11-29.** Run preflight queries (§5, [`src/Agent.Legacy/preflight.sql`](../src/Agent.Legacy/preflight.sql)) and share the numbers. | Access to v1 database (the `Users.Migration` connection) |
 | 1 | Passing replay Phase 3: `Source` mode in the shared agent library, with resume checkpoints. | Done (passing replay Phase 3) |
 | 2 | **Done.** `Agent.Legacy` project: source, mapping, ID derivation, layout event, config, Aspire resource, Helm opt-in job, tests (mapping, ID stability, keyset paging, cutover cap, skipped systems). Make outbox batch size configurable if Phase 0 numbers call for it. | 1 |
 | 3 | Dev run: configure v2 (§2), replay one month, measure throughput and recompute lag, reconcile. Tune. | 2 |
