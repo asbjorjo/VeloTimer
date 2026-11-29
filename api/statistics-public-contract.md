@@ -58,6 +58,50 @@ No schema migration is required for the existing fixed-tab implementation. Postg
 tests exercise bounded SQL grouped (windowed per-profile) personal-best selection and
 grouped lap totals, including exact ten-row cutoffs.
 
+## Facility info-screen reads
+
+Three anonymous, `no-store` Statistics API reads under
+`/api/statistics/public/facilities/{facilityId}/` serve the info screens planned in
+[docs/info-screens-plan.md](../docs/info-screens-plan.md#data-from-statistics). Only `IsValid` entries at the
+facility with a currently linked public StatsProfile count; profile-user and transponder identifiers are never
+exposed. All quantities are SI (durations as TimeSpan, distances in metres, speeds in metres per second, unlike
+the km/h `SpeedKmh` of chronological results) and all times are UTC. Parsing and URL formatting are shared in
+`Module.Statistics.Interface/Data/PublicFacilityStatisticsQuery.cs`; DTOs are in `PublicFacilityStatisticsDTO.cs`.
+
+Common validation (400 ValidationProblem): `facilityId` is a nonempty UUID in D format; `itemId`, where
+required, likewise; every query parameter is single-valued and known to the endpoint; `limit` is a whole number
+from 1 to 50; `from` and `to` are ISO 8601 timestamps with an explicit offset or `Z` (normalized to UTC; a local
+time without offset is rejected), and when both are given `from < to`. The window is `[from, to)` on the
+entry's `TimeEnd`; an omitted bound is open. An unknown item at the facility returns 200 with an empty list.
+
+- `GET latest?itemId&limit` (operation `GetPublicFacilityLatestEntries`, default limit 15) returns
+  `PublicLatestEntriesDTO(Entries)`, newest first across all the item's configurations at the facility
+  (`TimeEnd` descending, then entry UUID descending). Each `PublicLatestEntryDTO` has `Id`, `ProfileName`,
+  `Duration`, `SpeedMetresPerSecond`, `DistanceMetres` (the recorded snapshot, null when none), `TimeEnd` and
+  `SplitDurations`. Splits are the contributing parent-configuration entries' durations of a Multi entry in
+  completion order, read with the same contributor window as Multi validity (same transponder and facility, inside
+  the Multi span). They are empty for Simple entries, and empty for a Multi entry whose window no longer holds
+  exactly `Repetitions` valid contributors, rather than showing partial splits.
+- `GET leaderboard?itemId&from&to&limit` (operation `GetPublicFacilityLeaderboard`, default limit 10) returns
+  `PublicLeaderboardDTO(Rows)` with each public profile's best entry in the window: shortest `Duration`, then
+  earliest `TimeEnd`, then entry UUID, grouped by profile identity across configurations and transponders. Rows are
+  ordered the same way and cut at the limit without expanding ties. `PublicLeaderboardRowDTO` has `Rank`
+  (competition rank by duration: 1, 1, 3), `EntryId`, `ProfileName`, `Duration`, `SpeedMetresPerSecond` and
+  `TimeEnd`. Selection and the limit run in SQL (a per-profile `ROW_NUMBER()` window).
+- `GET lap-totals?from&to&limit&measure` (operation `GetPublicFacilityLapTotals`, default limit 10, `measure` is
+  `laps` (default) or `distance`) returns `PublicLapTotalsDTO(IsAvailable, StatisticsItemId, Rows)` for the default
+  lap item. Until the multi-sport default-lap flag exists that is the single item named `Lap`, with the Hall of Fame
+  lap rules shared in `LapDistance`: no item gives `IsAvailable=false` with no rows; two items named `Lap`, a Fixed
+  item without a positive finite distance or a CourseLayout item with a nonzero sentinel give 409; an eligible entry
+  in the window with a missing snapshot under CourseLayout, or a nonpositive/nonfinite snapshot, gives 409. A Fixed
+  item's null snapshot counts the configured distance. `PublicLapTotalsRowDTO` has `Rank` (competition rank by the
+  selected measure), `ProfileName`, `LapCount` (64-bit) and `TotalDistanceMetres`. `laps` orders by count
+  descending, then distance descending; `distance` orders by distance descending, then count descending; both then
+  by profile name and internal profile UUID. Grouping, sums and the limit run in SQL.
+
+The endpoints add no WebUI BFF routes; the Displays module (phase 3) consumes them through the generated
+Statistics client.
+
 ## Facility-specific Lap distance and Statistics definition contract
 
 Statistics API and UI now support explicit Fixed and CourseLayout item modes. The Statistics storage
