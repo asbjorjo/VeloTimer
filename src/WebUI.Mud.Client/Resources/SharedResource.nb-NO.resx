@@ -1,17 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
-  <data name="NotificationsHideOptionsBySeverity" xml:space="preserve"><value>Lesere kan skjule informasjon permanent, advarsler permanent eller i ett døgn, og feil bare for gjeldende nettleserøkt.</value></data>
   <data name="NotificationsNoActive" xml:space="preserve"><value>Ingen aktive varsler.</value></data>
-  <data name="NotificationsRefreshList" xml:space="preserve"><value>Oppdater liste</value></data>
   <data name="Notifications" xml:space="preserve"><value>Varsler</value></data>
-  <data name="NotificationsLoading" xml:space="preserve"><value>Laster varsler…</value></data>
-  <data name="NotificationsFailed" xml:space="preserve"><value>Varslene kunne ikke oppdateres. Ingenting ble skjult. Prøv igjen.</value></data>
-  <data name="NotificationsNotAvailable" xml:space="preserve"><value>Dette varselet er ikke lenger tilgjengelig. Oppdater og prøv igjen.</value></data>
-  <data name="NotificationsVersionConflict" xml:space="preserve"><value>Varselet er endret. Last inn på nytt før redigering; utkastet blir forkastet.</value></data>
-  <data name="NotificationsInvalidContent" xml:space="preserve"><value>Oppgi tittel og innhold på begge språk (maksimalt 200 / 4000 tegn).</value></data>
-  <data name="NotificationsInvalidAudience" xml:space="preserve"><value>Oppgi nøyaktig rolle eller både utsteder og subjekt for valgt målgruppe.</value></data>
-  <data name="NotificationsInvalidSchedule" xml:space="preserve"><value>Slutten må være etter starten.</value></data>
-  <data name="NotificationsInvalidRequest" xml:space="preserve"><value>Varselforespørselen ble avvist. Kontroller verdiene og prøv igjen.</value></data>
+  <data name="NotificationsFailed" xml:space="preserve"><value>Varslene kunne ikke lastes nå. Prøv igjen om litt.</value></data>
+  <data name="NotificationsNotAvailable" xml:space="preserve"><value>Dette varselet finnes ikke lenger. Oppdater listen.</value></data>
+  <data name="NotificationsVersionConflict" xml:space="preserve"><value>Noen andre endret dette varselet mens du redigerte. Utkastet ditt er fortsatt her.</value></data>
+  <data name="NotificationsInvalidRequest" xml:space="preserve"><value>Varselet ble avvist. Kontroller verdiene og lagre igjen.</value></data>
   <data name="NotificationsHideForGood" xml:space="preserve"><value>Ikke vis igjen</value></data>
   <data name="NotificationsHideForDay" xml:space="preserve"><value>Skjul i et døgn</value></data>
   <data name="NotificationsHideForSession" xml:space="preserve"><value>Skjul til jeg lukker nettleseren</value></data>
@@ -20,12 +14,10 @@
   <data name="NotificationsMore" xml:space="preserve"><value>+{0} til</value></data>
   <data name="NotificationsHideOptions" xml:space="preserve"><value>Flere måter å skjule på</value></data>
   <data name="NotificationsShowAgain" xml:space="preserve"><value>Vis igjen</value></data>
-  <data name="NotificationsCreate" xml:space="preserve"><value>Opprett varsel</value></data>
-  <data name="NotificationsEmpty" xml:space="preserve"><value>Ingen varsler er opprettet.</value></data>
+  <data name="NotificationsCreate" xml:space="preserve"><value>Nytt varsel</value></data>
+  <data name="NotificationsEmpty" xml:space="preserve"><value>Ingen varsler ennå. Opprett et for å vise en melding i banneret og bjella.</value></data>
   <data name="NotificationsEnd" xml:space="preserve"><value>Avslutt nå</value></data>
-  <data name="NotificationsConfirmEnd" xml:space="preserve"><value>Avslutte varselet nå? Et fremtidig varsel avbrytes uten å bli aktivt.</value></data>
-  <data name="NotificationsReloadEditor" xml:space="preserve"><value>Forkast utkast og last inn på nytt</value></data>
-  <data name="NotificationsPlainText" xml:space="preserve"><value>Kun ren tekst. En vesentlig ny melding bør være et nytt varsel, ikke gjenbruke en skjult UUID.</value></data>
+  <data name="NotificationsPlainText" xml:space="preserve"><value>Kun ren tekst: lenker og formatering vises nøyaktig som skrevet. For en ny melding, opprett et nytt varsel så lesere som skjulte dette ser det.</value></data>
   <data name="NotificationsTitleEn" xml:space="preserve"><value>Tittel (engelsk)</value></data>
   <data name="NotificationsBodyEn" xml:space="preserve"><value>Innhold (engelsk)</value></data>
   <data name="NotificationsTitleNb" xml:space="preserve"><value>Tittel (norsk bokmål)</value></data>
@@ -42,7 +34,7 @@
   <data name="NotificationsRole" xml:space="preserve"><value>Nøyaktig rollenavn</value></data>
   <data name="NotificationsRecipientIssuer" xml:space="preserve"><value>Mottakerens utsteder</value></data>
   <data name="NotificationsRecipientSubject" xml:space="preserve"><value>Mottakerens subjekt</value></data>
-  <data name="NotificationsExactIdentity" xml:space="preserve"><value>Utsteder og subjekt må samsvare nøyaktig; ikke normaliser eller fjern mellomrom.</value></data>
+  <data name="NotificationsExactIdentity" xml:space="preserve"><value>Må samsvare nøyaktig som skrevet, også store bokstaver og mellomrom.</value></data>
   <data name="NotificationsStart" xml:space="preserve"><value>Starter</value></data>
   <data name="NotificationsHasEnd" xml:space="preserve"><value>Angi sluttid</value></data>
   <data name="NotificationsEndTime" xml:space="preserve"><value>Slutter</value></data>
@@ -1083,4 +1075,43 @@
   <data name="CourseLayoutDiagramHelp" xml:space="preserve">
     <value>Segmentene tegnet i skala rundt én runde, i kjørerekkefølge. Fylte punkter har en tidtakersløyfe.</value>
   </data>
+  <data name="NotificationsEdit" xml:space="preserve"><value>Rediger varsel</value></data>
+  <data name="NotificationsNoneMatch" xml:space="preserve"><value>Ingen varsler passer med filtrene.</value></data>
+  <data name="NotificationsSaveFailed" xml:space="preserve"><value>Varselet kunne ikke lagres nå. Utkastet ditt er beholdt, så prøv igjen om litt.</value></data>
+  <data name="NotificationsEndFailed" xml:space="preserve"><value>Varselet kunne ikke avsluttes nå. Prøv igjen om litt.</value></data>
+  <data name="NotificationsEndConflict" xml:space="preserve"><value>Noen andre har endret dette varselet. Listen er oppdatert, så sjekk den og prøv igjen.</value></data>
+  <data name="NotificationsLoadTheirs" xml:space="preserve"><value>Last inn deres versjon</value></data>
+  <data name="NotificationsKeepMine" xml:space="preserve"><value>Lagre min over deres</value></data>
+  <data name="NotificationsLoadedTheirs" xml:space="preserve"><value>Siste versjon er lastet inn.</value></data>
+  <data name="NotificationsSubtitle" xml:space="preserve"><value>Meldinger som vises for syklister i banneret og bjella.</value></data>
+  <data name="NotificationsSearch" xml:space="preserve"><value>Søk i varsler</value></data>
+  <data name="NotificationsShow" xml:space="preserve"><value>Vis</value></data>
+  <data name="NotificationsShowCurrent" xml:space="preserve"><value>Aktive og planlagte</value></data>
+  <data name="NotificationsShowEnded" xml:space="preserve"><value>Avsluttede</value></data>
+  <data name="NotificationsColumnNotice" xml:space="preserve"><value>Varsel</value></data>
+  <data name="NotificationsStateLive" xml:space="preserve"><value>Aktiv</value></data>
+  <data name="NotificationsStateScheduled" xml:space="preserve"><value>Planlagt</value></data>
+  <data name="NotificationsStateEnded" xml:space="preserve"><value>Avsluttet</value></data>
+  <data name="NotificationsNoEnd" xml:space="preserve"><value>Ingen slutt</value></data>
+  <data name="NotificationsAudienceRoleNamed" xml:space="preserve"><value>Rolle: {0}</value></data>
+  <data name="NotificationsAudienceUserNamed" xml:space="preserve"><value>Bruker: {0}</value></data>
+  <data name="NotificationsGroupMessage" xml:space="preserve"><value>Melding</value></data>
+  <data name="NotificationsGroupAudience" xml:space="preserve"><value>Hvem ser det</value></data>
+  <data name="NotificationsGroupSchedule" xml:space="preserve"><value>Når</value></data>
+  <data name="NotificationsSeverityHelpInfo" xml:space="preserve"><value>Vises bare i bjella. Lesere kan skjule det permanent.</value></data>
+  <data name="NotificationsSeverityHelpWarning" xml:space="preserve"><value>Vises i banneret og bjella. Lesere kan skjule det i et døgn eller permanent.</value></data>
+  <data name="NotificationsSeverityHelpError" xml:space="preserve"><value>Vises i banneret og bjella. Lesere kan bare skjule det til de lukker nettleseren.</value></data>
+  <data name="NotificationsFieldTooLong" xml:space="preserve"><value>Bruk høyst {0} tegn.</value></data>
+  <data name="NotificationsFieldEndBeforeStart" xml:space="preserve"><value>Slutten må være etter starten.</value></data>
+  <data name="NotificationsFieldInvalid" xml:space="preserve"><value>Kontroller denne verdien.</value></data>
+  <data name="NotificationsFixFields" xml:space="preserve"><value>Rett de markerte feltene, og lagre igjen.</value></data>
+  <data name="NotificationsEndQuestion" xml:space="preserve"><value>Avslutte dette varselet nå?</value></data>
+  <data name="NotificationsEndConfirm" xml:space="preserve"><value>Lesere slutter å se «{0}» med en gang. Et varsel som ikke har startet, avbrytes.</value></data>
+  <data name="NotificationsDiscard" xml:space="preserve"><value>Forkast</value></data>
+  <data name="NotificationsPreview" xml:space="preserve"><value>Forhåndsvisning</value></data>
+  <data name="NotificationsPreviewTitle" xml:space="preserve"><value>Tittel</value></data>
+  <data name="NotificationsPreviewBody" xml:space="preserve"><value>Meldingstekst</value></data>
+  <data name="NotificationsPreviewBanner" xml:space="preserve"><value>Banner</value></data>
+  <data name="NotificationsPreviewBell" xml:space="preserve"><value>Bjelle</value></data>
+  <data name="NotificationsPreviewNoBanner" xml:space="preserve"><value>Informasjonsvarsler vises bare i bjella.</value></data>
 </root>

@@ -67,6 +67,21 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-notice-title { margin: 6px 0 2px; font-size: 1rem; font-weight: 600; }
 .vt-notice-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .vt-notice-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-top: 4px; }
+/* Admin notice editor: fields beside a live preview on wide drawers, stacked below. */
+.vt-notice-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+@media (min-width: 960px) { .vt-notice-editor { grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); align-items: start; } .vt-notice-preview { position: sticky; top: 0; } }
+.vt-notice-editor-fields { display: flex; flex-direction: column; gap: 20px; }
+.vt-editor-group { display: flex; flex-direction: column; gap: 12px; }
+.vt-editor-group-title { margin: 0; font-family: var(--vt-font-display); font-size: 1rem; font-weight: 700; }
+.vt-editor-alert-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.vt-notice-preview { border: 1px solid var(--mud-palette-lines-default); border-radius: var(--vt-radius-card); padding: 12px; background: var(--mud-palette-background); }
+.vt-notice-preview-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.vt-notice-preview-label { margin: 12px 0 4px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--mud-palette-text-secondary); }
+.vt-notice-preview-none { margin: 0; font-size: 0.875rem; color: var(--mud-palette-text-secondary); }
+.vt-notice-preview .vt-banner { border-bottom: none; border-radius: 4px; }
+.vt-notice-preview .vt-banner-text { white-space: normal; }
+.vt-notice-preview-bell { border: 1px solid var(--mud-palette-lines-default); border-radius: 4px; background: var(--mud-palette-surface); }
+.vt-notice-preview-action { padding: 4px 8px; font-size: 0.8125rem; font-weight: 500; text-transform: uppercase; color: var(--mud-palette-primary); }
 
 /* Admin rail group headings. */
 .vt-rail-heading { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mud-palette-text-secondary); padding: 16px 16px 4px; }
