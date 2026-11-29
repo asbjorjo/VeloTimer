@@ -16,6 +16,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Module.Displays\VeloTime.Module.Displays.csproj" />
     <ProjectReference Include="..\Module.Facilities\VeloTime.Module.Facilities.csproj" />
     <ProjectReference Include="..\Module.Statistics\VeloTime.Module.Statistics.csproj" />
     <ProjectReference Include="..\Module.Timing\VeloTime.Module.Timing.csproj" />

@@ -243,6 +243,7 @@ if (migrate)
         bootstrap.WaitForCompletion(facilitiesmigrator);
         bootstrap.WaitForCompletion(statisticsmigrator);
         bootstrap.WaitForCompletion(timingmigrator);
+        bootstrap.WaitForCompletion(displaysmigrator);
     }
 }
 
