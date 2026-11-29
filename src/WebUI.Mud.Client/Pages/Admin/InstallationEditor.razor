@@ -193,22 +193,30 @@
         InstallationId = parameters.TryGetValue<Guid?>(nameof(InstallationId), out var id) ? id : null;
         return base.SetParametersAsync(parameters);
     }
+    private bool _loaded;
+    private Guid? _loadedInstallationId;
     protected override Task OnParametersSetAsync()
     {
         _unsavedRegistration ??= UnsavedChanges.Register(() => _dirty || _pointEditing);
-        return Load();
+        // Layout re-renders (theme, notices, drawers) re-send the cascaded display settings; only a new
+        // installation route reloads, so an open timing point editor and the selected tab survive them.
+        if (_loaded && _loadedInstallationId == InstallationId) return Task.CompletedTask;
+        _loaded = true; _loadedInstallationId = InstallationId;
+        return Load(initial: true);
     }
-    private async Task Load()
+    private async Task Load(bool initial = false)
     {
         InvalidateAssociationSchedule();
-        _loading = true; _error = null; _found = false;
+        // Reloads after a save keep the tabs rendered, so the user stays on the tab they were working in.
+        if (initial) { _loading = true; _found = false; }
+        _error = null;
         _conflictPreview = null; _pendingAssociationRequest = null;
         try
         {
             _facilities = await Service.GetFacilitiesAsync(_lifetime.Token);
             var installations = await Service.GetInstallationsAsync(_lifetime.Token);
             _installation = InstallationId.HasValue ? installations.FirstOrDefault(installation => installation.Id == InstallationId) : null;
-            if (InstallationId.HasValue && _installation is null) { _error = L["InstallationNotFound"]; return; }
+            if (InstallationId.HasValue && _installation is null) { _error = L["InstallationNotFound"]; _found = false; return; }
             _agentId = _installation?.AgentId ?? ""; _system = _installation?.TimingSystem.Name ?? "Unknown"; _description = _installation?.Description ?? "";
             _facilityId = _installation is { FacilityId: var facilityId } && facilityId != Guid.Empty ? facilityId : null;
             _coursePoints = _facilityId.HasValue ? (await Service.GetLayoutsAsync(_facilityId.Value, _lifetime.Token)).SelectMany(layout => layout.Segments)
