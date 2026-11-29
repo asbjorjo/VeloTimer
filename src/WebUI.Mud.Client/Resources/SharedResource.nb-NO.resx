@@ -965,4 +965,59 @@
   <data name="TodayLoadFailed" xml:space="preserve">
     <value>Dagens resultater kunne ikke lastes.</value>
   </data>
+  <data name="MySessions" xml:space="preserve"><value>Mine økter</value></data>
+  <data name="MySessionsDescription" xml:space="preserve"><value>Øktene dine, nyeste først. Økter uten gyldige resultater, som oppvarming, vises ikke.</value></data>
+  <data name="MySessionsEmpty" xml:space="preserve"><value>Ingen økter ennå. Sykle med transponderen din, så dukker øktene opp her.</value></data>
+  <data name="MySessionsLoadFailed" xml:space="preserve"><value>Kunne ikke laste øktene dine.</value></data>
+  <data name="SessionsLoadMore" xml:space="preserve"><value>Last flere økter</value></data>
+  <data name="SessionStart" xml:space="preserve"><value>Start</value></data>
+  <data name="SessionTimeOnTrack" xml:space="preserve"><value>Tid på banen</value></data>
+  <data name="SessionMovingTime" xml:space="preserve"><value>Tid i bevegelse</value></data>
+  <data name="SessionItems" xml:space="preserve"><value>Statistikkelementer</value></data>
+  <data name="SessionTitle" xml:space="preserve"><value>Økt</value></data>
+  <data name="SessionNotFound" xml:space="preserve"><value>Denne økten finnes ikke, eller er ikke din.</value></data>
+  <data name="SessionLoadFailed" xml:space="preserve"><value>Kunne ikke laste økten.</value></data>
+  <data name="SessionAverageSpeed" xml:space="preserve"><value>Snittfart</value></data>
+  <data name="SessionTopSpeed" xml:space="preserve"><value>Toppfart</value></data>
+  <data name="SessionValidResults" xml:space="preserve"><value>Gyldige resultater</value></data>
+  <data name="SessionSelectedItems" xml:space="preserve"><value>Viste statistikkelementer</value></data>
+  <data name="SessionSelectionNotSaved" xml:space="preserve"><value>Valget ditt kunne ikke lagres; det gjelder bare denne siden.</value></data>
+  <data name="SessionBestPerItem" xml:space="preserve"><value>Beste for hvert statistikkelement</value></data>
+  <data name="SessionItem" xml:space="preserve"><value>Statistikkelement</value></data>
+  <data name="SessionBestTime" xml:space="preserve"><value>Beste tid</value></data>
+  <data name="SessionAttempts" xml:space="preserve"><value>Forsøk (gyldige / alle)</value></data>
+  <data name="SessionAttemptsValue" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="SessionEntries" xml:space="preserve"><value>Resultater</value></data>
+  <data name="SessionEntriesLoadFailed" xml:space="preserve"><value>Kunne ikke laste resultatene.</value></data>
+  <data name="SessionValidity" xml:space="preserve"><value>Status</value></data>
+  <data name="SessionValid" xml:space="preserve"><value>Gyldig</value></data>
+  <data name="SessionInvalid" xml:space="preserve"><value>Ugyldig</value></data>
+  <data name="SessionBest" xml:space="preserve"><value>beste</value></data>
+  <data name="SessionSpeedChart" xml:space="preserve"><value>Fart gjennom økten</value></data>
+  <data name="SessionSpeedChartNote" xml:space="preserve"><value>Fart mellom påfølgende tidspunkter, i {0}. Pauser på 2 minutter eller mer er utelatt.</value></data>
+  <data name="SessionSpeed" xml:space="preserve"><value>Fart</value></data>
+  <data name="SessionSamplesLoadFailed" xml:space="preserve"><value>Fartsdataene kunne ikke lastes.</value></data>
+  <data name="SessionSamplesTruncated" xml:space="preserve"><value>Bare de første 5 000 målingene i økten vises.</value></data>
+  <data name="SessionChartEmpty" xml:space="preserve"><value>Ingenting å vise i diagram for denne økten.</value></data>
+  <data name="SessionItemTimesChart" xml:space="preserve"><value>Tid per forsøk</value></data>
+  <data name="SessionItemTimesChartNote" xml:space="preserve"><value>Sekunder for hvert gyldige forsøk på valgt element, gjennom økten.</value></data>
+  <data name="SessionExportCsv" xml:space="preserve"><value>Last ned CSV</value></data>
+  <data name="SessionFastestFlying" xml:space="preserve"><value>Raskeste flygende {0}</value></data>
+  <data name="SessionPersonalBestHint" xml:space="preserve"><value>Din beste noensinne for dette elementet</value></data>
+  <data name="SessionConsistency" xml:space="preserve"><value>Spredning (median)</value></data>
+  <data name="SessionConsistencyValue" xml:space="preserve"><value>±{0} s ({1})</value></data>
+  <data name="SessionGapToPrevious" xml:space="preserve"><value>mot forrige økt</value></data>
+  <data name="SessionGapFaster" xml:space="preserve"><value>{0} s raskere</value></data>
+  <data name="SessionGapSlower" xml:space="preserve"><value>{0} s tregere</value></data>
+  <data name="SessionGapSame" xml:space="preserve"><value>Likt</value></data>
+  <data name="SessionTrend" xml:space="preserve"><value>Utvikling over økter</value></data>
+  <data name="SessionTrendNote" xml:space="preserve"><value>Din beste tid per økt for valgt element, siste {0} økter.</value></data>
+  <data name="SessionTrendLoadFailed" xml:space="preserve"><value>Utviklingen kunne ikke lastes.</value></data>
+  <data name="SessionTrendTooFew" xml:space="preserve"><value>Kjør dette elementet i minst to økter for å se utviklingen.</value></data>
+  <data name="SessionSets" xml:space="preserve"><value>Drag</value></data>
+  <data name="SessionSetsNote" xml:space="preserve"><value>Et nytt drag starter hver gang du forlater banen: ingen passering på 2 minutter eller mer.</value></data>
+  <data name="SessionSet" xml:space="preserve"><value>Drag</value></data>
+  <data name="SessionSetName" xml:space="preserve"><value>Drag {0}</value></data>
+  <data name="SessionBreakBefore" xml:space="preserve"><value>Pause før</value></data>
+  <data name="SessionSetBests" xml:space="preserve"><value>Beste resultater</value></data>
 </root>

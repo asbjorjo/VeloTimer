@@ -146,6 +146,9 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-results-table .placeholder-row td { border-bottom-color: transparent; }
 .vt-results-table .result-row:hover { background: var(--mud-palette-action-default-hover); }
 .vt-results-table .result-row.highlight { background: color-mix(in srgb, var(--vt-track-blue) 10%, transparent); box-shadow: inset 4px 0 0 var(--vt-track-blue); }
+/* Rider session tables: many short columns, so size to content instead of the fixed results layout. */
+.vt-session-table { table-layout: auto; min-width: 640px; }
+.vt-session-table td:last-child { white-space: normal; }
 .vt-rank { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; border-radius: 50%; font-family: var(--vt-font-display); font-weight: 700; color: var(--mud-palette-text-secondary); }
 .podium-1 .vt-rank { background: var(--vt-gold); color: #3B2A00; }
 .podium-2 .vt-rank { background: var(--vt-silver); color: #1F2937; }
