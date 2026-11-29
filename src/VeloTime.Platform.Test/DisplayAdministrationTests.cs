@@ -253,6 +253,25 @@ public sealed class DisplayAdministrationTests
     }
 
     [Fact]
+    public async Task GeneralTabShowsTheBasicScreenAddressWithCopyAndOpen()
+    {
+        var api = new FakeDisplaysAdministration();
+        await using var test = Editor(api);
+        await test.Run(async () =>
+        {
+            test.Set("_tab", 0);
+            await test.Render();
+            var html = WebUtility.HtmlDecode(test.Html);
+            Assert.Contains("Basic screen (no JavaScript)", html);
+            Assert.Contains(">http://localhost/display/lobby/basic</code>", html);
+            Assert.Contains("href=\"/display/lobby/basic\"", html);
+            Assert.Contains("Open basic screen", html);
+            Assert.Contains("aria-label=\"Copy basic screen address\"", html);
+            Assert.Contains("For kiosk browsers that do not run JavaScript", html);
+        });
+    }
+
+    [Fact]
     public async Task SaveSendsTheVersionAndAConflictOffersReloadOrKeep()
     {
         var api = new FakeDisplaysAdministration();

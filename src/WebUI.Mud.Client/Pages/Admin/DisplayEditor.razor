@@ -105,6 +105,7 @@
                                 @L["DisplaysUpdatedBy", Display.ShortTimestamp(_saved.UpdatedAtUtc), _saved.UpdatedBy ?? "-"]
                                 · @(_saved.LastSeenUtc is { } seen ? L["DisplaysLastSeenAt", Display.ShortTimestamp(seen)] : L["DisplaysNeverSeen"])
                             </MudText>
+                            <DisplayBasicScreenAddress Slug="@_saved.Display.Slug" Enabled="_saved.Display.IsEnabled" />
                         </PageSection>
                     </MudTabPanel>
 

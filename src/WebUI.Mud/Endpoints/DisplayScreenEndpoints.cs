@@ -14,12 +14,16 @@ namespace VeloTime.WebUI.Mud.Endpoints;
 
 /// <summary>
 /// Info screens (docs/info-screens-plan.md, "Screens, refresh and preview"): the static screen document, its page
-/// fragments for display.js, the content JSON and the asset proxy. All anonymous GETs that never read or write
+/// fragments for display.js, the no-JavaScript basic screen (one page per document, chained by meta refresh), the
+/// content JSON and the asset proxy. All anonymous GETs that never read or write
 /// cookies, so no antiforgery and nothing for the cookie register. Upstream ETags pass through.
 /// </summary>
 internal static class DisplayScreenEndpoints
 {
     internal const string ScreenRoute = "/display/{slug}";
+    /// <summary>The no-JavaScript screen (page 0) and its following pages, chained by meta refresh.</summary>
+    internal const string BasicScreenRoute = "/display/{slug}/basic";
+    internal const string BasicScreenPageRoute = "/display/{slug}/basic/{page:int}";
     internal const string ContentRoute = "/bff/displays/{slug}/content";
     internal const string FrameRoute = "/bff/displays/{slug}/frame";
     internal const string AssetRoute = "/bff/displays/assets/{id:guid}";
@@ -37,6 +41,7 @@ internal static class DisplayScreenEndpoints
     internal const int UnavailableRetrySeconds = 30;
     internal const int NotFoundRetrySeconds = 300;
 
+
     /// <summary>Changes with every WebUI build, so a deployment re-renders frames whose content did not change.</summary>
     private static readonly string Build = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
         typeof(DisplayScreenEndpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
@@ -45,18 +50,34 @@ internal static class DisplayScreenEndpoints
     internal static void MapDisplayScreenEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet(ScreenRoute, Screen).AllowAnonymous().ExcludeFromDescription();
+        endpoints.MapGet(BasicScreenRoute, BasicScreen).AllowAnonymous().ExcludeFromDescription();
+        endpoints.MapGet(BasicScreenPageRoute, BasicScreenPage).AllowAnonymous().ExcludeFromDescription();
         var bff = endpoints.MapGroup("/bff/displays").AllowAnonymous().ExcludeFromDescription();
         bff.MapGet("/{slug}/content", Content);
         bff.MapGet("/{slug}/frame", Frame);
         bff.MapGet("/assets/{id:guid}", Asset);
     }
 
-    private static async Task<IResult> Screen(string slug, HttpContext http, DisplayContentReader reader, CancellationToken ct)
+    private static Task<IResult> Screen(string slug, HttpContext http, DisplayContentReader reader, CancellationToken ct) =>
+        ScreenDocument(slug, null, http, reader, ct);
+
+    private static Task<IResult> BasicScreen(string slug, HttpContext http, DisplayContentReader reader, CancellationToken ct) =>
+        ScreenDocument(slug, 0, http, reader, ct);
+
+    private static Task<IResult> BasicScreenPage(string slug, int page, HttpContext http, DisplayContentReader reader, CancellationToken ct) =>
+        ScreenDocument(slug, page, http, reader, ct);
+
+    /// <summary>The screen document; with <paramref name="basicPage"/> the no-JavaScript screen at that page.</summary>
+    private static async Task<IResult> ScreenDocument(string slug, int? basicPage, HttpContext http, DisplayContentReader reader, CancellationToken ct)
     {
         NoSniff(http);
         http.Response.Headers.CacheControl = "no-cache";
         http.Response.Headers.ContentSecurityPolicy = ScreenSecurityPolicy;
         http.Response.Headers[MarkerHeader] = "1";
+        // Pages 0-19, as the frame route accepts.
+        if (basicPage is < 0 or >= DisplayLimits.MaximumPages) return Problem(400, DisplayErrorCodes.Invalid);
+        // 404 and 503 pages on a basic screen refresh back to the basic screen (page 0).
+        var retryUrl = basicPage is null ? null : BasicUrl(slug, 0);
         DisplayContentReader.ContentResult result;
         try { result = await reader.ReadContentAsync(slug, null, ct); }
         catch (Exception e) when (Dependency(e, http))
@@ -65,18 +86,45 @@ internal static class DisplayScreenEndpoints
             {
                 [nameof(DisplayScreenMessage.Language)] = BrowserLanguage(http),
                 [nameof(DisplayScreenMessage.Unavailable)] = true,
-                [nameof(DisplayScreenMessage.RetrySeconds)] = UnavailableRetrySeconds
+                [nameof(DisplayScreenMessage.RetrySeconds)] = UnavailableRetrySeconds,
+                [nameof(DisplayScreenMessage.RefreshUrl)] = retryUrl
             }));
         }
         if (result.Outcome != DisplayContentReader.Outcome.Ok || result.Content is not { } content)
-            return await NotFoundPage(http);
-        var html = await Render<DisplayScreen>(http, new()
-        {
-            [nameof(DisplayScreen.Content)] = content,
-            [nameof(DisplayScreen.FrameETag)] = FrameETag(result.ETag, 0)
-        });
+            return await NotFoundPage(http, retryUrl);
+        var html = await Render<DisplayScreen>(http, basicPage is { } index
+            ? new()
+            {
+                [nameof(DisplayScreen.Content)] = content,
+                [nameof(DisplayScreen.Basic)] = BasicScreenFor(content, index,
+                    (http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow())
+            }
+            : new()
+            {
+                [nameof(DisplayScreen.Content)] = content,
+                [nameof(DisplayScreen.FrameETag)] = FrameETag(result.ETag, 0)
+            });
         return await Html(http, StatusCodes.Status200OK, "<!DOCTYPE html>\n" + html);
     }
+
+    /// <summary>
+    /// The basic screen for a requested page: the page wraps around the page count; the meta refresh moves to the
+    /// next page after this page's duration when there are several pages, else reloads after the refresh interval.
+    /// </summary>
+    internal static DisplayScreen.BasicScreen BasicScreenFor(DisplayContentDTO content, int requested, DateTimeOffset now)
+    {
+        var pages = (content.Pages ?? []).OrderBy(p => p.Order).ToArray();
+        var index = pages.Length == 0 ? 0 : requested % pages.Length;
+        var seconds = pages.Length > 1 ? pages[index].DurationSeconds : content.RefreshSeconds;
+        var next = pages.Length == 0 ? 0 : (index + 1) % pages.Length;
+        return new(index, Math.Max(1, seconds), BasicUrl(content.Slug, next), now);
+    }
+
+    /// <summary>A short relative path (old kiosk browsers), the slug percent-encoded: <c>/display/{slug}/basic</c> for
+    /// page 0, else <c>/display/{slug}/basic/{page}</c>.</summary>
+    internal static string BasicUrl(string slug, int page) =>
+        $"/display/{Uri.EscapeDataString(slug)}/basic" +
+        (page > 0 ? "/" + page.ToString(System.Globalization.CultureInfo.InvariantCulture) : "");
 
     private static async Task<IResult> Content(string slug, HttpContext http, DisplayContentReader reader, CancellationToken ct)
     {
@@ -191,12 +239,13 @@ internal static class DisplayScreenEndpoints
         return value.Length == 0 || value.Any(c => c is '"' or ',' or ' ' || char.IsControl(c)) ? null : value;
     }
 
-    private static async Task<IResult> NotFoundPage(HttpContext http) =>
+    private static async Task<IResult> NotFoundPage(HttpContext http, string? refreshUrl) =>
         await Html(http, StatusCodes.Status404NotFound, await Render<DisplayScreenMessage>(http, new()
         {
             [nameof(DisplayScreenMessage.Language)] = BrowserLanguage(http),
             // A kiosk left on a disabled screen picks it up again once it is re-enabled.
-            [nameof(DisplayScreenMessage.RetrySeconds)] = NotFoundRetrySeconds
+            [nameof(DisplayScreenMessage.RetrySeconds)] = NotFoundRetrySeconds,
+            [nameof(DisplayScreenMessage.RefreshUrl)] = refreshUrl
         }));
 
     private static Task<IResult> Html(HttpContext http, int status, string html)

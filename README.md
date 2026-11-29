@@ -394,6 +394,21 @@ Displays outage on first load is a 503 page that retries after 30 s. See
 `WebUI.Mud.Client/Components/Displays`; `node --test src/VeloTime.Platform.Test/DisplayScreen.test.mjs` (run in CI)
 covers the script's timing rules and its poll, rotation and reload loop.
 
+**Basic screens.** Kiosk browsers that do not run JavaScript use `/display/{slug}/basic`: the server renders one page
+as a complete document with no `<script>` and a `<meta http-equiv="refresh">` to the next page,
+`/display/{slug}/basic/{page}` (page 0 is `/display/{slug}/basic`; pages 0–19 as for frames, wrapping around the
+page count, 400 outside that range). Each page shows for its own duration when the display has several pages, else the
+page reloads itself after `refreshSeconds`; every reload fetches fresh data. The clock shows the render time (HH:mm,
+it does not tick) and "Updated" the composition time. Headers, CSP, `no-cache`, the `X-VeloTime-Display` marker and
+the absence of cookies match the script screen; the 404 and 503 pages of a basic URL refresh back to
+`/display/{slug}/basic`. There is no offline marker: a failed reload shows whatever the browser shows, as v1 did. For
+engines without container queries, every container-unit size in `velotime.css` is preceded by the same value in
+viewport units (the screen document's frame is the viewport), custom properties and `var()` declarations take
+container units only under `@supports (width: 1cqmin)`, and portrait screens stack columns with a
+`@media (max-aspect-ratio: 999/1000)` rule scoped to `.vt-display-screen`; the admin preview keeps container units.
+The editor's General tab shows the basic address with a copy button and an "Open basic screen" link, and the list's
+row actions can open it.
+
 Admins with the `Displays.Admin` policy (realm role `displays-admin` or `velotime-admin`) manage screens under
 **Info screens** in the admin rail. `/admin/displays` lists every screen with its address, facility, page count,
 on/off state and last seen time (browser-local; "Online" within two minutes), filtered by facility and text, with

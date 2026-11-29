@@ -475,6 +475,178 @@ public sealed class DisplayScreenTests
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/bff/displays/assets/not-a-guid")).StatusCode);
     }
 
+    [Fact]
+    public async Task BasicScreen_IsAScriptFreeDocumentThatRefreshesToTheNextPage()
+    {
+        var (app, api) = await App();
+        await using var _ = app;
+        var client = app.GetTestClient();
+
+        using var response = await client.GetAsync("/display/sample/basic");
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType!.MediaType);
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+        Assert.Equal(DisplayScreenEndpoints.ScreenSecurityPolicy, response.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.True(response.Headers.CacheControl!.NoCache);
+        Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("1", response.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
+        Assert.StartsWith("<!DOCTYPE html>", html);
+        Assert.DoesNotContain("<script", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("display.js", html);
+        Assert.DoesNotContain("data-frame-etag", html);
+        Assert.DoesNotContain("style=", html);
+        Assert.Contains("class=\"vt-display-screen vt-display-screen-basic\"", html);
+        // Four pages of 12, 12, 12 and 8 seconds: each page shows for its own duration, then the next.
+        Assert.Contains("<meta http-equiv=\"refresh\" content=\"12;url=/display/sample/basic/1\" />", html);
+        Assert.Contains("data-page=\"0\"", html);
+        // The clock is the render time (18:35 UTC is 19:35 in Oslo), not the content's composition time.
+        Assert.Contains("<time class=\"vt-display-clock\" data-display-clock>19:35</time>", html);
+        // "Updated" is the composition time, with seconds (the fake API composes at request time).
+        Assert.Matches("Updated <time data-display-updated>\\d{2}:\\d{2}:\\d{2}</time>", html);
+        Assert.All(api.Requests, request => Assert.Null(request.Headers.Authorization));
+
+        var third = await client.GetStringAsync("/display/sample/basic/2");
+        Assert.Contains("data-page=\"2\"", third);
+        Assert.Contains("content=\"12;url=/display/sample/basic/3\"", third);
+        var last = await client.GetStringAsync("/display/sample/basic/3");
+        Assert.Contains("data-page=\"3\"", last);
+        Assert.Contains("content=\"8;url=/display/sample/basic\"", last);
+        // Pages wrap around the page count, as frames do.
+        var wrapped = await client.GetStringAsync("/display/sample/basic/5");
+        Assert.Contains("data-page=\"1\"", wrapped);
+        Assert.Contains("content=\"12;url=/display/sample/basic/2\"", wrapped);
+        Assert.Contains("<h1 class=\"vt-display-title\">This season</h1>", wrapped);
+
+        // The page range is the frame route's: 400 outside 0-19, and a non-number is not a basic-screen route.
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/display/sample/basic/-1")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/display/sample/basic/20")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/display/sample/basic/x")).StatusCode);
+
+        // The script screen is unchanged.
+        Assert.Contains("<script type=\"module\" src=\"/display.js\"></script>", await client.GetStringAsync("/display/sample"));
+    }
+
+    [Fact]
+    public async Task BasicScreen_WithOnePageOrNoneReloadsItselfAfterTheRefreshInterval()
+    {
+        var content = DisplaySamples.Content(Now);
+        var api = new DisplaySamples.FakeDisplaysApi(slug => slug switch
+        {
+            "single" => content with { Slug = "single", RefreshSeconds = 25, Pages = [content.Pages![0]] },
+            "empty" => content with { Slug = "empty", RefreshSeconds = 15, Pages = [] },
+            _ => null
+        });
+        var (app, _) = await App(api);
+        await using var __ = app;
+        var client = app.GetTestClient();
+
+        var single = await client.GetStringAsync("/display/single/basic");
+        Assert.Contains("<meta http-equiv=\"refresh\" content=\"25;url=/display/single/basic\" />", single);
+        Assert.Contains("content=\"25;url=/display/single/basic\"", await client.GetStringAsync("/display/single/basic/7"));
+        var empty = await client.GetStringAsync("/display/empty/basic");
+        Assert.Contains("content=\"15;url=/display/empty/basic\"", empty);
+        Assert.Contains("Nothing to show yet", empty);
+    }
+
+    [Fact]
+    public async Task BasicScreen_NotFoundAndOutagePagesRefreshBackToTheBasicScreen()
+    {
+        var (app, api) = await App();
+        await using var _ = app;
+        var client = app.GetTestClient();
+
+        using (var unknown = await client.GetAsync("/display/nope/basic/2"))
+        {
+            var html = await unknown.Content.ReadAsStringAsync();
+            Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+            Assert.Contains("Screen not found", html);
+            Assert.Contains($"content=\"{DisplayScreenEndpoints.NotFoundRetrySeconds};url=/display/nope/basic\"", html);
+            Assert.DoesNotContain("<script", html);
+            Assert.False(unknown.Headers.Contains("Set-Cookie"));
+            Assert.Equal("1", unknown.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
+            Assert.Equal(DisplayScreenEndpoints.ScreenSecurityPolicy, unknown.Headers.GetValues("Content-Security-Policy").Single());
+        }
+        // The slug from the URL is encoded in the refresh target.
+        using (var malformed = await client.GetAsync("/display/a%22b%3Cc/basic"))
+            Assert.Contains("url=/display/a%22b%3Cc/basic\"", await malformed.Content.ReadAsStringAsync());
+        // The script screen's 404 keeps reloading itself.
+        Assert.Contains($"content=\"{DisplayScreenEndpoints.NotFoundRetrySeconds}\"", await (await client.GetAsync("/display/nope")).Content.ReadAsStringAsync());
+
+        api.Override = _ => throw new HttpRequestException("down");
+        using var outage = await client.GetAsync("/display/sample/basic/1");
+        var page = await outage.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, outage.StatusCode);
+        Assert.Contains("Screen unavailable", page);
+        Assert.Contains($"content=\"{DisplayScreenEndpoints.UnavailableRetrySeconds};url=/display/sample/basic\"", page);
+        Assert.Equal("1", outage.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
+    }
+
+    [Fact]
+    public void ScreenCss_EveryContainerUnitHasAViewportFallbackAndPortraitStacksWithoutContainerQueries()
+    {
+        var css = File.ReadAllText(Path.Combine(FindRepository(), "src", "WebUI.Mud", "wwwroot", "css", "velotime.css"));
+        var start = css.IndexOf(".vt-display {", StringComparison.Ordinal);
+        Assert.True(start > 0);
+        var block = System.Text.RegularExpressions.Regex.Replace(css[start..], @"/\*.*?\*/", "", System.Text.RegularExpressions.RegexOptions.Singleline);
+        // Ranges of the @supports (width: 1cqmin) blocks, where container units need no fallback.
+        var supported = new List<(int Start, int End)>();
+        for (var at = block.IndexOf("@supports (width: 1cqmin)", StringComparison.Ordinal); at >= 0;
+             at = block.IndexOf("@supports (width: 1cqmin)", at + 1, StringComparison.Ordinal))
+        {
+            var depth = 0;
+            var end = block.IndexOf('{', at);
+            for (; end < block.Length; end++)
+                if (block[end] == '{') depth++;
+                else if (block[end] == '}' && --depth == 0) break;
+            supported.Add((at, end));
+        }
+        Assert.NotEmpty(supported);
+        var cq = new System.Text.RegularExpressions.Regex(@"\b(\d*\.?\d+)(cqmin|cqmax|cqw|cqh|cqi|cqb)\b");
+        var checkedDeclarations = 0;
+        var offset = 0;
+        foreach (var declaration in block.Split(';', '{', '}'))
+        {
+            var at = block.IndexOf(declaration, offset, StringComparison.Ordinal);
+            offset = at + declaration.Length;
+            var trimmed = declaration.Trim();
+            if (!cq.IsMatch(declaration) || trimmed.StartsWith('@')) continue;
+            if (supported.Any(range => at > range.Start && at < range.End)) continue;
+            // A custom property or a declaration with var() is checked only when computed, so it cannot fall back to an
+            // earlier declaration: those take container units under @supports only.
+            Assert.False(trimmed.StartsWith("--", StringComparison.Ordinal) || trimmed.Contains("var(", StringComparison.Ordinal),
+                $"Container units with no possible fallback outside @supports: {trimmed}");
+            var fallback = cq.Replace(trimmed, m => m.Groups[1].Value + m.Groups[2].Value switch
+            {
+                "cqmin" => "vmin", "cqmax" => "vmax", "cqw" or "cqi" => "vw", _ => "vh"
+            });
+            var preceding = block[..at].TrimEnd();
+            Assert.True(preceding.EndsWith(fallback + ";", StringComparison.Ordinal) || preceding.EndsWith(fallback, StringComparison.Ordinal),
+                $"No viewport fallback before: {trimmed}");
+            checkedDeclarations++;
+        }
+        Assert.True(checkedDeclarations > 30, $"Only {checkedDeclarations} container-unit declarations found.");
+        Assert.Contains("@media (max-aspect-ratio: 999/1000)", block);
+        Assert.Contains(".vt-display-screen .vt-display-layout-twocolumns .vt-display-body", block);
+        // Theme colours avoid color-mix, which older engines drop (custom properties cannot fall back).
+        var themes = css[css.IndexOf(".vt-display-theme-light {", StringComparison.Ordinal)..start];
+        Assert.DoesNotContain("color-mix", themes[..themes.IndexOf("html.vt-display-document", StringComparison.Ordinal)]);
+    }
+
+    private static string FindRepository()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+            if (File.Exists(Path.Combine(directory.FullName, "VeloTimer.sln"))) return directory.FullName;
+        throw new InvalidOperationException("Could not locate the repository.");
+    }
+
+    /// <summary>The basic screen's render time.</summary>
+    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
     private static async Task<HttpResponseMessage> Get(HttpClient client, string path, string ifNoneMatch)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
@@ -523,6 +695,7 @@ public sealed class DisplayScreenTests
         builder.Services.AddHttpClient(DisplayContentReader.ClientName, client => client.BaseAddress = new("http://displays.invalid"))
             .ConfigurePrimaryHttpMessageHandler(() => api);
         builder.Services.AddScoped<DisplayContentReader>();
+        builder.Services.AddSingleton<TimeProvider>(new FixedTime(Now.AddMinutes(5)));
         var app = builder.Build();
         app.UseAuthentication(); app.UseAuthorization(); app.UseAntiforgery();
         app.MapDisplayScreenEndpoints();

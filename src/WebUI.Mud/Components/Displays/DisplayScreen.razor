@@ -3,24 +3,39 @@
 @using VeloTime.WebUI.Mud.Client.Components.Displays
 @* The whole info-screen document: no app shell, notification bell, cookie banner, Blazor or MudBlazor script.
    Rendered by DisplayScreenEndpoints with HtmlRenderer; page 0 is in the initial HTML, so it works without script.
-   display.js reads the data-* attributes on #vt-display-screen to poll, rotate and reload. *@
+   display.js reads the data-* attributes on #vt-display-screen to poll, rotate and reload.
+   Basic mode (/display/{slug}/basic, for kiosk browsers without JavaScript) renders the requested page with no script and a
+   meta refresh to the next page instead. *@
 <html lang="@Format.LanguageTag" class="vt-display-document vt-display-theme-@DisplayFormat.Code(Content.Theme)">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
     <meta name="color-scheme" content="@DisplayFormat.Code(Content.Theme)" />
+    @if (Basic is { } basic)
+    {
+        <meta http-equiv="refresh" content="@($"{basic.Seconds};url={basic.Url}")" />
+    }
     <title>@Content.Name</title>
     <link rel="stylesheet" href="/css/velotime.css" />
     <link rel="icon" type="image/png" href="/favicon.png" />
 </head>
 <body class="vt-display-screen-body">
-    <div id="vt-display-screen" class="vt-display-screen" data-slug="@Content.Slug" data-version="@Content.Version"
-         data-refresh-seconds="@Content.RefreshSeconds" data-time-zone="@Format.TimeZone.Id" data-language="@Format.LanguageTag"
-         data-pages="@Durations" data-frame-etag="@FrameETag">
-        <DisplayFrame Content="Content" PageIndex="0" />
-    </div>
-    <script type="module" src="/display.js"></script>
+    @if (Basic is { } basicPage)
+    {
+        <div class="vt-display-screen vt-display-screen-basic">
+            <DisplayFrame Content="Content" PageIndex="basicPage.PageIndex" Now="basicPage.Now" />
+        </div>
+    }
+    else
+    {
+        <div id="vt-display-screen" class="vt-display-screen" data-slug="@Content.Slug" data-version="@Content.Version"
+             data-refresh-seconds="@Content.RefreshSeconds" data-time-zone="@Format.TimeZone.Id" data-language="@Format.LanguageTag"
+             data-pages="@Durations" data-frame-etag="@FrameETag">
+            <DisplayFrame Content="Content" PageIndex="0" />
+        </div>
+        <script type="module" src="/display.js"></script>
+    }
 </body>
 </html>
 
@@ -28,6 +43,12 @@
     [Parameter, EditorRequired] public DisplayContentDTO Content { get; set; } = default!;
     /// <summary>The ETag of the embedded page-0 frame, so the first poll can answer 304.</summary>
     [Parameter] public string? FrameETag { get; set; }
+    /// <summary>Set for the no-JavaScript screen: the page to show, the render time for the clock and the meta refresh.</summary>
+    [Parameter] public BasicScreen? Basic { get; set; }
+
+    /// <summary>A basic (no-JavaScript) screen page and its meta refresh to <paramref name="Url"/> after
+    /// <paramref name="Seconds"/>. <paramref name="Url"/> is a relative URL; Razor encodes it in the attribute.</summary>
+    public sealed record BasicScreen(int PageIndex, int Seconds, string Url, DateTimeOffset Now);
 
     private DisplayFormat Format = default!;
     protected override void OnParametersSet() => Format = DisplayFormat.For(Content);
