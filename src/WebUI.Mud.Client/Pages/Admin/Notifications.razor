@@ -5,7 +5,7 @@
 @inherits PresentationComponentBase
 @inject INotificationsService Notices
 @inject UnsavedChangesTracker Unsaved
-@inject NotificationUiState UiState
+@inject NotificationsState Reader
 @implements IDisposable
 
 <PageTitle>@L["Notifications"]</PageTitle>
@@ -88,17 +88,8 @@
     protected override void OnInitialized()
     {
         _dirtyRegistration = Unsaved.Register(() => _editorOpen);
-        UiState.AuthenticationChanged += AuthChanged; UiState.RefreshRequested += RefreshRequested;
     }
-    private void AuthChanged()
-    {
-        if (UiState.Authenticated == false)
-        {
-            _epoch++; _items = []; CloseEditor(); _status = null; _error = "SignInRequired";
-            _ = InvokeAsync(StateHasChanged);
-        }
-    }
-    private void RefreshRequested() { if (UiState.Authenticated != false) _ = InvokeAsync(async () => { await Load(); StateHasChanged(); }); }
+    private void RefreshRequested() => _ = InvokeAsync(async () => { await Load(); StateHasChanged(); });
     protected override async Task OnAfterRenderAsync(bool firstRender) { if (firstRender) { await Load(); StateHasChanged(); } }
     private async Task Load()
     {
@@ -152,6 +143,8 @@
             if (epoch != _epoch || _disposed) return;
             _items = _items.Where(n => n.Id != saved.Id).Append(saved).OrderByDescending(n => n.StartsAtUtc).ToList();
             CloseEditor(); _status = "NotificationsSaved";
+            // The admin's own bell and banner show the change at once.
+            _ = Reader.RefreshAsync();
         }
         catch (NotificationUiException e) { Error(e); }
         catch (PresentationValidationException e) { _error = e.ResourceKey; }
@@ -181,6 +174,7 @@
             if (epoch != _epoch || _disposed) return;
             _items = _items.Select(n => n.Id == saved.Id ? saved : n).ToList();
             _ending = null; _status = "NotificationsEnded";
+            _ = Reader.RefreshAsync();
         }
         catch (NotificationUiException e) { Error(e); }
         catch (OperationCanceledException) { }
@@ -201,7 +195,6 @@
     public void Dispose()
     {
         _disposed = true; _epoch++;
-        UiState.AuthenticationChanged -= AuthChanged; UiState.RefreshRequested -= RefreshRequested;
         _dirtyRegistration?.Dispose(); _lifetime.Cancel(); _lifetime.Dispose();
     }
 }
