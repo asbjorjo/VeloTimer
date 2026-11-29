@@ -130,6 +130,8 @@ Every result-affecting config item gets **effective-dated versions** over a half
 | Statistics item/config existence (when a definition starts counting) | Statistics | none | A version's `ValidFrom` gives this for free. |
 | Manual invalidations | Statistics | per entry | Not config. They stay attached to the entry by deterministic ID (§5.4). |
 
+An admin edit without an effective date applies changed **course points** (start, end, required checkpoints and their layout) to all history, and every other changed value from now (decided 2026-11-29). Course points define what an entry measures, so passings replayed from before the edit must not produce valid entries that skip a checkpoint. A dated edit applies everything from its date.
+
 ### 4.3 Config history is read through the shared cache
 
 Statistics does not copy config into its own tables. It reads each owner's time-bound history through HybridCache (FusionCache with the Redis L2 and backplane), so every replica shares one copy and eviction reaches all of them. The owning service stays the single source of truth, and there is no replica schema or bootstrap snapshot to maintain. This replaces the per-sample `Distance2Async` call (S3) with a cached read. The rules below make that safe for recompute:
