@@ -83,7 +83,7 @@
                     <MudTd DataLabel="@L["SessionTimeOnTrack"]" Class="numeric">@RiderSessionFormat.Span(context.TimeOnTrack)</MudTd>
                     <MudTd DataLabel="@L["SessionMovingTime"]" Class="numeric">@RiderSessionFormat.Span(context.MovingTime)</MudTd>
                     <MudTd DataLabel="@L["Distance"]" Class="numeric">@RiderSessionFormat.Distance(Display, context.DistanceMetres)</MudTd>
-                    <MudTd DataLabel="@L["SessionItems"]">@string.Join(", ", context.Items.Select(item => item.Name))</MudTd>
+                    <MudTd DataLabel="@L["SessionItems"]">@string.Join(", ", StatisticsItemOrder.Sort(context.Items, item => item.Name).Select(item => item.Name))</MudTd>
                 </RowTemplate>
             </AdminTable>
         </LoadState>

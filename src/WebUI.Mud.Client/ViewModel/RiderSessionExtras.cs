@@ -98,6 +98,7 @@ public static class RiderSessionExtras
     public static IReadOnlyList<RiderSessionItemDTO> TrendItems(IEnumerable<RiderSessionSummaryDTO> sessions, IReadOnlyList<Guid> saved)
     {
         var seen = sessions.SelectMany(s => s.Items).DistinctBy(i => i.StatisticsItemId).ToList();
-        return seen.OrderBy(i => saved.Contains(i.StatisticsItemId) ? saved.ToList().IndexOf(i.StatisticsItemId) : int.MaxValue).ToList();
+        // Saved items first, then the rest; each group in the standard item order (lap first, then by distance).
+        return StatisticsItemOrder.Sort(seen, i => i.Name).OrderBy(i => saved.Contains(i.StatisticsItemId) ? 0 : 1).ToList();
     }
 }
