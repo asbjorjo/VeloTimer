@@ -98,7 +98,7 @@ public sealed class DisplaysApiTests(PostgresFixture database) : IClassFixture<P
         var pages = created.Display.Pages;
         var edited = created.Display with
         {
-            Name = "Records", IsEnabled = false, Theme = DisplayTheme.Light,
+            Name = "Records", IsEnabled = true, Theme = DisplayTheme.Light,
             Pages = [pages[1], pages[0] with { Layout = DisplayPageLayout.Single, Panels = [pages[0].Panels[0] with { Settings = pages[0].Panels[0].Settings with { Rows = 5 } }] }]
         };
         var updated = await Read<DisplayAdministrationDTO>(await client.PutAsJsonAsync(DisplayRoutes.DisplayPath(created.Id),
@@ -115,6 +115,8 @@ public sealed class DisplaysApiTests(PostgresFixture database) : IClassFixture<P
             new DuplicateDisplayRequest("records-copy")), HttpStatusCode.Created);
         Assert.Equal("Records (copy)", copy.Display.Name);
         Assert.Equal("records-copy", copy.Display.Slug);
+        Assert.True(updated.Display.IsEnabled);
+        Assert.False(copy.Display.IsEnabled);
         Assert.Equal(1, copy.Version);
         Assert.Empty(copy.Display.Pages.Select(p => p.Id).Intersect(updated.Display.Pages.Select(p => p.Id)));
         Assert.Equal(updated.Display.Pages.Count, copy.Display.Pages.Count);

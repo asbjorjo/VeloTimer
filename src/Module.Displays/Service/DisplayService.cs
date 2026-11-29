@@ -80,7 +80,19 @@ public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferenc
         display.UpdatedAtUtc = DisplayMapper.Microseconds(clock.GetUtcNow());
         display.UpdatedBy = author;
         // The versioned row update runs first: it takes the row lock and fails a concurrent writer with 409.
-        await Save(normalised.Slug, ct);
+        try
+        {
+            await Save(normalised.Slug, ct);
+        }
+        catch (DisplayException e) when (e.Code == DisplayErrorCodes.VersionConflict)
+        {
+            // No row matched: when another admin deleted the display meanwhile, say so instead of 409.
+            await transaction.RollbackAsync(ct);
+            db.ChangeTracker.Clear();
+            if (!await db.Displays.AsNoTracking().AnyAsync(d => d.Id == id, ct))
+                throw new DisplayException(404, DisplayErrorCodes.NotFound);
+            throw;
+        }
 
         await db.Pages.Where(p => p.DisplayId == id).ExecuteDeleteAsync(ct);
         await db.AssetUses.Where(u => u.DisplayId == id).ExecuteDeleteAsync(ct);
@@ -107,7 +119,8 @@ public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferenc
         }
         var copy = draft with
         {
-            Slug = request.Slug, Name = name,
+            // A copy starts disabled, so it is not public at its new slug before an admin has checked it.
+            Slug = request.Slug, Name = name, IsEnabled = false,
             Pages = draft.Pages.Select(p => p with { Id = null, Panels = p.Panels.Select(x => x with { Id = null }).ToArray() }).ToArray()
         };
         return await CreateAsync(copy, author, ct);

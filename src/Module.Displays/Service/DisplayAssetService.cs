@@ -82,7 +82,10 @@ public sealed class DisplayAssetService(DisplaysDbContext db, TimeProvider clock
         catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.ForeignKeyViolation)
         {
             await ThrowIfInUse(id, ct);
-            throw;
+            // A concurrent save held the asset and has since let it go: still report it as in use, so
+            // the caller retries instead of getting a 500.
+            throw new DisplayException(409, DisplayErrorCodes.AssetInUse,
+                new Dictionary<string, object?> { ["displays"] = Array.Empty<DisplayReferenceDTO>() });
         }
         if (deleted == 0) throw new DisplayException(404, DisplayErrorCodes.NotFound);
     }

@@ -15,9 +15,9 @@ document is [VeloTime.Module.Displays.Api.json](VeloTime.Module.Displays.Api.jso
 | `GET /api/admin/displays?facilityId=` | `Displays.Admin` | `DisplaySummaryDTO[]` by name, optionally for one facility |
 | `POST /api/admin/displays` | `Displays.Admin` | 201 `DisplayAdministrationDTO`; body `DisplayDraftDTO` |
 | `GET /api/admin/displays/{id}` | `Displays.Admin` | `DisplayAdministrationDTO` with pages and panels |
-| `PUT /api/admin/displays/{id}` | `Displays.Admin` | `DisplayAdministrationDTO`; body `UpdateDisplayRequest(expectedVersion, display)`. Replaces the whole display atomically; 409 on a stale version |
+| `PUT /api/admin/displays/{id}` | `Displays.Admin` | `DisplayAdministrationDTO`; body `UpdateDisplayRequest(expectedVersion, display)`. Replaces the whole display atomically; 409 on a stale version, 404 when the display was deleted meanwhile |
 | `DELETE /api/admin/displays/{id}` | `Displays.Admin` | 204; pages, panels and asset uses cascade |
-| `POST /api/admin/displays/{id}/duplicate` | `Displays.Admin` | 201 `DisplayAdministrationDTO`; body `DuplicateDisplayRequest(slug, name?)`; name defaults to "{name} (copy)" |
+| `POST /api/admin/displays/{id}/duplicate` | `Displays.Admin` | 201 `DisplayAdministrationDTO`; body `DuplicateDisplayRequest(slug, name?)`; name defaults to "{name} (copy)"; the copy is always disabled |
 | `POST /api/admin/displays/preview` | `Displays.Admin` | `DisplayDraftDTO`: the draft validated and normalised, not saved |
 | `GET /api/admin/displays/assets` | `Displays.Admin` | `DisplayAssetDTO[]` by name (no bytes) |
 | `POST /api/admin/displays/assets` | `Displays.Admin` | 201 `DisplayAssetUploadDTO(asset, sanitized, removed)`; body `UploadDisplayAssetRequest(name, data, contentType?)` |
