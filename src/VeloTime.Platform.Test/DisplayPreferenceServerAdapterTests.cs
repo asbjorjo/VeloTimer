@@ -84,8 +84,7 @@ public sealed class DisplayPreferenceServerAdapterTests
             builder.ConfigureTestServices(services =>
             {
                 // This host checks scoped display-preference registration and browser
-                // initialization only; do not start unrelated production consumers
-                // (including the Notifications Service Bus bridge).
+                // initialization only; do not start unrelated hosted services.
                 foreach (var descriptor in services.Where(descriptor => descriptor.ServiceType == typeof(IHostedService)).ToArray())
                     services.Remove(descriptor);
                 foreach (var descriptor in services.Where(descriptor => descriptor.ServiceType == typeof(IJSRuntime)).ToArray())

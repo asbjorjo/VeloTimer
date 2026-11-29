@@ -76,7 +76,7 @@ public sealed partial class WebUiBffTests
     }
 
     [Fact]
-    public async Task OidcCallback_NotificationsForwardsOnlyExistingUserBearerAndTrustedSessionCapability()
+    public async Task OidcCallback_NotificationsForwardOnlyTheSignedInUsersBearer()
     {
         var profiles = PlatformServiceTests.TestProxy.Create<Contracts.IProfilesClient>((_, _) => Snapshot());
         await using var harness = await OidcHarness.StartAsync(profiles, restorePreFixIssuerDelete: false);
@@ -85,10 +85,6 @@ public sealed partial class WebUiBffTests
             Assert.Equal(HttpStatusCode.OK, anonymous.StatusCode);
         Assert.Null(Assert.Single(harness.NotificationAuthorization));
         await harness.SignInThroughOidcCallbackAsync(client);
-        using var session = await client.GetAsync("api/notifications/session");
-        Assert.Equal(new NotificationSessionStatus(true, true),
-            await session.Content.ReadFromJsonAsync<NotificationSessionStatus>());
-        Assert.DoesNotContain(OidcSession, await session.Content.ReadAsStringAsync());
         for (var i = 0; i < 2; i++)
         {
             using var active = await client.GetAsync("api/notifications/active");
@@ -235,15 +231,21 @@ public sealed partial class WebUiBffTests
             builder.Services.AddTransient<CookieEvents>();
             builder.Services.AddTransient<OidcEvents>();
             builder.Services.AddOpenIdConnectAccessTokenManagement();
+            StubHandler NotificationsApi() => new(request =>
+            {
+                harness.NotificationAuthorization.Add(request.Headers.Authorization?.ToString());
+                Assert.All(request.Headers, header => Assert.Contains(header.Key, new[] { "Authorization", "Accept" }));
+                var now = DateTimeOffset.UtcNow;
+                return Task.FromResult(Json(new ActiveNotificationsDTO(now, null, [])));
+            });
             builder.Services.AddNotificationsClient().AddDefaultAccessTokenResiliency()
                 .AddUserAccessTokenHandler()
-                .ConfigurePrimaryHttpMessageHandler(() => new StubHandler(request =>
-                {
-                    harness.NotificationAuthorization.Add(request.Headers.Authorization?.ToString());
-                    Assert.All(request.Headers, header => Assert.Contains(header.Key, new[] { "Authorization", "Accept" }));
-                    var now = DateTimeOffset.UtcNow;
-                    return Task.FromResult(Json(new ActiveNotificationsDTO(now, null, [])));
-                }));
+                .ConfigurePrimaryHttpMessageHandler(NotificationsApi);
+            builder.Services.AddHttpClient(VeloTime.WebUI.Mud.Notifications.NotificationListReader.AnonymousClientName,
+                    client => client.BaseAddress = new("https://notifications.invalid"))
+                .ConfigurePrimaryHttpMessageHandler(NotificationsApi);
+            builder.Services.AddScoped<VeloTime.WebUI.Mud.Notifications.NotificationListReader>();
+            builder.Services.AddSingleton(TimeProvider.System);
             builder.Services.AddAuthorization(options => options.AddPolicy("Notifications.Admin",
                 policy => policy.RequireAuthenticatedUser().RequireClaim("velotime_permission", "velotime.admin")));
 

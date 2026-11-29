@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using MudBlazor;
 using MudBlazor.Services;
 using VeloTime.WebUI.Mud.Client;
@@ -39,8 +40,8 @@ builder.Services.AddScoped<ILoopHealthAdministrationService, LoopHealthAdministr
 builder.Services.AddScoped<IAdminLookupService, AdminLookupHttpService>();
 builder.Services.AddScoped<IProfileService, ProfileHttpService>();
 builder.Services.AddScoped<IAuthDebugService, AuthDebugHttpService>();
-builder.Services.AddScoped<INotificationsService, NotificationsBrowserService>();
-builder.Services.AddScoped<NotificationUiState>();
-builder.Services.AddScoped<INotificationRefreshSource, WasmNotificationRefreshSource>();
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.AddScoped<INotificationsService, NotificationsHttpService>();
+builder.Services.AddScoped<NotificationsState>();
 
 await builder.Build().RunAsync();

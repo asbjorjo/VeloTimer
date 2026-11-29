@@ -54,11 +54,7 @@ public sealed class MainLayoutCacheIdentityTests
         builder.Services.AddScoped<DisplayPreferenceState>();
         builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
         builder.Services.AddScoped<UnsavedChangesTracker>();
-        builder.Services.AddScoped<NotificationUiState>();
-        builder.Services.AddSingleton<INotificationRefreshSource, RecordingNotificationRefreshSource>();
-        var notifications = PlatformServiceTests.TestProxy.Create<INotificationsService>((_, _) =>
-            throw new InvalidOperationException("Prerender must not request notification snapshots."));
-        builder.Services.AddSingleton(notifications);
+        var notifications = EmptyNotifications.Add(builder.Services);
         await using var provider = builder.Services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
         await using var renderer = new HtmlRenderer(scope.ServiceProvider, provider.GetRequiredService<ILoggerFactory>());
@@ -87,8 +83,8 @@ public sealed class MainLayoutCacheIdentityTests
             Assert.Contains("Body for current user", root.ToHtmlString());
         });
         Assert.Equal(2, preferences.Reads);
-        Assert.Empty(((PlatformServiceTests.TestProxy)(object)notifications).Calls);
-        Assert.Equal(0, ((RecordingNotificationRefreshSource)provider.GetRequiredService<INotificationRefreshSource>()).Subscriptions);
+        // Notices load once per page during prerender, independent of the display-preference identity.
+        Assert.Single(notifications.ETags);
     }
 
     private static Task Invoke(MainLayout layout, string method, object argument) =>
