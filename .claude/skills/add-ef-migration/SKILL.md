@@ -14,6 +14,7 @@ Migrations live in the **core** project, `src/Module.{Domain}/Migrations/` (or `
 | Statistics | `src/Module.Statistics` | `StatisticsDbContext` |
 | Profiles | `src/Module.Profiles` | `ProfilesDbContext` |
 | Notifications | `src/Module.Notifications` | `NotificationsDbContext` |
+| Displays | `src/Module.Displays` | `DisplaysDbContext` |
 | Agent outbox | `src/Agent` | `AgentDbContext` |
 
 ## Steps
@@ -32,7 +33,7 @@ Migrations live in the **core** project, `src/Module.{Domain}/Migrations/` (or `
    ```
 
 4. Review the generated `<timestamp>_AddSomething.cs`, its `.Designer.cs`, and the `*ModelSnapshot.cs` diff:
-   - The tables belong to the module's own default schema (`timing`, `facility`, `statistics`, `profiles`, `notifications`, `agent`). Nothing should touch another module's schema.
+   - The tables belong to the module's own default schema (`timing`, `facility`, `statistics`, `profiles`, `notifications`, `displays`, `agent`). Nothing should touch another module's schema.
    - Columns are snake_case, timestamps are UTC (`timestamp with time zone`), and quantities are in base SI units.
    - Check data safety: new non-null columns need a default or a backfill, renames should not show up as drop-and-add, and indexes on large tables need a deployment note.
    - Hand-written SQL (`migrationBuilder.Sql`) must be idempotent where re-runs are possible.

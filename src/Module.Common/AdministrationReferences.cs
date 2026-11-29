@@ -35,7 +35,7 @@ public sealed class AdministrationReferences(HttpClient client, IHttpContextAcce
 
     private async Task<TResponse?> ReadAsync<TResponse>(string module, string path, bool allowMissing, CancellationToken cancellationToken)
     {
-        if (module is not ("facilities" or "timing" or "statistics")) throw new ArgumentException("Unknown module.");
+        if (module is not ("facilities" or "timing" or "statistics" or "displays")) throw new ArgumentException("Unknown module.");
         using var request = new HttpRequestMessage(HttpMethod.Get, $"https+http://module-{module}-api/api/{module}/references/{path}");
         if (AuthenticationHeaderValue.TryParse(accessor.HttpContext?.Request.Headers.Authorization.ToString(), out var authorization))
             request.Headers.Authorization = authorization;

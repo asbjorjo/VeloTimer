@@ -1,0 +1,469 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Statistics.Interface.Data;
+using VeloTime.Module.Statistics.Model;
+
+namespace VeloTime.Module.Statistics.Api.Test;
+
+/// <summary>
+/// Facility-scoped public latest, leaderboard and lap-totals endpoints. Each behavior runs on SQLite and,
+/// when configured, on an isolated PostgreSQL database, which is the provider that matters in production.
+/// </summary>
+public sealed class PublicFacilityStatisticsTests
+{
+    private static readonly DateTime T0 = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly Guid Facility = PublicStatisticsTestHost.Facility;
+
+    // ---- latest ----
+
+    [Fact]
+    public async Task Latest_NewestFirstAcrossConfigurationsWithLimits() => await AssertLatest(false);
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task PostgreSql_Latest_NewestFirstAcrossConfigurationsWithLimits() => await AssertLatest(true);
+
+    private static async Task AssertLatest(bool postgres)
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres);
+        var first = Config("200m");
+        var second = Config(first.StatisticsItem);
+        var rider = Profile("Rider");
+        var rows = new List<object>();
+        // 17 eligible entries alternating between the item's two configurations, newest at minute 17.
+        for (var minute = 1; minute <= 17; minute++)
+            rows.Add(Entry(minute % 2 == 0 ? first : second, rider, 20, T0.AddMinutes(minute),
+                id: Guid.Parse($"{minute:D8}-0000-0000-0000-000000000000"), distance: minute == 17 ? null : 200));
+        // A tie on TimeEnd is broken by entry ID descending.
+        rows.Add(Entry(first, rider, 21, T0.AddMinutes(17), id: Guid.Parse("ffffffff-0000-0000-0000-000000000000")));
+        // Newer but ineligible: invalid, private, unlinked, other facility, other item.
+        var invalid = Entry(first, rider, 5, T0.AddHours(1));
+        invalid.IsValid = false;
+        invalid.InvalidReason = StatisticsEntryInvalidReason.BelowMinimumDuration;
+        rows.AddRange([invalid, Entry(first, Profile("Private", false), 5, T0.AddHours(1)),
+            Entry(first, null, 5, T0.AddHours(1)),
+            Entry(first, rider, 5, T0.AddHours(1), PublicStatisticsTestHost.OtherFacility),
+            Entry(Config("Lap"), rider, 5, T0.AddHours(1))]);
+        await host.SeedAsync(rows.ToArray());
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+
+        using var response = await client.GetAsync(Latest(first.StatisticsItemId, ""));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var json = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("userId", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("transponder", json, StringComparison.OrdinalIgnoreCase);
+        var entries = (await response.Content.ReadFromJsonAsync<PublicLatestEntriesDTO>())!.Entries;
+        Assert.Equal(PublicFacilityStatisticsQuery.DefaultLatestLimit, entries.Count);
+        Assert.Equal(Guid.Parse("ffffffff-0000-0000-0000-000000000000"), entries[0].Id);
+        Assert.Equal(Guid.Parse("00000017-0000-0000-0000-000000000000"), entries[1].Id);
+        Assert.Equal(Enumerable.Range(4, 14).Reverse().Select(minute => T0.AddMinutes(minute)),
+            entries.Skip(1).Select(entry => entry.TimeEnd.UtcDateTime));
+        Assert.All(entries, entry => Assert.Equal(TimeSpan.Zero, entry.TimeEnd.Offset));
+        Assert.All(entries, entry => Assert.Equal("Rider", entry.ProfileName));
+        Assert.All(entries, entry => Assert.Empty(entry.SplitDurations));
+        Assert.Null(entries[1].DistanceMetres);
+        Assert.Equal(200, entries[2].DistanceMetres);
+        Assert.Equal(TimeSpan.FromSeconds(20), entries[2].Duration);
+        Assert.Equal(10, entries[2].SpeedMetresPerSecond, 10);
+
+        var three = await Get<PublicLatestEntriesDTO>(client, Latest(first.StatisticsItemId, "&limit=3"));
+        Assert.Equal(entries.Take(3).Select(entry => entry.Id), three.Entries.Select(entry => entry.Id));
+        Assert.Equal(18, (await Get<PublicLatestEntriesDTO>(client, Latest(first.StatisticsItemId, "&limit=50"))).Entries.Count);
+        Assert.Empty((await Get<PublicLatestEntriesDTO>(client, Latest(Guid.NewGuid(), ""))).Entries);
+
+        await host.MutateAsync(async storage =>
+            (await storage.Set<StatsProfile>().SingleAsync(profile => profile.UserId == rider.UserId)).IsPublic = false);
+        Assert.Empty((await Get<PublicLatestEntriesDTO>(client, Latest(first.StatisticsItemId, ""))).Entries);
+        if (postgres)
+            Assert.Contains(host.Sql.Commands, command => command.Text.Contains("ORDER BY", StringComparison.Ordinal)
+                && command.Text.Contains("LIMIT", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Latest_MultiEntriesExposeContributorSplits() => await AssertSplits(false);
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task PostgreSql_Latest_MultiEntriesExposeContributorSplits() => await AssertSplits(true);
+
+    private static async Task AssertSplits(bool postgres)
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres);
+        var lap = Config("Lap");
+        var twoLaps = new StatisticsItem { Id = Guid.NewGuid(), Name = "500m", Distance = 500 };
+        var multi = new MultiStatisticsItemConfig
+        {
+            Id = Guid.NewGuid(), StatisticsItem = twoLaps, ParentConfig = lap, ParentConfigId = lap.Id, Repetitions = 2
+        };
+        var rider = Profile("Rider");
+        var transponder = Guid.NewGuid();
+        // Contributors of the first window: 20 s then 21 s. Another transponder's lap in the window never counts.
+        var lap1 = Entry(lap, rider, 20, T0.AddSeconds(20), transponder: transponder);
+        var lap2 = Entry(lap, rider, 21, T0.AddSeconds(41), transponder: transponder);
+        var foreign = Entry(lap, Profile("Other"), 19, T0.AddSeconds(40));
+        var complete = MultiEntry(multi, rider, transponder, T0, T0.AddSeconds(41));
+        // A later window whose second contributor is missing (lineage no longer matches): no splits.
+        var lap3 = Entry(lap, rider, 22, T0.AddSeconds(100), transponder: transponder);
+        var partial = MultiEntry(multi, rider, transponder, T0.AddSeconds(78), T0.AddSeconds(130));
+        await host.SeedAsync(multi, lap1, lap2, foreign, complete, lap3, partial);
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+
+        var entries = (await Get<PublicLatestEntriesDTO>(client, Latest(twoLaps.Id, ""))).Entries;
+        Assert.Equal(new[] { partial.Id, complete.Id }, entries.Select(entry => entry.Id));
+        Assert.Empty(entries[0].SplitDurations);
+        Assert.Equal(new[] { TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(21) }, entries[1].SplitDurations);
+        Assert.Equal(TimeSpan.FromSeconds(41), entries[1].Duration);
+        Assert.Equal(500 / 41d, entries[1].SpeedMetresPerSecond, 10);
+        // The Simple parent item itself has no splits.
+        Assert.All((await Get<PublicLatestEntriesDTO>(client, Latest(lap.StatisticsItemId, ""))).Entries,
+            entry => Assert.Empty(entry.SplitDurations));
+
+        // An invalid contributor removes the splits rather than showing a misleading one.
+        await host.MutateAsync(async storage =>
+        {
+            var stored = await storage.Set<StatisticsEntry>().SingleAsync(entry => entry.Id == lap1.Id);
+            stored.IsValid = false;
+            stored.InvalidReason = StatisticsEntryInvalidReason.BelowMinimumDuration;
+        });
+        Assert.All((await Get<PublicLatestEntriesDTO>(client, Latest(twoLaps.Id, ""))).Entries,
+            entry => Assert.Empty(entry.SplitDurations));
+    }
+
+    // ---- leaderboard ----
+
+    [Fact]
+    public async Task Leaderboard_BestPerRiderInWindowWithCompetitionRanks() => await AssertLeaderboard(false);
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task PostgreSql_Leaderboard_BestPerRiderInWindowWithCompetitionRanks() => await AssertLeaderboard(true);
+
+    private static async Task AssertLeaderboard(bool postgres)
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres);
+        var config = Config("200m");
+        var other = Config(config.StatisticsItem);
+        var from = T0.AddHours(1);
+        var to = T0.AddHours(2);
+        var a = Profile("A");
+        var b = Profile("B");
+        var c = Profile("C");
+        var d = Profile("D");
+        var e = Profile("E");
+        var invalid = Entry(config, e, 1, from.AddMinutes(1));
+        invalid.IsValid = false;
+        invalid.InvalidReason = StatisticsEntryInvalidReason.BelowMinimumDuration;
+        await host.SeedAsync(
+            // A: best 12 s on the other configuration exactly at the inclusive start; a slower one too.
+            Entry(other, a, 12, from, id: Guid.Parse("a0000000-0000-0000-0000-000000000001")),
+            Entry(config, a, 15, from.AddMinutes(5)),
+            // B ties A at 12 s but completes later; B's 10 s lies before the window.
+            Entry(config, b, 12, from.AddMinutes(10), id: Guid.Parse("b0000000-0000-0000-0000-000000000001")),
+            Entry(config, b, 10, from.AddTicks(-10)),
+            // C: 13 s completed after D's; C's 9 s ends exactly at the exclusive end.
+            Entry(config, c, 13, from.AddMinutes(40)),
+            Entry(config, c, 9, to),
+            // D: 13 s twice; the earlier completion is D's best.
+            Entry(config, d, 13, from.AddMinutes(30), id: Guid.Parse("d0000000-0000-0000-0000-000000000002")),
+            Entry(config, d, 13, from.AddMinutes(25), id: Guid.Parse("d0000000-0000-0000-0000-000000000001")),
+            // E has only an invalid entry; faster private, unlinked and other-facility entries never count.
+            invalid,
+            Entry(config, Profile("Private", false), 1, from.AddMinutes(1)),
+            Entry(config, null, 1, from.AddMinutes(1)),
+            Entry(config, Profile("Elsewhere"), 1, from.AddMinutes(1), PublicStatisticsTestHost.OtherFacility),
+            Entry(Config("Lap"), Profile("Other item"), 1, from.AddMinutes(1)));
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        var window = $"&from={Format(from)}&to={Format(to)}";
+
+        var rows = (await Get<PublicLeaderboardDTO>(client, Leaderboard(config.StatisticsItemId, window))).Rows;
+        Assert.Equal(new[] { "A", "B", "D", "C" }, rows.Select(row => row.ProfileName));
+        Assert.Equal(new[] { 1, 1, 3, 3 }, rows.Select(row => row.Rank));
+        Assert.Equal(Guid.Parse("a0000000-0000-0000-0000-000000000001"), rows[0].EntryId);
+        Assert.Equal(Guid.Parse("d0000000-0000-0000-0000-000000000001"), rows[2].EntryId);
+        Assert.Equal(TimeSpan.FromSeconds(12), rows[0].Duration);
+        Assert.Equal(200 / 12d, rows[0].SpeedMetresPerSecond, 10);
+        Assert.Equal(from, rows[0].TimeEnd.UtcDateTime);
+        Assert.Equal(TimeSpan.Zero, rows[0].TimeEnd.Offset);
+
+        // The limit cuts inside a tie and never expands it.
+        var cut = (await Get<PublicLeaderboardDTO>(client, Leaderboard(config.StatisticsItemId, window + "&limit=3"))).Rows;
+        Assert.Equal(new[] { "A", "B", "D" }, cut.Select(row => row.ProfileName));
+        Assert.Equal(new[] { 1, 1, 3 }, cut.Select(row => row.Rank));
+
+        // Open bounds: all time includes B's 10 s and C's 9 s.
+        var all = (await Get<PublicLeaderboardDTO>(client, Leaderboard(config.StatisticsItemId, ""))).Rows;
+        Assert.Equal(new[] { "C", "B", "A", "D" }, all.Select(row => row.ProfileName));
+        Assert.Equal(new[] { 1, 2, 3, 4 }, all.Select(row => row.Rank));
+        var untilTo = (await Get<PublicLeaderboardDTO>(client, Leaderboard(config.StatisticsItemId, $"&to={Format(to)}"))).Rows;
+        Assert.Equal(new[] { "B", "A", "D", "C" }, untilTo.Select(row => row.ProfileName));
+        var sinceFrom = (await Get<PublicLeaderboardDTO>(client, Leaderboard(config.StatisticsItemId, $"&from={Format(from)}"))).Rows;
+        Assert.Equal(new[] { "C", "A", "B", "D" }, sinceFrom.Select(row => row.ProfileName));
+        // A non-UTC offset is the same instant.
+        var offset = new DateTimeOffset(from).ToOffset(TimeSpan.FromHours(1)).ToString("O");
+        Assert.Equal(sinceFrom.Select(row => row.EntryId),
+            (await Get<PublicLeaderboardDTO>(client, Leaderboard(config.StatisticsItemId, "&from=" + Uri.EscapeDataString(offset))))
+            .Rows.Select(row => row.EntryId));
+        Assert.Empty((await Get<PublicLeaderboardDTO>(client, Leaderboard(Guid.NewGuid(), ""))).Rows);
+        if (postgres)
+        {
+            var sql = string.Join("\n", host.Sql.Commands.Select(command => command.Text));
+            Assert.Contains("ROW_NUMBER() OVER(PARTITION BY", sql, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("LIMIT", sql, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    // ---- lap totals ----
+
+    [Fact]
+    public async Task LapTotals_CountAndDistancePerRiderWithMeasures() => await AssertLapTotals(false);
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task PostgreSql_LapTotals_CountAndDistancePerRiderWithMeasures() => await AssertLapTotals(true);
+
+    private static async Task AssertLapTotals(bool postgres)
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres);
+        var lap = Config("Lap");
+        var other = Config(lap.StatisticsItem);
+        var from = T0.AddHours(1);
+        var to = T0.AddHours(2);
+        var many = Profile("Many short");
+        var few = Profile("Few long");
+        var tieA = Profile("Tie A");
+        var tieB = Profile("Tie B");
+        var rows = new List<object>();
+        // Many short: 4 laps, two with a null snapshot (Fixed fallback 250 m) = 4 * 250 = 1000 m.
+        for (var index = 0; index < 4; index++)
+            rows.Add(Entry(index % 2 == 0 ? lap : other, many, 20, from.AddMinutes(index), distance: index < 2 ? null : 250));
+        // Few long: 2 laps of 600 m = 1200 m.
+        rows.Add(Entry(lap, few, 20, from.AddMinutes(1), distance: 600));
+        rows.Add(Entry(lap, few, 20, from.AddMinutes(2), distance: 600));
+        // Tie A and Tie B: 2 laps and 500 m each; ordered by profile name.
+        foreach (var profile in new[] { tieB, tieA })
+        {
+            rows.Add(Entry(lap, profile, 20, from.AddMinutes(3), distance: 250));
+            rows.Add(Entry(lap, profile, 20, from.AddMinutes(4), distance: 250));
+        }
+        // Outside the window (end is exclusive), invalid, private, unlinked, other facility and other item.
+        var invalid = Entry(lap, few, 20, from.AddMinutes(5), distance: 600);
+        invalid.IsValid = false;
+        invalid.InvalidReason = StatisticsEntryInvalidReason.BelowMinimumDuration;
+        rows.AddRange([
+            Entry(lap, few, 20, to, distance: 600), Entry(lap, few, 20, from.AddTicks(-10), distance: 600), invalid,
+            Entry(lap, Profile("Private", false), 20, from.AddMinutes(1)), Entry(lap, null, 20, from.AddMinutes(1)),
+            Entry(lap, Profile("Elsewhere"), 20, from.AddMinutes(1), PublicStatisticsTestHost.OtherFacility),
+            Entry(Config("200m"), Profile("Sprinter"), 20, from.AddMinutes(1))]);
+        await host.SeedAsync(rows.ToArray());
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        var window = $"from={Format(from)}&to={Format(to)}";
+
+        var laps = await Get<PublicLapTotalsDTO>(client, LapTotals(window));
+        Assert.True(laps.IsAvailable);
+        Assert.Equal(lap.StatisticsItemId, laps.StatisticsItemId);
+        Assert.Equal(new[] { "Many short", "Few long", "Tie A", "Tie B" }, laps.Rows.Select(row => row.ProfileName));
+        Assert.Equal(new long[] { 4, 2, 2, 2 }, laps.Rows.Select(row => row.LapCount));
+        Assert.Equal(new double[] { 1000, 1200, 500, 500 }, laps.Rows.Select(row => row.TotalDistanceMetres));
+        Assert.Equal(new[] { 1, 2, 2, 2 }, laps.Rows.Select(row => row.Rank));
+
+        var distance = await Get<PublicLapTotalsDTO>(client, LapTotals(window + "&measure=distance"));
+        Assert.Equal(new[] { "Few long", "Many short", "Tie A", "Tie B" }, distance.Rows.Select(row => row.ProfileName));
+        Assert.Equal(new[] { 1, 2, 3, 3 }, distance.Rows.Select(row => row.Rank));
+        Assert.Equal(laps.Rows.Take(2).Select(row => row.ProfileName),
+            (await Get<PublicLapTotalsDTO>(client, LapTotals(window + "&limit=2&measure=laps"))).Rows.Select(row => row.ProfileName));
+
+        // Open window: Few long gains the two outside entries (4 laps, 2400 m) and wins the count tie on distance.
+        var all = await Get<PublicLapTotalsDTO>(client, LapTotals(""));
+        Assert.Equal(new[] { "Few long", "Many short", "Tie A", "Tie B" }, all.Rows.Select(row => row.ProfileName));
+        Assert.Equal(new[] { 1, 1, 3, 3 }, all.Rows.Select(row => row.Rank));
+        Assert.Equal(2400, all.Rows[0].TotalDistanceMetres);
+
+        // The Fixed fallback follows the current definition.
+        await host.MutateAsync(async storage =>
+            (await storage.Set<StatisticsItem>().SingleAsync(item => item.Id == lap.StatisticsItemId)).Distance = 400);
+        Assert.Equal(1300, (await Get<PublicLapTotalsDTO>(client, LapTotals(window))).Rows[0].TotalDistanceMetres);
+        if (postgres)
+            Assert.Contains(host.Sql.Commands, command => command.Text.Contains("GROUP BY", StringComparison.OrdinalIgnoreCase)
+                && command.Text.Contains("SUM(", StringComparison.OrdinalIgnoreCase)
+                && command.Text.Contains("LIMIT", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task LapTotals_DefinitionStates() => await AssertLapDefinitions(false);
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task PostgreSql_LapTotals_DefinitionStates() => await AssertLapDefinitions(true);
+
+    private static async Task AssertLapDefinitions(bool postgres)
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres);
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        var missing = await Get<PublicLapTotalsDTO>(client, LapTotals(""));
+        Assert.False(missing.IsAvailable);
+        Assert.Null(missing.StatisticsItemId);
+        Assert.Empty(missing.Rows);
+
+        // CourseLayout uses snapshots only; a missing snapshot is a conflict, never a zero-distance lap.
+        var lap = Config("Lap");
+        lap.StatisticsItem.DistanceMode = StatisticsDistanceMode.CourseLayout;
+        lap.StatisticsItem.Distance = 0;
+        var rider = Profile("Rider");
+        var unsnapshotted = Entry(lap, rider, 20, T0.AddHours(3));
+        await host.SeedAsync(Entry(lap, rider, 20, T0, distance: 333.33), unsnapshotted);
+        var before = await Get<PublicLapTotalsDTO>(client, LapTotals($"to={Format(T0.AddHours(1))}"));
+        Assert.Equal(333.33, Assert.Single(before.Rows).TotalDistanceMetres, 8);
+        Assert.Equal(HttpStatusCode.Conflict, await Status(client, PublicFacilityStatisticsQuery.LapTotalsPath(Facility)));
+
+        // A Fixed item must have a positive distance.
+        await host.MutateAsync(async storage =>
+        {
+            var item = await storage.Set<StatisticsItem>().SingleAsync(item => item.Id == lap.StatisticsItemId);
+            item.DistanceMode = StatisticsDistanceMode.Fixed;
+            item.Distance = 0;
+        });
+        Assert.Equal(HttpStatusCode.Conflict, await Status(client, PublicFacilityStatisticsQuery.LapTotalsPath(Facility)));
+        await host.MutateAsync(async storage =>
+            (await storage.Set<StatisticsItem>().SingleAsync(item => item.Id == lap.StatisticsItemId)).Distance = 250);
+        Assert.Equal(583.33, Assert.Single((await Get<PublicLapTotalsDTO>(client, LapTotals(""))).Rows).TotalDistanceMetres, 8);
+
+        // Two items named Lap are ambiguous.
+        await host.SeedAsync(new StatisticsItem { Id = Guid.NewGuid(), Name = "Lap", Distance = 400 });
+        Assert.Equal(HttpStatusCode.Conflict, await Status(client, PublicFacilityStatisticsQuery.LapTotalsPath(Facility)));
+    }
+
+    // ---- validation ----
+
+    public static TheoryData<string> InvalidRequests()
+    {
+        var item = Guid.NewGuid().ToString("D");
+        var facility = Facility.ToString("D");
+        string LatestUrl(string facilityId, string query) => $"/api/statistics/public/facilities/{facilityId}/latest?{query}";
+        string Board(string query) => $"/api/statistics/public/facilities/{facility}/leaderboard?{query}";
+        string Totals(string query) => $"/api/statistics/public/facilities/{facility}/lap-totals?{query}";
+        return new TheoryData<string>
+        {
+            LatestUrl("no", "itemId=" + item),
+            LatestUrl(Guid.Empty.ToString("D"), "itemId=" + item),
+            LatestUrl(Guid.NewGuid().ToString("N"), "itemId=" + item),
+            LatestUrl(facility, ""),
+            LatestUrl(facility, "itemId="),
+            LatestUrl(facility, "itemId=" + Guid.Empty.ToString("D")),
+            LatestUrl(facility, $"itemId={item}&itemId={item}"),
+            LatestUrl(facility, $"itemId={item}&limit=0"),
+            LatestUrl(facility, $"itemId={item}&limit=51"),
+            LatestUrl(facility, $"itemId={item}&limit=-1"),
+            LatestUrl(facility, $"itemId={item}&limit=1.5"),
+            LatestUrl(facility, $"itemId={item}&limit="),
+            LatestUrl(facility, $"itemId={item}&limit=10&limit=10"),
+            LatestUrl(facility, $"itemId={item}&from=2026-01-01T00:00:00Z"),
+            LatestUrl(facility, $"itemId={item}&facilityId={facility}"),
+            Board(""),
+            Board($"itemId={item}&from=2026-01-01"),
+            Board($"itemId={item}&from=2026-01-01T00:00:00"),
+            Board($"itemId={item}&from=yesterday"),
+            Board($"itemId={item}&to="),
+            Board($"itemId={item}&from=2026-01-02T00:00:00Z&to=2026-01-01T00:00:00Z"),
+            Board($"itemId={item}&from=2026-01-01T00:00:00Z&to=2026-01-01T00:00:00Z"),
+            Board($"itemId={item}&from=2026-01-01T00:00:00Z&from=2026-01-01T00:00:00Z"),
+            Board($"itemId={item}&limit=100"),
+            Board($"itemId={item}&measure=laps"),
+            Totals("measure=count"),
+            Totals("measure="),
+            Totals("measure=Laps"),
+            Totals("measure=laps&measure=distance"),
+            Totals("limit=0"),
+            Totals("limit=51"),
+            Totals("from=2026-01-01T01:00:00Z&to=2026-01-01T00:00:00Z"),
+            Totals("from=2026-01-01"),
+            Totals("itemId=" + item),
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidRequests))]
+    public async Task RejectsInvalidRequests(string url)
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync();
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        using var response = await client.GetAsync(url);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+    }
+
+    [Fact]
+    public void QueryFormattingRoundTripsThroughValidation()
+    {
+        var from = new DateTimeOffset(2026, 1, 1, 1, 0, 0, TimeSpan.FromHours(1));
+        var leaderboard = PublicFacilityStatisticsQuery.ToQuery(
+            new PublicLeaderboardRequest(Facility, Guid.NewGuid(), from, null, 25));
+        Assert.Equal("2026-01-01T00:00:00.0000000+00:00", leaderboard["from"]);
+        Assert.True(PublicFacilityStatisticsQuery.TryParseLeaderboard(Facility.ToString("D"),
+            leaderboard.ToDictionary(pair => pair.Key, pair => (string?)pair.Value), out var parsed, out _));
+        Assert.Equal(from, parsed!.From);
+        Assert.Equal(TimeSpan.Zero, parsed.From!.Value.Offset);
+        Assert.Null(parsed.To);
+        Assert.Equal("distance", PublicFacilityStatisticsQuery.ToQuery(
+            new PublicLapTotalsRequest(Facility, null, null, 10, PublicLapTotalsMeasure.Distance))["measure"]);
+        Assert.Throws<ArgumentException>(() => PublicFacilityStatisticsQuery.ToQuery(
+            new PublicLatestRequest(Facility, Guid.NewGuid(), 0)));
+        Assert.Throws<ArgumentException>(() => PublicFacilityStatisticsQuery.ToQuery(
+            new PublicLapTotalsRequest(Facility, from, from, 10, PublicLapTotalsMeasure.Laps)));
+    }
+
+    // ---- helpers ----
+
+    private static string Latest(Guid item, string query) =>
+        PublicFacilityStatisticsQuery.LatestPath(Facility) + "?itemId=" + item.ToString("D") + query;
+
+    private static string Leaderboard(Guid item, string query) =>
+        PublicFacilityStatisticsQuery.LeaderboardPath(Facility) + "?itemId=" + item.ToString("D") + query;
+
+    private static string LapTotals(string query) =>
+        PublicFacilityStatisticsQuery.LapTotalsPath(Facility) + "?" + query;
+
+    private static string Format(DateTime utc) => Uri.EscapeDataString(new DateTimeOffset(utc).ToString("O"));
+
+    private static async Task<T> Get<T>(HttpClient client, string url)
+    {
+        using var response = await client.GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        return (await response.Content.ReadFromJsonAsync<T>())!;
+    }
+
+    private static async Task<HttpStatusCode> Status(HttpClient client, string url)
+    {
+        using var response = await client.GetAsync(url);
+        return response.StatusCode;
+    }
+
+    private static StatsProfile Profile(string name, bool isPublic = true) =>
+        new() { UserId = Guid.NewGuid(), ProfileName = name, IsPublic = isPublic };
+
+    private static SimpleStatisticsItemConfig Config(string name) =>
+        Config(new StatisticsItem { Id = Guid.NewGuid(), Name = name, Distance = name == "200m" ? 200 : 250 });
+
+    private static SimpleStatisticsItemConfig Config(StatisticsItem item) => new()
+    {
+        Id = Guid.NewGuid(), StatisticsItem = item, StatisticsItemId = item.Id,
+        CoursePointStart = PublicStatisticsTestHost.Start, CoursePointEnd = PublicStatisticsTestHost.End
+    };
+
+    private static StatisticsEntry Entry(SimpleStatisticsItemConfig config, StatsProfile? profile, int seconds, DateTime timeEnd,
+        Guid? facility = null, Guid? id = null, double? distance = null, Guid? transponder = null) => new()
+    {
+        Id = id ?? Guid.NewGuid(), StatisticsItem = config.StatisticsItem, StatisticsItemId = config.StatisticsItem.Id,
+        StatisticsItemConfig = config, StatsProfile = profile, TransponderId = transponder ?? Guid.NewGuid(),
+        Duration = TimeSpan.FromSeconds(seconds), Speed = (distance ?? config.StatisticsItem.Distance) / seconds,
+        DistanceMetres = distance, FacilityId = facility ?? Facility,
+        TimeStart = timeEnd.AddSeconds(-seconds), TimeEnd = timeEnd
+    };
+
+    private static StatisticsEntry MultiEntry(MultiStatisticsItemConfig config, StatsProfile profile, Guid transponder,
+        DateTime timeStart, DateTime timeEnd) => new()
+    {
+        Id = Guid.NewGuid(), StatisticsItem = config.StatisticsItem, StatisticsItemId = config.StatisticsItem.Id,
+        StatisticsItemConfig = config, StatsProfile = profile, TransponderId = transponder,
+        Duration = timeEnd - timeStart, Speed = config.StatisticsItem.Distance / (timeEnd - timeStart).TotalSeconds,
+        FacilityId = Facility, TimeStart = timeStart, TimeEnd = timeEnd
+    };
+}

@@ -398,6 +398,209 @@
         }
       }
     },
+    "/api/statistics/public/facilities/{facilityId}/latest": {
+      "get": {
+        "tags": [
+          "Statistics"
+        ],
+        "summary": "Get the newest valid public entries for an item at a facility; speed in m/s, distance in metres",
+        "operationId": "GetPublicFacilityLatestEntries",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicLatestEntriesDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/statistics/public/facilities/{facilityId}/leaderboard": {
+      "get": {
+        "tags": [
+          "Statistics"
+        ],
+        "summary": "Get each public rider's best entry for an item at a facility in a UTC window, with competition ranks",
+        "operationId": "GetPublicFacilityLeaderboard",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicLeaderboardDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/statistics/public/facilities/{facilityId}/lap-totals": {
+      "get": {
+        "tags": [
+          "Statistics"
+        ],
+        "summary": "Get valid default-lap counts and summed distance in metres per public rider at a facility in a UTC window",
+        "operationId": "GetPublicFacilityLapTotals",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "measure",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicLapTotalsDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/statistics/profiles": {
       "get": {
         "tags": [
@@ -2495,6 +2698,169 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "PublicLapTotalsDTO": {
+        "required": [
+          "isAvailable",
+          "statisticsItemId",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "isAvailable": {
+            "type": "boolean"
+          },
+          "statisticsItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicLapTotalsRowDTO"
+            }
+          }
+        }
+      },
+      "PublicLapTotalsRowDTO": {
+        "required": [
+          "rank",
+          "profileName",
+          "lapCount",
+          "totalDistanceMetres"
+        ],
+        "type": "object",
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "profileName": {
+            "type": "string"
+          },
+          "lapCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalDistanceMetres": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "PublicLatestEntriesDTO": {
+        "required": [
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicLatestEntryDTO"
+            }
+          }
+        }
+      },
+      "PublicLatestEntryDTO": {
+        "required": [
+          "id",
+          "profileName",
+          "duration",
+          "speedMetresPerSecond",
+          "distanceMetres",
+          "timeEnd",
+          "splitDurations"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profileName": {
+            "type": "string"
+          },
+          "duration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          },
+          "speedMetresPerSecond": {
+            "type": "number",
+            "format": "double"
+          },
+          "distanceMetres": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "timeEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "splitDurations": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PublicLeaderboardDTO": {
+        "required": [
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicLeaderboardRowDTO"
+            }
+          }
+        }
+      },
+      "PublicLeaderboardRowDTO": {
+        "required": [
+          "rank",
+          "entryId",
+          "profileName",
+          "duration",
+          "speedMetresPerSecond",
+          "timeEnd"
+        ],
+        "type": "object",
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "entryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profileName": {
+            "type": "string"
+          },
+          "duration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          },
+          "speedMetresPerSecond": {
+            "type": "number",
+            "format": "double"
+          },
+          "timeEnd": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

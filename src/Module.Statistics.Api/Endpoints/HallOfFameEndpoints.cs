@@ -28,13 +28,9 @@ internal static class HallOfFameEndpoints
             return TypedResults.ValidationProblem(errors);
 
         var name = HallOfFameQuery.ItemName(request.Category);
-        var items = await storage.Set<StatisticsItem>().AsNoTracking()
-            .Where(item => item.Name == name).Take(2).ToListAsync(cancellationToken);
+        var items = await LapDistance.FindByNameAsync(storage, name, cancellationToken);
         if (items.Count == 0) return TypedResults.Ok(new HallOfFameDTO(false, [], []));
-        if (items.Count != 1 || request.Category == "laps" &&
-            (items[0].DistanceMode is not (StatisticsDistanceMode.Fixed or StatisticsDistanceMode.CourseLayout) ||
-             items[0].DistanceMode == StatisticsDistanceMode.Fixed && (!float.IsFinite(items[0].Distance) || items[0].Distance <= 0) ||
-             items[0].DistanceMode == StatisticsDistanceMode.CourseLayout && items[0].Distance != 0))
+        if (items.Count != 1 || request.Category == "laps" && !LapDistance.HasCountableDefinition(items[0]))
         {
             loggerFactory.CreateLogger("HallOfFame").LogWarning(
                 "Hall of Fame category {Category} has ambiguous definitions or an invalid lap distance.", request.Category);
@@ -50,21 +46,13 @@ internal static class HallOfFameEndpoints
 
         if (request.Category == "laps")
         {
-            // Old writers can still insert unsnapshotted rows between the additive migration
-            // and cutover. Only a Fixed definition has an authoritative fallback distance.
-            var fixedMode = items[0].DistanceMode == StatisticsDistanceMode.Fixed;
-            var distance = (double)items[0].Distance;
-            if (await entries.AnyAsync(entry =>
-                entry.DistanceMetres == null && !fixedMode ||
-                entry.DistanceMetres != null && (entry.DistanceMetres <= 0 || entry.DistanceMetres > double.MaxValue), cancellationToken))
+            if (await LapDistance.Uncountable(entries, items[0]).AnyAsync(cancellationToken))
             {
                 loggerFactory.CreateLogger("HallOfFame").LogWarning("Lap entries have missing or invalid distance snapshots.");
                 return TypedResults.Problem("Lap distance snapshots require correction before this leaderboard can be loaded.", statusCode: 409);
             }
-            // Repeat eligibility in the aggregate: a concurrent bad insert must never
-            // turn the CourseLayout sentinel into a fallback distance.
-            var eligible = entries.Where(entry => entry.DistanceMetres == null && fixedMode ||
-                entry.DistanceMetres > 0 && entry.DistanceMetres <= double.MaxValue);
+            var distance = LapDistance.Fallback(items[0]);
+            var eligible = LapDistance.Countable(entries, items[0]);
             var laps = await eligible.GroupBy(entry => new { entry.StatsProfileUserId, entry.StatsProfile!.ProfileName })
                 .Select(group => new { group.Key.StatsProfileUserId, group.Key.ProfileName, Count = group.LongCount(),
                     Distance = group.Sum(entry => entry.DistanceMetres ?? distance) })

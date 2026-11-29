@@ -11,6 +11,7 @@ internal static class StatisticsEndpoints
         statistics.MapActivityEndpoints();
         statistics.MapHallOfFameEndpoints();
         statistics.MapPublicStatisticsEndpoints();
+        statistics.MapPublicFacilityStatisticsEndpoints();
         statistics.MapStatsProfileEndpoints();
         statistics.MapOwnerProfileEndpoints();
         statistics.MapRiderSessionEndpoints();

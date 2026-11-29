@@ -8,7 +8,8 @@ from test_migration_hooks import render
 # an http endpoint the resolver falls back to https, which no service serves.
 CALLERS = {
     "module-timing-api": ("facilities", "statistics"),
-    "module-facilities-api": ("statistics", "timing"),
+    "module-facilities-api": ("statistics", "timing", "displays"),
+    "module-displays-api": ("facilities",),
 }
 
 

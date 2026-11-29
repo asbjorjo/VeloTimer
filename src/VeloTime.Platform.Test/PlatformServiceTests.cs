@@ -81,10 +81,11 @@ public sealed class PlatformServiceTests
     }
 
     [Theory]
-    [InlineData("velotime-admin", 6, System.Net.HttpStatusCode.OK, "Development", "https://development.veloti.me")]
+    [InlineData("velotime-admin", 7, System.Net.HttpStatusCode.OK, "Development", "https://development.veloti.me")]
     [InlineData("timing-admin", 3, System.Net.HttpStatusCode.OK, "Development", "https://development.veloti.me")]
     [InlineData("facilities-admin", 3, System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
     [InlineData("statistics-admin", 2, System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
+    [InlineData("displays-admin", 2, System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
     [InlineData("user", 0, System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
     [InlineData("timing-admin", 3, System.Net.HttpStatusCode.OK, "Production", "https://veloti.me")]
     [InlineData("timing-admin", 3, System.Net.HttpStatusCode.OK, "Staging", "https://preview.example")]
@@ -164,12 +165,13 @@ public sealed class PlatformServiceTests
     }
 
     [Theory]
-    [InlineData("velotime-admin", true, true, true, true, true, 6)]
-    [InlineData("facilities-admin", true, false, false, true, true, 3)]
-    [InlineData("timing-admin", false, true, false, true, true, 3)]
-    [InlineData("statistics-admin", false, false, true, false, true, 2)]
-    [InlineData("user", false, false, false, false, false, 0)]
-    public async Task AdministrationPolicies_UsePermissionClaimsOnly(string realmRole, bool facilities, bool timing, bool statistics, bool linking, bool references, int expectedPermissionCount)
+    [InlineData("velotime-admin", true, true, true, true, true, true, 7)]
+    [InlineData("facilities-admin", true, false, false, false, true, true, 3)]
+    [InlineData("timing-admin", false, true, false, false, true, true, 3)]
+    [InlineData("statistics-admin", false, false, true, false, false, true, 2)]
+    [InlineData("displays-admin", false, false, false, true, false, true, 2)]
+    [InlineData("user", false, false, false, false, false, false, 0)]
+    public async Task AdministrationPolicies_UsePermissionClaimsOnly(string realmRole, bool facilities, bool timing, bool statistics, bool displays, bool linking, bool references, int expectedPermissionCount)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -188,6 +190,7 @@ public sealed class PlatformServiceTests
         Assert.Equal(facilities, (await authorization.AuthorizeAsync(principal, AdministrationAuthorization.FacilitiesPolicy)).Succeeded);
         Assert.Equal(timing, (await authorization.AuthorizeAsync(principal, AdministrationAuthorization.TimingPolicy)).Succeeded);
         Assert.Equal(statistics, (await authorization.AuthorizeAsync(principal, AdministrationAuthorization.StatisticsPolicy)).Succeeded);
+        Assert.Equal(displays, (await authorization.AuthorizeAsync(principal, AdministrationAuthorization.DisplaysPolicy)).Succeeded);
         Assert.Equal(linking, (await authorization.AuthorizeAsync(principal, AdministrationAuthorization.TimingLinkPolicy)).Succeeded);
         Assert.Equal(references, (await authorization.AuthorizeAsync(principal, AdministrationAuthorization.ReferencePolicy)).Succeeded);
     }

@@ -8,6 +8,8 @@ public sealed class CiWorkflowTests
     private const string FacilitiesConnectionKey = "FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION";
     private static readonly string[] NotificationConnectionKeys =
         ["NOTIFICATIONS_API_TEST_ADMIN_CONNECTION"];
+    private static readonly string[] DisplayConnectionKeys =
+        ["DISPLAYS_API_TEST_ADMIN_CONNECTION"];
 
     private const string RequirePostgresKey = "VELOTIME_TEST_REQUIRE_POSTGRES";
     private const string TestCommand = "dotnet test VeloTimer.sln --logger \"trx\" /p:CollectCoverage=true /p:CoverletOutputFormat=lcov";
@@ -65,7 +67,7 @@ public sealed class CiWorkflowTests
         Assert.Contains("pg_isready -U postgres", Scalar(postgres, "options"));
 
         foreach (var key in new[] { "VELOTIME_TEST_OUTBOX_POSTGRES", "VELOTIME_TEST_STATISTICS_POSTGRES" }
-                     .Concat(NotificationConnectionKeys))
+                     .Concat(NotificationConnectionKeys).Concat(DisplayConnectionKeys))
             Assert.True(new NpgsqlConnectionStringBuilder(Scalar(environment, key)).EquivalentTo(facilities),
                 $"{key} and Facilities must target the same disposable PostgreSQL service.");
         AssertTestSteps(integration);
@@ -114,6 +116,18 @@ public sealed class CiWorkflowTests
 
         var connection = Environment.GetEnvironmentVariable(key);
         Assert.False(string.IsNullOrWhiteSpace(connection), $"CI must set {key}; otherwise Notifications PostgreSQL tests skip.");
+        Assert.Equal("postgres", new NpgsqlConnectionStringBuilder(connection).Database);
+    }
+
+    [Theory]
+    [InlineData("DISPLAYS_API_TEST_ADMIN_CONNECTION")]
+    public void IntegrationCi_RequiresDisplaysEnvironmentSoGatedTestsCannotSilentlySkip(string key)
+    {
+        if (!string.Equals(Environment.GetEnvironmentVariable(RequirePostgresKey), "true", StringComparison.OrdinalIgnoreCase))
+            return; // Local runs and the unit CI job retain the fixtures' explicit PostgreSQL opt-in.
+
+        var connection = Environment.GetEnvironmentVariable(key);
+        Assert.False(string.IsNullOrWhiteSpace(connection), $"CI must set {key}; otherwise Displays PostgreSQL tests skip.");
         Assert.Equal("postgres", new NpgsqlConnectionStringBuilder(connection).Database);
     }
 

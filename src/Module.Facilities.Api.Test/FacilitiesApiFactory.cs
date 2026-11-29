@@ -185,8 +185,16 @@ public sealed class FacilitiesApiFactory : WebApplicationFactory<Program>
         public Guid FacilityId { get; set; }
         public Task<EntityReference?> GetAsync(string module, string kind, Guid id, CancellationToken cancellationToken) =>
             Unavailable ? throw new ReferenceUnavailableException() : Task.FromResult<EntityReference?>(new(id, FacilityId));
-        public Task<DependencySummary> GetDependenciesAsync(string module, string kind, Guid id, CancellationToken cancellationToken) =>
-            Unavailable ? throw new ReferenceUnavailableException() : Task.FromResult(new DependencySummary(Dependencies, "Related timing/statistics records must be removed first."));
+        /// <summary>When set, only this module reports dependencies.</summary>
+        public string? DependentModule { get; set; }
+        public List<string> DependencyModules { get; } = [];
+        public Task<DependencySummary> GetDependenciesAsync(string module, string kind, Guid id, CancellationToken cancellationToken)
+        {
+            lock (DependencyModules) DependencyModules.Add(module);
+            if (Unavailable) throw new ReferenceUnavailableException();
+            var count = DependentModule is null || DependentModule == module ? Dependencies : 0;
+            return Task.FromResult(new DependencySummary(count, "Related timing/statistics records must be removed first."));
+        }
     }
 
     protected override void Dispose(bool disposing)

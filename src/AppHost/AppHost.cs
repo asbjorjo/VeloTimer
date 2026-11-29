@@ -34,6 +34,7 @@ IResourceBuilder<ProjectResource> statisticsmigrator;
 IResourceBuilder<ProjectResource> timingmigrator;
 IResourceBuilder<ProjectResource> profilesmigrator;
 IResourceBuilder<ProjectResource> notificationsmigrator;
+IResourceBuilder<ProjectResource> displaysmigrator;
 IResourceBuilder<IResourceWithConnectionString> velotimedb;
 
 var k8s = builder.AddKubernetesEnvironment("k8s");
@@ -112,9 +113,18 @@ var notificationsapi = builder.AddProject<Projects.VeloTime_Module_Notifications
     .WithReference(velotimedb)
     .WithReference(keycloak)
     .WaitFor(velotimedb);
+// Info screens (docs/info-screens-plan.md). The cache is referenced ahead of snapshot composition (phase 3).
+var displaysapi = builder.AddProject<Projects.VeloTime_Module_Displays_Api>("module-displays-api")
+    .WithHttpEndpoint(name: "http")
+    .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
+    .WithReference(cache)
+    .WithReference(velotimedb)
+    .WithReference(keycloak)
+    .WaitFor(velotimedb);
 
 statisticsapi.WithReference(facilityapi);
-facilityapi.WithReference(timingapi).WithReference(statisticsapi);
+facilityapi.WithReference(timingapi).WithReference(statisticsapi).WithReference(displaysapi);
+displaysapi.WithReference(facilityapi);
 timingapi.WithReference(facilityapi).WithReference(statisticsapi);
 
 var users = builder.AddProject<Projects.VeloTime_Users_Migration>("users-migration")
@@ -148,6 +158,7 @@ var frontend = builder.AddProject<Projects.VeloTime_WebUI_Mud>("frontend")
     .WithReference(statisticsapi)
     .WithReference(profilesapi)
     .WithReference(notificationsapi)
+    .WithReference(displaysapi)
     .WithReference(timingapi);
 
 var statsproc = builder.AddProject<Projects.VeloTime_Module_Statistics_Processor>("module-statistics-processor")
@@ -213,12 +224,16 @@ if (migrate)
     notificationsmigrator = builder.AddProject<Projects.VeloTime_Module_Notifications_Migration>("module-notifications-migration")
         .WaitFor(velotimedb)
         .WithReference(velotimedb);
+    displaysmigrator = builder.AddProject<Projects.VeloTime_Module_Displays_Migration>("module-displays-migration")
+        .WaitFor(velotimedb)
+        .WithReference(velotimedb);
 
     facilityapi.WaitForCompletion(facilitiesmigrator);
     statisticsapi.WaitForCompletion(statisticsmigrator);
     timingapi.WaitForCompletion(timingmigrator);
     profilesapi.WaitForCompletion(profilesmigrator);
     notificationsapi.WaitForCompletion(notificationsmigrator);
+    displaysapi.WaitForCompletion(displaysmigrator);
     statsproc.WaitForCompletion(statisticsmigrator);
     timingproc.WaitForCompletion(timingmigrator);
 

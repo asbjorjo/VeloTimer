@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-VeloTimer is a competitive cycling race timing system built as .NET 10 microservices orchestrated with Aspire. It has five domain services (Timing, Facilities, Statistics, Profiles, Notifications), shared infrastructure for hardware timing agents, a Blazor web frontend with a backend-for-frontend, and event-driven processors.
+VeloTimer is a competitive cycling race timing system built as .NET 10 microservices orchestrated with Aspire. It has six domain services (Timing, Facilities, Statistics, Profiles, Notifications, Displays), shared infrastructure for hardware timing agents, a Blazor web frontend with a backend-for-frontend, and event-driven processors.
 
 **Key Technologies:**
 
@@ -19,7 +19,7 @@ VeloTimer is a competitive cycling race timing system built as .NET 10 microserv
 ## Working In The Repository
 
 - Use the checked-in CI commands as the build and test baseline: `dotnet test --logger "trx" /p:CollectCoverage=true /p:CoverletOutputFormat=lcov` and `dotnet build --configuration Release`. See [CI](.github/workflows/ci.yml) and [publish workflow](.github/workflows/publish.yml).
-- Test projects: `src/VeloTime.Module.Timing.Test/`, `src/VeloTime.Module.Facilities.Test/`, `src/VeloTime.Module.Statistics.Test/`, `src/Module.Timing.Api.Test/`, `src/Module.Facilities.Api.Test/`, `src/Module.Statistics.Api.Test/`, `src/Module.Profiles.Api.Test/`, `src/Module.Notifications.Api.Test/`, `src/VeloTime.Platform.Test/`, and `src/VeloTime.Workers.Test/`. Start with targeted checks; use [TransponderTest.cs](src/VeloTime.Module.Timing.Test/TransponderTest.cs) for a domain-test example. The README JavaScript test is `node --test src/VeloTime.Platform.Test/RegistrationDates.test.mjs`. CI test runs need `OIDC_AUDIENCE=https://build.invalid`; PostgreSQL is required for tests that exercise database integration.
+- Test projects: `src/VeloTime.Module.Timing.Test/`, `src/VeloTime.Module.Facilities.Test/`, `src/VeloTime.Module.Statistics.Test/`, `src/Module.Timing.Api.Test/`, `src/Module.Facilities.Api.Test/`, `src/Module.Statistics.Api.Test/`, `src/Module.Profiles.Api.Test/`, `src/Module.Notifications.Api.Test/`, `src/Module.Displays.Api.Test/`, `src/VeloTime.Platform.Test/`, and `src/VeloTime.Workers.Test/`. Start with targeted checks; use [TransponderTest.cs](src/VeloTime.Module.Timing.Test/TransponderTest.cs) for a domain-test example. The README JavaScript test is `node --test src/VeloTime.Platform.Test/RegistrationDates.test.mjs`. CI test runs need `OIDC_AUDIENCE=https://build.invalid`; PostgreSQL is required for tests that exercise database integration.
 - For concrete implementations, follow [TimingEndpoints.cs](src/Module.Timing.Api/Endpoints/TimingEndpoints.cs) for route grouping, [TransponderEndpoints.cs](src/Module.Timing.Api/Endpoints/TransponderEndpoints.cs) for typed results, [PassingObservedHandler.cs](src/Module.Timing.Processor/Handlers/PassingObservedHandler.cs) for message consumers, [InstallationMapper.cs](src/Module.Timing/Mapping/InstallationMapper.cs) for entity-to-contract mapping, and [Module.Timing/HostingExtensions.cs](src/Module.Timing/HostingExtensions.cs) for module registration.
 - Package versions are centrally managed in [Directory.Packages.props](Directory.Packages.props); avoid adding per-project versions unless a project has an established exception.
 - Design and contract records live in [api/](api/) (`*-contract.md`, OpenAPI documents), [docs/](docs/) (`*-plan.md`), and [docs/research/](docs/research/). Read the relevant record before changing a feature it covers, and update it in the same change when behavior or contracts move.
@@ -39,7 +39,7 @@ These files change together; keep them in one commit.
 
 ### Local validation
 
-- **PostgreSQL integration tests** skip silently unless their connection variables are set. Start a disposable server (`docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=outbox-tests postgres:17-alpine`) and export the same variables as [CI](.github/workflows/ci.yml): `VELOTIME_TEST_OUTBOX_POSTGRES`, `VELOTIME_TEST_STATISTICS_POSTGRES`, `FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION`, and `NOTIFICATIONS_API_TEST_ADMIN_CONNECTION`, each `Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests`. A skipped test is not a pass.
+- **PostgreSQL integration tests** skip silently unless their connection variables are set. Start a disposable server (`docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=outbox-tests postgres:17-alpine`) and export the same variables as [CI](.github/workflows/ci.yml): `VELOTIME_TEST_OUTBOX_POSTGRES`, `VELOTIME_TEST_STATISTICS_POSTGRES`, `FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION`, `NOTIFICATIONS_API_TEST_ADMIN_CONNECTION`, and `DISPLAYS_API_TEST_ADMIN_CONNECTION`, each `Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests`. A skipped test is not a pass.
 - **Charts** (CI runs these only for `master`): `helm dependency update` for each chart and subchart, `helm lint` and `helm template` for `velotime-library`, `velotime-bootstrap`, `velotime-migration`, and `velotime`, then `python3 -m unittest discover -s charts/tests -v`. See [charts-ci.yml](.github/workflows/charts-ci.yml).
 - **Workflows and YAML**: `actionlint` and `yamllint` are installed in the devcontainer.
 - **UI**: `playwright-cli` is installed in the devcontainer for browser checks against a running AppHost.
@@ -83,13 +83,13 @@ The shared architecture and conventions in this file remain the source of truth.
 - Reuse the session's assigned worktree for sequential specialist handoffs. Parallel editing specialists must use separate worktrees and branches; the Coordinator integrates their commits explicitly. Read-only reviews do not require a new worktree.
 - Preserve existing worktrees and uncommitted changes belonging to users or other sessions. Do not switch their branches, stage their files, or remove their worktrees.
 - Make atomic commits as work progresses, after each focused, self-contained change passes its relevant checks; do not defer all commits until the end. Stage only the files or hunks belonging to that change, and never commit unrelated work or known-broken intermediate states.
-- Use Conventional Commit messages in the format `<type>(<scope>): <imperative summary>`, for example `fix(timing): validate passing timestamps`. Always include a scope: a domain (`timing`, `facilities`, `statistics`, `profiles`, `notifications`), an area (`webui`, `agent`, `messaging`, `cache`, `users-migration`, `platform`, `charts`, `ci`, `devcontainer`, `agents`), or `deps`. `release` is reserved for the publish workflow. Versionize builds the changelog from these messages.
+- Use Conventional Commit messages in the format `<type>(<scope>): <imperative summary>`, for example `fix(timing): validate passing timestamps`. Always include a scope: a domain (`timing`, `facilities`, `statistics`, `profiles`, `notifications`, `displays`), an area (`webui`, `agent`, `messaging`, `cache`, `users-migration`, `platform`, `charts`, `ci`, `devcontainer`, `agents`), or `deps`. `release` is reserved for the publish workflow. Versionize builds the changelog from these messages.
 
 ## Architecture
 
 ### Microservices Structure
 
-The system is organized as **independent domain services with vertical slices**. Timing, Facilities, Statistics, Profiles, and Notifications each follow the layout below; Profiles has no Processor.
+The system is organized as **independent domain services with vertical slices**. Timing, Facilities, Statistics, Profiles, Notifications, and Displays each follow the layout below; Profiles, Notifications, and Displays have no Processor.
 
 ```text
 src/
@@ -178,7 +178,7 @@ Each **domain service** consists of:
 
 - **Provider**: PostgreSQL with EF Core, snake_case naming convention
 - **Connection**: every module uses the `"velotimedb"` connection, registered with `builder.AddModuleStorage<TContext>(connectionName: "velotimedb")`
-- **Schemas**: each module owns a default schema (`timing`, `facility`, `statistics`, `profiles`, `notifications`, `agent`); EF history is kept in `ef.__ef_migrations_history`
+- **Schemas**: each module owns a default schema (`timing`, `facility`, `statistics`, `profiles`, `notifications`, `displays`, `agent`); EF history is kept in `ef.__ef_migrations_history`
 - **Migrations path**: `src/Module.{Domain}/Migrations/`. The `src/Module.{Domain}.Migration/` projects only run them.
 - Migration runners apply pending migrations at startup through `MigrateAsync()`; see [MigrationWorker.cs](src/Module.Common/MigrationWorker.cs).
 
