@@ -106,7 +106,7 @@ internal static class FacilityEndpoints
         if (facility is null) return TypedResults.NotFound();
         var layouts = await storage.Set<CourseLayout>().CountAsync(layout => layout.FacilityId == id, cancellationToken);
         if (layouts > 0) return TypedResults.Problem(detail: $"This facility still has {layouts} course layout(s).", statusCode: 409);
-        foreach (var module in new[] { "timing", "statistics" })
+        foreach (var module in new[] { "timing", "statistics", "displays" })
         {
             var dependencies = await references.GetDependenciesAsync(module, "facilities", id, cancellationToken);
             if (dependencies.Count > 0) return TypedResults.Problem(detail: dependencies.Description, statusCode: 409);

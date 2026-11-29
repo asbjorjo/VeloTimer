@@ -275,6 +275,11 @@ public sealed class FacilitiesEndpointTests(FacilitiesApiFactory factory) : ICla
         Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}", new SaveFacilityRequest("Renamed track"))).StatusCode);
         factory.References.Dependencies = 1;
         Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"/api/facilities/facility/{facility.Id}")).StatusCode);
+        // Info screens bound to the facility block deletion too.
+        factory.References.DependentModule = "displays";
+        Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"/api/facilities/facility/{facility.Id}")).StatusCode);
+        Assert.Contains("displays", factory.References.DependencyModules);
+        factory.References.DependentModule = null;
         factory.References.Dependencies = 0;
         factory.References.Unavailable = true;
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.DeleteAsync($"/api/facilities/facility/{facility.Id}")).StatusCode);
