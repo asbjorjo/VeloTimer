@@ -1114,4 +1114,14 @@
   <data name="NotificationsPreviewBanner" xml:space="preserve"><value>Banner</value></data>
   <data name="NotificationsPreviewBell" xml:space="preserve"><value>Bell</value></data>
   <data name="NotificationsPreviewNoBanner" xml:space="preserve"><value>Info notices show in the bell only.</value></data>
+  <data name="CookiePurposeSignIn" xml:space="preserve"><value>Keeps you signed in to VeloTime.</value></data>
+  <data name="CookiePurposeSignInRoundTrip" xml:space="preserve"><value>Protects the sign-in round trip to the login page. Removed when sign-in finishes.</value></data>
+  <data name="CookiePurposeAntiforgery" xml:space="preserve"><value>Protects forms and settings against cross-site request forgery.</value></data>
+  <data name="CookiePurposeIdentityProvider" xml:space="preserve"><value>Set by the login service on its own address to keep your login session.</value></data>
+  <data name="CookiePurposeConsent" xml:space="preserve"><value>Remembers whether you allowed optional cookies. Set only when you choose.</value></data>
+  <data name="CookiePurposeLanguage" xml:space="preserve"><value>Remembers the language you picked when you are not signed in.</value></data>
+  <data name="CookiePurposeTheme" xml:space="preserve"><value>Remembers the light or dark theme you picked.</value></data>
+  <data name="CookiePurposeDark" xml:space="preserve"><value>Copies your browser's light or dark setting so pages open in the right colours.</value></data>
+  <data name="CookiePurposeHiddenNotices" xml:space="preserve"><value>Remembers notices you hid when you are not signed in.</value></data>
+  <data name="CookiePurposeHiddenNoticesSession" xml:space="preserve"><value>Remembers notices you hid for this browser session.</value></data>
 </root>

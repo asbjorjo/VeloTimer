@@ -1114,4 +1114,14 @@
   <data name="NotificationsPreviewBanner" xml:space="preserve"><value>Banner</value></data>
   <data name="NotificationsPreviewBell" xml:space="preserve"><value>Bjelle</value></data>
   <data name="NotificationsPreviewNoBanner" xml:space="preserve"><value>Informasjonsvarsler vises bare i bjella.</value></data>
+  <data name="CookiePurposeSignIn" xml:space="preserve"><value>Holder deg innlogget i VeloTime.</value></data>
+  <data name="CookiePurposeSignInRoundTrip" xml:space="preserve"><value>Beskytter innloggingen mot innloggingssiden. Fjernes når innloggingen er ferdig.</value></data>
+  <data name="CookiePurposeAntiforgery" xml:space="preserve"><value>Beskytter skjemaer og innstillinger mot forfalskede forespørsler fra andre nettsteder.</value></data>
+  <data name="CookiePurposeIdentityProvider" xml:space="preserve"><value>Settes av innloggingstjenesten på dens egen adresse for å holde på innloggingen.</value></data>
+  <data name="CookiePurposeConsent" xml:space="preserve"><value>Husker om du tillot valgfrie informasjonskapsler. Settes bare når du velger.</value></data>
+  <data name="CookiePurposeLanguage" xml:space="preserve"><value>Husker språket du valgte når du ikke er innlogget.</value></data>
+  <data name="CookiePurposeTheme" xml:space="preserve"><value>Husker om du valgte lyst eller mørkt tema.</value></data>
+  <data name="CookiePurposeDark" xml:space="preserve"><value>Kopierer nettleserens lyse eller mørke innstilling så sidene åpnes med riktige farger.</value></data>
+  <data name="CookiePurposeHiddenNotices" xml:space="preserve"><value>Husker meldinger du skjulte når du ikke er innlogget.</value></data>
+  <data name="CookiePurposeHiddenNoticesSession" xml:space="preserve"><value>Husker meldinger du skjulte for denne nettleserøkten.</value></data>
 </root>
