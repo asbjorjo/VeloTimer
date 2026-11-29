@@ -168,6 +168,15 @@ public sealed class FacilitiesEndpointTests(FacilitiesApiFactory factory) : ICla
         Assert.Equal(HttpStatusCode.Conflict, (await timingAdmin.PutAsJsonAsync($"/api/facilities/coursepoint/{finish.Id}/timing-link", new SetCoursePointTimingLinkRequest(timingPointId))).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync(route)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await timingAdmin.PutAsJsonAsync(revisionRoute, Revision(request))).StatusCode);
+        // Immediate links start on the current whole minute, so an unlink within that minute would leave an empty
+        // link. Start the link a minute earlier to keep the history this test is about.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<FacilityDbContext>();
+            var link = await storage.Set<CoursePointTimingAssociation>().SingleAsync(association => association.CoursePointId == start.Id);
+            link.ValidFromUtc = link.ValidFromUtc!.Value.AddMinutes(-1);
+            await storage.SaveChangesAsync();
+        }
         Assert.Equal(HttpStatusCode.OK, (await timingAdmin.PutAsJsonAsync($"/api/facilities/coursepoint/{start.Id}/timing-link", new SetCoursePointTimingLinkRequest(null))).StatusCode);
         factory.References.Dependencies = 1;
         Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync(route)).StatusCode);

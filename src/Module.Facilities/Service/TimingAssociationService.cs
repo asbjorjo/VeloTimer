@@ -24,6 +24,16 @@ public sealed class TimingAssociationService
         confirmationProtector = protectionProvider?.CreateProtector("VeloTime.Facilities.TimingAssociationConfirmation.v1");
     }
 
+    /// <summary>
+    /// The whole UTC minute containing <paramref name="value"/>. Changes that take effect "now" start on a
+    /// minute boundary, matching the minute precision of the administration editors.
+    /// </summary>
+    public static DateTimeOffset StartOfMinute(DateTimeOffset value)
+    {
+        var utc = value.ToUniversalTime();
+        return new DateTimeOffset(utc.Ticks - utc.Ticks % TimeSpan.TicksPerMinute, TimeSpan.Zero);
+    }
+
     public static DateTimeOffset Normalize(DateTimeOffset value)
     {
         try
