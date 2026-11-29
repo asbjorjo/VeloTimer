@@ -205,7 +205,6 @@ app.MapRazorComponents<App>()
 app.MapGroup("/authentication").MapLoginAndLogout();
 app.MapBffEndpoints();
 app.MapNotificationBffEndpoints();
-app.MapHub<NotificationsHub>("/hubs/notifications", options => options.CloseOnAuthenticationExpiration = true);
 app.MapLanguageSelectionEndpoints();
 
 app.Run();

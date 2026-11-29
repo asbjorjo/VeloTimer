@@ -1,37 +1,28 @@
+using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.Extensions.Options;
 using VeloTime.Module.Notifications.Client;
 using VeloTime.Module.Notifications.Interface;
 using VeloTime.Module.Notifications.Interface.Data;
+using VeloTime.WebUI.Mud.Notifications;
 
 namespace VeloTime.WebUI.Mud.Endpoints;
 
 internal static class NotificationBffEndpoints
 {
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
     internal static void MapNotificationBffEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        // Deliberately separate from the existing mandatory-login /api group.
+        // Readers may be anonymous. An expired or rejected sign-in silently reads the anonymous list.
         var reader = endpoints.MapGroup("/api/notifications");
-        var cookie = new AuthorizeAttribute { AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme };
         reader.AddEndpointFilter(Guard);
-        // Presentation-only capability from trusted OIDC cookie claims, never a session ID.
-        reader.MapGet("/session", async Task<IResult> (HttpContext http) =>
-            Results.Ok(Session(await http.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme))));
-        reader.MapGet("/active", (INotificationsClient client, CancellationToken ct) =>
-            client.GetActiveNotificationsAsync(ct));
-        reader.MapPut("/{id:guid}/hide", async (Guid id, HideNotificationRequest body, INotificationsClient client, CancellationToken ct) =>
-        {
-            await client.HideNotificationAsync(id, body, ct);
-            return Results.NoContent();
-        }).RequireAuthorization(cookie);
-        reader.MapDelete("/{id:guid}/hide", async (Guid id, INotificationsClient client, CancellationToken ct) =>
-        {
-            await client.UnhideNotificationAsync(id, ct);
-            return Results.NoContent();
-        }).RequireAuthorization(cookie);
+        reader.MapGet("/active", Active);
+        reader.MapPut("/{id:guid}/hide", Hide);
+        reader.MapDelete("/{id:guid}/hide", Unhide);
 
         var admin = endpoints.MapGroup("/api/admin/notifications").RequireAuthorization(new AuthorizeAttribute
         {
@@ -54,30 +45,82 @@ internal static class NotificationBffEndpoints
             client.EndNotificationAsync(id, body, ct));
     }
 
+    private static async Task<IResult> Active(HttpContext http, NotificationListReader reader, CancellationToken ct)
+    {
+        var list = await reader.ReadAsync(await SignedIn(http), ct);
+        var entries = HiddenNoticeCookies.Read(http.Request.Cookies);
+        var kept = HiddenNoticeCookies.Prune(entries, list);
+        if (!HiddenNoticeCookies.SameEntries(entries, kept)) HiddenNoticeCookies.Write(http, kept);
+        var merged = HiddenNoticeCookies.Merge(list, kept);
+
+        var etag = ETag(merged);
+        http.Response.Headers.ETag = etag;
+        if (http.Request.Headers.IfNoneMatch.Any(value => value is not null &&
+                value.Split(',').Any(tag => tag.Trim() == etag || tag.Trim() == "*")))
+            return Results.StatusCode(StatusCodes.Status304NotModified);
+        return Results.Json(merged, Json);
+    }
+
+    private static async Task<IResult> Hide(Guid id, HideNotificationRequest body, HttpContext http,
+        INotificationsClient client, TimeProvider time, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(body.For)) return Problem(400, NotificationErrorCodes.Invalid);
+        var entries = HiddenNoticeCookies.Read(http.Request.Cookies);
+        if (NotificationHideOptions.IsStoredByApi(body.For) && await SignedIn(http))
+        {
+            try
+            {
+                await client.HideNotificationAsync(id, body, ct);
+                if (entries.Remove(id)) HiddenNoticeCookies.Write(http, entries);
+                return Results.NoContent();
+            }
+            // An expired sign-in keeps the choice in this browser instead.
+            catch (ApiException exception) when (exception.StatusCode == 401) { }
+        }
+        entries[id] = new(id, body.For, time.GetUtcNow());
+        HiddenNoticeCookies.Write(http, entries);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> Unhide(Guid id, HttpContext http, INotificationsClient client, CancellationToken ct)
+    {
+        var entries = HiddenNoticeCookies.Read(http.Request.Cookies);
+        if (entries.Remove(id)) HiddenNoticeCookies.Write(http, entries);
+        if (await SignedIn(http))
+        {
+            try { await client.UnhideNotificationAsync(id, ct); }
+            catch (ApiException exception) when (exception.StatusCode == 401) { }
+        }
+        return Results.NoContent();
+    }
+
+    private static async Task<bool> SignedIn(HttpContext http) =>
+        (await http.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme)).Succeeded;
+
+    /// <summary>Changes when anything the reader sees changes; the server clock is left out.</summary>
+    internal static string ETag(ActiveNotificationsDTO list)
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new { list.NextChangeAtUtc, list.Items }, Json);
+        return "\"" + Convert.ToBase64String(SHA256.HashData(bytes), 0, 18).Replace('+', '-').Replace('/', '_') + "\"";
+    }
+
     private static async ValueTask<object?> Guard(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         var http = context.HttpContext;
         http.Response.Headers.CacheControl = "no-store";
-        var ticket = await http.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-        http.Response.Headers["X-VeloTime-Authenticated"] = ticket.Succeeded ? "true" : "false";
-        http.Response.Headers["X-VeloTime-HasSession"] = Session(ticket).HasSession ? "true" : "false";
-        var cookieName = http.RequestServices.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
-            .Get(CookieAuthenticationDefaults.AuthenticationScheme).Cookie.Name!;
-        // Expired/rejected/malformed credentials MUST NOT downgrade to the public view.
-        if ((!ticket.Succeeded && http.Request.Cookies.ContainsKey(cookieName)) || http.Request.Headers.ContainsKey("Authorization"))
-            return Problem(401, NotificationErrorCodes.AuthenticationRequired);
         try
         {
             if (!HttpMethods.IsGet(http.Request.Method))
-            {
-                if (!ticket.Succeeded) return Problem(401, NotificationErrorCodes.AuthenticationRequired);
                 await http.RequestServices.GetRequiredService<IAntiforgery>().ValidateRequestAsync(http);
-            }
             return await next(context);
         }
         catch (AntiforgeryValidationException) { return Problem(400, NotificationErrorCodes.RequestFailed); }
+        catch (ApiException<VeloTime.Module.Notifications.Client.HttpValidationProblemDetails> e)
+        {
+            return Results.ValidationProblem(e.Result.Errors.ToDictionary(p => p.Key, p => p.Value.ToArray()),
+                statusCode: e.StatusCode, extensions: new Dictionary<string, object?> { ["code"] = NotificationErrorCodes.Invalid });
+        }
         catch (ApiException<ProblemDetails> e) { return Problem(e.StatusCode, e.Result.Code ?? NotificationErrorCodes.RequestFailed); }
-        catch (ApiException<VeloTime.Module.Notifications.Client.HttpValidationProblemDetails> e) { return Results.ValidationProblem(e.Result.Errors.ToDictionary(p => p.Key, p => p.Value.ToArray()), statusCode: e.StatusCode, extensions: new Dictionary<string, object?> { ["code"] = NotificationErrorCodes.Invalid }); }
         catch (ApiException e)
         {
             return Problem(e.StatusCode is >= 400 and <= 599 ? e.StatusCode : 503,
@@ -93,12 +136,7 @@ internal static class NotificationBffEndpoints
         catch (OperationCanceledException) when (!http.RequestAborted.IsCancellationRequested)
         { return Problem(503, NotificationErrorCodes.DependencyUnavailable); }
     }
-    private static NotificationSessionStatus Session(AuthenticateResult ticket) =>
-        new(ticket.Succeeded, ticket.Succeeded &&
-            ticket.Principal!.FindAll("sid").Any(claim => !string.IsNullOrWhiteSpace(claim.Value)));
 
     private static IResult Problem(int status, string code) =>
         Results.Problem(statusCode: status, extensions: new Dictionary<string, object?> { ["code"] = code });
 }
-
-internal sealed record NotificationSessionStatus(bool Authenticated, bool HasSession);

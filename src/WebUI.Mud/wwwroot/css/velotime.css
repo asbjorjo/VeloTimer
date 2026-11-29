@@ -47,6 +47,27 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-subnav a:hover { color: var(--mud-palette-text-primary); }
 .vt-subnav a.active { color: var(--mud-palette-primary); border-bottom-color: var(--mud-palette-primary); }
 
+/* Notices: one banner row in the slot under the app bar; the bell lists everything. */
+.vt-notice-slot:empty { display: none; }
+.vt-banner { --vt-tone: var(--vt-tone-info); display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 8px 4px 20px; border-bottom: 1px solid var(--mud-palette-lines-default); border-left: 4px solid var(--vt-tone); background: color-mix(in srgb, var(--vt-tone) 12%, var(--mud-palette-surface)); color: var(--mud-palette-text-primary); }
+.vt-banner.vt-tone-warning { --vt-tone: var(--vt-tone-warning); }
+.vt-banner.vt-tone-error { --vt-tone: var(--vt-tone-error); }
+.vt-banner-icon { color: var(--vt-tone); flex: none; }
+.vt-banner-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vt-banner-text strong { margin-right: 8px; }
+.vt-bell { display: inline-flex; margin-right: 4px; }
+.vt-bell-popover { width: min(26rem, calc(100vw - 16px)); max-height: min(70vh, 36rem); overflow-y: auto; }
+.vt-bell-panel { padding: 4px 0 8px; }
+.vt-bell-header { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 16px; font-family: var(--vt-font-display); font-weight: 700; font-size: 1.125rem; }
+.vt-bell-empty { padding: 8px 16px 12px; color: var(--mud-palette-text-secondary); }
+.vt-notice { padding: 10px 16px; border-top: 1px solid var(--mud-palette-lines-default); }
+.vt-notice-hidden { opacity: 0.6; }
+.vt-notice-head { display: flex; align-items: center; gap: 8px; }
+.vt-notice-state { font-size: 0.8125rem; color: var(--mud-palette-text-secondary); }
+.vt-notice-title { margin: 6px 0 2px; font-size: 1rem; font-weight: 600; }
+.vt-notice-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vt-notice-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-top: 4px; }
+
 /* Admin rail group headings. */
 .vt-rail-heading { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mud-palette-text-secondary); padding: 16px 16px 4px; }
 
@@ -304,6 +325,5 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-max-320 { max-width: 320px; }
 .vt-max-360 { max-width: 360px; }
 .vt-text-start { justify-content: flex-start; text-align: left; }
-.vt-snackbar-body { max-width: min(32rem, 80vw); white-space: pre-wrap; overflow-wrap: anywhere; }
 .vt-avatar { background: var(--vt-timber); color: var(--vt-ink); font-weight: 700; cursor: pointer; }
 .vt-language-appbar { width: 128px; }

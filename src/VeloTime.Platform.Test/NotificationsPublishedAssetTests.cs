@@ -26,10 +26,10 @@ public sealed class NotificationsPublishedAssetTests(NotificationsPublishFixture
         using var document = JsonDocument.Parse(await File.ReadAllTextAsync(manifest));
         var routes = document.RootElement.GetProperty("Endpoints").EnumerateArray()
             .Select(endpoint => endpoint.GetProperty("Route").GetString()).ToArray();
-        var moduleRoute = NotificationsBrowserService.ModulePath;
+        var moduleRoute = VeloTime.WebUI.Mud.Client.Components.NotificationsLoader.VisibilityModulePath;
         Assert.StartsWith("./", moduleRoute);
         Assert.Contains(moduleRoute[2..], routes);
-        Assert.DoesNotContain("_content/VeloTime.WebUI.Mud.Client/notifications.js", routes);
+        Assert.DoesNotContain("_content/VeloTime.WebUI.Mud.Client/visibility.js", routes);
 
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -57,7 +57,7 @@ public sealed class NotificationsPublishedAssetTests(NotificationsPublishFixture
             Assert.Equal(await File.ReadAllTextAsync(Path.Combine(publish.Output, "wwwroot", moduleRoute[2..])),
                 await response.Content.ReadAsStringAsync());
             using var oldResponse = await client.GetAsync(
-                new Uri(documentBase, "./_content/VeloTime.WebUI.Mud.Client/notifications.js"));
+                new Uri(documentBase, "./_content/VeloTime.WebUI.Mud.Client/visibility.js"));
             Assert.Equal(HttpStatusCode.NotFound, oldResponse.StatusCode);
         }
         finally

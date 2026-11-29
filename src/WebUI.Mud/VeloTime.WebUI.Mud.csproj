@@ -8,7 +8,7 @@
     <DockerfileContext>..\..</DockerfileContext>
     <EnableSdkContainerDebugging>True</EnableSdkContainerDebugging>
     <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0</ContainerBaseImage>
-	  <Version>2.1.0-alpha.75</Version>
+	  <Version>2.1.0-alpha.76</Version>
 	  <ContainerRepository>asbjorjo/velotime-webui</ContainerRepository>
 	  <ContainerImageTag>$(Version)</ContainerImageTag>
 	  <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
@@ -19,9 +19,6 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" />
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.StackExchangeRedis" />
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" />
-    <PackageReference Include="SlimMessageBus.Host.AzureServiceBus" />
-    <PackageReference Include="SlimMessageBus.Host.Serialization.SystemTextJson" />
     <PackageReference Include="Microsoft.Extensions.ServiceDiscovery.Yarp" />
     <PackageReference Include="Extensions.MudBlazor.StaticInput" />
     <PackageReference Include="Microsoft.Kiota.Bundle" />

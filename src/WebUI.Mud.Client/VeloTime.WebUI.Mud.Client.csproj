@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <NoDefaultLaunchSettingsFile>true</NoDefaultLaunchSettingsFile>
     <StaticWebAssetProjectMode>Default</StaticWebAssetProjectMode>
-	  <Version>2.1.0-alpha.75</Version>
+	  <Version>2.1.0-alpha.76</Version>
 	  <ContainerRepository>asbjorjo/velotime-webui-client</ContainerRepository>
 	  <ContainerImageTag>$(Version)</ContainerImageTag>
     <IsPublishable>false</IsPublishable>
@@ -17,7 +17,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" />
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
 	  <PackageReference Include="Extensions.MudBlazor.StaticInput" />
     <PackageReference Include="MudBlazor" />
     <PackageReference Include="UnitsNet" />

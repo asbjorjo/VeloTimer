@@ -1,0 +1,86 @@
+@using VeloTime.Module.Notifications.Interface
+@using VeloTime.Module.Notifications.Interface.Data
+@inject NotificationsState State
+@implements IDisposable
+
+<span class="vt-bell">
+    <MudBadge Content="@_count" Visible="@(_count > 0)" Color="Color.Error" Overlap="true" Bordered="true" Max="9">
+        <MudIconButton Icon="@(_count > 0 ? Icons.Material.Filled.NotificationsActive : Icons.Material.Outlined.Notifications)"
+                       Color="Color.Inherit" OnClick="Toggle" aria-label="@Label" title="@Label"
+                       aria-expanded="@(_open ? "true" : "false")" aria-haspopup="dialog" />
+    </MudBadge>
+    <MudOverlay Visible="_open" OnClick="Close" LockScroll="false" />
+    <MudPopover Open="_open" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Class="vt-bell-popover">
+        <section class="vt-bell-panel" role="dialog" aria-label="@L["Notifications"]">
+            <header class="vt-bell-header">
+                <span>@L["Notifications"]</span>
+                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="Close" aria-label="@L["Close"]" />
+            </header>
+            @if (_current.Count == 0)
+            {
+                <p class="vt-bell-empty">@L["NotificationsNoActive"]</p>
+            }
+            @foreach (var notice in _current)
+            {
+                var text = NotificationLabels.Text(notice.Content);
+                var hidden = NotificationsState.IsHidden(notice, State.Now);
+                <article @key="notice.Id" class="@($"vt-notice{(hidden ? " vt-notice-hidden" : "")}")" data-notice="@notice.Id">
+                    <div class="vt-notice-head">
+                        <StatusChip Tone="NotificationLabels.Tone(notice.Severity)" Icon="@NotificationLabels.Icon(notice.Severity)"
+                                    Text="@NotificationLabels.Severity(notice.Severity, L)" />
+                        @if (hidden) { <span class="vt-notice-state">@L["NotificationsHidden"]</span> }
+                    </div>
+                    <h3 class="vt-notice-title">@text.Title</h3>
+                    <p class="vt-notice-body">@text.Body</p>
+                    <div class="vt-notice-actions">
+                        @if (hidden)
+                        {
+                            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => Show(notice)">@L["NotificationsShowAgain"]</MudButton>
+                        }
+                        else
+                        {
+                            @foreach (var option in NotificationHideOptions.For(notice.Severity))
+                            {
+                                <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => Hide(notice, option)">@NotificationLabels.Option(option, L)</MudButton>
+                            }
+                        }
+                    </div>
+                </article>
+            }
+        </section>
+    </MudPopover>
+</span>
+
+@code {
+    private bool _open;
+    private int _count;
+    private IReadOnlyList<NotificationDTO> _current = [];
+
+    private string Label => _count > 0 ? L["NotificationsBellUnread", _count] : L["Notifications"];
+
+    protected override void OnInitialized()
+    {
+        State.Changed += Changed;
+        State.OpenRequested += OpenRequested;
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        _current = State.Current();
+        _count = State.UnhiddenCount();
+    }
+
+    private void Changed() => _ = InvokeAsync(() => { Refresh(); StateHasChanged(); });
+    private void OpenRequested() => _ = InvokeAsync(() => { _open = true; Refresh(); StateHasChanged(); });
+    private void Toggle() { _open = !_open; Refresh(); }
+    private void Close() => _open = false;
+    private void Hide(NotificationDTO notice, NotificationHideOption option) => _ = State.HideAsync(notice, option);
+    private void Show(NotificationDTO notice) => _ = State.UnhideAsync(notice);
+
+    public void Dispose()
+    {
+        State.Changed -= Changed;
+        State.OpenRequested -= OpenRequested;
+    }
+}
