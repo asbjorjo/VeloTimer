@@ -380,6 +380,9 @@ public sealed class DisplaySettingsBrowserHostTests
 
     public sealed class FakeStatisticsService : IStatisticsService
     {
+        public Task<Stats.ActivitySummaryDTO> GetActivityAsync(DateTimeOffset from, DateTimeOffset? to = null, Guid? facilityId = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new Stats.ActivitySummaryDTO(14, 9, 3, 412_500, TimeSpan.FromMinutes(2), DateTimeOffset.UtcNow));
         public Task<HallOfFameView> GetHallOfFameAsync(Stats.HallOfFameRequest request, CancellationToken cancellationToken = default) =>
             Task.FromResult(new HallOfFameView(true,
                 request.Category == "laps" ? [] :
