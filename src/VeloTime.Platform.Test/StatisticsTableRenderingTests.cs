@@ -126,6 +126,56 @@ public sealed class StatisticsTableRenderingTests
         Assert.Contains("Best times - last 30 days", html);
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Home_DefaultsToTheSignedInRidersKnownHomeFacility(bool signedIn, bool knownFacility)
+    {
+        var arena = Guid.NewGuid();
+        var activityFacilities = new List<Guid?>();
+        var service = PlatformServiceTests.TestProxy.Create<IStatisticsService>((method, args) =>
+        {
+            if (method.Name == nameof(IStatisticsService.GetActivityAsync))
+            {
+                activityFacilities.Add((Guid?)args[2]);
+                return new VeloTime.Module.Statistics.Interface.Data.ActivitySummaryDTO(0, 0, 0, 0, TimeSpan.FromMinutes(2), DateTimeOffset.UtcNow);
+            }
+            return (IReadOnlyList<BestStatisticsResultView>)[];
+        });
+        var facilities = PlatformServiceTests.TestProxy.Create<IFacilityService>((_, _) => (IEnumerable<FacilityView>)[new FacilityView { Id = arena, Name = "Arena" }]);
+        var home = new DisplaySettingsBrowserHostTests.FakeHomeFacilityService();
+        await home.SaveAsync(knownFacility ? arena : Guid.NewGuid());
+        var services = Services(service).AddSingleton(facilities);
+        services.AddSingleton<IHomeFacilityService>(home);
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        var user = new System.Security.Claims.ClaimsPrincipal(signedIn
+            ? new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim("sub", "rider")], "Test")
+            : new System.Security.Claims.ClaimsIdentity());
+        var display = EffectiveDisplaySettings.Create(new("m", "km/h", "utc", null), "Europe/Oslo", "en-US");
+        RenderFragment page = b =>
+        {
+            b.OpenComponent<CascadingValue<Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>>>(0);
+            b.AddComponentParameter(1, "Value", Task.FromResult(new Microsoft.AspNetCore.Components.Authorization.AuthenticationState(user)));
+            b.AddComponentParameter(2, "ChildContent", (RenderFragment)(c => { c.OpenComponent<Home>(0); c.CloseComponent(); }));
+            b.CloseComponent();
+        };
+        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<CascadingValue<EffectiveDisplaySettings>>(ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                [nameof(CascadingValue<EffectiveDisplaySettings>.Value)] = display,
+                [nameof(CascadingValue<EffectiveDisplaySettings>.ChildContent)] = page
+            }));
+            await root.QuiescenceTask;
+            return root.ToHtmlString();
+        });
+
+        Assert.Equal(signedIn && knownFacility ? arena : null, Assert.Single(activityFacilities));
+        Assert.Contains("today-hero", html);
+    }
+
     [Fact]
     public async Task Table_CancelsSupersededRequestsAndIgnoresStaleResults()
     {
@@ -211,6 +261,7 @@ public sealed class StatisticsTableRenderingTests
         services.AddSingleton<IJSRuntime, NoJavaScript>();
         services.AddSingleton<NavigationManager, TestNavigation>();
         services.AddSingleton(service);
+        services.AddSingleton<IHomeFacilityService>(new DisplaySettingsBrowserHostTests.FakeHomeFacilityService());
         return services;
     }
 

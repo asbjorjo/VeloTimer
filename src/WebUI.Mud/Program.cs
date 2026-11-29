@@ -149,6 +149,7 @@ builder.Services
 builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<WebUiCache>();
 builder.Services.AddScoped<IDisplayPreferenceService, DisplayPreferenceService>();
+builder.Services.AddScoped<IHomeFacilityService, HomeFacilityService>();
 builder.Services.AddScoped<ILanguagePreferenceService, LanguagePreferenceService>();
 builder.Services.AddScoped<DisplayPreferenceState>();
 builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();

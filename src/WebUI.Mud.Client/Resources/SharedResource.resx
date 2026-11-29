@@ -1020,4 +1020,7 @@
   <data name="SessionSetName" xml:space="preserve"><value>Set {0}</value></data>
   <data name="SessionBreakBefore" xml:space="preserve"><value>Break before</value></data>
   <data name="SessionSetBests" xml:space="preserve"><value>Best results</value></data>
+  <data name="HomeFacilityMarker" xml:space="preserve">
+    <value>home</value>
+  </data>
 </root>

@@ -77,6 +77,7 @@ internal sealed class WebUiCacheTestHost : IDisposable
         services.AddSingleton<WebUiCacheFactoryContext>();
         services.AddScoped<WebUiCache>();
         services.AddScoped<IDisplayPreferenceService, DisplayPreferenceService>();
+        services.AddScoped<IHomeFacilityService, HomeFacilityService>();
         services.AddScoped<ILanguagePreferenceService, LanguagePreferenceService>();
     }
 

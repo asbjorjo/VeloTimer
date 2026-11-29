@@ -63,6 +63,7 @@ public sealed class DisplaySettingsBrowserHostTests
         var store = new HarnessStore();
         builder.Services.AddSingleton(store);
         builder.Services.AddScoped<IDisplayPreferenceService, FakeDisplayPreferenceService>();
+        builder.Services.AddSingleton<IHomeFacilityService, DisplaySettingsBrowserHostTests.FakeHomeFacilityService>();
         builder.Services.AddScoped<DisplayPreferenceState>();
         builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
         builder.Services.AddScoped<IProfileService, FakeProfileService>();
@@ -251,6 +252,13 @@ public sealed class DisplaySettingsBrowserHostTests
     public sealed class HarnessAuthenticationStateProvider : AuthenticationStateProvider
     {
         public override Task<AuthenticationState> GetAuthenticationStateAsync() => Task.FromResult(new AuthenticationState(User()));
+    }
+
+    public sealed class FakeHomeFacilityService : IHomeFacilityService
+    {
+        public Guid? Current { get; private set; }
+        public Task<Guid?> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(Current);
+        public Task<Guid?> SaveAsync(Guid? facilityId, CancellationToken cancellationToken = default) => Task.FromResult(Current = facilityId);
     }
 
     public sealed record SubmittedPreference(DateTimeOffset AtUtc, UpdateDisplayPreferenceRequest Request, string Outcome, DisplayPreferenceDTO? Persisted);
