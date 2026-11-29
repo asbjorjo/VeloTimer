@@ -9,7 +9,7 @@ from test_migration_hooks import render
 CALLERS = {
     "module-timing-api": ("facilities", "statistics"),
     "module-facilities-api": ("statistics", "timing", "displays"),
-    "module-displays-api": ("facilities",),
+    "module-displays-api": ("facilities", "statistics"),
 }
 
 

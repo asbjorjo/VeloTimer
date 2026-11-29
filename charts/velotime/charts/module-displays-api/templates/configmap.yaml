@@ -3,7 +3,9 @@ kind: ConfigMap
 metadata:
   name: {{ include "velotime.fullname" . }}
 data:
-  # Saving a display checks its facility references against the Facilities API.
+  # Saving a display checks its facility references against the Facilities API, which also names the facility on screens.
   services__module-facilities-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "facilities")}}
+  # Composed screen content reads the anonymous Statistics info-screen endpoints.
+  services__module-statistics-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "statistics")}}
   OIDC_AUDIENCE: {{ .Values.oidcAudience | default .Values.global.oidcAudience | quote }}
   {{- include "velotime.oidcConfig" . | nindent 2 }}

@@ -147,6 +147,24 @@ public sealed class DisplaySettingsBrowserHostTests
             _ => throw new NotSupportedException(method.Name)
         }));
 
+        // Info screens over a fake Displays API: /display/sample (light, English), /display/sample-dark (dark, Norwegian).
+        var displayStart = DateTimeOffset.UtcNow;
+        var displays = new DisplaySamples.FakeDisplaysApi(slug => slug switch
+        {
+            "sample" => DisplaySamples.Content(displayStart),
+            "sample-dark" => DisplaySamples.Content(displayStart, VeloTime.Module.Displays.Interface.DisplayTheme.Dark,
+                VeloTime.Module.Displays.Interface.DisplayLanguage.NorwegianBokmal, slug: "sample-dark"),
+            _ => null
+        });
+        builder.Services.AddHttpClient(VeloTime.WebUI.Mud.Displays.DisplayContentReader.ClientName,
+                client => client.BaseAddress = new("http://displays.invalid"))
+            .ConfigurePrimaryHttpMessageHandler(() => displays);
+        builder.Services.AddScoped<VeloTime.WebUI.Mud.Displays.DisplayContentReader>();
+        // Info-screen admin (/admin/displays) over an in-memory Displays admin API; uploads show through the asset proxy.
+        var displayAdmin = new FakeDisplaysAdministration();
+        displays.ExtraAssets = displayAdmin.AssetBytes;
+        builder.Services.AddSingleton<IDisplaysAdministrationService>(displayAdmin);
+
         await using var app = builder.Build();
         var shutdown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var deadline = DateTimeOffset.UtcNow.AddMinutes(minutes);
@@ -178,6 +196,18 @@ public sealed class DisplaySettingsBrowserHostTests
             store.FailNext[operation] = true;
             return Http.Ok();
         });
+        // Simulates a Displays outage for the screens (on) or recovery (off).
+        app.MapPost("/__test/displays/outage/{state}", (string state) =>
+        {
+            displays.Override = state == "on" ? _ => throw new HttpRequestException("Injected displays outage") : null;
+            return Http.Ok(new { outage = displays.Override is not null });
+        });
+        // Simulates another admin saving the lobby display, so the next save meets a version conflict.
+        app.MapPost("/__test/displays/save-elsewhere", () =>
+        {
+            displayAdmin.SaveElsewhere(FakeDisplaysAdministration.LobbyId, draft => draft with { Name = draft.Name + " (edited elsewhere)" });
+            return Http.Ok();
+        });
         app.MapPost("/__test/shutdown", () => { shutdown.TrySetResult(); return Http.Ok(new { stopping = true }); });
         app.MapGet("/registrationDates.js", () => Http.File(
             Path.Combine(repository, "src", "WebUI.Mud.Client", "wwwroot", "registrationDates.js"), "text/javascript"));
@@ -195,6 +225,7 @@ public sealed class DisplaySettingsBrowserHostTests
         });
         app.MapGet("/VeloTime.WebUI.Mud.Client.styles.css", () => Http.File(Path.Combine(repository, "src", "WebUI.Mud.Client", "obj", "Debug",
             "net10.0", "scopedcss", "bundle", "VeloTime.WebUI.Mud.Client.styles.css"), "text/css"));
+        VeloTime.WebUI.Mud.Endpoints.DisplayScreenEndpoints.MapDisplayScreenEndpoints(app);
         app.MapRazorComponents<HostDocument>().AddInteractiveServerRenderMode().AddAdditionalAssemblies(typeof(Routes).Assembly);
 
         await app.StartAsync();
@@ -203,7 +234,7 @@ public sealed class DisplaySettingsBrowserHostTests
             var address = $"http://127.0.0.1:{port}";
             using (var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) })
             {
-                foreach (var route in new[] { "/__test/ready", "/profile", "/registrationDates.js", "/_framework/blazor.web.js" })
+                foreach (var route in new[] { "/__test/ready", "/profile", "/registrationDates.js", "/_framework/blazor.web.js", "/display/sample", "/display.js", "/admin/displays" })
                 {
                     using var response = await client.GetAsync(address + route);
                     Assert.True(response.IsSuccessStatusCode, $"{route} returned {(int)response.StatusCode}.");

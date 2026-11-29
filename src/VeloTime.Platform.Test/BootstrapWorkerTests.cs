@@ -2,6 +2,8 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using VeloTime.Module.Displays.Model;
+using VeloTime.Module.Displays.Storage;
 using VeloTime.Module.Facilities.Model;
 using VeloTime.Module.Facilities.Storage;
 using VeloTime.Module.Statistics.Model;
@@ -28,6 +30,7 @@ public sealed class BootstrapWorkerTests
         Assert.Equal(5, firstCounts.CourseSegments);
         Assert.Equal(7, firstCounts.StatisticsItems);
         Assert.Equal(12, firstCounts.StatisticsConfigs);
+        Assert.Equal(3, firstCounts.Displays);
 
         await RunWorkerAsync(database.Services);
         var secondCounts = await database.ReadCountsAsync();
@@ -75,13 +78,16 @@ public sealed class BootstrapWorkerTests
         private readonly SqliteConnection timingConnection;
         private readonly SqliteConnection facilityConnection;
         private readonly SqliteConnection statisticsConnection;
+        private readonly SqliteConnection displaysConnection;
         private readonly ServiceProvider services;
 
-        private BootstrapDatabase(SqliteConnection timingConnection, SqliteConnection facilityConnection, SqliteConnection statisticsConnection, ServiceProvider services)
+        private BootstrapDatabase(SqliteConnection timingConnection, SqliteConnection facilityConnection, SqliteConnection statisticsConnection,
+            SqliteConnection displaysConnection, ServiceProvider services)
         {
             this.timingConnection = timingConnection;
             this.facilityConnection = facilityConnection;
             this.statisticsConnection = statisticsConnection;
+            this.displaysConnection = displaysConnection;
             this.services = services;
         }
 
@@ -92,6 +98,9 @@ public sealed class BootstrapWorkerTests
             var timingConnection = await OpenConnectionAsync();
             var facilityConnection = await OpenConnectionAsync();
             var statisticsConnection = await OpenConnectionAsync();
+            var displaysConnection = await OpenConnectionAsync();
+            // The slug column uses PostgreSQL's "C" collation; SQLite needs an ordinal stand-in to create the table.
+            displaysConnection.CreateCollation("C", string.CompareOrdinal);
 
             var timingOptions = new DbContextOptionsBuilder<TimingDbContext>().UseSqlite(timingConnection).Options;
             var facilityOptions = new DbContextOptionsBuilder<FacilityDbContext>().UseSqlite(facilityConnection).Options;
@@ -99,18 +108,24 @@ public sealed class BootstrapWorkerTests
             // This bootstrap fixture still tests seeding only, not PostgreSQL query behavior.
             var statisticsOptions = new DbContextOptionsBuilder<StatisticsDbContext>()
                 .UseSqlite(statisticsConnection).UseSnakeCaseNamingConvention().Options;
+            var displaysOptions = new DbContextOptionsBuilder<DisplaysDbContext>()
+                .UseSqlite(displaysConnection).UseSnakeCaseNamingConvention().Options;
 
             await using (var context = new TimingDbContext(timingOptions)) await context.Database.EnsureCreatedAsync();
             await using (var context = new FacilityDbContext(facilityOptions)) await context.Database.EnsureCreatedAsync();
             await using (var context = new StatisticsDbContext(statisticsOptions)) await context.Database.EnsureCreatedAsync();
+            await using (var context = new DisplaysDbContext(displaysOptions)) await context.Database.EnsureCreatedAsync();
 
             var serviceCollection = new ServiceCollection();
             serviceCollection.AddDbContext<TimingDbContext>(options => options.UseSqlite(timingConnection));
             serviceCollection.AddDbContext<FacilityDbContext>(options => options.UseSqlite(facilityConnection));
             serviceCollection.AddDbContext<StatisticsDbContext>(options =>
                 options.UseSqlite(statisticsConnection).UseSnakeCaseNamingConvention());
+            serviceCollection.AddDbContext<DisplaysDbContext>(options =>
+                options.UseSqlite(displaysConnection).UseSnakeCaseNamingConvention());
 
-            return new BootstrapDatabase(timingConnection, facilityConnection, statisticsConnection, serviceCollection.BuildServiceProvider());
+            return new BootstrapDatabase(timingConnection, facilityConnection, statisticsConnection, displaysConnection,
+                serviceCollection.BuildServiceProvider());
         }
 
         public async Task SeedExistingFacilityAsync(bool legacyLapExists)
@@ -162,13 +177,15 @@ public sealed class BootstrapWorkerTests
             var timing = scope.ServiceProvider.GetRequiredService<TimingDbContext>();
             var facilities = scope.ServiceProvider.GetRequiredService<FacilityDbContext>();
             var statistics = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            var displays = scope.ServiceProvider.GetRequiredService<DisplaysDbContext>();
             return new SeedCounts(
                 await timing.Set<Installation>().CountAsync(),
                 await timing.Set<TimingPoint>().CountAsync(),
                 await facilities.Set<Facility>().CountAsync(),
                 await facilities.Set<CourseSegment>().CountAsync(),
                 await statistics.Set<StatisticsItem>().CountAsync(),
-                await statistics.Set<SimpleStatisticsItemConfig>().CountAsync() + await statistics.Set<MultiStatisticsItemConfig>().CountAsync());
+                await statistics.Set<SimpleStatisticsItemConfig>().CountAsync() + await statistics.Set<MultiStatisticsItemConfig>().CountAsync(),
+                await displays.Set<Display>().CountAsync());
         }
 
         public async ValueTask DisposeAsync()
@@ -177,6 +194,7 @@ public sealed class BootstrapWorkerTests
             await timingConnection.DisposeAsync();
             await facilityConnection.DisposeAsync();
             await statisticsConnection.DisposeAsync();
+            await displaysConnection.DisposeAsync();
         }
 
         private static async Task<SqliteConnection> OpenConnectionAsync()
@@ -206,5 +224,5 @@ public sealed class BootstrapWorkerTests
         }
     }
 
-    private sealed record SeedCounts(int Installations, int TimingPoints, int Facilities, int CourseSegments, int StatisticsItems, int StatisticsConfigs);
+    private sealed record SeedCounts(int Installations, int TimingPoints, int Facilities, int CourseSegments, int StatisticsItems, int StatisticsConfigs, int Displays);
 }

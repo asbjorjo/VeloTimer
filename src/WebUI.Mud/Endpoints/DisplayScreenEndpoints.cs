@@ -1,0 +1,234 @@
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.Primitives;
+using VeloTime.Module.Displays.Interface;
+using VeloTime.Module.Displays.Interface.Data;
+using VeloTime.WebUI.Mud.Client.Components.Displays;
+using VeloTime.WebUI.Mud.Components.Displays;
+using VeloTime.WebUI.Mud.Displays;
+
+namespace VeloTime.WebUI.Mud.Endpoints;
+
+/// <summary>
+/// Info screens (docs/info-screens-plan.md, "Screens, refresh and preview"): the static screen document, its page
+/// fragments for display.js, the content JSON and the asset proxy. All anonymous GETs that never read or write
+/// cookies, so no antiforgery and nothing for the cookie register. Upstream ETags pass through.
+/// </summary>
+internal static class DisplayScreenEndpoints
+{
+    internal const string ScreenRoute = "/display/{slug}";
+    internal const string ContentRoute = "/bff/displays/{slug}/content";
+    internal const string FrameRoute = "/bff/displays/{slug}/frame";
+    internal const string AssetRoute = "/bff/displays/assets/{id:guid}";
+    /// <summary>Response header on a 200 frame: the display version, so the screen reloads after a save.</summary>
+    internal const string VersionHeader = "X-Display-Version";
+    /// <summary>
+    /// Marks every <c>/display/{slug}</c> answer (screen, 404 and 503 pages) as VeloTime's, so display.js reloads
+    /// only when the reload lands on a page that can carry on, never on a proxy or ingress error page.
+    /// </summary>
+    internal const string MarkerHeader = "X-VeloTime-Display";
+    internal const string AssetSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; img-src data:";
+    internal const string ScreenSecurityPolicy =
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; " +
+        "base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+    internal const int UnavailableRetrySeconds = 30;
+    internal const int NotFoundRetrySeconds = 300;
+
+    /// <summary>Changes with every WebUI build, so a deployment re-renders frames whose content did not change.</summary>
+    private static readonly string Build = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+        typeof(DisplayScreenEndpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+        ?? typeof(DisplayScreenEndpoints).Assembly.ManifestModule.ModuleVersionId.ToString())))[..8].ToLowerInvariant();
+
+    internal static void MapDisplayScreenEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet(ScreenRoute, Screen).AllowAnonymous().ExcludeFromDescription();
+        var bff = endpoints.MapGroup("/bff/displays").AllowAnonymous().ExcludeFromDescription();
+        bff.MapGet("/{slug}/content", Content);
+        bff.MapGet("/{slug}/frame", Frame);
+        bff.MapGet("/assets/{id:guid}", Asset);
+    }
+
+    private static async Task<IResult> Screen(string slug, HttpContext http, DisplayContentReader reader, CancellationToken ct)
+    {
+        NoSniff(http);
+        http.Response.Headers.CacheControl = "no-cache";
+        http.Response.Headers.ContentSecurityPolicy = ScreenSecurityPolicy;
+        http.Response.Headers[MarkerHeader] = "1";
+        DisplayContentReader.ContentResult result;
+        try { result = await reader.ReadContentAsync(slug, null, ct); }
+        catch (Exception e) when (Dependency(e, http))
+        {
+            return await Html(http, StatusCodes.Status503ServiceUnavailable, await Render<DisplayScreenMessage>(http, new()
+            {
+                [nameof(DisplayScreenMessage.Language)] = BrowserLanguage(http),
+                [nameof(DisplayScreenMessage.Unavailable)] = true,
+                [nameof(DisplayScreenMessage.RetrySeconds)] = UnavailableRetrySeconds
+            }));
+        }
+        if (result.Outcome != DisplayContentReader.Outcome.Ok || result.Content is not { } content)
+            return await NotFoundPage(http);
+        var html = await Render<DisplayScreen>(http, new()
+        {
+            [nameof(DisplayScreen.Content)] = content,
+            [nameof(DisplayScreen.FrameETag)] = FrameETag(result.ETag, 0)
+        });
+        return await Html(http, StatusCodes.Status200OK, "<!DOCTYPE html>\n" + html);
+    }
+
+    private static async Task<IResult> Content(string slug, HttpContext http, DisplayContentReader reader, CancellationToken ct)
+    {
+        NoSniff(http);
+        http.Response.Headers.CacheControl = "no-cache";
+        DisplayContentReader.ContentResult result;
+        try { result = await reader.ReadContentAsync(slug, http.Request.Headers.IfNoneMatch, ct); }
+        catch (Exception e) when (Dependency(e, http)) { return Problem(503, DisplayErrorCodes.DependencyUnavailable); }
+        if (result.ETag is not null) http.Response.Headers.ETag = result.ETag;
+        return result.Outcome switch
+        {
+            DisplayContentReader.Outcome.NotModified => Results.StatusCode(StatusCodes.Status304NotModified),
+            DisplayContentReader.Outcome.NotFound => Problem(404, DisplayErrorCodes.NotFound),
+            _ => Results.Bytes(result.Body, "application/json; charset=utf-8")
+        };
+    }
+
+    private static async Task<IResult> Frame(string slug, int? page, HttpContext http, DisplayContentReader reader, CancellationToken ct)
+    {
+        NoSniff(http);
+        http.Response.Headers.CacheControl = "no-cache";
+        var index = page ?? 0;
+        if (index is < 0 or >= DisplayLimits.MaximumPages) return Problem(400, DisplayErrorCodes.Invalid);
+        // Our tag embeds the content tag: ask upstream conditionally only for the same page and build.
+        var upstreamTag = ContentTagFor(http.Request.Headers.IfNoneMatch, index);
+        DisplayContentReader.ContentResult result;
+        try { result = await reader.ReadContentAsync(slug, upstreamTag, ct); }
+        catch (Exception e) when (Dependency(e, http)) { return Problem(503, DisplayErrorCodes.DependencyUnavailable); }
+        if (result.Outcome == DisplayContentReader.Outcome.NotFound) return Problem(404, DisplayErrorCodes.NotFound);
+        if (FrameETag(result.ETag, index) is { } etag) http.Response.Headers.ETag = etag;
+        if (result.Outcome == DisplayContentReader.Outcome.NotModified)
+            return Results.StatusCode(StatusCodes.Status304NotModified);
+        var content = result.Content!;
+        http.Response.Headers[VersionHeader] = content.Version.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var html = await Render<DisplayFrame>(http, new()
+        {
+            [nameof(DisplayFrame.Content)] = content,
+            [nameof(DisplayFrame.PageIndex)] = index
+        });
+        return Results.Content(html, "text/html; charset=utf-8");
+    }
+
+    private static async Task Asset(Guid id, HttpContext http, DisplayContentReader reader, CancellationToken ct)
+    {
+        NoSniff(http);
+        http.Response.Headers.ContentSecurityPolicy = AssetSecurityPolicy;
+        DisplayContentReader.AssetResult result;
+        try { result = await reader.ReadAssetAsync(id, http.Request.Headers.IfNoneMatch, ct); }
+        catch (Exception e) when (Dependency(e, http))
+        {
+            http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            http.Response.Headers.CacheControl = "no-store";
+            return;
+        }
+        using (result)
+        {
+            var upstream = result.Response;
+            if (result.Outcome == DisplayContentReader.Outcome.NotFound)
+            {
+                http.Response.StatusCode = StatusCodes.Status404NotFound;
+                http.Response.Headers.CacheControl = "no-cache";
+                return;
+            }
+            if (upstream.Headers.ETag is { } etag) http.Response.Headers.ETag = etag.ToString();
+            http.Response.Headers.CacheControl = upstream.Headers.CacheControl?.ToString() ?? "public, max-age=31536000, immutable";
+            if (result.Outcome == DisplayContentReader.Outcome.NotModified)
+            {
+                http.Response.StatusCode = StatusCodes.Status304NotModified;
+                return;
+            }
+            var type = upstream.Content.Headers.ContentType?.MediaType;
+            if (type is null || !DisplayContentTypes.All.Contains(type))
+            {
+                http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                http.Response.Headers.CacheControl = "no-store";
+                http.Response.Headers.Remove("ETag");
+                return;
+            }
+            http.Response.StatusCode = StatusCodes.Status200OK;
+            http.Response.ContentType = type;
+            if (upstream.Content.Headers.ContentLength is { } length) http.Response.ContentLength = length;
+            await upstream.Content.CopyToAsync(http.Response.Body, ct);
+        }
+    }
+
+    /// <summary>
+    /// <c>"{content tag}.{page}.{build}"</c>: changes when the content (configuration, data), the page or the WebUI
+    /// build changes. Null when upstream sent no tag.
+    /// </summary>
+    internal static string? FrameETag(string? contentETag, int page) =>
+        Inner(contentETag) is { } inner ? $"\"{inner}.{page}.{Build}\"" : null;
+
+    /// <summary>The upstream content tag inside a frame tag from If-None-Match, when page and build match.</summary>
+    internal static string? ContentTagFor(StringValues ifNoneMatch, int page)
+    {
+        foreach (var header in ifNoneMatch)
+            foreach (var candidate in (header ?? "").Split(','))
+            {
+                var parts = (Inner(candidate) ?? "").Split('.');
+                if (parts is [var content, var p, var build] && content.Length > 0 && p == page.ToString(System.Globalization.CultureInfo.InvariantCulture) && build == Build)
+                    return $"\"{content}\"";
+            }
+        return null;
+    }
+
+    private static string? Inner(string? tag)
+    {
+        var value = tag?.Trim();
+        if (string.IsNullOrEmpty(value)) return null;
+        if (value.StartsWith("W/", StringComparison.Ordinal)) value = value[2..];
+        value = value.Trim('"');
+        return value.Length == 0 || value.Any(c => c is '"' or ',' or ' ' || char.IsControl(c)) ? null : value;
+    }
+
+    private static async Task<IResult> NotFoundPage(HttpContext http) =>
+        await Html(http, StatusCodes.Status404NotFound, await Render<DisplayScreenMessage>(http, new()
+        {
+            [nameof(DisplayScreenMessage.Language)] = BrowserLanguage(http),
+            // A kiosk left on a disabled screen picks it up again once it is re-enabled.
+            [nameof(DisplayScreenMessage.RetrySeconds)] = NotFoundRetrySeconds
+        }));
+
+    private static Task<IResult> Html(HttpContext http, int status, string html)
+    {
+        if (!html.StartsWith("<!DOCTYPE", StringComparison.Ordinal)) html = "<!DOCTYPE html>\n" + html;
+        return Task.FromResult(Results.Content(html, "text/html; charset=utf-8", Encoding.UTF8, status));
+    }
+
+    internal static async Task<string> Render<T>(HttpContext http, Dictionary<string, object?> parameters) where T : IComponent
+    {
+        await using var renderer = new HtmlRenderer(http.RequestServices, http.RequestServices.GetRequiredService<ILoggerFactory>());
+        return await renderer.Dispatcher.InvokeAsync(async () =>
+            (await renderer.RenderComponentAsync<T>(ParameterView.FromDictionary(parameters))).ToHtmlString());
+    }
+
+    /// <summary>Not-found and outage pages follow the browser's language; the resolved request culture is not used,
+    /// since it may read the profile of a signed-in visitor.</summary>
+    private static DisplayLanguage BrowserLanguage(HttpContext http)
+    {
+        var best = http.Request.GetTypedHeaders().AcceptLanguage
+            .Where(value => value.Quality is null or > 0).OrderByDescending(value => value.Quality ?? 1)
+            .Select(value => Localization.CultureResolver.Normalize(value.Value.Value)).FirstOrDefault(value => value is not null);
+        return best == "nb-NO" ? DisplayLanguage.NorwegianBokmal : DisplayLanguage.English;
+    }
+
+    private static bool Dependency(Exception e, HttpContext http) =>
+        // ExecutionRejectedException: the client's resilience timeout (TimeoutRejectedException).
+        e is HttpRequestException or TimeoutException or System.Text.Json.JsonException or Polly.ExecutionRejectedException ||
+        (e is OperationCanceledException && !http.RequestAborted.IsCancellationRequested);
+
+    private static void NoSniff(HttpContext http) => http.Response.Headers.XContentTypeOptions = "nosniff";
+
+    private static IResult Problem(int status, string code) =>
+        Results.Problem(statusCode: status, extensions: new Dictionary<string, object?> { ["code"] = code });
+}

@@ -1,0 +1,9 @@
+@namespace VeloTime.WebUI.Mud.Client.Components.Displays
+@using VeloTime.Module.Displays.Interface.Data
+@* A poster or sponsor image, contained (fit) or cropped to fill the slot. Always an img, so SVG script never runs. *@
+<img class="vt-display-image vt-display-image-@DisplayFormat.Code(Data.Fit)" src="@AssetUrl(Data.AssetId)" alt="" />
+
+@code {
+    [Parameter, EditorRequired] public DisplayImageDTO Data { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<Guid, string> AssetUrl { get; set; } = default!;
+}

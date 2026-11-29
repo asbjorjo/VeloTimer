@@ -373,6 +373,53 @@ results are omitted. The Statistics API exposes the same best-results route and
 filters; the WebUI BFF resolves facility names without exposing backend services
 to the browser. The table distinguishes loading, empty data, and retryable errors.
 
+### Info screens
+
+`/display/{slug}` renders a facility info screen as one static HTML document (no Blazor circuit, app shell,
+cookie banner or cookies), in the display's language and theme, with page 0 inline so it shows without script.
+`wwwroot/display.js` polls `GET /bff/displays/{slug}/frame?page={n}` every `refreshSeconds` with `If-None-Match`
+and swaps the frame only on 200, rotates pages on their durations, keeps the last content with an "offline since"
+marker during outages (retrying with backoff up to 60 s; while offline it rotates only through frames it has
+cached), and reloads after a save (`X-Display-Version`), when the frame answers VeloTime's own 404
+(`application/problem+json` with `code` `displays.not_found`) and once a night between 03:00 and 04:00 display
+time. Any other 404 counts as an outage. Before reloading it probes `GET /display/{slug}` and reloads only on a 200 or
+a 404 carrying `X-VeloTime-Display: 1` (set on the screen document and its 404 and 503 pages); otherwise it keeps the
+last content, shows offline and tries again on a later poll, so a proxy error page never replaces the screen. The other anonymous BFF reads are `GET /bff/displays/{slug}/content`
+(the Displays content JSON and ETag passed through, 304 on a match) and `GET /bff/displays/assets/{id}` (asset bytes
+with the API's ETag, immutable caching, `nosniff` and the asset CSP). WebUI reads Displays without a token through
+the `displays-anonymous` client, which does not retry and gives up after 8 s (the screen retries on its own
+schedule). An unknown or disabled slug is a plain 404 page that retries every 5 minutes; a
+Displays outage on first load is a 503 page that retries after 30 s. See
+[docs/info-screens-plan.md](docs/info-screens-plan.md) and the `DisplayFrame` components in
+`WebUI.Mud.Client/Components/Displays`; `node --test src/VeloTime.Platform.Test/DisplayScreen.test.mjs` (run in CI)
+covers the script's timing rules and its poll, rotation and reload loop.
+
+Admins with the `Displays.Admin` policy (realm role `displays-admin` or `velotime-admin`) manage screens under
+**Info screens** in the admin rail. `/admin/displays` lists every screen with its address, facility, page count,
+on/off state and last seen time (browser-local; "Online" within two minutes), filtered by facility and text, with
+actions to edit, open the screen, duplicate (the copy starts turned off) and delete. `/admin/displays/{id}` edits
+one screen in tabs (General, Header and footer, Pages with a panel drawer per slot, Images) and saves the whole draft
+in one `PUT` with its version: a version conflict offers to reload the other admin's version or keep the draft and
+save over it, and API validation errors show at the fields and in a summary. Images (PNG, JPEG, WebP, SVG up to
+1 MB) are shared by all screens; an image in use cannot be deleted, and the editor lists the screens that use it.
+Beside the tabs (below them on narrow screens) a live preview renders the unsaved draft with the screen's own
+`DisplayFrame` in a box of the chosen resolution's aspect ratio (1920×1080 by default, 1280×720, 1366×768,
+3840×2160, 1080×1920 portrait, 1024×768 or custom), composed by the Displays preview endpoint about half a second
+after each change, with page stepping and an "Open screen" link. In WebAssembly rendering, Norwegian screen text in
+the preview may fall back to English (the browser loads resources for the admin's own language only); the screen
+itself always renders on the server. WebAssembly reaches the Displays admin API through the cookie-authenticated
+BFF routes under `/api/admin/displays` (same paths and bodies as the API, antiforgery on writes, `no-store`, problem
+`code`, `errors` and `displays` passed through); server rendering calls the API directly with the user's token.
+
+**Dev seeds.** Bootstrap (AppHost `seed`, or the `velotime-bootstrap` chart, which now also runs the Displays
+migration first) adds three enabled Norwegian screens for Sola Arena in `Europe/Oslo` that recreate the v1 screens,
+each only when its slug is absent, so admin edits survive later runs:
+`/display/sola-laps` shows the 35 latest Lap results (time and speed);
+`/display/sola-records` rotates five pages every 12 s (all time, today, this month, season and previous season), each
+with the top 5 for Lap, 200m and 4000m and the top 3 lap totals ("Rundejeger"; v1's 3000m table does not fit the four
+panel slots); and `/display/sola-lap-challenge` shows the top 24 lap totals in two columns, like v1's Sola 300, over
+the last 7 days so a dev screen has data (set a fixed window for a real challenge).
+
 ### Hall of Fame
 
 The anonymous `/hall-of-fame` page, linked in navigation, has six fixed tabs:

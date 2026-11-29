@@ -80,14 +80,19 @@ public sealed record UpdateDisplayRequest(long ExpectedVersion, DisplayDraftDTO 
 /// <summary>Copies a display under a new slug; Name defaults to the source name with " (copy)".</summary>
 public sealed record DuplicateDisplayRequest(string Slug, string? Name = null);
 
+/// <summary>
+/// LastSeenUtc is when a screen last fetched the display's public content (best effort, from the shared cache, kept
+/// 30 days and recorded at most every few seconds); null when never seen or unknown.
+/// </summary>
 public sealed record DisplayAdministrationDTO(
     Guid Id,
     long Version,
     DisplayDraftDTO Display,
     DateTimeOffset UpdatedAtUtc,
-    string? UpdatedBy);
+    string? UpdatedBy,
+    DateTimeOffset? LastSeenUtc = null);
 
-/// <summary>List row: no pages.</summary>
+/// <summary>List row: no pages. LastSeenUtc: see <see cref="DisplayAdministrationDTO"/>.</summary>
 public sealed record DisplaySummaryDTO(
     Guid Id,
     Guid FacilityId,
@@ -97,7 +102,8 @@ public sealed record DisplaySummaryDTO(
     int PageCount,
     long Version,
     DateTimeOffset UpdatedAtUtc,
-    string? UpdatedBy);
+    string? UpdatedBy,
+    DateTimeOffset? LastSeenUtc = null);
 
 /// <summary>Anonymous projection of an enabled display: no author data.</summary>
 public sealed record PublicDisplayDTO(

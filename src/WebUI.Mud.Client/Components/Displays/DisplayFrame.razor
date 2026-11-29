@@ -1,0 +1,133 @@
+@namespace VeloTime.WebUI.Mud.Client.Components.Displays
+@using VeloTime.Module.Displays.Interface
+@using VeloTime.Module.Displays.Interface.Data
+@* One info-screen frame: header, the current page's panels and footer, in the display's theme and language.
+   The root is a CSS size container; everything inside sizes in container units, so the same markup fills a
+   1920x1080 screen or a scaled preview box. Renders statically (no events), for the screen and the admin preview.
+   display.js finds the data-display-* hooks to tick the clock, refresh "Updated" and show the offline marker. *@
+<div class="vt-display vt-display-theme-@DisplayFormat.Code(Content.Theme) vt-display-layout-@DisplayFormat.Code(Layout) @Class"
+     lang="@Format.LanguageTag" data-display-frame data-page="@PageNumber" data-version="@Content.Version">
+    @if (Content.Header.Enabled)
+    {
+        <header class="vt-display-header">
+            <div class="vt-display-header-side vt-display-header-left">
+                @if (Content.Header.LeftAssetId is { } left)
+                {
+                    <img class="vt-display-logo" src="@Asset(left)" alt="" />
+                }
+            </div>
+            <div class="vt-display-header-centre">
+                @if (Page?.Title is null && Content.Header.TitleAssetId is { } titleAsset)
+                {
+                    <img class="vt-display-title-image" src="@Asset(titleAsset)" alt="@(Content.Header.Title ?? Content.Name)" />
+                }
+                else if (Title is { Length: > 0 } title)
+                {
+                    <h1 class="vt-display-title">@title</h1>
+                }
+                @if (!string.IsNullOrWhiteSpace(Content.Header.Subtitle))
+                {
+                    <div class="vt-display-subtitle">@Content.Header.Subtitle</div>
+                }
+            </div>
+            <div class="vt-display-header-side vt-display-header-right">
+                @if (Content.Header.RightAssetId is { } right)
+                {
+                    <img class="vt-display-logo" src="@Asset(right)" alt="" />
+                }
+                @if (Content.Header.ShowClock)
+                {
+                    <time class="vt-display-clock" data-display-clock>@Format.Clock(Now ?? Content.GeneratedAtUtc)</time>
+                }
+            </div>
+        </header>
+    }
+    <main class="vt-display-body">
+        @if (Page is null)
+        {
+            <p class="vt-display-message">@Format["ScreenNothingToShow"]</p>
+        }
+        else
+        {
+            @for (var slot = 0; slot < DisplayLimits.SlotCount(Page.Layout); slot++)
+            {
+                var panel = Page.Panels.FirstOrDefault(p => p.Slot == slot);
+                if (panel is null)
+                {
+                    <section class="vt-display-panel vt-display-panel-empty" aria-hidden="true"></section>
+                }
+                else
+                {
+                    <DisplayPanel @key="panel.Id" Panel="panel" Format="Format" AssetUrl="Asset" />
+                }
+            }
+        }
+    </main>
+    @if (Content.Footer.Enabled)
+    {
+        <footer class="vt-display-footer">
+            <div class="vt-display-footer-text">@Content.Footer.Text</div>
+            @if (Sponsors.Count > 0)
+            {
+                <div class="vt-display-sponsors">
+                    @foreach (var sponsor in Sponsors)
+                    {
+                        <img class="vt-display-sponsor" src="@Asset(sponsor)" alt="" />
+                    }
+                </div>
+            }
+            <div class="vt-display-footer-status">
+                <span class="vt-display-offline" data-display-offline data-format="@Format["ScreenOfflineSince"]" hidden></span>
+                @if (Content.Footer.ShowUpdatedTime)
+                {
+                    var parts = Format["ScreenUpdated"].Split("{0}", 2);
+                    <span class="vt-display-updated">@parts[0]<time data-display-updated>@Format.ClockWithSeconds(Content.GeneratedAtUtc)</time>@(parts.Length > 1 ? parts[1] : "")</span>
+                }
+                @if (Content.Footer.ShowVeloTimeMark)
+                {
+                    <span class="vt-display-mark">VeloTime</span>
+                }
+            </div>
+        </footer>
+    }
+    else
+    {
+        <span class="vt-display-offline vt-display-offline-floating" data-display-offline data-format="@Format["ScreenOfflineSince"]" hidden></span>
+    }
+</div>
+
+@code {
+    /// <summary>Composed content from the Displays API (screen) or the preview endpoint (admin editor).</summary>
+    [Parameter, EditorRequired] public DisplayContentDTO Content { get; set; } = default!;
+    /// <summary>Zero-based rotation position; wraps around the page count.</summary>
+    [Parameter] public int PageIndex { get; set; }
+    /// <summary>Image URL for an asset id; defaults to the anonymous WebUI asset proxy.</summary>
+    [Parameter] public Func<Guid, string>? AssetUrl { get; set; }
+    /// <summary>Initial clock value; defaults to the content's composition time.</summary>
+    [Parameter] public DateTimeOffset? Now { get; set; }
+    /// <summary>Extra classes on the frame root, e.g. for a preview box.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    private DisplayFormat Format = default!;
+
+    protected override void OnParametersSet() => Format = DisplayFormat.For(Content);
+
+    public static string DefaultAssetUrl(Guid id) => $"/bff/displays/assets/{id}";
+
+    private string Asset(Guid id) => (AssetUrl ?? DefaultAssetUrl)(id);
+
+    /// <summary>The page shown for a zero-based index, wrapping; null when the display has no pages.</summary>
+    public static DisplayContentPageDTO? PageAt(DisplayContentDTO content, int index)
+    {
+        var pages = content.Pages ?? [];
+        if (pages.Count == 0) return null;
+        var ordered = pages.OrderBy(p => p.Order).ToArray();
+        return ordered[((index % ordered.Length) + ordered.Length) % ordered.Length];
+    }
+
+    private DisplayContentPageDTO? Page => PageAt(Content, PageIndex);
+    private int PageNumber => Page is null ? 0 : (Content.Pages ?? []).OrderBy(p => p.Order).ToList().IndexOf(Page);
+    private DisplayPageLayout Layout => Page?.Layout ?? DisplayPageLayout.Single;
+    private string? Title => Page?.Title ?? Content.Header.Title;
+    private IReadOnlyList<Guid> Sponsors => (Content.Footer.SponsorAssetIds ?? []).Take(DisplayLimits.MaximumSponsorAssets).ToArray();
+}

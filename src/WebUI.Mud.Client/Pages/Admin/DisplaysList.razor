@@ -1,0 +1,268 @@
+@page "/admin/displays"
+@attribute [Authorize(Policy = AdministrationPolicies.Displays)]
+@using VeloTime.Module.Displays.Interface
+@using VeloTime.Module.Displays.Interface.Data
+@inherits PresentationComponentBase
+@inject IDisplaysAdministrationService Displays
+@inject IFacilityService Facilities
+@inject UnsavedChangesTracker Unsaved
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+@implements IDisposable
+
+<PageTitle>@L["DisplaysTitle"]</PageTitle>
+<NavigationLock ConfirmExternalNavigation="Dirty" OnBeforeInternalNavigation="ConfirmNavigation" />
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <PageHeader Title="@L["DisplaysTitle"]" Subtitle="@L["DisplaysListSubtitle"]">
+        <Actions>
+            <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_loading" aria-label="@L["Refresh"]" /></MudTooltip>
+            <MudButton StartIcon="@Icons.Material.Filled.Add" Color="Color.Primary" Variant="Variant.Filled" OnClick="New" data-testid="displays-new">@L["DisplaysNew"]</MudButton>
+        </Actions>
+    </PageHeader>
+    @if (_error is not null) { <ErrorState Message="@L[_error]" OnRetry="Load" Retrying="_loading" /> }
+    <FilterBar Active="ActiveFilters" OnClearAll="ClearFilters">
+        <MudTextField @bind-Value="_search" Placeholder="@L["DisplaysSearch"]" Immediate="true" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@L["DisplaysSearch"]" />
+        <MudSelect T="Guid?" @bind-Value="_facility" Label="@L["Facility"]" Variant="Variant.Outlined" Margin="Margin.Dense" ToStringFunc="FacilityFilterName">
+            <MudSelectItem T="Guid?" Value="null">@L["All"]</MudSelectItem>
+            @foreach (var facility in _facilities) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
+        </MudSelect>
+    </FilterBar>
+    <AdminTable T="DisplaySummaryDTO" Items="@Visible" Loading="_loading" OnRowClick="Open"
+                EmptyTitle="@L[_items.Count == 0 ? "DisplaysEmpty" : "DisplaysNoneMatch"]" EmptyMessage="@(_items.Count == 0 ? L["DisplaysEmptyHelp"].Value : null)"
+                EmptyIcon="@Icons.Material.Outlined.Tv">
+        <HeaderContent>
+            <MudTh>@L["Name"]</MudTh><MudTh>@L["DisplaysSlug"]</MudTh><MudTh>@L["Facility"]</MudTh><MudTh>@L["DisplaysPages"]</MudTh>
+            <MudTh>@L["Status"]</MudTh><MudTh>@L["LastSeen"]</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="@L["Name"]" Class="vt-wrap"><span class="font-weight-medium">@context.Name</span></MudTd>
+            <MudTd DataLabel="@L["DisplaysSlug"]"><code class="vt-display-slug">@context.Slug</code></MudTd>
+            <MudTd DataLabel="@L["Facility"]" Class="vt-wrap">@FacilityName(context.FacilityId)</MudTd>
+            <MudTd DataLabel="@L["DisplaysPages"]">@context.PageCount.ToString(Display.NumberCulture)</MudTd>
+            <MudTd DataLabel="@L["Status"]">
+                <StatusChip Tone="@(context.IsEnabled ? StatusTone.Success : StatusTone.Neutral)" Text="@L[context.IsEnabled ? "DisplaysEnabled" : "DisplaysDisabled"]"
+                            State="@(context.IsEnabled ? "enabled" : "disabled")" />
+            </MudTd>
+            <MudTd DataLabel="@L["LastSeen"]" title="@(context.LastSeenUtc is { } seenAt ? Display.Timestamp(seenAt) : null)">
+                @if (context.LastSeenUtc is { } seen)
+                {
+                    @if (Now - seen <= OnlineWindow)
+                    {
+                        <StatusChip Tone="StatusTone.Live" Text="@L["DisplaysOnline"]" State="online" Class="mr-2" />
+                    }
+                    <span>@Display.ShortTimestamp(seen)</span>
+                }
+                else
+                {
+                    <span class="vt-muted">@L["DisplaysNeverSeen"]</span>
+                }
+            </MudTd>
+        </RowTemplate>
+        <RowActions>
+            <MudMenuItem Href="@($"/admin/displays/{context.Id}")" Icon="@Icons.Material.Filled.Edit">@L["Edit"]</MudMenuItem>
+            <MudMenuItem Href="@ScreenHref(context)" Target="_blank" Icon="@Icons.Material.Filled.OpenInNew" Disabled="@(!context.IsEnabled)">@L["DisplaysOpenScreen"]</MudMenuItem>
+            <MudMenuItem OnClick="() => StartDuplicate(context)" Icon="@Icons.Material.Filled.ContentCopy">@L["DisplaysDuplicate"]</MudMenuItem>
+            <MudMenuItem OnClick="() => Delete(context)" Disabled="_busy" Icon="@Icons.Material.Filled.DeleteOutline" IconColor="Color.Error">@L["Delete"]</MudMenuItem>
+        </RowActions>
+    </AdminTable>
+
+    <EditorDrawer Open="_formOpen" Title="@L[_duplicating is null ? "DisplaysNew" : "DisplaysDuplicateTitle"]" Busy="_busy" OnClose="CloseForm">
+        <ChildContent>
+            @if (_formOpen)
+            {
+                @if (_formError is not null) { <MudAlert Severity="Severity.Error" Class="mb-4" role="alert">@L[_formError]</MudAlert> }
+                <div class="vt-editor-group">
+                    @if (_duplicating is { } source)
+                    {
+                        <MudAlert Severity="Severity.Info" Dense="true">@L["DisplaysDuplicateNote", source.Name]</MudAlert>
+                    }
+                    <MudTextField T="string" Value="_name" ValueChanged="NameChanged" Immediate="true" Label="@L["Name"]" Variant="Variant.Outlined" Disabled="_busy"
+                                  MaxLength="DisplayLimits.MaximumNameLength" Counter="DisplayLimits.MaximumNameLength" Error="@Has("name")" ErrorText="@Err("name")" data-testid="displays-form-name" />
+                    <MudTextField T="string" @bind-Value="_slug" @bind-Value:after="() => _slugEdited = true" Immediate="true" Label="@L["DisplaysSlug"]" Variant="Variant.Outlined" Disabled="_busy"
+                                  MaxLength="DisplayLimits.MaximumSlugLength" HelperText="@L["DisplaysSlugHelp", ScreenPath(_slug)]"
+                                  Error="@Has("slug")" ErrorText="@Err("slug")" data-testid="displays-form-slug" />
+                    @if (_duplicating is null)
+                    {
+                        <MudSelect T="Guid?" @bind-Value="_formFacility" Label="@L["Facility"]" Variant="Variant.Outlined" Disabled="_busy" ToStringFunc="FacilityFilterName"
+                                   Error="@Has("facilityId")" ErrorText="@Err("facilityId")">
+                            @foreach (var facility in _facilities) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
+                        </MudSelect>
+                    }
+                </div>
+            }
+        </ChildContent>
+        <Actions>
+            <MudButton OnClick="CloseForm" Disabled="_busy">@L["Cancel"]</MudButton>
+            <MudButton StartIcon="@(_duplicating is null ? Icons.Material.Filled.Add : Icons.Material.Filled.ContentCopy)" Color="Color.Primary" Variant="Variant.Filled"
+                       OnClick="Submit" Disabled="_busy" data-testid="displays-form-submit">@L[_duplicating is null ? "DisplaysCreate" : "DisplaysDuplicate"]</MudButton>
+        </Actions>
+    </EditorDrawer>
+</MudContainer>
+
+@code {
+    private static readonly TimeSpan OnlineWindow = TimeSpan.FromMinutes(2);
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<DisplaySummaryDTO> _items = [];
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private bool _loading = true, _busy, _formOpen, _slugEdited;
+    private string? _error, _formError;
+    private string _search = "";
+    private Guid? _facility;
+    private DisplaySummaryDTO? _duplicating;
+    private string _name = "", _slug = "";
+    private Guid? _formFacility;
+    private IReadOnlyDictionary<string, string[]> _fieldErrors = new Dictionary<string, string[]>();
+    private string _formStart = "";
+    private IDisposable? _dirtyRegistration;
+
+    private DateTimeOffset Now => Clock.GetUtcNow();
+    private bool Dirty => _formOpen && FormSignature != _formStart;
+    private string FormSignature => $"{_name}\u001f{_slug}\u001f{_formFacility}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _dirtyRegistration = Unsaved.Register(() => Dirty);
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        _loading = true; _error = null;
+        var facilities = LoadFacilities();
+        try { _items = await Displays.ListAsync(null, _lifetime.Token); }
+        catch (DisplayUiException e) { _error = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = "DisplaysRequestFailed"; }
+        finally { await facilities; _loading = false; }
+    }
+
+    /// <summary>Facility names are a nicety: without them the table shows a placeholder.</summary>
+    private async Task LoadFacilities()
+    {
+        try { _facilities = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase).ToList(); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _facilities = []; }
+    }
+
+    private IEnumerable<DisplaySummaryDTO> Visible => _items
+        .Where(d => _facility is null || d.FacilityId == _facility)
+        .Where(d => string.IsNullOrWhiteSpace(_search) ||
+            $"{d.Name} {d.Slug} {FacilityName(d.FacilityId)}".Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))
+        .OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase);
+
+    private string FacilityName(Guid id) => _facilities.FirstOrDefault(f => f.Id == id)?.Name ?? L["DisplaysUnknownFacility"];
+    private string FacilityFilterName(Guid? id) => id is { } value ? FacilityName(value) : L["All"];
+    private static string ScreenHref(DisplaySummaryDTO display) => $"/display/{Uri.EscapeDataString(display.Slug)}";
+    private static string ScreenPath(string slug) => $"/display/{(string.IsNullOrWhiteSpace(slug) ? "…" : slug.Trim())}";
+
+    private IReadOnlyList<ActiveFilter> ActiveFilters
+    {
+        get
+        {
+            var active = new List<ActiveFilter>();
+            if (!string.IsNullOrWhiteSpace(_search)) active.Add(new($"“{_search}”", () => { _search = ""; return Task.CompletedTask; }));
+            if (_facility is { } facility) active.Add(new(FacilityName(facility), () => { _facility = null; return Task.CompletedTask; }));
+            return active;
+        }
+    }
+    private Task ClearFilters() { _search = ""; _facility = null; return Task.CompletedTask; }
+
+    private void Open(TableRowClickEventArgs<DisplaySummaryDTO> args)
+    {
+        if (args.Item is { } item) Navigation.NavigateTo($"/admin/displays/{item.Id}");
+    }
+
+    private void New() => Begin(null, "", "", _facility ?? (_facilities.Count == 1 ? _facilities[0].Id : null));
+
+    private void StartDuplicate(DisplaySummaryDTO display)
+    {
+        var name = L["DisplaysCopyName", display.Name].Value;
+        Begin(display, name.Length > DisplayLimits.MaximumNameLength ? name[..DisplayLimits.MaximumNameLength] : name,
+            DisplayEditorDraft.SlugFrom(display.Slug + "-copy"), display.FacilityId);
+        _slugEdited = true;
+    }
+
+    private void Begin(DisplaySummaryDTO? duplicating, string name, string slug, Guid? facility)
+    {
+        _duplicating = duplicating; _name = name; _slug = slug; _formFacility = facility;
+        _slugEdited = false; _formError = null; _fieldErrors = new Dictionary<string, string[]>();
+        _formStart = FormSignature; _formOpen = true;
+    }
+
+    private void NameChanged(string value)
+    {
+        _name = value;
+        if (!_slugEdited) _slug = DisplayEditorDraft.SlugFrom(value);
+    }
+
+    private bool Has(string field) => _fieldErrors.ContainsKey(field);
+    private string? Err(string field) => _fieldErrors.TryGetValue(field, out var codes) && codes.Length > 0
+        ? DisplayFieldErrors.Message(L, field, codes[0]) : null;
+
+    private async Task Submit()
+    {
+        if (_busy) return;
+        _formError = null;
+        var errors = new Dictionary<string, string[]>();
+        if (string.IsNullOrWhiteSpace(_name)) errors["name"] = [DisplayRules.Required];
+        else if (_name.Trim().Length > DisplayLimits.MaximumNameLength) errors["name"] = [DisplayRules.TooLong];
+        if (string.IsNullOrWhiteSpace(_slug)) errors["slug"] = [DisplayRules.Required];
+        else if (!DisplayRules.IsValidSlug(_slug.Trim())) errors["slug"] = [DisplayRules.Invalid];
+        if (_duplicating is null && _formFacility is null) errors["facilityId"] = [DisplayRules.Required];
+        _fieldErrors = errors;
+        if (errors.Count > 0) return;
+        _busy = true;
+        try
+        {
+            var saved = _duplicating is { } source
+                ? await Displays.DuplicateAsync(source.Id, new(_slug.Trim(), _name.Trim()), _lifetime.Token)
+                : await Displays.CreateAsync(DisplayEditorDraft.New(_formFacility!.Value, _name, _slug), _lifetime.Token);
+            Snackbar.Add(L[_duplicating is null ? "DisplaysCreated" : "DisplaysDuplicated"], Severity.Success);
+            _formOpen = false;
+            Navigation.NavigateTo($"/admin/displays/{saved.Id}");
+        }
+        catch (DisplayUiException e) when (e.Status == 400 && e.Errors.Count > 0) { _fieldErrors = e.Errors; }
+        catch (DisplayUiException e) { _formError = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _formError = "DisplaysRequestFailed"; }
+        finally { _busy = false; }
+    }
+
+    private async Task Delete(DisplaySummaryDTO display)
+    {
+        if (_busy) return;
+        if (await Dialogs.ShowMessageBoxAsync(L["DisplaysDeleteQuestion"], L["DisplaysDeleteConfirm", display.Name],
+                yesText: L["Delete"], cancelText: L["Cancel"]) != true) return;
+        _busy = true;
+        try
+        {
+            await Displays.DeleteAsync(display.Id, _lifetime.Token);
+            _items = _items.Where(d => d.Id != display.Id).ToList();
+            Snackbar.Add(L["DisplaysDeleted"], Severity.Success);
+        }
+        catch (DisplayUiException e) when (e.Status == 404) { _items = _items.Where(d => d.Id != display.Id).ToList(); }
+        catch (DisplayUiException e) { Snackbar.Add(L[e.ResourceKey], Severity.Error); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { Snackbar.Add(L["DisplaysRequestFailed"], Severity.Error); }
+        finally { _busy = false; }
+    }
+
+    private async Task<bool> Discard() => !Dirty ||
+        await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["UnsavedChangesLost"], yesText: L["DisplaysDiscard"], cancelText: L["KeepEditingAction"]) == true;
+    private async Task CloseForm() { if (await Discard()) _formOpen = false; }
+    private async Task ConfirmNavigation(LocationChangingContext context)
+    {
+        // Leaving for the new display's editor after a save is not a discard.
+        if (!_formOpen) return;
+        if (!await Discard()) context.PreventNavigation();
+        else _formOpen = false;
+    }
+
+    public void Dispose()
+    {
+        _dirtyRegistration?.Dispose(); _lifetime.Cancel(); _lifetime.Dispose();
+    }
+}

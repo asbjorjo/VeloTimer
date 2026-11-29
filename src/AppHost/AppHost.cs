@@ -113,7 +113,8 @@ var notificationsapi = builder.AddProject<Projects.VeloTime_Module_Notifications
     .WithReference(velotimedb)
     .WithReference(keycloak)
     .WaitFor(velotimedb);
-// Info screens (docs/info-screens-plan.md). The cache is referenced ahead of snapshot composition (phase 3).
+// Info screens (docs/info-screens-plan.md). The cache holds composed panels and last seen; Statistics and
+// Facilities are read anonymously for the composed content.
 var displaysapi = builder.AddProject<Projects.VeloTime_Module_Displays_Api>("module-displays-api")
     .WithHttpEndpoint(name: "http")
     .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
@@ -124,7 +125,7 @@ var displaysapi = builder.AddProject<Projects.VeloTime_Module_Displays_Api>("mod
 
 statisticsapi.WithReference(facilityapi);
 facilityapi.WithReference(timingapi).WithReference(statisticsapi).WithReference(displaysapi);
-displaysapi.WithReference(facilityapi);
+displaysapi.WithReference(facilityapi).WithReference(statisticsapi);
 timingapi.WithReference(facilityapi).WithReference(statisticsapi);
 
 var users = builder.AddProject<Projects.VeloTime_Users_Migration>("users-migration")
@@ -242,6 +243,7 @@ if (migrate)
         bootstrap.WaitForCompletion(facilitiesmigrator);
         bootstrap.WaitForCompletion(statisticsmigrator);
         bootstrap.WaitForCompletion(timingmigrator);
+        bootstrap.WaitForCompletion(displaysmigrator);
     }
 }
 

@@ -38,6 +38,10 @@
         <MudNavLink Href="admin/statistics/configurations" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Tune">@L["Configurations"]</MudNavLink>
         <MudNavLink Href="admin/statistics/recompute" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Autorenew">@L["StatisticsRecompute"]</MudNavLink>
     </AuthorizeView>
+    <AuthorizeView Policy="@AdministrationPolicies.Displays" Context="displaysAccess">
+        <div class="vt-rail-heading">@L["AdminDisplaysGroup"]</div>
+        <MudNavLink Href="admin/displays" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Tv">@L["DisplaysTitle"]</MudNavLink>
+    </AuthorizeView>
     <AuthorizeView Policy="Notifications.Admin" Context="notificationsAccess">
         <div class="vt-rail-heading">@L["AdminCommunicationGroup"]</div>
         <MudNavLink Href="admin/notifications" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Campaign">@L["Notifications"]</MudNavLink>

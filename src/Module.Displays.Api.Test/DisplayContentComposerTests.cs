@@ -1,0 +1,292 @@
+using System.Web;
+using Microsoft.Extensions.Logging.Abstractions;
+using VeloTime.Module.Displays.Content;
+using VeloTime.Module.Displays.Interface;
+using VeloTime.Module.Displays.Interface.Data;
+using static VeloTime.Module.Displays.Api.Test.DisplayRulesTests;
+
+namespace VeloTime.Module.Displays.Api.Test;
+
+public sealed class DisplayContentComposerTests
+{
+    private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-11-29T10:00:00Z");
+    private static readonly Guid Asset = Guid.Parse("0a000000-0000-4000-8000-000000000001");
+    private static readonly Guid DisplayId = Guid.Parse("0d000000-0000-4000-8000-000000000001");
+
+    private readonly FakeDependencies fake = new();
+    private readonly RecordingHybridCache cache = new();
+    private readonly TestClock clock = new(Now);
+
+    private DisplayContentComposer Composer() =>
+        new(fake.StatisticsClient(), fake.FacilitiesClient(), cache, clock, NullLogger<DisplayContentComposer>.Instance);
+
+    internal static DisplayDraftDTO AllKinds(int refreshSeconds = 10) => Normalised(Draft(
+        Page(DisplayPageLayout.TwoColumns,
+            Panel(0, DisplayPanelKind.LatestResults, new(ItemId: FakeDependencies.Item200, Rows: 5, HighlightSeconds: 60,
+                Columns: [DisplayResultColumn.Time, DisplayResultColumn.Split])),
+            Panel(1, DisplayPanelKind.Leaderboard, new(ItemId: FakeDependencies.Item200, Period: new(DisplayPeriodKind.Today))) with { Title = "Today" }),
+        Page(DisplayPageLayout.Grid2x2,
+            Panel(3, DisplayPanelKind.Image, new(AssetId: Asset, Fit: DisplayImageFit.Fill)),
+            Panel(0, DisplayPanelKind.LapTotals, new(Period: new(DisplayPeriodKind.Season), Measure: DisplayLapMeasure.Distance, Rows: 12)),
+            Panel(1, DisplayPanelKind.Activity, new(Period: new(DisplayPeriodKind.Today))),
+            Panel(2, DisplayPanelKind.Text, new(Text: "**Velkommen**\nGod tur"))) with { Title = "Records", DurationSeconds = 20 })
+        with { RefreshSeconds = refreshSeconds });
+
+    private static DisplayDraftDTO Normalised(DisplayDraftDTO draft) =>
+        DisplayRules.Normalize(draft, out var errors) ?? throw new InvalidOperationException(string.Join(", ", errors.Keys));
+
+    /// <summary>A saved display: pages and panels with ids.</summary>
+    internal static PublicDisplayDTO Saved(DisplayDraftDTO draft, long version = 1) => new(DisplayId, version, draft.FacilityId, draft.Slug,
+        draft.Name, draft.Theme, draft.Language, draft.TimeZone, draft.SeasonStartMonth, draft.SeasonEndMonth, draft.RefreshSeconds,
+        draft.Header, draft.Footer,
+        draft.Pages.Select((p, i) => p with
+        {
+            Id = Guid.Parse($"0b000000-0000-4000-8000-{i:x12}"),
+            Panels = p.Panels.Select(x => x with { Id = Guid.Parse($"0c000000-0000-4000-8{i:x3}-{x.Slot:x12}") }).ToArray()
+        }).ToArray(), Now);
+
+    private void SeedLatest()
+    {
+        fake.Latest.Add(FakeDependencies.Entry(Guid.Parse("0e100000-0000-4000-8000-000000000001"), "Ada", TimeSpan.FromSeconds(11.4),
+            Now.AddSeconds(-30), TimeSpan.FromSeconds(5.6), TimeSpan.FromSeconds(5.8)));
+        fake.Latest.Add(FakeDependencies.Entry(Guid.Parse("0e100000-0000-4000-8000-000000000002"), "Bea", TimeSpan.FromSeconds(12),
+            Now.AddMinutes(-5)));
+    }
+
+    [Fact]
+    public async Task ComposesEveryPanelKind()
+    {
+        SeedLatest();
+        var display = Saved(AllKinds());
+        var content = await Composer().ComposeAsync(display);
+
+        Assert.Equal((DisplayId, 1L, "sola-arena", false), (content.Id, content.Version, content.Slug, content.IsPreview));
+        Assert.Equal(Now, content.GeneratedAtUtc);
+        Assert.Equal(new DisplayContentFacilityDTO(FakeDependencies.FacilityId, "Sola Arena"), content.Facility);
+        Assert.Equal("Europe/Oslo", content.TimeZone);
+        Assert.Equal([0, 1], content.Pages.Select(p => p.Order));
+        Assert.Equal((display.Pages[1].Id!.Value, "Records", 20, DisplayPageLayout.Grid2x2),
+            (content.Pages[1].Id, content.Pages[1].Title, content.Pages[1].DurationSeconds, content.Pages[1].Layout));
+        Assert.All(content.Pages.SelectMany(p => p.Panels), p => Assert.Equal(DisplayPanelStatus.Ok, p.Status));
+
+        var latest = content.Pages[0].Panels[0];
+        Assert.Equal((DisplayPanelKind.LatestResults, "200m", null), (latest.Kind, latest.ItemName, latest.Period));
+        Assert.Equal([DisplayResultColumn.Time, DisplayResultColumn.Split], latest.Settings.Columns);
+        var rows = latest.LatestResults!.Rows;
+        Assert.Equal(["Ada", "Bea"], rows.Select(r => r.ProfileName));
+        Assert.Equal([true, false], rows.Select(r => r.IsNew));
+        Assert.Equal([TimeSpan.FromSeconds(5.6), TimeSpan.FromSeconds(5.8)], rows[0].SplitDurations);
+        Assert.Empty(rows[1].SplitDurations);
+        Assert.Equal(TimeSpan.FromSeconds(11.4), rows[0].Duration);
+        Assert.Equal(200 / 11.4, rows[0].SpeedMetresPerSecond, 6);
+        Assert.Equal(Now.AddSeconds(-30), rows[0].TimeEndUtc);
+        Assert.Null(latest.Leaderboard);
+        var latestQuery = HttpUtility.ParseQueryString(Assert.Single(fake.Calls("latest")).Query);
+        Assert.Equal((FakeDependencies.Item200.ToString("D"), "5"), (latestQuery["itemId"], latestQuery["limit"]));
+
+        var leaderboard = content.Pages[0].Panels[1];
+        Assert.Equal("Today", leaderboard.Title);
+        Assert.Equal(new DisplayResolvedPeriodDTO(DisplayPeriodKind.Today, DateTimeOffset.Parse("2026-11-28T23:00:00Z"),
+            DateTimeOffset.Parse("2026-11-29T23:00:00Z")), leaderboard.Period);
+        Assert.Equal([1, 1, 3], leaderboard.Leaderboard!.Rows.Select(r => r.Rank));
+        Assert.Equal(TimeSpan.FromSeconds(11.5), leaderboard.Leaderboard.Rows[0].Duration);
+        var leaderboardQuery = HttpUtility.ParseQueryString(Assert.Single(fake.Calls("leaderboard")).Query);
+        Assert.Equal("2026-11-28T23:00:00.0000000+00:00", leaderboardQuery["from"]);
+        Assert.Equal("2026-11-29T23:00:00.0000000+00:00", leaderboardQuery["to"]);
+        Assert.Equal("10", leaderboardQuery["limit"]);
+        Assert.Contains("%2B00%3A00", Assert.Single(fake.Calls("leaderboard")).Query);
+
+        var panels = content.Pages[1].Panels;
+        Assert.Equal([0, 1, 2, 3], panels.Select(p => p.Slot));
+        var lap = panels[0];
+        Assert.Equal((2026, 2027), (lap.Period!.SeasonStartYear, lap.Period.SeasonEndYear));
+        Assert.Equal(new DisplayLapTotalsDTO(true, DisplayLapMeasure.Distance, []) with { Rows = lap.LapTotals!.Rows }, lap.LapTotals);
+        Assert.Equal(new DisplayLapTotalsRowDTO(1, "Ada", 42, 10_500), Assert.Single(lap.LapTotals.Rows));
+        var lapQuery = HttpUtility.ParseQueryString(Assert.Single(fake.Calls("lap-totals")).Query);
+        Assert.Equal(("distance", "12", "2026-08-31T22:00:00.0000000+00:00"), (lapQuery["measure"], lapQuery["limit"], lapQuery["from"]));
+
+        var activity = panels[1];
+        Assert.Equal(new DisplayActivityDTO(2, 7, 5, 123_456.5, TimeSpan.FromMinutes(2)), activity.Activity);
+        // The generated client sends whole UTC seconds; the window ends now, not at local midnight.
+        var activityQuery = HttpUtility.ParseQueryString(Assert.Single(fake.Calls("activity")).Query);
+        Assert.Equal(("2026-11-28T23:00:00", "2026-11-29T10:00:00", FakeDependencies.FacilityId.ToString("D")),
+            (activityQuery["from"], activityQuery["to"], activityQuery["facilityId"]));
+
+        Assert.Equal(new DisplayTextDTO("**Velkommen**\nGod tur"), panels[2].Text);
+        Assert.Equal(new DisplayImageDTO(Asset, DisplayImageFit.Fill), panels[3].Image);
+        Assert.Equal(1, fake.Count("discovery"));
+        Assert.Equal(1, fake.Count("facility"));
+    }
+
+    [Fact]
+    public async Task PanelsAreCachedPerDisplayVersionPanelAndPeriod()
+    {
+        SeedLatest();
+        var display = Saved(AllKinds(refreshSeconds: 30));
+        await Composer().ComposeAsync(display);
+        var requests = fake.Requests.Count;
+        var second = await Composer().ComposeAsync(display);
+        Assert.Equal(requests, fake.Requests.Count);
+        Assert.Equal([true, false], second.Pages[0].Panels[0].LatestResults!.Rows.Select(r => r.IsNew));
+
+        // IsNew is computed per request from the cached rows, not cached.
+        clock.Now = Now.AddSeconds(40);
+        var later = await Composer().ComposeAsync(display);
+        Assert.Equal([false, false], later.Pages[0].Panels[0].LatestResults!.Rows.Select(r => r.IsNew));
+        Assert.Equal(requests, fake.Requests.Count);
+
+        var panelReads = cache.Reads.Where(r => r.Key.StartsWith("velotime:displays:panel:v1:", StringComparison.Ordinal)).ToArray();
+        Assert.All(panelReads, r => Assert.Equal((TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10)),
+            (r.Options!.Expiration, r.Options.LocalCacheExpiration)));
+        var panel = display.Pages[0].Panels[1];
+        Assert.Contains(panelReads, r => r.Key ==
+            $"velotime:displays:panel:v1:{DisplayId:D}:1:{panel.Id:D}:{DateTimeOffset.Parse("2026-11-28T23:00:00Z").UtcTicks}:{DateTimeOffset.Parse("2026-11-29T23:00:00Z").UtcTicks}");
+        Assert.Contains(cache.Reads, r => r.Key == $"velotime:displays:facility-name:v1:{FakeDependencies.FacilityId:D}"
+            && r.Options!.Expiration == TimeSpan.FromSeconds(60));
+
+        // A new version is a new key.
+        await Composer().ComposeAsync(Saved(AllKinds(), version: 2));
+        Assert.Equal(2, fake.Count("leaderboard"));
+        // A new local day is a new period, so a new key.
+        clock.Now = DateTimeOffset.Parse("2026-11-29T23:30:00Z");
+        await Composer().ComposeAsync(Saved(AllKinds(), version: 2));
+        Assert.Equal(3, fake.Count("leaderboard"));
+    }
+
+    [Fact]
+    public async Task ShortRefreshShortensThePanelLifetime()
+    {
+        await Composer().ComposeAsync(Saved(AllKinds(refreshSeconds: 5)));
+        Assert.All(cache.Reads.Where(r => r.Key.Contains(":panel:", StringComparison.Ordinal)),
+            r => Assert.Equal(TimeSpan.FromSeconds(5), r.Options!.Expiration));
+        Assert.Equal(TimeSpan.FromSeconds(10), DisplayContentCache.PanelLifetime(120));
+    }
+
+    [Fact]
+    public async Task DependencyFailureMakesOnlyThatPanelUnavailable()
+    {
+        SeedLatest();
+        fake.Fail("leaderboard", "facility");
+        var display = Saved(AllKinds());
+        var content = await Composer().ComposeAsync(display);
+
+        var leaderboard = content.Pages[0].Panels[1];
+        Assert.Equal((DisplayPanelStatus.Unavailable, DisplayPanelStatusReason.DependencyFailed), (leaderboard.Status, leaderboard.Reason));
+        Assert.Null(leaderboard.Leaderboard);
+        Assert.NotNull(leaderboard.Period);
+        Assert.Null(content.Facility.Name);
+        Assert.Equal(DisplayPanelStatus.Ok, content.Pages[0].Panels[0].Status);
+        Assert.All(content.Pages[1].Panels, p => Assert.Equal(DisplayPanelStatus.Ok, p.Status));
+
+        // The failure is kept for a few seconds only, so a second screen does not hammer Statistics meanwhile.
+        var failureWrites = cache.Writes.Where(w => w.Key.Contains(":panel:", StringComparison.Ordinal)
+            || w.Key.Contains(":facility-name:", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(2, failureWrites.Length);
+        Assert.All(failureWrites, w => Assert.Equal(TimeSpan.FromSeconds(3), w.Options!.Expiration));
+        var calls = fake.Count("leaderboard");
+        Assert.Equal(DisplayPanelStatus.Unavailable, (await Composer().ComposeAsync(display)).Pages[0].Panels[1].Status);
+        Assert.Equal(calls, fake.Count("leaderboard"));
+    }
+
+    [Fact]
+    public async Task NotConfiguredPanels()
+    {
+        fake.Items.Remove(FakeDependencies.Item200);
+        fake.LapItemAvailable = false;
+        var draft = AllKinds();
+        var longActivity = draft with
+        {
+            Pages = [.. draft.Pages, Page(DisplayPageLayout.ThreeColumns,
+                Panel(0, DisplayPanelKind.Activity, new(Period: new(DisplayPeriodKind.Season))),
+                Panel(1, DisplayPanelKind.Activity, new(Period: new(DisplayPeriodKind.AllTime))),
+                // October holds 31 days and a DST hour: still summarised (clamped to 31 days).
+                Panel(2, DisplayPanelKind.Activity, new(Period: new(DisplayPeriodKind.LastNDays, Days: 31))))]
+        };
+        clock.Now = DateTimeOffset.Parse("2026-10-31T22:30:00Z");
+        var content = await Composer().ComposeAsync(Saved(Normalised(longActivity)));
+
+        Assert.All(content.Pages[0].Panels, p =>
+            Assert.Equal((DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.ItemNotAtFacility), (p.Status, p.Reason)));
+        Assert.Equal(0, fake.Count("latest") + fake.Count("leaderboard"));
+
+        var lap = content.Pages[1].Panels[0];
+        Assert.Equal((DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.NoDefaultLapItem), (lap.Status, lap.Reason));
+        Assert.False(lap.LapTotals!.IsAvailable);
+        Assert.Empty(lap.LapTotals.Rows);
+
+        var activity = content.Pages[2].Panels;
+        Assert.All(activity.Take(2), p =>
+            Assert.Equal((DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.PeriodTooLong, null), (p.Status, p.Reason, p.Activity)));
+        Assert.Equal(DisplayPanelStatus.Ok, activity[2].Status);
+        // Two activity calls: today on page 2 and the clamped 31 days (no call for the too-long periods).
+        Assert.Equal(2, fake.Count("activity"));
+        var clamped = fake.Calls("activity").Select(u => HttpUtility.ParseQueryString(u.Query))
+            .Single(q => q["from"] != "2026-10-31T23:00:00" && q["from"] != "2026-10-30T23:00:00");
+        Assert.Equal(TimeSpan.FromDays(31), DateTime.Parse(clamped["to"]!) - DateTime.Parse(clamped["from"]!));
+    }
+
+    [Fact]
+    public async Task DiscoveryFailureStillReadsItemPanels()
+    {
+        SeedLatest();
+        fake.Fail("discovery");
+        var content = await Composer().ComposeAsync(Saved(AllKinds()));
+        var latest = content.Pages[0].Panels[0];
+        Assert.Equal((DisplayPanelStatus.Ok, null), (latest.Status, latest.ItemName));
+        Assert.Equal(2, latest.LatestResults!.Rows.Count);
+    }
+
+    [Fact]
+    public async Task FutureActivityWindowIsZeroWithoutACall()
+    {
+        var draft = Normalised(Draft(Page(DisplayPageLayout.Single, Panel(0, DisplayPanelKind.Activity, new(Period: new(
+            DisplayPeriodKind.FixedWindow, FromUtc: Now.AddDays(3), ToUtc: Now.AddDays(5)))))));
+        var panel = (await Composer().ComposeAsync(Saved(draft))).Pages[0].Panels[0];
+        Assert.Equal(new DisplayActivityDTO(0, 0, 0, 0, TimeSpan.Zero), panel.Activity);
+        Assert.Equal(0, fake.Count("activity"));
+    }
+
+    [Fact]
+    public async Task PreviewUsesPlaceholdersAndSettingsKeyedCache()
+    {
+        SeedLatest();
+        var draft = AllKinds();
+        var composer = Composer();
+        var preview = await composer.ComposePreviewAsync(draft);
+        Assert.Equal((Guid.Empty, 0L, true), (preview.Id, preview.Version, preview.IsPreview));
+        Assert.Equal(DisplayContentComposer.PlaceholderId(1, -1), preview.Pages[1].Id);
+        Assert.Equal(Guid.Parse("00000000-0000-0000-0002-000000000003"), preview.Pages[1].Panels[2].Id);
+        Assert.Equal(preview.Pages.SelectMany(p => p.Panels).Count() + preview.Pages.Count,
+            preview.Pages.Select(p => p.Id).Concat(preview.Pages.SelectMany(p => p.Panels).Select(p => p.Id)).Distinct().Count());
+        Assert.DoesNotContain(cache.Reads, r => r.Key.StartsWith("velotime:displays:panel:", StringComparison.Ordinal));
+        Assert.Contains(cache.Reads, r => r.Key.StartsWith("velotime:displays:preview-panel:v1:", StringComparison.Ordinal));
+
+        // The same draft shares the cached panels; a settings change is a new key.
+        var requests = fake.Count("leaderboard");
+        await composer.ComposePreviewAsync(draft);
+        Assert.Equal(requests, fake.Count("leaderboard"));
+        var changed = draft with
+        {
+            Pages = [draft.Pages[0] with { Panels = [draft.Pages[0].Panels[0], draft.Pages[0].Panels[1] with { Settings = draft.Pages[0].Panels[1].Settings with { Rows = 3 } }] }, draft.Pages[1]]
+        };
+        await composer.ComposePreviewAsync(changed);
+        Assert.Equal(requests + 1, fake.Count("leaderboard"));
+    }
+
+    [Fact]
+    public void ETagIgnoresGeneratedAtButNotData()
+    {
+        var content = new DisplayContentDTO(DisplayId, 1, "s", "n", DisplayTheme.Dark, DisplayLanguage.English, 10, "Europe/Oslo",
+            new(FakeDependencies.FacilityId, "Sola"), new(), new(SponsorAssetIds: []), [], Now);
+        var etag = DisplayContentETag.Compute(content);
+        Assert.Matches("^\"[0-9a-f]{32}\"$", etag);
+        Assert.Equal(etag, DisplayContentETag.Compute(content with { GeneratedAtUtc = Now.AddMinutes(1) }));
+        Assert.NotEqual(etag, DisplayContentETag.Compute(content with { Version = 2 }));
+        Assert.NotEqual(etag, DisplayContentETag.Compute(content with { Facility = new(FakeDependencies.FacilityId, null) }));
+        Assert.True(DisplayContentETag.Matches(["\"x\", " + etag], etag));
+        Assert.True(DisplayContentETag.Matches(["W/" + etag], etag));
+        Assert.True(DisplayContentETag.Matches(["*"], etag));
+        Assert.False(DisplayContentETag.Matches(["\"other\""], etag));
+        Assert.False(DisplayContentETag.Matches([], etag));
+    }
+}

@@ -10,6 +10,7 @@ migrations:
   - facilities
   - statistics
   - timing
+  - displays
 image:
   pullPolicy: Always
 job:

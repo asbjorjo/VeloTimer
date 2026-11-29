@@ -1,0 +1,849 @@
+@page "/admin/displays/{DisplayId:guid}"
+@attribute [Authorize(Policy = AdministrationPolicies.Displays)]
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Forms
+@using VeloTime.Module.Displays.Interface
+@using VeloTime.Module.Displays.Interface.Data
+@using VeloTime.WebUI.Mud.Client.Components.Displays
+@inherits PresentationComponentBase
+@inject IDisplaysAdministrationService Displays
+@inject IFacilityService Facilities
+@inject IStatisticsService Statistics
+@inject UnsavedChangesTracker Unsaved
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<PageTitle>@(_saved?.Display.Name ?? L["DisplaysTitle"].Value)</PageTitle>
+<NavigationLock ConfirmExternalNavigation="Dirty" OnBeforeInternalNavigation="ConfirmNavigation" />
+<MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="py-6">
+    <PageHeader Title="@(_saved?.Display.Name ?? L["DisplaysTitle"].Value)" Subtitle="@Subtitle">
+        <Actions>
+            <MudButton Href="/admin/displays" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Disabled="_saving">@L["DisplaysBackToList"]</MudButton>
+            @if (_saved is not null)
+            {
+                <MudButton StartIcon="@Icons.Material.Filled.Save" Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="@(_saving || _conflict || !Changes)"
+                           data-testid="display-save">@L["Save"]</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    @if (_loading)
+    {
+        <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="3" />
+    }
+    else if (_saved is null)
+    {
+        <ErrorState Message="@L[_loadError ?? "DisplaysRequestFailed"]" OnRetry="Reload" Retrying="_loading" />
+    }
+    else
+    {
+        @if (_conflict)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-4" role="alert" data-testid="display-conflict">
+                <span>@L["DisplaysVersionConflict"]</span>
+                <div class="vt-editor-alert-actions">
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="LoadTheirs" Disabled="_saving">@L["DisplaysLoadTheirs"]</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="KeepMine" Disabled="_saving">@L["DisplaysKeepMine"]</MudButton>
+                </div>
+            </MudAlert>
+        }
+        @if (_formError is not null) { <MudAlert Severity="Severity.Error" Class="mb-4" role="alert">@L[_formError]</MudAlert> }
+        @if (_attempted && _fieldErrors.Count > 0)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-4" role="alert" data-testid="display-error-summary">
+                <span>@L["DisplaysFixFields"]</span>
+                <ul class="vt-display-error-list">
+                    @foreach (var (field, codes) in _fieldErrors.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+                    {
+                        <li><span class="font-weight-medium">@Where(field)</span>: @DisplayFieldErrors.Message(L, field, codes.FirstOrDefault() ?? "")</li>
+                    }
+                </ul>
+            </MudAlert>
+        }
+        <div class="vt-display-editor">
+            <div class="vt-display-editor-main">
+                <MudTabs Elevation="0" Rounded="false" Border="false" ApplyEffectsToContainer="true" Class="vt-tabs vt-tabs-fluid" KeepPanelsAlive="false"
+                         @bind-ActivePanelIndex="_tab" aria-label="@L["DisplaysEditor"]">
+                    <MudTabPanel Text="@L["DisplaysTabGeneral"]" ID="@("general")" BadgeData="@Badge(Tab.General)" BadgeColor="Color.Error">
+                        <PageSection>
+                            <div class="vt-display-form-grid">
+                                <MudTextField T="string" @bind-Value="_draft.Name" @bind-Value:after="Changed" Immediate="true" Label="@L["Name"]" Variant="Variant.Outlined" Disabled="_saving"
+                                              MaxLength="DisplayLimits.MaximumNameLength" Counter="DisplayLimits.MaximumNameLength" Error="@Has("name")" ErrorText="@Err("name")" />
+                                <MudTextField T="string" @bind-Value="_draft.Slug" @bind-Value:after="Changed" Immediate="true" Label="@L["DisplaysSlug"]" Variant="Variant.Outlined" Disabled="_saving"
+                                              MaxLength="DisplayLimits.MaximumSlugLength" HelperText="@L["DisplaysSlugHelp", $"/display/{_draft.Slug}"]" Error="@Has("slug")" ErrorText="@Err("slug")" />
+                                <MudSelect T="Guid" @bind-Value="_draft.FacilityId" @bind-Value:after="FacilityChanged" Label="@L["Facility"]" Variant="Variant.Outlined" Disabled="_saving"
+                                           ToStringFunc="FacilityName" Error="@Has("facilityId")" ErrorText="@Err("facilityId")">
+                                    @foreach (var facility in FacilityChoices) { <MudSelectItem T="Guid" Value="facility.Id">@facility.Name</MudSelectItem> }
+                                </MudSelect>
+                                <MudSwitch T="bool" @bind-Value="_draft.IsEnabled" @bind-Value:after="Changed" Color="Color.Primary" Disabled="_saving"
+                                           Label="@L[_draft.IsEnabled ? "DisplaysEnabledHelp" : "DisplaysDisabledHelp"]" />
+                                <MudSelect T="DisplayTheme" @bind-Value="_draft.Theme" @bind-Value:after="Changed" Label="@L["DisplaysTheme"]" Variant="Variant.Outlined" Disabled="_saving">
+                                    @foreach (var theme in Enum.GetValues<DisplayTheme>()) { <MudSelectItem Value="theme">@L["DisplaysTheme" + theme]</MudSelectItem> }
+                                </MudSelect>
+                                <MudSelect T="DisplayLanguage" @bind-Value="_draft.Language" @bind-Value:after="Changed" Label="@L["Language"]" Variant="Variant.Outlined" Disabled="_saving">
+                                    @foreach (var language in Enum.GetValues<DisplayLanguage>()) { <MudSelectItem Value="language">@L["DisplaysLanguage" + language]</MudSelectItem> }
+                                </MudSelect>
+                                <MudAutocomplete T="string" @bind-Value="_draft.TimeZone" @bind-Value:after="Changed" SearchFunc="SearchZones" CoerceValue="true" MaxItems="30"
+                                                 Label="@L["DisplaysTimeZone"]" HelperText="@L["DisplaysTimeZoneHelp"]" Variant="Variant.Outlined" Disabled="_saving"
+                                                 Error="@Has("timeZone")" ErrorText="@Err("timeZone")" />
+                                <MudNumericField T="int" @bind-Value="_draft.RefreshSeconds" @bind-Value:after="Changed" Label="@L["DisplaysRefreshSeconds"]" Variant="Variant.Outlined" Disabled="_saving"
+                                                 Min="DisplayLimits.MinimumRefreshSeconds" Max="DisplayLimits.MaximumRefreshSeconds"
+                                                 HelperText="@L["DisplaysRefreshHelp", DisplayLimits.MinimumRefreshSeconds, DisplayLimits.MaximumRefreshSeconds]"
+                                                 Error="@Has("refreshSeconds")" ErrorText="@Err("refreshSeconds")" />
+                                <MudSelect T="int" @bind-Value="_draft.SeasonStartMonth" @bind-Value:after="Changed" Label="@L["DisplaysSeasonStart"]" Variant="Variant.Outlined" Disabled="_saving"
+                                           ToStringFunc="Month" Error="@Has("seasonStartMonth")" ErrorText="@Err("seasonStartMonth")">
+                                    @for (var month = 1; month <= 12; month++) { var m = month; <MudSelectItem T="int" Value="m">@Month(m)</MudSelectItem> }
+                                </MudSelect>
+                                <MudSelect T="int" @bind-Value="_draft.SeasonEndMonth" @bind-Value:after="Changed" Label="@L["DisplaysSeasonEnd"]" Variant="Variant.Outlined" Disabled="_saving"
+                                           ToStringFunc="Month" HelperText="@L["DisplaysSeasonHelp"]" Error="@Has("seasonEndMonth")" ErrorText="@Err("seasonEndMonth")">
+                                    @for (var month = 1; month <= 12; month++) { var m = month; <MudSelectItem T="int" Value="m">@Month(m)</MudSelectItem> }
+                                </MudSelect>
+                            </div>
+                            <MudText Typo="Typo.caption" Class="vt-muted d-block mt-4">
+                                @L["DisplaysUpdatedBy", Display.ShortTimestamp(_saved.UpdatedAtUtc), _saved.UpdatedBy ?? "-"]
+                                · @(_saved.LastSeenUtc is { } seen ? L["DisplaysLastSeenAt", Display.ShortTimestamp(seen)] : L["DisplaysNeverSeen"])
+                            </MudText>
+                        </PageSection>
+                    </MudTabPanel>
+
+                    <MudTabPanel Text="@L["DisplaysTabHeaderFooter"]" ID="@("header-footer")" BadgeData="@Badge(Tab.HeaderFooter)" BadgeColor="Color.Error">
+                        <PageSection Title="@L["DisplaysHeader"]">
+                            <MudSwitch T="bool" @bind-Value="_draft.Header.Enabled" @bind-Value:after="Changed" Color="Color.Primary" Label="@L["DisplaysShowHeader"]" Disabled="_saving" />
+                            @if (_draft.Header.Enabled)
+                            {
+                                <div class="vt-display-form-grid mt-2">
+                                    <DisplayAssetPicker Value="_draft.Header.LeftAssetId" ValueChanged="v => Set(() => _draft.Header.LeftAssetId = v)" Images="_assets" Label="@L["DisplaysLeftImage"]"
+                                                        Disabled="_saving" ErrorText="@Err("header.leftAssetId")" />
+                                    <DisplayAssetPicker Value="_draft.Header.RightAssetId" ValueChanged="v => Set(() => _draft.Header.RightAssetId = v)" Images="_assets" Label="@L["DisplaysRightImage"]"
+                                                        Disabled="_saving" ErrorText="@Err("header.rightAssetId")" HelperText="@L["DisplaysRightImageHelp"]" />
+                                    <MudTextField T="string" @bind-Value="_draft.Header.Title" @bind-Value:after="Changed" Immediate="true" Label="@L["DisplaysHeaderTitle"]" Variant="Variant.Outlined"
+                                                  MaxLength="DisplayLimits.MaximumTitleLength" Counter="DisplayLimits.MaximumTitleLength" Disabled="_saving"
+                                                  Error="@Has("header.title")" ErrorText="@Err("header.title")" />
+                                    <DisplayAssetPicker Value="_draft.Header.TitleAssetId" ValueChanged="v => Set(() => _draft.Header.TitleAssetId = v)" Images="_assets" Label="@L["DisplaysTitleImage"]"
+                                                        Disabled="_saving" ErrorText="@Err("header.titleAssetId")" HelperText="@L["DisplaysTitleImageHelp"]" />
+                                    <MudTextField T="string" @bind-Value="_draft.Header.Subtitle" @bind-Value:after="Changed" Immediate="true" Label="@L["DisplaysSubtitle"]" Variant="Variant.Outlined"
+                                                  MaxLength="DisplayLimits.MaximumSubtitleLength" Counter="DisplayLimits.MaximumSubtitleLength" Disabled="_saving"
+                                                  Error="@Has("header.subtitle")" ErrorText="@Err("header.subtitle")" />
+                                    <MudSwitch T="bool" @bind-Value="_draft.Header.ShowClock" @bind-Value:after="Changed" Color="Color.Primary" Label="@L["DisplaysShowClock"]" Disabled="_saving" />
+                                </div>
+                            }
+                        </PageSection>
+                        <PageSection Title="@L["DisplaysFooter"]">
+                            <MudSwitch T="bool" @bind-Value="_draft.Footer.Enabled" @bind-Value:after="Changed" Color="Color.Primary" Label="@L["DisplaysShowFooter"]" Disabled="_saving" />
+                            @if (_draft.Footer.Enabled)
+                            {
+                                <div class="vt-editor-group mt-2">
+                                    <MudTextField T="string" @bind-Value="_draft.Footer.Text" @bind-Value:after="Changed" Immediate="true" Label="@L["DisplaysFooterText"]" Variant="Variant.Outlined"
+                                                  MaxLength="DisplayLimits.MaximumFooterTextLength" Counter="DisplayLimits.MaximumFooterTextLength" Disabled="_saving"
+                                                  Error="@Has("footer.text")" ErrorText="@Err("footer.text")" />
+                                    <div>
+                                        <MudText Typo="Typo.subtitle2">@L["DisplaysSponsors", _draft.Footer.SponsorAssetIds.Count, DisplayLimits.MaximumSponsorAssets]</MudText>
+                                        <div class="vt-display-sponsor-list" data-testid="display-sponsors">
+                                            @for (var i = 0; i < _draft.Footer.SponsorAssetIds.Count; i++)
+                                            {
+                                                var index = i;
+                                                var id = _draft.Footer.SponsorAssetIds[index];
+                                                <span class="vt-display-sponsor-chip@(Has($"footer.sponsorAssetIds[{index}]") ? " vt-display-sponsor-chip-error" : "")">
+                                                    <img class="vt-display-asset-thumb" src="@DisplayFrame.DefaultAssetUrl(id)" alt="" />
+                                                    <span>@AssetName(id)</span>
+                                                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => Set(() => _draft.Footer.SponsorAssetIds.RemoveAt(index))"
+                                                                   Disabled="_saving" aria-label="@L["DisplaysRemoveSponsor", AssetName(id)]" />
+                                                </span>
+                                            }
+                                        </div>
+                                        @if (_draft.Footer.SponsorAssetIds.Count < DisplayLimits.MaximumSponsorAssets)
+                                        {
+                                            <DisplayAssetPicker @key="_draft.Footer.SponsorAssetIds.Count" Value="null" ValueChanged="AddSponsor" Images="_assets" Label="@L["DisplaysAddSponsor"]" Disabled="_saving"
+                                                                ErrorText="@Err("footer.sponsorAssetIds")" />
+                                        }
+                                    </div>
+                                    <MudSwitch T="bool" @bind-Value="_draft.Footer.ShowUpdatedTime" @bind-Value:after="Changed" Color="Color.Primary" Label="@L["DisplaysShowUpdated"]" Disabled="_saving" />
+                                    <MudSwitch T="bool" @bind-Value="_draft.Footer.ShowVeloTimeMark" @bind-Value:after="Changed" Color="Color.Primary" Label="@L["DisplaysShowMark"]" Disabled="_saving" />
+                                </div>
+                            }
+                        </PageSection>
+                    </MudTabPanel>
+
+                    <MudTabPanel Text="@L["DisplaysTabPages"]" ID="@("pages")" BadgeData="@Badge(Tab.Pages)" BadgeColor="Color.Error">
+                        <PageSection Title="@L["DisplaysPages"]" Subtitle="@L["DisplaysPagesHelp"]">
+                            <Actions>
+                                <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddPage"
+                                           Disabled="@(_saving || _draft.Pages.Count >= DisplayLimits.MaximumPages)" data-testid="display-add-page">@L["DisplaysAddPage"]</MudButton>
+                            </Actions>
+                            <ChildContent>
+                                @if (Err("pages") is { } pagesError) { <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@pagesError</MudText> }
+                                @if (_draft.Pages.Count == 0)
+                                {
+                                    <EmptyState Title="@L["DisplaysNoPages"]" Message="@L["DisplaysNoPagesHelp"]" Icon="@Icons.Material.Outlined.ViewCarousel" />
+                                }
+                                <ol class="vt-display-page-list">
+                                    @for (var p = 0; p < _draft.Pages.Count; p++)
+                                    {
+                                        var index = p;
+                                        var page = _draft.Pages[index];
+                                        var path = $"pages[{index}]";
+                                        <li @key="page.Key" class="vt-display-page-card" data-testid="display-page">
+                                            <div class="vt-display-page-head">
+                                                <span class="vt-display-page-number">@L["DisplaysPageNumber", index + 1]</span>
+                                                <MudSpacer />
+                                                <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" OnClick="() => MovePage(index, -1)" Disabled="@(_saving || index == 0)"
+                                                               aria-label="@L["DisplaysMoveUp"]" title="@L["DisplaysMoveUp"]" />
+                                                <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" OnClick="() => MovePage(index, 1)" Disabled="@(_saving || index == _draft.Pages.Count - 1)"
+                                                               aria-label="@L["DisplaysMoveDown"]" title="@L["DisplaysMoveDown"]" />
+                                                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" Color="Color.Error" OnClick="() => RemovePage(index)" Disabled="_saving"
+                                                               aria-label="@L["DisplaysRemovePage"]" title="@L["DisplaysRemovePage"]" />
+                                            </div>
+                                            <div class="vt-display-page-fields">
+                                                <MudSelect T="DisplayPageLayout" @bind-Value="page.Layout" @bind-Value:after="Changed" Label="@L["DisplaysLayout"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                           Disabled="_saving" Error="@Has(path + ".layout")" ErrorText="@Err(path + ".layout")">
+                                                    @foreach (var layout in Enum.GetValues<DisplayPageLayout>()) { <MudSelectItem Value="layout">@L["DisplaysLayout" + layout]</MudSelectItem> }
+                                                </MudSelect>
+                                                <MudNumericField T="int" @bind-Value="page.DurationSeconds" @bind-Value:after="Changed" Label="@L["DisplaysDuration"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                                 Min="DisplayLimits.MinimumPageDurationSeconds" Max="DisplayLimits.MaximumPageDurationSeconds" Disabled="_saving"
+                                                                 Error="@Has(path + ".durationSeconds")" ErrorText="@Err(path + ".durationSeconds")" />
+                                                <MudTextField T="string" @bind-Value="page.Title" @bind-Value:after="Changed" Immediate="true" Label="@L["DisplaysPageTitle"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                              MaxLength="DisplayLimits.MaximumTitleLength" HelperText="@L["DisplaysPageTitleHelp"]" Disabled="_saving"
+                                                              Error="@Has(path + ".title")" ErrorText="@Err(path + ".title")" />
+                                            </div>
+                                            @if (Err(path + ".panels") is { } panelsError) { <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@panelsError</MudText> }
+                                            <div class="vt-display-slot-grid vt-display-slot-grid-@DisplayFormat.Code(page.Layout)">
+                                                @for (var s = 0; s < page.SlotCount; s++)
+                                                {
+                                                    var slot = s;
+                                                    var panel = page.At(slot);
+                                                    @if (panel is null)
+                                                    {
+                                                        <button type="button" class="vt-display-slot vt-display-slot-empty" @onclick="() => NewPanel(page, slot)" disabled="@_saving">
+                                                            <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" />
+                                                            <span>@L["DisplaysAddPanel"]</span>
+                                                        </button>
+                                                    }
+                                                    else
+                                                    {
+                                                        @SlotCard(page, panel)
+                                                    }
+                                                }
+                                            </div>
+                                            @if (page.Hidden.Any())
+                                            {
+                                                <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">
+                                                    <span>@L["DisplaysHiddenPanels", page.Hidden.Count()]</span>
+                                                    <div class="vt-display-slot-grid mt-2">
+                                                        @foreach (var hidden in page.Hidden.ToList()) { @SlotCard(page, hidden) }
+                                                    </div>
+                                                </MudAlert>
+                                            }
+                                        </li>
+                                    }
+                                </ol>
+                            </ChildContent>
+                        </PageSection>
+                    </MudTabPanel>
+
+                    <MudTabPanel Text="@L["DisplaysTabImages"]" ID="@("images")">
+                        <PageSection Title="@L["DisplaysImages"]" Subtitle="@L["DisplaysImagesHelp", DisplayLimits.MaximumAssetBytes / 1024 / 1024]">
+                            <Actions>
+                                <MudFileUpload T="IBrowserFile" FilesChanged="Upload" Accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml" Disabled="_uploading">
+                                    <CustomContent Context="upload">
+                                        <MudButton StartIcon="@Icons.Material.Filled.Upload" Variant="Variant.Outlined" Color="Color.Primary" Disabled="_uploading"
+                                                   OnClick="upload.OpenFilePickerAsync" data-testid="display-upload">@L["DisplaysUpload"]</MudButton>
+                                    </CustomContent>
+                                    <SelectedTemplate Context="selected"></SelectedTemplate>
+                                </MudFileUpload>
+                            </Actions>
+                            <ChildContent>
+                                @if (_uploading) { <MudProgressLinear Indeterminate="true" Class="mb-2" /> }
+                                @if (_assetError is not null) { <MudAlert Severity="Severity.Error" Class="mb-3" role="alert" data-testid="display-asset-error">@_assetError</MudAlert> }
+                                @if (_inUse is { } inUse)
+                                {
+                                    <MudAlert Severity="Severity.Warning" Class="mb-3" role="alert" data-testid="display-asset-in-use">
+                                        <span>@L["DisplaysAssetInUseList", inUse.Name]</span>
+                                        <ul class="vt-display-error-list">
+                                            @foreach (var reference in inUse.References)
+                                            {
+                                                <li><MudLink Href="@($"/admin/displays/{reference.Id}")">@reference.Name</MudLink> <code class="vt-display-slug">@reference.Slug</code></li>
+                                            }
+                                        </ul>
+                                    </MudAlert>
+                                }
+                                @if (_sanitized is { } note) { <MudAlert Severity="Severity.Info" Class="mb-3" ShowCloseIcon="true" CloseIconClicked="() => _sanitized = null">@note</MudAlert> }
+                                <AdminTable T="DisplayAssetDTO" Items="_assets" Paged="false" EmptyTitle="@L["DisplaysNoImagesYet"]" EmptyIcon="@Icons.Material.Outlined.Image">
+                                    <HeaderContent>
+                                        <MudTh>@L["DisplaysImage"]</MudTh><MudTh>@L["Name"]</MudTh><MudTh>@L["DisplaysImageType"]</MudTh><MudTh>@L["DisplaysImageSize"]</MudTh><MudTh>@L["DisplaysUploadedAt"]</MudTh>
+                                    </HeaderContent>
+                                    <RowTemplate>
+                                        <MudTd DataLabel="@L["DisplaysImage"]"><img class="vt-display-asset-preview" src="@DisplayFrame.DefaultAssetUrl(context.Id)" alt="" loading="lazy" /></MudTd>
+                                        <MudTd DataLabel="@L["Name"]" Class="vt-wrap">
+                                            @if (_renaming == context.Id)
+                                            {
+                                                <div class="vt-display-rename">
+                                                    <MudTextField T="string" @bind-Value="_renameText" Immediate="true" Label="@L["Name"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                                  MaxLength="DisplayLimits.MaximumAssetNameLength" Error="@(_renameError is not null)" ErrorText="@_renameError" />
+                                                    <MudIconButton Icon="@Icons.Material.Filled.Check" Color="Color.Primary" OnClick="() => Rename(context)" aria-label="@L["Save"]" />
+                                                    <MudIconButton Icon="@Icons.Material.Filled.Close" OnClick="() => _renaming = null" aria-label="@L["Cancel"]" />
+                                                </div>
+                                            }
+                                            else { <span class="font-weight-medium">@context.Name</span> }
+                                        </MudTd>
+                                        <MudTd DataLabel="@L["DisplaysImageType"]">@TypeName(context.ContentType)</MudTd>
+                                        <MudTd DataLabel="@L["DisplaysImageSize"]">@L["DisplaysImageDimensions", context.Width, context.Height, (context.SizeBytes / 1024.0).ToString("N1", Display.NumberCulture)]</MudTd>
+                                        <MudTd DataLabel="@L["DisplaysUploadedAt"]">@Display.ShortTimestamp(context.UploadedAtUtc)</MudTd>
+                                    </RowTemplate>
+                                    <RowActions>
+                                        <MudMenuItem Icon="@Icons.Material.Filled.DriveFileRenameOutline" OnClick="() => StartRename(context)">@L["DisplaysRename"]</MudMenuItem>
+                                        <MudMenuItem Icon="@Icons.Material.Filled.DeleteOutline" IconColor="Color.Error" OnClick="() => DeleteAsset(context)">@L["Delete"]</MudMenuItem>
+                                    </RowActions>
+                                </AdminTable>
+                            </ChildContent>
+                        </PageSection>
+                    </MudTabPanel>
+                </MudTabs>
+                <div class="@(Changes ? "vt-save-bar vt-save-bar-dirty" : "vt-save-bar")">
+                    @if (Changes) { <MudText Typo="Typo.body2" Class="vt-muted mr-auto">@L["DisplaysUnsaved"]</MudText> }
+                    <MudButton OnClick="Revert" Disabled="@(_saving || !Changes)">@L["DisplaysRevert"]</MudButton>
+                    <MudButton StartIcon="@Icons.Material.Filled.Save" Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="@(_saving || _conflict || !Changes)">@L["Save"]</MudButton>
+                </div>
+            </div>
+            <aside class="vt-display-editor-preview">
+                <DisplayPreviewPane @ref="_preview" Draft="PreviewDraft" Signature="@_signature" ScreenSlug="@_saved.Display.Slug" ScreenEnabled="_saved.Display.IsEnabled"
+                                    OnContent="c => _previewContent = c" />
+            </aside>
+        </div>
+
+        <EditorDrawer Open="_panel is not null" Title="@L[_panelIsNew ? "DisplaysAddPanel" : "DisplaysEditPanel"]" OnClose="ClosePanel" Width="min(560px, 100vw)">
+            <ChildContent>
+                @if (_panel is { } panel && _panelPage is { } owner)
+                {
+                    <div class="vt-editor-group" data-testid="display-panel-drawer">
+                        <MudText Typo="Typo.body2" Class="vt-muted">@L["DisplaysPanelPosition", _draft.Pages.IndexOf(owner) + 1, panel.Slot + 1]</MudText>
+                        @if (_panelError is not null) { <MudAlert Severity="Severity.Error" Dense="true" role="alert">@L[_panelError]</MudAlert> }
+                        <MudSelect T="DisplayPanelKind" @bind-Value="panel.Kind" Label="@L["DisplaysPanelKind"]" Variant="Variant.Outlined">
+                            @foreach (var kind in Enum.GetValues<DisplayPanelKind>()) { <MudSelectItem Value="kind">@L["DisplaysKind" + kind]</MudSelectItem> }
+                        </MudSelect>
+                        <MudTextField T="string" @bind-Value="panel.Title" Immediate="true" Label="@L["DisplaysPanelTitle"]" Variant="Variant.Outlined"
+                                      MaxLength="DisplayLimits.MaximumTitleLength" HelperText="@L["DisplaysPanelTitleHelp"]" Error="@PanelHas("title")" ErrorText="@PanelErr("title")" />
+                        @if (panel.HasItem)
+                        {
+                            <MudSelect T="Guid?" @bind-Value="panel.ItemId" Label="@L["DisplaysItem"]" Variant="Variant.Outlined" ToStringFunc="ItemName"
+                                       HelperText="@(_items.Count == 0 ? L["DisplaysNoItems"].Value : L["DisplaysItemHelp"].Value)"
+                                       Error="@PanelHas("settings.itemId")" ErrorText="@PanelErr("settings.itemId")">
+                                @foreach (var item in _items) { <MudSelectItem T="Guid?" Value="@((Guid?)item.Id)">@item.Name</MudSelectItem> }
+                            </MudSelect>
+                        }
+                        @if (panel.HasPeriod)
+                        {
+                            <MudSelect T="DisplayPeriodKind" @bind-Value="panel.PeriodKind" Label="@L["DisplaysPeriod"]" Variant="Variant.Outlined"
+                                       Error="@PanelHas("settings.period")" ErrorText="@PanelErr("settings.period")">
+                                @foreach (var period in Enum.GetValues<DisplayPeriodKind>()) { <MudSelectItem Value="period">@L["DisplaysPeriod" + period]</MudSelectItem> }
+                            </MudSelect>
+                            @if (panel.PeriodKind == DisplayPeriodKind.LastNDays)
+                            {
+                                <MudNumericField T="int?" @bind-Value="panel.Days" Label="@L["DisplaysDays"]" Variant="Variant.Outlined" Min="1" Max="DisplayLimits.MaximumLastNDays"
+                                                 Error="@PanelHas("settings.period.days")" ErrorText="@PanelErr("settings.period.days")" />
+                            }
+                            @if (panel.PeriodKind == DisplayPeriodKind.FixedWindow)
+                            {
+                                <div class="vt-display-form-grid">
+                                    <MudDatePicker @bind-Date="panel.FromDate" Label="@L["DisplaysFromDate"]" Variant="Variant.Outlined" Culture="Display.DateTimeCulture"
+                                                   Error="@PanelHas("settings.period.fromUtc")" ErrorText="@PanelErr("settings.period.fromUtc")" />
+                                    <MudDatePicker @bind-Date="panel.ToDate" Label="@L["DisplaysToDate"]" Variant="Variant.Outlined" Culture="Display.DateTimeCulture"
+                                                   Error="@PanelHas("settings.period.toUtc")" ErrorText="@PanelErr("settings.period.toUtc")" />
+                                </div>
+                                <MudText Typo="Typo.caption" Class="vt-muted">@L["DisplaysFixedWindowHelp", _draft.TimeZone]</MudText>
+                            }
+                        }
+                        @if (DisplayLimits.Rows(panel.Kind) is { } rows)
+                        {
+                            <MudNumericField T="int?" @bind-Value="panel.Rows" Label="@L["DisplaysRows"]" Variant="Variant.Outlined" Min="rows.Minimum" Max="rows.Maximum"
+                                             Placeholder="@rows.Default.ToString(CultureInfo.InvariantCulture)" HelperText="@L["DisplaysRowsHelp", rows.Minimum, rows.Maximum, rows.Default]"
+                                             Error="@PanelHas("settings.rows")" ErrorText="@PanelErr("settings.rows")" />
+                        }
+                        @if (panel.HasColumns)
+                        {
+                            <fieldset class="vt-display-columns">
+                                <legend>@L["DisplaysColumns"]</legend>
+                                @foreach (var column in panel.ColumnChoices)
+                                {
+                                    var c = column;
+                                    <MudCheckBox T="bool" Value="panel.Columns.Contains(c)" ValueChanged="on => panel.Toggle(c, on)" Label="@L["DisplaysColumn" + c]" />
+                                }
+                                @if (PanelErr("settings.columns") is { } columnsError) { <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@columnsError</MudText> }
+                            </fieldset>
+                        }
+                        @if (panel.Kind == DisplayPanelKind.LatestResults)
+                        {
+                            <MudNumericField T="int?" @bind-Value="panel.HighlightSeconds" Label="@L["DisplaysHighlightSeconds"]" Variant="Variant.Outlined" Min="0" Max="DisplayLimits.MaximumHighlightSeconds"
+                                             HelperText="@L["DisplaysHighlightHelp"]" Error="@PanelHas("settings.highlightSeconds")" ErrorText="@PanelErr("settings.highlightSeconds")" />
+                        }
+                        @if (panel.Kind == DisplayPanelKind.LapTotals)
+                        {
+                            <MudSelect T="DisplayLapMeasure" @bind-Value="panel.Measure" Label="@L["DisplaysMeasure"]" Variant="Variant.Outlined">
+                                @foreach (var measure in Enum.GetValues<DisplayLapMeasure>()) { <MudSelectItem Value="measure">@L["DisplaysMeasure" + measure]</MudSelectItem> }
+                            </MudSelect>
+                            <MudNumericField T="int" @bind-Value="panel.ColumnCount" Label="@L["DisplaysColumnCount"]" Variant="Variant.Outlined"
+                                             Min="DisplayLimits.MinimumColumnCount" Max="DisplayLimits.MaximumColumnCount"
+                                             Error="@PanelHas("settings.columnCount")" ErrorText="@PanelErr("settings.columnCount")" />
+                        }
+                        @if (panel.Kind == DisplayPanelKind.Text)
+                        {
+                            <MudTextField T="string" @bind-Value="panel.Text" Immediate="true" Label="@L["DisplaysText"]" Variant="Variant.Outlined" Lines="6"
+                                          MaxLength="DisplayLimits.MaximumPanelTextLength" Counter="DisplayLimits.MaximumPanelTextLength" HelperText="@L["DisplaysTextHelp"]"
+                                          Error="@PanelHas("settings.text")" ErrorText="@PanelErr("settings.text")" />
+                        }
+                        @if (panel.Kind == DisplayPanelKind.Image)
+                        {
+                            <DisplayAssetPicker Value="panel.AssetId" ValueChanged="v => panel.AssetId = v" Images="_assets" Label="@L["DisplaysImage"]" Required="true"
+                                                ErrorText="@PanelErr("settings.assetId")" />
+                            <MudSelect T="DisplayImageFit" @bind-Value="panel.Fit" Label="@L["DisplaysFit"]" Variant="Variant.Outlined">
+                                @foreach (var fit in Enum.GetValues<DisplayImageFit>()) { <MudSelectItem Value="fit">@L["DisplaysFit" + fit]</MudSelectItem> }
+                            </MudSelect>
+                        }
+                    </div>
+                }
+            </ChildContent>
+            <Actions>
+                <MudButton OnClick="ClosePanel">@L["Cancel"]</MudButton>
+                <MudButton StartIcon="@Icons.Material.Filled.Check" Color="Color.Primary" Variant="Variant.Filled" OnClick="ApplyPanel" data-testid="display-panel-apply">@L["DisplaysApplyPanel"]</MudButton>
+            </Actions>
+        </EditorDrawer>
+    }
+</MudContainer>
+
+@code {
+    private enum Tab { General, HeaderFooter, Pages, Images }
+
+    [Parameter] public Guid DisplayId { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private Guid? _loadedId;
+    private DisplayAdministrationDTO? _saved;
+    private DisplayEditorDraft _draft = new();
+    private string _original = "", _signature = "";
+    private DisplayDraftDTO? _previewDraft;
+    private DisplayContentDTO? _previewContent;
+    private DisplayPreviewPane? _preview;
+    private IReadOnlyList<DisplayAssetDTO> _assets = [];
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private IReadOnlyList<VeloTime.Module.Statistics.Interface.Data.StatisticsItemDTO> _items = [];
+    private VeloTime.Module.Statistics.Interface.Data.PublicStatisticsDiscoveryDTO? _discovery;
+    private IReadOnlyDictionary<string, string[]> _fieldErrors = new Dictionary<string, string[]>();
+    private bool _loading = true, _saving, _attempted, _conflict, _uploading, _panelIsNew;
+    private string? _loadError, _formError, _assetError, _sanitized, _panelError, _renameText, _renameError;
+    private int _tab;
+    private Guid? _renaming;
+    private (string Name, IReadOnlyList<DisplayReferenceDTO> References)? _inUse;
+    private DisplayPanelDraft? _panel, _panelOriginal;
+    private DisplayPageDraft? _panelPage;
+    private IReadOnlyDictionary<string, string[]> _panelErrors = new Dictionary<string, string[]>();
+    private IDisposable? _dirtyRegistration;
+
+    private bool Changes => _saved is not null && _signature != _original;
+    /// <summary>Unsaved draft changes, or a panel drawer with edits not applied yet.</summary>
+    private bool Dirty => Changes || _panel is not null;
+    private DisplayDraftDTO? PreviewDraft => _previewDraft;
+    private string? Subtitle => _saved is null ? null : $"/display/{_saved.Display.Slug}";
+
+    protected override void OnInitialized() => _dirtyRegistration = Unsaved.Register(() => Dirty);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == DisplayId) return;
+        _loadedId = DisplayId;
+        await Reload();
+    }
+
+    private async Task Reload()
+    {
+        _loading = true; _loadError = null;
+        var references = Task.WhenAll(LoadAssets(), LoadFacilities(), LoadDiscovery());
+        try { Begin(await Displays.GetAsync(DisplayId, _lifetime.Token)); }
+        catch (DisplayUiException e) { _saved = null; _loadError = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _saved = null; _loadError = "DisplaysRequestFailed"; }
+        finally
+        {
+            await references;
+            UpdateItems();
+            _loading = false;
+        }
+    }
+
+    private async Task LoadAssets()
+    {
+        try { _assets = await Displays.ListAssetsAsync(_lifetime.Token); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _assets = []; _assetError = L["DisplaysImagesFailed"]; }
+    }
+
+    private async Task LoadFacilities()
+    {
+        try { _facilities = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase).ToList(); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _facilities = []; }
+    }
+
+    /// <summary>Item pickers list the items with a public configuration at the display's facility.</summary>
+    private async Task LoadDiscovery()
+    {
+        try { _discovery = await Statistics.GetPublicDiscoveryAsync(_lifetime.Token); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _discovery = null; }
+    }
+
+    private void UpdateItems()
+    {
+        if (_discovery is not { } discovery) { _items = []; return; }
+        var here = discovery.Configurations.Where(c => c.FacilityId == _draft.FacilityId).Select(c => c.StatisticsItemId).ToHashSet();
+        _items = discovery.Items.Where(item => here.Contains(item.Id)).OrderBy(item => item.Distance).ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    private void Begin(DisplayAdministrationDTO saved)
+    {
+        _saved = saved;
+        _draft = DisplayEditorDraft.From(saved.Display);
+        _original = _draft.Signature;
+        _attempted = _conflict = false; _formError = null;
+        _fieldErrors = new Dictionary<string, string[]>();
+        _panel = null;
+        Changed();
+    }
+
+    /// <summary>After every edit: the dirty signature, live validation once a save was tried, and the preview draft.</summary>
+    private void Changed()
+    {
+        _signature = _draft.Signature;
+        var dto = _draft.ToDto();
+        var normalised = DisplayRules.Normalize(dto, out var errors);
+        if (_attempted) _fieldErrors = errors;
+        // Pages still without panels are left out of the preview instead of blocking it.
+        var preview = dto with { Pages = dto.Pages.Where(page => page.Panels.Count > 0).ToArray() };
+        _previewDraft = normalised is null ? (DisplayRules.Normalize(preview, out _) is not null ? preview : null) : preview;
+    }
+
+    private void Set(Action change) { change(); Changed(); }
+    private void FacilityChanged() { UpdateItems(); Changed(); }
+
+    private void AddSponsor(Guid? id)
+    {
+        if (id is { } value && _draft.Footer.SponsorAssetIds.Count < DisplayLimits.MaximumSponsorAssets) Set(() => _draft.Footer.SponsorAssetIds.Add(value));
+    }
+
+    private bool Has(string field) => _fieldErrors.ContainsKey(field);
+    private string? Err(string field) => _fieldErrors.TryGetValue(field, out var codes) && codes.Length > 0 ? DisplayFieldErrors.Message(L, field, codes[0]) : null;
+
+    private static Tab TabOf(string field) =>
+        field.StartsWith("header", StringComparison.Ordinal) || field.StartsWith("footer", StringComparison.Ordinal) ? Tab.HeaderFooter :
+        field.StartsWith("pages", StringComparison.Ordinal) ? Tab.Pages : Tab.General;
+    private int? Badge(Tab tab) => _fieldErrors.Keys.Count(key => TabOf(key) == tab) is var count and > 0 ? count : null;
+
+    /// <summary>A readable location for the error summary, e.g. "Pages · page 2, slot 1".</summary>
+    private string Where(string field)
+    {
+        var tab = TabOf(field) switch { Tab.HeaderFooter => L["DisplaysTabHeaderFooter"], Tab.Pages => L["DisplaysTabPages"], _ => L["DisplaysTabGeneral"] };
+        var match = System.Text.RegularExpressions.Regex.Match(field, @"^pages\[(\d+)\](?:\.panels\[(\d+)\])?");
+        if (!match.Success) return tab;
+        var pageIndex = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+        if (!match.Groups[2].Success) return $"{tab} · {L["DisplaysPageNumber", pageIndex + 1]}";
+        var panelIndex = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+        var slot = pageIndex < _draft.Pages.Count && panelIndex < _draft.Pages[pageIndex].Panels.Count
+            ? _draft.Pages[pageIndex].Panels.OrderBy(p => p.Slot).ElementAt(panelIndex).Slot : panelIndex;
+        return $"{tab} · {L["DisplaysPanelWhere", pageIndex + 1, slot + 1]}";
+    }
+
+    private IEnumerable<FacilityView> FacilityChoices => _facilities.Any(f => f.Id == _draft.FacilityId) || _draft.FacilityId == Guid.Empty
+        ? _facilities : _facilities.Append(new FacilityView { Id = _draft.FacilityId, Name = L["DisplaysUnknownFacility"] });
+    private string FacilityName(Guid id) => _facilities.FirstOrDefault(f => f.Id == id)?.Name ?? L["DisplaysUnknownFacility"];
+    private static string Month(int month) => CultureInfo.CurrentUICulture.DateTimeFormat.GetMonthName(month) is { Length: > 0 } name
+        ? CultureInfo.CurrentUICulture.TextInfo.ToTitleCase(name) : month.ToString(CultureInfo.InvariantCulture);
+    private string AssetName(Guid id) => _assets.FirstOrDefault(asset => asset.Id == id)?.Name ?? L["DisplaysMissingImage"];
+    private string ItemName(Guid? id) => id is not { } value ? "" : _items.FirstOrDefault(item => item.Id == value)?.Name
+        ?? _discovery?.Items.FirstOrDefault(item => item.Id == value)?.Name ?? L["DisplaysUnknownItem"];
+    private static string TypeName(string contentType) => contentType switch
+    {
+        DisplayContentTypes.Png => "PNG", DisplayContentTypes.Jpeg => "JPEG", DisplayContentTypes.WebP => "WebP", DisplayContentTypes.Svg => "SVG", _ => contentType
+    };
+
+    private static readonly string[] Zones = TimeZoneInfo.GetSystemTimeZones()
+        .Select(zone => zone.HasIanaId ? zone.Id : TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var iana) ? iana : null)
+        .Where(id => id is not null && DisplayRules.IsIanaTimeZone(id)).Select(id => id!)
+        .Append("UTC").Append(DisplayLimits.DefaultTimeZone).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+
+    private Task<IEnumerable<string>> SearchZones(string? text, CancellationToken _) => Task.FromResult(string.IsNullOrWhiteSpace(text)
+        ? Zones.AsEnumerable()
+        : Zones.Where(zone => zone.Contains(text.Trim().Replace(' ', '_'), StringComparison.OrdinalIgnoreCase)));
+
+    // Pages
+
+    private void AddPage()
+    {
+        if (_draft.Pages.Count >= DisplayLimits.MaximumPages) return;
+        Set(() => _draft.Pages.Add(new DisplayPageDraft()));
+    }
+
+    private void MovePage(int index, int by)
+    {
+        var target = index + by;
+        if (target < 0 || target >= _draft.Pages.Count) return;
+        Set(() => (_draft.Pages[index], _draft.Pages[target]) = (_draft.Pages[target], _draft.Pages[index]));
+    }
+
+    private async Task RemovePage(int index)
+    {
+        var page = _draft.Pages[index];
+        if (page.Panels.Count > 0 && await Dialogs.ShowMessageBoxAsync(L["DisplaysRemovePage"], L["DisplaysRemovePageConfirm", index + 1, page.Panels.Count],
+                yesText: L["Remove"], cancelText: L["Cancel"]) != true) return;
+        Set(() => _draft.Pages.Remove(page));
+    }
+
+    private RenderFragment SlotCard(DisplayPageDraft page, DisplayPanelDraft panel) => __builder =>
+    {
+        var path = _draft.PanelPath(page, panel);
+        var hasError = _fieldErrors.Keys.Any(key => key.StartsWith(path, StringComparison.Ordinal));
+        var status = PreviewStatus(page, panel);
+        <div class="vt-display-slot@(hasError ? " vt-display-slot-error" : "")" data-testid="display-panel">
+            <div class="vt-display-slot-text">
+                <span class="vt-display-slot-kind">@L["DisplaysKind" + panel.Kind]</span>
+                <span class="vt-display-slot-title">@PanelSummary(panel)</span>
+                @if (hasError)
+                {
+                    <StatusChip Tone="StatusTone.Error" Text="@L["DisplaysPanelHasErrors"]" State="invalid" />
+                }
+                else if (status is { } flagged)
+                {
+                    <StatusChip Tone="StatusTone.Warning" Text="@flagged" State="not-configured" />
+                }
+            </div>
+            <div class="vt-display-slot-actions">
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="() => EditPanel(page, panel)" Disabled="_saving" aria-label="@L["DisplaysEditPanel"]" title="@L["DisplaysEditPanel"]" />
+                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" Color="Color.Error" OnClick="() => Set(() => page.Panels.Remove(panel))" Disabled="_saving"
+                               aria-label="@L["DisplaysRemovePanel"]" title="@L["DisplaysRemovePanel"]" />
+            </div>
+        </div>
+    };
+
+    private string PanelSummary(DisplayPanelDraft panel)
+    {
+        if (!string.IsNullOrWhiteSpace(panel.Title)) return panel.Title;
+        var parts = new List<string>();
+        if (panel.HasItem && panel.ItemId is not null) parts.Add(ItemName(panel.ItemId));
+        if (panel.HasPeriod) parts.Add(L["DisplaysPeriod" + panel.PeriodKind]);
+        if (panel.Kind == DisplayPanelKind.Image && panel.AssetId is { } asset) parts.Add(AssetName(asset));
+        if (panel.Kind == DisplayPanelKind.Text && !string.IsNullOrWhiteSpace(panel.Text)) parts.Add(panel.Text.Length > 40 ? panel.Text[..40] + "…" : panel.Text);
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>The preview's verdict for a saved-or-draft panel that cannot show data as set up.</summary>
+    private string? PreviewStatus(DisplayPageDraft page, DisplayPanelDraft panel)
+    {
+        var previewPages = _draft.Pages.Where(p => p.Panels.Count > 0).ToList();
+        var order = previewPages.IndexOf(page);
+        if (_previewContent is not { } content || order < 0) return null;
+        var composed = content.Pages.FirstOrDefault(p => p.Order == order)?.Panels.FirstOrDefault(p => p.Slot == panel.Slot);
+        var language = CultureInfo.CurrentUICulture.Name == "nb-NO" ? DisplayLanguage.NorwegianBokmal : DisplayLanguage.English;
+        return composed is { Status: DisplayPanelStatus.NotConfigured } ? DisplayFormat.For(language, null).Status(composed.Status, composed.Reason) : null;
+    }
+
+    private void NewPanel(DisplayPageDraft page, int slot)
+    {
+        var panel = new DisplayPanelDraft { Slot = slot, ItemId = _items.FirstOrDefault()?.Id };
+        OpenPanel(page, panel, null);
+    }
+
+    private void EditPanel(DisplayPageDraft page, DisplayPanelDraft panel) => OpenPanel(page, panel.Copy(), panel);
+
+    private void OpenPanel(DisplayPageDraft page, DisplayPanelDraft working, DisplayPanelDraft? original)
+    {
+        _panelPage = page; _panel = working; _panelOriginal = original; _panelIsNew = original is null; _panelError = null;
+        _panelErrors = new Dictionary<string, string[]>();
+        if (original is not null)
+        {
+            var path = _draft.PanelPath(page, original);
+            _panelErrors = _fieldErrors.Where(pair => pair.Key.StartsWith(path + ".", StringComparison.Ordinal))
+                .ToDictionary(pair => pair.Key[(path.Length + 1)..], pair => pair.Value);
+        }
+    }
+
+    private bool PanelHas(string field) => _panelErrors.ContainsKey(field);
+    private string? PanelErr(string field) => _panelErrors.TryGetValue(field, out var codes) && codes.Length > 0 ? DisplayFieldErrors.Message(L, field, codes[0]) : null;
+
+    /// <summary>Checks the panel in place with the shared rules; applies it only when it is valid.</summary>
+    private void ApplyPanel()
+    {
+        if (_panel is not { } panel || _panelPage is not { } page) return;
+        var index = _panelOriginal is { } original ? page.Panels.IndexOf(original) : -1;
+        var before = page.Panels.ToList();
+        if (index >= 0) page.Panels[index] = panel; else page.Put(panel);
+        var path = _draft.PanelPath(page, panel);
+        DisplayRules.Normalize(_draft.ToDto(), out var errors);
+        var own = errors.Where(pair => pair.Key.StartsWith(path + ".", StringComparison.Ordinal))
+            .ToDictionary(pair => pair.Key[(path.Length + 1)..], pair => pair.Value);
+        if (own.Count > 0)
+        {
+            page.Panels = before;
+            _panelErrors = own;
+            _panelError = "DisplaysFixFields";
+            return;
+        }
+        _panel = null; _panelPage = null; _panelOriginal = null;
+        Changed();
+    }
+
+    private void ClosePanel() { _panel = null; _panelPage = null; _panelOriginal = null; }
+
+    // Saving
+
+    private async Task Save()
+    {
+        if (_saving || _saved is null) return;
+        _attempted = true; _formError = null;
+        var dto = _draft.ToDto();
+        DisplayRules.Normalize(dto, out var errors);
+        _fieldErrors = errors;
+        if (errors.Count > 0) { _tab = (int)TabOf(errors.Keys.Order(StringComparer.Ordinal).First()); return; }
+        _saving = true;
+        try
+        {
+            var saved = await Displays.UpdateAsync(_saved.Id, new(_saved.Version, dto), _lifetime.Token);
+            Begin(saved);
+            Snackbar.Add(L["DisplaysSaved"], Severity.Success);
+        }
+        catch (DisplayUiException e) { SaveFailed(e); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _formError = "DisplaysSaveFailed"; }
+        finally { _saving = false; }
+    }
+
+    private void SaveFailed(DisplayUiException e)
+    {
+        if (e.IsVersionConflict) { _conflict = true; return; }
+        if (e.Status == 400 && e.Errors.Count > 0)
+        {
+            _fieldErrors = e.Errors;
+            _tab = (int)TabOf(e.Errors.Keys.Order(StringComparer.Ordinal).First());
+            return;
+        }
+        _formError = e.Status switch
+        {
+            401 or 403 or 404 or 503 => e.ResourceKey,
+            _ => "DisplaysSaveFailed"
+        };
+    }
+
+    /// <summary>Replaces the draft with the version someone else saved.</summary>
+    private Task LoadTheirs() => Latest(latest => { Begin(latest); Snackbar.Add(L["DisplaysLoadedTheirs"], Severity.Info); });
+
+    /// <summary>Keeps the draft and saves it over the version someone else saved.</summary>
+    private Task KeepMine() => Latest(latest => { _saved = latest; _conflict = false; }, save: true);
+
+    private async Task Latest(Action<DisplayAdministrationDTO> apply, bool save = false)
+    {
+        if (_saved is null || _saving) return;
+        _saving = true; _formError = null;
+        try { apply(await Displays.GetAsync(_saved.Id, _lifetime.Token)); }
+        catch (DisplayUiException e) { _formError = e.ResourceKey; return; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+        catch (Exception) { _formError = "DisplaysSaveFailed"; return; }
+        finally { _saving = false; }
+        if (save) await Save();
+    }
+
+    private async Task Revert()
+    {
+        if (_saved is null || !await Discard()) return;
+        Begin(_saved);
+    }
+
+    // Images
+
+    private async Task Upload(IBrowserFile? file)
+    {
+        if (file is null || _uploading) return;
+        _assetError = null; _sanitized = null; _inUse = null;
+        if (file.Size > DisplayLimits.MaximumAssetBytes) { _assetError = DisplayFieldErrors.Message(L, "data", "too_large"); return; }
+        if (file.Size == 0) { _assetError = DisplayFieldErrors.Message(L, "data", "empty"); return; }
+        _uploading = true;
+        try
+        {
+            var buffer = new byte[file.Size];
+            await using (var stream = file.OpenReadStream(DisplayLimits.MaximumAssetBytes, _lifetime.Token))
+            {
+                var read = 0;
+                while (read < buffer.Length && await stream.ReadAsync(buffer.AsMemory(read), _lifetime.Token) is var n and > 0) read += n;
+                // A short read (the file changed or the stream ended early) would upload a zero-padded image.
+                if (read != buffer.Length) { _assetError = L["DisplaysUploadFailed"]; return; }
+            }
+            var name = Path.GetFileNameWithoutExtension(file.Name);
+            if (string.IsNullOrWhiteSpace(name)) name = file.Name;
+            if (name.Length > DisplayLimits.MaximumAssetNameLength) name = name[..DisplayLimits.MaximumAssetNameLength];
+            var contentType = DisplayContentTypes.All.Contains(file.ContentType) ? file.ContentType : null;
+            var uploaded = await Displays.UploadAssetAsync(new(name, Convert.ToBase64String(buffer), contentType), _lifetime.Token);
+            _assets = _assets.Append(uploaded.Asset).OrderBy(asset => asset.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            Snackbar.Add(L["DisplaysUploaded", uploaded.Asset.Name], Severity.Success);
+            if (uploaded.Sanitized) _sanitized = L["DisplaysSanitized", string.Join(", ", uploaded.Removed)];
+        }
+        catch (DisplayUiException e) when (e.Status == 400 && e.Errors.Count > 0)
+        {
+            _assetError = string.Join(" ", e.Errors.Select(pair => DisplayFieldErrors.Message(L, pair.Key, pair.Value.FirstOrDefault() ?? "")));
+        }
+        catch (DisplayUiException e) { _assetError = L[e.ResourceKey]; }
+        catch (IOException) { _assetError = DisplayFieldErrors.Message(L, "data", "too_large"); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _assetError = L["DisplaysUploadFailed"]; }
+        finally { _uploading = false; }
+    }
+
+    private void StartRename(DisplayAssetDTO asset) { _renaming = asset.Id; _renameText = asset.Name; _renameError = null; }
+
+    private async Task Rename(DisplayAssetDTO asset)
+    {
+        var name = _renameText?.Trim();
+        if (string.IsNullOrEmpty(name)) { _renameError = L["RequiredError"]; return; }
+        try
+        {
+            var renamed = await Displays.RenameAssetAsync(asset.Id, new(name), _lifetime.Token);
+            _assets = _assets.Select(a => a.Id == renamed.Id ? renamed : a).OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            _renaming = null;
+        }
+        catch (DisplayUiException e) when (e.Status == 400 && e.Errors.Count > 0)
+        {
+            _renameError = string.Join(" ", e.Errors.Select(pair => DisplayFieldErrors.Message(L, pair.Key, pair.Value.FirstOrDefault() ?? "")));
+        }
+        catch (DisplayUiException e) { _renameError = L[e.ResourceKey]; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _renameError = L["DisplaysRequestFailed"]; }
+    }
+
+    private async Task DeleteAsset(DisplayAssetDTO asset)
+    {
+        _assetError = null; _inUse = null;
+        if (await Dialogs.ShowMessageBoxAsync(L["DisplaysDeleteImage"], L["DisplaysDeleteImageConfirm", asset.Name],
+                yesText: L["Delete"], cancelText: L["Cancel"]) != true) return;
+        await RemoveAsset(asset);
+    }
+
+    private async Task RemoveAsset(DisplayAssetDTO asset)
+    {
+        try
+        {
+            await Displays.DeleteAssetAsync(asset.Id, _lifetime.Token);
+            _assets = _assets.Where(a => a.Id != asset.Id).ToList();
+            Snackbar.Add(L["DisplaysImageDeleted"], Severity.Success);
+        }
+        catch (DisplayUiException e) when (e.IsAssetInUse) { _inUse = (asset.Name, e.References); }
+        catch (DisplayUiException e) when (e.Status == 404) { _assets = _assets.Where(a => a.Id != asset.Id).ToList(); }
+        catch (DisplayUiException e) { _assetError = L[e.ResourceKey]; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _assetError = L["DisplaysRequestFailed"]; }
+    }
+
+    private async Task<bool> Discard() => !Dirty ||
+        await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["UnsavedChangesLost"], yesText: L["DisplaysDiscard"], cancelText: L["KeepEditingAction"]) == true;
+    private async Task ConfirmNavigation(LocationChangingContext context) { if (!await Discard()) context.PreventNavigation(); }
+
+    public void Dispose()
+    {
+        _dirtyRegistration?.Dispose(); _lifetime.Cancel(); _lifetime.Dispose();
+    }
+}

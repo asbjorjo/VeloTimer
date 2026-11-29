@@ -5,10 +5,10 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using VeloTime.Module.Displays.Storage;
 using System.IdentityModel.Tokens.Jwt;
@@ -23,6 +23,8 @@ public sealed class DisplaysApiFactory(PostgresFixture database) : WebApplicatio
     public const string Audience = "https://build.invalid";
     public string EnvironmentName { get; set; } = "Production";
     public TestReferences References { get; } = new();
+    public FakeDependencies Dependencies { get; } = new();
+    public RecordingHybridCache Cache { get; } = new();
 
     public string CreateToken(params Claim[] claims)
     {
@@ -44,12 +46,21 @@ public sealed class DisplaysApiFactory(PostgresFixture database) : WebApplicatio
             {
                 ["OIDC_AUDIENCE"] = Audience,
                 ["ConnectionStrings:keycloak"] = Issuer,
-                ["ConnectionStrings:velotimedb"] = database.ConnectionString
+                ["ConnectionStrings:velotimedb"] = database.ConnectionString,
+                // Never connected: the tests replace HybridCache with an in-memory FusionCache.
+                ["ConnectionStrings:cache"] = "localhost:6379",
+                ["Aspire:StackExchange:Redis:DisableHealthChecks"] = "true"
             }));
         builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll<IAdministrationReferences>();
+            RemoveAll<IAdministrationReferences>(services);
             services.AddSingleton<IAdministrationReferences>(References);
+            RemoveAll<HybridCache>(services);
+            services.AddSingleton<HybridCache>(Cache);
+            RemoveAll<VeloTime.Module.Statistics.Client.IStatisticsClient>(services);
+            services.AddSingleton(Dependencies.StatisticsClient());
+            RemoveAll<VeloTime.Module.Facilities.Client.IFacilitiesClient>(services);
+            services.AddSingleton(Dependencies.FacilitiesClient());
             var contextRegistrations = new[]
             {
                 typeof(DisplaysDbContext), typeof(DbContextOptions<DisplaysDbContext>),
@@ -82,6 +93,16 @@ public sealed class DisplaysApiFactory(PostgresFixture database) : WebApplicatio
                 };
             });
         });
+    }
+
+    /// <summary>
+    /// Local RemoveAll: both generated clients declare a Microsoft.Extensions.DependencyInjection.Extensions class,
+    /// which hides the namespace of the same name.
+    /// </summary>
+    private static void RemoveAll<T>(IServiceCollection services)
+    {
+        foreach (var registration in services.Where(service => service.ServiceType == typeof(T)).ToArray())
+            services.Remove(registration);
     }
 
     public HttpClient CreateContractClient() => CreateClient(new WebApplicationFactoryClientOptions

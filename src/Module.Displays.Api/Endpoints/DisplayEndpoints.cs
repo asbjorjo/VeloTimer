@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Net.Http.Headers;
 using VeloTime.Module.Common;
+using VeloTime.Module.Displays.Content;
 using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
 using VeloTime.Module.Displays.Service;
@@ -20,6 +21,9 @@ public static class DisplayEndpoints
     {
         var reader = app.MapGroup("").WithTags("Displays").AddEndpointFilter(Problems).AllowAnonymous();
         reader.MapGet(DisplayRoutes.BySlug, BySlug).WithName("GetPublicDisplay").ProducesProblem(404);
+        reader.MapGet(DisplayRoutes.ContentBySlug, Content).WithName("GetPublicDisplayContent")
+            .WithSummary("Composed live content of an enabled display, with a strong ETag; 304 on a matching If-None-Match")
+            .Produces(StatusCodes.Status304NotModified).ProducesProblem(404);
         reader.MapGet(DisplayRoutes.AssetContent, AssetContent).WithName("GetDisplayAssetContent")
             .Produces(StatusCodes.Status200OK, typeof(Stream), DisplayContentTypes.Png, DisplayContentTypes.Jpeg,
                 DisplayContentTypes.WebP, DisplayContentTypes.Svg)
@@ -56,6 +60,20 @@ public static class DisplayEndpoints
     private static async Task<Ok<PublicDisplayDTO>> BySlug(string slug, DisplayService service, CancellationToken ct) =>
         TypedResults.Ok(await service.GetPublicAsync(slug, ct));
 
+    /// <summary>Screens poll this every RefreshSeconds; no-cache makes them revalidate with If-None-Match.</summary>
+    private static async Task<Results<Ok<DisplayContentDTO>, StatusCodeHttpResult>> Content(string slug, HttpContext http,
+        DisplayService service, CancellationToken ct)
+    {
+        var content = await service.GetContentAsync(slug, ct);
+        var etag = DisplayContentETag.Compute(content);
+        var headers = http.Response.Headers;
+        headers[HeaderNames.ETag] = etag;
+        headers[HeaderNames.CacheControl] = "no-cache";
+        if (DisplayContentETag.Matches(http.Request.Headers.IfNoneMatch, etag))
+            return TypedResults.StatusCode(StatusCodes.Status304NotModified);
+        return TypedResults.Ok(content);
+    }
+
     private static async Task<IResult> AssetContent(Guid id, HttpContext http, DisplayAssetService service, CancellationToken ct)
     {
         var headers = http.Response.Headers;
@@ -80,7 +98,7 @@ public static class DisplayEndpoints
         return TypedResults.Created(DisplayRoutes.DisplayPath(result.Id), result);
     }
 
-    private static async Task<Ok<DisplayDraftDTO>> Preview(DisplayDraftDTO request, DisplayService service, CancellationToken ct) =>
+    private static async Task<Ok<DisplayContentDTO>> Preview(DisplayDraftDTO request, DisplayService service, CancellationToken ct) =>
         TypedResults.Ok(await service.PreviewAsync(request, ct));
 
     private static async Task<Ok<DisplayAdministrationDTO>> Update(Guid id, UpdateDisplayRequest request, DisplayService service,

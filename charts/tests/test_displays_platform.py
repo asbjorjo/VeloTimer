@@ -15,13 +15,14 @@ class DisplaysPlatformTests(unittest.TestCase):
             )
         )
 
-    def test_api_deploys_with_keycloak_facilities_discovery_and_runtime_secret(self):
+    def test_api_deploys_with_keycloak_facilities_statistics_discovery_and_runtime_secret(self):
         documents = render(
             "global.oidcAuthority=https://auth.example.net/",
             "module-displays-api.existingSecret=displays-api-runtime",
         )
         config = self.named(documents, "ConfigMap", "module-displays-api")["data"]
         self.assertEqual("http://module-facilities-api/", config["services__module-facilities-api__http__0"])
+        self.assertEqual("http://module-statistics-api/", config["services__module-statistics-api__http__0"])
         self.assertEqual("https://auth.example.net/realms/velotime", config["ConnectionStrings__keycloak"])
         self.assertIn("OIDC_AUDIENCE", config)
         deployment = self.named(documents, "Deployment", "module-displays-api")
@@ -67,7 +68,7 @@ class DisplaysPlatformTests(unittest.TestCase):
     def test_apphost_matches_chart_dependencies(self):
         apphost = (ROOT / "src/AppHost/AppHost.cs").read_text()
         self.assertIn("displaysapi.WaitForCompletion(displaysmigrator)", apphost)
-        self.assertIn("displaysapi.WithReference(facilityapi)", apphost)
+        self.assertIn("displaysapi.WithReference(facilityapi).WithReference(statisticsapi)", apphost)
         self.assertIn(".WithReference(displaysapi)", apphost)
 
 
