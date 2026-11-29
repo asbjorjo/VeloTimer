@@ -1,23 +1,42 @@
-@inject NavigationManager Navigation;
 @inject IProfileService Profile
 
-<MudCard>
-    <MudText>@account.DisplayName</MudText>
+<div class="vt-linked-account" data-testid="linked-account">
+    <div class="vt-linked-account-name">
+        <strong>@account.DisplayName</strong>
+        <StatusChip Tone="@(account.IsConnected ? StatusTone.Success : StatusTone.Neutral)"
+                    Text="@(account.IsConnected ? L["LinkedAccountConnected"] : L["LinkedAccountNotConnected"])"
+                    State="@(account.IsConnected ? "linked" : "unlinked")" />
+    </div>
     @if (!account.IsConnected)
     {
-        <MudLink Href="@("/authentication/addprovider/" + account.ProviderName)">@L["Link"]</MudLink>
-    } else
-    {
-        <MudButton OnClick="UnLink">@L["Unlink"]</MudButton>
+        <MudButton Href="@("/authentication/addprovider/" + account.ProviderName)" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small">@L["Link"]</MudButton>
     }
-</MudCard>
+    else
+    {
+        <MudButton OnClick="UnLink" Variant="Variant.Text" Color="Color.Error" Size="Size.Small" Disabled="_busy">@L["Unlink"]</MudButton>
+    }
+</div>
+@if (_failed) { <MudText Typo="Typo.body2" Class="mud-error-text" role="alert">@L["UnlinkFailed"]</MudText> }
 
-    @code {
+@code {
     [Parameter]
     public required LinkedAccountView account { get; set; }
 
+    /// <summary>Raised after an unlink so the list can reload.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private bool _busy;
+    private bool _failed;
+
     private async Task UnLink()
     {
-        await Profile.DeleteLinkedAccountAsync(account.ProviderName);
+        _busy = true; _failed = false;
+        try
+        {
+            await Profile.DeleteLinkedAccountAsync(account.ProviderName);
+            await OnChanged.InvokeAsync();
+        }
+        catch (HttpRequestException) { _failed = true; }
+        finally { _busy = false; }
     }
 }

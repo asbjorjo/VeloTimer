@@ -219,3 +219,24 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-hero .vt-status.vt-tone-live { color: #FF6A5C; }
 .vt-hero .vt-status.vt-tone-neutral { color: rgba(255, 255, 255, 0.75); }
 .vt-tiles.mb-0 { margin-bottom: 0; }
+
+/* Account: tabs over sections, inline language and theme, linked sign-ins as rows. */
+.vt-account-tabs .mud-tabs-tabbar { background: transparent; border-bottom: 1px solid var(--mud-palette-lines-default); }
+.vt-account-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; }
+.vt-account-row .language-selector { min-width: 200px; }
+.vt-linked-accounts { display: grid; gap: 8px; }
+.vt-linked-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px; border: 1px solid var(--mud-palette-lines-default); border-radius: var(--vt-radius-card); }
+.vt-linked-account-name { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+/* Transponder status: health chips, warnings as a timeline, collapsible ownership history. */
+.vt-status-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.vt-timeline { list-style: none; margin: 0; padding: 0; }
+.vt-timeline-item { position: relative; display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 4px 16px; padding: 10px 0 10px 20px; border-left: 2px solid var(--mud-palette-lines-default); }
+.vt-timeline-item::before { content: ""; position: absolute; left: -6px; top: 16px; width: 10px; height: 10px; border-radius: 50%; background: var(--mud-palette-warning); box-shadow: 0 0 0 3px var(--mud-palette-surface); }
+.vt-timeline-time { font-variant-numeric: tabular-nums; font-weight: 600; }
+.vt-timeline-body { display: grid; gap: 6px; }
+.vt-collapsible > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+.vt-collapsible > summary::-webkit-details-marker { display: none; }
+.vt-collapsible > summary::before { content: "▸"; color: var(--mud-palette-text-secondary); transition: transform 0.15s ease; }
+.vt-collapsible[open] > summary::before { transform: rotate(90deg); }
+@media (max-width: 599.98px) { .vt-timeline-item { grid-template-columns: 1fr; } }
