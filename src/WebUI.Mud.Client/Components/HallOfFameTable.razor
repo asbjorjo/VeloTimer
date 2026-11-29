@@ -18,8 +18,8 @@
                 else if (row is not null)
                 {
                     <span class="vt-podium-rider" title="@row.Rider">@row.Rider</span>
-                    <span class="vt-podium-value">@row.Primary</span>
-                    <span class="vt-podium-detail">@row.Secondary@(row.Facility is null ? null : $" · {row.Facility}")</span>
+                    <span class="vt-podium-value">@(SpeedPodium ? row.Secondary : row.Primary)</span>
+                    <span class="vt-podium-detail">@(SpeedPodium ? row.Primary : row.Secondary)@(row.Facility is null ? null : $" · {row.Facility}")</span>
                 }
             </li>
         }
@@ -43,6 +43,8 @@
     [Parameter] public bool Loading { get; set; }
     [Parameter] public bool LapCounter { get; set; }
     [Parameter] public bool SpeedRanked { get; set; }
+    /// <summary>Headlines speed instead of time on the podium (the lap category, where lap lengths differ between facilities).</summary>
+    [Parameter] public bool SpeedPodium { get; set; }
     [Parameter] public HallOfFameView? Results { get; set; }
 
     private IReadOnlyList<ResultsTableRow> Rows => Results is null ? [] : LapCounter

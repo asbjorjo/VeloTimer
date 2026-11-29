@@ -50,7 +50,7 @@
                     else
                     {
                         <HallOfFameTable Loading="@(state?.Loading ?? true)" LapCounter="@(category == "laps")"
-                                         SpeedRanked="@(category == "lap" && !_request.FacilityId.HasValue)" Results="@state?.Results" />
+                                         SpeedRanked="@(category == "lap" && !_request.FacilityId.HasValue)" SpeedPodium="@(category == "lap")" Results="@state?.Results" />
                     }
                 </MudTabPanel>
             }
