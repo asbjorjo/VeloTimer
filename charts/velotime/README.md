@@ -14,7 +14,7 @@ If `module-notifications-api.existingSecret` is set, it must include
 `ConnectionStrings__velotimedb`. The API no longer needs Redis or a Data Protection
 key ring.
 
-Until the WebUI part of the rewrite lands, WebUI still consumes the
-`webui-notifications` subscription (`MessageName = 'NotificationsRefreshRequestedV1'`)
-and uses the shared Redis as its SignalR backplane. Nothing publishes to it anymore;
-both are removed in the platform cleanup phase.
+Notifications use no Service Bus topic and no SignalR backplane, and WebUI needs no
+`MessageBus` connection. See [docs/notifications-platform.md](../../docs/notifications-platform.md)
+for upgrading from the old platform (the unused `velotime-notifications` topic is not
+deleted by the topology job).

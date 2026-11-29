@@ -168,6 +168,10 @@ Stacked PRs into `v2`, each deployable on its own.
 4. **Platform cleanup.** Topology, AppHost, Helm values, infra repo (topic, subscription, processor deployment), and
    a rewritten `docs/notifications-platform.md`. Infra PR lands together with this phase.
 
+All four phases are done. The topology job does not delete undeclared topics, so the unused
+`velotime-notifications` topic is removed from the Service Bus namespace by hand once (see
+[notifications-platform.md](notifications-platform.md)).
+
 ## Decisions (owner, 2026-11-29)
 
 - Rewrite rather than fix in place.
