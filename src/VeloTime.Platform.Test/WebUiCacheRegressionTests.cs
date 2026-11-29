@@ -271,6 +271,28 @@ public sealed class WebUiCacheRegressionTests
     }
 
     [Fact]
+    public async Task AdminInstallationLookup_KeepsUnassignedInstallations()
+    {
+        // A new agent's installation has no facility until an admin assigns one; it must not break the whole list.
+        var unassigned = new Timing.InstallationDTO
+        {
+            Id = Guid.NewGuid(), FacilityId = Guid.Empty, AgentId = "velotimer-v1", Description = "",
+            TimingSystem = new Timing.TimingSystemDTO { Name = "Unknown" }, TimingPoints = []
+        };
+        var facilities = PlatformServiceTests.TestProxy.Create<Facilities.IFacilitiesClient>((method, _) => throw new NotSupportedException(method.Name));
+        var timing = PlatformServiceTests.TestProxy.Create<Timing.ITimingClient>((method, _) =>
+            method.Name == nameof(Timing.ITimingClient.InstallationsAllAsync)
+                ? new List<Timing.InstallationDTO> { unassigned }
+                : throw new NotSupportedException(method.Name));
+        using var host = new WebUiCacheTestHost(facilities, timing);
+        var admin = new InfrastructureAdministrationService(facilities, timing, host.Cache);
+
+        var installation = Assert.Single(await admin.GetInstallationsAsync());
+
+        Assert.Equal(("velotimer-v1", Guid.Empty), (installation.AgentId, installation.FacilityId));
+    }
+
+    [Fact]
     public async Task PrivateUsernameIsCallerPartitioned_InvalidNamesRetry_AccountSecurityReadsStayLive()
     {
         var name = "";
