@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.80"></a>
+## [2.1.0-alpha.80](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.80) (2026-11-29)
+
+### Bug Fixes
+
+* **webui:** show speed as the headline on the Hall of Fame lap podium ([#194](https://www.github.com/asbjorjo/VeloTimer/issues/194)) ([203845f](https://www.github.com/asbjorjo/VeloTimer/commit/203845f23b7723c386e9e9e4e31c6634df361ccd))
+
 <a name="2.1.0-alpha.79"></a>
 ## [2.1.0-alpha.79](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.79) (2026-11-29)
 
