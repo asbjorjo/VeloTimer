@@ -933,4 +933,10 @@
   <data name="SessionTrendNote" xml:space="preserve"><value>Din beste tid per økt for valgt element, siste {0} økter.</value></data>
   <data name="SessionTrendLoadFailed" xml:space="preserve"><value>Utviklingen kunne ikke lastes.</value></data>
   <data name="SessionTrendTooFew" xml:space="preserve"><value>Kjør dette elementet i minst to økter for å se utviklingen.</value></data>
+  <data name="SessionSets" xml:space="preserve"><value>Drag</value></data>
+  <data name="SessionSetsNote" xml:space="preserve"><value>Et nytt drag starter hver gang du forlater banen: ingen passering på 2 minutter eller mer.</value></data>
+  <data name="SessionSet" xml:space="preserve"><value>Drag</value></data>
+  <data name="SessionSetName" xml:space="preserve"><value>Drag {0}</value></data>
+  <data name="SessionBreakBefore" xml:space="preserve"><value>Pause før</value></data>
+  <data name="SessionSetBests" xml:space="preserve"><value>Beste resultater</value></data>
 </root>

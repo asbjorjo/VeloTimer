@@ -37,6 +37,7 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains("0.600 s faster", html);
         Assert.Contains("±0.354 s (0:17.750)", html); // two valid laps: 17.5 s and 18 s
         Assert.Contains("Fastest flying 500 m", html);
+        Assert.Contains("data-table=\"sets\"", html);
         Assert.Contains("Fastest flying 1,000 m", html);
         Assert.Contains($"href=\"api/me/sessions/{SessionId:D}/entries.csv\"", html);
         Assert.Contains("download", html);

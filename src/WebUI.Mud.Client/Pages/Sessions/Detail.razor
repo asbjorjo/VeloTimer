@@ -56,20 +56,56 @@
             {
                 <MudAlert Severity="Severity.Error" Dense="true" role="alert">@L["SessionSamplesLoadFailed"]</MudAlert>
             }
-            else if (speed.Data.Count == 0)
+            else if (speed.All(series => series.Data.Count == 0))
             {
                 <MudText Typo="Typo.body2">@L["SessionChartEmpty"]</MudText>
             }
             else
             {
-                <MudChart T="double" ChartType="ChartType.Timeseries" ChartSeries="@([speed])" ChartOptions="@RiderSessionChartView.Options(session.TimeOnTrack, speed.Data.Count <= 40)"
-                          Width="100%" Height="260px" aria-label="@L["SessionSpeedChart"]" />
+                <MudChart T="double" ChartType="ChartType.Timeseries" ChartSeries="@speed" ChartOptions="@RiderSessionChartView.Options(session.TimeOnTrack, speed.Sum(series => series.Data.Count) <= 40)"
+                          Width="100%" Height="260px" aria-label="@L["SessionSpeedChart"]"
+                          LegendPosition="Position.Bottom" />
                 @if (_samplesTruncated)
                 {
                     <MudText Typo="Typo.caption">@L["SessionSamplesTruncated"]</MudText>
                 }
             }
         </MudPaper>
+
+        @if (_sets.Count > 0)
+        {
+            <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-1">@L["SessionSets"]</MudText>
+            <MudText Typo="Typo.caption" Class="mb-1 d-block">@L["SessionSetsNote"]</MudText>
+            <MudSimpleTable Dense="true" Elevation="0" Class="mb-6" data-table="sets">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["SessionSet"]</th>
+                        <th scope="col">@L["SessionStart"]</th>
+                        <th scope="col" class="numeric">@L["Duration"]</th>
+                        <th scope="col" class="numeric">@L["SessionBreakBefore"]</th>
+                        <th scope="col" class="numeric">@L["Distance"]</th>
+                        <th scope="col" class="numeric">@L["SessionAverageSpeed"]</th>
+                        <th scope="col" class="numeric">@L["SessionTopSpeed"]</th>
+                        <th scope="col">@L["SessionSetBests"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var set in _sets)
+                    {
+                        <tr>
+                            <td>@set.Number.ToString(Display.NumberCulture)</td>
+                            <td>@RiderSessionFormat.Clock(Display, set.Start)</td>
+                            <td class="numeric">@RiderSessionFormat.Span(set.Duration)</td>
+                            <td class="numeric">@(set.BreakBefore is { } pause ? RiderSessionFormat.Span(pause) : "-")</td>
+                            <td class="numeric">@RiderSessionFormat.Distance(Display, set.DistanceMetres)</td>
+                            <td class="numeric">@RiderSessionFormat.Speed(Display, set.AverageSpeed)</td>
+                            <td class="numeric">@RiderSessionFormat.Speed(Display, set.MaxSpeed)</td>
+                            <td>@SetBests(set)</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
 
         <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-1">@L["SessionSelectedItems"]</MudText>
         <MudChipSet T="Guid" SelectedValues="_shown" SelectedValuesChanged="ShownChanged" SelectionMode="SelectionMode.MultiSelection"
@@ -184,7 +220,8 @@
     private string _facilityName = "";
     private IReadOnlyList<RiderSessionSampleDTO> _samples = [];
     private IReadOnlyList<RiderFlyingEffort> _flying = [];
-    private (IReadOnlyList<RiderSessionSampleDTO> Samples, EffectiveDisplaySettings Display, ChartSeries<double> Series)? _speedCache;
+    private IReadOnlyList<RiderSessionSet> _sets = [];
+    private (IReadOnlyList<RiderSessionSet> Sets, EffectiveDisplaySettings Display, List<ChartSeries<double>> Series)? _speedCache;
     private string? _error;
     private bool _notFound, _entriesError, _saveFailed, _samplesError, _samplesTruncated;
 
@@ -259,21 +296,32 @@
             (_samples, _samplesTruncated) = (samples.Samples, samples.Truncated);
             _flying = RiderSessionExtras.FlyingDistances.Select(metres => RiderSessionExtras.FastestFlying(_samples, metres))
                 .OfType<RiderFlyingEffort>().ToList();
+            _sets = RiderSessionSets.Split(_samples);
         }
         catch (HttpRequestException)
         {
             _samples = [];
             _flying = [];
+            _sets = [];
             _samplesError = true;
         }
     }
 
     // Built at render time, once display settings are ready, and reused until the samples or display settings change.
-    private ChartSeries<double> SpeedSeries()
+    private List<ChartSeries<double>> SpeedSeries()
     {
-        if (_speedCache is not { } cache || !ReferenceEquals(cache.Samples, _samples) || !ReferenceEquals(cache.Display, Display))
-            _speedCache = cache = (_samples, Display, RiderSessionChartView.Speed(_samples, Display, L["SessionSpeed"]));
+        if (_speedCache is not { } cache || !ReferenceEquals(cache.Sets, _sets) || !ReferenceEquals(cache.Display, Display))
+            _speedCache = cache = (_sets, Display, RiderSessionChartView.SpeedBySet(_sets, Display, L["SessionSpeed"],
+                number => L["SessionSetName", number]));
         return cache.Series;
+    }
+
+    private string SetBests(RiderSessionSet set)
+    {
+        if (_detail is null) return "-";
+        var names = _detail.Bests.ToDictionary(b => b.StatisticsItemId, b => b.Name);
+        var bests = RiderSessionSets.Bests(set, _entries, _detail.Bests.Select(b => b.StatisticsItemId).Where(_shown.Contains).ToList());
+        return bests.Count == 0 ? "-" : string.Join(" · ", bests.Select(e => $"{names[e.StatisticsItemId]} {RiderSessionFormat.Result(e.Duration)}"));
     }
 
     private ChartSeries<double> ItemTimes() => RiderSessionChartView.ItemTimes(_entries, _entriesItem, Display,
