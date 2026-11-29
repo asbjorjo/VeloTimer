@@ -62,6 +62,11 @@ public sealed partial class CookiePolicyTests
                 .Root!.Elements("data").Select(data => (string)data.Attribute("name")!).ToHashSet();
             foreach (var cookie in CookieRegister.All)
                 Assert.True(keys.Contains(cookie.PurposeKey), $"{file} lacks '{cookie.PurposeKey}' for {cookie.Name}.");
+            // The Privacy page labels each category and lifetime.
+            foreach (var category in Enum.GetNames<CookieCategory>())
+                Assert.Contains($"CookieCategory{category}", keys);
+            foreach (var key in new[] { "CookieLifetimeSession", "CookieLifetimeDays", "CookieLifetimeHours", "CookieLifetimeMinutes" })
+                Assert.Contains(key, keys);
         }
     }
 

@@ -1124,4 +1124,29 @@
   <data name="CookiePurposeDark" xml:space="preserve"><value>Copies your browser's light or dark setting so pages open in the right colours.</value></data>
   <data name="CookiePurposeHiddenNotices" xml:space="preserve"><value>Remembers notices you hid when you are not signed in.</value></data>
   <data name="CookiePurposeHiddenNoticesSession" xml:space="preserve"><value>Remembers notices you hid for this browser session.</value></data>
+  <data name="PrivacySubtitle" xml:space="preserve"><value>What VeloTime stores about you, the cookies it uses, and how to reach us.</value></data>
+  <data name="PrivacyStoredTitle" xml:space="preserve"><value>What we store</value></data>
+  <data name="PrivacyStoredIntro" xml:space="preserve"><value>When you create an account and ride with a registered transponder, VeloTime stores:</value></data>
+  <data name="PrivacyStoredAccount" xml:space="preserve"><value>Your account in the login service: name, username and email address.</value></data>
+  <data name="PrivacyStoredSettings" xml:space="preserve"><value>Your settings, such as language, display preferences and home facility.</value></data>
+  <data name="PrivacyStoredTiming" xml:space="preserve"><value>Your transponders, the passings they record at the track, and the lap times, sessions and statistics worked out from them.</value></data>
+  <data name="PrivacyStoredPublic" xml:space="preserve"><value>Results from public profiles are shown to everyone. Results from private profiles are shown only to you.</value></data>
+  <data name="PrivacyStoredAnonymous" xml:space="preserve"><value>If you only browse without signing in, VeloTime stores nothing about you beyond the cookies below.</value></data>
+  <data name="PrivacyCookiesTitle" xml:space="preserve"><value>Cookies</value></data>
+  <data name="PrivacyCookiesSubtitle" xml:space="preserve"><value>VeloTime only uses cookies it needs to work or to remember choices you make. None of them track you, and none come from other companies.</value></data>
+  <data name="CookieName" xml:space="preserve"><value>Name</value></data>
+  <data name="CookiePurpose" xml:space="preserve"><value>Purpose</value></data>
+  <data name="CookieLifetime" xml:space="preserve"><value>Lasts</value></data>
+  <data name="CookieType" xml:space="preserve"><value>Type</value></data>
+  <data name="CookieLifetimeSession" xml:space="preserve"><value>Until you close the browser</value></data>
+  <data name="CookieLifetimeDays" xml:space="preserve"><value>{0} days</value></data>
+  <data name="CookieLifetimeHours" xml:space="preserve"><value>{0} hours</value></data>
+  <data name="CookieLifetimeMinutes" xml:space="preserve"><value>{0} minutes</value></data>
+  <data name="CookieCategoryNecessary" xml:space="preserve"><value>Necessary</value></data>
+  <data name="CookieCategoryPreference" xml:space="preserve"><value>Your choice</value></data>
+  <data name="CookieCategoryOptional" xml:space="preserve"><value>Optional</value></data>
+  <data name="PrivacyRightsTitle" xml:space="preserve"><value>Your rights and contact</value></data>
+  <data name="PrivacyRightsBody" xml:space="preserve"><value>You can ask to see the data we hold about you, have it corrected or deleted, or get a copy to take elsewhere.</value></data>
+  <data name="PrivacyContactLead" xml:space="preserve"><value>Send questions and requests to</value></data>
+  <data name="PrivacyAuthority" xml:space="preserve"><value>If you think we handle your data wrongly, you can complain to the Norwegian Data Protection Authority,</value></data>
 </root>
