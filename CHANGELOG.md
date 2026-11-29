@@ -21,6 +21,18 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.92"></a>
+## [2.1.0-alpha.92](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.92) (2026-11-29)
+
+### Features
+
+* **displays:** add the Displays service and Statistics info-screen reads ([#210](https://www.github.com/asbjorjo/VeloTimer/issues/210)) ([06faef6](https://www.github.com/asbjorjo/VeloTimer/commit/06faef603f4c880563fab87711e008228609b290))
+
+### Bug Fixes
+
+* **displays:** align displays project versions with the release ([#212](https://www.github.com/asbjorjo/VeloTimer/issues/212)) ([61f7116](https://www.github.com/asbjorjo/VeloTimer/commit/61f7116f2d5a3386f7444e19a116f0cd2e13c4b9))
+* **webui:** make the account menu open and keep the app bar usable on phones ([#211](https://www.github.com/asbjorjo/VeloTimer/issues/211)) ([53996f3](https://www.github.com/asbjorjo/VeloTimer/commit/53996f3a77a178077d77e25b3f6e04dde2dbc663))
+
 <a name="2.1.0-alpha.91"></a>
 ## [2.1.0-alpha.91](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.91) (2026-11-29)
 
