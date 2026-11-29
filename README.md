@@ -383,7 +383,8 @@ marker during outages (retrying with backoff up to 60 s), and reloads after a sa
 a night between 03:00 and 04:00 display time. The other anonymous BFF reads are `GET /bff/displays/{slug}/content`
 (the Displays content JSON and ETag passed through, 304 on a match) and `GET /bff/displays/assets/{id}` (asset bytes
 with the API's ETag, immutable caching, `nosniff` and the asset CSP). WebUI reads Displays without a token through
-the `displays-anonymous` client. An unknown or disabled slug is a plain 404 page that retries every 5 minutes; a
+the `displays-anonymous` client, which does not retry and gives up after 8 s (the screen retries on its own
+schedule). An unknown or disabled slug is a plain 404 page that retries every 5 minutes; a
 Displays outage on first load is a 503 page that retries after 30 s. See
 [docs/info-screens-plan.md](docs/info-screens-plan.md) and the `DisplayFrame` components in
 `WebUI.Mud.Client/Components/Displays`; `node --test src/VeloTime.Platform.Test/DisplayScreen.test.mjs` covers the

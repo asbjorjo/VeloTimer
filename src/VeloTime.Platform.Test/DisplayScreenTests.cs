@@ -303,6 +303,26 @@ public sealed class DisplayScreenTests
     }
 
     [Fact]
+    public async Task AnonymousReaderDoesNotRetryAFailedUpstreamRead()
+    {
+        var api = new DisplaySamples.FakeDisplaysApi(_ => null)
+        {
+            Override = _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+        };
+        var builder = WebApplication.CreateBuilder();
+        // As ServiceDefaults does for every client.
+        builder.Services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
+        builder.AddWebUiDisplays();
+        builder.Services.AddHttpClient(DisplayContentReader.ClientName).ConfigurePrimaryHttpMessageHandler(() => api);
+        await using var provider = builder.Services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        var reader = scope.ServiceProvider.GetRequiredService<DisplayContentReader>();
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => reader.ReadContentAsync("sample", null, CancellationToken.None));
+        Assert.Single(api.Requests);
+    }
+
+    [Fact]
     public async Task Content_PassesTheUpstreamJsonAndETagThroughAndAnswersNotModified()
     {
         var (app, api) = await App();

@@ -1,5 +1,6 @@
 using Duende.AccessTokenManagement;
 using Duende.AccessTokenManagement.OpenIdConnect;
+using Polly;
 using VeloTime.WebUI.Mud.Client.Services;
 
 namespace VeloTime.WebUI.Mud.Displays;
@@ -14,8 +15,15 @@ public static class DisplayHostingExtensions
     public static void AddWebUiDisplays(this WebApplicationBuilder builder)
     {
         builder.Services.AddDisplaysClient().AddDefaultAccessTokenResiliency().AddUserAccessTokenHandler();
+        // Screens poll on their own schedule and back off, so this client does not retry: the defaults' standard
+        // handler (retries, 30 s) would multiply upstream load during an outage and outlast the kiosk's 10 s timeout.
+#pragma warning disable EXTEXP0001 // The supported way to drop the handler ConfigureHttpClientDefaults adds.
         builder.Services.AddHttpClient(DisplayContentReader.ClientName,
-            static client => client.BaseAddress = new("https+http://module-displays-api"));
+                static client => client.BaseAddress = new("https+http://module-displays-api"))
+            .RemoveAllResilienceHandlers()
+            .AddResilienceHandler(DisplayContentReader.ClientName,
+                static pipeline => pipeline.AddTimeout(DisplayContentReader.RequestTimeout));
+#pragma warning restore EXTEXP0001
         builder.Services.AddScoped<DisplayContentReader>();
         builder.Services.AddScoped<IDisplaysAdministrationService, ServerDisplaysAdministrationService>();
     }

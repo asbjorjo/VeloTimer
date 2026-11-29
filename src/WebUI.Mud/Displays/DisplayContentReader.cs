@@ -13,6 +13,8 @@ namespace VeloTime.WebUI.Mud.Displays;
 public sealed class DisplayContentReader(IHttpClientFactory httpClients)
 {
     public const string ClientName = "displays-anonymous";
+    /// <summary>Total time for one upstream read, below display.js's 10 s request timeout.</summary>
+    public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(8);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public enum Outcome { Ok, NotModified, NotFound }

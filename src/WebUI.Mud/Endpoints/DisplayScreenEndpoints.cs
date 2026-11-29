@@ -217,7 +217,8 @@ internal static class DisplayScreenEndpoints
     }
 
     private static bool Dependency(Exception e, HttpContext http) =>
-        e is HttpRequestException or TimeoutException or System.Text.Json.JsonException ||
+        // ExecutionRejectedException: the client's resilience timeout (TimeoutRejectedException).
+        e is HttpRequestException or TimeoutException or System.Text.Json.JsonException or Polly.ExecutionRejectedException ||
         (e is OperationCanceledException && !http.RequestAborted.IsCancellationRequested);
 
     private static void NoSniff(HttpContext http) => http.Response.Headers.XContentTypeOptions = "nosniff";
