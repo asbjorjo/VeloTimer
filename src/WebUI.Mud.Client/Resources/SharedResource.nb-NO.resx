@@ -1114,4 +1114,49 @@
   <data name="NotificationsPreviewBanner" xml:space="preserve"><value>Banner</value></data>
   <data name="NotificationsPreviewBell" xml:space="preserve"><value>Bjelle</value></data>
   <data name="NotificationsPreviewNoBanner" xml:space="preserve"><value>Informasjonsvarsler vises bare i bjella.</value></data>
+  <data name="CookiePurposeSignIn" xml:space="preserve"><value>Holder deg innlogget i VeloTime.</value></data>
+  <data name="CookiePurposeSignInRoundTrip" xml:space="preserve"><value>Beskytter innloggingen mot innloggingssiden. Fjernes når innloggingen er ferdig.</value></data>
+  <data name="CookiePurposeAntiforgery" xml:space="preserve"><value>Beskytter skjemaer og innstillinger mot forfalskede forespørsler fra andre nettsteder.</value></data>
+  <data name="CookiePurposeIdentityProvider" xml:space="preserve"><value>Settes av innloggingstjenesten på dens egen adresse for å holde på innloggingen.</value></data>
+  <data name="CookiePurposeConsent" xml:space="preserve"><value>Husker om du tillot valgfrie informasjonskapsler. Settes bare når du velger.</value></data>
+  <data name="CookiePurposeLanguage" xml:space="preserve"><value>Husker språket du valgte når du ikke er innlogget.</value></data>
+  <data name="CookiePurposeTheme" xml:space="preserve"><value>Husker om du valgte lyst eller mørkt tema.</value></data>
+  <data name="CookiePurposeDark" xml:space="preserve"><value>Kopierer nettleserens lyse eller mørke innstilling så sidene åpnes med riktige farger.</value></data>
+  <data name="CookiePurposeHiddenNotices" xml:space="preserve"><value>Husker meldinger du skjulte når du ikke er innlogget.</value></data>
+  <data name="CookiePurposeHiddenNoticesSession" xml:space="preserve"><value>Husker meldinger du skjulte for denne nettleserøkten.</value></data>
+  <data name="PrivacySubtitle" xml:space="preserve"><value>Hva VeloTime lagrer om deg, hvilke informasjonskapsler som brukes, og hvordan du når oss.</value></data>
+  <data name="PrivacyStoredTitle" xml:space="preserve"><value>Hva vi lagrer</value></data>
+  <data name="PrivacyStoredIntro" xml:space="preserve"><value>Når du oppretter en konto og sykler med en registrert transponder, lagrer VeloTime:</value></data>
+  <data name="PrivacyStoredAccount" xml:space="preserve"><value>Kontoen din i innloggingstjenesten: navn, brukernavn og e-postadresse.</value></data>
+  <data name="PrivacyStoredSettings" xml:space="preserve"><value>Innstillingene dine, som språk, visningsvalg og hjemmeanlegg.</value></data>
+  <data name="PrivacyStoredTiming" xml:space="preserve"><value>Transponderne dine, passeringene de registrerer på banen, og rundetidene, øktene og statistikken som beregnes fra dem.</value></data>
+  <data name="PrivacyStoredPublic" xml:space="preserve"><value>Resultater fra offentlige profiler vises for alle. Resultater fra private profiler vises bare for deg.</value></data>
+  <data name="PrivacyStoredAnonymous" xml:space="preserve"><value>Hvis du bare ser på sidene uten å logge inn, lagrer VeloTime ikke noe om deg utover informasjonskapslene nedenfor.</value></data>
+  <data name="PrivacyCookiesTitle" xml:space="preserve"><value>Informasjonskapsler</value></data>
+  <data name="PrivacyCookiesSubtitle" xml:space="preserve"><value>VeloTime bruker bare informasjonskapsler som trengs for at tjenesten skal virke, eller for å huske valg du gjør. Ingen av dem sporer deg, og ingen kommer fra andre selskaper.</value></data>
+  <data name="CookieName" xml:space="preserve"><value>Navn</value></data>
+  <data name="CookiePurpose" xml:space="preserve"><value>Formål</value></data>
+  <data name="CookieLifetime" xml:space="preserve"><value>Varighet</value></data>
+  <data name="CookieType" xml:space="preserve"><value>Type</value></data>
+  <data name="CookieLifetimeSession" xml:space="preserve"><value>Til du lukker nettleseren</value></data>
+  <data name="CookieLifetimeDays" xml:space="preserve"><value>{0} dager</value></data>
+  <data name="CookieLifetimeHours" xml:space="preserve"><value>{0} timer</value></data>
+  <data name="CookieLifetimeMinutes" xml:space="preserve"><value>{0} minutter</value></data>
+  <data name="CookieCategoryNecessary" xml:space="preserve"><value>Nødvendig</value></data>
+  <data name="CookieCategoryPreference" xml:space="preserve"><value>Ditt valg</value></data>
+  <data name="CookieCategoryOptional" xml:space="preserve"><value>Valgfri</value></data>
+  <data name="PrivacyRightsTitle" xml:space="preserve"><value>Dine rettigheter og kontakt</value></data>
+  <data name="PrivacyRightsBody" xml:space="preserve"><value>Du kan be om å se opplysningene vi har om deg, få dem rettet eller slettet, eller få en kopi du kan ta med deg.</value></data>
+  <data name="PrivacyContactLead" xml:space="preserve"><value>Send spørsmål og forespørsler til</value></data>
+  <data name="PrivacyAuthority" xml:space="preserve"><value>Hvis du mener vi behandler opplysningene dine feil, kan du klage til</value></data>
+  <data name="CookieConsentLabel" xml:space="preserve"><value>Valg om informasjonskapsler</value></data>
+  <data name="CookieConsentBody" xml:space="preserve"><value>VeloTime vil gjerne bruke valgfrie informasjonskapsler. De er av med mindre du tillater dem.</value></data>
+  <data name="CookieConsentMore" xml:space="preserve"><value>Les mer</value></data>
+  <data name="CookieConsentAllow" xml:space="preserve"><value>Tillat</value></data>
+  <data name="CookieConsentDecline" xml:space="preserve"><value>Bare nødvendige</value></data>
+  <data name="CookieConsentFailed" xml:space="preserve"><value>Valget ditt kunne ikke lagres. Valgfrie informasjonskapsler forblir av; prøv igjen.</value></data>
+  <data name="CookieConsentSwitch" xml:space="preserve"><value>Tillat valgfrie informasjonskapsler</value></data>
+  <data name="CookieConsentAllowed" xml:space="preserve"><value>Tillatt</value></data>
+  <data name="CookieConsentDeclined" xml:space="preserve"><value>Ikke tillatt</value></data>
+  <data name="CookieConsentNotChosen" xml:space="preserve"><value>Ikke valgt ennå</value></data>
 </root>

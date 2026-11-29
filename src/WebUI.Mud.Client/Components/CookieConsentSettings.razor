@@ -1,0 +1,38 @@
+@using global::VeloTime.WebUI.Mud.Client.Privacy
+@inject IServiceProvider Services
+@implements IDisposable
+
+@* Privacy page: change or withdraw the optional-cookie choice. Hidden while consent is not enabled. *@
+@if (_state?.Snapshot is { Enabled: true } snapshot)
+{
+    <div class="vt-consent-settings" data-testid="cookie-consent-settings">
+        <MudSwitch T="bool" Value="snapshot.Granted" ValueChanged="value => _state.ChooseAsync(value)" Disabled="_state.Busy"
+                   Color="Color.Primary" Label="@L["CookieConsentSwitch"]" />
+        <StatusChip Tone="@(snapshot.Granted ? StatusTone.Success : StatusTone.Neutral)" State="@State(snapshot)"
+                    Text="@L[State(snapshot)]" />
+        @if (_state.Failed)
+        {
+            <MudText Typo="Typo.body2" Class="vt-consent-error" role="alert">@L["CookieConsentFailed"]</MudText>
+        }
+    </div>
+}
+
+@code {
+    private CookieConsentState? _state;
+
+    private static string State(CookieConsentSnapshot snapshot) =>
+        !snapshot.Chosen ? "CookieConsentNotChosen" : snapshot.Granted ? "CookieConsentAllowed" : "CookieConsentDeclined";
+
+    protected override void OnInitialized()
+    {
+        _state = Services.GetService<CookieConsentState>();
+        if (_state is not null) _state.Changed += Changed;
+    }
+
+    private void Changed() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        if (_state is not null) _state.Changed -= Changed;
+    }
+}

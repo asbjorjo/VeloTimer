@@ -1,7 +1,65 @@
-﻿@page "/about/privacy"
+@page "/about/privacy"
+@using global::VeloTime.WebUI.Mud.Client.Privacy
 
 <PageTitle>@L["Privacy"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+    <PageHeader Title="@L["Privacy"]" Subtitle="@L["PrivacySubtitle"]" />
+
+    <PageSection Title="@L["PrivacyStoredTitle"]" TestId="privacy-stored">
+        <MudText Typo="Typo.body1" Class="mb-2">@L["PrivacyStoredIntro"]</MudText>
+        <ul class="vt-privacy-list">
+            <li>@L["PrivacyStoredAccount"]</li>
+            <li>@L["PrivacyStoredSettings"]</li>
+            <li>@L["PrivacyStoredTiming"]</li>
+            <li>@L["PrivacyStoredPublic"]</li>
+        </ul>
+        <MudText Typo="Typo.body2" Class="vt-muted mt-2">@L["PrivacyStoredAnonymous"]</MudText>
+    </PageSection>
+
+    <PageSection Title="@L["PrivacyCookiesTitle"]" Subtitle="@L["PrivacyCookiesSubtitle"]" TestId="privacy-cookies">
+        <div class="vt-plain-scroll" tabindex="0" role="region" aria-label="@L["PrivacyCookiesTitle"]">
+            <table class="vt-plain-table">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["CookieName"]</th>
+                        <th scope="col">@L["CookiePurpose"]</th>
+                        <th scope="col">@L["CookieLifetime"]</th>
+                        <th scope="col">@L["CookieType"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var cookie in CookieRegister.All)
+                    {
+                        <tr data-cookie="@cookie.Name">
+                            <td><code>@cookie.Name</code></td>
+                            <td>@L[cookie.PurposeKey]</td>
+                            <td>@Lifetime(cookie.Lifetime)</td>
+                            <td>@L[$"CookieCategory{cookie.Category}"]</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <CookieConsentSettings />
+    </PageSection>
+
+    <PageSection Title="@L["PrivacyRightsTitle"]" TestId="privacy-contact">
+        <MudText Typo="Typo.body1" Class="mb-2">@L["PrivacyRightsBody"]</MudText>
+        <MudText Typo="Typo.body1" Class="mb-2">
+            @L["PrivacyContactLead"] <MudLink Href="@($"mailto:{PrivacyContact.Email}")" data-testid="privacy-email">@PrivacyContact.Email</MudLink>
+        </MudText>
+        <MudText Typo="Typo.body2" Class="vt-muted">
+            @L["PrivacyAuthority"] <MudLink Href="@PrivacyContact.AuthorityUrl" Target="_blank" rel="noopener">Datatilsynet</MudLink>.
+        </MudText>
+    </PageSection>
+</MudContainer>
 
 @code {
-
+    private string Lifetime(TimeSpan? lifetime) => lifetime switch
+    {
+        null => L["CookieLifetimeSession"],
+        { TotalDays: >= 1 } value => L["CookieLifetimeDays", (int)value.TotalDays],
+        { TotalHours: >= 2 } value => L["CookieLifetimeHours", (int)value.TotalHours],
+        { } value => L["CookieLifetimeMinutes", (int)value.TotalMinutes],
+    };
 }
