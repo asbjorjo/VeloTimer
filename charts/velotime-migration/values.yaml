@@ -7,3 +7,6 @@ global:
     - name: ghcr
 velotime-users-migration:
   existingSecret: velotime-users-migration
+velotime-agent-legacy:
+  enabled: false
+  existingSecret: velotime-agent-legacy

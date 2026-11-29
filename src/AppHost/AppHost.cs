@@ -131,6 +131,16 @@ var users = builder.AddProject<Projects.VeloTime_Users_Migration>("users-migrati
     .WaitFor(statisticsapi)
     .WaitFor(timingapi);
 
+// The VeloTimer v1 migration agent (docs/legacy-statistics-migration-plan.md): replays v1 passings as installation
+// velotimer-v1. Started by hand; its agent store shares velotimedb (schema agent).
+builder.AddProject<Projects.VeloTime_Agent_Legacy>("agent-legacy")
+    .WithReference(velotimerdb)
+    .WithReference(velotimedb, "AgentDb")
+    .WithReference(servicebusconnection)
+    .WithEnvironment("VELOTIME_AGENT", "velotimer-v1")
+    .WaitFor(velotimedb)
+    .WithExplicitStart();
+
 var frontend = builder.AddProject<Projects.VeloTime_WebUI_Mud>("frontend")
     .WithExternalHttpEndpoints()
     .WithReference(cache)
