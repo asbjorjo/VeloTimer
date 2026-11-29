@@ -242,7 +242,7 @@ else
         _error = null;
         try
         {
-            _items = await Administration.GetItemsAsync(_lifetime.Token);
+            _items = StatisticsItemOrder.Sort(await Administration.GetItemsAsync(_lifetime.Token));
             _configs = await Administration.GetConfigurationsAsync(_lifetime.Token);
             _facilities = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).ToList();
             _pointNames.Clear();
