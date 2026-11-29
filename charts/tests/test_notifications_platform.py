@@ -18,16 +18,9 @@ class NotificationsPlatformTests(unittest.TestCase):
             )
         )
 
-    def test_chart_and_provisioner_declare_non_session_refresh_subscription(self):
+    def test_chart_and_provisioner_have_no_notifications_topic(self):
         topics = rendered_topics(render())
-        topic = next(item for item in topics if item["name"] == "velotime-notifications")
-        subscription = next(item for item in topic["subscriptions"] if item["name"] == "webui-notifications")
-        self.assertFalse(subscription["requiresSession"])
-        self.assertEqual(
-            [{"name": "NotificationsRefreshRequestedV1",
-              "sqlFilter": "MessageName = 'NotificationsRefreshRequestedV1'"}],
-            subscription["rules"],
-        )
+        self.assertNotIn("velotime-notifications", [item["name"] for item in topics])
         provisioner = json.loads(
             (ROOT / "src/MessageBus.Topology/topology.json").read_text(encoding="utf-8-sig")
         )["MessageBusTopology"]["Topics"]
@@ -43,11 +36,11 @@ class NotificationsPlatformTests(unittest.TestCase):
         self.assertEqual("notifications-api-runtime", pod_container["envFrom"][1]["secretRef"]["name"])
         self.assertEqual("/health", pod_container["readinessProbe"]["httpGet"]["path"])
         self.assertEqual("/alive", pod_container["livenessProbe"]["httpGet"]["path"])
-        self.assertIn("ConnectionStrings__cache",
-                      (ROOT / "charts/velotime/charts/module-notifications-api/templates/secrets.yaml").read_text())
+        # The API keeps no Data Protection key ring and needs only the database.
+        self.assertNotIn("ConnectionStrings__cache",
+                         (ROOT / "charts/velotime/charts/module-notifications-api/templates/secrets.yaml").read_text())
         hosting = (ROOT / "src/Module.Notifications.Api/HostingExtensions.cs").read_text()
-        self.assertIn('"VeloTime.Notifications"', hosting)
-        self.assertIn("RedisXmlRepository", hosting)
+        self.assertNotIn("RedisXmlRepository", hosting)
 
     def test_legacy_session_assertion_values_do_not_render_or_configure_a_signer(self):
         api_values = (ROOT / "charts/velotime/charts/module-notifications-api/values.yaml").read_text()
@@ -117,10 +110,10 @@ class NotificationsPlatformTests(unittest.TestCase):
         self.assertFalse(any(doc["metadata"]["name"] == "module-notifications-processor" for doc in documents))
         self.assertFalse((ROOT / "charts/velotime/charts/module-notifications-processor").exists())
 
-    def test_webui_has_api_discovery_and_messagebus_secret(self):
-        runtime_documents = render("webui.secrets.MessageBus=synthetic-bus")
-        runtime_secret = self.named(runtime_documents, "Secret", "webui")
-        self.assertEqual("synthetic-bus", runtime_secret["stringData"]["ConnectionStrings__MessageBus"])
+    def test_webui_has_api_discovery_and_no_messagebus_secret(self):
+        runtime_secret = self.named(render(), "Secret", "webui")
+        self.assertNotIn("ConnectionStrings__MessageBus", runtime_secret["stringData"])
+        self.assertIn("ConnectionStrings__cache", runtime_secret["stringData"])
 
         documents = render("webui.existingSecret=webui-runtime")
         config = self.named(documents, "ConfigMap", "webui")
@@ -130,9 +123,8 @@ class NotificationsPlatformTests(unittest.TestCase):
         deployment = self.named(documents, "Deployment", "webui")
         self.assertEqual("webui-runtime",
                          container(deployment)["envFrom"][1]["secretRef"]["name"])
-        container(self.named(documents, "Deployment", "webui"))
 
-    def test_shared_valkey_has_persistent_storage_and_aof_for_protected_key_ring(self):
+    def test_shared_valkey_has_persistent_storage_and_aof_for_webui_key_ring(self):
         documents = render()
         self.assertTrue(any(doc["kind"] == "PersistentVolumeClaim"
                             and doc["metadata"]["name"].startswith("cache-service")
@@ -149,7 +141,13 @@ class NotificationsPlatformTests(unittest.TestCase):
         self.assertNotIn("RSA.Create", apphost)
         self.assertNotIn("VeloTime_Module_Notifications_Processor", apphost)
         self.assertIn("notificationsapi.WaitForCompletion(notificationsmigrator)", apphost)
-        self.assertIn("frontend.WaitForCompletion(messagebustopology)", apphost)
+        frontend = apphost[apphost.index('AddProject<Projects.VeloTime_WebUI_Mud>'):]
+        frontend = frontend[:frontend.index(";")]
+        self.assertNotIn("servicebusconnection", frontend)
+        self.assertNotIn("frontend.WaitForCompletion(messagebustopology)", apphost)
+        notifications = apphost[apphost.index('AddProject<Projects.VeloTime_Module_Notifications_Api>'):]
+        notifications = notifications[:notifications.index(";")]
+        self.assertNotIn("WithReference(cache)", notifications)
 
     def test_notifications_migration_job_is_enabled_by_api_migration_setting(self):
         documents = render()

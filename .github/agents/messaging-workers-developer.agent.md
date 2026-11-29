@@ -1,6 +1,6 @@
 ---
 name: Messaging & Workers Developer
-description: "Use for VeloTimer SlimMessageBus events and consumers, Timing/Facilities/Statistics/Notifications processors, Azure Service Bus topology, outbox delivery, worker reliability, shared timing-agent infrastructure, and the dummy agent."
+description: "Use for VeloTimer SlimMessageBus events and consumers, Timing/Facilities/Statistics processors, Azure Service Bus topology, outbox delivery, worker reliability, shared timing-agent infrastructure, and the dummy agent."
 tools: [read, search, edit, execute]
 ---
 
