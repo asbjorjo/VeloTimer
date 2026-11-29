@@ -406,6 +406,15 @@ itself always renders on the server. WebAssembly reaches the Displays admin API 
 BFF routes under `/api/admin/displays` (same paths and bodies as the API, antiforgery on writes, `no-store`, problem
 `code`, `errors` and `displays` passed through); server rendering calls the API directly with the user's token.
 
+**Dev seeds.** Bootstrap (AppHost `seed`, or the `velotime-bootstrap` chart, which now also runs the Displays
+migration first) adds three enabled Norwegian screens for Sola Arena in `Europe/Oslo` that recreate the v1 screens,
+each only when its slug is absent, so admin edits survive later runs:
+`/display/sola-laps` shows the 35 latest Lap results (time and speed);
+`/display/sola-records` rotates five pages every 12 s (all time, today, this month, season and previous season), each
+with the top 5 for Lap, 200m and 4000m and the top 3 lap totals ("Rundejeger"; v1's 3000m table does not fit the four
+panel slots); and `/display/sola-lap-challenge` shows the top 24 lap totals in two columns, like v1's Sola 300, over
+the last 7 days so a dev screen has data (set a fixed window for a real challenge).
+
 ### Hall of Fame
 
 The anonymous `/hall-of-fame` page, linked in navigation, has six fixed tabs:

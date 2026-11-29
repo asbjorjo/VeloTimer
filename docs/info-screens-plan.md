@@ -1,9 +1,11 @@
 # Facility info screens
 
-Status: approved plan; phases 1 to 4 are implemented: the backend (composition, caching, content endpoint, last
+Status: approved plan; phases 1 to 5 are implemented: the backend (composition, caching, content endpoint, last
 seen, see [api/displays-contract.md](../api/displays-contract.md#composed-content)), the WebUI screen
-(`/display/{slug}`, `DisplayFrame`, `display.js`) and the admin pages (`/admin/displays` and the editor with its live
-preview, see [README](../README.md#info-screens)). Decisions confirmed by the owner on 2026-11-29.
+(`/display/{slug}`, `DisplayFrame`, `display.js`), the admin pages (`/admin/displays` and the editor with its live
+preview, see [README](../README.md#info-screens)) and the Bootstrap seeds `sola-laps`, `sola-records` and
+`sola-lap-challenge` (README "Dev seeds"). The phase 5 check on a real screen in the dev cluster remains for the
+owner after deploy. Decisions confirmed by the owner on 2026-11-29.
 
 ## Summary
 
