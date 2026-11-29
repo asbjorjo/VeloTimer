@@ -39,6 +39,15 @@ jobs:
       with:
         dotnet-version: '10.0.x'
 
+    # README documents Node.js 22+ for these tests; the runner image's default Node.js may be older.
+    - name: Setup Node.js 22
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+
+    - name: JavaScript tests
+      run: node --test src/VeloTime.Platform.Test/RegistrationDates.test.mjs src/VeloTime.Platform.Test/DisplayScreen.test.mjs
+
     - name: Test
       run: dotnet test VeloTimer.sln --logger "trx" /p:CollectCoverage=true /p:CoverletOutputFormat=lcov
 
