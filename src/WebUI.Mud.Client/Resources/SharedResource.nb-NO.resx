@@ -1219,6 +1219,12 @@
   <data name="DisplaysUnknownFacility" xml:space="preserve"><value>Ukjent anlegg</value></data>
   <data name="DisplaysOpenScreen" xml:space="preserve"><value>Åpne skjerm</value></data>
   <data name="DisplaysOpenScreenDisabled" xml:space="preserve"><value>Slå på skjermen og lagre for å åpne den.</value></data>
+  <data name="DisplaysBasicScreen" xml:space="preserve"><value>Enkel skjerm (uten JavaScript)</value></data>
+  <data name="DisplaysBasicScreenHelp" xml:space="preserve"><value>For kioskleserere som ikke kjører JavaScript: sidene byttes og dataene oppdateres ved at siden lastes på nytt.</value></data>
+  <data name="DisplaysCopyBasicAddress" xml:space="preserve"><value>Kopier adressen til enkel skjerm</value></data>
+  <data name="DisplaysOpenBasicScreen" xml:space="preserve"><value>Åpne enkel skjerm</value></data>
+  <data name="DisplaysBasicAddressCopied" xml:space="preserve"><value>Adressen er kopiert.</value></data>
+  <data name="DisplaysBasicAddressCopyFailed" xml:space="preserve"><value>Kunne ikke kopiere. Merk adressen og kopier den.</value></data>
   <data name="DisplaysDuplicate" xml:space="preserve"><value>Dupliser</value></data>
   <data name="DisplaysDuplicateTitle" xml:space="preserve"><value>Dupliser skjerm</value></data>
   <data name="DisplaysDuplicateNote" xml:space="preserve"><value>Kopien av {0} får sin egen adresse og er slått av, så den vises ikke før du slår den på.</value></data>

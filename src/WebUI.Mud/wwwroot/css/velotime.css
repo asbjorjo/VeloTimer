@@ -423,6 +423,10 @@ html.vt-display-document, html.vt-display-document > body { margin: 0; height: 1
 /* Info-screen admin: list, editor with tabs and the preview pinned beside them on wide screens, below on narrow ones. */
 .vt-display-slug { font-size: 0.8125rem; padding: 1px 6px; border-radius: 4px; background: var(--mud-palette-background-gray); }
 .vt-display-error-list { margin: 6px 0 0; padding-left: 20px; }
+.vt-display-basic-address { margin-top: 16px; }
+.vt-display-basic-address-label { font-weight: 600; }
+.vt-display-basic-address-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0; }
+.vt-display-basic-address-url { overflow-wrap: anywhere; user-select: all; }
 .vt-display-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
 @media (min-width: 1280px) {
     .vt-display-editor { grid-template-columns: minmax(0, 1fr) minmax(380px, 0.85fr); }

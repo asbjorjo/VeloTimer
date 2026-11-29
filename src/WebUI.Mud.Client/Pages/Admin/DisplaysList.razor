@@ -64,6 +64,7 @@
         <RowActions>
             <MudMenuItem Href="@($"/admin/displays/{context.Id}")" Icon="@Icons.Material.Filled.Edit">@L["Edit"]</MudMenuItem>
             <MudMenuItem Href="@ScreenHref(context)" Target="_blank" Icon="@Icons.Material.Filled.OpenInNew" Disabled="@(!context.IsEnabled)">@L["DisplaysOpenScreen"]</MudMenuItem>
+            <MudMenuItem Href="@BasicScreenHref(context)" Target="_blank" Icon="@Icons.Material.Filled.OpenInNew" Disabled="@(!context.IsEnabled)">@L["DisplaysOpenBasicScreen"]</MudMenuItem>
             <MudMenuItem OnClick="() => StartDuplicate(context)" Icon="@Icons.Material.Filled.ContentCopy">@L["DisplaysDuplicate"]</MudMenuItem>
             <MudMenuItem OnClick="() => Delete(context)" Disabled="_busy" Icon="@Icons.Material.Filled.DeleteOutline" IconColor="Color.Error">@L["Delete"]</MudMenuItem>
         </RowActions>
@@ -156,6 +157,7 @@
     private string FacilityName(Guid id) => _facilities.FirstOrDefault(f => f.Id == id)?.Name ?? L["DisplaysUnknownFacility"];
     private string FacilityFilterName(Guid? id) => id is { } value ? FacilityName(value) : L["All"];
     private static string ScreenHref(DisplaySummaryDTO display) => $"/display/{Uri.EscapeDataString(display.Slug)}";
+    private static string BasicScreenHref(DisplaySummaryDTO display) => VeloTime.WebUI.Mud.Client.Components.Displays.DisplayBasicScreenAddress.PathFor(display.Slug);
     private static string ScreenPath(string slug) => $"/display/{(string.IsNullOrWhiteSpace(slug) ? "…" : slug.Trim())}";
 
     private IReadOnlyList<ActiveFilter> ActiveFilters

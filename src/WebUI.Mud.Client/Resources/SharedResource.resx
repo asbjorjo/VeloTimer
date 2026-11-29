@@ -1219,6 +1219,12 @@
   <data name="DisplaysUnknownFacility" xml:space="preserve"><value>Unknown facility</value></data>
   <data name="DisplaysOpenScreen" xml:space="preserve"><value>Open screen</value></data>
   <data name="DisplaysOpenScreenDisabled" xml:space="preserve"><value>Turn the screen on and save to open it.</value></data>
+  <data name="DisplaysBasicScreen" xml:space="preserve"><value>Basic screen (no JavaScript)</value></data>
+  <data name="DisplaysBasicScreenHelp" xml:space="preserve"><value>For kiosk browsers that do not run JavaScript: pages change and data refreshes by reloading the page.</value></data>
+  <data name="DisplaysCopyBasicAddress" xml:space="preserve"><value>Copy basic screen address</value></data>
+  <data name="DisplaysOpenBasicScreen" xml:space="preserve"><value>Open basic screen</value></data>
+  <data name="DisplaysBasicAddressCopied" xml:space="preserve"><value>Address copied.</value></data>
+  <data name="DisplaysBasicAddressCopyFailed" xml:space="preserve"><value>Could not copy. Select the address and copy it.</value></data>
   <data name="DisplaysDuplicate" xml:space="preserve"><value>Duplicate</value></data>
   <data name="DisplaysDuplicateTitle" xml:space="preserve"><value>Duplicate screen</value></data>
   <data name="DisplaysDuplicateNote" xml:space="preserve"><value>The copy of {0} gets its own address and starts turned off, so it does not show until you turn it on.</value></data>
