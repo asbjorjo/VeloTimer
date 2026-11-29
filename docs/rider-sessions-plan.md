@@ -1,0 +1,27 @@
+# Rider sessions plan
+
+Riders review their own riding sessions: distance, time on track and moving time, speeds, their best result for each
+statistics item, and charts over the session. Sessions are the persisted `statistics.riding_session` rows
+(see [replay-safe-statistics-plan.md](replay-safe-statistics-plan.md) §3.2). The full working plan with the page
+wireframe lives in the project's "Rider sessions UI plan" document; this file records what the code follows.
+
+## Decisions (owner, 2026-11-28)
+
+- No lap count. Pages show distance and per-item results instead.
+- No warm-up sessions: riders only see sessions with at least one valid entry.
+- Show both time on track (first to last passing) and moving time (pauses of 2 minutes or more left out).
+  Average speed is distance over moving time.
+- The rider's selected statistics items are saved per rider, not per browser.
+- A session belongs to the transponder's owner at its start; inside it a rider sees only their own entries.
+
+## Phases
+
+1. **API and owner.** `riding_session` gains `stats_profile_user_id`, `moving_time`, `max_speed` and
+   `valid_entry_count`, all set by the recompute. Rider-scoped endpoints under `/api/statistics/me/sessions`
+   ([contract](../api/rider-sessions-contract.md)).
+2. **List and detail pages.** `/sessions` and `/sessions/{id}` in the WebUI with BFF routes, header tiles, the
+   best-per-item table, entries of the selected item, and the selected items saved per rider in the Profiles
+   display preferences.
+3. **Charts.** Speed over the session and time per item over the session (`MudChart` time series).
+4. **Extras.** Personal best badges, lap-time consistency, fastest flying 1 km and 500 m, a trend across sessions,
+   the gap to the previous session, and CSV export.

@@ -25,7 +25,10 @@ public sealed record SessionPassings(Guid TransponderId, Guid FacilityId, IReadO
         TimeEnd = End,
         PassingCount = Passings.Count,
         SampleCount = samples.Count,
-        DistanceMetres = samples.Sum(s => s.Distance)
+        DistanceMetres = samples.Sum(s => s.Distance),
+        MovingTime = samples.Where(s => s.Duration < SessionBuilder.MovingPause)
+            .Aggregate(TimeSpan.Zero, (sum, s) => sum + s.Duration),
+        MaxSpeed = samples.Count == 0 ? 0 : samples.Max(s => s.Speed)
     };
 }
 
@@ -36,6 +39,9 @@ public sealed record DerivationRejection(string Reason, DateTime Time, Guid? Con
 public static class SessionBuilder
 {
     public static readonly TimeSpan DefaultSessionGap = TimeSpan.FromMinutes(30);
+
+    /// <summary>A sample at least this long is a pause, not riding, and is left out of moving time.</summary>
+    public static readonly TimeSpan MovingPause = TimeSpan.FromMinutes(2);
 
     /// <summary>The deterministic processing order: time, then passing ID.</summary>
     public static IOrderedEnumerable<T> InEventOrder<T>(IEnumerable<T> items, Func<T, DateTime> time, Func<T, Guid> id) =>

@@ -271,12 +271,13 @@ public sealed class StatisticsRecomputeService(
             }
             reviews.AddRange(RecomputeDiff.CarryManualDecisions(storedById, multi, now));
             foreach (var entry in simple.Concat(multi)) entry.SessionId = session.Id;
+            sessions[^1].ValidEntryCount = simple.Count(e => e.IsValid) + multi.Count(e => e.IsValid);
             entries.AddRange(simple);
             entries.AddRange(multi);
         }
         reviews.AddRange(RecomputeDiff.RemovedManualDecisions(storedEntries, entries.Select(e => e.Id).ToHashSet(), now));
 
-        await ownership.ApplyOwnersAsync(transponderId, entries, cancellationToken);
+        await ownership.ApplyOwnersAsync(transponderId, entries, sessions, cancellationToken);
 
         var samplePlan = RecomputeDiff.Samples(storedSamples, samples);
         var entryPlan = RecomputeDiff.Entries(storedEntries, entries);

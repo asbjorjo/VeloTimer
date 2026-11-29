@@ -95,6 +95,8 @@ public sealed class RecomputeBuildingBlockTests
         Assert.Equal((Id(1), Id(3)), (row.StartPassingId, row.EndPassingId));
         Assert.Equal((T0, T0.AddSeconds(20)), (row.TimeStart, row.TimeEnd));
         Assert.Equal((3, 2, 250d), (row.PassingCount, row.SampleCount, row.DistanceMetres));
+        Assert.Equal(TimeSpan.FromSeconds(20), row.MovingTime);
+        Assert.Equal(12.5, row.MaxSpeed);
         // Pinned: a changed key format silently re-identifies every stored session.
         Assert.Equal(DeterministicId.Create($"session:v1:{Id(1):D}"), row.Id);
         Assert.NotEqual(DeterministicId.Session(Id(1)), DeterministicId.Session(Id(2)));

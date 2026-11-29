@@ -28,6 +28,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     private readonly string database = $"statistics_recompute_{Guid.NewGuid():N}";
     private readonly ServiceProvider services;
     private readonly Source source = new();
+    private readonly Owners owners = new();
     private readonly ManualTime time = new(new DateTimeOffset(2026, 11, 21, 0, 0, 0, TimeSpan.Zero));
     private string admin = "";
     private string connection = "";
@@ -153,6 +154,30 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     }
 
     [PostgreSqlStatisticsFact]
+    public async Task SessionsCarryTheOwnerAtTheirStartMovingTimeTopSpeedAndValidCount()
+    {
+        var rider = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        // Owned for the first session only; the second starts after the period ends.
+        owners.Periods.Add(new(Guid.NewGuid(), rider, owner, new DateTimeOffset(T0.AddMinutes(-1)), new DateTimeOffset(T0.AddMinutes(10))));
+        await DefineLapAsync();
+        // 20 s lap, a 3-minute stop on the infield, a 25 s lap; then a second session an hour later.
+        await RecordAsync(rider, 0, 20, 200, 225, 3600, 3620);
+        await StepAsync();
+
+        await using var db = Db();
+        var sessions = await db.Set<RidingSession>().OrderBy(s => s.TimeStart).ToListAsync();
+        Assert.Equal(2, sessions.Count);
+        var first = sessions[0];
+        Assert.Equal(owner, first.StatsProfileUserId);
+        Assert.Equal(TimeSpan.FromSeconds(45), first.MovingTime); // the 180 s pause is left out
+        Assert.Equal(250d / 20, first.MaxSpeed, 9);
+        Assert.Equal(3, first.ValidEntryCount); // the lap item has no duration limit, so the 180 s lap counts
+        Assert.Null(sessions[1].StatsProfileUserId);
+        Assert.Equal(1, sessions[1].ValidEntryCount);
+    }
+
+    [PostgreSqlStatisticsFact]
     public async Task FailureRollsBackAndBacksOffUntilDue()
     {
         var rider = Guid.NewGuid();
@@ -216,7 +241,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         await using var db = Db();
         var history = new StatisticsConfigurationHistory(services.GetRequiredService<HybridCache>(), source);
         await history.EvictAsync([Installation], [Facility]);
-        return await new StatisticsRecomputeService(db, history, new StatisticsOwnershipService(db, new NoOwners()),
+        return await new StatisticsRecomputeService(db, history, new StatisticsOwnershipService(db, owners),
             Microsoft.Extensions.Options.Options.Create(new StatisticsRecomputeOptions()),
             Metrics(), NullLogger<StatisticsRecomputeService>.Instance, time).ProcessNextAsync(CancellationToken.None);
     }
@@ -271,11 +296,14 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
             });
     }
 
-    private sealed class NoOwners : ITransponderOwnershipReader
+    private sealed class Owners : ITransponderOwnershipReader
     {
+        public List<VeloTime.Module.Timing.Interface.Data.TransponderOwnershipDTO> Periods { get; } = [];
+
         public Task<IReadOnlyList<VeloTime.Module.Timing.Interface.Data.TransponderOwnershipDTO>> ReadAsync(
             Guid transponderId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<VeloTime.Module.Timing.Interface.Data.TransponderOwnershipDTO>>([]);
+            Task.FromResult<IReadOnlyList<VeloTime.Module.Timing.Interface.Data.TransponderOwnershipDTO>>(
+                Periods.Where(p => p.TransponderId == transponderId).ToList());
     }
 
     private sealed class ManualTime(DateTimeOffset now) : TimeProvider

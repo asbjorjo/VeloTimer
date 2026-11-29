@@ -12,6 +12,7 @@ internal static class StatisticsEndpoints
         statistics.MapPublicStatisticsEndpoints();
         statistics.MapStatsProfileEndpoints();
         statistics.MapOwnerProfileEndpoints();
+        statistics.MapRiderSessionEndpoints();
         statistics.MapStatisticsDefinitionEndpoints();
         statistics.MapAdminStatisticsEntryEndpoints();
         statistics.MapAdminRecomputeEndpoints();
