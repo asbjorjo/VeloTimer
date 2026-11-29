@@ -38,3 +38,9 @@ wireframe lives in the project's "Rider sessions UI plan" document; this file re
    - The BFF serves `GET /api/me/sessions/{id}/entries.csv`: one row per result with UTC ISO 8601 times and SI
      units named in the header, so the file reads the same in every locale. Names starting with a formula
      character are prefixed with `'`.
+5. **Sets.** The detail page splits a session into sets at every track exit: no passing for 2 minutes or more
+   (a sample of that length, or a gap between samples), the same rule as moving time. Sets never cross sessions.
+   Each set shows start, duration, the break before it, distance, average and top speed, and the best valid
+   result per shown item ridden wholly inside it. The speed chart draws one series per set (up to 10 sets).
+   Sets are derived on the page from the samples and are not stored; storing them would come with cross-session
+   set queries.

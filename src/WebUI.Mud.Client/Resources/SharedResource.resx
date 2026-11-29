@@ -979,4 +979,10 @@
   <data name="SessionTrendNote" xml:space="preserve"><value>Your best time per session for the chosen item, latest {0} sessions.</value></data>
   <data name="SessionTrendLoadFailed" xml:space="preserve"><value>The trend could not be loaded.</value></data>
   <data name="SessionTrendTooFew" xml:space="preserve"><value>Ride this item in at least two sessions to see a trend.</value></data>
+  <data name="SessionSets" xml:space="preserve"><value>Sets</value></data>
+  <data name="SessionSetsNote" xml:space="preserve"><value>A new set starts each time you leave the track: no passing for 2 minutes or more.</value></data>
+  <data name="SessionSet" xml:space="preserve"><value>Set</value></data>
+  <data name="SessionSetName" xml:space="preserve"><value>Set {0}</value></data>
+  <data name="SessionBreakBefore" xml:space="preserve"><value>Break before</value></data>
+  <data name="SessionSetBests" xml:space="preserve"><value>Best results</value></data>
 </root>

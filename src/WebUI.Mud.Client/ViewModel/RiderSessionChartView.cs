@@ -22,6 +22,16 @@ public static class RiderSessionChartView
             .ToList()
     };
 
+    /// <summary>Most sets that get a series and colour of their own; beyond this the speed chart uses one series.</summary>
+    public const int MaxSetSeries = 10;
+
+    /// <summary>Speed as one series per set, so the line breaks at every track exit; one series for one set or very many.</summary>
+    public static List<ChartSeries<double>> SpeedBySet(IReadOnlyList<RiderSessionSet> sets, EffectiveDisplaySettings display,
+        string name, Func<int, string> setName) =>
+        sets.Count is > 1 and <= MaxSetSeries
+            ? sets.Select(set => Speed(set.Samples, display, setName(set.Number))).ToList()
+            : [Speed(sets.SelectMany(set => set.Samples), display, name)];
+
     /// <summary>Seconds of each valid attempt at the item, at the attempt's end. Invalid attempts are left out.</summary>
     public static ChartSeries<double> ItemTimes(IEnumerable<RiderSessionEntryDTO> entries, Guid statisticsItemId,
         EffectiveDisplaySettings display, string name) => new()
