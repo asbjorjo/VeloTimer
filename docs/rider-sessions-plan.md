@@ -23,6 +23,9 @@ wireframe lives in the project's "Rider sessions UI plan" document; this file re
    best-per-item table, entries of the selected item, and the selected items saved per rider. The selection is
    stored in the Statistics module (`statistics.rider_session_item_preference`) rather than the Profiles display
    preferences, so it is removed with its statistics item and needs no cross-service lookup.
-3. **Charts.** Speed over the session and time per item over the session (`MudChart` time series).
+3. **Charts.** Speed over the session and time per item over the session (`MudChart` time series). The speed
+   chart plots each sample's speed at its end in the rider's speed unit and leaves out pauses (samples of 2 minutes
+   or more, the moving-time rule). The time chart plots the seconds of each valid attempt at the item chosen for the
+   results table. The detail page loads the session's entries once and filters them per item.
 4. **Extras.** Personal best badges, lap-time consistency, fastest flying 1 km and 500 m, a trend across sessions,
    the gap to the previous session, and CSV export.

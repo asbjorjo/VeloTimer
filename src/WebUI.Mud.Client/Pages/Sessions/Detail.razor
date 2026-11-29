@@ -3,6 +3,7 @@
 @inherits PresentationComponentBase
 @using VeloTime.Module.Statistics.Interface.Data
 @using VeloTime.WebUI.Mud.Client.ViewModel
+@using MudBlazor.Charts
 @inject IRiderSessionService Sessions
 @inject IFacilityService Facilities
 @implements IDisposable
@@ -37,6 +38,29 @@
             @Tile(L["SessionTopSpeed"], RiderSessionFormat.Speed(Display, session.MaxSpeed))
             @Tile(L["SessionValidResults"], session.ValidEntryCount.ToString(Display.NumberCulture))
         </MudGrid>
+
+        var speed = SpeedSeries();
+        <MudPaper Outlined="true" Elevation="0" Class="pa-3 mb-4" data-chart="speed">
+            <MudText Typo="Typo.subtitle1" HtmlTag="h2">@L["SessionSpeedChart"]</MudText>
+            <MudText Typo="Typo.caption">@L["SessionSpeedChartNote", Display.SpeedUnit]</MudText>
+            @if (_samplesError)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true" role="alert">@L["SessionSamplesLoadFailed"]</MudAlert>
+            }
+            else if (speed.Data.Count == 0)
+            {
+                <MudText Typo="Typo.body2">@L["SessionChartEmpty"]</MudText>
+            }
+            else
+            {
+                <MudChart T="double" ChartType="ChartType.Timeseries" ChartSeries="@([speed])" ChartOptions="@RiderSessionChartView.Options(session.TimeOnTrack, speed.Data.Count <= 40)"
+                          Width="100%" Height="260px" aria-label="@L["SessionSpeedChart"]" />
+                @if (_samplesTruncated)
+                {
+                    <MudText Typo="Typo.caption">@L["SessionSamplesTruncated"]</MudText>
+                }
+            }
+        </MudPaper>
 
         <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-1">@L["SessionSelectedItems"]</MudText>
         <MudChipSet T="Guid" SelectedValues="_shown" SelectedValuesChanged="ShownChanged" SelectionMode="SelectionMode.MultiSelection"
@@ -87,6 +111,21 @@
         }
         else
         {
+            var itemTimes = ItemTimes();
+            <MudPaper Outlined="true" Elevation="0" Class="pa-3 mb-2" data-chart="item-times">
+                <MudText Typo="Typo.subtitle1" HtmlTag="h3">@L["SessionItemTimesChart"]</MudText>
+                <MudText Typo="Typo.caption">@L["SessionItemTimesChartNote"]</MudText>
+                @if (itemTimes.Data.Count == 0)
+                {
+                    <MudText Typo="Typo.body2">@L["SessionChartEmpty"]</MudText>
+                }
+                else
+                {
+                    <MudChart T="double" ChartType="ChartType.Timeseries" ChartSeries="@([itemTimes])"
+                              ChartOptions="@RiderSessionChartView.Options(_detail.Session.TimeOnTrack, itemTimes.Data.Count <= 40)"
+                              Width="100%" Height="220px" aria-label="@L["SessionItemTimesChart"]" />
+                }
+            </MudPaper>
             <MudSimpleTable Dense="true" Elevation="0">
                 <thead>
                     <tr>
@@ -97,7 +136,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var entry in _entries)
+                    @foreach (var entry in _entries.Where(e => e.StatisticsItemId == _entriesItem))
                     {
                         var best = entry.Id == _bestOfEntriesItem;
                         <tr class="@(best ? "mud-theme-primary-text" : null)">
@@ -124,8 +163,10 @@
     private Guid _entriesItem;
     private Guid? _bestOfEntriesItem;
     private string _facilityName = "";
+    private IReadOnlyList<RiderSessionSampleDTO> _samples = [];
+    private (IReadOnlyList<RiderSessionSampleDTO> Samples, EffectiveDisplaySettings Display, ChartSeries<double> Series)? _speedCache;
     private string? _error;
-    private bool _notFound, _entriesError, _saveFailed;
+    private bool _notFound, _entriesError, _saveFailed, _samplesError, _samplesTruncated;
 
     protected override Task OnParametersSetAsync() => LoadAsync();
 
@@ -146,7 +187,9 @@
                     .FirstOrDefault(f => f.Id == _detail.Session.FacilityId)?.Name ?? "";
             }
             catch (HttpRequestException) { _facilityName = ""; }
-            await EntriesItemChanged(_shown.FirstOrDefault());
+            _entriesItem = _shown.FirstOrDefault();
+            _bestOfEntriesItem = BestEntry(_entriesItem);
+            await Task.WhenAll(LoadEntriesAsync(), LoadSamplesAsync());
         }
         catch (HttpRequestException exception)
         {
@@ -170,16 +213,48 @@
         catch (HttpRequestException) { _saveFailed = true; }
     }
 
-    private async Task EntriesItemChanged(Guid item)
+    private Task EntriesItemChanged(Guid item)
     {
         _entriesItem = item;
+        _bestOfEntriesItem = BestEntry(item);
+        return Task.CompletedTask;
+    }
+
+    private Guid? BestEntry(Guid item) => _detail?.Bests.FirstOrDefault(b => b.StatisticsItemId == item)?.BestEntryId;
+
+    private async Task LoadEntriesAsync()
+    {
         _entries = [];
         _entriesError = false;
-        _bestOfEntriesItem = _detail?.Bests.FirstOrDefault(b => b.StatisticsItemId == item)?.BestEntryId;
-        if (item == Guid.Empty) return;
-        try { _entries = await Sessions.GetEntriesAsync(Id, item, _lifetime.Token); }
+        try { _entries = await Sessions.GetEntriesAsync(Id, null, _lifetime.Token); }
         catch (HttpRequestException) { _entriesError = true; }
     }
+
+    private async Task LoadSamplesAsync()
+    {
+        _samplesError = false;
+        try
+        {
+            var samples = await Sessions.GetSamplesAsync(Id, _lifetime.Token);
+            (_samples, _samplesTruncated) = (samples.Samples, samples.Truncated);
+        }
+        catch (HttpRequestException)
+        {
+            _samples = [];
+            _samplesError = true;
+        }
+    }
+
+    // Built at render time, once display settings are ready, and reused until the samples or display settings change.
+    private ChartSeries<double> SpeedSeries()
+    {
+        if (_speedCache is not { } cache || !ReferenceEquals(cache.Samples, _samples) || !ReferenceEquals(cache.Display, Display))
+            _speedCache = cache = (_samples, Display, RiderSessionChartView.Speed(_samples, Display, L["SessionSpeed"]));
+        return cache.Series;
+    }
+
+    private ChartSeries<double> ItemTimes() => RiderSessionChartView.ItemTimes(_entries, _entriesItem, Display,
+        _detail?.Bests.FirstOrDefault(b => b.StatisticsItemId == _entriesItem)?.Name ?? "");
 
     private RenderFragment Tile(string label, string value) => __builder =>
     {
