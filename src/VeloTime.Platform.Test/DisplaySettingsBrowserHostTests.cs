@@ -64,12 +64,22 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddSingleton(store);
         builder.Services.AddScoped<IDisplayPreferenceService, FakeDisplayPreferenceService>();
         builder.Services.AddScoped<DisplayPreferenceState>();
+        builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
         builder.Services.AddScoped<IProfileService, FakeProfileService>();
         builder.Services.AddScoped<IStatisticsService, FakeStatisticsService>();
         builder.Services.AddScoped<IFacilityService, FakeFacilityService>();
         builder.Services.AddScoped<ITransponderManagementService, FakeTransponderManagementService>();
         builder.Services.AddScoped<IAdminLookupService, FakeAdminLookupService>();
         builder.Services.AddScoped<ITransponderOwnerService, FakeTransponderOwnerService>();
+        // MainLayout hosts the notification banner: no active notices in the harness.
+        builder.Services.AddScoped<NotificationUiState>();
+        builder.Services.AddSingleton<INotificationRefreshSource, RecordingNotificationRefreshSource>();
+        builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<INotificationsService>((method, _) => method.Name switch
+        {
+            nameof(INotificationsService.ActiveAsync) => new NotificationUiSnapshot(new VeloTime.Module.Notifications.Interface.Data.ActiveNotificationsDTO(
+                DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddMinutes(5), null, [], null), true),
+            _ => throw new NotSupportedException(method.Name)
+        }));
 
         await using var app = builder.Build();
         var shutdown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -101,6 +111,17 @@ public sealed class DisplaySettingsBrowserHostTests
         MapPackageAsset(app, "MudBlazor", "MudBlazor.min.js");
         MapPackageAsset(app, "MudBlazor", "MudBlazor.min.css");
         MapPackageAsset(app, "Microsoft.AspNetCore.App.Internal.Assets", "blazor.web.js", "/_framework/blazor.web.js");
+        // Theme stylesheet, self-hosted fonts and theme.js from the WebUI host.
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(Path.Combine(repository, "src", "WebUI.Mud", "wwwroot"))
+        });
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(Path.Combine(repository, "src", "WebUI.Mud.Client", "wwwroot"))
+        });
+        app.MapGet("/VeloTime.WebUI.Mud.Client.styles.css", () => Http.File(Path.Combine(repository, "src", "WebUI.Mud.Client", "obj", "Debug",
+            "net10.0", "scopedcss", "bundle", "VeloTime.WebUI.Mud.Client.styles.css"), "text/css"));
         app.MapRazorComponents<HostDocument>().AddInteractiveServerRenderMode().AddAdditionalAssemblies(typeof(Routes).Assembly);
 
         await app.StartAsync();
@@ -157,6 +178,9 @@ public sealed class DisplaySettingsBrowserHostTests
             builder.AddMarkupContent(3, """
                 <meta charset="utf-8"><base href="/"><title>VeloTime display settings harness (TEST ONLY)</title>
                 <link rel="stylesheet" href="/_content/MudBlazor/MudBlazor.min.css">
+                <link rel="stylesheet" href="/css/velotime.css">
+                <link rel="stylesheet" href="/VeloTime.WebUI.Mud.Client.styles.css">
+                <script src="/theme.js"></script>
                 """);
             builder.CloseElement();
             builder.OpenElement(4, "body");

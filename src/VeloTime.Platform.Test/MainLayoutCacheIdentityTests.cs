@@ -52,6 +52,7 @@ public sealed class MainLayoutCacheIdentityTests
         var preferences = new PendingPreferences();
         builder.Services.AddSingleton<IDisplayPreferenceService>(preferences);
         builder.Services.AddScoped<DisplayPreferenceState>();
+        builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
         builder.Services.AddScoped<UnsavedChangesTracker>();
         builder.Services.AddScoped<NotificationUiState>();
         builder.Services.AddSingleton<INotificationRefreshSource, RecordingNotificationRefreshSource>();
