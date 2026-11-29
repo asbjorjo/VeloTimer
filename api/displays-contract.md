@@ -173,6 +173,9 @@ Pages and panels of a preview without an `id` get placeholder ids `00000000-0000
 the page index plus one and `SSSSSSSSSSSS` the slot plus one (zero for the page itself), all hexadecimal, so keys are
 stable and unique within the draft. Ids the draft carries are kept.
 
+WebUI renders it at `/display/{slug}` (reading the content and asset routes anonymously and passing ETags through)
+and with the same `DisplayFrame` component in the admin preview; see [README](../README.md#info-screens).
+
 ### Periods
 
 Resolved by `DisplayPeriodResolver` at request time in the display's IANA `timeZone`. Calendar boundaries are local

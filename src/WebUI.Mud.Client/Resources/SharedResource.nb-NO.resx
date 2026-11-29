@@ -1159,4 +1159,41 @@
   <data name="CookieConsentAllowed" xml:space="preserve"><value>Tillatt</value></data>
   <data name="CookieConsentDeclined" xml:space="preserve"><value>Ikke tillatt</value></data>
   <data name="CookieConsentNotChosen" xml:space="preserve"><value>Ikke valgt ennå</value></data>
+  <data name="ScreenPeriodToday" xml:space="preserve"><value>I dag</value></data>
+  <data name="ScreenPeriodThisWeek" xml:space="preserve"><value>Denne uken</value></data>
+  <data name="ScreenPeriodThisMonth" xml:space="preserve"><value>Denne måneden</value></data>
+  <data name="ScreenPeriodSeason" xml:space="preserve"><value>Sesong {0}</value></data>
+  <data name="ScreenPeriodPreviousSeason" xml:space="preserve"><value>Forrige sesong {0}</value></data>
+  <data name="ScreenPeriodAllTime" xml:space="preserve"><value>Alle tider</value></data>
+  <data name="ScreenPeriodLastNDays" xml:space="preserve"><value>Siste {0} dager</value></data>
+  <data name="ScreenPeriodFixedWindow" xml:space="preserve"><value>{0} – {1}</value></data>
+  <data name="ScreenColumnRider" xml:space="preserve"><value>Rytter</value></data>
+  <data name="ScreenColumnTime" xml:space="preserve"><value>Tid</value></data>
+  <data name="ScreenColumnSplit" xml:space="preserve"><value>Mellomtid</value></data>
+  <data name="ScreenColumnClockTime" xml:space="preserve"><value>Kl.</value></data>
+  <data name="ScreenColumnLaps" xml:space="preserve"><value>Runder</value></data>
+  <data name="ScreenColumnKilometres" xml:space="preserve"><value>km</value></data>
+  <data name="ScreenSpeedUnit" xml:space="preserve"><value>km/t</value></data>
+  <data name="ScreenLatestResults" xml:space="preserve"><value>Siste resultater</value></data>
+  <data name="ScreenLeaderboard" xml:space="preserve"><value>Resultatliste</value></data>
+  <data name="ScreenMostLaps" xml:space="preserve"><value>Flest runder</value></data>
+  <data name="ScreenMostDistance" xml:space="preserve"><value>Lengst distanse</value></data>
+  <data name="ScreenActivity" xml:space="preserve"><value>Aktivitet</value></data>
+  <data name="ScreenActivityOnTrack" xml:space="preserve"><value>På banen nå</value></data>
+  <data name="ScreenActivitySessions" xml:space="preserve"><value>Økter</value></data>
+  <data name="ScreenActivityRiders" xml:space="preserve"><value>Ryttere</value></data>
+  <data name="ScreenActivityDistance" xml:space="preserve"><value>Distanse</value></data>
+  <data name="ScreenNoResults" xml:space="preserve"><value>Ingen resultater ennå</value></data>
+  <data name="ScreenNothingToShow" xml:space="preserve"><value>Ingenting å vise ennå</value></data>
+  <data name="ScreenPanelUnavailable" xml:space="preserve"><value>Data er ikke tilgjengelig akkurat nå</value></data>
+  <data name="ScreenPanelNotConfigured" xml:space="preserve"><value>Dette panelet er ikke satt opp</value></data>
+  <data name="ScreenPanelItemNotAtFacility" xml:space="preserve"><value>Denne distansen tas ikke tid på ved dette anlegget</value></data>
+  <data name="ScreenPanelNoDefaultLapItem" xml:space="preserve"><value>Dette anlegget har ingen rundedistanse</value></data>
+  <data name="ScreenPanelPeriodTooLong" xml:space="preserve"><value>Aktivitet vises for perioder på opptil 31 dager</value></data>
+  <data name="ScreenUpdated" xml:space="preserve"><value>Oppdatert {0}</value></data>
+  <data name="ScreenOfflineSince" xml:space="preserve"><value>Frakoblet siden {0}</value></data>
+  <data name="ScreenNotFoundTitle" xml:space="preserve"><value>Fant ikke skjermen</value></data>
+  <data name="ScreenNotFoundText" xml:space="preserve"><value>Denne infoskjermen finnes ikke eller er slått av.</value></data>
+  <data name="ScreenUnavailableTitle" xml:space="preserve"><value>Skjermen er utilgjengelig</value></data>
+  <data name="ScreenUnavailableText" xml:space="preserve"><value>VeloTime kunne ikke laste denne skjermen. Den prøver igjen om litt.</value></data>
 </root>

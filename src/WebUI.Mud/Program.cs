@@ -23,6 +23,7 @@ using Yarp.ReverseProxy.Transforms;
 using VeloTime.Module.Profiles.Client;
 using VeloTime.WebUI.Mud.Notifications;
 using VeloTime.WebUI.Mud.Privacy;
+using VeloTime.WebUI.Mud.Displays;
 
 const string VELOTIME_OIDC_SCHEME = "VeloTimeOIDC";
 
@@ -178,6 +179,7 @@ builder.Services.AddScoped<ILoopHealthAdministrationService, LoopHealthAdministr
 builder.Services.AddScoped<IAdminLookupService, AdminLookupService>();
 builder.Services.AddScoped<ITimingService, TimingService>();
 builder.AddWebUiNotifications();
+builder.AddWebUiDisplays();
 
 var app = builder.Build();
 
@@ -219,6 +221,7 @@ app.MapRazorComponents<App>()
 app.MapGroup("/authentication").MapLoginAndLogout();
 app.MapBffEndpoints();
 app.MapNotificationBffEndpoints();
+app.MapDisplayScreenEndpoints();
 app.MapLanguageSelectionEndpoints();
 app.MapCookieConsentEndpoints();
 

@@ -373,6 +373,22 @@ results are omitted. The Statistics API exposes the same best-results route and
 filters; the WebUI BFF resolves facility names without exposing backend services
 to the browser. The table distinguishes loading, empty data, and retryable errors.
 
+### Info screens
+
+`/display/{slug}` renders a facility info screen as one static HTML document (no Blazor circuit, app shell,
+cookie banner or cookies), in the display's language and theme, with page 0 inline so it shows without script.
+`wwwroot/display.js` polls `GET /bff/displays/{slug}/frame?page={n}` every `refreshSeconds` with `If-None-Match`
+and swaps the frame only on 200, rotates pages on their durations, keeps the last content with an "offline since"
+marker during outages (retrying with backoff up to 60 s), and reloads after a save (`X-Display-Version`) and once
+a night between 03:00 and 04:00 display time. The other anonymous BFF reads are `GET /bff/displays/{slug}/content`
+(the Displays content JSON and ETag passed through, 304 on a match) and `GET /bff/displays/assets/{id}` (asset bytes
+with the API's ETag, immutable caching, `nosniff` and the asset CSP). WebUI reads Displays without a token through
+the `displays-anonymous` client. An unknown or disabled slug is a plain 404 page that retries every 5 minutes; a
+Displays outage on first load is a 503 page that retries after 30 s. See
+[docs/info-screens-plan.md](docs/info-screens-plan.md) and the `DisplayFrame` components in
+`WebUI.Mud.Client/Components/Displays`; `node --test src/VeloTime.Platform.Test/DisplayScreen.test.mjs` covers the
+script's timing rules.
+
 ### Hall of Fame
 
 The anonymous `/hall-of-fame` page, linked in navigation, has six fixed tabs:

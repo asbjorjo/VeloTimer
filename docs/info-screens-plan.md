@@ -1,7 +1,8 @@
 # Facility info screens
 
-Status: approved plan; phases 1 and 2 and the phase 3 backend (composition, caching, content endpoint, last seen) are
-implemented, see [api/displays-contract.md](../api/displays-contract.md#composed-content). Decisions confirmed by the
+Status: approved plan; phases 1, 2 and 3 are implemented: the backend (composition, caching, content endpoint, last
+seen, see [api/displays-contract.md](../api/displays-contract.md#composed-content)) and the WebUI screen
+(`/display/{slug}`, `DisplayFrame`, `display.js`, see [README](../README.md#info-screens)). Decisions confirmed by the
 owner on 2026-11-29.
 
 ## Summary

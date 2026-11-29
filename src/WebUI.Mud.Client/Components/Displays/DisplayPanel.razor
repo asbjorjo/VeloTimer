@@ -1,0 +1,65 @@
+@namespace VeloTime.WebUI.Mud.Client.Components.Displays
+@using VeloTime.Module.Displays.Interface
+@using VeloTime.Module.Displays.Interface.Data
+@* One panel slot: an optional title with the period, then the kind's body. A panel without data (unavailable,
+   not configured, or a missing data field) shows a small muted message instead. *@
+<section class="vt-display-panel vt-display-panel-@DisplayFormat.Code(Panel.Kind)" data-panel-kind="@DisplayFormat.Code(Panel.Kind)"
+         data-panel-status="@DisplayFormat.Code(Panel.Status)">
+    @if (Title is { Length: > 0 } || Period is { Length: > 0 })
+    {
+        <header class="vt-display-panel-head">
+            <h2 class="vt-display-panel-title">@Title</h2>
+            @if (Period is { Length: > 0 })
+            {
+                <span class="vt-display-panel-period">@Period</span>
+            }
+        </header>
+    }
+    <div class="vt-display-panel-body">
+        @switch (Panel.Kind)
+        {
+            case DisplayPanelKind.LatestResults when Ok && Panel.LatestResults is { } latest:
+                <DisplayLatestResultsPanel Data="latest" Settings="Panel.Settings" Format="Format" />
+                break;
+            case DisplayPanelKind.Leaderboard when Ok && Panel.Leaderboard is { } leaderboard:
+                <DisplayLeaderboardPanel Data="leaderboard" Settings="Panel.Settings" Format="Format" />
+                break;
+            case DisplayPanelKind.LapTotals when Ok && Panel.LapTotals is { IsAvailable: true } totals:
+                <DisplayLapTotalsPanel Data="totals" Settings="Panel.Settings" Format="Format" />
+                break;
+            case DisplayPanelKind.Activity when Ok && Panel.Activity is { } activity:
+                <DisplayActivityPanel Data="activity" Format="Format" />
+                break;
+            case DisplayPanelKind.Text when Ok && Panel.Text is { } text:
+                <DisplayTextPanel Data="text" />
+                break;
+            case DisplayPanelKind.Image when Ok && Panel.Image is { } image:
+                <DisplayImagePanel Data="image" AssetUrl="AssetUrl" />
+                break;
+            default:
+                <p class="vt-display-panel-status" role="status">@Format.Status(Panel.Status, Panel.Reason)</p>
+                break;
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public DisplayContentPanelDTO Panel { get; set; } = default!;
+    [Parameter, EditorRequired] public DisplayFormat Format { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<Guid, string> AssetUrl { get; set; } = default!;
+
+    private bool Ok => Panel.Status == DisplayPanelStatus.Ok;
+
+    private string? Title => Panel.Title ?? Panel.Kind switch
+    {
+        DisplayPanelKind.LatestResults => Panel.ItemName ?? Format["ScreenLatestResults"],
+        DisplayPanelKind.Leaderboard => Panel.ItemName ?? Format["ScreenLeaderboard"],
+        DisplayPanelKind.LapTotals => (Panel.Settings.Measure ?? Panel.LapTotals?.Measure) == DisplayLapMeasure.Distance
+            ? Format["ScreenMostDistance"] : Format["ScreenMostLaps"],
+        DisplayPanelKind.Activity => Format["ScreenActivity"],
+        _ => null
+    };
+
+    private string? Period => Panel.Kind is DisplayPanelKind.Leaderboard or DisplayPanelKind.LapTotals or DisplayPanelKind.Activity
+        ? Format.Period(Panel.Period) : null;
+}
