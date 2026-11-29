@@ -81,6 +81,33 @@ public sealed class DisplaySettingsBrowserHostTests
             _ => throw new NotSupportedException(method.Name)
         }));
 
+        // Admin reference pages: installations in each reachability state and a recompute backlog with one running job.
+        builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<IInfrastructureAdministrationService>((method, _) => method.Name switch
+        {
+            nameof(IInfrastructureAdministrationService.GetFacilitiesAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilityDTO>)
+                [new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = FacilityId, Name = "Harness Arena" }],
+            nameof(IInfrastructureAdministrationService.GetInstallationsAsync) => (IReadOnlyList<InstallationDTO>)
+            [
+                new InstallationDTO { AgentId = "x2-finish", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddSeconds(-20), TimingSystem = new() { Name = "MyLaps_X2" } },
+                new InstallationDTO { AgentId = "p3-backstretch", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddMinutes(-25), TimingSystem = new() { Name = "MyLaps_P3" } },
+                new InstallationDTO { AgentId = "velotimer-v1", LastSeen = DateTime.UtcNow.AddDays(-3), TimingSystem = new() { Name = "Unknown" } },
+                new InstallationDTO { AgentId = "dummy", TimingSystem = new() { Name = "Unknown" } }
+            ],
+            _ => throw new NotSupportedException(method.Name)
+        }));
+        builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<IStatisticsAdministrationService>((method, _) => method.Name switch
+        {
+            nameof(IStatisticsAdministrationService.GetRecomputeOverviewAsync) => new Stats.RecomputeOverviewDTO(
+                new Stats.RecomputeBacklogDTO(42, 1, 1, DateTimeOffset.UtcNow.AddMinutes(-12), "HttpRequestException: timing unavailable", [], 3, 0, null),
+                [
+                    new(Guid.NewGuid(), DateTimeOffset.UtcNow.AddDays(-1), null, null, null, "After layout fix", null, DateTimeOffset.UtcNow.AddMinutes(-12),
+                        Stats.RecomputeJobStatus.Running, 120, 42, 1, "HttpRequestException: timing unavailable", null),
+                    new(Guid.NewGuid(), null, null, null, null, null, null, DateTimeOffset.UtcNow.AddDays(-2),
+                        Stats.RecomputeJobStatus.Completed, 800, 0, 0, null, DateTimeOffset.UtcNow.AddDays(-2).AddMinutes(30))
+                ]),
+            _ => throw new NotSupportedException(method.Name)
+        }));
+
         await using var app = builder.Build();
         var shutdown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var deadline = DateTimeOffset.UtcNow.AddMinutes(minutes);
@@ -355,8 +382,14 @@ public sealed class DisplaySettingsBrowserHostTests
     {
         public Task<HallOfFameView> GetHallOfFameAsync(Stats.HallOfFameRequest request, CancellationToken cancellationToken = default) =>
             Task.FromResult(new HallOfFameView(true,
-                request.Category == "laps" ? [] : [new("Harness rider", TimeSpan.FromSeconds(20), 12.5, "Harness Arena")],
-                request.Category == "laps" ? [new("Harness rider", 10, 2500)] : []));
+                request.Category == "laps" ? [] :
+                [
+                    new("Harness rider", TimeSpan.FromSeconds(20), 12.5, "Harness Arena"),
+                    new("Second rider", TimeSpan.FromSeconds(20.4), 12.25, "Harness Arena"),
+                    new("Third rider", TimeSpan.FromSeconds(20.9), 11.96, "Harness Arena"),
+                    new("Fourth rider", TimeSpan.FromSeconds(21.3), 11.74, "Harness Arena")
+                ],
+                request.Category == "laps" ? [new("Harness rider", 10, 2500), new("Second rider", 8, 2000)] : []));
         public Task<Stats.PublicStatisticsDiscoveryDTO> GetPublicDiscoveryAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(new Stats.PublicStatisticsDiscoveryDTO([new(ItemId, "Lap", "250m", 250)],
                 [new(ConfigId, ItemId, FacilityId, Stats.StatisticsConfigurationType.Simple, Guid.NewGuid(), "Start", Guid.NewGuid(), "Finish", null, null)], []));
