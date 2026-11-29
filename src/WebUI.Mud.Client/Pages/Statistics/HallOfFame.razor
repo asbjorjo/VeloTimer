@@ -10,7 +10,7 @@
 @implements IDisposable
 
 <PageTitle>@L["HallOfFame"]</PageTitle>
-<MudContainer MaxWidth="MaxWidth.Large" Class="py-6" Style="min-width:0;overflow:hidden;">
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-clip">
     <PageHeader Title="@L["HallOfFame"]" Subtitle="@L["HallOfFameDescription"]" />
     <FilterBar>
         <MudSelect T="string" InputId="hall-of-fame-facility" Value="@(_request.FacilityId?.ToString("D") ?? "")"
@@ -38,7 +38,7 @@
     }
     @if (!_invalidSelection && !_facilityError)
     {
-        <MudTabs ActivePanelIndex="_tabIndex" ActivePanelIndexChanged="TabChanged" Elevation="0" Rounded="true" PanelClass="pt-4" Style="min-width:0;max-width:100%;">
+        <MudTabs ActivePanelIndex="_tabIndex" ActivePanelIndexChanged="TabChanged" Elevation="0" Rounded="true" PanelClass="pt-4" Class="vt-tabs-fluid">
             @foreach (var category in HallOfFameQuery.Categories)
             {
                 var state = GetState(category);
@@ -50,7 +50,7 @@
                     else
                     {
                         <HallOfFameTable Loading="@(state?.Loading ?? true)" LapCounter="@(category == "laps")"
-                                         SpeedRanked="@(category == "lap" && !_request.FacilityId.HasValue)" Results="@state?.Results" />
+                                         SpeedRanked="@(category == "lap" && !_request.FacilityId.HasValue)" SpeedPodium="@(category == "lap")" Results="@state?.Results" />
                     }
                 </MudTabPanel>
             }
@@ -58,7 +58,7 @@
     }
     else
     {
-        <MudTabs ActivePanelIndex="_tabIndex" ActivePanelIndexChanged="TabChanged" Elevation="0" Rounded="true" Style="min-width:0;max-width:100%;">
+        <MudTabs ActivePanelIndex="_tabIndex" ActivePanelIndexChanged="TabChanged" Elevation="0" Rounded="true" Class="vt-tabs-fluid">
             @foreach (var category in HallOfFameQuery.Categories)
             {
                 <MudTabPanel Text="@TabLabel(category)" ID="@category" />

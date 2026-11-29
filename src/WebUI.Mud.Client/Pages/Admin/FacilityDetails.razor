@@ -6,31 +6,36 @@
 @inject IInfrastructureAdministrationService Service
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
+@inject NavigationManager Navigation
 @implements IDisposable
 
 <PageTitle>@L["CourseLayouts"]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
-    <MudBreadcrumbs Items="@(new List<BreadcrumbItem> { new(L["Facilities"].Value, "/admin/facilities"), new(_facility?.Name ?? L["Facility"].Value, null, true) })" />
-    <MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-4">@(_facility?.Name ?? L["Facility"].Value)</MudText>
-    @if (_error is not null) { <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert> }
-    @if (_loading) { <MudProgressLinear Indeterminate="true" /> }
+    <PageHeader Title="@(_facility?.Name ?? L["Facility"].Value)" Subtitle="@L["CourseLayouts"]">
+        <Actions>
+            <MudButton Href="/admin/facilities" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack">@L["Facilities"]</MudButton>
+            <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_busy || _loading" aria-label="@L["Refresh"]" /></MudTooltip>
+            @if (_facility is not null)
+            {
+                <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Filled" Color="Color.Primary" Href="@($"/admin/facilities/{FacilityId}/layouts/new")">@L["NewLayout"]</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+    @if (_error is not null) { <ErrorState Message="@_error" OnRetry="Load" Retrying="_loading" /> }
+    @if (_loading && _facility is null) { <LoadState Loading="true" Rows="4" /> }
     else if (_facility is not null)
     {
-        <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-4">
-            <MudText Typo="Typo.h6">@L["CourseLayouts"]</MudText><MudSpacer />
-            <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Filled" Color="Color.Primary" Href="@($"/admin/facilities/{FacilityId}/layouts/new")">@L["NewLayout"]</MudButton>
-            <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_busy" /></MudTooltip>
-        </MudStack>
-        <MudTable T="CourseLayoutDTO" Items="_layouts" Dense="true" Hover="true" Elevation="0">
-            <HeaderContent><MudTh>@L["Layout"]</MudTh><MudTh>@L["Segments"]</MudTh><MudTh>@L["Distance"]</MudTh><MudTh /></HeaderContent>
+        <AdminTable T="CourseLayoutDTO" Items="_layouts" Loading="_loading" OnRowClick="Open" EmptyTitle="@L["NoCourseLayouts"]" EmptyIcon="@Icons.Material.Outlined.Route">
+            <HeaderContent><MudTh>@L["Layout"]</MudTh><MudTh>@L["Segments"]</MudTh><MudTh>@L["Distance"]</MudTh></HeaderContent>
             <RowTemplate>
-                <MudTd DataLabel="@L["Layout"]" Style="overflow-wrap:anywhere"><MudLink Href="@($"/admin/facilities/{FacilityId}/layouts/{context.Id}")">@Label(context)</MudLink></MudTd>
-                <MudTd DataLabel="@L["Segments"]">@context.Segments.Count</MudTd><MudTd DataLabel="@L["Distance"]">@Display.Distance(context.Segments.Sum(segment => segment.Length))</MudTd>
-                <MudTd DataLabel="@L["Actions"]"><MudTooltip Text="@L["DeleteLayoutAction"]"><MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Color="Color.Error" OnClick="() => Delete(context)" Disabled="_busy" aria-label="@L["DeleteLayoutAction"]" /></MudTooltip></MudTd>
+                <MudTd DataLabel="@L["Layout"]" Class="vt-wrap"><MudLink Href="@($"/admin/facilities/{FacilityId}/layouts/{context.Id}")" Typo="Typo.body2" Class="font-weight-medium">@Label(context)</MudLink></MudTd>
+                <MudTd DataLabel="@L["Segments"]" Class="vt-num">@context.Segments.Count</MudTd><MudTd DataLabel="@L["Distance"]" Class="vt-num">@Display.Distance(context.Segments.Sum(segment => segment.Length))</MudTd>
             </RowTemplate>
-            <NoRecordsContent><MudText>@L["NoCourseLayouts"]</MudText></NoRecordsContent>
-            <PagerContent><MudTablePager /></PagerContent>
-        </MudTable>
+            <RowActions>
+                <MudMenuItem Href="@($"/admin/facilities/{FacilityId}/layouts/{context.Id}")" Icon="@Icons.Material.Filled.Edit">@L["Edit"]</MudMenuItem>
+                <MudMenuItem OnClick="() => Delete(context)" Disabled="_busy" Icon="@Icons.Material.Filled.DeleteOutline" IconColor="Color.Error">@L["DeleteLayoutAction"]</MudMenuItem>
+            </RowActions>
+        </AdminTable>
     }
 </MudContainer>
 
@@ -61,6 +66,7 @@
         catch (Exception) { _error = L["CourseLayoutsLoadFailed"]; }
         finally { _loading = false; }
     }
+    private void Open(TableRowClickEventArgs<CourseLayoutDTO> args) { if (args.Item is { } item) Navigation.NavigateTo($"/admin/facilities/{FacilityId}/layouts/{item.Id}"); }
     private async Task Delete(CourseLayoutDTO layout)
     {
         if (await Dialogs.ShowMessageBoxAsync(L["DeleteCourseLayout"], L["DeleteCourseLayoutConfirm"], yesText: L["Delete"], cancelText: L["Cancel"]) != true) return;

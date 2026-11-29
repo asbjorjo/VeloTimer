@@ -15,10 +15,12 @@
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
 <PageHeader Title="@(Administration ? L["Transponders"] : L["MyTransponders"])" Subtitle="@(Administration ? null : L["MyTranspondersSubtitle"].Value)">
     <Actions>
-        @if (!Administration)
+        @if (Administration)
         {
-            <MudButton OnClick="Register" Disabled="@(_busy || !_namesLoaded)" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">@L["RegisterTransponder"]</MudButton>
+            <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_busy" aria-label="@L["Refresh"]" /></MudTooltip>
+            <MudButton OnClick="AddOwnership" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.PersonAdd" Disabled="@(_busy || !_namesLoaded)">@L["AddOwnership"]</MudButton>
         }
+        <MudButton OnClick="Register" Disabled="@(_busy || !_namesLoaded)" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">@L["RegisterTransponder"]</MudButton>
     </Actions>
 </PageHeader>
 @if (_error is not null)
@@ -76,7 +78,7 @@
 @if (!Administration)
 {
     <div class="vt-filter-row mb-4">
-        <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" DebounceInterval="300" Placeholder="@L["SearchTransponders"]" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Margin="Margin.Dense" Variant="Variant.Outlined" Style="max-width:320px" />
+        <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" DebounceInterval="300" Placeholder="@L["SearchTransponders"]" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Margin="Margin.Dense" Variant="Variant.Outlined" Class="vt-max-320" />
         <MudCheckBox T="bool" Value="_showHistory" ValueChanged="HistoryChanged" Label="@L["IncludeHistory"]" />
         <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_busy" aria-label="@L["Refresh"]" /></MudTooltip>
     </div>
@@ -155,13 +157,10 @@
 else
 {
 <div>
-    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-4">
-        <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" DebounceInterval="300" Placeholder="@L["SearchTransponders"]" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Margin="Margin.Dense" />
+    <div class="vt-filter-row mb-4">
+        <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" DebounceInterval="300" Placeholder="@L["SearchTransponders"]" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Margin="Margin.Dense" Variant="Variant.Outlined" />
         <MudCheckBox T="bool" Value="_showHistory" ValueChanged="HistoryChanged" Label="@L["IncludeHistory"]" />
-        <MudButton OnClick="Register" Disabled="@(_busy || !_namesLoaded)" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">@L["RegisterTransponder"]</MudButton>
-        <MudButton OnClick="AddOwnership" StartIcon="@Icons.Material.Filled.PersonAdd" Disabled="@(_busy || !_namesLoaded)">@L["AddOwnership"]</MudButton>
-        <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_busy" aria-label="@L["Refresh"]" /></MudTooltip>
-    </MudStack>
+    </div>
     @foreach (var selection in _dateFilters.Values)
     {
         <MudPaper Outlined="true" Class="pa-2 mb-2">
@@ -171,7 +170,7 @@ else
         </MudPaper>
     }
     <MudDataGrid T="GridTransponderRow" @ref="_grid" ServerData="LoadPage" @bind-CurrentPage="_page" @bind-RowsPerPage="_pageSize"
-                 Dense="true" Hover="true" Elevation="0" SortMode="SortMode.Single" Filterable="true"
+                 Dense="true" Hover="true" Elevation="0" Outlined="true" Class="vt-admin-table" SortMode="SortMode.Single" Filterable="true"
                  FilterMode="DataGridFilterMode.ColumnFilterRow" FilterCaseSensitivity="DataGridFilterCaseSensitivity.CaseInsensitive">
         <Columns>
             <PropertyColumn Property="row => row.Label" Title="@L["TransponderColumn"]" FilterOperators="@ContainsFilterOperators">
@@ -206,25 +205,27 @@ else
             <PropertyColumn Property="row => row.Status" Title="@L["Status"]" FilterOperators="@StatusFilterOperators">
                 <CellTemplate Context="cell">@Status(cell.Item.Row.Ownership)</CellTemplate>
             </PropertyColumn>
-            <TemplateColumn Title="@L["Actions"]" Sortable="false" Filterable="false">
+            <TemplateColumn Title="@L["Actions"]" Sortable="false" Filterable="false" CellClass="vt-row-actions">
                 <CellTemplate Context="cell">
-                    @if (Administration)
-                    {
-                        <MudTooltip Text="@L["EditTransponderLabel"]"><MudIconButton Icon="@Icons.Material.Filled.Label" OnClick="() => EditTransponder(cell.Item.Row.Transponder)" Disabled="_busy" aria-label="@L["EditTransponderLabel"]" /></MudTooltip>
-                        <MudTooltip Text="@L["DeleteUnusedTransponder"]"><MudIconButton Icon="@Icons.Material.Filled.DeleteForever" Color="Color.Error" OnClick="() => DeleteTransponder(cell.Item.Row.Transponder)" Disabled="_busy" aria-label="@L["DeleteUnusedTransponder"]" /></MudTooltip>
-                    }
-                    @if (cell.Item.Row.Ownership is { } ownership)
-                    {
-                        @if (Administration)
+                    @{ var ownership = cell.Item.Row.Ownership; }
+                    <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+                             aria-label="@L["Actions"]" Disabled="_busy">
+                        @if (cell.Item.Row.Transponder.CanViewStatus || Administration)
                         {
-                            <MudTooltip Text="@L["EditOwnership"]"><MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="() => EditOwnership(cell.Item.Row)" Disabled="@(_busy || !_namesLoaded)" aria-label="@L["EditOwnership"]" /></MudTooltip>
+                            <MudMenuItem Href="@($"/transponders/{cell.Item.Row.Transponder.Id}")" Icon="@Icons.Material.Filled.Sensors">@L["ViewStatus"]</MudMenuItem>
                         }
-                        @if (IsActive(ownership))
+                        <MudMenuItem Icon="@Icons.Material.Filled.Label" OnClick="() => EditTransponder(cell.Item.Row.Transponder)">@L["EditTransponderLabel"]</MudMenuItem>
+                        @if (ownership is not null)
                         {
-                            <MudTooltip Text="@L["EndOwnershipNow"]"><MudIconButton Icon="@Icons.Material.Filled.EventBusy" OnClick="() => Remove(ownership.Id, true)" Disabled="_busy" aria-label="@L["EndOwnershipNow"]" /></MudTooltip>
+                            <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="() => EditOwnership(cell.Item.Row)" Disabled="@(!_namesLoaded)">@L["EditOwnership"]</MudMenuItem>
+                            @if (IsActive(ownership))
+                            {
+                                <MudMenuItem Icon="@Icons.Material.Filled.EventBusy" OnClick="() => Remove(ownership.Id, true)">@L["EndOwnershipNow"]</MudMenuItem>
+                            }
+                            <MudMenuItem Icon="@Icons.Material.Filled.DeleteOutline" IconColor="Color.Error" OnClick="() => Remove(ownership.Id, false)">@L["DeleteOwnership"]</MudMenuItem>
                         }
-                        <MudTooltip Text="@L["DeleteOwnership"]"><MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Color="Color.Error" OnClick="() => Remove(ownership.Id, false)" Disabled="_busy" aria-label="@L["DeleteOwnership"]" /></MudTooltip>
-                    }
+                        <MudMenuItem Icon="@Icons.Material.Filled.DeleteForever" IconColor="Color.Error" OnClick="() => DeleteTransponder(cell.Item.Row.Transponder)">@L["DeleteUnusedTransponder"]</MudMenuItem>
+                    </MudMenu>
                 </CellTemplate>
             </TemplateColumn>
         </Columns>

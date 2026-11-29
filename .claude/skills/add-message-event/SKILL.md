@@ -16,7 +16,6 @@ Current topics and subscriptions (from [topology.json](../../../src/MessageBus.T
 | `velotime-timing` | `statistics` |
 | `velotime-statistics` | `statistics`, `statistics-validity` |
 | `velotime-facilities` | none yet |
-| `velotime-notifications` | `webui-notifications` |
 
 ## Steps
 

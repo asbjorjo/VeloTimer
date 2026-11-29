@@ -15,7 +15,7 @@
     <PageHeader Title="@L["Today"]" Subtitle="@(Display.IsReady ? Display.Local(DateTimeOffset.UtcNow).ToString("D", Display.DateTimeCulture) : null)">
         <Actions>
             <MudSelect T="string" InputId="today-facility" Value="@(_facilityId?.ToString("D") ?? "")" ValueChanged="FacilityChanged"
-                       Label="@L["Facility"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Style="min-width:220px" Disabled="@(_facilities.Count == 0)">
+                       Label="@L["Facility"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="vt-select-facility" Disabled="@(_facilities.Count == 0)">
                 <MudSelectItem T="string" Value="@string.Empty">@L["HallOfFameAllFacilities"]</MudSelectItem>
                 @foreach (var facility in _facilities)
                 {
@@ -116,8 +116,13 @@
     private string? _error;
     private PeriodicTimer? _refresh;
 
-    /// <summary>The fastest of today's per-item winners by average speed, the day's headline result.</summary>
-    private BestStatisticsResultView? Fastest => _best?.OrderByDescending(result => result.Speed).ThenBy(result => result.Duration).FirstOrDefault();
+    /// <summary>The day's headline result: today's fastest lap, or the fastest per-item winner by average speed when nobody has a lap yet.</summary>
+    private BestStatisticsResultView? Fastest => _best is null ? null :
+        (_best.Any(IsLap) ? _best.Where(IsLap) : _best).OrderByDescending(result => result.Speed).ThenBy(result => result.Duration).FirstOrDefault();
+
+    private static readonly string LapItemName = VeloTime.Module.Statistics.Interface.Data.HallOfFameQuery.ItemName("lap");
+
+    private static bool IsLap(BestStatisticsResultView result) => string.Equals(result.StatisticsItemName, LapItemName, StringComparison.OrdinalIgnoreCase);
 
     protected override async Task OnParametersSetAsync()
     {

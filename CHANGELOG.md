@@ -21,6 +21,42 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.81"></a>
+## [2.1.0-alpha.81](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.81) (2026-11-29)
+
+### Bug Fixes
+
+* **webui:** show today's fastest lap in the Today hero ([#195](https://www.github.com/asbjorjo/VeloTimer/issues/195)) ([0df4b13](https://www.github.com/asbjorjo/VeloTimer/commit/0df4b13def9c55c6bfd5a6b356cb37a5484d2759))
+
+<a name="2.1.0-alpha.80"></a>
+## [2.1.0-alpha.80](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.80) (2026-11-29)
+
+### Bug Fixes
+
+* **webui:** show speed as the headline on the Hall of Fame lap podium ([#194](https://www.github.com/asbjorjo/VeloTimer/issues/194)) ([203845f](https://www.github.com/asbjorjo/VeloTimer/commit/203845f23b7723c386e9e9e4e31c6634df361ccd))
+
+<a name="2.1.0-alpha.79"></a>
+## [2.1.0-alpha.79](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.79) (2026-11-29)
+
+### Features
+
+* **webui:** rebuild the notification admin editor ([#192](https://www.github.com/asbjorjo/VeloTimer/issues/192)) ([3998e2a](https://www.github.com/asbjorjo/VeloTimer/commit/3998e2abf1fb305b3bf6f6ea8dac01f81d4e4ff2))
+
+<a name="2.1.0-alpha.78"></a>
+## [2.1.0-alpha.78](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.78) (2026-11-29)
+
+### Features
+
+* **webui:** redesign phase 5, admin area ([#191](https://www.github.com/asbjorjo/VeloTimer/issues/191)) ([307265a](https://www.github.com/asbjorjo/VeloTimer/commit/307265a21cc145c286e30a84398d0767b51bad58))
+
+<a name="2.1.0-alpha.77"></a>
+## [2.1.0-alpha.77](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.77) (2026-11-29)
+
+### Features
+
+* **agent:** add VeloTimer v1 legacy replay agent ([#173](https://www.github.com/asbjorjo/VeloTimer/issues/173)) ([e9fcf64](https://www.github.com/asbjorjo/VeloTimer/commit/e9fcf64508eb4461f462fe0c7b787c251a01f14f))
+* **notifications:** add bell and banner with cookie hides and prerender ([#190](https://www.github.com/asbjorjo/VeloTimer/issues/190)) ([e587c6e](https://www.github.com/asbjorjo/VeloTimer/commit/e587c6e9f96c68f56dc128cb9f069c166eab1528))
+
 <a name="2.1.0-alpha.76"></a>
 ## [2.1.0-alpha.76](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.76) (2026-11-29)
 

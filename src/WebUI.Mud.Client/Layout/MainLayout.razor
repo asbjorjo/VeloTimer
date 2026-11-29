@@ -35,6 +35,8 @@
             }
         </nav>
         <MudSpacer />
+        <NotificationsLoader />
+        <NotificationBell />
         <LanguageSelector IsAppBar="true" />
         <MudMenu Icon="@ThemeIcon" Color="Color.Inherit" aria-label="@L["ThemeMode"]" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
             <MudMenuItem Icon="@Icons.Material.Filled.BrightnessAuto" OnClick="@(() => SetTheme(ThemeState.System))">@L["ThemeSystem"]@Check(ThemeState.System)</MudMenuItem>
@@ -45,7 +47,7 @@
             <Authorized Context="auth">
                 <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" aria-label="@L["AccountMenu"]">
                     <ActivatorContent Context="menu">
-                        <MudAvatar Size="Size.Small" Style="background: var(--vt-timber); color: var(--vt-ink); font-weight: 700; cursor: pointer;" aria-label="@L["AccountMenu"]">@Initials(auth.User)</MudAvatar>
+                        <MudAvatar Size="Size.Small" Class="vt-avatar" aria-label="@L["AccountMenu"]">@Initials(auth.User)</MudAvatar>
                     </ActivatorContent>
                     <ChildContent>
                         <MudText Typo="Typo.subtitle2" Class="px-4 pt-2 pb-1">@DisplayName(auth.User)</MudText>
@@ -81,6 +83,7 @@
     </MudDrawer>
     <MudMainContent>
         <div class="vt-main">
+            <NotificationBanner />
             @if (SectionLinks.Count > 0)
             {
                 <nav class="vt-subnav d-none d-md-flex" aria-label="@L["SectionNavigation"]">
@@ -110,7 +113,6 @@
                 else
                 {
                     <CascadingValue Value="Preferences.Effective">
-                        <NotificationsHost />
                         @Body
                     </CascadingValue>
                 }

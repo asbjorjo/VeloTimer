@@ -89,6 +89,7 @@ public sealed class StatisticsTableRenderingTests
             return (IReadOnlyList<BestStatisticsResultView>)
             [
                 new(Guid.NewGuid(), "200m", "Sprinter", "Arena", TimeSpan.FromSeconds(11.5), 62.6),
+                new(Guid.NewGuid(), "Lap", "Lapper", "Arena", TimeSpan.FromSeconds(18.4), 48.9),
                 new(Guid.NewGuid(), "4000m", "Pursuer", "Arena", TimeSpan.FromMinutes(4.5), 53.3)
             ];
         });
@@ -117,7 +118,9 @@ public sealed class StatisticsTableRenderingTests
         var month = Assert.Single(bestCalls, call => call.To - call.From == TimeSpan.FromDays(30));
         Assert.InRange(month.To, before, DateTimeOffset.UtcNow);
 
-        Assert.Contains("<div class=\"vt-hero-time\">11.500</div>", html);
+        // The hero shows today's fastest lap even though the 200 m winner was faster.
+        Assert.Contains("<div class=\"vt-hero-time\">18.400</div>", html);
+        Assert.Contains("<strong>Lapper</strong>", html);
         Assert.Contains("Sprinter", html);
         Assert.Contains("2 on track now", html);
         Assert.Contains("123.4<span class=\"vt-stat-unit\">km</span>", html);

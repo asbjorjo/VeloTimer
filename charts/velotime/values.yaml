@@ -1,7 +1,7 @@
 global:
   image:
     repository: ghcr.io/asbjorjo/
-    tag: 2.1.0-alpha.76
+    tag: 2.1.0-alpha.81
   oidcAudience: ""
   oidcAuthority: ""
   imagePullSecrets:
@@ -9,8 +9,8 @@ global:
 valkey:
   replicaCount: 1
   fullnameOverride: cache-service
-  # Notification snapshot tokens require the Data Protection key ring to survive
-  # Valkey restarts and chart upgrades. Keep its PVC on chart uninstall.
+  # WebUI's Data Protection key ring (sign-in cookies) must survive Valkey restarts
+  # and chart upgrades. Keep its PVC on chart uninstall.
   dataStorage:
     enabled: true
     requestedSize: 1Gi
@@ -29,16 +29,12 @@ module-timing-api:
   cache: *sharedCache
 module-profiles-api:
   cache: *sharedCache
-module-notifications-api:
-  cache: *sharedCache
 module-statistics-processor:
   cache: *sharedCache
 module-timing-processor:
   cache: *sharedCache
 webui:
   cache: *sharedCache
-  secrets:
-    MessageBus: ""
 messageBusTopology:
   # pre-install/pre-upgrade hook Job that creates and reconciles Service Bus topics,
   # subscriptions and filter rules. Applications do not provision topology themselves.
@@ -104,13 +100,6 @@ messageBusTopology:
           rules:
             - name: CourseConfigChangedV1
               sqlFilter: MessageName = 'CourseConfigChangedV1'
-    - name: velotime-notifications
-      subscriptions:
-        - name: webui-notifications
-          requiresSession: false
-          rules:
-            - name: NotificationsRefreshRequestedV1
-              sqlFilter: MessageName = 'NotificationsRefreshRequestedV1'
 migrationJobs:
   backoffLimit: 1
   activeDeadlineSeconds: 600

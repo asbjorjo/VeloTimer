@@ -74,14 +74,42 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddScoped<IAdminLookupService, FakeAdminLookupService>();
         builder.Services.AddScoped<ITransponderOwnerService, FakeTransponderOwnerService>();
         // MainLayout hosts the notification banner: no active notices in the harness.
-        builder.Services.AddScoped<NotificationUiState>();
-        builder.Services.AddSingleton<INotificationRefreshSource, RecordingNotificationRefreshSource>();
-        builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<INotificationsService>((method, _) => method.Name switch
+        var notices = EmptyNotifications.Add(builder.Services);
+        // VELOTIMER_HARNESS_NOTICES=1 shows sample notices in the bell and banner.
+        if (Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_NOTICES") == "1")
+            notices.Default = () => new(new(DateTimeOffset.UtcNow, null,
+            [
+                new(Guid.Parse("30000000-0000-0000-0000-000000000001"), 1, new(
+                    new("Track closed Saturday", "The velodrome is closed for maintenance on Saturday 6 December. Timing resumes on Sunday."),
+                    new("Banen er stengt lørdag", "Velodromen er stengt for vedlikehold lørdag 6. desember. Tidtakingen starter igjen søndag.")),
+                    VeloTime.Module.Notifications.Interface.NotificationSeverity.Warning, DateTimeOffset.UtcNow.AddHours(-2), null, null),
+                new(Guid.Parse("30000000-0000-0000-0000-000000000002"), 1, new(
+                    new("New statistics pages", "Your riding sessions now show sets and moving time."),
+                    new("Nye statistikksider", "Øktene dine viser nå drag og tid i bevegelse.")),
+                    VeloTime.Module.Notifications.Interface.NotificationSeverity.Info, DateTimeOffset.UtcNow.AddDays(-1), null, null),
+            ]), null);
+        if (Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_NOTICES") == "1")
         {
-            nameof(INotificationsService.ActiveAsync) => new NotificationUiSnapshot(new VeloTime.Module.Notifications.Interface.Data.ActiveNotificationsDTO(
-                DateTimeOffset.UtcNow, null, []), true),
-            _ => throw new NotSupportedException(method.Name)
-        }));
+            var now = DateTimeOffset.UtcNow;
+            notices.Admin.AddRange(
+            [
+                new(Guid.Parse("30000000-0000-0000-0000-000000000001"), 1, new(
+                    new("Track closed Saturday", "The velodrome is closed for maintenance on Saturday 6 December. Timing resumes on Sunday."),
+                    new("Banen er stengt lørdag", "Velodromen er stengt for vedlikehold lørdag 6. desember. Tidtakingen starter igjen søndag.")),
+                    VeloTime.Module.Notifications.Interface.NotificationSeverity.Warning, new(VeloTime.Module.Notifications.Interface.NotificationAudienceKind.Everyone),
+                    now.AddHours(-2), now.AddDays(5), now.AddHours(-3), now.AddHours(-3)),
+                new(Guid.Parse("30000000-0000-0000-0000-000000000003"), 2, new(
+                    new("Coaches meeting", "Coaches meet in the infield at 18:00 on Thursday."),
+                    new("Trenermøte", "Trenerne møtes på innerbanen klokka 18 torsdag.")),
+                    VeloTime.Module.Notifications.Interface.NotificationSeverity.Info, new(VeloTime.Module.Notifications.Interface.NotificationAudienceKind.Role, Role: "coach"),
+                    now.AddDays(2), now.AddDays(4), now.AddDays(-1), now.AddDays(-1)),
+                new(Guid.Parse("30000000-0000-0000-0000-000000000004"), 3, new(
+                    new("Timing outage", "Lap times from this morning are delayed."),
+                    new("Feil i tidtakingen", "Rundetider fra i morges er forsinket.")),
+                    VeloTime.Module.Notifications.Interface.NotificationSeverity.Error, new(VeloTime.Module.Notifications.Interface.NotificationAudienceKind.Authenticated),
+                    now.AddDays(-3), now.AddDays(-2), now.AddDays(-3), now.AddDays(-2)),
+            ]);
+        }
 
         // Admin reference pages: installations in each reachability state and a recompute backlog with one running job.
         builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<IInfrastructureAdministrationService>((method, _) => method.Name switch

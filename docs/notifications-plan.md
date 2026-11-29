@@ -67,10 +67,10 @@ the field.
 | Who / how long | Today | New |
 |---|---|---|
 | Signed-in, "don't show again" or "hide for a day" | Server table `account_dismissal` | Server table `notice_hide` |
-| Signed-in, "this browser session" | Server table keyed by Keycloak `sid` | Session cookie set by the BFF |
-| Anonymous | `sessionStorage`, per tab, via JS interop | Persistent cookie, about 30 days |
+| Signed-in, "this browser session" | Server table keyed by Keycloak `sid` | Session cookie `vt_hidden_session` set by the BFF |
+| Anonymous | `sessionStorage`, per tab, via JS interop | Persistent cookie `vt_hidden`, about 30 days |
 
-The cookie (`vt_hidden`) holds only notice ids and hide-until times, pruned to active notices. The BFF reads it when
+The cookies hold only notice ids, the option and when it was hidden, pruned to active notices. The BFF reads it when
 serving the active list, so the prerendered first paint is already correct. `SameSite=Lax`, `Secure`, `HttpOnly`.
 It stores a choice the visitor made, so it is strictly functional and needs no consent banner.
 
@@ -102,8 +102,8 @@ It stores a choice the visitor made, so it is strictly functional and needs no c
   the cookie.
 - Admin editor: the same validation rules as the server (shared from the Interface project) run in the form and are
   shown on the field. The server returns `ValidationProblem` keyed by field. A version conflict shows "Someone else
-  changed this notice" with "Load their version", keeping the draft visible. A server outage is shown to admins,
-  who can retry.
+  changed this notice" with "Load their version" or "Save mine over theirs", keeping the draft visible. A server
+  outage is shown to admins, who can retry; a failed save keeps the draft.
 
 ## Architecture
 
@@ -120,7 +120,7 @@ It stores a choice the visitor made, so it is strictly functional and needs no c
 
 | Route | Purpose |
 |---|---|
-| `GET /api/notifications/active` | Notices active now or starting within 24 h for the caller, each with the caller's `hiddenUntil`, plus `nextChangeAt`. Unpaged, capped at 50 with a logged warning. ETag. |
+| `GET /api/notifications/active` | Notices active now or starting within 24 h for the caller, each with the caller's `hiddenUntil`, plus `nextChangeAt`. Unpaged, capped at 50 with a logged warning. |
 | `PUT /api/notifications/{id}/hide` | Body `{ "for": "good" \| "day" \| "session" }` (session is handled by the BFF cookie). Idempotent; unknown or ended notice returns 204. |
 | `DELETE /api/notifications/{id}/hide` | Show again. Idempotent. |
 | `GET/POST/PUT /api/admin/notifications`, `POST .../{id}/end` | Admin CRUD, unpaged list, `ValidationProblem` with field errors, 409 on version conflict. |
@@ -130,7 +130,8 @@ Returning notices that start within a day lets the client show them at the exact
 ### WebUI
 
 - BFF: the same `/api/notifications/*` routes, proxied with the user token when signed in. For anonymous visitors
-  and session-only hides it reads and writes `vt_hidden` and merges it into the result. No custom headers and no
+  and session-only hides it reads and writes the hide cookies and merges them into the result. It sets an ETag on
+  the active list and answers 304 when it is unchanged. No custom headers and no
   refusal to fall back to the public list.
 - Client: `NotificationsHttpService` on the shared `HttpClient` with `BffAntiforgeryHandler`. `notifications.js` is
   deleted.
@@ -166,6 +167,10 @@ Stacked PRs into `v2`, each deployable on its own.
    no policy editor.
 4. **Platform cleanup.** Topology, AppHost, Helm values, infra repo (topic, subscription, processor deployment), and
    a rewritten `docs/notifications-platform.md`. Infra PR lands together with this phase.
+
+All four phases are done. The topology job does not delete undeclared topics, so the unused
+`velotime-notifications` topic is removed from the Service Bus namespace by hand once (see
+[notifications-platform.md](notifications-platform.md)).
 
 ## Decisions (owner, 2026-11-29)
 

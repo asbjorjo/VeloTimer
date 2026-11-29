@@ -5,203 +5,322 @@
 @inherits PresentationComponentBase
 @inject INotificationsService Notices
 @inject UnsavedChangesTracker Unsaved
-@inject NotificationUiState UiState
+@inject NotificationsState Reader
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject TimeProvider Clock
 @implements IDisposable
 
 <PageTitle>@L["Notifications"]</PageTitle>
-<MudText Typo="Typo.h4">@L["Notifications"]</MudText>
-@if (_error is not null)
-{
-    <MudAlert Severity="Severity.Error" role="alert">@L[_error]</MudAlert>
-    <MudButton OnClick="Load" Disabled="_busy">@L["Retry"]</MudButton>
-    @if (_editing is not null) { <MudButton OnClick="ReloadEditor" Disabled="_busy">@L["NotificationsReloadEditor"]</MudButton> }
-}
-@if (_status is not null) { <MudText role="status">@L[_status]</MudText> }
-@if (_busy) { <MudProgressLinear Indeterminate="true" aria-label="@L["NotificationsLoading"]" /> }
-<MudButton OnClick="New" Disabled="_busy || _editorOpen" Variant="Variant.Filled">@L["NotificationsCreate"]</MudButton>
-<MudButton OnClick="Load" Disabled="_busy">@L["NotificationsRefreshList"]</MudButton>
-@if (_loaded && !_busy && _items.Count == 0 && _error is null) { <MudText role="status">@L["NotificationsEmpty"]</MudText> }
-@foreach (var notice in _items)
-{
-    <MudPaper Class="pa-3 my-2" @key="notice.Id">
-        <MudText Typo="Typo.subtitle1">@NotificationLabels.Text(notice.Content).Title</MudText>
-        <MudText>@L["Notifications" + notice.Severity] · @L["NotificationsAudience" + notice.Audience.Kind]</MudText>
-        <MudText>@Display.Timestamp(notice.StartsAtUtc) — @Display.Timestamp(notice.EndsAtUtc)</MudText>
-        <MudButton OnClick="() => Edit(notice)" Disabled="_busy || _editorOpen">@L["Edit"]</MudButton>
-        @if (_ending == notice.Id)
-        {
-            <MudText role="alert">@L["NotificationsConfirmEnd"]</MudText>
-            <MudButton OnClick="() => End(notice)" Disabled="_busy" Color="Color.Error">@L["NotificationsEnd"]</MudButton>
-            <MudButton OnClick="() => _ending = null" Disabled="_busy">@L["Cancel"]</MudButton>
-        }
-        else { <MudButton OnClick="() => _ending = notice.Id" Disabled="_busy || _editorOpen">@L["NotificationsEnd"]</MudButton> }
-    </MudPaper>
-}
-@if (_editorOpen)
-{
-    <MudPaper Class="pa-4 my-4">
-        <MudText Typo="Typo.h5">@L[_editing is null ? "NotificationsCreate" : "Edit"]</MudText>
-        <MudText>@L["NotificationsPlainText"]</MudText>
-        <MudForm @ref="_form">
-            <MudTextField T="string" @bind-Value="_enTitle" Label="@L["NotificationsTitleEn"]" Required="true" RequiredError="@L["RequiredError"]" MaxLength="200" Disabled="_busy" />
-            <MudTextField T="string" @bind-Value="_enBody" Label="@L["NotificationsBodyEn"]" Required="true" RequiredError="@L["RequiredError"]" MaxLength="4000" Lines="3" Disabled="_busy" />
-            <MudTextField T="string" @bind-Value="_nbTitle" Label="@L["NotificationsTitleNb"]" Required="true" RequiredError="@L["RequiredError"]" MaxLength="200" Disabled="_busy" />
-            <MudTextField T="string" @bind-Value="_nbBody" Label="@L["NotificationsBodyNb"]" Required="true" RequiredError="@L["RequiredError"]" MaxLength="4000" Lines="3" Disabled="_busy" />
-            <MudSelect T="NotificationSeverity" @bind-Value="_severity" Label="@L["NotificationsSeverity"]" Disabled="_busy">
-                @foreach (var value in Enum.GetValues<NotificationSeverity>()) { <MudSelectItem Value="value">@L["Notifications" + value]</MudSelectItem> }
-            </MudSelect>
-            <MudSelect T="NotificationAudienceKind" @bind-Value="_audience" Label="@L["NotificationsAudience"]" Disabled="_busy">
-                @foreach (var value in Enum.GetValues<NotificationAudienceKind>()) { <MudSelectItem Value="value">@L["NotificationsAudience" + value]</MudSelectItem> }
-            </MudSelect>
-            @if (_audience == NotificationAudienceKind.Role) { <MudTextField T="string" @bind-Value="_role" Label="@L["NotificationsRole"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="_busy" /> }
-            @if (_audience == NotificationAudienceKind.User)
+<NavigationLock ConfirmExternalNavigation="Dirty" OnBeforeInternalNavigation="ConfirmNavigation" />
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <PageHeader Title="@L["Notifications"]" Subtitle="@L["NotificationsSubtitle"]">
+        <Actions>
+            <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_loading" aria-label="@L["Refresh"]" /></MudTooltip>
+            <MudButton StartIcon="@Icons.Material.Filled.Add" Color="Color.Primary" Variant="Variant.Filled" OnClick="New" Disabled="!Display.IsReady">@L["NotificationsCreate"]</MudButton>
+        </Actions>
+    </PageHeader>
+    @if (_error is not null) { <ErrorState Message="@L[_error]" OnRetry="Load" Retrying="_loading" /> }
+    <FilterBar Active="ActiveFilters" OnClearAll="ClearFilters">
+        <MudTextField @bind-Value="_search" Placeholder="@L["NotificationsSearch"]" Immediate="true" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@L["NotificationsSearch"]" />
+        <MudSelect T="NoticeFilter" @bind-Value="_filter" Label="@L["NotificationsShow"]" Variant="Variant.Outlined" Margin="Margin.Dense">
+            @foreach (var filter in Enum.GetValues<NoticeFilter>()) { <MudSelectItem T="NoticeFilter" Value="filter">@FilterLabel(filter)</MudSelectItem> }
+        </MudSelect>
+    </FilterBar>
+    <AdminTable T="NotificationAdministrationDTO" Items="@Visible" Loading="_loading" OnRowClick="Open"
+                EmptyTitle="@L[_items.Count == 0 ? "NotificationsEmpty" : "NotificationsNoneMatch"]" EmptyIcon="@Icons.Material.Outlined.Campaign">
+        <HeaderContent>
+            <MudTh>@L["NotificationsColumnNotice"]</MudTh><MudTh>@L["NotificationsSeverity"]</MudTh><MudTh>@L["Status"]</MudTh>
+            <MudTh>@L["NotificationsAudience"]</MudTh><MudTh>@L["NotificationsStart"]</MudTh><MudTh>@L["NotificationsEndTime"]</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="@L["NotificationsColumnNotice"]" Class="vt-wrap">
+                <span class="font-weight-medium">@NotificationLabels.Text(context.Content).Title</span>
+            </MudTd>
+            <MudTd DataLabel="@L["NotificationsSeverity"]">
+                <StatusChip Tone="NotificationLabels.Tone(context.Severity)" Icon="@NotificationLabels.Icon(context.Severity)" Text="@NotificationLabels.Severity(context.Severity, L)" />
+            </MudTd>
+            <MudTd DataLabel="@L["Status"]">@{ var state = StateOf(context); }<StatusChip Tone="StateTone(state)" Text="@L["NotificationsState" + state]" State="@state.ToString().ToLowerInvariant()" /></MudTd>
+            <MudTd DataLabel="@L["NotificationsAudience"]" Class="vt-wrap">@AudienceLabel(context.Audience)</MudTd>
+            <MudTd DataLabel="@L["NotificationsStart"]" title="@Display.Timestamp(context.StartsAtUtc)">@Display.ShortTimestamp(context.StartsAtUtc)</MudTd>
+            <MudTd DataLabel="@L["NotificationsEndTime"]" title="@Display.Timestamp(context.EndsAtUtc)">@(context.EndsAtUtc is { } end ? Display.ShortTimestamp(end) : L["NotificationsNoEnd"])</MudTd>
+        </RowTemplate>
+        <RowActions>
+            <MudMenuItem OnClick="() => Edit(context)" Icon="@Icons.Material.Filled.Edit">@L["Edit"]</MudMenuItem>
+            @if (StateOf(context) != NoticeState.Ended)
             {
-                <MudTextField T="string" @bind-Value="_issuer" Label="@L["NotificationsRecipientIssuer"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="_busy" />
-                <MudTextField T="string" @bind-Value="_subject" Label="@L["NotificationsRecipientSubject"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="_busy" />
-                <MudText>@L["NotificationsExactIdentity"]</MudText>
+                <MudMenuItem OnClick="() => End(context)" Disabled="_ending" Icon="@Icons.Material.Filled.StopCircle" IconColor="Color.Error">@L["NotificationsEnd"]</MudMenuItem>
             }
-            <ZonedInstantEditor Draft="_start" Label="@L["NotificationsStart"]" Disabled="_busy" />
-            <MudCheckBox T="bool" @bind-Value="_hasEnd" Label="@L["NotificationsHasEnd"]" Disabled="_busy" />
-            @if (_hasEnd) { <ZonedInstantEditor Draft="_end" Label="@L["NotificationsEndTime"]" Disabled="_busy" /> }
-            <MudText Typo="Typo.caption">@L["NotificationsHideOptionsBySeverity"]</MudText>
-        </MudForm>
-        <MudButton OnClick="Save" Disabled="_busy" Variant="Variant.Filled">@L["Save"]</MudButton>
-        <MudButton OnClick="CloseEditor" Disabled="_busy">@L["Cancel"]</MudButton>
-    </MudPaper>
-}
+        </RowActions>
+    </AdminTable>
+
+    <EditorDrawer Open="_editorOpen" Title="@L[_editing is null ? "NotificationsCreate" : "NotificationsEdit"]" Busy="_saving" OnClose="CloseEditor" Width="min(880px, 100vw)">
+        <ChildContent>
+            @if (_editorOpen)
+            {
+                @if (_conflict)
+                {
+                    <MudAlert Severity="Severity.Warning" Class="mb-4" role="alert">
+                        <span>@L["NotificationsVersionConflict"]</span>
+                        <div class="vt-editor-alert-actions">
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="LoadTheirs" Disabled="_saving">@L["NotificationsLoadTheirs"]</MudButton>
+                            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="KeepMine" Disabled="_saving">@L["NotificationsKeepMine"]</MudButton>
+                        </div>
+                    </MudAlert>
+                }
+                @if (_formError is not null) { <MudAlert Severity="Severity.Error" Class="mb-4" role="alert">@L[_formError]</MudAlert> }
+                @if (_attempted && _fieldErrors.Count > 0) { <MudAlert Severity="Severity.Error" Class="mb-4" role="alert">@L["NotificationsFixFields"]</MudAlert> }
+                <div class="vt-notice-editor">
+                    <div class="vt-notice-editor-fields">
+                        <section class="vt-editor-group">
+                            <h3 class="vt-editor-group-title">@L["NotificationsGroupMessage"]</h3>
+                            <MudSelect T="NotificationSeverity" @bind-Value="_draft.Severity" @bind-Value:after="Revalidate" Label="@L["NotificationsSeverity"]" Disabled="_saving"
+                                       Variant="Variant.Outlined" HelperText="@L["NotificationsSeverityHelp" + _draft.Severity]" Error="@Has("severity")" ErrorText="@Err("severity")">
+                                @foreach (var value in Enum.GetValues<NotificationSeverity>()) { <MudSelectItem Value="value">@NotificationLabels.Severity(value, L)</MudSelectItem> }
+                            </MudSelect>
+                            <MudTextField T="string" @bind-Value="_draft.EnglishTitle" @bind-Value:after="Revalidate" Immediate="true" Label="@L["NotificationsTitleEn"]" Variant="Variant.Outlined"
+                                          MaxLength="NotificationLimits.MaximumTitleLength" Counter="NotificationLimits.MaximumTitleLength" Disabled="_saving"
+                                          Error="@Has("content.english.title")" ErrorText="@Err("content.english.title")" />
+                            <MudTextField T="string" @bind-Value="_draft.EnglishBody" @bind-Value:after="Revalidate" Immediate="true" Label="@L["NotificationsBodyEn"]" Variant="Variant.Outlined" Lines="3" AutoGrow="true"
+                                          MaxLength="NotificationLimits.MaximumBodyLength" Counter="NotificationLimits.MaximumBodyLength" Disabled="_saving"
+                                          Error="@Has("content.english.body")" ErrorText="@Err("content.english.body")" />
+                            <MudTextField T="string" @bind-Value="_draft.NorwegianTitle" @bind-Value:after="Revalidate" Immediate="true" Label="@L["NotificationsTitleNb"]" Variant="Variant.Outlined"
+                                          MaxLength="NotificationLimits.MaximumTitleLength" Counter="NotificationLimits.MaximumTitleLength" Disabled="_saving"
+                                          Error="@Has("content.norwegianBokmal.title")" ErrorText="@Err("content.norwegianBokmal.title")" />
+                            <MudTextField T="string" @bind-Value="_draft.NorwegianBody" @bind-Value:after="Revalidate" Immediate="true" Label="@L["NotificationsBodyNb"]" Variant="Variant.Outlined" Lines="3" AutoGrow="true"
+                                          MaxLength="NotificationLimits.MaximumBodyLength" Counter="NotificationLimits.MaximumBodyLength" Disabled="_saving"
+                                          Error="@Has("content.norwegianBokmal.body")" ErrorText="@Err("content.norwegianBokmal.body")" />
+                            <MudText Typo="Typo.caption" Class="vt-muted">@L["NotificationsPlainText"]</MudText>
+                        </section>
+                        <section class="vt-editor-group">
+                            <h3 class="vt-editor-group-title">@L["NotificationsGroupAudience"]</h3>
+                            <MudSelect T="NotificationAudienceKind" @bind-Value="_draft.Audience" @bind-Value:after="Revalidate" Label="@L["NotificationsAudience"]" Disabled="_saving"
+                                       Variant="Variant.Outlined" Error="@Has("audience.kind")" ErrorText="@Err("audience.kind")">
+                                @foreach (var value in Enum.GetValues<NotificationAudienceKind>()) { <MudSelectItem Value="value">@L["NotificationsAudience" + value]</MudSelectItem> }
+                            </MudSelect>
+                            @if (_draft.Audience == NotificationAudienceKind.Role)
+                            {
+                                <MudTextField T="string" @bind-Value="_draft.Role" @bind-Value:after="Revalidate" Immediate="true" Label="@L["NotificationsRole"]" Variant="Variant.Outlined" Disabled="_saving"
+                                              Error="@Has("audience.role")" ErrorText="@Err("audience.role")" />
+                            }
+                            @if (_draft.Audience == NotificationAudienceKind.User)
+                            {
+                                <MudTextField T="string" @bind-Value="_draft.Issuer" @bind-Value:after="Revalidate" Immediate="true" Label="@L["NotificationsRecipientIssuer"]" Variant="Variant.Outlined" Disabled="_saving"
+                                              Error="@Has("audience.recipientIssuer")" ErrorText="@Err("audience.recipientIssuer")" />
+                                <MudTextField T="string" @bind-Value="_draft.Subject" @bind-Value:after="Revalidate" Immediate="true" Label="@L["NotificationsRecipientSubject"]" Variant="Variant.Outlined" Disabled="_saving"
+                                              Error="@Has("audience.recipientSubject")" ErrorText="@Err("audience.recipientSubject")" HelperText="@L["NotificationsExactIdentity"]" />
+                            }
+                        </section>
+                        <section class="vt-editor-group">
+                            <h3 class="vt-editor-group-title">@L["NotificationsGroupSchedule"]</h3>
+                            <ZonedInstantEditor Draft="_draft.Start" Label="@L["NotificationsStart"]" Disabled="_saving" Changed="Revalidate" />
+                            @if (Err("startsAtUtc") is { } startError) { <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@startError</MudText> }
+                            <MudCheckBox T="bool" @bind-Value="_draft.HasEnd" @bind-Value:after="Revalidate" Label="@L["NotificationsHasEnd"]" Disabled="_saving" />
+                            @if (_draft.HasEnd)
+                            {
+                                <ZonedInstantEditor Draft="_draft.End" Label="@L["NotificationsEndTime"]" Disabled="_saving" Changed="Revalidate" />
+                                @if (Err("endsAtUtc") is { } endError) { <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@endError</MudText> }
+                            }
+                        </section>
+                    </div>
+                    <NotificationPreview Content="_draft.Content" Severity="_draft.Severity" />
+                </div>
+            }
+        </ChildContent>
+        <Actions>
+            <MudButton OnClick="CloseEditor" Disabled="_saving">@L["Cancel"]</MudButton>
+            <MudButton StartIcon="@Icons.Material.Filled.Save" Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="@(_saving || _conflict)">@L["Save"]</MudButton>
+        </Actions>
+    </EditorDrawer>
+</MudContainer>
 
 @code {
+    private enum NoticeFilter { Current, Ended, All }
+    private enum NoticeState { Live, Scheduled, Ended }
+
     private readonly CancellationTokenSource _lifetime = new();
     private IReadOnlyList<NotificationAdministrationDTO> _items = [];
     private NotificationAdministrationDTO? _editing;
-    private MudForm? _form;
-    private bool _busy, _loaded, _editorOpen, _hasEnd;
-    private Guid? _ending;
-    private string? _error, _status;
-    private string _enTitle = "", _enBody = "", _nbTitle = "", _nbBody = "", _role = "", _issuer = "", _subject = "";
-    private NotificationSeverity _severity = NotificationSeverity.Info;
-    private NotificationAudienceKind _audience = NotificationAudienceKind.Everyone;
-    private ZonedInstantDraft _start = new(), _end = new();
+    private NotificationDraft _draft = new();
+    private string _original = "";
+    private IReadOnlyDictionary<string, string[]> _fieldErrors = new Dictionary<string, string[]>();
+    private bool _loading = true, _saving, _ending, _editorOpen, _attempted, _conflict;
+    private string? _error, _formError;
+    private string _search = "";
+    private NoticeFilter _filter = NoticeFilter.Current;
     private IDisposable? _dirtyRegistration;
-    private bool _disposed, _pending;
-    private int _epoch;
-    protected override void OnInitialized()
-    {
-        _dirtyRegistration = Unsaved.Register(() => _editorOpen);
-        UiState.AuthenticationChanged += AuthChanged; UiState.RefreshRequested += RefreshRequested;
-    }
-    private void AuthChanged()
-    {
-        if (UiState.Authenticated == false)
-        {
-            _epoch++; _items = []; CloseEditor(); _status = null; _error = "SignInRequired";
-            _ = InvokeAsync(StateHasChanged);
-        }
-    }
-    private void RefreshRequested() { if (UiState.Authenticated != false) _ = InvokeAsync(async () => { await Load(); StateHasChanged(); }); }
+
+    private bool Dirty => _editorOpen && _draft.Signature != _original;
+    private DateTimeOffset Now => Clock.GetUtcNow();
+
+    protected override void OnInitialized() => _dirtyRegistration = Unsaved.Register(() => Dirty);
     protected override async Task OnAfterRenderAsync(bool firstRender) { if (firstRender) { await Load(); StateHasChanged(); } }
+
     private async Task Load()
     {
-        if (_disposed) return;
-        if (_busy) { _pending = true; return; }
-        _busy = true; _error = null;
-        var epoch = _epoch;
-        try { var items = await Notices.AdministrationAsync(_lifetime.Token); if (epoch == _epoch && !_disposed) { _items = items; _loaded = true; } }
-        catch (NotificationUiException e) { Error(e); }
-        catch (OperationCanceledException) { }
+        _loading = true; _error = null;
+        try { _items = await Notices.AdministrationAsync(_lifetime.Token); }
+        catch (NotificationUiException e) { _error = e.Status == 400 ? "NotificationsFailed" : e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception) { _error = "NotificationsFailed"; }
-        finally { CompleteOperation(); }
+        finally { _loading = false; }
     }
-    private void New()
+
+    private IEnumerable<NotificationAdministrationDTO> Visible => _items
+        .Where(n => _filter switch { NoticeFilter.Current => StateOf(n) != NoticeState.Ended, NoticeFilter.Ended => StateOf(n) == NoticeState.Ended, _ => true })
+        .Where(n => string.IsNullOrWhiteSpace(_search) ||
+            $"{n.Content.English.Title} {n.Content.NorwegianBokmal.Title} {n.Content.English.Body} {n.Content.NorwegianBokmal.Body}".Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))
+        .OrderBy(n => StateOf(n)).ThenByDescending(n => n.StartsAtUtc);
+
+    private NoticeState StateOf(NotificationAdministrationDTO notice) =>
+        notice.EndsAtUtc is { } end && end <= Now ? NoticeState.Ended : notice.StartsAtUtc > Now ? NoticeState.Scheduled : NoticeState.Live;
+    private static StatusTone StateTone(NoticeState state) => state switch
     {
-        _editing = null; _editorOpen = true; _error = _status = null; _ending = null;
-        _enTitle = _enBody = _nbTitle = _nbBody = _role = _issuer = _subject = "";
-        _audience = NotificationAudienceKind.Everyone; _severity = NotificationSeverity.Info;
-        _hasEnd = false;
-        _start = ZonedInstantDraft.FromInstant(DateTimeOffset.UtcNow, Display);
-        _end = ZonedInstantDraft.FromInstant(DateTimeOffset.UtcNow.AddDays(1), Display);
-    }
-    private void Edit(NotificationAdministrationDTO notice)
+        NoticeState.Live => StatusTone.Live,
+        NoticeState.Scheduled => StatusTone.Info,
+        _ => StatusTone.Neutral
+    };
+    private string AudienceLabel(NotificationAudienceDTO audience) => audience.Kind switch
     {
-        _editing = notice; _editorOpen = true; _error = _status = null; _ending = null;
-        _enTitle = notice.Content.English.Title; _enBody = notice.Content.English.Body;
-        _nbTitle = notice.Content.NorwegianBokmal.Title; _nbBody = notice.Content.NorwegianBokmal.Body;
-        _severity = notice.Severity; _audience = notice.Audience.Kind;
-        _role = notice.Audience.Role ?? ""; _issuer = notice.Audience.RecipientIssuer ?? ""; _subject = notice.Audience.RecipientSubject ?? "";
-        _start = ZonedInstantDraft.FromInstant(notice.StartsAtUtc, Display); _hasEnd = notice.EndsAtUtc.HasValue;
-        _end = ZonedInstantDraft.FromInstant(notice.EndsAtUtc ?? notice.StartsAtUtc.AddDays(1), Display);
+        NotificationAudienceKind.Role => L["NotificationsAudienceRoleNamed", audience.Role ?? ""],
+        NotificationAudienceKind.User => L["NotificationsAudienceUserNamed", audience.RecipientSubject ?? ""],
+        _ => L["NotificationsAudience" + audience.Kind]
+    };
+    private string FilterLabel(NoticeFilter filter) => filter switch
+    {
+        NoticeFilter.Current => L["NotificationsShowCurrent"],
+        NoticeFilter.Ended => L["NotificationsShowEnded"],
+        _ => L["All"]
+    };
+    private IReadOnlyList<ActiveFilter> ActiveFilters
+    {
+        get
+        {
+            var active = new List<ActiveFilter>();
+            if (!string.IsNullOrWhiteSpace(_search)) active.Add(new($"“{_search}”", () => { _search = ""; return Task.CompletedTask; }));
+            if (_filter != NoticeFilter.Current) active.Add(new(FilterLabel(_filter), () => { _filter = NoticeFilter.Current; return Task.CompletedTask; }));
+            return active;
+        }
     }
+    private Task ClearFilters() { _search = ""; _filter = NoticeFilter.Current; return Task.CompletedTask; }
+
+    private bool Has(string field) => _fieldErrors.ContainsKey(field);
+    private string? Err(string field)
+    {
+        if (!_fieldErrors.TryGetValue(field, out var codes) || codes.Length == 0) return null;
+        return codes[0] switch
+        {
+            NotificationRules.Required => L["RequiredError"],
+            NotificationRules.TooLong => L["NotificationsFieldTooLong", field.EndsWith(".title", StringComparison.Ordinal) ? NotificationLimits.MaximumTitleLength : NotificationLimits.MaximumBodyLength],
+            NotificationRules.EndBeforeStart => L["NotificationsFieldEndBeforeStart"],
+            _ => L["NotificationsFieldInvalid"]
+        };
+    }
+
+    private void Open(TableRowClickEventArgs<NotificationAdministrationDTO> args) { if (args.Item is { } item) Edit(item); }
+    private void New() => Begin(null, NotificationDraft.New(Now, Display));
+    private void Edit(NotificationAdministrationDTO notice) => Begin(notice, NotificationDraft.From(notice, Display));
+    private void Begin(NotificationAdministrationDTO? notice, NotificationDraft draft)
+    {
+        _editing = notice; _draft = draft; _original = draft.Signature;
+        _editorOpen = true; _attempted = _conflict = false; _formError = null;
+        _fieldErrors = new Dictionary<string, string[]>();
+    }
+
+    private void Revalidate() { if (_attempted) _fieldErrors = _draft.Build(Display).Errors; }
+
     private async Task Save()
     {
-        if (_busy) return;
-        await _form!.ValidateAsync();
-        if (!_form.IsValid) return;
-        _busy = true; _error = _status = null;
-        var epoch = _epoch;
+        if (_saving) return;
+        _attempted = true; _formError = null;
+        var built = _draft.Build(Display);
+        _fieldErrors = built.Errors;
+        if (built.Request is not { } request) return;
+        _saving = true;
         try
         {
-            var content = new NotificationContentDTO(new(_enTitle, _enBody), new(_nbTitle, _nbBody));
-            var audience = new NotificationAudienceDTO(_audience, _audience == NotificationAudienceKind.Role ? _role : null,
-                _audience == NotificationAudienceKind.User ? _issuer : null, _audience == NotificationAudienceKind.User ? _subject : null);
-            var start = _start.Resolve(Display);
-            DateTimeOffset? end = _hasEnd ? _end.Resolve(Display) : null;
-            if (end.HasValue && end <= start) throw new PresentationValidationException("NotificationsInvalidSchedule");
             var saved = _editing is null ?
-                await Notices.CreateAsync(new(content, _severity, audience, start, end), _lifetime.Token) :
-                await Notices.UpdateAsync(_editing.Id, new(_editing.Version, content, _severity, audience, start, end), _lifetime.Token);
-            if (epoch != _epoch || _disposed) return;
-            _items = _items.Where(n => n.Id != saved.Id).Append(saved).OrderByDescending(n => n.StartsAtUtc).ToList();
-            CloseEditor(); _status = "NotificationsSaved";
+                await Notices.CreateAsync(request, _lifetime.Token) :
+                await Notices.UpdateAsync(_editing.Id, new(_editing.Version, request.Content, request.Severity, request.Audience, request.StartsAtUtc, request.EndsAtUtc), _lifetime.Token);
+            _items = _items.Where(n => n.Id != saved.Id).Append(saved).ToList();
+            _editorOpen = false; _editing = null;
+            Snackbar.Add(L["NotificationsSaved"], Severity.Success);
+            // The admin's own bell and banner show the change at once.
+            _ = Reader.RefreshAsync();
         }
-        catch (NotificationUiException e) { Error(e); }
-        catch (PresentationValidationException e) { _error = e.ResourceKey; }
-        catch (OperationCanceledException) { }
-        catch (Exception) { _error = "NotificationsFailed"; }
-        finally { CompleteOperation(); }
+        catch (NotificationUiException e) { SaveFailed(e); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _formError = "NotificationsSaveFailed"; }
+        finally { _saving = false; }
     }
-    private async Task ReloadEditor()
+
+    private void SaveFailed(NotificationUiException e)
     {
-        if (_editing is null || _busy) return;
-        _busy = true;
-        var epoch = _epoch;
-        try { var notice = await Notices.GetAsync(_editing.Id, _lifetime.Token); if (epoch == _epoch && !_disposed) Edit(notice); }
-        catch (NotificationUiException e) { Error(e); }
-        catch (OperationCanceledException) { }
-        catch (Exception) { _error = "NotificationsFailed"; }
-        finally { CompleteOperation(); }
+        if (e.Status == 409 && e.Code == NotificationErrorCodes.VersionConflict) { _conflict = true; return; }
+        if (e.Status == 400 && e.Errors.Count > 0) { _fieldErrors = e.Errors; return; }
+        _formError = e.Status switch
+        {
+            401 or 403 or 404 => e.ResourceKey,
+            400 => "NotificationsInvalidRequest",
+            _ => "NotificationsSaveFailed"
+        };
     }
+
+    /// <summary>Replaces the draft with the version someone else saved.</summary>
+    private Task LoadTheirs() => Latest(latest => { Begin(latest, NotificationDraft.From(latest, Display)); Snackbar.Add(L["NotificationsLoadedTheirs"], Severity.Info); });
+
+    /// <summary>Keeps the draft and saves it over the version someone else saved.</summary>
+    private Task KeepMine() => Latest(latest => { _editing = latest; _conflict = false; }, save: true);
+
+    private async Task Latest(Action<NotificationAdministrationDTO> apply, bool save = false)
+    {
+        if (_editing is null || _saving) return;
+        _saving = true; _formError = null;
+        try
+        {
+            var latest = await Notices.GetAsync(_editing.Id, _lifetime.Token);
+            _items = _items.Select(n => n.Id == latest.Id ? latest : n).ToList();
+            apply(latest);
+        }
+        catch (NotificationUiException e) { _formError = e.Status is 401 or 403 or 404 ? e.ResourceKey : "NotificationsSaveFailed"; return; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+        catch (Exception) { _formError = "NotificationsSaveFailed"; return; }
+        finally { _saving = false; }
+        if (save) await Save();
+    }
+
     private async Task End(NotificationAdministrationDTO notice)
     {
-        if (_busy) return;
-        _busy = true; _error = _status = null;
-        var epoch = _epoch;
+        if (_ending) return;
+        if (await Dialogs.ShowMessageBoxAsync(L["NotificationsEndQuestion"], L["NotificationsEndConfirm", NotificationLabels.Text(notice.Content).Title],
+                yesText: L["NotificationsEnd"], cancelText: L["Cancel"]) != true) return;
+        _ending = true;
         try
         {
             var saved = await Notices.EndAsync(notice.Id, notice.Version, _lifetime.Token);
-            if (epoch != _epoch || _disposed) return;
             _items = _items.Select(n => n.Id == saved.Id ? saved : n).ToList();
-            _ending = null; _status = "NotificationsEnded";
+            Snackbar.Add(L["NotificationsEnded"], Severity.Success);
+            _ = Reader.RefreshAsync();
         }
-        catch (NotificationUiException e) { Error(e); }
-        catch (OperationCanceledException) { }
-        catch (Exception) { _error = "NotificationsFailed"; }
-        finally { CompleteOperation(); }
+        catch (NotificationUiException e) when (e.Status == 409)
+        {
+            Snackbar.Add(L["NotificationsEndConflict"], Severity.Warning);
+            await Load();
+        }
+        catch (NotificationUiException e) { Snackbar.Add(L[e.Status is 401 or 403 or 404 ? e.ResourceKey : "NotificationsEndFailed"], Severity.Error); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { Snackbar.Add(L["NotificationsEndFailed"], Severity.Error); }
+        finally { _ending = false; }
     }
-    private void CompleteOperation()
-    {
-        _busy = false;
-        if (_pending && !_disposed) { _pending = false; RefreshRequested(); }
-    }
-    private void Error(NotificationUiException e)
-    {
-        _error = e.ResourceKey;
-        if (e.Status is 401 or 403) { _items = []; CloseEditor(); }
-    }
-    private void CloseEditor() { _editorOpen = false; _editing = null; }
+
+    private async Task<bool> Discard() => !Dirty ||
+        await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["UnsavedChangesLost"], yesText: L["NotificationsDiscard"], cancelText: L["KeepEditingAction"]) == true;
+    private async Task CloseEditor() { if (await Discard()) { _editorOpen = false; _editing = null; } }
+    private async Task ConfirmNavigation(LocationChangingContext context) { if (!await Discard()) context.PreventNavigation(); }
+
     public void Dispose()
     {
-        _disposed = true; _epoch++;
-        UiState.AuthenticationChanged -= AuthChanged; UiState.RefreshRequested -= RefreshRequested;
         _dirtyRegistration?.Dispose(); _lifetime.Cancel(); _lifetime.Dispose();
     }
 }

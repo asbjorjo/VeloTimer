@@ -29,7 +29,7 @@
                 EmptyTitle="@L["NoInstallations"]" EmptyIcon="@Icons.Material.Outlined.Sensors">
         <HeaderContent><MudTh>@L["Agent"]</MudTh><MudTh>@L["Status"]</MudTh><MudTh>@L["Facility"]</MudTh><MudTh>@L["System"]</MudTh><MudTh>@L["TimingPoints"]</MudTh><MudTh>@L["LastSeen"]</MudTh></HeaderContent>
         <RowTemplate>
-            <MudTd DataLabel="@L["Agent"]" Style="overflow-wrap:anywhere"><MudLink Href="@($"/admin/timing/installations/{context.Id}")" Typo="Typo.body2" Class="font-weight-medium">@context.AgentId</MudLink></MudTd>
+            <MudTd DataLabel="@L["Agent"]" Class="vt-wrap"><MudLink Href="@($"/admin/timing/installations/{context.Id}")" Typo="Typo.body2" Class="font-weight-medium">@context.AgentId</MudLink></MudTd>
             <MudTd DataLabel="@L["Status"]">@{ var (tone, text) = Status(context.LastSeen); }<StatusChip Tone="tone" Text="@text" State="@tone.ToString().ToLowerInvariant()" /></MudTd>
             <MudTd DataLabel="@L["Facility"]">@FacilityName(context.FacilityId)</MudTd><MudTd DataLabel="@L["System"]">@TimingSystemName(context.TimingSystem.Name)</MudTd>
             <MudTd DataLabel="@L["TimingPoints"]" Class="vt-num">@context.TimingPoints.Count</MudTd><MudTd DataLabel="@L["LastSeen"]">@Display.Timestamp(context.LastSeen)</MudTd>

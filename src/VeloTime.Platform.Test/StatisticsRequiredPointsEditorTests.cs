@@ -130,7 +130,7 @@ public sealed class StatisticsRequiredPointsEditorTests
             await test.Invoke("EditConfiguration", multi);
             test.Host.Refresh();
             Assert.Contains("inherit the required intermediate points", test.Html);
-            Assert.DoesNotContain("<fieldset", test.Html);
+            Assert.DoesNotContain("<fieldset class=\"pa-4", test.Html); // The required-points editor, not outlined inputs behind the drawer.
             await test.Invoke("Save");
             Assert.Null(Assert.Single(test.Requests).RequiredCoursePoints);
         });
@@ -208,7 +208,7 @@ public sealed class StatisticsRequiredPointsEditorTests
             {
                 await test.Invoke("EditConfiguration", test.Config);
                 test.Host.Refresh();
-                Assert.Contains("<fieldset", test.Html);
+                Assert.Contains("<fieldset class=\"pa-4", test.Html);
                 Assert.Contains(legend, test.Html);
                 Assert.Contains(clear, test.Html);
                 Assert.Contains(@"aria-live=""polite""", test.Html);

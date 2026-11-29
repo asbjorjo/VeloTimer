@@ -109,7 +109,6 @@ var profilesapi = builder.AddProject<Projects.VeloTime_Module_Profiles_Api>("mod
 var notificationsapi = builder.AddProject<Projects.VeloTime_Module_Notifications_Api>("module-notifications-api")
     .WithHttpEndpoint(name: "http")
     .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
-    .WithReference(cache)
     .WithReference(velotimedb)
     .WithReference(keycloak)
     .WaitFor(velotimedb);
@@ -144,7 +143,6 @@ builder.AddProject<Projects.VeloTime_Agent_Legacy>("agent-legacy")
 var frontend = builder.AddProject<Projects.VeloTime_WebUI_Mud>("frontend")
     .WithExternalHttpEndpoints()
     .WithReference(cache)
-    .WithReference(servicebusconnection)
     .WithReference(keycloak)
     .WithReference(facilityapi)
     .WithReference(statisticsapi)
@@ -180,7 +178,6 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["ConnectionStrings:MessageB
     var servicebusmanagement = builder.AddConnectionString("MessageBusManagement");
     var messagebustopology = builder.AddProject<Projects.VeloTime_MessageBus_Topology>("messagebus-topology")
         .WithReference(servicebusmanagement);
-    frontend.WaitForCompletion(messagebustopology);
     facilityapi.WaitForCompletion(messagebustopology);
     statisticsapi.WaitForCompletion(messagebustopology);
     timingapi.WaitForCompletion(messagebustopology);

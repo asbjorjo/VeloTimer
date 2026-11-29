@@ -338,10 +338,10 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
             var region = Renderer.ElementAttributes("div", "role", "region");
             Assert.Equal("Statistics entries", region["aria-label"]);
             Assert.Equal("0", region["tabindex"]);
-            Assert.Equal("overflow-x:auto; width:100%;", region["style"]);
+            Assert.Equal("vt-scroll-x", region["class"]);
             var table = Renderer.Components<MudTable<AdminStatisticsEntryDTO>>().Single();
             Assert.Equal(Breakpoint.None, table.Breakpoint);
-            Assert.Contains("min-width:80rem", table.Style);
+            Assert.Contains("vt-entries-table", table.Class);
         }
         public void AssertHeaderControls()
         {

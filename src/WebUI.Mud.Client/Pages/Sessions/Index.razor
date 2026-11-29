@@ -9,7 +9,7 @@
 @implements IDisposable
 
 <PageTitle>@L["MySessions"]</PageTitle>
-<MudContainer MaxWidth="MaxWidth.Large" Class="py-6" Style="min-width:0;">
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
     <PageHeader Title="@L["MySessions"]" Subtitle="@L["MySessionsDescription"]" />
     <FilterBar Active="@ActiveFilters" OnClearAll="ClearFacilityAsync">
         <MudSelect T="string" Value="@(_facilityId?.ToString("D") ?? "")" ValueChanged="FacilityChanged" Label="@L["Facility"]"
@@ -40,7 +40,7 @@
             <PageSection Title="@L["SessionTrend"]" Subtitle="@L["SessionTrendNote", RiderSessionRoutes.TrendSessions]" TestId="trend">
                 <Actions>
                     <MudSelect T="Guid" Value="_trendItem" ValueChanged="TrendItemChanged" Label="@L["SessionItem"]" Variant="Variant.Outlined"
-                               Dense="true" Style="min-width:14rem">
+                               Dense="true" Class="vt-select-wide">
                         @foreach (var item in _trendItems)
                         {
                             <MudSelectItem T="Guid" Value="item.StatisticsItemId">@item.Name</MudSelectItem>

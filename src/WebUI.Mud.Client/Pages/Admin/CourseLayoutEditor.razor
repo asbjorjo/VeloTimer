@@ -13,17 +13,32 @@
 <PageTitle>@L["CourseLayoutEditor"]</PageTitle>
 <NavigationLock ConfirmExternalNavigation="_dirty" OnBeforeInternalNavigation="ConfirmNavigation" />
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
-    <MudBreadcrumbs Items="@(new List<BreadcrumbItem> { new(L["Facilities"].Value, "/admin/facilities"), new(_facilityName, $"/admin/facilities/{FacilityId}/layouts"), new(L["Layout"].Value, null, true) })" />
-    <MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-4">@(_savedId.HasValue ? L["EditCourseLayout"] : L["NewCourseLayout"])</MudText>
-    @if (_error is not null) { <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert> }
+    <PageHeader Title="@(_savedId.HasValue ? L["EditCourseLayout"] : L["NewCourseLayout"])" Subtitle="@_facilityName">
+        <Actions>
+            <MudButton Href="@($"/admin/facilities/{FacilityId}/layouts")" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Disabled="_busy">@L["BackToLayouts"]</MudButton>
+        </Actions>
+    </PageHeader>
+    @if (_error is not null) { <ErrorState Message="@_error" /> }
     @if (_loading) { <MudProgressLinear Indeterminate="true" /> }
     else if (_found)
     {
         <MudForm @ref="_form">
-            <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-4">
-                <MudText Typo="Typo.h6">@L["Coursepoints"]</MudText><MudSpacer />
-                <MudButton StartIcon="@Icons.Material.Filled.AddLocationAlt" OnClick="AddPoint" Disabled="_busy">@L["NewPoint"]</MudButton>
-            </MudStack>
+            <PageSection Title="@L["Segments"]" Subtitle="@($"{_segments.Sum(segment => segment.Length).ToString("G", _editorSettings.NumberCulture)} {_editorSettings.DistanceUnit}")" TestId="layout-segments">
+                <Actions>
+                    <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddSegment" Disabled="@(_busy || _points.Count == 0)">@L["AddSegment"]</MudButton>
+                </Actions>
+                <ChildContent>
+                    <div class="vt-layout-grid">
+                        <div>@SegmentTable</div>
+                        <TrackDiagram Segments="DiagramSegments" Label="@L["CourseLayoutDiagram"]" Caption="@L["CourseLayoutDiagramHelp"]" />
+                    </div>
+                </ChildContent>
+            </PageSection>
+            <PageSection Title="@L["Coursepoints"]" TestId="layout-points">
+                <Actions>
+                    <MudButton StartIcon="@Icons.Material.Filled.AddLocationAlt" Variant="Variant.Outlined" OnClick="AddPoint" Disabled="_busy">@L["NewPoint"]</MudButton>
+                </Actions>
+                <ChildContent>
             <MudGrid Class="mb-4">
                 <MudItem xs="12" sm="9">
                     <MudSelect T="Guid?" @bind-Value="_reuseId" Label="@L["ReuseCoursepoint"]" Clearable="true" Disabled="_busy">
@@ -33,7 +48,7 @@
                 </MudItem>
                 <MudItem xs="12" sm="3" Class="d-flex align-center"><MudTooltip Text="@L["AddSelectedPoint"]"><MudIconButton Icon="@Icons.Material.Filled.Add" OnClick="ReusePoint" Disabled="@(_busy || !_reuseId.HasValue)" aria-label="@L["AddSelectedPoint"]" /></MudTooltip></MudItem>
             </MudGrid>
-            <MudTable T="EditablePoint" Items="_points" Dense="true" Elevation="0" Class="mb-6">
+            <MudTable T="EditablePoint" Items="_points" Dense="true" Elevation="0" Class="vt-admin-table">
                 <HeaderContent><MudTh>@L["Name"]</MudTh><MudTh>@L["TimingPoint"]</MudTh><MudTh /></HeaderContent>
                 <RowTemplate>
                     <MudTd DataLabel="@L["Name"]"><MudTextField @bind-Value="context.Name" @bind-Value:after="MarkDirty" Required="true" RequiredError="@L["RequiredError"]" Margin="Margin.Dense" Disabled="_busy" /></MudTd>
@@ -42,8 +57,9 @@
                 </RowTemplate>
                 <NoRecordsContent><MudText>@L["NoCoursepoints"]</MudText></NoRecordsContent>
             </MudTable>
-            <MudPaper Outlined="true" Class="pa-4 mb-6">
-                <MudText Typo="Typo.h6" GutterBottom="true">@L["TimingAssociationAdmin"]</MudText>
+                </ChildContent>
+            </PageSection>
+            <PageSection Title="@L["TimingAssociationAdmin"]" TestId="layout-association">
                 <MudSelect T="Guid?" Value="_associationCoursePointId" ValueChanged="SelectAssociationCoursePoint" Label="@L["Coursepoint"]" Disabled="@(_busy || _dirty || _conflictPreview is not null)">
                     @foreach (var point in _facilityPoints) { <MudSelectItem T="Guid?" Value="@((Guid?)point.Id)">@point.Name</MudSelectItem> }
                 </MudSelect>
@@ -108,34 +124,10 @@
                         <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAssociation" Disabled="@(_busy || _dirty || !_editorSettings.IsReady)">@L["SaveAssociation"]</MudButton>
                     }
                 }
-            </MudPaper>
-            <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-4">
-                <MudText Typo="Typo.h6">@L["Segments"]</MudText><MudSpacer /><MudText>@_segments.Sum(segment => segment.Length).ToString("G", _editorSettings.NumberCulture) @_editorSettings.DistanceUnit</MudText>
-                <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="AddSegment" Disabled="@(_busy || _points.Count == 0)">@L["AddSegment"]</MudButton>
-            </MudStack>
-            <MudTable T="EditableSegment" Items="_segments" Dense="true" Elevation="0" Class="mb-6">
-                <HeaderContent><MudTh>@L["Order"]</MudTh><MudTh>@L["Start"]</MudTh><MudTh>@L["End"]</MudTh><MudTh>@L["LengthInUnit", _editorSettings.DistanceUnit]</MudTh><MudTh /></HeaderContent>
-                <RowTemplate>
-                    <MudTd DataLabel="@L["Order"]">@(_segments.IndexOf(context) + 1)</MudTd>
-                    <MudTd DataLabel="@L["Start"]"><MudSelect T="Guid?" @bind-Value="context.StartId" @bind-Value:after="MarkDirty" Required="true" RequiredError="@L["RequiredError"]" Margin="Margin.Dense" Disabled="_busy">
-                        @foreach (var point in _points) { <MudSelectItem T="Guid?" Value="@((Guid?)point.Id)">@point.Name</MudSelectItem> }
-                    </MudSelect></MudTd>
-                    <MudTd DataLabel="@L["End"]"><MudSelect T="Guid?" @bind-Value="context.EndId" @bind-Value:after="MarkDirty" Required="true" RequiredError="@L["RequiredError"]" Margin="Margin.Dense" Disabled="_busy">
-                        @foreach (var point in _points) { <MudSelectItem T="Guid?" Value="@((Guid?)point.Id)">@point.Name</MudSelectItem> }
-                    </MudSelect></MudTd>
-                    <MudTd DataLabel="@L["LengthInUnit", _editorSettings.DistanceUnit]"><MudNumericField T="double" @bind-Value="context.Length" @bind-Value:after="MarkDirty" Min="@_editorSettings.DistanceFromMetres(0.001)" Culture="_editorSettings.NumberCulture" Required="true" RequiredError="@L["RequiredError"]" Margin="Margin.Dense" Disabled="_busy" /></MudTd>
-                    <MudTd DataLabel="@L["Actions"]">
-                        <MudTooltip Text="@L["MoveSegmentUp"]"><MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" OnClick="() => Move(context, -1)" Disabled="@(_busy || _segments.IndexOf(context) == 0)" aria-label="@L["MoveSegmentUp"]" /></MudTooltip>
-                        <MudTooltip Text="@L["MoveSegmentDown"]"><MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" OnClick="() => Move(context, 1)" Disabled="@(_busy || _segments.IndexOf(context) == _segments.Count - 1)" aria-label="@L["MoveSegmentDown"]" /></MudTooltip>
-                        <MudTooltip Text="@L["RemoveSegment"]"><MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" OnClick="() => RemoveSegment(context)" Disabled="_busy" aria-label="@L["RemoveSegment"]" /></MudTooltip>
-                    </MudTd>
-                </RowTemplate>
-                <NoRecordsContent><MudText>@L["NoSegments"]</MudText></NoRecordsContent>
-            </MudTable>
+            </PageSection>
             @if (_savedId.HasValue)
             {
-                <MudPaper Outlined="true" Class="pa-4 mb-6">
-                    <MudText Typo="Typo.subtitle1">@L["LayoutRevisionInterval"]</MudText>
+                <PageSection Title="@L["LayoutRevisionInterval"]" TestId="layout-revision">
                     <MudAlert Severity="Severity.Info" Class="my-2">@L["LayoutRevisionIntervalHelp"]</MudAlert>
                     <MudCheckBox T="bool" @bind-Value="_revisionFromUnbounded" @bind-Value:after="RevisionInputChanged" Label="@L["NoLowerBound"]" Disabled="@(_busy || _revisionPreview is not null)" />
                     @if (!_revisionFromUnbounded) { <ZonedInstantEditor Draft="_revisionFromDraft" EditorSettings="_editorSettings" Label="@L["From"]" Required="false" Disabled="@(_busy || _revisionPreview is not null)" Changed="RevisionInputChanged" /> }
@@ -157,17 +149,15 @@
                             <MudButton OnClick="ClearRevisionConflict" Disabled="_busy">@L["Cancel"]</MudButton>
                         </MudStack>
                     }
-                </MudPaper>
+                </PageSection>
             }
-            <MudStack Row="true" Spacing="3">
+            <div class="@(_dirty ? "vt-save-bar vt-save-bar-dirty vt-save-bar-page" : "vt-save-bar")">
                 <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Save" OnClick="Save" Disabled="@(_busy || !_dirty || _revisionPreview is not null || (_savedId.HasValue && !_editorSettings.IsReady))">@L["SaveLayout"]</MudButton>
-                <MudButton Href="@($"/admin/facilities/{FacilityId}/layouts")" Disabled="_busy">@L["BackToLayouts"]</MudButton>
-            </MudStack>
+            </div>
         </MudForm>
         @if (_savedId.HasValue)
         {
-            <MudPaper Outlined="true" Class="pa-4 mt-6">
-                <MudText Typo="Typo.h6" GutterBottom="true">@L["LayoutHistory"]</MudText>
+            <PageSection Title="@L["LayoutHistory"]" Class="mt-6" TestId="layout-history">
                 @if (_historyLoading) { <MudProgressLinear Indeterminate="true" Class="my-2" /> }
                 else if (_historyError is not null) { <MudAlert Severity="Severity.Error" role="alert" Class="my-2">@_historyError</MudAlert> }
                 else if (_history is { } history)
@@ -206,12 +196,42 @@
                     @if (_assignmentError is not null) { <MudAlert Severity="Severity.Error" role="alert" Class="my-2">@_assignmentError</MudAlert> }
                     <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAssignment" Disabled="@(_busy || !_editorSettings.IsReady)">@L["SaveLayoutInUse"]</MudButton>
                 }
-            </MudPaper>
+            </PageSection>
         }
     }
 </MudContainer>
 
 @code {
+    private RenderFragment SegmentTable => @<text>
+            <MudTable T="EditableSegment" Items="_segments" Dense="true" Elevation="0" Class="vt-admin-table">
+                <HeaderContent><MudTh>@L["Order"]</MudTh><MudTh>@L["Start"]</MudTh><MudTh>@L["End"]</MudTh><MudTh>@L["LengthInUnit", _editorSettings.DistanceUnit]</MudTh><MudTh /></HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="@L["Order"]">@(_segments.IndexOf(context) + 1)</MudTd>
+                    <MudTd DataLabel="@L["Start"]"><MudSelect T="Guid?" @bind-Value="context.StartId" @bind-Value:after="MarkDirty" Required="true" RequiredError="@L["RequiredError"]" Margin="Margin.Dense" Disabled="_busy">
+                        @foreach (var point in _points) { <MudSelectItem T="Guid?" Value="@((Guid?)point.Id)">@point.Name</MudSelectItem> }
+                    </MudSelect></MudTd>
+                    <MudTd DataLabel="@L["End"]"><MudSelect T="Guid?" @bind-Value="context.EndId" @bind-Value:after="MarkDirty" Required="true" RequiredError="@L["RequiredError"]" Margin="Margin.Dense" Disabled="_busy">
+                        @foreach (var point in _points) { <MudSelectItem T="Guid?" Value="@((Guid?)point.Id)">@point.Name</MudSelectItem> }
+                    </MudSelect></MudTd>
+                    <MudTd DataLabel="@L["LengthInUnit", _editorSettings.DistanceUnit]"><MudNumericField T="double" @bind-Value="context.Length" @bind-Value:after="MarkDirty" Min="@_editorSettings.DistanceFromMetres(0.001)" Culture="_editorSettings.NumberCulture" Required="true" RequiredError="@L["RequiredError"]" Margin="Margin.Dense" Disabled="_busy" /></MudTd>
+                    <MudTd DataLabel="@L["Actions"]">
+                        <MudTooltip Text="@L["MoveSegmentUp"]"><MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" OnClick="() => Move(context, -1)" Disabled="@(_busy || _segments.IndexOf(context) == 0)" aria-label="@L["MoveSegmentUp"]" /></MudTooltip>
+                        <MudTooltip Text="@L["MoveSegmentDown"]"><MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" OnClick="() => Move(context, 1)" Disabled="@(_busy || _segments.IndexOf(context) == _segments.Count - 1)" aria-label="@L["MoveSegmentDown"]" /></MudTooltip>
+                        <MudTooltip Text="@L["RemoveSegment"]"><MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" OnClick="() => RemoveSegment(context)" Disabled="_busy" aria-label="@L["RemoveSegment"]" /></MudTooltip>
+                    </MudTd>
+                </RowTemplate>
+                <NoRecordsContent><MudText>@L["NoSegments"]</MudText></NoRecordsContent>
+            </MudTable>
+    </text>;
+
+    private IReadOnlyList<TrackDiagram.Segment> DiagramSegments => _segments.Select(segment =>
+    {
+        var start = _points.FirstOrDefault(point => point.Id == segment.StartId);
+        var end = _points.FirstOrDefault(point => point.Id == segment.EndId);
+        return new TrackDiagram.Segment(PointLabel(start), PointLabel(end), Math.Max(segment.Length, 0),
+            start?.TimingPointId is not null, end?.TimingPointId is not null);
+    }).ToList();
+    private string PointLabel(EditablePoint? point) => point is null ? "?" : string.IsNullOrWhiteSpace(point.Name) ? L["UnnamedCoursePoint"].Value : point.Name;
     [Parameter] public Guid FacilityId { get; set; }
     [Parameter] public Guid? LayoutId { get; set; }
     private readonly CancellationTokenSource _lifetime = new();
