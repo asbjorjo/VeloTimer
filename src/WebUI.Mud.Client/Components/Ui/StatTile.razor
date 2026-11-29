@@ -1,0 +1,44 @@
+@* Overline label, big tabular value with unit, optional caption, delta and sparkline. *@
+<div class="vt-stat-tile vt-tone-@Tone.ToString().ToLowerInvariant() @Class" data-testid="@TestId">
+    <div class="vt-overline">@Label</div>
+    @if (Loading)
+    {
+        <MudSkeleton SkeletonType="SkeletonType.Text" Width="60%" Height="44px" />
+    }
+    else
+    {
+        <div class="vt-stat-value">@Value@if (!string.IsNullOrEmpty(Unit)) {<span class="vt-stat-unit">@Unit</span>}</div>
+        @if (!string.IsNullOrEmpty(Delta))
+        {
+            <div class="vt-stat-delta @(DeltaPositive == false ? "down" : "up")">@Delta</div>
+        }
+        @if (!string.IsNullOrEmpty(Caption))
+        {
+            <div class="vt-stat-caption">@Caption</div>
+        }
+        @ChildContent
+        @if (Trend is { Count: > 1 } && Trend.Any(value => value.HasValue))
+        {
+            <svg class="vt-stat-trend" viewBox="0 0 120 28" preserveAspectRatio="none" role="img" aria-label="@TrendLabel">
+                <polyline fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"
+                          points="@ChartColors.SparklinePoints(Trend, 120, 26)" />
+            </svg>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public string? Unit { get; set; }
+    [Parameter] public string? Caption { get; set; }
+    [Parameter] public string? Delta { get; set; }
+    [Parameter] public bool? DeltaPositive { get; set; }
+    [Parameter] public StatusTone Tone { get; set; } = StatusTone.Neutral;
+    [Parameter] public IReadOnlyList<double?>? Trend { get; set; }
+    [Parameter] public string? TrendLabel { get; set; }
+    [Parameter] public bool Loading { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string? TestId { get; set; }
+}

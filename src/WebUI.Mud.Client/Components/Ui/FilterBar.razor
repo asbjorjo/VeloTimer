@@ -1,0 +1,42 @@
+@* Primary filters inline, the rest behind "More filters", active filters as removable chips.
+   Filters apply on change; pages keep them in the URL query. *@
+<section class="vt-filter-bar @Class" aria-label="@(Label ?? L["Filters"])">
+    <div class="vt-filter-row">
+        @ChildContent
+        @if (MoreContent is not null)
+        {
+            <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Tune" OnClick="() => _more = !_more"
+                       aria-expanded="@(_more ? "true" : "false")">@L["MoreFilters"]</MudButton>
+        }
+    </div>
+    @if (MoreContent is not null && _more)
+    {
+        <div class="vt-filter-more">@MoreContent</div>
+    }
+    @if (Active is { Count: > 0 })
+    {
+        <div class="vt-filter-chips">
+            @foreach (var filter in Active)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined" OnClose="@(_ => filter.Remove())">@filter.Label</MudChip>
+            }
+            @if (OnClearAll.HasDelegate)
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="OnClearAll">@L["ClearFilters"]</MudButton>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private bool _more;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? MoreContent { get; set; }
+    [Parameter] public IReadOnlyList<ActiveFilter>? Active { get; set; }
+    [Parameter] public EventCallback OnClearAll { get; set; }
+    [Parameter] public bool MoreOpen { get; set; }
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    protected override void OnInitialized() => _more = MoreOpen;
+}

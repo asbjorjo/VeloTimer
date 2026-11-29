@@ -1,0 +1,41 @@
+@* Time series in theme colours; series keep the same colour order on every page. *@
+<div class="vt-trend @Class" data-chart="@Key">
+    @if (Title is not null)
+    {
+        <MudText Typo="Typo.subtitle1" HtmlTag="h3">@Title</MudText>
+    }
+    @if (Note is not null)
+    {
+        <MudText Typo="Typo.caption" Class="vt-muted">@Note</MudText>
+    }
+    @if (Series.Count == 0 || Series.All(series => series.Data.Count == 0))
+    {
+        <EmptyState Title="@(EmptyText ?? L["NoChartData"])" Icon="@Icons.Material.Outlined.ShowChart" />
+    }
+    else
+    {
+        <MudChart T="double" ChartType="ChartType.Timeseries" ChartSeries="Series" ChartOptions="ThemedOptions" Width="100%" Height="@Height"
+                  LegendPosition="Position.Bottom" />
+    }
+</div>
+
+@code {
+    [Parameter] public string? Key { get; set; }
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Note { get; set; }
+    [Parameter] public List<ChartSeries<double>> Series { get; set; } = [];
+    [Parameter] public TimeSeriesChartOptions? Options { get; set; }
+    [Parameter] public string Height { get; set; } = "260px";
+    [Parameter] public string? EmptyText { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    private TimeSeriesChartOptions ThemedOptions
+    {
+        get
+        {
+            var options = Options ?? new TimeSeriesChartOptions { ShowDataMarkers = false };
+            options.ChartPalette = ChartColors.Palette;
+            return options;
+        }
+    }
+}
