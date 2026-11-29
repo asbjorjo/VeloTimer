@@ -52,7 +52,8 @@
         <div class="vt-tiles">
             @if (status.LastSeen is { } last)
             {
-                <StatTile Label="@L["LastSeen"]" Value="@Display.ShortTimestamp(last.Time)" Caption="@Location(last)" Tone="StatusTone.Info" TestId="transponder-last-seen" />
+                <StatTile Label="@L["LastSeen"]" Value="@Display.Local(last.Time).ToString("t", Display.DateTimeCulture)"
+                          Caption="@($"{Display.Local(last.Time).ToString("d", Display.DateTimeCulture)} · {Location(last)}")" Tone="StatusTone.Info" TestId="transponder-last-seen" />
             }
             else
             {
@@ -60,7 +61,7 @@
             }
             <StatTile Label="@L["WarningsLast7Days"]" Value="@status.WarningCount.ToString("N0", Display.NumberCulture)"
                       Tone="@(status.WarningCount > 0 ? StatusTone.Warning : StatusTone.Success)"
-                      Caption="@($"{Format(status.WarningWindowStart)} — {Format(status.WarningWindowEnd)}")" TestId="transponder-warning-count" />
+                      Caption="@($"{Display.ShortTimestamp(status.WarningWindowStart)} – {Display.ShortTimestamp(status.WarningWindowEnd)}")" TestId="transponder-warning-count" />
             <StatTile Label="@(status.Administration ? L["OwnerHistory"] : L["YourOwnershipHistory"])" Value="@status.OwnershipCount.ToString("N0", Display.NumberCulture)" Tone="StatusTone.Neutral" />
         </div>
 
