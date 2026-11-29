@@ -78,7 +78,7 @@
                     <MudTextField T="string" InputId="public-statistics-max-time" @bind-Value="_maximumDuration" @bind-Value:after="DraftChanged" Immediate="true" Label="@L["MaximumDuration"]" Placeholder="hh:mm:ss.fff" Variant="Variant.Outlined" Margin="Margin.Dense" />
                     <MudTextField T="string" InputId="public-statistics-min-speed" @bind-Value="_minimumSpeed" @bind-Value:after="DraftChanged" Immediate="true" Label="@L["MinimumSpeedInUnit", (_speedFormSettings ?? Display).SpeedUnit]" Variant="Variant.Outlined" Margin="Margin.Dense" />
                     <MudTextField T="string" InputId="public-statistics-max-speed" @bind-Value="_maximumSpeed" @bind-Value:after="DraftChanged" Immediate="true" Label="@L["MaximumSpeedInUnit", (_speedFormSettings ?? Display).SpeedUnit]" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                    <MudText Typo="Typo.caption" Class="vt-muted" Style="flex-basis:100%">@L["PreferredStatisticsFilterHelp"]</MudText>
+                    <MudText Typo="Typo.caption" Class="vt-muted vt-full-row">@L["PreferredStatisticsFilterHelp"]</MudText>
                 </MoreContent>
             </FilterBar>
             @if (_draftError is not null)

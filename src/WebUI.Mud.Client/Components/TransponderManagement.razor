@@ -78,7 +78,7 @@
 @if (!Administration)
 {
     <div class="vt-filter-row mb-4">
-        <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" DebounceInterval="300" Placeholder="@L["SearchTransponders"]" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Margin="Margin.Dense" Variant="Variant.Outlined" Style="max-width:320px" />
+        <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" DebounceInterval="300" Placeholder="@L["SearchTransponders"]" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Margin="Margin.Dense" Variant="Variant.Outlined" Class="vt-max-320" />
         <MudCheckBox T="bool" Value="_showHistory" ValueChanged="HistoryChanged" Label="@L["IncludeHistory"]" />
         <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_busy" aria-label="@L["Refresh"]" /></MudTooltip>
     </div>

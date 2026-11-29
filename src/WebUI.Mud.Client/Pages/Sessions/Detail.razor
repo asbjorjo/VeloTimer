@@ -9,7 +9,7 @@
 @implements IDisposable
 
 <PageTitle>@L["SessionTitle"]</PageTitle>
-<MudContainer MaxWidth="MaxWidth.Large" Class="py-6" Style="min-width:0;">
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
     @if (_error is not null)
     {
         <PageHeader Title="@L["SessionTitle"]" Breadcrumbs="@Crumbs(L["SessionTitle"])" />
@@ -171,7 +171,7 @@
         <PageSection Title="@L["SessionEntries"]" TestId="entries">
             <Actions>
                 <MudSelect T="Guid" Value="_entriesItem" ValueChanged="EntriesItemChanged" Label="@L["SessionItem"]" Variant="Variant.Outlined"
-                           Dense="true" Style="min-width:14rem">
+                           Dense="true" Class="vt-select-wide">
                     @foreach (var best in _detail.Bests.Where(b => _shown.Contains(b.StatisticsItemId)))
                     {
                         <MudSelectItem T="Guid" Value="best.StatisticsItemId">@best.Name</MudSelectItem>

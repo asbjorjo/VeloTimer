@@ -45,7 +45,7 @@
             <Authorized Context="auth">
                 <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" aria-label="@L["AccountMenu"]">
                     <ActivatorContent Context="menu">
-                        <MudAvatar Size="Size.Small" Style="background: var(--vt-timber); color: var(--vt-ink); font-weight: 700; cursor: pointer;" aria-label="@L["AccountMenu"]">@Initials(auth.User)</MudAvatar>
+                        <MudAvatar Size="Size.Small" Class="vt-avatar" aria-label="@L["AccountMenu"]">@Initials(auth.User)</MudAvatar>
                     </ActivatorContent>
                     <ChildContent>
                         <MudText Typo="Typo.subtitle2" Class="px-4 pt-2 pb-1">@DisplayName(auth.User)</MudText>

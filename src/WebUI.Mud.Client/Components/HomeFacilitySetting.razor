@@ -11,7 +11,7 @@
     else
     {
         <MudSelect T="string" InputId="home-facility-select" Value="@(_selected?.ToString("D") ?? "")" ValueChanged="SaveAsync"
-                   Label="@L["HomeFacility"]" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(_busy || !_loaded)" Style="max-width:360px">
+                   Label="@L["HomeFacility"]" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(_busy || !_loaded)" Class="vt-max-360">
             <MudSelectItem T="string" Value="@string.Empty">@L["HomeFacilityNone"]</MudSelectItem>
             @foreach (var facility in _facilities)
             {

@@ -19,7 +19,7 @@
 <MudStack Spacing="1" Class="mt-2">
     @foreach (var owner in _results)
     {
-        <MudButton @key="owner.UserId" OnClick="() => Select(owner)" Disabled="Disabled" Style="justify-content:flex-start;text-align:left">
+        <MudButton @key="owner.UserId" OnClick="() => Select(owner)" Disabled="Disabled" Class="vt-text-start">
             <MudText>@DisplayName(owner)</MudText>
         </MudButton>
     }

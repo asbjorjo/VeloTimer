@@ -1,8 +1,11 @@
 @page "/access-denied"
 
 <PageTitle>@L["AccessDenied"]</PageTitle>
-<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
-    <MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-4">@L["AccessDenied"]</MudText>
-    <MudAlert Severity="Severity.Warning" Class="mb-4">@L["NoPermission"]</MudAlert>
-    <MudButton Href="/" StartIcon="@Icons.Material.Filled.Home" Color="Color.Primary">@L["Home"]</MudButton>
+<MudContainer MaxWidth="MaxWidth.Medium" Class="py-6">
+    <PageHeader Title="@L["AccessDenied"]" />
+    <EmptyState Title="@L["NoPermission"]" Icon="@Icons.Material.Outlined.Lock">
+        <Action>
+            <MudButton Href="/" StartIcon="@Icons.Material.Filled.Home" Variant="Variant.Filled" Color="Color.Primary">@L["Home"]</MudButton>
+        </Action>
+    </EmptyState>
 </MudContainer>
