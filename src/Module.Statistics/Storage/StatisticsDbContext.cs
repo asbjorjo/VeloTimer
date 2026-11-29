@@ -80,6 +80,9 @@ public class StatisticsDbContext : BaseDbContext
                 .HasDatabaseName("ix_riding_session_transponder_time");
             e.HasIndex(s => new { s.FacilityId, s.TimeEnd })
                 .HasDatabaseName("ix_riding_session_facility_time");
+            // A rider's own session list, newest first.
+            e.HasIndex(s => new { s.StatsProfileUserId, s.TimeStart })
+                .HasDatabaseName("ix_riding_session_owner_time");
         });
         modelBuilder.Entity<StatisticsItem>(e =>
         {
@@ -169,6 +172,9 @@ public class StatisticsDbContext : BaseDbContext
             e.HasIndex(s => new { s.Speed, s.Id })
                 .IsCreatedConcurrently()
                 .HasDatabaseName("ix_statistics_entry_speed_id");
+            // A rider's results in one riding session.
+            e.HasIndex(s => new { s.SessionId, s.StatsProfileUserId })
+                .HasDatabaseName("ix_statistics_entry_session");
             e.HasOne(e => e.StatisticsItem)
                 .WithMany()
                 .IsRequired()

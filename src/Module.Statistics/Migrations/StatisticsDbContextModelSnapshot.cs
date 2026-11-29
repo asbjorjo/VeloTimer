@@ -292,6 +292,14 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("facility_id");
 
+                    b.Property<double>("MaxSpeed")
+                        .HasColumnType("double precision")
+                        .HasColumnName("max_speed");
+
+                    b.Property<TimeSpan>("MovingTime")
+                        .HasColumnType("interval")
+                        .HasColumnName("moving_time");
+
                     b.Property<int>("PassingCount")
                         .HasColumnType("integer")
                         .HasColumnName("passing_count");
@@ -303,6 +311,10 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.Property<Guid>("StartPassingId")
                         .HasColumnType("uuid")
                         .HasColumnName("start_passing_id");
+
+                    b.Property<Guid?>("StatsProfileUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stats_profile_user_id");
 
                     b.Property<DateTime>("TimeEnd")
                         .HasColumnType("timestamp with time zone")
@@ -316,11 +328,18 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("transponder_id");
 
+                    b.Property<int>("ValidEntryCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("valid_entry_count");
+
                     b.HasKey("Id")
                         .HasName("pk_riding_session");
 
                     b.HasIndex("FacilityId", "TimeEnd")
                         .HasDatabaseName("ix_riding_session_facility_time");
+
+                    b.HasIndex("StatsProfileUserId", "TimeStart")
+                        .HasDatabaseName("ix_riding_session_owner_time");
 
                     b.HasIndex("TransponderId", "TimeStart", "TimeEnd")
                         .HasDatabaseName("ix_riding_session_transponder_time");
@@ -600,6 +619,9 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.HasIndex("Duration", "Id")
                         .HasDatabaseName("ix_statistics_entry_duration_id")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
+
+                    b.HasIndex("SessionId", "StatsProfileUserId")
+                        .HasDatabaseName("ix_statistics_entry_session");
 
                     b.HasIndex("Speed", "Id")
                         .HasDatabaseName("ix_statistics_entry_speed_id")

@@ -22,4 +22,13 @@ public class RidingSession
     public int SampleCount { get; set; }
     /// <summary>Sum of the session's sample distances, in metres.</summary>
     public double DistanceMetres { get; set; }
+    /// <summary>Sum of the session's sample durations, leaving out samples of
+    /// <see cref="Service.Recompute.SessionBuilder.MovingPause"/> or longer (stops on the infield).</summary>
+    public TimeSpan MovingTime { get; set; }
+    /// <summary>Fastest sample speed in metres per second; 0 when the session has no samples.</summary>
+    public double MaxSpeed { get; set; }
+    /// <summary>Valid Simple and Multi entries derived in the session. Riders only see sessions with at least one.</summary>
+    public int ValidEntryCount { get; set; }
+    /// <summary>The transponder's owner at <see cref="TimeStart"/>; null when the transponder had none.</summary>
+    public Guid? StatsProfileUserId { get; set; }
 }

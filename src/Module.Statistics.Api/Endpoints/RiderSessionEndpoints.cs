@@ -1,0 +1,161 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Statistics.Interface.Data;
+using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Storage;
+
+namespace VeloTime.Module.Statistics.Api.Endpoints;
+
+/// <summary>
+/// The signed-in rider's own riding sessions (see docs/rider-sessions-plan.md). Every route reads the subject from
+/// the token: a rider sees only sessions owned by them at their start, and only their own entries in them.
+/// Sessions without a valid entry (warm-ups with samples only) are not listed. Quantities use SI units.
+/// </summary>
+internal static class RiderSessionEndpoints
+{
+    internal const int MaxPageSize = 100;
+    internal const int MaxSamples = 5000;
+
+    internal static void MapRiderSessionEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var sessions = endpoints.MapGroup("/me/sessions").RequireAuthorization().WithTags(["RiderSessions"]);
+        sessions.MapGet("", List).WithName("ListOwnRidingSessions")
+            .WithSummary("List the signed-in rider's riding sessions with at least one valid result, newest first")
+            .Produces<RiderSessionsPageDTO>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+        sessions.MapGet("{id:guid}", Get).WithName("GetOwnRidingSession")
+            .WithSummary("Get one of the signed-in rider's sessions with the best valid result per statistics item")
+            .Produces<RiderSessionDetailDTO>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound);
+        sessions.MapGet("{id:guid}/entries", ListEntries).WithName("ListOwnRidingSessionEntries")
+            .WithSummary("List the signed-in rider's results in a session in time order, optionally for one statistics item")
+            .Produces<IReadOnlyList<RiderSessionEntryDTO>>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound);
+        sessions.MapGet("{id:guid}/samples", ListSamples).WithName("ListOwnRidingSessionSamples")
+            .WithSummary($"List up to {MaxSamples} samples of a session in time order")
+            .Produces<RiderSessionSamplesDTO>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound);
+    }
+
+    private static async Task<Results<Ok<RiderSessionsPageDTO>, ProblemHttpResult, ForbidHttpResult>> List(
+        ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, int offset = 0, int pageSize = 20)
+    {
+        if (Rider(user) is not { } rider) return TypedResults.Forbid();
+        if (offset < 0 || pageSize is < 1 or > MaxPageSize || offset > int.MaxValue - pageSize || facilityId == Guid.Empty
+            || (from.HasValue && to.HasValue && from >= to))
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
+                detail: $"Use a nonnegative offset, a page size of 1-{MaxPageSize}, a nonempty facility ID and from before to.");
+        http.Response.Headers.CacheControl = "no-store";
+
+        var query = Owned(storage, rider).Where(s => s.ValidEntryCount > 0);
+        if (facilityId is { } facility) query = query.Where(s => s.FacilityId == facility);
+        if (from is { } start) { var utc = start.UtcDateTime; query = query.Where(s => s.TimeEnd >= utc); }
+        if (to is { } end) { var utc = end.UtcDateTime; query = query.Where(s => s.TimeStart < utc); }
+        var page = await query.OrderByDescending(s => s.TimeStart).Skip(offset).Take(pageSize + 1).ToListAsync(cancellationToken);
+        var more = page.Count > pageSize;
+        if (more) page.RemoveAt(pageSize);
+
+        var items = await ItemsAsync(storage, rider, page.Select(s => s.Id).ToList(), cancellationToken);
+        return TypedResults.Ok(new RiderSessionsPageDTO(
+            page.Select(s => Summary(s, items.GetValueOrDefault(s.Id, []))).ToList(), more ? offset + pageSize : null));
+    }
+
+    private static async Task<Results<Ok<RiderSessionDetailDTO>, NotFound, ForbidHttpResult>> Get(
+        Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
+    {
+        if (Rider(user) is not { } rider) return TypedResults.Forbid();
+        http.Response.Headers.CacheControl = "no-store";
+        if (await Owned(storage, rider).SingleOrDefaultAsync(s => s.Id == id, cancellationToken) is not { } session)
+            return TypedResults.NotFound();
+
+        var entries = await storage.Set<StatisticsEntry>().AsNoTracking()
+            .Where(e => e.SessionId == id && e.StatsProfileUserId == rider)
+            .Select(e => new
+            {
+                e.Id, e.StatisticsItemId, Name = e.StatisticsItem.Name, ItemDistance = e.StatisticsItem.Distance,
+                e.TimeEnd, e.Duration, e.Speed, e.IsValid
+            })
+            .ToListAsync(cancellationToken);
+        var bests = entries.GroupBy(e => e.StatisticsItemId)
+            .Select(group =>
+            {
+                var best = group.Where(e => e.IsValid).OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).FirstOrDefault();
+                var first = group.First();
+                return new RiderSessionItemBestDTO(group.Key, first.Name, first.ItemDistance, best?.Id, best?.Duration, best?.Speed,
+                    best is null ? null : Utc(best.TimeEnd), group.Count(e => e.IsValid), group.Count());
+            })
+            .OrderBy(b => b.ItemDistanceMetres).ThenBy(b => b.Name, StringComparer.Ordinal).ThenBy(b => b.StatisticsItemId)
+            .ToList();
+        var items = bests.Select(b => new RiderSessionItemDTO(b.StatisticsItemId, b.Name)).ToList();
+        return TypedResults.Ok(new RiderSessionDetailDTO(Summary(session, items), bests));
+    }
+
+    private static async Task<Results<Ok<IReadOnlyList<RiderSessionEntryDTO>>, NotFound, ForbidHttpResult>> ListEntries(
+        Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        Guid? statisticsItemId = null)
+    {
+        if (Rider(user) is not { } rider) return TypedResults.Forbid();
+        http.Response.Headers.CacheControl = "no-store";
+        if (!await Owned(storage, rider).AnyAsync(s => s.Id == id, cancellationToken)) return TypedResults.NotFound();
+        var query = storage.Set<StatisticsEntry>().AsNoTracking().Where(e => e.SessionId == id && e.StatsProfileUserId == rider);
+        if (statisticsItemId is { } item) query = query.Where(e => e.StatisticsItemId == item);
+        var entries = await query.ToListAsync(cancellationToken);
+        return TypedResults.Ok<IReadOnlyList<RiderSessionEntryDTO>>(entries
+            .OrderBy(e => e.TimeEnd).ThenBy(e => e.TimeStart).ThenBy(e => e.Id)
+            .Select(e => new RiderSessionEntryDTO(e.Id, e.StatisticsItemId, Utc(e.TimeStart), Utc(e.TimeEnd), e.Duration, e.Speed,
+                e.DistanceMetres, e.IsValid, e.InvalidReason))
+            .ToList());
+    }
+
+    private static async Task<Results<Ok<RiderSessionSamplesDTO>, NotFound, ForbidHttpResult>> ListSamples(
+        Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
+    {
+        if (Rider(user) is not { } rider) return TypedResults.Forbid();
+        http.Response.Headers.CacheControl = "no-store";
+        if (!await Owned(storage, rider).AnyAsync(s => s.Id == id, cancellationToken)) return TypedResults.NotFound();
+        var samples = await storage.Set<Sample>().AsNoTracking().Where(s => s.SessionId == id)
+            .OrderBy(s => s.TimeStart).ThenBy(s => s.Id).Take(MaxSamples + 1).ToListAsync(cancellationToken);
+        var truncated = samples.Count > MaxSamples;
+        if (truncated) samples.RemoveAt(MaxSamples);
+        return TypedResults.Ok(new RiderSessionSamplesDTO(samples
+            .Select(s => new RiderSessionSampleDTO(Utc(s.TimeStart), Utc(s.TimeEnd), s.Duration, s.Distance, s.Speed)).ToList(), truncated));
+    }
+
+    private static IQueryable<RidingSession> Owned(StatisticsDbContext storage, Guid rider) =>
+        storage.Set<RidingSession>().AsNoTracking().Where(s => s.StatsProfileUserId == rider);
+
+    private static async Task<Dictionary<Guid, List<RiderSessionItemDTO>>> ItemsAsync(StatisticsDbContext storage, Guid rider,
+        List<Guid> sessionIds, CancellationToken cancellationToken)
+    {
+        if (sessionIds.Count == 0) return [];
+        var rows = await storage.Set<StatisticsEntry>().AsNoTracking()
+            .Where(e => sessionIds.Contains(e.SessionId) && e.StatsProfileUserId == rider)
+            .Select(e => new { e.SessionId, e.StatisticsItemId, e.StatisticsItem.Name, e.StatisticsItem.Distance })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return rows.GroupBy(r => r.SessionId).ToDictionary(g => g.Key, g => g
+            .OrderBy(r => r.Distance).ThenBy(r => r.Name, StringComparer.Ordinal).ThenBy(r => r.StatisticsItemId)
+            .Select(r => new RiderSessionItemDTO(r.StatisticsItemId, r.Name)).ToList());
+    }
+
+    private static RiderSessionSummaryDTO Summary(RidingSession s, IReadOnlyList<RiderSessionItemDTO> items) => new(
+        s.Id, s.FacilityId, Utc(s.TimeStart), Utc(s.TimeEnd), s.TimeEnd - s.TimeStart, s.MovingTime, s.DistanceMetres,
+        s.MovingTime > TimeSpan.Zero ? s.DistanceMetres / s.MovingTime.TotalSeconds : null,
+        s.SampleCount > 0 ? s.MaxSpeed : null, s.ValidEntryCount, items);
+
+    private static Guid? Rider(ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) && id != Guid.Empty
+            ? id : null;
+
+    private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
+}

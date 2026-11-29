@@ -157,6 +157,10 @@ public static class RecomputeDiff
         Set(to.PassingCount, from.PassingCount, v => to.PassingCount = v);
         Set(to.SampleCount, from.SampleCount, v => to.SampleCount = v);
         Set(to.DistanceMetres, from.DistanceMetres, v => to.DistanceMetres = v);
+        Set(to.MovingTime, from.MovingTime, v => to.MovingTime = v);
+        Set(to.MaxSpeed, from.MaxSpeed, v => to.MaxSpeed = v);
+        Set(to.ValidEntryCount, from.ValidEntryCount, v => to.ValidEntryCount = v);
+        Set(to.StatsProfileUserId, from.StatsProfileUserId, v => to.StatsProfileUserId = v);
         return changed;
 
         void Set<T>(T current, T value, Action<T> assign)
