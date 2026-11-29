@@ -369,6 +369,40 @@ public sealed class DisplayAdministrationTests
         Assert.True(saved.IsPreview);
     }
 
+    [Fact]
+    public void DraftKeepsFixedWindowBoundsThatAreNotLocalMidnightsUntilTheirDatesChange()
+    {
+        // 12:00 Oslo on 24 Dec to 18:30 Oslo on 31 Dec: shown as 24–31 Dec, but not local midnights.
+        var from = new DateTimeOffset(2026, 12, 24, 11, 0, 0, TimeSpan.Zero);
+        var to = new DateTimeOffset(2026, 12, 31, 17, 30, 0, TimeSpan.Zero);
+        var dto = DisplayEditorDraft.New(Guid.NewGuid(), "Window", "window") with
+        {
+            TimeZone = "Europe/Oslo",
+            Pages = [new(DisplayPageLayout.Single, 30, [new(0, DisplayPanelKind.Activity,
+                new(Period: new(DisplayPeriodKind.FixedWindow, FromUtc: from, ToUtc: to)))])]
+        };
+        var draft = DisplayEditorDraft.From(dto);
+        var panel = draft.Pages[0].Panels[0];
+        Assert.Equal(new DateTime(2026, 12, 24), panel.FromDate);
+        Assert.Equal(new DateTime(2026, 12, 31), panel.ToDate);
+
+        // An unrelated edit sends the bounds back as loaded.
+        draft.Name = "Renamed";
+        var period = draft.ToDto().Pages[0].Panels[0].Settings.Period!;
+        Assert.Equal(from, period.FromUtc);
+        Assert.Equal(to, period.ToUtc);
+
+        // The drawer works on a copy; changing one date moves only that bound to the local midnight.
+        var copy = panel.Copy();
+        copy.ToDate = new DateTime(2027, 1, 1);
+        period = copy.ToDto(TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo")).Settings.Period!;
+        Assert.Equal(from, period.FromUtc);
+        Assert.Equal(new DateTimeOffset(2027, 1, 1, 23, 0, 0, TimeSpan.Zero), period.ToUtc);
+        copy.FromDate = new DateTime(2026, 12, 25);
+        period = copy.ToDto(TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo")).Settings.Period!;
+        Assert.Equal(new DateTimeOffset(2026, 12, 24, 23, 0, 0, TimeSpan.Zero), period.FromUtc);
+    }
+
     // Images
 
     [Fact]

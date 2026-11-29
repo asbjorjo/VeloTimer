@@ -175,6 +175,14 @@ public sealed class DisplayPanelDraft
     public DisplayImageFit Fit { get; set; } = DisplayImageFit.Fit;
     public int? HighlightSeconds { get; set; }
 
+    // A loaded fixed window's UTC bounds and the dates shown for them. A bound whose date field is unchanged is sent
+    // back as loaded, so a window that does not start or end at a local midnight (set through the API, or under
+    // another zone) survives unrelated saves instead of moving to the shown date's midnight.
+    private DateTimeOffset? _loadedFromUtc;
+    private DateTimeOffset? _loadedToUtc;
+    private DateTime? _loadedFromDate;
+    private DateTime? _loadedToDate;
+
     public bool HasItem => Kind is DisplayPanelKind.LatestResults or DisplayPanelKind.Leaderboard;
     public bool HasPeriod => Kind is DisplayPanelKind.Leaderboard or DisplayPanelKind.LapTotals or DisplayPanelKind.Activity;
     public bool HasColumns => Kind is DisplayPanelKind.LatestResults or DisplayPanelKind.Leaderboard;
@@ -210,8 +218,16 @@ public sealed class DisplayPanelDraft
         {
             draft.PeriodKind = period.Kind;
             if (period.Days is { } days) draft.Days = days;
-            if (period.FromUtc is { } from) draft.FromDate = TimeZoneInfo.ConvertTime(from, zone).Date;
-            if (period.ToUtc is { } to) draft.ToDate = TimeZoneInfo.ConvertTime(to.AddTicks(-1), zone).Date;
+            if (period.FromUtc is { } from)
+            {
+                draft.FromDate = draft._loadedFromDate = TimeZoneInfo.ConvertTime(from, zone).Date;
+                draft._loadedFromUtc = from;
+            }
+            if (period.ToUtc is { } to)
+            {
+                draft.ToDate = draft._loadedToDate = TimeZoneInfo.ConvertTime(to.AddTicks(-1), zone).Date;
+                draft._loadedToUtc = to;
+            }
         }
         return draft;
     }
@@ -235,7 +251,9 @@ public sealed class DisplayPanelDraft
     private DisplayPeriodDTO Period(TimeZoneInfo zone) => PeriodKind switch
     {
         DisplayPeriodKind.LastNDays => new(PeriodKind, Days: Days),
-        DisplayPeriodKind.FixedWindow => new(PeriodKind, FromUtc: Midnight(FromDate, zone), ToUtc: Midnight(ToDate?.AddDays(1), zone)),
+        DisplayPeriodKind.FixedWindow => new(PeriodKind,
+            FromUtc: _loadedFromUtc is { } from && FromDate == _loadedFromDate ? from : Midnight(FromDate, zone),
+            ToUtc: _loadedToUtc is { } to && ToDate == _loadedToDate ? to : Midnight(ToDate?.AddDays(1), zone)),
         _ => new(PeriodKind)
     };
 
