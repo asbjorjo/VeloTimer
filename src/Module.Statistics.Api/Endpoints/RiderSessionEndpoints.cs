@@ -17,6 +17,7 @@ internal static class RiderSessionEndpoints
     internal const int MaxPageSize = 100;
     internal const int MaxSamples = 5000;
     internal const int MaxSelectedItems = 50;
+    internal const int MaxTrendSessions = 100;
 
     internal static void MapRiderSessionEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -29,6 +30,12 @@ internal static class RiderSessionEndpoints
         me.MapPut("/session-items", SaveSelectedItems).WithName("SaveOwnSessionItems")
             .WithSummary($"Replace the statistics items the signed-in rider shows on their session pages (at most {MaxSelectedItems})")
             .Produces<RiderSessionItemsDTO>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+        me.MapGet("/items/{statisticsItemId:guid}/session-bests", Trend).WithName("GetOwnItemSessionTrend")
+            .WithSummary($"Get the signed-in rider's best valid result for a statistics item in each of their latest sessions (at most {MaxTrendSessions}), oldest first")
+            .Produces<RiderItemTrendDTO>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
@@ -127,13 +134,25 @@ internal static class RiderSessionEndpoints
                 e.TimeEnd, e.Duration, e.Speed, e.IsValid
             })
             .ToListAsync(cancellationToken);
+        var itemIds = entries.Select(e => e.StatisticsItemId).Distinct().ToList();
+        var riderValid = storage.Set<StatisticsEntry>().AsNoTracking()
+            .Where(e => e.StatsProfileUserId == rider && e.IsValid && itemIds.Contains(e.StatisticsItemId));
+        var allTime = (await riderValid.GroupBy(e => e.StatisticsItemId)
+                .Select(g => g.OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id)
+                    .Select(e => new { e.StatisticsItemId, e.Id }).First())
+                .ToListAsync(cancellationToken))
+            .ToDictionary(b => b.StatisticsItemId, b => b.Id);
+        var previous = await PreviousBestsAsync(storage, rider, session, itemIds, cancellationToken);
         var bests = entries.GroupBy(e => e.StatisticsItemId)
             .Select(group =>
             {
                 var best = group.Where(e => e.IsValid).OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).FirstOrDefault();
                 var first = group.First();
+                var before = previous.GetValueOrDefault(group.Key);
                 return new RiderSessionItemBestDTO(group.Key, first.Name, first.ItemDistance, best?.Id, best?.Duration, best?.Speed,
-                    best is null ? null : Utc(best.TimeEnd), group.Count(e => e.IsValid), group.Count());
+                    best is null ? null : Utc(best.TimeEnd), group.Count(e => e.IsValid), group.Count(),
+                    best is not null && allTime.GetValueOrDefault(group.Key) == best.Id,
+                    before?.SessionId, before is null ? null : Utc(before.TimeStart), before?.Duration);
             })
             .OrderBy(b => b.ItemDistanceMetres).ThenBy(b => b.Name, StringComparer.Ordinal).ThenBy(b => b.StatisticsItemId)
             .ToList();
@@ -170,6 +189,52 @@ internal static class RiderSessionEndpoints
         if (truncated) samples.RemoveAt(MaxSamples);
         return TypedResults.Ok(new RiderSessionSamplesDTO(samples
             .Select(s => new RiderSessionSampleDTO(Utc(s.TimeStart), Utc(s.TimeEnd), s.Duration, s.Distance, s.Speed)).ToList(), truncated));
+    }
+
+    private sealed record PreviousBest(Guid SessionId, DateTime TimeStart, TimeSpan Duration);
+
+    /// <summary>
+    /// Per item, the rider's best in their latest owned session before <paramref name="session"/> that has a valid
+    /// result for the item. Sessions of one rider do not overlap, so earlier sessions start before this one.
+    /// </summary>
+    private static async Task<Dictionary<Guid, PreviousBest>> PreviousBestsAsync(StatisticsDbContext storage, Guid rider,
+        RidingSession session, List<Guid> itemIds, CancellationToken cancellationToken)
+    {
+        if (itemIds.Count == 0) return [];
+        var earlier = Owned(storage, rider).Where(s => s.TimeStart < session.TimeStart && s.Id != session.Id);
+        var bests = await storage.Set<StatisticsEntry>().AsNoTracking()
+            .Where(e => e.StatsProfileUserId == rider && e.IsValid && itemIds.Contains(e.StatisticsItemId))
+            .Join(earlier, e => e.SessionId, s => s.Id, (e, s) => new { e.StatisticsItemId, e.SessionId, s.TimeStart, e.Duration, e.TimeEnd, e.Id })
+            .GroupBy(e => new { e.StatisticsItemId, e.SessionId, e.TimeStart })
+            .Select(g => g.OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id)
+                .Select(e => new { e.StatisticsItemId, e.SessionId, e.TimeStart, e.Duration }).First())
+            .ToListAsync(cancellationToken);
+        return bests.GroupBy(b => b.StatisticsItemId).ToDictionary(g => g.Key, g =>
+        {
+            var latest = g.OrderByDescending(b => b.TimeStart).ThenByDescending(b => b.SessionId).First();
+            return new PreviousBest(latest.SessionId, latest.TimeStart, latest.Duration);
+        });
+    }
+
+    private static async Task<Results<Ok<RiderItemTrendDTO>, ProblemHttpResult, ForbidHttpResult>> Trend(
+        Guid statisticsItemId, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        int limit = 30)
+    {
+        if (Rider(user) is not { } rider) return TypedResults.Forbid();
+        if (statisticsItemId == Guid.Empty || limit is < 1 or > MaxTrendSessions)
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
+                detail: $"Use a nonempty statistics item ID and a limit of 1-{MaxTrendSessions}.");
+        http.Response.Headers.CacheControl = "no-store";
+        var points = await storage.Set<StatisticsEntry>().AsNoTracking()
+            .Where(e => e.StatsProfileUserId == rider && e.IsValid && e.StatisticsItemId == statisticsItemId)
+            .Join(Owned(storage, rider), e => e.SessionId, s => s.Id, (e, s) => new { e.SessionId, s.TimeStart, e.Duration, e.Speed, e.TimeEnd, e.Id })
+            .GroupBy(e => new { e.SessionId, e.TimeStart })
+            .Select(g => g.OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id)
+                .Select(e => new { e.SessionId, e.TimeStart, e.Duration, e.Speed }).First())
+            .ToListAsync(cancellationToken);
+        return TypedResults.Ok(new RiderItemTrendDTO(statisticsItemId, points
+            .OrderByDescending(p => p.TimeStart).ThenByDescending(p => p.SessionId).Take(limit).Reverse()
+            .Select(p => new RiderSessionBestPointDTO(p.SessionId, Utc(p.TimeStart), p.Duration, p.Speed)).ToList()));
     }
 
     private static IQueryable<RidingSession> Owned(StatisticsDbContext storage, Guid rider) =>

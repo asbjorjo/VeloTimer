@@ -33,6 +33,13 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains("0:17.500", html);
         Assert.Contains("Only the first 5,000 readings", html);
         Assert.DoesNotContain("Nothing to chart", html);
+        Assert.Contains(">PB<", html);
+        Assert.Contains("0.600 s faster", html);
+        Assert.Contains("±0.354 s (0:17.750)", html); // two valid laps: 17.5 s and 18 s
+        Assert.Contains("Fastest flying 500 m", html);
+        Assert.Contains("Fastest flying 1,000 m", html);
+        Assert.Contains($"href=\"api/me/sessions/{SessionId:D}/entries.csv\"", html);
+        Assert.Contains("download", html);
         Assert.Contains("<svg", html);
     }
 
@@ -52,8 +59,10 @@ public sealed class RiderSessionRenderingTests
             new(SessionId, FacilityId, Start, Start.AddMinutes(30), TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(25), 10000, 6.6, 15,
                 3, [new(Lap, "Lap"), new(Kilometre, "1 km")]),
             [
-                new(Lap, "Lap", 250, Guid.NewGuid(), TimeSpan.FromSeconds(17.5), 250 / 17.5, Start.AddMinutes(5), 2, 3),
-                new(Kilometre, "1 km", 1000, Guid.NewGuid(), TimeSpan.FromSeconds(75), 1000 / 75.0, Start.AddMinutes(10), 1, 1)
+                new(Lap, "Lap", 250, Guid.NewGuid(), TimeSpan.FromSeconds(17.5), 250 / 17.5, Start.AddMinutes(5), 2, 3,
+                    true, Guid.NewGuid(), Start.AddDays(-7), TimeSpan.FromSeconds(18.1)),
+                new(Kilometre, "1 km", 1000, Guid.NewGuid(), TimeSpan.FromSeconds(75), 1000 / 75.0, Start.AddMinutes(10), 1, 1,
+                    false, null, null, null)
             ]);
         IReadOnlyList<RiderSessionEntryDTO> entries =
         [

@@ -3,6 +3,7 @@
 @inherits PresentationComponentBase
 @using VeloTime.Module.Statistics.Interface.Data
 @using VeloTime.WebUI.Mud.Client.ViewModel
+@using MudBlazor.Charts
 @inject IRiderSessionService Sessions
 @inject IFacilityService Facilities
 @inject NavigationManager Navigation
@@ -34,6 +35,33 @@
     }
     else if (Display.IsReady)
     {
+        @if (_trendItems.Count > 0)
+        {
+            <MudPaper Outlined="true" Elevation="0" Class="pa-3 mb-4" data-chart="trend">
+                <MudText Typo="Typo.subtitle1" HtmlTag="h2">@L["SessionTrend"]</MudText>
+                <MudText Typo="Typo.caption">@L["SessionTrendNote", RiderSessionRoutes.TrendSessions]</MudText>
+                <MudSelect T="Guid" Value="_trendItem" ValueChanged="TrendItemChanged" Label="@L["SessionItem"]" Class="mb-2" Style="max-width:24rem">
+                    @foreach (var item in _trendItems)
+                    {
+                        <MudSelectItem T="Guid" Value="item.StatisticsItemId">@item.Name</MudSelectItem>
+                    }
+                </MudSelect>
+                @if (_trendError)
+                {
+                    <MudAlert Severity="Severity.Error" Dense="true" role="alert">@L["SessionTrendLoadFailed"]</MudAlert>
+                }
+                else if (_trend is { Sessions.Count: > 1 } trend)
+                {
+                    <MudChart T="double" ChartType="ChartType.Timeseries" ChartOptions="@RiderSessionExtras.TrendOptions(trend)"
+                              ChartSeries="@([RiderSessionExtras.Trend(trend, Display, _trendItems.FirstOrDefault(i => i.StatisticsItemId == _trendItem)?.Name ?? "")])"
+                              Width="100%" Height="220px" aria-label="@L["SessionTrend"]" />
+                }
+                else if (_trend is not null)
+                {
+                    <MudText Typo="Typo.body2">@L["SessionTrendTooFew"]</MudText>
+                }
+            </MudPaper>
+        }
         <MudTable T="RiderSessionSummaryDTO" Items="_sessions" Dense="true" Hover="true" Elevation="0" OnRowClick="Open" RowClass="cursor-pointer">
             <HeaderContent>
                 <MudTh>@L["Date"]</MudTh>
@@ -69,11 +97,18 @@
     private int? _nextOffset;
     private bool _loading;
     private string? _error;
+    private IReadOnlyList<Guid> _saved = [];
+    private IReadOnlyList<RiderSessionItemDTO> _trendItems = [];
+    private Guid _trendItem;
+    private RiderItemTrendDTO? _trend;
+    private bool _trendError;
 
     protected override async Task OnInitializedAsync()
     {
         try { _facilities = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).OrderBy(f => f.Name, StringComparer.CurrentCulture).ToList(); }
         catch (HttpRequestException) { _facilities = []; } // Names are a convenience; the list still works.
+        try { _saved = await Sessions.GetSelectedItemsAsync(_lifetime.Token); }
+        catch (HttpRequestException) { _saved = []; }
         await ReloadAsync();
     }
 
@@ -100,6 +135,9 @@
             var page = await Sessions.ListAsync(_facilityId, null, null, offset, RiderSessionRoutes.PageSize, _lifetime.Token);
             _sessions.AddRange(page.Sessions);
             _nextOffset = page.NextOffset;
+            _trendItems = RiderSessionExtras.TrendItems(_sessions, _saved);
+            if (_trendItems.Count > 0 && !_trendItems.Any(i => i.StatisticsItemId == _trendItem))
+                await TrendItemChanged(_trendItems[0].StatisticsItemId);
         }
         catch (HttpRequestException exception)
         {
@@ -111,6 +149,15 @@
             };
         }
         finally { _loading = false; }
+    }
+
+    private async Task TrendItemChanged(Guid item)
+    {
+        _trendItem = item;
+        _trend = null;
+        _trendError = false;
+        try { _trend = await Sessions.GetTrendAsync(item, RiderSessionRoutes.TrendSessions, _lifetime.Token); }
+        catch (HttpRequestException) { _trendError = true; }
     }
 
     private string FacilityName(Guid id) => _facilities.FirstOrDefault(f => f.Id == id)?.Name ?? "-";

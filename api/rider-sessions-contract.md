@@ -25,6 +25,11 @@ The summary plus one `RiderSessionItemBestDTO` per statistics item the rider has
 the best valid entry (shortest duration, then earliest end, then ID), and valid and total counts. Best fields are
 null when every attempt was invalid. Items sort by item distance, then name.
 
+`IsPersonalBest` is true when the session best is also the rider's all-time best valid result for the item (same
+ordering, so the first time a time was reached keeps the PB). `PreviousSessionId`, `PreviousSessionStart` and
+`PreviousBestDuration` describe the rider's latest earlier owned session with a valid result for the item; they are
+null when there is none.
+
 ## Entries
 
 `GET /api/statistics/me/sessions/{id}/entries?statisticsItemId` (`ListOwnRidingSessionEntries`)
@@ -36,6 +41,14 @@ The rider's entries in the session, valid or not, ordered by end time, optionall
 `GET /api/statistics/me/sessions/{id}/samples` (`ListOwnRidingSessionSamples`)
 
 The session's samples in start-time order, at most 5000; `Truncated` is true when there were more.
+
+## Trend
+
+`GET /api/statistics/me/items/{statisticsItemId}/session-bests?limit=30` (`GetOwnItemSessionTrend`)
+
+The rider's best valid result for the item in each of their latest `limit` owned sessions (1-100), oldest first,
+as `RiderItemTrendDTO`. An item the rider never rode returns an empty list; an empty item ID or a bad limit
+returns 400.
 
 ## Selected items
 

@@ -28,6 +28,22 @@ internal static class RiderSessionEndpoints
             http.Response.Headers.CacheControl = "no-store";
             return Results.Ok(await sessions.GetEntriesAsync(id, statisticsItemId, cancellationToken));
         });
+        me.MapGet("/sessions/{id:guid}/entries.csv", async (Guid id, HttpContext http, [Microsoft.AspNetCore.Mvc.FromServices] IRiderSessionService sessions,
+            CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            if (await sessions.GetAsync(id, cancellationToken) is not { } session) return Results.NotFound();
+            var entries = await sessions.GetEntriesAsync(id, null, cancellationToken);
+            var name = $"session-{session.Session.TimeStart.UtcDateTime:yyyyMMdd-HHmm}.csv";
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(Services.RiderSessionCsv.Write(session, entries)), "text/csv; charset=utf-8", name);
+        });
+        me.MapGet("/items/{statisticsItemId:guid}/session-bests", async (Guid statisticsItemId, HttpContext http,
+            [Microsoft.AspNetCore.Mvc.FromServices] IRiderSessionService sessions, CancellationToken cancellationToken, int limit = RiderSessionRoutes.TrendSessions) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            if (limit is < 1 or > 100) return Results.Problem(statusCode: 400, detail: "Use a limit of 1-100.");
+            return Results.Ok(await sessions.GetTrendAsync(statisticsItemId, limit, cancellationToken));
+        });
         me.MapGet("/sessions/{id:guid}/samples", async (Guid id, HttpContext http, [Microsoft.AspNetCore.Mvc.FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
         {
             http.Response.Headers.CacheControl = "no-store";

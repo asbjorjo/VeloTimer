@@ -919,4 +919,18 @@
   <data name="SessionChartEmpty" xml:space="preserve"><value>Ingenting å vise i diagram for denne økten.</value></data>
   <data name="SessionItemTimesChart" xml:space="preserve"><value>Tid per forsøk</value></data>
   <data name="SessionItemTimesChartNote" xml:space="preserve"><value>Sekunder for hvert gyldige forsøk på valgt element, gjennom økten.</value></data>
+  <data name="SessionExportCsv" xml:space="preserve"><value>Last ned CSV</value></data>
+  <data name="SessionFastestFlying" xml:space="preserve"><value>Raskeste flygende {0}</value></data>
+  <data name="SessionPersonalBest" xml:space="preserve"><value>PR</value></data>
+  <data name="SessionPersonalBestHint" xml:space="preserve"><value>Din beste noensinne for dette elementet</value></data>
+  <data name="SessionConsistency" xml:space="preserve"><value>Spredning (median)</value></data>
+  <data name="SessionConsistencyValue" xml:space="preserve"><value>±{0} s ({1})</value></data>
+  <data name="SessionGapToPrevious" xml:space="preserve"><value>mot forrige økt</value></data>
+  <data name="SessionGapFaster" xml:space="preserve"><value>{0} s raskere</value></data>
+  <data name="SessionGapSlower" xml:space="preserve"><value>{0} s tregere</value></data>
+  <data name="SessionGapSame" xml:space="preserve"><value>Likt</value></data>
+  <data name="SessionTrend" xml:space="preserve"><value>Utvikling over økter</value></data>
+  <data name="SessionTrendNote" xml:space="preserve"><value>Din beste tid per økt for valgt element, siste {0} økter.</value></data>
+  <data name="SessionTrendLoadFailed" xml:space="preserve"><value>Utviklingen kunne ikke lastes.</value></data>
+  <data name="SessionTrendTooFew" xml:space="preserve"><value>Kjør dette elementet i minst to økter for å se utviklingen.</value></data>
 </root>

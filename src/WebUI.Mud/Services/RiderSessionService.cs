@@ -26,7 +26,8 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
                 var detail = await statistics.GetOwnRidingSessionAsync(id, cancellationToken);
                 return new Contracts.RiderSessionDetailDTO(Map(detail.Session), detail.Bests.Select(best =>
                     new Contracts.RiderSessionItemBestDTO(best.StatisticsItemId, best.Name, best.ItemDistanceMetres, best.BestEntryId,
-                        OptionalDuration(best.BestDuration), best.BestSpeed, best.BestTimeEnd, best.ValidCount, best.TotalCount)).ToList());
+                        OptionalDuration(best.BestDuration), best.BestSpeed, best.BestTimeEnd, best.ValidCount, best.TotalCount,
+                        best.IsPersonalBest, best.PreviousSessionId, best.PreviousSessionStart, OptionalDuration(best.PreviousBestDuration))).ToList());
             });
         }
         catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
@@ -48,6 +49,14 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
             var samples = await statistics.ListOwnRidingSessionSamplesAsync(id, cancellationToken);
             return new Contracts.RiderSessionSamplesDTO(samples.Samples.Select(sample => new Contracts.RiderSessionSampleDTO(
                 sample.TimeStart, sample.TimeEnd, Duration(sample.Duration), sample.DistanceMetres, sample.Speed)).ToList(), samples.Truncated);
+        });
+
+    public Task<Contracts.RiderItemTrendDTO> GetTrendAsync(Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            var trend = await statistics.GetOwnItemSessionTrendAsync(statisticsItemId, limit, cancellationToken);
+            return new Contracts.RiderItemTrendDTO(trend.StatisticsItemId, trend.Sessions.Select(point =>
+                new Contracts.RiderSessionBestPointDTO(point.SessionId, point.TimeStart, Duration(point.BestDuration), point.BestSpeed)).ToList());
         });
 
     public Task<IReadOnlyList<Guid>> GetSelectedItemsAsync(CancellationToken cancellationToken = default) =>
