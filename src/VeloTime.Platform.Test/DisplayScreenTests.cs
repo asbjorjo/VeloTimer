@@ -1,0 +1,454 @@
+using System.Net;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using VeloTime.Module.Displays.Interface;
+using VeloTime.Module.Displays.Interface.Data;
+using VeloTime.WebUI.Mud.Client.Components.Displays;
+using VeloTime.WebUI.Mud.Displays;
+using VeloTime.WebUI.Mud.Endpoints;
+
+namespace VeloTime.Platform.Test;
+
+/// <summary>Info screens: the DisplayFrame markup, formatting, the text markup and the WebUI screen/BFF routes.</summary>
+public sealed class DisplayScreenTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 11, 29, 18, 30, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task Frame_RendersHeaderPanelsAndFooterInTheDisplayLanguageAndZone()
+    {
+        var html = await RenderFrame(DisplaySamples.Content(Now));
+
+        Assert.Contains("class=\"vt-display vt-display-theme-light vt-display-layout-twocolumns", html);
+        Assert.Contains("lang=\"en\"", html);
+        Assert.Contains("<h1 class=\"vt-display-title\">Sola Arena</h1>", html);
+        // 18:30 UTC is 19:30 in Oslo in November.
+        Assert.Contains("<time class=\"vt-display-clock\" data-display-clock>19:30</time>", html);
+        Assert.Contains("Updated <time data-display-updated>19:30:00</time>", html);
+        Assert.Contains("/bff/displays/assets/" + DisplaySamples.LeftLogo, html);
+        Assert.Equal(3, Count(html, "class=\"vt-display-sponsor\""));
+        Assert.Contains("class=\"vt-display-mark\">VeloTime<", html);
+        Assert.Contains("data-display-offline", html);
+        // Latest results: configured columns, splits, new rows, km/h from m/s (250 m in 17.2 s = 52.3 km/h).
+        Assert.Contains(">Rider<", html);
+        Assert.Contains(">km/h<", html);
+        Assert.Contains(">17.200<", html);
+        Assert.Contains(">52.3<", html);
+        Assert.Contains("8.400 · 8.800", WebUtility.HtmlDecode(html));
+        Assert.Equal(2, Count(html, "vt-display-row-new"));
+        Assert.Contains("vt-display-cell-clocktime", html);
+        // Leaderboard: competition ranks, podium marks and the period.
+        Assert.Contains("vt-display-podium-1", html);
+        Assert.Equal(2, Count(html, "vt-display-podium-2"));
+        Assert.DoesNotContain("vt-display-podium-3", html);
+        Assert.Contains("<span class=\"vt-display-panel-period\">Today</span>", html);
+        Assert.DoesNotContain("style=", html);
+    }
+
+    [Fact]
+    public async Task Frame_PageTitleReplacesTheHeaderTitleAndPagesWrap()
+    {
+        var content = DisplaySamples.Content(Now);
+        var html = await RenderFrame(content, page: 1);
+        Assert.Contains("<h1 class=\"vt-display-title\">This season</h1>", html);
+        Assert.Contains("vt-display-layout-grid2x2", html);
+        Assert.Contains("data-page=\"1\"", html);
+        Assert.Contains("<h1 class=\"vt-display-title\">This season</h1>", await RenderFrame(content, page: 5));
+
+        var titleImage = content with { Header = content.Header with { TitleAssetId = DisplaySamples.Poster } };
+        var first = await RenderFrame(titleImage);
+        Assert.Contains("class=\"vt-display-title-image\"", first);
+        Assert.DoesNotContain("vt-display-title\"", first);
+        Assert.DoesNotContain("vt-display-title-image", await RenderFrame(titleImage, page: 1));
+    }
+
+    [Fact]
+    public async Task Frame_ShowsNorwegianStringsAndUnits()
+    {
+        var html = WebUtility.HtmlDecode(await RenderFrame(DisplaySamples.Content(Now, DisplayTheme.Dark, DisplayLanguage.NorwegianBokmal), page: 1));
+        Assert.Contains("vt-display-theme-dark", html);
+        Assert.Contains("lang=\"nb-NO\"", html);
+        Assert.Contains(">Rytter<", html);
+        Assert.Contains(">Runder<", html);
+        Assert.Contains("Sesong 2026–2027", html);
+        Assert.Contains("På banen nå", html);
+        Assert.Contains("1 284,5", html.Replace(" ", " "));
+        Assert.Contains("Oppdatert ", html);
+        Assert.Contains(">km/t<", WebUtility.HtmlDecode(await RenderFrame(DisplaySamples.Content(Now, language: DisplayLanguage.NorwegianBokmal))));
+    }
+
+    [Fact]
+    public async Task Frame_LapTotalsSplitRowsOverColumnsInRankOrder()
+    {
+        var html = await RenderFrame(DisplaySamples.Content(Now), page: 2);
+        Assert.Contains("vt-display-columns vt-display-columns-3", html);
+        Assert.Equal(3, Count(html, "role=\"table\""));
+        Assert.Equal(24 + 3, Count(html, "role=\"row\""));
+        Assert.True(html.IndexOf(">8<", StringComparison.Ordinal) < html.IndexOf(">9<", StringComparison.Ordinal));
+        Assert.Contains("vt-display-cell-laps vt-display-cell-measure", html);
+        Assert.DoesNotContain("vt-display-cell-distance", html);
+        Assert.Contains("vt-display-cell-distance", await RenderFrame(DisplaySamples.Content(Now), page: 1));
+        // Fixed window: dates in the display zone, the exclusive end shown as the last day.
+        Assert.Contains("24 Dec 2026 – 31 Dec 2026", WebUtility.HtmlDecode(html));
+    }
+
+    [Fact]
+    public async Task Frame_TextPanelEscapesEverythingButBoldItalicAndLineBreaks()
+    {
+        var html = await RenderFrame(DisplaySamples.Content(Now), page: 1);
+        Assert.Contains("<strong>Track closed</strong>", html);
+        Assert.Contains("<em>Sunday</em>", html);
+        Assert.Matches("Sunday</em>\\.<br ?/?>", html);
+        Assert.DoesNotContain("<script>", html);
+        Assert.Contains("&lt;script&gt;", html);
+        Assert.Contains("class=\"vt-display-image vt-display-image-fit\"", html);
+    }
+
+    [Fact]
+    public async Task Frame_PanelsWithoutDataShowAMutedMessageNeverAnException()
+    {
+        var html = await RenderFrame(DisplaySamples.Content(Now), page: 3);
+        Assert.Contains("Data is unavailable right now", html);
+        Assert.Contains("Activity is shown for periods up to 31 days", html);
+        Assert.Contains("This facility has no lap distance", html);
+        Assert.Contains("<h2 class=\"vt-display-panel-title\">Longest distance</h2>", html);
+
+        var content = DisplaySamples.Content(Now);
+        var broken = content with
+        {
+            Pages =
+            [
+                new(Guid.NewGuid(), 0, null, 10, DisplayPageLayout.Grid2x2,
+                [
+                    new(Guid.NewGuid(), 0, DisplayPanelKind.Leaderboard, null, new(), DisplayPanelStatus.Ok),
+                    new(Guid.NewGuid(), 1, (DisplayPanelKind)99, null, new(), (DisplayPanelStatus)42),
+                    new(Guid.NewGuid(), 3, DisplayPanelKind.LatestResults, null, new(Columns: []), DisplayPanelStatus.Ok, LatestResults: new([]))
+                ])
+            ]
+        };
+        var rendered = await RenderFrame(broken);
+        Assert.Equal(2, Count(rendered, "Data is unavailable right now"));
+        Assert.Contains("No results yet", rendered);
+        Assert.Contains("vt-display-panel-empty", rendered);
+        Assert.Contains("Nothing to show yet", await RenderFrame(content with { Pages = [] }));
+    }
+
+    [Fact]
+    public async Task Frame_FooterAndHeaderCanBeTurnedOff()
+    {
+        var content = DisplaySamples.Content(Now);
+        var html = await RenderFrame(content with
+        {
+            Header = content.Header with { Enabled = false },
+            Footer = content.Footer with { Enabled = false },
+            TimeZone = "Not/AZone"
+        });
+        Assert.DoesNotContain("vt-display-header", html);
+        Assert.DoesNotContain("vt-display-footer", html);
+        Assert.Contains("vt-display-offline vt-display-offline-floating", html);
+        // An unknown zone falls back to UTC instead of failing.
+        Assert.Contains(">18:30:00<", (await RenderFrame(content with { TimeZone = "Not/AZone" }))
+            .Replace("<time data-display-updated>", ">"));
+    }
+
+    [Theory]
+    [InlineData(DisplayPeriodKind.Today, null, null, null, "Today")]
+    [InlineData(DisplayPeriodKind.ThisWeek, null, null, null, "This week")]
+    [InlineData(DisplayPeriodKind.ThisMonth, null, null, null, "This month")]
+    [InlineData(DisplayPeriodKind.Season, 2026, 2027, null, "Season 2026–2027")]
+    [InlineData(DisplayPeriodKind.Season, 2026, 2026, null, "Season 2026")]
+    [InlineData(DisplayPeriodKind.PreviousSeason, 2025, 2026, null, "Previous season 2025–2026")]
+    [InlineData(DisplayPeriodKind.AllTime, null, null, null, "All time")]
+    [InlineData(DisplayPeriodKind.LastNDays, null, null, 7, "Last 7 days")]
+    [InlineData(DisplayPeriodKind.LastNDays, null, null, 1, "Today")]
+    public void Format_NamesPeriods(DisplayPeriodKind kind, int? startYear, int? endYear, int? days, string expected) =>
+        Assert.Equal(expected, DisplayFormat.For(DisplayLanguage.English, "Europe/Oslo")
+            .Period(new(kind, null, null, days, startYear, endYear)));
+
+    [Fact]
+    public void Format_ConvertsSiValuesForDisplay()
+    {
+        var en = DisplayFormat.For(DisplayLanguage.English, "Europe/Oslo");
+        var nb = DisplayFormat.For(DisplayLanguage.NorwegianBokmal, "Europe/Oslo");
+        Assert.Equal("54.0", en.Speed(15));
+        Assert.Equal("54,0", nb.Speed(15));
+        Assert.Equal("12.3", en.Kilometres(12_345));
+        Assert.Equal("1:04.512", en.Duration(TimeSpan.FromMilliseconds(64_512)));
+        Assert.Equal("Sesong 2026–2027", nb.Period(new(DisplayPeriodKind.Season, null, null, null, 2026, 2027)));
+        // Summer time: 10:05 UTC is 12:05 in Oslo.
+        Assert.Equal("12:05:09", en.ClockWithSeconds(new DateTimeOffset(2026, 7, 1, 10, 5, 9, TimeSpan.Zero)));
+        Assert.Equal("Rider", en["ScreenColumnRider"]);
+        Assert.Equal("Rytter", nb["ScreenColumnRider"]);
+    }
+
+    [Theory]
+    [InlineData("plain", "plain")]
+    [InlineData("**bold** and *italic*", "[strong:bold] and [em:italic]")]
+    [InlineData("*italic with **bold** inside*", "[em:italic with [strong:bold] inside]")]
+    [InlineData("**unclosed and *ok*", "**unclosed and [em:ok]")]
+    [InlineData("5 * 3 = 15", "5 * 3 = 15")]
+    [InlineData("****", "****")]
+    [InlineData("<b>html</b>", "<b>html</b>")]
+    public void RichText_ParsesOnlyBoldAndItalic(string text, string expected) =>
+        Assert.Equal(expected, Flatten(Assert.Single(DisplayRichText.Parse(text))));
+
+    [Fact]
+    public void RichText_SplitsLinesOnAnyNewline() =>
+        Assert.Equal(["a", "b", "c", ""], DisplayRichText.Parse("a\r\nb\rc\n").Select(Flatten));
+
+    [Fact]
+    public async Task Screen_RendersAStaticDocumentWithPageZeroAndNoCookies()
+    {
+        var (app, api) = await App();
+        await using var _ = app;
+        var client = app.GetTestClient();
+
+        using var response = await client.GetAsync("/display/sample");
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType!.MediaType);
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+        Assert.Contains("script-src 'self'", response.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.StartsWith("<!DOCTYPE html>", html);
+        Assert.Contains("<html lang=\"en\" class=\"vt-display-document vt-display-theme-light\">", html);
+        Assert.Contains("data-pages=\"[12,12,12,8]\"", html);
+        Assert.Contains("data-refresh-seconds=\"10\"", html);
+        Assert.Contains("data-time-zone=\"Europe/Oslo\"", html);
+        Assert.Contains("data-page=\"0\"", html);
+        Assert.Contains("<script type=\"module\" src=\"/display.js\"></script>", html);
+        Assert.Contains("/css/velotime.css", html);
+        foreach (var shell in new[] { "blazor.web.js", "MudBlazor", "theme.js", "language.js", "vt-appbar", "cookie" })
+            Assert.DoesNotContain(shell, html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("style=", html);
+        // Anonymous: the screen's reads never carry a token or the visitor's cookies.
+        Assert.All(api.Requests, request => Assert.Null(request.Headers.Authorization));
+
+        using var dark = await client.GetAsync("/display/sample-dark");
+        Assert.Contains("<html lang=\"nb-NO\" class=\"vt-display-document vt-display-theme-dark\">", await dark.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Screen_UnknownSlugIsAPlainNotFoundPageAndAnOutageRetries()
+    {
+        var (app, api) = await App();
+        await using var _ = app;
+        var client = app.GetTestClient();
+
+        using (var unknown = await client.GetAsync("/display/nope"))
+        {
+            var html = await unknown.Content.ReadAsStringAsync();
+            Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+            Assert.Contains("Screen not found", html);
+            Assert.Contains("http-equiv=\"refresh\"", html);
+            Assert.False(unknown.Headers.Contains("Set-Cookie"));
+        }
+        var calls = api.Requests.Count;
+        using (var request = new HttpRequestMessage(HttpMethod.Get, "/display/Not_A_Slug"))
+        {
+            request.Headers.AcceptLanguage.ParseAdd("nb-NO");
+            using var malformed = await client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.NotFound, malformed.StatusCode);
+            Assert.Contains("Fant ikke skjermen", await malformed.Content.ReadAsStringAsync());
+        }
+        Assert.Equal(calls, api.Requests.Count);
+
+        api.Override = _ => throw new HttpRequestException("down");
+        using var outage = await client.GetAsync("/display/sample");
+        var page = await outage.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, outage.StatusCode);
+        Assert.Contains("Screen unavailable", page);
+        Assert.Contains($"content=\"{DisplayScreenEndpoints.UnavailableRetrySeconds}\"", page);
+        Assert.DoesNotContain("down", page);
+    }
+
+    [Fact]
+    public async Task Content_PassesTheUpstreamJsonAndETagThroughAndAnswersNotModified()
+    {
+        var (app, api) = await App();
+        await using var _ = app;
+        var client = app.GetTestClient();
+
+        using var first = await client.GetAsync("/bff/displays/sample/content");
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal("application/json", first.Content.Headers.ContentType!.MediaType);
+        Assert.True(first.Headers.CacheControl!.NoCache);
+        var etag = first.Headers.ETag!.ToString();
+        var body = await first.Content.ReadAsStringAsync();
+        Assert.Contains("\"slug\":\"sample\"", body);
+        Assert.Contains("\"theme\":\"light\"", body);
+
+        using var again = new HttpRequestMessage(HttpMethod.Get, "/bff/displays/sample/content");
+        again.Headers.TryAddWithoutValidation("If-None-Match", etag);
+        using var notModified = await client.SendAsync(again);
+        Assert.Equal(HttpStatusCode.NotModified, notModified.StatusCode);
+        Assert.Equal(etag, notModified.Headers.ETag!.ToString());
+        Assert.Equal(etag, api.Requests.Last().Headers.GetValues("If-None-Match").Single());
+
+        using var missing = await client.GetAsync("/bff/displays/nope/content");
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        api.Override = _ => new HttpResponseMessage(HttpStatusCode.InternalServerError);
+        using var failed = await client.GetAsync("/bff/displays/sample/content");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, failed.StatusCode);
+    }
+
+    [Fact]
+    public async Task Frame_IsAnHtmlFragmentPerPageWithItsOwnETag()
+    {
+        var version = 3L;
+        var api = new DisplaySamples.FakeDisplaysApi(slug => slug == "sample" ? DisplaySamples.Content(Now, version: version) : null);
+        var (app, _) = await App(api);
+        await using var __ = app;
+        var client = app.GetTestClient();
+
+        using var page0 = await client.GetAsync("/bff/displays/sample/frame?page=0");
+        Assert.Equal(HttpStatusCode.OK, page0.StatusCode);
+        Assert.Equal("text/html", page0.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("3", page0.Headers.GetValues(DisplayScreenEndpoints.VersionHeader).Single());
+        var html = await page0.Content.ReadAsStringAsync();
+        Assert.StartsWith("<div class=\"vt-display ", html.TrimStart());
+        Assert.DoesNotContain("<html", html);
+        var tag0 = page0.Headers.ETag!.ToString();
+
+        // The screen document embeds the same tag, so its first poll answers 304.
+        var screen = await client.GetStringAsync("/display/sample");
+        Assert.Contains($"data-frame-etag=\"{WebUtility.HtmlEncode(tag0)}\"", screen);
+
+        using (var same = await Get(client, "/bff/displays/sample/frame?page=0", tag0))
+        {
+            Assert.Equal(HttpStatusCode.NotModified, same.StatusCode);
+            Assert.Equal(tag0, same.Headers.ETag!.ToString());
+        }
+        // Another page with page 0's tag renders, under a different tag.
+        using (var page1 = await Get(client, "/bff/displays/sample/frame?page=1", tag0))
+        {
+            Assert.Equal(HttpStatusCode.OK, page1.StatusCode);
+            Assert.NotEqual(tag0, page1.Headers.ETag!.ToString());
+            Assert.Contains("data-page=\"1\"", await page1.Content.ReadAsStringAsync());
+        }
+        Assert.False(api.Requests.Last().Headers.Contains("If-None-Match"));
+
+        // A save changes the content tag and reports the new version.
+        version = 4;
+        using (var saved = await Get(client, "/bff/displays/sample/frame?page=0", tag0))
+        {
+            Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+            Assert.Equal("4", saved.Headers.GetValues(DisplayScreenEndpoints.VersionHeader).Single());
+        }
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/bff/displays/nope/frame?page=0")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/bff/displays/sample/frame?page=-1")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/bff/displays/sample/frame?page=20")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("\"abc\"", 0, null)]
+    [InlineData("\"abc.1.x\"", 1, null)]
+    [InlineData("garbage", 0, null)]
+    public void FrameETag_OnlyUnwrapsItsOwnTags(string ifNoneMatch, int page, string? expected) =>
+        Assert.Equal(expected, DisplayScreenEndpoints.ContentTagFor(ifNoneMatch, page));
+
+    [Fact]
+    public void FrameETag_RoundTripsTheContentTagForTheSamePage()
+    {
+        var tag = DisplayScreenEndpoints.FrameETag("\"0123abcd\"", 2)!;
+        Assert.Equal("\"0123abcd\"", DisplayScreenEndpoints.ContentTagFor("W/" + tag, 2));
+        Assert.Equal("\"0123abcd\"", DisplayScreenEndpoints.ContentTagFor("\"other\", " + tag, 2));
+        Assert.Null(DisplayScreenEndpoints.ContentTagFor(tag, 1));
+        Assert.Null(DisplayScreenEndpoints.FrameETag(null, 0));
+    }
+
+    [Fact]
+    public async Task Asset_ProxiesBytesWithImmutableCachingAndSafeHeaders()
+    {
+        var (app, _) = await App();
+        await using var __ = app;
+        var client = app.GetTestClient();
+
+        using var asset = await client.GetAsync($"/bff/displays/assets/{DisplaySamples.LeftLogo}");
+        Assert.Equal(HttpStatusCode.OK, asset.StatusCode);
+        Assert.Equal(DisplayContentTypes.Svg, asset.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("nosniff", asset.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal(DisplayScreenEndpoints.AssetSecurityPolicy, asset.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.True(asset.Headers.CacheControl!.Public);
+        Assert.Equal(TimeSpan.FromDays(365), asset.Headers.CacheControl.MaxAge);
+        Assert.Contains("immutable", asset.Headers.CacheControl.ToString());
+        Assert.Equal(DisplaySamples.Svg(DisplaySamples.LeftLogo), await asset.Content.ReadAsStringAsync());
+        Assert.False(asset.Headers.Contains("Set-Cookie"));
+        var etag = asset.Headers.ETag!.ToString();
+
+        using (var cached = await Get(client, $"/bff/displays/assets/{DisplaySamples.LeftLogo}", etag))
+        {
+            Assert.Equal(HttpStatusCode.NotModified, cached.StatusCode);
+            Assert.Equal(etag, cached.Headers.ETag!.ToString());
+        }
+        using var missing = await client.GetAsync($"/bff/displays/assets/{Guid.NewGuid()}");
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        Assert.Equal("nosniff", missing.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal(DisplayScreenEndpoints.AssetSecurityPolicy, missing.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/bff/displays/assets/not-a-guid")).StatusCode);
+    }
+
+    private static async Task<HttpResponseMessage> Get(HttpClient client, string path, string ifNoneMatch)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.TryAddWithoutValidation("If-None-Match", ifNoneMatch);
+        return await client.SendAsync(request);
+    }
+
+    private static string Flatten(IReadOnlyList<DisplayRichText.Node> nodes) => string.Concat(nodes.Select(node =>
+        node.Tag is null ? node.Text : $"[{node.Tag}:{Flatten(node.Children ?? [])}]"));
+
+    private static int Count(string text, string value)
+    {
+        var count = 0;
+        for (var index = text.IndexOf(value, StringComparison.Ordinal); index >= 0; index = text.IndexOf(value, index + value.Length, StringComparison.Ordinal))
+            count++;
+        return count;
+    }
+
+    private static async Task<string> RenderFrame(DisplayContentDTO content, int page = 0)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddLocalization(options => options.ResourcesPath = "Resources");
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        return await renderer.Dispatcher.InvokeAsync(async () => (await renderer.RenderComponentAsync<DisplayFrame>(ParameterView.FromDictionary(
+            new Dictionary<string, object?> { [nameof(DisplayFrame.Content)] = content, [nameof(DisplayFrame.PageIndex)] = page }))).ToHtmlString());
+    }
+
+    /// <summary>The screen routes in a pipeline like production's: cookie auth, antiforgery and localization.</summary>
+    private static async Task<(WebApplication App, DisplaySamples.FakeDisplaysApi Api)> App(DisplaySamples.FakeDisplaysApi? api = null)
+    {
+        api ??= new DisplaySamples.FakeDisplaysApi(slug => slug switch
+        {
+            "sample" => DisplaySamples.Content(Now),
+            "sample-dark" => DisplaySamples.Content(Now, DisplayTheme.Dark, DisplayLanguage.NorwegianBokmal, slug: "sample-dark"),
+            _ => null
+        });
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Logging.SetMinimumLevel(LogLevel.Critical);
+        builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
+        builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie();
+        builder.Services.AddAuthorization();
+        builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
+        builder.Services.AddHttpClient(DisplayContentReader.ClientName, client => client.BaseAddress = new("http://displays.invalid"))
+            .ConfigurePrimaryHttpMessageHandler(() => api);
+        builder.Services.AddScoped<DisplayContentReader>();
+        var app = builder.Build();
+        app.UseAuthentication(); app.UseAuthorization(); app.UseAntiforgery();
+        app.MapDisplayScreenEndpoints();
+        await app.StartAsync();
+        return (app, api);
+    }
+}
