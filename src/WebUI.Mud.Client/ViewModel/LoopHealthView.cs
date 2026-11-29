@@ -60,6 +60,7 @@ public static class LoopHealthView
         return new TimeSeriesChartOptions
         {
             ShowDataMarkers = false,
+            ChartPalette = VeloTime.WebUI.Mud.Client.Components.Ui.ChartColors.Palette,
             TimeLabelSpacing = spacing,
             TimeLabelFormat = range <= TimeSpan.FromDays(1) ? "t" : "d",
             TooltipTimeLabelFormat = "g"
@@ -67,16 +68,8 @@ public static class LoopHealthView
     }
 
     /// <summary>SVG polyline points for a sparkline of <paramref name="values"/> in a box of the given size; gaps are skipped.</summary>
-    public static string SparklinePoints(IReadOnlyList<double?> values, double width, double height)
-    {
-        var present = values.Where(v => v.HasValue).Select(v => v!.Value).ToList();
-        if (present.Count == 0) return "";
-        var min = present.Min();
-        var span = Math.Max(present.Max() - min, 1e-9);
-        var step = values.Count > 1 ? width / (values.Count - 1) : 0;
-        return string.Join(" ", values.Select((v, i) => (v, i)).Where(p => p.v.HasValue).Select(p =>
-            FormattableString.Invariant($"{p.i * step:0.##},{height - (p.v!.Value - min) / span * height:0.##}")));
-    }
+    public static string SparklinePoints(IReadOnlyList<double?> values, double width, double height) =>
+        VeloTime.WebUI.Mud.Client.Components.Ui.ChartColors.SparklinePoints(values, width, height);
 
     /// <summary>Range presets on the installation page; each ends now and refreshes automatically.</summary>
     public static IReadOnlyList<(string Key, TimeSpan Length)> Presets { get; } =

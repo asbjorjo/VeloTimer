@@ -6,35 +6,40 @@
 @inject IInfrastructureAdministrationService Service
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
+@inject NavigationManager Navigation
 @implements IDisposable
 
 <PageTitle>@L["TimingInstallationsTitle"]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
-    <MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-4">@L["TimingInstallationsTitle"]</MudText>
-    @if (_error is not null) { <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert> }
-    @if (_loading) { <MudProgressLinear Indeterminate="true" /> }
-    else
-    {
-        <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-4">
-            <MudTextField @bind-Value="_search" Placeholder="@L["SearchInstallations"]" Immediate="true" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Margin="Margin.Dense" />
-            <MudSelect T="Guid?" @bind-Value="_facilityId" Label="@L["Facility"]" Clearable="true" Margin="Margin.Dense">
-                @foreach (var facility in _facilities) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
-            </MudSelect>
+    <PageHeader Title="@L["TimingInstallationsTitle"]">
+        <Actions>
+            <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_busy || _loading" aria-label="@L["Refresh"]" /></MudTooltip>
             <MudButton Href="/admin/timing/installations/new" StartIcon="@Icons.Material.Filled.Add" Color="Color.Primary" Variant="Variant.Filled">@L["NewInstallation"]</MudButton>
-            <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_busy" /></MudTooltip>
-        </MudStack>
-        <MudTable T="InstallationDTO" Items="@_installations.Where(Matches)" Dense="true" Hover="true" Elevation="0">
-            <HeaderContent><MudTh>@L["Agent"]</MudTh><MudTh>@L["Facility"]</MudTh><MudTh>@L["System"]</MudTh><MudTh>@L["TimingPoints"]</MudTh><MudTh>@L["LastSeen"]</MudTh><MudTh /></HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="@L["Agent"]" Style="overflow-wrap:anywhere"><MudLink Href="@($"/admin/timing/installations/{context.Id}")">@context.AgentId</MudLink></MudTd>
-                <MudTd DataLabel="@L["Facility"]">@FacilityName(context.FacilityId)</MudTd><MudTd DataLabel="@L["System"]">@TimingSystemName(context.TimingSystem.Name)</MudTd>
-                <MudTd DataLabel="@L["TimingPoints"]">@context.TimingPoints.Count</MudTd><MudTd DataLabel="@L["LastSeen"]">@Display.Timestamp(context.LastSeen)</MudTd>
-                <MudTd DataLabel="@L["Actions"]"><MudTooltip Text="@L["LoopHealthTitle"]"><MudIconButton Icon="@Icons.Material.Filled.ShowChart" Href="@($"/admin/timing/installations/{context.Id}/loop-health")" aria-label="@L["LoopHealthTitle"]" /></MudTooltip><MudTooltip Text="@L["DeleteInstallationAction"]"><MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Color="Color.Error" OnClick="() => Delete(context)" Disabled="_busy" aria-label="@L["DeleteInstallationAction"]" /></MudTooltip></MudTd>
-            </RowTemplate>
-            <NoRecordsContent><MudText>@L["NoInstallations"]</MudText></NoRecordsContent>
-            <PagerContent><MudTablePager /></PagerContent>
-        </MudTable>
-    }
+        </Actions>
+    </PageHeader>
+    @if (_error is not null) { <ErrorState Message="@_error" OnRetry="Load" Retrying="_loading" /> }
+    <FilterBar Active="ActiveFilters" OnClearAll="ClearFilters">
+        <MudTextField @bind-Value="_search" Placeholder="@L["SearchInstallations"]" Immediate="true" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@L["SearchInstallations"]" />
+        <MudSelect T="Guid?" @bind-Value="_facilityId" Label="@L["Facility"]" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense">
+            @foreach (var facility in _facilities) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
+        </MudSelect>
+    </FilterBar>
+    <AdminTable T="InstallationDTO" Items="@_installations.Where(Matches)" Loading="_loading" OnRowClick="Open"
+                EmptyTitle="@L["NoInstallations"]" EmptyIcon="@Icons.Material.Outlined.Sensors">
+        <HeaderContent><MudTh>@L["Agent"]</MudTh><MudTh>@L["Status"]</MudTh><MudTh>@L["Facility"]</MudTh><MudTh>@L["System"]</MudTh><MudTh>@L["TimingPoints"]</MudTh><MudTh>@L["LastSeen"]</MudTh></HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="@L["Agent"]" Style="overflow-wrap:anywhere"><MudLink Href="@($"/admin/timing/installations/{context.Id}")" Typo="Typo.body2" Class="font-weight-medium">@context.AgentId</MudLink></MudTd>
+            <MudTd DataLabel="@L["Status"]">@{ var (tone, text) = Status(context.LastSeen); }<StatusChip Tone="tone" Text="@text" State="@tone.ToString().ToLowerInvariant()" /></MudTd>
+            <MudTd DataLabel="@L["Facility"]">@FacilityName(context.FacilityId)</MudTd><MudTd DataLabel="@L["System"]">@TimingSystemName(context.TimingSystem.Name)</MudTd>
+            <MudTd DataLabel="@L["TimingPoints"]" Class="vt-num">@context.TimingPoints.Count</MudTd><MudTd DataLabel="@L["LastSeen"]">@Display.Timestamp(context.LastSeen)</MudTd>
+        </RowTemplate>
+        <RowActions>
+            <MudMenuItem Href="@($"/admin/timing/installations/{context.Id}")" Icon="@Icons.Material.Filled.Edit">@L["Edit"]</MudMenuItem>
+            <MudMenuItem Href="@($"/admin/timing/installations/{context.Id}/loop-health")" Icon="@Icons.Material.Filled.ShowChart">@L["LoopHealthTitle"]</MudMenuItem>
+            <MudMenuItem OnClick="() => Delete(context)" Disabled="_busy" Icon="@Icons.Material.Filled.DeleteOutline" IconColor="Color.Error">@L["DeleteInstallationAction"]</MudMenuItem>
+        </RowActions>
+    </AdminTable>
 </MudContainer>
 
 @code {
@@ -58,6 +63,27 @@
     private string TimingSystemName(string value) => value == "Unknown" ? L["UnknownSystem"].Value : value == "MyLaps_X2" ? "MyLaps X2" : value == "MyLaps_P3" ? "MyLaps P3" : value;
     private bool Matches(InstallationDTO installation) => (!_facilityId.HasValue || installation.FacilityId == _facilityId) &&
         $"{installation.AgentId} {installation.Description} {FacilityName(installation.FacilityId)}".Contains(_search, StringComparison.OrdinalIgnoreCase);
+    /// <summary>Agent reachability from its last message: online within two minutes, idle within an hour.</summary>
+    private (StatusTone, string) Status(DateTime? lastSeen)
+    {
+        if (lastSeen is not { } seen) return (StatusTone.Neutral, L["NeverSeen"]);
+        var age = DateTime.UtcNow - DateTime.SpecifyKind(seen, DateTimeKind.Utc);
+        return age <= TimeSpan.FromMinutes(2) ? (StatusTone.Success, L["Online"])
+            : age <= TimeSpan.FromHours(1) ? (StatusTone.Warning, L["Idle"])
+            : (StatusTone.Error, L["Offline"]);
+    }
+    private IReadOnlyList<ActiveFilter> ActiveFilters
+    {
+        get
+        {
+            var active = new List<ActiveFilter>();
+            if (!string.IsNullOrWhiteSpace(_search)) active.Add(new($"\u201c{_search}\u201d", () => { _search = ""; return Task.CompletedTask; }));
+            if (_facilityId is { } facility) active.Add(new(FacilityName(facility), () => { _facilityId = null; return Task.CompletedTask; }));
+            return active;
+        }
+    }
+    private Task ClearFilters() { _search = ""; _facilityId = null; return Task.CompletedTask; }
+    private void Open(TableRowClickEventArgs<InstallationDTO> args) { if (args.Item is { } item) Navigation.NavigateTo($"/admin/timing/installations/{item.Id}"); }
     private async Task Delete(InstallationDTO installation)
     {
         if (await Dialogs.ShowMessageBoxAsync(L["DeleteInstallation"], L["DeleteInstallationConfirm", installation.AgentId], yesText: L["Delete"], cancelText: L["Cancel"]) != true) return;

@@ -1,0 +1,51 @@
+@* First load: skeleton in the shape of the content. Refresh: thin bar above the content that stays visible. *@
+<div class="vt-load @Class" aria-busy="@(Loading ? "true" : "false")">
+    @if (Loading)
+    {
+        <span class="mud-sr-only" role="status">@(Label ?? L["Loading"])</span>
+    }
+    @if (Loading && !HasContent)
+    {
+        @switch (Kind)
+        {
+            case LoadKind.Tiles:
+                <div class="vt-tiles">
+                    @for (var i = 0; i < Rows; i++)
+                    {
+                        <div class="vt-stat-tile"><MudSkeleton Width="50%" /><MudSkeleton Width="70%" Height="44px" /></div>
+                    }
+                </div>
+                break;
+            case LoadKind.Block:
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="@($"{Rows * 48}px")" Class="rounded-lg" />
+                break;
+            default:
+                <div class="vt-skeleton-table">
+                    @for (var i = 0; i < Rows; i++)
+                    {
+                        <MudSkeleton SkeletonType="SkeletonType.Text" Height="36px" />
+                    }
+                </div>
+                break;
+        }
+    }
+    else
+    {
+        @if (Loading)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" Size="Size.Small" Class="vt-refresh-bar" />
+        }
+        @ChildContent
+    }
+</div>
+
+@code {
+    public enum LoadKind { Table, Tiles, Block }
+    [Parameter] public bool Loading { get; set; }
+    [Parameter] public bool HasContent { get; set; }
+    [Parameter] public LoadKind Kind { get; set; } = LoadKind.Table;
+    [Parameter] public int Rows { get; set; } = 5;
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

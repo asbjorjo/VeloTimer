@@ -1,0 +1,20 @@
+<div class="vt-empty @Class" role="status">
+    <MudIcon Icon="@Icon" Class="vt-empty-icon" />
+    <MudText Typo="Typo.subtitle1">@Title</MudText>
+    @if (!string.IsNullOrWhiteSpace(Message))
+    {
+        <MudText Typo="Typo.body2" Class="vt-muted">@Message</MudText>
+    }
+    @if (Action is not null)
+    {
+        <div class="mt-3">@Action</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Message { get; set; }
+    [Parameter] public string Icon { get; set; } = Icons.Material.Outlined.Inbox;
+    [Parameter] public RenderFragment? Action { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

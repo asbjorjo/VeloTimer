@@ -155,8 +155,8 @@ public sealed class HallOfFameTests
     }
 
     [Theory]
-    [InlineData(false, 40)]
-    [InlineData(true, 30)]
+    [InlineData(false, 50)]
+    [InlineData(true, 40)]
     public async Task Table_SkeletonsPreserveTenRowsAndFixedHeaders(bool laps, int cells)
     {
         var html = await Render(new() { [nameof(HallOfFameTable.Loading)] = true, [nameof(HallOfFameTable.LapCounter)] = laps });

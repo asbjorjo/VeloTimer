@@ -905,4 +905,28 @@
   <data name="AdminNavigation" xml:space="preserve"><value>Administrasjonsnavigasjon</value></data>
   <data name="FooterNavigation" xml:space="preserve"><value>Om nettstedet</value></data>
   <data name="HomeLink" xml:space="preserve"><value>VeloTime forside</value></data>
+  <data name="NoRecords" xml:space="preserve">
+    <value>Ingen oppføringer</value>
+  </data>
+  <data name="Filters" xml:space="preserve">
+    <value>Filtre</value>
+  </data>
+  <data name="MoreFilters" xml:space="preserve">
+    <value>Flere filtre</value>
+  </data>
+  <data name="NoChartData" xml:space="preserve">
+    <value>Ingen data for perioden</value>
+  </data>
+  <data name="BadgePersonalBest" xml:space="preserve">
+    <value>PR</value>
+  </data>
+  <data name="BadgeRecord" xml:space="preserve">
+    <value>Rekord</value>
+  </data>
+  <data name="Idle" xml:space="preserve">
+    <value>Inaktiv</value>
+  </data>
+  <data name="NeverSeen" xml:space="preserve">
+    <value>Aldri sett</value>
+  </data>
 </root>
