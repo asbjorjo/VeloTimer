@@ -62,7 +62,7 @@ internal static class DisplayScreenEndpoints
                 [nameof(DisplayScreenMessage.RetrySeconds)] = UnavailableRetrySeconds
             }));
         }
-        if (result.Content is not { } content)
+        if (result.Outcome != DisplayContentReader.Outcome.Ok || result.Content is not { } content)
             return await NotFoundPage(http);
         var html = await Render<DisplayScreen>(http, new()
         {

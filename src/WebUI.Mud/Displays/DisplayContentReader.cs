@@ -1,5 +1,4 @@
 using System.Net;
-
 using System.Text.Json;
 using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
@@ -18,18 +17,19 @@ public sealed class DisplayContentReader(IHttpClientFactory httpClients)
 
     public enum Outcome { Ok, NotModified, NotFound }
 
-    public sealed record ContentResult(Outcome Outcome, string? ETag, byte[] Body)
-    {
-        public DisplayContentDTO? Content => Outcome == Outcome.Ok
-            ? JsonSerializer.Deserialize<DisplayContentDTO>(Body, Json) : null;
-    }
+    /// <summary>On <see cref="Outcome.Ok"/>, <see cref="Content"/> is the parsed <see cref="Body"/> and never null.</summary>
+    public sealed record ContentResult(Outcome Outcome, string? ETag, byte[] Body, DisplayContentDTO? Content = null);
 
     public sealed record AssetResult(Outcome Outcome, HttpResponseMessage Response) : IDisposable
     {
         public void Dispose() => Response.Dispose();
     }
 
-    /// <summary>Unknown, disabled or malformed slug: NotFound. Any other failure throws.</summary>
+    /// <summary>
+    /// Unknown, disabled or malformed slug: NotFound. Any other failure throws, including a 200 whose body is not a
+    /// content document (malformed JSON throws <see cref="JsonException"/>; a JSON <c>null</c> throws
+    /// <see cref="HttpRequestException"/>), so callers treat it as an unavailable dependency.
+    /// </summary>
     public async Task<ContentResult> ReadContentAsync(string slug, string? ifNoneMatch, CancellationToken cancellationToken)
     {
         if (!DisplayRules.IsValidSlug(slug)) return new(Outcome.NotFound, null, []);
@@ -37,13 +37,18 @@ public sealed class DisplayContentReader(IHttpClientFactory httpClients)
         if (!string.IsNullOrWhiteSpace(ifNoneMatch)) request.Headers.TryAddWithoutValidation("If-None-Match", ifNoneMatch);
         using var response = await Client().SendAsync(request, cancellationToken);
         var etag = response.Headers.ETag?.ToString();
-        return response.StatusCode switch
+        switch (response.StatusCode)
         {
-            HttpStatusCode.NotModified => new(Outcome.NotModified, etag, []),
-            HttpStatusCode.NotFound => new(Outcome.NotFound, null, []),
-            HttpStatusCode.OK => new(Outcome.Ok, etag, await response.Content.ReadAsByteArrayAsync(cancellationToken)),
-            _ => throw new HttpRequestException($"Displays answered {(int)response.StatusCode}.", null, response.StatusCode)
-        };
+            case HttpStatusCode.NotModified: return new(Outcome.NotModified, etag, []);
+            case HttpStatusCode.NotFound: return new(Outcome.NotFound, null, []);
+            case HttpStatusCode.OK:
+                var body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+                var content = JsonSerializer.Deserialize<DisplayContentDTO>(body, Json)
+                    ?? throw new HttpRequestException("Displays answered 200 without a content document.", null, response.StatusCode);
+                return new(Outcome.Ok, etag, body, content);
+            default:
+                throw new HttpRequestException($"Displays answered {(int)response.StatusCode}.", null, response.StatusCode);
+        }
     }
 
     /// <summary>The caller owns the result and streams its body; NotFound and NotModified carry no body.</summary>
@@ -69,6 +74,4 @@ public sealed class DisplayContentReader(IHttpClientFactory httpClients)
     }
 
     private HttpClient Client() => httpClients.CreateClient(ClientName);
-
-
 }

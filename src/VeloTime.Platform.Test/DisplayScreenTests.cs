@@ -270,6 +270,38 @@ public sealed class DisplayScreenTests
         Assert.DoesNotContain("down", page);
     }
 
+    [Theory]
+    [InlineData("{\"slug\":")]
+    [InlineData("not json")]
+    [InlineData("null")]
+    public async Task MalformedUpstreamContentIsAnUnavailableDependencyNotAnErrorOrNotFound(string body)
+    {
+        var (app, api) = await App();
+        await using var _ = app;
+        var client = app.GetTestClient();
+        api.Override = _ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
+            Headers = { ETag = new("\"broken\"") }
+        };
+
+        using (var screen = await client.GetAsync("/display/sample"))
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, screen.StatusCode);
+            var html = await screen.Content.ReadAsStringAsync();
+            Assert.Contains("Screen unavailable", html);
+            Assert.Contains($"content=\"{DisplayScreenEndpoints.UnavailableRetrySeconds}\"", html);
+        }
+        foreach (var path in new[] { "/bff/displays/sample/frame?page=0", "/bff/displays/sample/content" })
+        {
+            using var response = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            Assert.Equal("application/problem+json", response.Content.Headers.ContentType!.MediaType);
+            Assert.Contains(DisplayErrorCodes.DependencyUnavailable, await response.Content.ReadAsStringAsync());
+            Assert.False(response.Headers.Contains("ETag"));
+        }
+    }
+
     [Fact]
     public async Task Content_PassesTheUpstreamJsonAndETagThroughAndAnswersNotModified()
     {
