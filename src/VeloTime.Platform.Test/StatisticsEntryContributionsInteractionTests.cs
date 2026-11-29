@@ -19,7 +19,7 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         var button = test.Renderer.ElementAttributes("button", "aria-controls", panelId);
         Assert.Equal("false", button["aria-expanded"]);
         Assert.Equal(panelId, button["aria-controls"]);
-        var toggle = test.Renderer.Components<MudIconButton>().Single();
+        var toggle = test.Renderer.Components<MudIconButton>().Single(button => button.UserAttributes?.ContainsKey("aria-controls") == true);
         Assert.True(test.Renderer.IsNativeButton(toggle));
 
         await test.ClickRow();

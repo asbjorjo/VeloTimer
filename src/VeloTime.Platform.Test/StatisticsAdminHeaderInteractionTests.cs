@@ -264,6 +264,14 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
             services.AddSingleton<IJSRuntime, NoBrowser>();
             services.AddSingleton<NavigationManager, TestNavigation>();
             services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((_, _) => new[] { new FacilityView { Id = entry.FacilityId, Name = "Admin facility" } }));
+            services.AddSingleton(PlatformServiceTests.TestProxy.Create<IAdminLookupService>((method, args) => method.Name switch
+            {
+                nameof(IAdminLookupService.ResolveTranspondersAsync) => (IReadOnlyList<VeloTime.WebUI.Mud.Client.ViewModel.TransponderOption>)
+                    ((IReadOnlyList<Guid>)args[0]!).Select(id => new VeloTime.WebUI.Mud.Client.ViewModel.TransponderOption(id, "Red bike", "HT-24422", "MylapsProChip", "Rider")).ToList(),
+                nameof(IAdminLookupService.ResolveUserNamesAsync) => (IReadOnlyList<VeloTime.WebUI.Mud.Client.ViewModel.UserNameOption>)
+                    ((IReadOnlyList<Guid>)args[0]!).Select(id => new VeloTime.WebUI.Mud.Client.ViewModel.UserNameOption(id, "Ada Admin")).ToList(),
+                _ => throw new NotSupportedException(method.Name)
+            }));
             services.AddSingleton(AsyncProxy.Create<IStatisticsAdministrationService>((method, args) =>
             {
                 switch (method.Name)
@@ -361,7 +369,7 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         });
         public Task ClickText(string text) => Renderer.Dispatcher.InvokeAsync(() => Renderer.Click(Renderer.Components<MudButton>().Single(button =>
             Renderer.Text(button).Trim().Equals(text, StringComparison.OrdinalIgnoreCase))));
-        public Task ClickToggle() => Renderer.Dispatcher.InvokeAsync(() => Renderer.Click(Renderer.Components<MudIconButton>().Single()));
+        public Task ClickToggle() => Renderer.Dispatcher.InvokeAsync(() => Renderer.Click(Renderer.Components<MudIconButton>().Single(button => button.UserAttributes?.ContainsKey("aria-controls") == true)));
         public Task ClickRow() => Renderer.Dispatcher.InvokeAsync(Renderer.ClickDataRow);
         public string AllText() => string.Concat(Renderer.Frames().Where(frame => frame.FrameType == RenderTreeFrameType.Text).Select(frame => frame.TextContent));
         public Task Edit(int field, string value) => Renderer.Dispatcher.InvokeAsync(() => Renderer.Input(Renderer.Components<MudTextField<string>>().ElementAt(field), value));

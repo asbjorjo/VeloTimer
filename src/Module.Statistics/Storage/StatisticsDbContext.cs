@@ -70,6 +70,24 @@ public class StatisticsDbContext : BaseDbContext
                 .HasDatabaseName("ix_sample_transponder_time");
             e.HasIndex(s => new { s.TransponderId, s.FacilityId, s.TimeEnd, s.TimeStart })
                 .HasDatabaseName("ix_sample_transponder_facility_attempt");
+            e.HasIndex(s => s.SessionId).HasDatabaseName("ix_sample_session");
+        });
+        modelBuilder.Entity<RiderSessionItemPreference>(e =>
+        {
+            e.HasKey(p => new { p.UserId, p.StatisticsItemId });
+            e.HasOne<StatisticsItem>().WithMany().HasForeignKey(p => p.StatisticsItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<RidingSession>(e =>
+        {
+            // No foreign keys from samples or entries: the worker replaces sessions, samples and entries together,
+            // and a moved row may point at a session inserted later in the same transaction.
+            e.HasIndex(s => new { s.TransponderId, s.TimeStart, s.TimeEnd })
+                .HasDatabaseName("ix_riding_session_transponder_time");
+            e.HasIndex(s => new { s.FacilityId, s.TimeEnd })
+                .HasDatabaseName("ix_riding_session_facility_time");
+            // A rider's own session list, newest first.
+            e.HasIndex(s => new { s.StatsProfileUserId, s.TimeStart })
+                .HasDatabaseName("ix_riding_session_owner_time");
         });
         modelBuilder.Entity<StatisticsItem>(e =>
         {
@@ -159,6 +177,9 @@ public class StatisticsDbContext : BaseDbContext
             e.HasIndex(s => new { s.Speed, s.Id })
                 .IsCreatedConcurrently()
                 .HasDatabaseName("ix_statistics_entry_speed_id");
+            // A rider's results in one riding session.
+            e.HasIndex(s => new { s.SessionId, s.StatsProfileUserId })
+                .HasDatabaseName("ix_statistics_entry_session");
             e.HasOne(e => e.StatisticsItem)
                 .WithMany()
                 .IsRequired()

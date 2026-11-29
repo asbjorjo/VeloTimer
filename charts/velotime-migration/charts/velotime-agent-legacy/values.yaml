@@ -4,7 +4,7 @@ enabled: false
 global:
   image:
     repository: ghcr.io/asbjorjo/
-    tag: 2.1.0-alpha.67
+    tag: 2.1.0-alpha.76
   imagePullSecrets:
     - name: ghcr
 image:

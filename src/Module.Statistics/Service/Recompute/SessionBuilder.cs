@@ -7,10 +7,29 @@ public sealed record ResolvedPassing(Guid PassingId, Guid TransponderId, Guid Ti
     Guid FacilityId, Guid CoursePointId);
 
 /// <summary>One transponder's maximal run of passings at one facility with no gap of SessionGap or more.</summary>
-public sealed record RidingSession(Guid TransponderId, Guid FacilityId, IReadOnlyList<ResolvedPassing> Passings)
+public sealed record SessionPassings(Guid TransponderId, Guid FacilityId, IReadOnlyList<ResolvedPassing> Passings)
 {
+    public Guid Id => DeterministicId.Session(Passings[0].PassingId);
     public DateTime Start => Passings[0].Time;
     public DateTime End => Passings[^1].Time;
+
+    /// <summary>The stored row for this session, summarising the samples derived from it.</summary>
+    public RidingSession ToRow(IReadOnlyCollection<Sample> samples) => new()
+    {
+        Id = Id,
+        TransponderId = TransponderId,
+        FacilityId = FacilityId,
+        StartPassingId = Passings[0].PassingId,
+        EndPassingId = Passings[^1].PassingId,
+        TimeStart = Start,
+        TimeEnd = End,
+        PassingCount = Passings.Count,
+        SampleCount = samples.Count,
+        DistanceMetres = samples.Sum(s => s.Distance),
+        MovingTime = samples.Where(s => s.Duration < SessionBuilder.MovingPause)
+            .Aggregate(TimeSpan.Zero, (sum, s) => sum + s.Duration),
+        MaxSpeed = samples.Count == 0 ? 0 : samples.Max(s => s.Speed)
+    };
 }
 
 /// <summary>Why a fact or a derived candidate produced no row; counted, never fatal (plan §5.3).</summary>
@@ -21,6 +40,9 @@ public static class SessionBuilder
 {
     public static readonly TimeSpan DefaultSessionGap = TimeSpan.FromMinutes(30);
 
+    /// <summary>A sample at least this long is a pause, not riding, and is left out of moving time.</summary>
+    public static readonly TimeSpan MovingPause = TimeSpan.FromMinutes(2);
+
     /// <summary>The deterministic processing order: time, then passing ID.</summary>
     public static IOrderedEnumerable<T> InEventOrder<T>(IEnumerable<T> items, Func<T, DateTime> time, Func<T, Guid> id) =>
         items.OrderBy(time).ThenBy(id);
@@ -30,10 +52,10 @@ public static class SessionBuilder
     /// on the same timing point count as one (the lowest ID wins). Consecutive passings at least
     /// <paramref name="gap"/> apart start a new session.
     /// </summary>
-    public static IReadOnlyList<RidingSession> Sessions(IEnumerable<ResolvedPassing> passings, TimeSpan gap)
+    public static IReadOnlyList<SessionPassings> Sessions(IEnumerable<ResolvedPassing> passings, TimeSpan gap)
     {
         if (gap <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(gap));
-        var sessions = new List<RidingSession>();
+        var sessions = new List<SessionPassings>();
         foreach (var stream in passings.GroupBy(p => (p.TransponderId, p.FacilityId)).OrderBy(g => g.Key.TransponderId).ThenBy(g => g.Key.FacilityId))
         {
             var current = new List<ResolvedPassing>();
@@ -60,7 +82,7 @@ public static class SessionBuilder
     /// One sample per pair of consecutive passings. A zero-duration pair (equal instants at different
     /// loops) and a pair whose distance the layout cannot resolve produce no sample.
     /// </summary>
-    public static IReadOnlyList<Sample> Samples(RidingSession session, FacilityCourseHistory course,
+    public static IReadOnlyList<Sample> Samples(SessionPassings session, FacilityCourseHistory course,
         ICollection<DerivationRejection>? rejections = null)
     {
         var samples = new List<Sample>();
@@ -85,6 +107,7 @@ public static class SessionBuilder
             samples.Add(new Sample
             {
                 Id = DeterministicId.Sample(start.PassingId, end.PassingId),
+                SessionId = session.Id,
                 StartPassingId = start.PassingId,
                 EndPassingId = end.PassingId,
                 TransponderId = session.TransponderId,

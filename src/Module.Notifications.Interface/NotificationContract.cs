@@ -1,6 +1,6 @@
-using System.Text.Json.Serialization;
-using System.Text.Json;
 using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace VeloTime.Module.Notifications.Interface;
 
@@ -42,27 +42,38 @@ public enum NotificationAudienceKind
     [JsonStringEnumMemberName("user")] User = 4
 }
 
-[JsonConverter(typeof(NotificationEnumConverter<NotificationDismissalScope>))]
-public enum NotificationDismissalScope
+/// <summary>How long a reader hides a notice. Which options a notice offers follows its severity.</summary>
+[JsonConverter(typeof(NotificationEnumConverter<NotificationHideOption>))]
+public enum NotificationHideOption
 {
-    [JsonStringEnumMemberName("duration")] Duration = 1,
-    [JsonStringEnumMemberName("session")] Session = 2,
-    [JsonStringEnumMemberName("permanent")] Permanent = 3
+    /// <summary>Until the notice ends. Stored on the server for signed-in readers.</summary>
+    [JsonStringEnumMemberName("good")] Good = 1,
+    /// <summary>For <see cref="NotificationLimits.HideForDaySeconds"/>. Stored on the server.</summary>
+    [JsonStringEnumMemberName("day")] Day = 2,
+    /// <summary>For the current browser session. Kept by the WebUI in a session cookie, never by the API.</summary>
+    [JsonStringEnumMemberName("session")] Session = 3
 }
 
-[JsonConverter(typeof(NotificationEnumConverter<NotificationRestoreScope>))]
-public enum NotificationRestoreScope
+public static class NotificationHideOptions
 {
-    [JsonStringEnumMemberName("account")] Account = 1,
-    [JsonStringEnumMemberName("currentSession")] CurrentSession = 2,
-    [JsonStringEnumMemberName("accountAndCurrentSession")] AccountAndCurrentSession = 3
+    /// <summary>The hide options a reader is offered for a severity; the first is the default (the X button).</summary>
+    public static IReadOnlyList<NotificationHideOption> For(NotificationSeverity severity) => severity switch
+    {
+        NotificationSeverity.Info => [NotificationHideOption.Good],
+        NotificationSeverity.Warning => [NotificationHideOption.Good, NotificationHideOption.Day],
+        NotificationSeverity.Error => [NotificationHideOption.Session],
+        _ => []
+    };
+
+    /// <summary>True when the API stores this option (session hides live in a WebUI cookie).</summary>
+    public static bool IsStoredByApi(NotificationHideOption option) =>
+        option is NotificationHideOption.Good or NotificationHideOption.Day;
 }
 
 public static class NotificationRoutes
 {
     public const string Active = "/api/notifications/active";
-    public const string Dismissal = "/api/notifications/{id:guid}/dismissal";
-    public const string Dismissals = "/api/notifications/dismissals";
+    public const string Hide = "/api/notifications/{id:guid}/hide";
     public const string Administration = "/api/admin/notifications";
     public const string AdministrationItem = "/api/admin/notifications/{id:guid}";
     public const string End = "/api/admin/notifications/{id:guid}/end";
@@ -78,37 +89,24 @@ public static class NotificationAuthorization
 
 public static class NotificationLimits
 {
-    public const int MinimumDurationSeconds = 1;
-    public const int MaximumDurationSeconds = 31_536_000; // 365 SI days
-    public const int WarningDurationSeconds = 86_400;
-    public const int ErrorDurationSeconds = 3_600;
-    public const int DefaultPageSize = 50;
-    public const int MaximumPageSize = 100;
-    public const int MaximumSnapshotLifetimeSeconds = 300;
     public const int MaximumTitleLength = 200;
     public const int MaximumBodyLength = 4_000;
+    /// <summary>The active list also carries notices starting within this many seconds (SI), so clients can show them on time.</summary>
+    public const int LookaheadSeconds = 86_400;
+    /// <summary>Upper bound on the unpaged active list; more is logged as a warning and truncated.</summary>
+    public const int MaximumActive = 50;
+    public const int HideForDaySeconds = 86_400;
 }
 
-/// <summary>Stable ProblemDetails extension "code" values; never success-shaped failures.</summary>
+/// <summary>ProblemDetails extension "code" values.</summary>
 public static class NotificationErrorCodes
 {
+    public const string Invalid = "notifications.invalid";
     public const string AuthenticationRequired = "notifications.authentication_required";
     public const string Forbidden = "notifications.forbidden";
-    public const string DependencyUnavailable = "notifications.dependency_unavailable";
     public const string RequestFailed = "notifications.request_failed";
-    public const string InvalidIdentity = "notifications.invalid_identity";
-    public const string LoginSessionRequired = "notifications.login_session_required";
-    public const string InvalidContent = "notifications.invalid_content";
-    public const string InvalidSeverity = "notifications.invalid_severity";
-    public const string InvalidAudience = "notifications.invalid_audience";
-    public const string InvalidSchedule = "notifications.invalid_schedule";
-    public const string InvalidPolicy = "notifications.invalid_policy";
-    public const string InvalidDuration = "notifications.invalid_duration";
-    public const string ScopeNotAllowed = "notifications.scope_not_allowed";
-    public const string InvalidRestoreScope = "notifications.invalid_restore_scope";
-    public const string InvalidPage = "notifications.invalid_page";
-    public const string InvalidContinuation = "notifications.invalid_continuation";
-    public const string SnapshotExpired = "notifications.snapshot_expired";
-    public const string VersionConflict = "notifications.version_conflict";
+    public const string DependencyUnavailable = "notifications.dependency_unavailable";
     public const string NotFound = "notifications.not_found";
+    public const string VersionConflict = "notifications.version_conflict";
+    public const string HideOptionNotAllowed = "notifications.hide_option_not_allowed";
 }

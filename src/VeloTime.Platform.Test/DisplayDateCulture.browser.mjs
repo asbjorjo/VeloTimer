@@ -47,7 +47,7 @@ test('real settings selector: opposing locales, sticky overrides, reset, failed 
           }
           async function dates(expectedCulture) {
             await page.goto(`${base}/transponders`);
-            const row = page.getByRole('row').filter({ hasText: 'Oslo repeated hour' });
+            const row = page.getByTestId('transponder-card').filter({ hasText: 'Oslo repeated hour' });
             await row.waitFor();
             const text = await row.innerText();
             assert.match(text, expectedCulture === 'nb-NO' ? /25\.10\.2026/ : /10\/25\/2026/);

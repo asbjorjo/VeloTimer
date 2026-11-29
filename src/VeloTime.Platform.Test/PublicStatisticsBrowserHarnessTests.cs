@@ -44,7 +44,7 @@ public sealed class PublicStatisticsBrowserHarnessTests
             var address = app.Services.GetRequiredService<IServer>().Features
                 .Get<IServerAddressesFeature>()!.Addresses.Single();
             using var readiness = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-            using var response = await readiness.GetAsync(address + "/statistics");
+            using var response = await readiness.GetAsync(address + "/results");
             Assert.True(response.IsSuccessStatusCode, $"Harness readiness returned {(int)response.StatusCode}.");
 
             var start = new ProcessStartInfo("node")
@@ -92,7 +92,7 @@ public sealed class PublicStatisticsBrowserHarnessTests
             Assert.NotEmpty(await preferences.GetTimeZonesAsync());
             var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
             using var client = new HttpClient { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(10) };
-            foreach (var route in new[] { "/statistics", "/statistics?__test_prerender=true", "/registrationDates.js", "/_framework/blazor.web.js", "/_content/MudBlazor/MudBlazor.min.js", "/_content/MudBlazor/MudBlazor.min.css" })
+            foreach (var route in new[] { "/results", "/results?__test_prerender=true", "/registrationDates.js", "/_framework/blazor.web.js", "/_content/MudBlazor/MudBlazor.min.js", "/_content/MudBlazor/MudBlazor.min.css" })
             {
                 using var response = await client.GetAsync(route);
                 Assert.True(response.IsSuccessStatusCode, $"{route}: {(int)response.StatusCode}");
@@ -138,7 +138,9 @@ public sealed class PublicStatisticsBrowserHarnessTests
         builder.Services.AddScoped<AuthenticationStateProvider, AnonymousState>();
         builder.Services.AddScoped<UnsavedChangesTracker>();
         builder.Services.AddScoped<DisplayPreferenceState>();
+        builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
         builder.Services.AddScoped<IDisplayPreferenceService, DisplaySettingsBrowserHostTests.FakeDisplayPreferenceService>();
+        builder.Services.AddSingleton<IHomeFacilityService, DisplaySettingsBrowserHostTests.FakeHomeFacilityService>();
         builder.Services.AddSingleton<INotificationRefreshSource, RecordingNotificationRefreshSource>();
         builder.Services.AddSingleton<DisplaySettingsBrowserHostTests.HarnessStore>();
         var state = new HarnessState();

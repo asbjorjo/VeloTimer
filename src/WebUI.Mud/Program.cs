@@ -149,17 +149,21 @@ builder.Services
 builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<WebUiCache>();
 builder.Services.AddScoped<IDisplayPreferenceService, DisplayPreferenceService>();
+builder.Services.AddScoped<IHomeFacilityService, HomeFacilityService>();
 builder.Services.AddScoped<ILanguagePreferenceService, LanguagePreferenceService>();
 builder.Services.AddScoped<DisplayPreferenceState>();
+builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
 builder.Services.AddScoped<IAuthDebugService, AuthDebugService>();
 builder.Services.AddScoped<IFacilityService, FacilityService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
+builder.Services.AddScoped<IRiderSessionService, RiderSessionService>();
 builder.Services.AddScoped<IStatisticsAdministrationService, StatisticsAdministrationService>();
 builder.Services.AddScoped<ITransponderManagementService, TransponderManagementService>();
 builder.Services.AddScoped<ITransponderOwnerService, TransponderOwnerService>();
 builder.Services.AddScoped<ITransponderStatusService, TransponderStatusService>();
 builder.Services.AddScoped<IInfrastructureAdministrationService, InfrastructureAdministrationService>();
 builder.Services.AddScoped<ILoopHealthAdministrationService, LoopHealthAdministrationService>();
+builder.Services.AddScoped<IAdminLookupService, AdminLookupService>();
 builder.Services.AddScoped<ITimingService, TimingService>();
 builder.AddWebUiNotifications();
 

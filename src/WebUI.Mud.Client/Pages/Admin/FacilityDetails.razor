@@ -70,6 +70,8 @@
         catch (Exception) { _error = L["LayoutDeleteFailed"]; }
         finally { _busy = false; }
     }
-    private string Label(CourseLayoutDTO layout) => $"{L["LayoutIdLabel", layout.Id.ToString()[..8]]}: {string.Join(" / ", layout.Segments.OrderBy(segment => segment.Order).Select(segment => segment.Start.Name).Take(4))}";
+    private string Label(CourseLayoutDTO layout) => VeloTime.WebUI.Mud.Client.ViewModel.CourseLayoutNames.Route(
+        layout.Segments.Select(segment => (segment.Order, (string?)segment.Start.Name, (string?)segment.End.Name)), L["UnnamedCoursePoint"].Value)
+        ?? L["EmptyCourseLayout"].Value;
     public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
 }

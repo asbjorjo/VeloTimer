@@ -6,6 +6,7 @@
 @using VeloTime.Module.Statistics.Interface.Data
 @using VeloTime.WebUI.Mud.Client.ViewModel
 @inject IStatisticsAdministrationService Administration
+@inject IAdminLookupService Lookups
 @inject IFacilityService Facilities
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
@@ -35,6 +36,9 @@
                 @foreach (var config in _configurations.Where(config => !_itemId.HasValue || config.StatisticsItemId == _itemId))
                 { <MudSelectItem T="Guid?" Value="@((Guid?)config.Id)">@ConfigurationLabel(config)</MudSelectItem> }
             </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="4">
+            <TransponderPicker Value="_transponderFilter" ValueChanged="SelectTransponderFilter" Required="false" Disabled="Busy" />
         </MudItem>
         <MudItem xs="12" sm="6" md="4">
             <MudSelect T="Guid?" @bind-Value="_facilityId" Label="@L["Facility"]" Disabled="Busy">
@@ -119,13 +123,12 @@
                                aria-expanded="@IsExpanded(context.Id).ToString().ToLowerInvariant()"
                                aria-controls="@ContributionsPanelId(context.Id)"
                                OnClick="() => ToggleContributions(context.Id)" /></span>
-                <MudText>@context.StatisticsItemName</MudText><MudText Typo="Typo.caption">@context.Id</MudText>
-                <MudText Typo="Typo.caption">@L["Configuration"]: @context.StatisticsItemConfigId (@L[context.StatisticsItemConfigType == StatisticsConfigurationType.Simple ? "Simple" : "Multi"])</MudText>
+                <MudText>@context.StatisticsItemName</MudText>
+                <MudText Typo="Typo.caption">@L["Configuration"]: @ConfigurationLabel(context.StatisticsItemConfigId, context.StatisticsItemConfigType)</MudText>
             </MudTd>
             <MudTd DataLabel="@($"{L["Profile"]} / {L["Transponder"]}")">
                 <MudText>@(context.ProfileName ?? L["NoStatisticsProfile"].Value)</MudText>
-                @if (context.StatsProfileUserId.HasValue) { <MudText Typo="Typo.caption">@context.StatsProfileUserId</MudText> }
-                <MudText Typo="Typo.caption">@L["TransponderId"]: @context.TransponderId</MudText>
+                <MudText Typo="Typo.caption">@L["Transponder"]: @TransponderName(context.TransponderId)</MudText>
             </MudTd>
             <MudTd DataLabel="@($"{L["Facility"]} / {L["StatisticsEntryTime"]}")">
                 <MudText>@FacilityName(context.FacilityId)</MudText>
@@ -143,13 +146,13 @@
                 @if (context.ManualInvalidationChangedAtUtc.HasValue)
                 {
                     <MudText Typo="Typo.caption">@Display.Timestamp(context.ManualInvalidationChangedAtUtc)</MudText>
-                    <MudText Typo="Typo.caption">@L["StatisticsManualActor"]: @(context.ManualInvalidationChangedByUserId?.ToString() ?? L["Unknown"].Value)</MudText>
+                    <MudText Typo="Typo.caption">@L["StatisticsManualActor"]: @UserName(context.ManualInvalidationChangedByUserId)</MudText>
                     <MudText Typo="Typo.body2" Style="white-space:pre-wrap">@(context.ManualInvalidationNote ?? L["StatisticsNoNote"].Value)</MudText>
                 }
             </MudTd>
             <MudTd DataLabel="@L["Actions"]">
                 <span @onclick:stopPropagation="true"><MudButton OnClick="() => ChangeManualState(context)" Disabled="Busy" Color="Color.Primary"
-                           aria-label="@L[context.IsManuallyInvalidated ? "StatisticsRestoreEntry" : "StatisticsMarkEntry", context.Id]">
+                           aria-label="@L[context.IsManuallyInvalidated ? "StatisticsRestoreEntry" : "StatisticsMarkEntry", EntryName(context)]">
                     @L[context.IsManuallyInvalidated ? "StatisticsRestore" : "StatisticsMarkInvalid"]
                 </MudButton></span>
             </MudTd>
@@ -255,7 +258,7 @@
                                                             @foreach (var passing in passings)
                                                             {
                                                                 <tr>
-                                                                    <td data-label="@L["StatisticsContributionTime"]">@Display.Timestamp(passing.Time)<MudText Typo="Typo.caption">@passing.Id</MudText></td>
+                                                                    <td data-label="@L["StatisticsContributionTime"]">@Display.Timestamp(passing.Time)</td>
                                                                     <td data-label="@L["StatisticsContributionTimingPoint"]">@(string.IsNullOrWhiteSpace(passing.TimingPointDescription) ? L["Unknown"].Value : passing.TimingPointDescription)</td>
                                                                     <td data-label="@L["StatisticsContributionInstallation"]">@(string.IsNullOrWhiteSpace(passing.InstallationDescription) ? L["Unknown"].Value : passing.InstallationDescription)</td>
                                                                     <td data-label="@L["StatisticsContributionFlags"]"><MudChipSet T="string" ReadOnly="true" Class="flex-wrap">
@@ -303,6 +306,8 @@
     private Guid? _expandedEntryId;
     private int _contributionsVersion;
     private Guid? _itemId, _configurationId, _facilityId;
+    private VeloTime.WebUI.Mud.Client.ViewModel.TransponderOption? _transponderFilter;
+    private readonly Dictionary<Guid, string> _transponderNames = [], _userNames = [], _coursePointNames = [];
     private bool? _isValid;
     private string _minDurationDraft = "", _maxDurationDraft = "", _minSpeedDraft = "", _maxSpeedDraft = "";
     private string _minSpeedBaseline = "", _maxSpeedBaseline = "", _speedDraftUnit = "";
@@ -358,6 +363,16 @@
             _items = await items;
             _configurations = await configurations;
             _facilities = (await facilities).ToArray();
+            var points = _configurations.SelectMany(config => new[] { config.CoursePointStart, config.CoursePointEnd })
+                .OfType<Guid>().Where(id => id != Guid.Empty).Distinct().Take(1000).ToArray();
+            // Course-point names only label configurations; a failed lookup leaves them as "Missing coursepoint".
+            try
+            {
+                if (points.Length > 0)
+                    foreach (var (id, name) in await Administration.GetCoursePointNamesAsync(points, _lifetime.Token))
+                        _coursePointNames[id] = name;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException) { }
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception exception) { _referenceError = ErrorFor(exception); }
@@ -530,6 +545,7 @@
         {
             var page = await Administration.ListEntriesAsync(request, token);
             if (version == _loadVersion && !token.IsCancellationRequested) _page = page;
+            if (version == _loadVersion && !token.IsCancellationRequested) await ResolveNamesAsync(page, token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception exception)
@@ -549,6 +565,31 @@
 
     private void SelectItem(Guid? id) { _itemId = id; _configurationId = null; }
 
+    private Task SelectTransponderFilter(VeloTime.WebUI.Mud.Client.ViewModel.TransponderOption? option)
+    {
+        _transponderFilter = option;
+        if (option is not null) _transponderNames[option.Id] = VeloTime.WebUI.Mud.Client.ViewModel.TransponderOptionText.Full(option);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Loads transponder and user names for the page; IDs stay hidden when a lookup fails.</summary>
+    private async Task ResolveNamesAsync(AdminStatisticsEntriesPageDTO page, CancellationToken token)
+    {
+        var transponders = page.Items.Select(entry => entry.TransponderId).Where(id => id != Guid.Empty && !_transponderNames.ContainsKey(id))
+            .Distinct().Take(100).ToArray();
+        var users = page.Items.Select(entry => entry.ManualInvalidationChangedByUserId).OfType<Guid>()
+            .Where(id => id != Guid.Empty && !_userNames.ContainsKey(id)).Distinct().Take(100).ToArray();
+        try
+        {
+            foreach (var option in await Lookups.ResolveTranspondersAsync(transponders, token))
+                _transponderNames[option.Id] = VeloTime.WebUI.Mud.Client.ViewModel.TransponderOptionText.Full(option);
+            foreach (var user in await Lookups.ResolveUserNamesAsync(users, token))
+                _userNames[user.UserId] = string.IsNullOrWhiteSpace(user.Name) ? L["NoStatisticsProfile"].Value : user.Name;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception) { }
+    }
+
     private Task ApplyFilters()
     {
         if (Busy) return Task.CompletedTask;
@@ -557,6 +598,7 @@
             FacilityId = _facilityId,
             StatisticsItemId = _itemId,
             StatisticsItemConfigId = _configurationId,
+            TransponderId = _transponderFilter?.Id,
             IsValid = _isValid,
             Cursor = null,
             Direction = null
@@ -694,8 +736,20 @@
     }
 
     private string ConfigurationLabel(StatisticsConfigurationDTO config) =>
-        $"{_items.FirstOrDefault(item => item.Id == config.StatisticsItemId)?.Name ?? config.StatisticsItemId.ToString()} — {L[config.Type == StatisticsConfigurationType.Simple ? "Simple" : "Multi"]} — {config.Id}";
-    private string FacilityName(Guid id) => _facilities.FirstOrDefault(facility => facility.Id == id)?.Name ?? id.ToString();
+        $"{_items.FirstOrDefault(item => item.Id == config.StatisticsItemId)?.Name ?? L["Unknown"].Value} — {ConnectionLabel(config)}";
+    private string ConfigurationLabel(Guid id, StatisticsConfigurationType type) =>
+        _configurations.FirstOrDefault(config => config.Id == id) is { } config
+            ? ConnectionLabel(config) : L[type == StatisticsConfigurationType.Simple ? "Simple" : "Multi"].Value;
+    private string ConnectionLabel(StatisticsConfigurationDTO config) => config.Type == StatisticsConfigurationType.Simple
+        ? L["ConnectionTo", PointName(config.CoursePointStart), PointName(config.CoursePointEnd)]
+        : L["RepetitionsOf", config.Repetitions?.ToString(CultureInfo.CurrentCulture) ?? L["Unknown"].Value,
+            _configurations.FirstOrDefault(parent => parent.Id == config.ParentConfigId) is { } parent ? ConnectionLabel(parent) : L["MissingParent"].Value];
+    private string PointName(Guid? id) => id is { } point && _coursePointNames.TryGetValue(point, out var name) ? name : L["MissingCoursepoint"].Value;
+    private string TransponderName(Guid id) => _transponderNames.GetValueOrDefault(id, L["UnknownTransponder"].Value);
+    private string UserName(Guid? id) => id is { } user ? _userNames.GetValueOrDefault(user, L["Unknown"].Value) : L["Unknown"].Value;
+    private string EntryName(AdminStatisticsEntryDTO entry) =>
+        $"{entry.StatisticsItemName}, {entry.ProfileName ?? L["NoStatisticsProfile"].Value}, {Display.Timestamp(entry.TimeEnd)}";
+    private string FacilityName(Guid id) => _facilities.FirstOrDefault(facility => facility.Id == id)?.Name ?? L["Unknown"].Value;
     private string Reason(StatisticsEntryInvalidReason? reason) => reason.HasValue && Enum.IsDefined(reason.Value)
         ? L[$"StatisticsInvalidReason{reason.Value}"].Value : L["Unknown"].Value;
     private string Speed(double? metresPerSecond)

@@ -1,6 +1,6 @@
 @inherits PresentationComponentBase
-@page "/statistics"
-@page "/statistics/{FacilityId}/{ItemId}/{ConfigurationId}"
+@page "/results"
+@page "/results/{FacilityId}/{ItemId}/{ConfigurationId}"
 @using System.Globalization
 @using System.Net
 @using Microsoft.AspNetCore.WebUtilities
@@ -19,141 +19,90 @@
 <NavigationLock ConfirmExternalNavigation="_draftDirty" OnBeforeInternalNavigation="ConfirmDraftNavigation" />
 
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
-    <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@L["PublicStatisticsTitle"]</MudText>
-    <MudText Class="mb-4">@L["PublicStatisticsDescription"]</MudText>
+    <PageHeader Title="@L["PublicStatisticsTitle"]" Subtitle="@L["PublicStatisticsDescription"]" />
 
     @if (_discoveryLoading)
     {
-        <MudProgressLinear Color="Color.Primary" Indeterminate="true" aria-label="@L["LoadingPublicStatistics"]" />
+        <LoadState Loading="true" Kind="LoadState.LoadKind.Table" Rows="8" Label="@L["LoadingPublicStatistics"]" />
     }
     else if (_discoveryError is not null)
     {
-        <div role="alert"><MudAlert Severity="Severity.Error">@_discoveryError</MudAlert></div>
-        <MudButton OnClick="RetryDiscoveryAsync" Class="mt-2">@L["Retry"]</MudButton>
+        <ErrorState Message="@_discoveryError" OnRetry="RetryDiscoveryAsync" />
     }
     else if (_discovery is not null)
     {
         @if (_defaultUnavailable)
         {
-            <div role="status"><MudAlert Severity="Severity.Warning">@L["PublicStatisticsDefaultsUnavailable"]</MudAlert></div>
+            <div role="status"><MudAlert Severity="Severity.Warning" Class="mb-4">@L["PublicStatisticsDefaultsUnavailable"]</MudAlert></div>
         }
         @if (_selectionError is not null)
         {
-            <div role="alert"><MudAlert Severity="Severity.Warning">@_selectionError</MudAlert></div>
+            <div role="alert"><MudAlert Severity="Severity.Warning" Class="mb-4">@_selectionError</MudAlert></div>
         }
         @if (_queryError is not null)
         {
-            <div role="alert"><MudAlert Severity="Severity.Warning">@_queryError</MudAlert></div>
+            <div role="alert"><MudAlert Severity="Severity.Warning" Class="mb-4">@_queryError</MudAlert></div>
         }
 
-        <section aria-label="@L["PublicStatisticsFilters"]">
-            <MudGrid Spacing="3" Class="mb-3">
-                <MudItem xs="12" md="4">
-                    <MudSelect T="Guid" Strict="true" InputId="public-statistics-facility" Value="_selectedFacilityId" ValueChanged="FacilityChangedAsync" Label="@L["Facility"]" Disabled="@(_facilities.Count == 0)">
+        <form @onsubmit="ApplyFiltersAsync" @onsubmit:preventDefault>
+            <FilterBar Label="@L["PublicStatisticsFilters"]" Active="ActiveFilters" MoreOpen="HasRangeFilters">
+                <ChildContent>
+                    <MudSelect T="Guid" Strict="true" InputId="public-statistics-facility" Value="_selectedFacilityId" ValueChanged="FacilityChangedAsync" Label="@L["Facility"]"
+                               Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(_facilities.Count == 0)">
                         @foreach (var facility in _facilities)
                         {
                             <MudSelectItem T="Guid" Value="@facility.Id">@facility.Name</MudSelectItem>
                         }
                     </MudSelect>
-                </MudItem>
-                <MudItem xs="12" md="4">
-                    <MudSelect T="Guid" Strict="true" InputId="public-statistics-item" Value="_selectedItemId" ValueChanged="ItemChangedAsync" Label="@L["StatisticsItem"]" Disabled="@(_discovery.Items.Count == 0)">
+                    <MudSelect T="Guid" Strict="true" InputId="public-statistics-item" Value="_selectedItemId" ValueChanged="ItemChangedAsync" Label="@L["StatisticsItem"]"
+                               Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(_discovery.Items.Count == 0)">
                         @foreach (var item in _discovery.Items.OrderBy(item => item.Name, StringComparer.Ordinal).ThenBy(item => item.Id.ToString("D"), StringComparer.Ordinal))
                         {
                             <MudSelectItem T="Guid" Value="@item.Id">@item.Name</MudSelectItem>
                         }
                     </MudSelect>
-                </MudItem>
-                <MudItem xs="12" md="4">
-                    <MudSelect T="Guid" Strict="true" InputId="public-statistics-configuration" Value="_selectedConfigurationId" ValueChanged="ConfigurationChangedAsync" Label="@L["StatisticsConfiguration"]" Disabled="@(CurrentConfigurations.Count == 0)">
+                    <MudSelect T="Guid" Strict="true" InputId="public-statistics-configuration" Value="_selectedConfigurationId" ValueChanged="ConfigurationChangedAsync" Label="@L["StatisticsConfiguration"]"
+                               Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(CurrentConfigurations.Count == 0)">
                         @foreach (var option in CurrentConfigurations)
                         {
                             <MudSelectItem T="Guid" Value="@option.Id">@ConfigurationLabel(option, CurrentConfigurations)</MudSelectItem>
                         }
                     </MudSelect>
-                </MudItem>
-            </MudGrid>
-
-            <form @onsubmit="ApplyFiltersAsync" @onsubmit:preventDefault>
-                @if (_draftError is not null)
-                {
-                    <div role="alert"><MudAlert Severity="Severity.Warning">@_draftError</MudAlert></div>
-                }
-                <MudGrid Spacing="3">
-                    <MudItem xs="12" md="6">
-                        <MudTextField T="string" InputId="public-statistics-name" @bind-Value="_nameFilter" @bind-Value:after="DraftChanged" Immediate="true" Label="@L["PublicStatisticsNameSearch"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                    </MudItem>
-                    <MudItem xs="12" md="3">
-                        <MudTextField T="string" InputId="public-statistics-min-time" @bind-Value="_minimumDuration" @bind-Value:after="DraftChanged" Immediate="true" Label="@L["MinimumDuration"]" Placeholder="hh:mm:ss.fff" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                    </MudItem>
-                    <MudItem xs="12" md="3">
-                        <MudTextField T="string" InputId="public-statistics-max-time" @bind-Value="_maximumDuration" @bind-Value:after="DraftChanged" Immediate="true" Label="@L["MaximumDuration"]" Placeholder="hh:mm:ss.fff" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                    </MudItem>
-                    <MudItem xs="12" md="3">
-                        <MudTextField T="string" InputId="public-statistics-min-speed" @bind-Value="_minimumSpeed" @bind-Value:after="DraftChanged" Immediate="true" Label="@L["MinimumSpeedInUnit", (_speedFormSettings ?? Display).SpeedUnit]" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                    </MudItem>
-                    <MudItem xs="12" md="3">
-                        <MudTextField T="string" InputId="public-statistics-max-speed" @bind-Value="_maximumSpeed" @bind-Value:after="DraftChanged" Immediate="true" Label="@L["MaximumSpeedInUnit", (_speedFormSettings ?? Display).SpeedUnit]" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                    </MudItem>
-                    <MudItem xs="12" md="6">
-                        <div style="display:flex; flex-wrap:wrap; gap:0.5rem;">
-                            <MudButton id="public-statistics-apply" ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">@L["ApplyFilters"]</MudButton>
-                            <MudButton id="public-statistics-clear" ButtonType="ButtonType.Button" Variant="Variant.Outlined" OnClick="ClearFiltersAsync">@L["ClearFilters"]</MudButton>
-                        </div>
-                    </MudItem>
-                </MudGrid>
-                <MudText Typo="Typo.caption" Class="mt-2">@L["PreferredStatisticsFilterHelp"]</MudText>
-            </form>
-        </section>
+                    <MudTextField T="string" InputId="public-statistics-name" @bind-Value="_nameFilter" @bind-Value:after="DraftChanged" Immediate="true" Label="@L["PublicStatisticsNameSearch"]"
+                                  Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
+                    <MudButton id="public-statistics-apply" ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">@L["ApplyFilters"]</MudButton>
+                    <MudButton id="public-statistics-clear" ButtonType="ButtonType.Button" Variant="Variant.Text" OnClick="ClearFiltersAsync">@L["ClearFilters"]</MudButton>
+                </ChildContent>
+                <MoreContent>
+                    <MudTextField T="string" InputId="public-statistics-min-time" @bind-Value="_minimumDuration" @bind-Value:after="DraftChanged" Immediate="true" Label="@L["MinimumDuration"]" Placeholder="hh:mm:ss.fff" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    <MudTextField T="string" InputId="public-statistics-max-time" @bind-Value="_maximumDuration" @bind-Value:after="DraftChanged" Immediate="true" Label="@L["MaximumDuration"]" Placeholder="hh:mm:ss.fff" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    <MudTextField T="string" InputId="public-statistics-min-speed" @bind-Value="_minimumSpeed" @bind-Value:after="DraftChanged" Immediate="true" Label="@L["MinimumSpeedInUnit", (_speedFormSettings ?? Display).SpeedUnit]" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    <MudTextField T="string" InputId="public-statistics-max-speed" @bind-Value="_maximumSpeed" @bind-Value:after="DraftChanged" Immediate="true" Label="@L["MaximumSpeedInUnit", (_speedFormSettings ?? Display).SpeedUnit]" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    <MudText Typo="Typo.caption" Class="vt-muted" Style="flex-basis:100%">@L["PreferredStatisticsFilterHelp"]</MudText>
+                </MoreContent>
+            </FilterBar>
+            @if (_draftError is not null)
+            {
+                <div role="alert"><MudAlert Severity="Severity.Warning" Class="mb-4">@_draftError</MudAlert></div>
+            }
+        </form>
 
         @if (_selectionError is null && _queryError is null && _activeRequest is not null)
         {
-            @if (_resultsLoading)
+            @if (_resultsError is not null)
             {
-                <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" aria-label="@L["LoadingPublicStatistics"]" />
+                <ErrorState Message="@_resultsError" OnRetry="RetryResultsAsync" Retrying="_resultsLoading" />
             }
-            else if (_resultsError is not null)
+            else
             {
-                <div role="alert"><MudAlert Severity="Severity.Error">@_resultsError</MudAlert></div>
-                <MudButton OnClick="RetryResultsAsync" Class="mt-2">@L["Retry"]</MudButton>
-            }
-            else if (_results is not null)
-            {
-                @if (_results.Items.Count == 0)
-                {
-                    <div role="status"><MudAlert Severity="Severity.Info" Class="mt-4">@L["NoPublicStatisticsResults"]</MudAlert></div>
-                }
-                else
-                {
-                    <div class="mt-4" role="region" aria-label="@L["PublicStatisticsResultsCaption"]" tabindex="0" style="overflow-x:auto; width:100%;">
-                        <table style="width:100%; border-collapse:collapse;">
-                            <caption style="caption-side:top; text-align:left; padding:0.5rem;">@L["PublicStatisticsResultsCaption"]</caption>
-                            <thead>
-                                <tr>
-                                    <th scope="col" style="padding:0.75rem; text-align:left; border-bottom:1px solid var(--mud-palette-divider);">@L["Profile"]</th>
-                                    <th scope="col" style="padding:0.75rem; text-align:right; border-bottom:1px solid var(--mud-palette-divider);">@L["Duration"]</th>
-                                    <th scope="col" style="padding:0.75rem; text-align:right; border-bottom:1px solid var(--mud-palette-divider);">@L["SpeedInUnit", Display.SpeedUnit]</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var result in _results.Items)
-                                {
-                                    <tr>
-                                        <th scope="row" style="padding:0.75rem; text-align:left; border-bottom:1px solid var(--mud-palette-divider);">@result.ProfileName</th>
-                                        <td style="padding:0.75rem; text-align:right; white-space:nowrap; border-bottom:1px solid var(--mud-palette-divider);">@FormatResultDuration(result.Duration)</td>
-                                        <td style="padding:0.75rem; text-align:right; white-space:nowrap; border-bottom:1px solid var(--mud-palette-divider);">@Display.StatisticsSpeed(result.SpeedKmh)</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                }
+                <ResultsTable Rows="ResultRows" Loading="@(_resultsLoading || _results is null)" ShowRank="false" FixedRows="@(_results is null ? 8 : null)"
+                              RiderHeader="@L["Profile"]" PrimaryHeader="@L["Duration"]" SecondaryHeader="@L["SpeedInUnit", Display.SpeedUnit]" DateHeader="@L["Date"]"
+                              Caption="@L["PublicStatisticsResultsCaption"]" RegionLabel="@L["PublicStatisticsResultsCaption"]"
+                              EmptyText="@L["NoPublicStatisticsResults"]" LoadingText="@L["LoadingPublicStatistics"]" />
 
-                <nav aria-label="@L["PublicStatisticsPagination"]">
-                    <div class="mt-3" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
-                        <MudButton id="public-statistics-previous" Variant="Variant.Outlined" Disabled="@(_results.Previous is null)" OnClick="LoadPreviousAsync">@L["PreviousResults"]</MudButton>
-                        <MudButton id="public-statistics-next" Variant="Variant.Outlined" Disabled="@(_results.Next is null)" OnClick="LoadNextAsync">@L["NextResults"]</MudButton>
-                    </div>
+                <nav aria-label="@L["PublicStatisticsPagination"]" class="vt-pager">
+                    <MudButton id="public-statistics-previous" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ChevronLeft" Disabled="@(_results?.Previous is null || _resultsLoading)" OnClick="LoadPreviousAsync">@L["PreviousResults"]</MudButton>
+                    <MudButton id="public-statistics-next" Variant="Variant.Outlined" EndIcon="@Icons.Material.Filled.ChevronRight" Disabled="@(_results?.Next is null || _resultsLoading)" OnClick="LoadNextAsync">@L["NextResults"]</MudButton>
                 </nav>
             }
         }
@@ -273,7 +222,7 @@
             return false;
         var segments = Navigation.ToBaseRelativePath(absolute.GetLeftPart(UriPartial.Path))
             .Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (segments.Length is not (1 or 4) || !string.Equals(segments[0], "statistics", StringComparison.OrdinalIgnoreCase))
+        if (segments.Length is not (1 or 4) || !string.Equals(segments[0], "results", StringComparison.OrdinalIgnoreCase))
             return false;
         if (segments.Length == 4)
             selection = new RouteSelection(Uri.UnescapeDataString(segments[1]), Uri.UnescapeDataString(segments[2]), Uri.UnescapeDataString(segments[3]));
@@ -631,7 +580,7 @@
         values.Remove("configurationId");
         using var form = new FormUrlEncodedContent(values);
         var queryString = await form.ReadAsStringAsync();
-        var path = $"/statistics/{request.FacilityId:D}/{request.StatisticsItemId:D}/{request.StatisticsItemConfigId:D}";
+        var path = $"/results/{request.FacilityId:D}/{request.StatisticsItemId:D}/{request.StatisticsItemConfigId:D}";
         return string.IsNullOrEmpty(queryString) ? path : $"{path}?{queryString}";
     }
 
@@ -681,7 +630,7 @@
 
         if (configurationId == Guid.Empty)
         {
-            var path = $"/statistics/{facilityId:D}/{itemId:D}/{configurationId:D}";
+            var path = $"/results/{facilityId:D}/{itemId:D}/{configurationId:D}";
             Navigation.NavigateTo(path);
             return;
         }
@@ -712,9 +661,11 @@
         IReadOnlyList<PublicStatisticsConfigurationDTO> candidates)
     {
         var label = ConfigurationBaseLabel(configuration);
-        var ambiguous = candidates.Count(candidate => string.Equals(ConfigurationBaseLabel(candidate), label, StringComparison.Ordinal)) > 1;
-        return ambiguous
-            ? string.Format(CultureInfo.CurrentCulture, L["ConfigurationLabelWithId"].Value, label, configuration.Id.ToString("D"))
+        // Same-named configurations are told apart by a stable variant number instead of their ID.
+        var twins = candidates.Where(candidate => string.Equals(ConfigurationBaseLabel(candidate), label, StringComparison.Ordinal))
+            .OrderBy(candidate => candidate.Id.ToString("D"), StringComparer.Ordinal).ToList();
+        return twins.Count > 1
+            ? string.Format(CultureInfo.CurrentCulture, L["ConfigurationLabelVariant"].Value, label, twins.FindIndex(candidate => candidate.Id == configuration.Id) + 1)
             : label;
     }
 
@@ -733,8 +684,40 @@
             : simpleLabel;
     }
 
-    private static string FormatResultDuration(TimeSpan duration) =>
-        duration.ToString(duration.Days == 0 ? @"hh\:mm\:ss\.fff" : @"d\.hh\:mm\:ss\.fff", CultureInfo.CurrentCulture);
+    private string FormatResultDuration(TimeSpan duration) => Display.Duration(duration);
+
+    private IReadOnlyList<ResultsTableRow> ResultRows => _results?.Items.Select(result => new ResultsTableRow(result.ProfileName,
+        FormatResultDuration(result.Duration), Display.StatisticsSpeed(result.SpeedKmh), Date: Display.ShortTimestamp(result.TimeEnd),
+        DateTitle: Display.Timestamp(result.TimeEnd))).ToList() ?? [];
+
+    private bool HasRangeFilters => _activeRequest is { } request &&
+        (request.MinDuration.HasValue || request.MaxDuration.HasValue || request.MinSpeedKmh.HasValue || request.MaxSpeedKmh.HasValue);
+
+    /// <summary>Applied filters as chips; removing one clears that bound and reloads.</summary>
+    private IReadOnlyList<ActiveFilter> ActiveFilters
+    {
+        get
+        {
+            if (_activeRequest is not { } request) return [];
+            var active = new List<ActiveFilter>();
+            void Add(string label, Func<GetPublicStatisticsResultsRequest, GetPublicStatisticsResultsRequest> without) =>
+                active.Add(new(label, () => RemoveFilterAsync(without)));
+            if (!string.IsNullOrWhiteSpace(request.Name)) Add($"\u201c{request.Name}\u201d", r => r with { Name = null });
+            if (request.MinDuration is { } minTime) Add($"\u2265 {Display.Duration(minTime)}", r => r with { MinDuration = null });
+            if (request.MaxDuration is { } maxTime) Add($"\u2264 {Display.Duration(maxTime)}", r => r with { MaxDuration = null });
+            if (request.MinSpeedKmh is { } minSpeed) Add($"\u2265 {Display.StatisticsSpeed(minSpeed)}", r => r with { MinSpeedKmh = null });
+            if (request.MaxSpeedKmh is { } maxSpeed) Add($"\u2264 {Display.StatisticsSpeed(maxSpeed)}", r => r with { MaxSpeedKmh = null });
+            return active;
+        }
+    }
+
+    private Task RemoveFilterAsync(Func<GetPublicStatisticsResultsRequest, GetPublicStatisticsResultsRequest> without)
+    {
+        if (_activeRequest is null) return Task.CompletedTask;
+        _draftDirty = false;
+        _draftError = null;
+        return NavigateToRequestAsync(without(_activeRequest) with { Cursor = null, Direction = null });
+    }
 
     public void Dispose()
     {

@@ -2,49 +2,43 @@
 @inherits PresentationComponentBase
 @attribute [Authorize(Policy = AdministrationPolicies.Statistics)]
 @using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
 @inject IStatisticsAdministrationService Administration
+@inject IAdminLookupService Lookups
+@inject IInfrastructureAdministrationService Infrastructure
 @inject ISnackbar Snackbar
 @implements IDisposable
 
 <PageTitle>@L["StatisticsRecompute"]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
-    <MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-4">@L["StatisticsRecompute"]</MudText>
-    <MudText Class="mb-4">@L["StatisticsRecomputeHelp"]</MudText>
-
-    <MudPaper Class="pa-4 mb-4" Elevation="1">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2">
-            <MudText Typo="Typo.h6" HtmlTag="h2">@L["StatisticsRecomputeBacklog"]</MudText>
-            <MudSpacer />
+    <PageHeader Title="@L["StatisticsRecompute"]" Subtitle="@L["StatisticsRecomputeHelp"]">
+        <Actions>
             <MudButton OnClick="Refresh" Disabled="_loading" StartIcon="@Icons.Material.Filled.Refresh">@L["Refresh"]</MudButton>
-        </MudStack>
-        @if (_error is not null) { <MudAlert Severity="Severity.Error" Class="mb-2" role="alert">@_error</MudAlert> }
-        @if (_loading && _overview is null)
-        {
-            <div role="status" aria-live="polite"><MudProgressLinear Indeterminate="true" Color="Color.Primary" /><MudText>@L["Loading"]</MudText></div>
-        }
-        @if (_overview?.Backlog is { } backlog)
-        {
-            <MudSimpleTable Dense="true" Elevation="0" data-testid="recompute-backlog">
-                <tbody>
-                    <tr><th scope="row">@L["StatisticsRecomputePendingTransponders"]</th><td>@backlog.TransponderRequests</td></tr>
-                    <tr><th scope="row">@L["StatisticsRecomputePendingRanges"]</th><td>@backlog.RangeRequests</td></tr>
-                    <tr><th scope="row">@L["StatisticsRecomputeOldestPending"]</th><td>@Display.Timestamp(backlog.OldestRequestCreatedAtUtc)</td></tr>
-                    <tr>
-                        <th scope="row">@L["StatisticsRecomputeFailing"]</th>
-                        <td>@backlog.FailingRequests @if (backlog.LastError is not null) { <MudText Typo="Typo.caption" Color="Color.Error" Style="overflow-wrap:anywhere">@backlog.LastError</MudText> }</td>
-                    </tr>
-                    <tr><th scope="row">@L["StatisticsRecomputeUnresolvedPassings"]</th><td>@backlog.UnresolvedPassings</td></tr>
-                    <tr>
-                        <th scope="row">@L["StatisticsRecomputeManualReviews"]</th>
-                        <td>@backlog.ManualDecisionReviews @if (backlog.OldestManualDecisionReviewAtUtc is { } oldest) { <MudText Typo="Typo.caption">@L["StatisticsRecomputeOldest", Display.Timestamp(oldest)]</MudText> }</td>
-                    </tr>
-                </tbody>
-            </MudSimpleTable>
-        }
-    </MudPaper>
+        </Actions>
+    </PageHeader>
 
-    <MudPaper Class="pa-4 mb-4" Elevation="1">
-        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">@L["StatisticsRecomputeStart"]</MudText>
+    @if (_error is not null) { <ErrorState Message="@_error" OnRetry="Refresh" Retrying="_loading" /> }
+    <section aria-label="@L["StatisticsRecomputeBacklog"]">
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">@L["StatisticsRecomputeBacklog"]</MudText>
+        <LoadState Loading="_loading" HasContent="@(_overview is not null)" Kind="LoadState.LoadKind.Tiles" Rows="6">
+            @if (_overview?.Backlog is { } backlog)
+            {
+                <div class="vt-tiles" data-testid="recompute-backlog">
+                    <StatTile Label="@L["StatisticsRecomputePendingTransponders"]" Value="@Count(backlog.TransponderRequests)" Tone="@(backlog.TransponderRequests > 0 ? StatusTone.Info : StatusTone.Neutral)" />
+                    <StatTile Label="@L["StatisticsRecomputePendingRanges"]" Value="@Count(backlog.RangeRequests)" Tone="@(backlog.RangeRequests > 0 ? StatusTone.Info : StatusTone.Neutral)" />
+                    <StatTile Label="@L["StatisticsRecomputeOldestPending"]" Value="@Display.Timestamp(backlog.OldestRequestCreatedAtUtc)" Class="vt-compact" />
+                    <StatTile Label="@L["StatisticsRecomputeFailing"]" Value="@Count(backlog.FailingRequests)" Caption="@backlog.LastError"
+                              Tone="@(backlog.FailingRequests > 0 ? StatusTone.Error : StatusTone.Success)" />
+                    <StatTile Label="@L["StatisticsRecomputeUnresolvedPassings"]" Value="@Count(backlog.UnresolvedPassings)" Tone="@(backlog.UnresolvedPassings > 0 ? StatusTone.Warning : StatusTone.Success)" />
+                    <StatTile Label="@L["StatisticsRecomputeManualReviews"]" Value="@Count(backlog.ManualDecisionReviews)"
+                              Caption="@(backlog.OldestManualDecisionReviewAtUtc is { } oldest ? L["StatisticsRecomputeOldest", Display.Timestamp(oldest)].Value : null)"
+                              Tone="@(backlog.ManualDecisionReviews > 0 ? StatusTone.Warning : StatusTone.Success)" />
+                </div>
+            }
+        </LoadState>
+    </section>
+
+    <PageSection Title="@L["StatisticsRecomputeStart"]">
         <MudCheckBox T="bool" @bind-Value="_fromUnbounded" Label="@L["NoLowerBound"]" Disabled="_saving" />
         @if (!_fromUnbounded) { <ZonedInstantEditor Draft="_fromDraft" EditorSettings="Display" Label="@L["From"]" Required="false" Disabled="_saving" /> }
         <MudCheckBox T="bool" @bind-Value="_toUnbounded" Label="@L["NoUpperBound"]" Disabled="_saving" />
@@ -54,10 +48,20 @@
             <MudSelectItem T="RecomputeScope" Value="RecomputeScope.Transponder">@L["StatisticsRecomputeScopeTransponder"]</MudSelectItem>
             <MudSelectItem T="RecomputeScope" Value="RecomputeScope.Installation">@L["StatisticsRecomputeScopeInstallation"]</MudSelectItem>
         </MudSelect>
-        @if (_scope != RecomputeScope.All)
+        @if (_scope == RecomputeScope.Transponder)
         {
-            <MudTextField T="string" @bind-Value="_scopeId" Label="@L[_scope == RecomputeScope.Transponder ? "TransponderId" : "StatisticsRecomputeInstallationId"]"
-                          Required="true" RequiredError="@L["RequiredError"]" Disabled="_saving" />
+            <TransponderPicker Value="_transponder" ValueChanged="SelectTransponder" Disabled="_saving" />
+        }
+        else if (_scope == RecomputeScope.Installation)
+        {
+            <MudSelect T="Guid?" @bind-Value="_installationId" Label="@L["Installation"]" Required="true" RequiredError="@L["SelectInstallation"]"
+                       Disabled="@(_saving || _installations is null)" data-testid="recompute-installation">
+                @foreach (var installation in _installations ?? [])
+                {
+                    <MudSelectItem T="Guid?" Value="@((Guid?)installation.Id)">@InstallationName(installation)</MudSelectItem>
+                }
+            </MudSelect>
+            @if (_installationsError is not null) { <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@_installationsError</MudText> }
         }
         <MudTextField T="string" @bind-Value="_note" Label="@L["StatisticsRecomputeNote"]" MaxLength="500" Lines="2" Disabled="_saving" />
         <MudText Typo="Typo.caption" Class="d-block mt-2">@L["StatisticsRecomputeSessionsHelp"]</MudText>
@@ -70,48 +74,49 @@
         <MudButton OnClick="Submit" Disabled="@(_saving || !Display.IsReady || (AllHistory && !_confirmAllHistory))" Variant="Variant.Filled" Color="Color.Primary" Class="mt-2">
             @L["StatisticsRecomputeSubmit"]
         </MudButton>
-    </MudPaper>
+    </PageSection>
 
-    <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">@L["StatisticsRecomputeJobs"]</MudText>
-    @if (_overview is { Jobs.Count: 0 }) { <MudText role="status">@L["StatisticsRecomputeNoJobs"]</MudText> }
-    else if (_overview is not null)
-    {
-        <div role="region" aria-label="@L["StatisticsRecomputeJobs"]" tabindex="0" style="overflow-x:auto; width:100%;">
-            <MudTable T="RecomputeJobDTO" Items="_overview.Jobs" Dense="true" Elevation="0" Breakpoint="Breakpoint.None" Style="min-width:56rem">
-                <HeaderContent>
-                    <MudTh>@L["StatisticsRecomputeRequested"]</MudTh>
-                    <MudTh>@L["StatisticsRecomputeRange"]</MudTh>
-                    <MudTh>@L["StatisticsRecomputeScope"]</MudTh>
-                    <MudTh>@L["StatisticsRecomputeProgress"]</MudTh>
-                    <MudTh>@L["StatisticsRecomputeNote"]</MudTh>
-                </HeaderContent>
-                <RowTemplate>
-                    <MudTd>
-                        <MudText>@Display.Timestamp(context.CreatedAtUtc)</MudText>
-                        @if (context.RequestedByUserId is { } user) { <MudText Typo="Typo.caption">@user</MudText> }
-                    </MudTd>
-                    <MudTd>@Range(context)</MudTd>
-                    <MudTd>@Scope(context)</MudTd>
-                    <MudTd>
-                        <MudText>@L["StatisticsRecomputeStatus" + context.Status]</MudText>
-                        @if (context.TotalTransponders is int total && total > 0)
-                        {
-                            <MudProgressLinear Value="@(100.0 * (total - context.RemainingTransponders) / total)" Color="Color.Primary"
-                                               aria-label="@L["StatisticsRecomputeProgress"]" />
-                            <MudText Typo="Typo.caption">@L["StatisticsRecomputeTransponders", total - context.RemainingTransponders, total]</MudText>
-                        }
-                        @if (context.FailingTransponders > 0)
-                        {
-                            <MudText Typo="Typo.caption" Color="Color.Error">@L["StatisticsRecomputeRetrying", context.FailingTransponders]</MudText>
-                            @if (context.LastError is not null) { <MudText Typo="Typo.caption" Color="Color.Error" Style="overflow-wrap:anywhere">@context.LastError</MudText> }
-                        }
-                        @if (context.CompletedAtUtc is { } completed) { <MudText Typo="Typo.caption">@Display.Timestamp(completed)</MudText> }
-                    </MudTd>
-                    <MudTd Style="white-space:pre-wrap">@context.Note</MudTd>
-                </RowTemplate>
-            </MudTable>
-        </div>
-    }
+    <PageSection Title="@L["StatisticsRecomputeJobs"]">
+        @if (_overview is not null)
+        {
+            <div role="region" aria-label="@L["StatisticsRecomputeJobs"]" tabindex="0" style="overflow-x:auto; width:100%;">
+                <AdminTable T="RecomputeJobDTO" Items="_overview.Jobs" Breakpoint="Breakpoint.None" Style="min-width:56rem" Paged="false"
+                            EmptyTitle="@L["StatisticsRecomputeNoJobs"]" EmptyIcon="@Icons.Material.Outlined.History">
+                    <HeaderContent>
+                        <MudTh>@L["StatisticsRecomputeRequested"]</MudTh>
+                        <MudTh>@L["StatisticsRecomputeRange"]</MudTh>
+                        <MudTh>@L["StatisticsRecomputeScope"]</MudTh>
+                        <MudTh>@L["StatisticsRecomputeProgress"]</MudTh>
+                        <MudTh>@L["StatisticsRecomputeNote"]</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>
+                            <MudText Typo="Typo.body2">@Display.Timestamp(context.CreatedAtUtc)</MudText>
+                            @if (context.RequestedByUserId is { } user) { <MudText Typo="Typo.caption" Class="vt-muted">@UserName(user)</MudText> }
+                        </MudTd>
+                        <MudTd>@Range(context)</MudTd>
+                        <MudTd>@Scope(context)</MudTd>
+                        <MudTd>
+                            <StatusChip Tone="@JobTone(context)" Text="@L["StatisticsRecomputeStatus" + context.Status]" State="@context.Status.ToString().ToLowerInvariant()" />
+                            @if (context.TotalTransponders is int total && total > 0)
+                            {
+                                <MudProgressLinear Value="@(100.0 * (total - context.RemainingTransponders) / total)" Color="Color.Primary" Rounded="true" Class="mt-2"
+                                                   aria-label="@L["StatisticsRecomputeProgress"]" />
+                                <MudText Typo="Typo.caption">@L["StatisticsRecomputeTransponders", total - context.RemainingTransponders, total]</MudText>
+                            }
+                            @if (context.FailingTransponders > 0)
+                            {
+                                <MudText Typo="Typo.caption" Color="Color.Error" Class="d-block">@L["StatisticsRecomputeRetrying", context.FailingTransponders]</MudText>
+                                @if (context.LastError is not null) { <MudText Typo="Typo.caption" Color="Color.Error" Style="overflow-wrap:anywhere">@context.LastError</MudText> }
+                            }
+                            @if (context.CompletedAtUtc is { } completed) { <MudText Typo="Typo.caption" Class="d-block vt-muted">@Display.Timestamp(completed)</MudText> }
+                        </MudTd>
+                        <MudTd Style="white-space:pre-wrap">@context.Note</MudTd>
+                    </RowTemplate>
+                </AdminTable>
+            </div>
+        }
+    </PageSection>
 </MudContainer>
 
 @code {
@@ -121,8 +126,12 @@
     private RecomputeOverviewDTO? _overview;
     private PeriodicTimer? _poll;
     private bool _loading, _saving, _fromUnbounded, _toUnbounded = true, _confirmAllHistory, _initialized;
-    private string? _error, _formError, _scopeId, _note;
+    private string? _error, _formError, _note, _installationsError;
     private RecomputeScope _scope = RecomputeScope.All;
+    private TransponderOption? _transponder;
+    private Guid? _installationId;
+    private IReadOnlyList<VeloTime.Module.Timing.Interface.Data.InstallationDTO>? _installations;
+    private readonly Dictionary<Guid, string> _transponderNames = [], _userNames = [];
 
     private enum RecomputeScope { All, Transponder, Installation }
 
@@ -150,11 +159,47 @@
         {
             _overview = await Administration.GetRecomputeOverviewAsync(_lifetime.Token);
             _error = null;
+            await ResolveNamesAsync(_overview);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
         catch (Exception) { _error = L["StatisticsRecomputeLoadFailed"].Value; }
         finally { _loading = false; }
         EnsurePolling();
+    }
+
+    /// <summary>Loads display names for job scopes and requesters; IDs stay hidden if a lookup fails.</summary>
+    private async Task ResolveNamesAsync(RecomputeOverviewDTO overview)
+    {
+        if (_installations is null) await LoadInstallationsAsync();
+        var transponders = overview.Jobs.Select(job => job.TransponderId).OfType<Guid>().Where(id => !_transponderNames.ContainsKey(id)).Distinct().Take(100).ToArray();
+        var users = overview.Jobs.Select(job => job.RequestedByUserId).OfType<Guid>().Where(id => !_userNames.ContainsKey(id)).Distinct().Take(100).ToArray();
+        try
+        {
+            foreach (var option in await Lookups.ResolveTranspondersAsync(transponders, _lifetime.Token))
+                _transponderNames[option.Id] = TransponderOptionText.Full(option);
+            foreach (var user in await Lookups.ResolveUserNamesAsync(users, _lifetime.Token))
+                _userNames[user.UserId] = string.IsNullOrWhiteSpace(user.Name) ? L["NoStatisticsProfile"].Value : user.Name;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { throw; }
+        catch (Exception) { }
+    }
+
+    private async Task LoadInstallationsAsync()
+    {
+        try
+        {
+            _installations = await Infrastructure.GetInstallationsAsync(_lifetime.Token);
+            _installationsError = null;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { throw; }
+        catch (Exception) { _installationsError = L["InstallationsLoadFailed"].Value; }
+    }
+
+    private Task SelectTransponder(TransponderOption? option)
+    {
+        _transponder = option;
+        if (option is not null) _transponderNames[option.Id] = TransponderOptionText.Full(option);
+        return Task.CompletedTask;
     }
 
     /// <summary>Refreshes every few seconds while work is pending, and stops once the backlog is empty.</summary>
@@ -198,11 +243,16 @@
         }
         catch (PresentationValidationException exception) { _formError = L[exception.ResourceKey].Value; return; }
         if (from.HasValue && to.HasValue && from.Value >= to.Value) { _formError = L["StatisticsRecomputeInvalidRange"].Value; return; }
-        Guid? scopeId = null;
-        if (_scope != RecomputeScope.All)
+        Guid? scopeId = _scope switch
         {
-            if (!Guid.TryParse(_scopeId?.Trim(), out var parsed) || parsed == Guid.Empty) { _formError = L["StatisticsRecomputeInvalidId"].Value; return; }
-            scopeId = parsed;
+            RecomputeScope.Transponder => _transponder?.Id,
+            RecomputeScope.Installation => _installationId,
+            _ => null
+        };
+        if (_scope != RecomputeScope.All && scopeId is null)
+        {
+            _formError = L[_scope == RecomputeScope.Transponder ? "SelectTransponder" : "SelectInstallation"].Value;
+            return;
         }
         _saving = true;
         try
@@ -229,9 +279,25 @@
         $"{(job.FromUtc.HasValue ? Display.Timestamp(job.FromUtc.Value) : L["NegativeInfinity"].Value)} — {(job.ToUtc.HasValue ? Display.Timestamp(job.ToUtc.Value) : L["PositiveInfinity"].Value)}";
 
     private string Scope(RecomputeJobDTO job) =>
-        job.TransponderId is { } transponder ? $"{L["StatisticsRecomputeScopeTransponder"].Value}: {transponder}"
-        : job.InstallationId is { } installation ? $"{L["StatisticsRecomputeScopeInstallation"].Value}: {installation}"
+        job.TransponderId is { } transponder
+            ? $"{L["StatisticsRecomputeScopeTransponder"].Value}: {_transponderNames.GetValueOrDefault(transponder, L["UnknownTransponder"].Value)}"
+        : job.InstallationId is { } installation
+            ? $"{L["StatisticsRecomputeScopeInstallation"].Value}: {(_installations?.FirstOrDefault(item => item.Id == installation) is { } found ? InstallationName(found) : L["UnknownInstallation"].Value)}"
         : L["StatisticsRecomputeScopeAll"].Value;
+
+    private string Count(int value) => value.ToString("N0", Display.NumberCulture);
+
+    private static StatusTone JobTone(RecomputeJobDTO job) => job.FailingTransponders > 0 ? StatusTone.Warning : job.Status switch
+    {
+        RecomputeJobStatus.Running => StatusTone.Live,
+        RecomputeJobStatus.Completed => StatusTone.Success,
+        _ => StatusTone.Info
+    };
+
+    private string UserName(Guid id) => _userNames.GetValueOrDefault(id, L["Unknown"].Value);
+
+    private static string InstallationName(VeloTime.Module.Timing.Interface.Data.InstallationDTO installation) =>
+        string.IsNullOrWhiteSpace(installation.Description) ? installation.AgentId : $"{installation.Description} ({installation.AgentId})";
 
     public void Dispose()
     {

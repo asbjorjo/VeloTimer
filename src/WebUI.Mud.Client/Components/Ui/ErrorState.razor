@@ -1,0 +1,18 @@
+@* One alert per region with Retry as the alert's own action. *@
+<MudAlert Severity="Severity.Error" Class="@($"vt-error {Class}")" role="alert" ContentAlignment="HorizontalAlignment.Start">
+    <div class="vt-error-body">
+        <span>@Message</span>
+        @if (OnRetry.HasDelegate)
+        {
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="OnRetry" Disabled="Retrying">@(RetryText ?? L["Retry"])</MudButton>
+        }
+    </div>
+</MudAlert>
+
+@code {
+    [Parameter, EditorRequired] public string Message { get; set; } = "";
+    [Parameter] public EventCallback OnRetry { get; set; }
+    [Parameter] public bool Retrying { get; set; }
+    [Parameter] public string? RetryText { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

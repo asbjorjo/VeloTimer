@@ -1,0 +1,96 @@
+namespace VeloTime.Module.Statistics.Interface.Data;
+
+/// <summary>A page of the signed-in rider's riding sessions, newest first.</summary>
+/// <param name="Sessions">The sessions on this page.</param>
+/// <param name="NextOffset">The next page offset, or null when complete.</param>
+public sealed record RiderSessionsPageDTO(IReadOnlyList<RiderSessionSummaryDTO> Sessions, int? NextOffset);
+
+/// <summary>
+/// One riding session of the signed-in rider. Times have UTC offsets; distance is metres; speeds are metres per
+/// second. Time on track runs from the first to the last passing; moving time leaves out pauses of two minutes or more.
+/// </summary>
+/// <param name="Id">The session identifier.</param>
+/// <param name="FacilityId">The facility ridden at.</param>
+/// <param name="TimeStart">The first passing.</param>
+/// <param name="TimeEnd">The last passing.</param>
+/// <param name="TimeOnTrack">From the first to the last passing.</param>
+/// <param name="MovingTime">Time riding, without pauses of two minutes or more.</param>
+/// <param name="DistanceMetres">Distance covered.</param>
+/// <param name="AverageSpeed">Distance over moving time, or null when there is no moving time.</param>
+/// <param name="MaxSpeed">Fastest sample, or null when the session has no samples.</param>
+/// <param name="ValidEntryCount">Valid results in the session.</param>
+/// <param name="Items">The statistics items with at least one result in the session, by name.</param>
+public sealed record RiderSessionSummaryDTO(
+    Guid Id,
+    Guid FacilityId,
+    DateTimeOffset TimeStart,
+    DateTimeOffset TimeEnd,
+    TimeSpan TimeOnTrack,
+    TimeSpan MovingTime,
+    double DistanceMetres,
+    double? AverageSpeed,
+    double? MaxSpeed,
+    int ValidEntryCount,
+    IReadOnlyList<RiderSessionItemDTO> Items);
+
+/// <summary>A statistics item ridden in a session.</summary>
+public sealed record RiderSessionItemDTO(Guid StatisticsItemId, string Name);
+
+/// <summary>A session with the rider's best valid result for each statistics item ridden in it.</summary>
+public sealed record RiderSessionDetailDTO(RiderSessionSummaryDTO Session, IReadOnlyList<RiderSessionItemBestDTO> Bests);
+
+/// <summary>
+/// The best valid result of one statistics item in a session (shortest duration, then earliest end). Best fields
+/// are null when every attempt was invalid. Speed is metres per second.
+/// </summary>
+/// <param name="IsPersonalBest">The session best is the rider's all-time best valid result for the item.</param>
+/// <param name="PreviousSessionId">The rider's latest earlier session with a valid result for the item.</param>
+/// <param name="PreviousSessionStart">Start of that session.</param>
+/// <param name="PreviousBestDuration">The rider's best valid result for the item in that session.</param>
+public sealed record RiderSessionItemBestDTO(
+    Guid StatisticsItemId,
+    string Name,
+    double ItemDistanceMetres,
+    Guid? BestEntryId,
+    TimeSpan? BestDuration,
+    double? BestSpeed,
+    DateTimeOffset? BestTimeEnd,
+    int ValidCount,
+    int TotalCount,
+    bool IsPersonalBest,
+    Guid? PreviousSessionId,
+    DateTimeOffset? PreviousSessionStart,
+    TimeSpan? PreviousBestDuration);
+
+/// <summary>One result of the rider in a session. Speed is metres per second; distance is metres when known.</summary>
+public sealed record RiderSessionEntryDTO(
+    Guid Id,
+    Guid StatisticsItemId,
+    DateTimeOffset TimeStart,
+    DateTimeOffset TimeEnd,
+    TimeSpan Duration,
+    double Speed,
+    double? DistanceMetres,
+    bool IsValid,
+    StatisticsEntryInvalidReason? InvalidReason);
+
+/// <summary>The session's samples in time order; Truncated means the session had more than the limit.</summary>
+public sealed record RiderSessionSamplesDTO(IReadOnlyList<RiderSessionSampleDTO> Samples, bool Truncated);
+
+/// <summary>Two consecutive passings. Distance is metres; speed is metres per second.</summary>
+public sealed record RiderSessionSampleDTO(
+    DateTimeOffset TimeStart,
+    DateTimeOffset TimeEnd,
+    TimeSpan Duration,
+    double DistanceMetres,
+    double Speed);
+
+/// <summary>The statistics items a rider shows on their session pages, in their order (at most 50).</summary>
+/// <param name="StatisticsItemIds">Item identifiers; an empty list means "every item ridden".</param>
+public sealed record RiderSessionItemsDTO(IReadOnlyList<Guid> StatisticsItemIds);
+
+/// <summary>The rider's best valid result for one statistics item in each of their latest sessions, oldest first.</summary>
+public sealed record RiderItemTrendDTO(Guid StatisticsItemId, IReadOnlyList<RiderSessionBestPointDTO> Sessions);
+
+/// <summary>One session's best result for an item. Speed is metres per second.</summary>
+public sealed record RiderSessionBestPointDTO(Guid SessionId, DateTimeOffset TimeStart, TimeSpan BestDuration, double BestSpeed);

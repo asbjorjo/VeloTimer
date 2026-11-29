@@ -53,25 +53,33 @@ public sealed class TransponderOwnerRenderingTests
                     [nameof(ManagementHost.Administration)] = administration,
                     [nameof(ManagementHost.Capture)] = (Action<TransponderManagement>)(value => component = value)
                 }));
-            // Static rendering does not run MudDataGrid's interactive OnAfterRender load.
-            var grid = Grid(component!);
-            Assert.True(grid.Filterable);
-            Assert.Equal(DataGridFilterMode.ColumnFilterRow, grid.FilterMode);
-            Assert.Equal(SortMode.Single, grid.SortMode);
-            await grid.ReloadServerData();
+            if (administration)
+            {
+                // Static rendering does not run MudDataGrid's interactive OnAfterRender load.
+                var grid = Grid(component!);
+                Assert.True(grid.Filterable);
+                Assert.Equal(DataGridFilterMode.ColumnFilterRow, grid.FilterMode);
+                Assert.Equal(SortMode.Single, grid.SortMode);
+                await grid.ReloadServerData();
+            }
+            else
+            {
+                // Riders get cards, loaded once display settings are ready; there is no grid.
+                Assert.Null(typeof(TransponderManagement).GetField("_grid", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(component));
+            }
             return root.ToHtmlString();
         });
 
-        Assert.Contains(profile ?? "No statistics profile", html);
         Assert.Contains("HT-24422", html);
         Assert.Contains($"href=\"/transponders/{transponderId}\"", html);
-        Assert.Contains("Transponder", html);
-        Assert.Contains("Type", html);
         Assert.Contains("MYLAPS ProChip", html);
-        Assert.Contains("Owner", html);
-        Assert.Contains("Status", html);
         if (administration)
         {
+            Assert.Contains(profile ?? "No statistics profile", html);
+            Assert.Contains("Transponder", html);
+            Assert.Contains("Type", html);
+            Assert.Contains("Owner", html);
+            Assert.Contains("Status", html);
             Assert.Contains("KeycloakFirst KeycloakLast", html);
             Assert.Contains("Last seen", html);
             Assert.DoesNotContain("Last seen (UTC)", html);
@@ -79,6 +87,9 @@ public sealed class TransponderOwnerRenderingTests
         }
         else
         {
+            Assert.Contains("data-testid=\"transponder-card\"", html);
+            Assert.Contains("Active", html);
+            Assert.Contains("View status", html);
             Assert.DoesNotContain("KeycloakFirst", html);
             Assert.DoesNotContain(OwnerId.ToString(), html);
             Assert.DoesNotContain("Last seen", html);
@@ -268,7 +279,8 @@ public sealed class TransponderOwnerRenderingTests
                     [nameof(ManagementHost.Administration)] = administration,
                     [nameof(ManagementHost.Capture)] = (Action<TransponderManagement>)(value => component = value)
                 }));
-            await Grid(component!).ReloadServerData();
+            // Riders' cards load on first render; administrators' grid loads on request.
+            if (administration) await Grid(component!).ReloadServerData();
         });
 
         var call = Assert.Single(((PlatformServiceTests.TestProxy)(object)
@@ -338,18 +350,12 @@ public sealed class TransponderOwnerRenderingTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task TransponderPicker_KeepsSelectionAndOnlyLoadsABoundedLookupWhenEditable(bool disabled)
+    public async Task TransponderPicker_ShowsSelectionByNameCodeTypeAndOwnerWithoutLoadingUpfront(bool disabled)
     {
         var services = CreateServices();
-        var selected = new TransponderLookupItem(Guid.NewGuid(), "Selected transponder", "123", []);
-        var service = PlatformServiceTests.TestProxy.Create<ITransponderManagementService>((method, args) =>
-        {
-            Assert.False(disabled);
-            Assert.Equal(nameof(ITransponderManagementService.LookupTranspondersAsync), method.Name);
-            Assert.Equal(0, args[0]);
-            Assert.Equal("", args[1]);
-            return new TransponderLookupPage([new(Guid.NewGuid(), "Other result", "456", [])], 100);
-        });
+        var id = Guid.NewGuid();
+        var selected = new VeloTime.WebUI.Mud.Client.ViewModel.TransponderOption(id, "Selected transponder", "HT-24422", "MylapsProChip", "Kari");
+        var service = PlatformServiceTests.TestProxy.Create<IAdminLookupService>((_, _) => throw new NotSupportedException("The picker searches only when opened."));
         services.AddSingleton(service);
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
@@ -358,13 +364,9 @@ public sealed class TransponderOwnerRenderingTests
             {
                 [nameof(TransponderPicker.Value)] = selected, [nameof(TransponderPicker.Disabled)] = disabled
             }))).ToHtmlString());
-        Assert.Contains("Selected transponder", html);
-        if (!disabled)
-        {
-            Assert.Contains("Other result", html);
-            Assert.Contains("Load more transponders", html);
-        }
-        Assert.Equal(disabled ? 0 : 1, ((PlatformServiceTests.TestProxy)(object)service).Calls.Count);
+        Assert.Contains("Selected transponder · HT-24422 · MYLAPS ProChip · Kari", System.Net.WebUtility.HtmlDecode(html));
+        Assert.DoesNotContain(id.ToString(), html);
+        Assert.Empty(((PlatformServiceTests.TestProxy)(object)service).Calls);
     }
 
     public class DeferredManagementProxy : System.Reflection.DispatchProxy

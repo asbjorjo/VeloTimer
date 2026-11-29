@@ -63,12 +63,52 @@ public sealed class DisplaySettingsBrowserHostTests
         var store = new HarnessStore();
         builder.Services.AddSingleton(store);
         builder.Services.AddScoped<IDisplayPreferenceService, FakeDisplayPreferenceService>();
+        builder.Services.AddSingleton<IHomeFacilityService, DisplaySettingsBrowserHostTests.FakeHomeFacilityService>();
         builder.Services.AddScoped<DisplayPreferenceState>();
+        builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
         builder.Services.AddScoped<IProfileService, FakeProfileService>();
         builder.Services.AddScoped<IStatisticsService, FakeStatisticsService>();
         builder.Services.AddScoped<IFacilityService, FakeFacilityService>();
         builder.Services.AddScoped<ITransponderManagementService, FakeTransponderManagementService>();
+        builder.Services.AddScoped<ITransponderStatusService, FakeTransponderStatusService>();
+        builder.Services.AddScoped<IAdminLookupService, FakeAdminLookupService>();
         builder.Services.AddScoped<ITransponderOwnerService, FakeTransponderOwnerService>();
+        // MainLayout hosts the notification banner: no active notices in the harness.
+        builder.Services.AddScoped<NotificationUiState>();
+        builder.Services.AddSingleton<INotificationRefreshSource, RecordingNotificationRefreshSource>();
+        builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<INotificationsService>((method, _) => method.Name switch
+        {
+            nameof(INotificationsService.ActiveAsync) => new NotificationUiSnapshot(new VeloTime.Module.Notifications.Interface.Data.ActiveNotificationsDTO(
+                DateTimeOffset.UtcNow, null, []), true),
+            _ => throw new NotSupportedException(method.Name)
+        }));
+
+        // Admin reference pages: installations in each reachability state and a recompute backlog with one running job.
+        builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<IInfrastructureAdministrationService>((method, _) => method.Name switch
+        {
+            nameof(IInfrastructureAdministrationService.GetFacilitiesAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilityDTO>)
+                [new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = FacilityId, Name = "Harness Arena" }],
+            nameof(IInfrastructureAdministrationService.GetInstallationsAsync) => (IReadOnlyList<InstallationDTO>)
+            [
+                new InstallationDTO { AgentId = "x2-finish", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddSeconds(-20), TimingSystem = new() { Name = "MyLaps_X2" } },
+                new InstallationDTO { AgentId = "p3-backstretch", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddMinutes(-25), TimingSystem = new() { Name = "MyLaps_P3" } },
+                new InstallationDTO { AgentId = "velotimer-v1", LastSeen = DateTime.UtcNow.AddDays(-3), TimingSystem = new() { Name = "Unknown" } },
+                new InstallationDTO { AgentId = "dummy", TimingSystem = new() { Name = "Unknown" } }
+            ],
+            _ => throw new NotSupportedException(method.Name)
+        }));
+        builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<IStatisticsAdministrationService>((method, _) => method.Name switch
+        {
+            nameof(IStatisticsAdministrationService.GetRecomputeOverviewAsync) => new Stats.RecomputeOverviewDTO(
+                new Stats.RecomputeBacklogDTO(42, 1, 1, DateTimeOffset.UtcNow.AddMinutes(-12), "HttpRequestException: timing unavailable", [], 3, 0, null),
+                [
+                    new(Guid.NewGuid(), DateTimeOffset.UtcNow.AddDays(-1), null, null, null, "After layout fix", null, DateTimeOffset.UtcNow.AddMinutes(-12),
+                        Stats.RecomputeJobStatus.Running, 120, 42, 1, "HttpRequestException: timing unavailable", null),
+                    new(Guid.NewGuid(), null, null, null, null, null, null, DateTimeOffset.UtcNow.AddDays(-2),
+                        Stats.RecomputeJobStatus.Completed, 800, 0, 0, null, DateTimeOffset.UtcNow.AddDays(-2).AddMinutes(30))
+                ]),
+            _ => throw new NotSupportedException(method.Name)
+        }));
 
         await using var app = builder.Build();
         var shutdown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -100,6 +140,17 @@ public sealed class DisplaySettingsBrowserHostTests
         MapPackageAsset(app, "MudBlazor", "MudBlazor.min.js");
         MapPackageAsset(app, "MudBlazor", "MudBlazor.min.css");
         MapPackageAsset(app, "Microsoft.AspNetCore.App.Internal.Assets", "blazor.web.js", "/_framework/blazor.web.js");
+        // Theme stylesheet, self-hosted fonts and theme.js from the WebUI host.
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(Path.Combine(repository, "src", "WebUI.Mud", "wwwroot"))
+        });
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(Path.Combine(repository, "src", "WebUI.Mud.Client", "wwwroot"))
+        });
+        app.MapGet("/VeloTime.WebUI.Mud.Client.styles.css", () => Http.File(Path.Combine(repository, "src", "WebUI.Mud.Client", "obj", "Debug",
+            "net10.0", "scopedcss", "bundle", "VeloTime.WebUI.Mud.Client.styles.css"), "text/css"));
         app.MapRazorComponents<HostDocument>().AddInteractiveServerRenderMode().AddAdditionalAssemblies(typeof(Routes).Assembly);
 
         await app.StartAsync();
@@ -156,6 +207,9 @@ public sealed class DisplaySettingsBrowserHostTests
             builder.AddMarkupContent(3, """
                 <meta charset="utf-8"><base href="/"><title>VeloTime display settings harness (TEST ONLY)</title>
                 <link rel="stylesheet" href="/_content/MudBlazor/MudBlazor.min.css">
+                <link rel="stylesheet" href="/css/velotime.css">
+                <link rel="stylesheet" href="/VeloTime.WebUI.Mud.Client.styles.css">
+                <script src="/theme.js"></script>
                 """);
             builder.CloseElement();
             builder.OpenElement(4, "body");
@@ -201,6 +255,13 @@ public sealed class DisplaySettingsBrowserHostTests
         public override Task<AuthenticationState> GetAuthenticationStateAsync() => Task.FromResult(new AuthenticationState(User()));
     }
 
+    public sealed class FakeHomeFacilityService : IHomeFacilityService
+    {
+        public Guid? Current { get; private set; }
+        public Task<Guid?> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(Current);
+        public Task<Guid?> SaveAsync(Guid? facilityId, CancellationToken cancellationToken = default) => Task.FromResult(Current = facilityId);
+    }
+
     public sealed record SubmittedPreference(DateTimeOffset AtUtc, UpdateDisplayPreferenceRequest Request, string Outcome, DisplayPreferenceDTO? Persisted);
     public sealed record PreferenceRead(DateTimeOffset AtUtc, string Outcome, DisplayPreferenceDTO? Snapshot);
     public sealed record OwnershipSubmission(DateTimeOffset AtUtc, string Operation, Guid? OwnershipId, Guid? TransponderId, Guid? OwnerId,
@@ -240,7 +301,7 @@ public sealed class DisplaySettingsBrowserHostTests
                 Transponders.Add(new(dst, "MyLaps X2", "DST-1001", "Oslo repeated hour",
                     [new(Guid.Parse("000000e1-0000-0000-0000-000000000001"), dst, UserId,
                         new DateTimeOffset(2026, 10, 25, 0, 30, 0, TimeSpan.Zero), new DateTimeOffset(2026, 10, 25, 1, 30, 0, TimeSpan.Zero))],
-                    new DateTimeOffset(2026, 10, 25, 1, 15, 0, TimeSpan.Zero)));
+                    new DateTimeOffset(2026, 10, 25, 1, 15, 0, TimeSpan.Zero), CanViewStatus: true));
                 Transponders.Add(new(plain, "MyLaps X2", "PLN-2002", "Open ownership",
                     [new(Guid.Parse("000000e2-0000-0000-0000-000000000001"), plain, OtherOwnerId,
                         new DateTimeOffset(2026, 3, 29, 0, 30, 0, TimeSpan.Zero), null)],
@@ -317,6 +378,23 @@ public sealed class DisplaySettingsBrowserHostTests
     private static readonly Guid ItemId = Guid.Parse("000000a1-0000-0000-0000-000000000001");
     private static readonly Guid ConfigId = Guid.Parse("000000c1-0000-0000-0000-000000000001");
 
+    /// <summary>Status for the harness's own transponder, with a few warnings for the timeline.</summary>
+    public sealed class FakeTransponderStatusService : ITransponderStatusService
+    {
+        public Task<TransponderStatusView> GetAsync(Guid id, int ownershipPage = 0, int warningPage = 0, int pageSize = 10,
+            CancellationToken cancellationToken = default)
+        {
+            var end = DateTimeOffset.UtcNow;
+            TransponderSighting Sighting(int hours, bool battery, bool strength, bool hits) =>
+                new(Guid.NewGuid(), end.AddHours(-hours), FacilityId, Guid.NewGuid(), "Track loop", Guid.NewGuid(), "Finish", battery, strength, hits);
+            var warnings = new[] { Sighting(3, true, false, false), Sighting(27, true, true, false), Sighting(75, false, false, true) };
+            var status = new TransponderStatus(id, "Oslo repeated hour", "DST-1001", "DST-1001", "MyLaps X2", false,
+                Sighting(1, false, false, false), end.AddDays(-7), end, true, true, true,
+                [new(Guid.NewGuid(), id, UserId, end.AddDays(-120), null)], 1, warnings.Take(pageSize).ToArray(), warnings.Length);
+            return Task.FromResult(new TransponderStatusView(status, new Dictionary<Guid, string> { [FacilityId] = "Harness Arena" }, null));
+        }
+    }
+
     public sealed class FakeFacilityService : IFacilityService
     {
         public Task<IEnumerable<FacilityView>> GetFacilitiesAsync(CancellationToken cancellationToken = default) =>
@@ -328,10 +406,19 @@ public sealed class DisplaySettingsBrowserHostTests
 
     public sealed class FakeStatisticsService : IStatisticsService
     {
+        public Task<Stats.ActivitySummaryDTO> GetActivityAsync(DateTimeOffset from, DateTimeOffset? to = null, Guid? facilityId = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new Stats.ActivitySummaryDTO(14, 9, 3, 412_500, TimeSpan.FromMinutes(2), DateTimeOffset.UtcNow));
         public Task<HallOfFameView> GetHallOfFameAsync(Stats.HallOfFameRequest request, CancellationToken cancellationToken = default) =>
             Task.FromResult(new HallOfFameView(true,
-                request.Category == "laps" ? [] : [new("Harness rider", TimeSpan.FromSeconds(20), 12.5, "Harness Arena")],
-                request.Category == "laps" ? [new("Harness rider", 10, 2500)] : []));
+                request.Category == "laps" ? [] :
+                [
+                    new("Harness rider", TimeSpan.FromSeconds(20), 12.5, "Harness Arena"),
+                    new("Second rider", TimeSpan.FromSeconds(20.4), 12.25, "Harness Arena"),
+                    new("Third rider", TimeSpan.FromSeconds(20.9), 11.96, "Harness Arena"),
+                    new("Fourth rider", TimeSpan.FromSeconds(21.3), 11.74, "Harness Arena")
+                ],
+                request.Category == "laps" ? [new("Harness rider", 10, 2500), new("Second rider", 8, 2000)] : []));
         public Task<Stats.PublicStatisticsDiscoveryDTO> GetPublicDiscoveryAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(new Stats.PublicStatisticsDiscoveryDTO([new(ItemId, "Lap", "250m", 250)],
                 [new(ConfigId, ItemId, FacilityId, Stats.StatisticsConfigurationType.Simple, Guid.NewGuid(), "Start", Guid.NewGuid(), "Finish", null, null)], []));
@@ -342,7 +429,13 @@ public sealed class DisplaySettingsBrowserHostTests
                 new(Guid.Parse("00000102-0000-0000-0000-000000000001"), "Rider 36 kmh", ItemId, ConfigId, FacilityId, TimeSpan.FromSeconds(25), 36, new DateTimeOffset(2026, 10, 25, 1, 30, 0, TimeSpan.Zero))
             ], null, null));
         public Task<IReadOnlyList<BestStatisticsResultView>> GetBestResultsAsync(Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<BestStatisticsResultView>>([new(Guid.NewGuid(), "Lap", "Rider 45 kmh", "Harness Arena", TimeSpan.FromSeconds(20), 45)]);
+            Task.FromResult<IReadOnlyList<BestStatisticsResultView>>(
+            [
+                new(Guid.NewGuid(), "Lap", "Rider 45 kmh", "Harness Arena", TimeSpan.FromSeconds(20), 45),
+                new(Guid.NewGuid(), "200m", "Sprint rider", "Harness Arena", TimeSpan.FromSeconds(11.412), 63.09),
+                new(Guid.NewGuid(), "1000m", "Kilo rider", "Harness Arena", TimeSpan.FromSeconds(64.25), 56.03),
+                new(Guid.NewGuid(), "4000m", "Pursuit rider", "Harness Arena", TimeSpan.FromSeconds(272.8), 52.79)
+            ]);
         // Repeated Oslo hour, base SI/API units: metres, km/h, UTC DateTime.
         public Task<IEnumerable<SampleView>> GetSamplesAsync(DateTime? cursor, bool isNextPage, int pageSize, CancellationToken cancellationToken = default) =>
             Task.FromResult<IEnumerable<SampleView>>(
@@ -363,6 +456,29 @@ public sealed class DisplaySettingsBrowserHostTests
             Task.FromResult(new TransponderOwnerPage(Owners.Where(owner => owner.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray(), null, null));
     }
 
+    public sealed class FakeAdminLookupService(HarnessStore store) : IAdminLookupService
+    {
+        public Task<TransponderOptionPage> SearchTranspondersAsync(string search, int page = 0, CancellationToken cancellationToken = default)
+        {
+            lock (store.Transponders)
+            {
+                var items = store.Transponders.Where(t => string.IsNullOrWhiteSpace(search) || t.Label.Contains(search, StringComparison.OrdinalIgnoreCase))
+                    .Select(t => new TransponderOption(t.Id, t.Label, t.SystemId, t.Type, null)).ToArray();
+                return Task.FromResult(new TransponderOptionPage(items.Skip(page * 10).Take(10).ToArray(), items.Length));
+            }
+        }
+
+        public Task<IReadOnlyList<TransponderOption>> ResolveTranspondersAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken = default)
+        {
+            lock (store.Transponders)
+                return Task.FromResult<IReadOnlyList<TransponderOption>>(store.Transponders.Where(t => ids.Contains(t.Id))
+                    .Select(t => new TransponderOption(t.Id, t.Label, t.SystemId, t.Type, null)).ToArray());
+        }
+
+        public Task<IReadOnlyList<UserNameOption>> ResolveUserNamesAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<UserNameOption>>(ids.Select(id => new UserNameOption(id, null)).ToArray());
+    }
+
     public sealed class FakeTransponderManagementService(HarnessStore store) : ITransponderManagementService
     {
         public Task<TransponderPage> GetTranspondersAsync(bool administration, int page = 0, int pageSize = 10, string search = "", bool includeHistory = true,
@@ -376,15 +492,6 @@ public sealed class DisplaySettingsBrowserHostTests
                         .DefaultIfEmpty(administration ? new TransponderRow(t, null) : null!))
                     .Where(row => row is not null).ToArray();
                 return Task.FromResult(new TransponderPage(rows.Skip(page * pageSize).Take(pageSize).ToArray(), rows.Length));
-            }
-        }
-        public Task<TransponderLookupPage> LookupTranspondersAsync(int page, string search, CancellationToken cancellationToken = default)
-        {
-            lock (store.Transponders)
-            {
-                var items = store.Transponders.Where(t => string.IsNullOrWhiteSpace(search) || t.Label.Contains(search, StringComparison.OrdinalIgnoreCase))
-                    .Select(t => new TransponderLookupItem(t.Id, t.Label, t.SystemId, t.Ownerships.Select(o => o.OwnerId).ToArray())).ToArray();
-                return Task.FromResult(new TransponderLookupPage(items, items.Length));
             }
         }
         public Task RegisterAsync(string code, bool administration, CancellationToken cancellationToken = default) => throw new NotSupportedException();

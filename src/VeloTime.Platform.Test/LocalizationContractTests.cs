@@ -155,8 +155,8 @@ public sealed class LocalizationContractTests
     }
 
     [Theory]
-    [InlineData("en", "Statistics item", "Facility", "45.250", "1.02:03:04.567")]
-    [InlineData("nb-NO", "Statistikkelement", "Anlegg", "45,250", "1.02:03:04.567")]
+    [InlineData("en", "Statistics item", "Facility", "45.250", "26:03:04.567")]
+    [InlineData("nb-NO", "Statistikkelement", "Anlegg", "45,250", "26:03:04,567")]
     public async Task PublicStatisticsOutput_UsesCultureLabelsAndNumbersWithoutChangingTimingPrecision(
         string cultureName, string expectedItemHeading, string expectedFacilityHeading, string expectedSpeed,
         string expectedDuration)
@@ -442,6 +442,10 @@ public sealed class LocalizationContractTests
         public Task<DisplayPreferenceDTO> GetCurrentDisplayPreferenceAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<DisplayPreferenceDTO> UpdateDisplayPreferenceAsync(UpdateDisplayPreferenceRequest body) => throw new NotSupportedException();
         public Task<DisplayPreferenceDTO> UpdateDisplayPreferenceAsync(UpdateDisplayPreferenceRequest body, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HomeFacilityPreferenceDTO> GetHomeFacilityPreferenceAsync() => throw new NotSupportedException();
+        public Task<HomeFacilityPreferenceDTO> GetHomeFacilityPreferenceAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HomeFacilityPreferenceDTO> UpdateHomeFacilityPreferenceAsync(UpdateHomeFacilityPreferenceRequest body) => throw new NotSupportedException();
+        public Task<HomeFacilityPreferenceDTO> UpdateHomeFacilityPreferenceAsync(UpdateHomeFacilityPreferenceRequest body, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<ICollection<TimeZoneOptionDTO>> GetSupportedTimeZonesAsync() => throw new NotSupportedException();
         public Task<ICollection<TimeZoneOptionDTO>> GetSupportedTimeZonesAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 

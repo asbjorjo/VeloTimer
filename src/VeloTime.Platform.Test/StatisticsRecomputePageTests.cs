@@ -34,12 +34,17 @@ public sealed class StatisticsRecomputePageTests
             Assert.Contains("HttpRequestException: down", html);
             Assert.Contains("&lt;b&gt;after layout fix&lt;/b&gt;", html);
             Assert.DoesNotContain("<b>after layout fix</b>", html);
+            // Scope and requester are shown by name; IDs stay hidden.
+            Assert.Contains("Transponders seen at one installation: Finish stand (x2-finish)", html);
+            Assert.Contains("Ada Rider", html);
+            Assert.DoesNotContain(test.Job.InstallationId!.Value.ToString(), html);
+            Assert.DoesNotContain(test.Job.RequestedByUserId!.Value.ToString(), html);
             return Task.CompletedTask;
         });
     }
 
     [Fact]
-    public async Task AllHistoryNeedsConfirmationAndScopedJobsSendTheParsedId()
+    public async Task AllHistoryNeedsConfirmationAndScopedJobsSendTheSelectedId()
     {
         await using var test = new Harness();
         await test.Run(async () =>
@@ -48,18 +53,25 @@ public sealed class StatisticsRecomputePageTests
             Assert.True(test.Get<bool>("AllHistory"));
 
             test.Set("_scope", Enum.Parse(test.ScopeType, "Installation"));
-            test.Set("_scopeId", "not-a-guid");
             await test.Invoke("Submit");
             Assert.Empty(test.Created);
-            Assert.Equal("Enter a valid ID.", test.Get<string>("_formError"));
+            Assert.Equal("Select an installation.", test.Get<string>("_formError"));
 
-            var installation = Guid.NewGuid();
-            test.Set("_scopeId", $" {installation} ");
+            var installation = test.Job.InstallationId!.Value;
+            test.Set("_installationId", (Guid?)installation);
             test.Set("_note", "  ");
             await test.Invoke("Submit");
             Assert.Equal(new CreateRecomputeJobRequest(null, null, null, installation, null), Assert.Single(test.Created));
             Assert.Null(test.Get<string>("_formError"));
             Assert.Equal(2, test.Loads);
+
+            test.Set("_scope", Enum.Parse(test.ScopeType, "Transponder"));
+            await test.Invoke("Submit");
+            Assert.Equal("Select a transponder from the search results.", test.Get<string>("_formError"));
+            var transponder = Guid.NewGuid();
+            await test.Invoke("SelectTransponder", new VeloTime.WebUI.Mud.Client.ViewModel.TransponderOption(transponder, "Red bike", "HT-24422", "MylapsProChip", null));
+            await test.Invoke("Submit");
+            Assert.Equal(new CreateRecomputeJobRequest(null, null, transponder, null, null), test.Created[^1]);
         });
     }
 
@@ -96,6 +108,7 @@ public sealed class StatisticsRecomputePageTests
         private StatisticsRecompute component = default!;
         public readonly List<CreateRecomputeJobRequest> Created = [];
         public int Loads;
+        public RecomputeJobDTO Job { get; }
         public Exception? CreateError { get; init; }
         public Type ScopeType => typeof(StatisticsRecompute).GetNestedType("RecomputeScope", BindingFlags.NonPublic)!;
         public string Html => root.ToHtmlString();
@@ -108,7 +121,20 @@ public sealed class StatisticsRecomputePageTests
             services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
             services.AddSingleton<IJSRuntime, NoBrowser>();
             services.AddSingleton<NavigationManager, TestNavigation>();
-            var job = StatisticsRecomputeTransportTests.Job() with { Note = "<b>after layout fix</b>", Status = RecomputeJobStatus.Completed };
+            var job = Job = StatisticsRecomputeTransportTests.Job() with { Note = "<b>after layout fix</b>", Status = RecomputeJobStatus.Completed };
+            services.AddSingleton(PlatformServiceTests.TestProxy.Create<IAdminLookupService>((method, args) => method.Name switch
+            {
+                nameof(IAdminLookupService.ResolveTranspondersAsync) => (IReadOnlyList<VeloTime.WebUI.Mud.Client.ViewModel.TransponderOption>)[],
+                nameof(IAdminLookupService.ResolveUserNamesAsync) => (IReadOnlyList<VeloTime.WebUI.Mud.Client.ViewModel.UserNameOption>)
+                    [new(job.RequestedByUserId!.Value, "Ada Rider")],
+                _ => throw new NotSupportedException(method.Name)
+            }));
+            services.AddSingleton(PlatformServiceTests.TestProxy.Create<IInfrastructureAdministrationService>((method, _) => method.Name switch
+            {
+                nameof(IInfrastructureAdministrationService.GetInstallationsAsync) => (IReadOnlyList<VeloTime.Module.Timing.Interface.Data.InstallationDTO>)
+                    [new() { Id = job.InstallationId!.Value, AgentId = "x2-finish", Description = "Finish stand", TimingSystem = new() { Name = "X2" } }],
+                _ => throw new NotSupportedException(method.Name)
+            }));
             services.AddSingleton(PlatformServiceTests.TestProxy.Create<IStatisticsAdministrationService>((method, args) =>
             {
                 switch (method.Name)
@@ -146,7 +172,8 @@ public sealed class StatisticsRecomputePageTests
         public T Get<T>(string name) =>
             (T)(typeof(StatisticsRecompute).GetField(name, Hidden)?.GetValue(component)
                 ?? typeof(StatisticsRecompute).GetProperty(name, Hidden)?.GetValue(component))!;
-        public Task Invoke(string name) => (Task?)typeof(StatisticsRecompute).GetMethod(name, Hidden)!.Invoke(component, null) ?? Task.CompletedTask;
+        public Task Invoke(string name, params object?[] args) =>
+            (Task?)typeof(StatisticsRecompute).GetMethod(name, Hidden)!.Invoke(component, args.Length == 0 ? null : args) ?? Task.CompletedTask;
         public async ValueTask DisposeAsync() { await renderer.DisposeAsync(); await provider.DisposeAsync(); }
     }
 

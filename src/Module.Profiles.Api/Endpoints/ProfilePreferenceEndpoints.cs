@@ -43,6 +43,19 @@ internal static class ProfilePreferenceEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
+        endpoints.MapGet(ProfilePreferenceRoutes.HomeFacility, GetHomeFacility)
+            .RequireAuthorization()
+            .WithName("GetHomeFacilityPreference")
+            .WithSummary("Get the authenticated user's home facility; null when none is set")
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        endpoints.MapPut(ProfilePreferenceRoutes.HomeFacility, UpdateHomeFacility)
+            .RequireAuthorization()
+            .WithName("UpdateHomeFacilityPreference")
+            .WithSummary("Set or clear (null) the authenticated user's home facility")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
         endpoints.MapGet(ProfilePreferenceRoutes.SupportedTimeZoneCatalogue, GetTimeZones)
             .RequireAuthorization()
             .WithName("GetSupportedTimeZones")
@@ -219,6 +232,28 @@ internal static class ProfilePreferenceEndpoints
         issuer = user.FindFirstValue("iss") ?? string.Empty;
         subject = user.FindFirstValue("sub") ?? string.Empty;
         return !string.IsNullOrWhiteSpace(issuer) && !string.IsNullOrWhiteSpace(subject);
+    }
+
+    private static async Task<Results<Ok<HomeFacilityPreferenceDTO>, ProblemHttpResult>> GetHomeFacility(
+        ClaimsPrincipal user, HomeFacilityPreferenceService preferences, CancellationToken cancellationToken)
+    {
+        if (!TryGetIdentity(user, out var issuer, out var subject))
+            return InvalidIdentity();
+        return TypedResults.Ok(await preferences.GetAsync(issuer, subject, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<HomeFacilityPreferenceDTO>, ProblemHttpResult>> UpdateHomeFacility(
+        ClaimsPrincipal user,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] UpdateHomeFacilityPreferenceRequest? request,
+        HomeFacilityPreferenceService preferences,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetIdentity(user, out var issuer, out var subject))
+            return InvalidIdentity();
+        if (request is null || request.FacilityId == Guid.Empty)
+            return PreferenceProblem("Invalid home facility", "Home facility must be a non-empty facility ID, or null to clear it.",
+                ProfilePreferenceErrorCodes.InvalidFacility);
+        return TypedResults.Ok(await preferences.SetAsync(issuer, subject, request.FacilityId, cancellationToken));
     }
 
     private static ProblemHttpResult InvalidIdentity() =>

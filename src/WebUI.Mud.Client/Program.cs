@@ -11,7 +11,9 @@ builder.Services.AddLocalization(options => options.ResourcesPath = "Resources")
 builder.Services.AddTransient<MudLocalizer, LocalizedMudLocalizer>();
 builder.Services.AddScoped<UnsavedChangesTracker>();
 builder.Services.AddScoped<IDisplayPreferenceService, DisplayPreferenceHttpService>();
+builder.Services.AddScoped<IHomeFacilityService, HomeFacilityHttpService>();
 builder.Services.AddScoped<DisplayPreferenceState>();
+builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
 
 builder.Services.AddAuthorizationCore(AdministrationPolicies.Configure);
 builder.Services.AddCascadingAuthenticationState();
@@ -28,12 +30,14 @@ builder.Services.AddScoped(_ =>
 builder.Services.AddScoped<IFacilityService, FacilityHttpService>();
 builder.Services.AddScoped<ITimingService, TimingHttpService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsHttpService>();
+builder.Services.AddScoped<IRiderSessionService, RiderSessionHttpService>();
 builder.Services.AddScoped<IStatisticsAdministrationService, StatisticsAdministrationHttpService>();
 builder.Services.AddScoped<ITransponderManagementService, TransponderManagementHttpService>();
 builder.Services.AddScoped<ITransponderOwnerService, TransponderOwnerHttpService>();
 builder.Services.AddScoped<ITransponderStatusService, TransponderStatusHttpService>();
 builder.Services.AddScoped<IInfrastructureAdministrationService, InfrastructureAdministrationHttpService>();
 builder.Services.AddScoped<ILoopHealthAdministrationService, LoopHealthAdministrationHttpService>();
+builder.Services.AddScoped<IAdminLookupService, AdminLookupHttpService>();
 builder.Services.AddScoped<IProfileService, ProfileHttpService>();
 builder.Services.AddScoped<IAuthDebugService, AuthDebugHttpService>();
 builder.Services.AddScoped<INotificationsService, NotificationsBrowserService>();

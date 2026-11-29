@@ -58,9 +58,11 @@ public sealed class StatisticsManualInvalidationPageTests
             test.Set("_itemId", item);
             test.Set("_configurationId", config);
             test.Set("_isValid", false);
+            var transponder = Guid.NewGuid();
+            await test.Invoke("SelectTransponderFilter", new VeloTime.WebUI.Mud.Client.ViewModel.TransponderOption(transponder, "Red bike", "HT-24422", "MylapsProChip", null));
             await test.Invoke("ApplyFilters");
             var filter = test.Queries[^1];
-            Assert.Equal(new(facility, item, config, IsValid: false), filter);
+            Assert.Equal(new(facility, item, config, transponder, IsValid: false), filter);
             await test.Invoke("Next");
             Assert.Equal(filter with { Cursor = test.Cursor, Direction = AdminStatisticsEntriesPageDirection.Next }, test.Queries[^1]);
             await test.Invoke("Previous");
@@ -83,6 +85,12 @@ public sealed class StatisticsManualInvalidationPageTests
             Assert.Contains(expectedSpeed, test.Html);
             Assert.Contains("<script>audit</script>", WebUtility.HtmlDecode(test.Html));
             Assert.DoesNotContain("<script>audit</script>", test.Html);
+            // Transponder and actor are shown by name; no entry, configuration, transponder or user IDs.
+            Assert.Contains("Red bike · HT-24422 · MYLAPS ProChip · Rider", WebUtility.HtmlDecode(test.Html));
+            Assert.Contains("Ada Admin", test.Html);
+            foreach (var id in new[] { test.Entry.Id, test.Entry.StatisticsItemConfigId, test.Entry.TransponderId,
+                         test.Entry.StatsProfileUserId!.Value, test.Entry.ManualInvalidationChangedByUserId!.Value })
+                Assert.DoesNotContain(id.ToString(), test.Html);
             return Task.CompletedTask;
         });
     }
@@ -133,6 +141,14 @@ public sealed class StatisticsManualInvalidationPageTests
             services.AddSingleton<IJSRuntime, NoBrowser>();
             services.AddSingleton<NavigationManager, TestNavigation>();
             services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((_, _) => Array.Empty<FacilityView>()));
+            services.AddSingleton(PlatformServiceTests.TestProxy.Create<IAdminLookupService>((method, args) => method.Name switch
+            {
+                nameof(IAdminLookupService.ResolveTranspondersAsync) => (IReadOnlyList<VeloTime.WebUI.Mud.Client.ViewModel.TransponderOption>)
+                    ((IReadOnlyList<Guid>)args[0]!).Select(id => new VeloTime.WebUI.Mud.Client.ViewModel.TransponderOption(id, "Red bike", "HT-24422", "MylapsProChip", "Rider")).ToList(),
+                nameof(IAdminLookupService.ResolveUserNamesAsync) => (IReadOnlyList<VeloTime.WebUI.Mud.Client.ViewModel.UserNameOption>)
+                    ((IReadOnlyList<Guid>)args[0]!).Select(id => new VeloTime.WebUI.Mud.Client.ViewModel.UserNameOption(id, "Ada Admin")).ToList(),
+                _ => throw new NotSupportedException(method.Name)
+            }));
             services.AddSingleton(PlatformServiceTests.TestProxy.Create<IStatisticsAdministrationService>((method, args) =>
             {
                 switch (method.Name)

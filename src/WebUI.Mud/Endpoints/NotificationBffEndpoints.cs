@@ -20,14 +20,18 @@ internal static class NotificationBffEndpoints
         // Presentation-only capability from trusted OIDC cookie claims, never a session ID.
         reader.MapGet("/session", async Task<IResult> (HttpContext http) =>
             Results.Ok(Session(await http.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme))));
-        reader.MapGet("/active", (int? pageSize, string? continuationToken, INotificationsClient client, CancellationToken ct) =>
-            client.GetActiveNotificationsAsync(pageSize, continuationToken, ct));
-        reader.MapGet("/dismissals", (int? pageSize, string? continuationToken, INotificationsClient client, CancellationToken ct) =>
-            client.GetNotificationDismissalsAsync(pageSize, continuationToken, ct)).RequireAuthorization(cookie);
-        reader.MapPut("/{id:guid}/dismissal", (Guid id, DismissNotificationRequest body, INotificationsClient client, CancellationToken ct) =>
-            client.DismissNotificationAsync(id, body, ct)).RequireAuthorization(cookie);
-        reader.MapDelete("/{id:guid}/dismissal", (Guid id, string scope, INotificationsClient client, CancellationToken ct) =>
-            client.RestoreNotificationDismissalAsync(id, scope, ct)).RequireAuthorization(cookie);
+        reader.MapGet("/active", (INotificationsClient client, CancellationToken ct) =>
+            client.GetActiveNotificationsAsync(ct));
+        reader.MapPut("/{id:guid}/hide", async (Guid id, HideNotificationRequest body, INotificationsClient client, CancellationToken ct) =>
+        {
+            await client.HideNotificationAsync(id, body, ct);
+            return Results.NoContent();
+        }).RequireAuthorization(cookie);
+        reader.MapDelete("/{id:guid}/hide", async (Guid id, INotificationsClient client, CancellationToken ct) =>
+        {
+            await client.UnhideNotificationAsync(id, ct);
+            return Results.NoContent();
+        }).RequireAuthorization(cookie);
 
         var admin = endpoints.MapGroup("/api/admin/notifications").RequireAuthorization(new AuthorizeAttribute
         {
@@ -35,8 +39,8 @@ internal static class NotificationBffEndpoints
             Policy = "Notifications.Admin"
         });
         admin.AddEndpointFilter(Guard);
-        admin.MapGet("", (int? pageSize, string? continuationToken, INotificationsClient client, CancellationToken ct) =>
-            client.ListNotificationsAsync(pageSize, continuationToken, ct));
+        admin.MapGet("", (INotificationsClient client, CancellationToken ct) =>
+            client.ListNotificationsAsync(ct));
         admin.MapGet("/{id:guid}", (Guid id, INotificationsClient client, CancellationToken ct) =>
             client.GetNotificationAsync(id, ct));
         admin.MapPost("", async (CreateNotificationRequest body, INotificationsClient client, CancellationToken ct) =>
@@ -72,7 +76,8 @@ internal static class NotificationBffEndpoints
             return await next(context);
         }
         catch (AntiforgeryValidationException) { return Problem(400, NotificationErrorCodes.RequestFailed); }
-        catch (ApiException<ProblemDetails> e) { return Problem(e.StatusCode, e.Result.Code); }
+        catch (ApiException<ProblemDetails> e) { return Problem(e.StatusCode, e.Result.Code ?? NotificationErrorCodes.RequestFailed); }
+        catch (ApiException<VeloTime.Module.Notifications.Client.HttpValidationProblemDetails> e) { return Results.ValidationProblem(e.Result.Errors.ToDictionary(p => p.Key, p => p.Value.ToArray()), statusCode: e.StatusCode, extensions: new Dictionary<string, object?> { ["code"] = NotificationErrorCodes.Invalid }); }
         catch (ApiException e)
         {
             return Problem(e.StatusCode is >= 400 and <= 599 ? e.StatusCode : 503,

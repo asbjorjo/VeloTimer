@@ -21,6 +21,69 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.76"></a>
+## [2.1.0-alpha.76](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.76) (2026-11-29)
+
+### Features
+
+* **webui:** redesign phase 4, rider area and home facility ([#189](https://www.github.com/asbjorjo/VeloTimer/issues/189)) ([470f069](https://www.github.com/asbjorjo/VeloTimer/commit/470f0699857d52be9a11b0d6bf7981efe058c02b))
+
+<a name="2.1.0-alpha.75"></a>
+## [2.1.0-alpha.75](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.75) (2026-11-29)
+
+### Bug Fixes
+
+* **statistics:** apply undated course point edits to all history ([#188](https://www.github.com/asbjorjo/VeloTimer/issues/188)) ([fd54aa6](https://www.github.com/asbjorjo/VeloTimer/commit/fd54aa69aea7ee1c09cfeefd3a588fc9dbbb02a3))
+
+<a name="2.1.0-alpha.74"></a>
+## [2.1.0-alpha.74](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.74) (2026-11-29)
+
+### Features
+
+* **webui:** Today home, All results and Hall of Fame podium (redesign phase 3) ([#186](https://www.github.com/asbjorjo/VeloTimer/issues/186)) ([fe1b5cd](https://www.github.com/asbjorjo/VeloTimer/commit/fe1b5cda7a3bb767fe6aa5348cbd61e03b0261ae))
+
+<a name="2.1.0-alpha.73"></a>
+## [2.1.0-alpha.73](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.73) (2026-11-29)
+
+### Features
+
+* **webui:** add rider session pages on the shared components ([#185](https://www.github.com/asbjorjo/VeloTimer/issues/185)) ([ed20739](https://www.github.com/asbjorjo/VeloTimer/commit/ed20739af9a5caac7bd888e9f25d48980bd6c4a0))
+
+<a name="2.1.0-alpha.72"></a>
+## [2.1.0-alpha.72](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.72) (2026-11-29)
+
+### Features
+
+* **webui:** shared page, table and state components (redesign phase 2) ([#183](https://www.github.com/asbjorjo/VeloTimer/issues/183)) ([a6f6bef](https://www.github.com/asbjorjo/VeloTimer/commit/a6f6bef1117f14fcffa081d8d1f0db3cdb746eef))
+
+<a name="2.1.0-alpha.71"></a>
+## [2.1.0-alpha.71](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.71) (2026-11-29)
+
+### Features
+
+* **webui:** track-lines theme and three-area app shell (redesign phase 1) ([#181](https://www.github.com/asbjorjo/VeloTimer/issues/181)) ([b301270](https://www.github.com/asbjorjo/VeloTimer/commit/b30127056f50d1809090ba2764187cec520bb05e))
+
+<a name="2.1.0-alpha.70"></a>
+## [2.1.0-alpha.70](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.70) (2026-11-29)
+
+### Features
+
+* **statistics:** add rider session owner, moving time and session API ([#176](https://www.github.com/asbjorjo/VeloTimer/issues/176)) ([9612470](https://www.github.com/asbjorjo/VeloTimer/commit/96124709510c5a00567f3126c189c5594c90b860))
+
+<a name="2.1.0-alpha.69"></a>
+## [2.1.0-alpha.69](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.69) (2026-11-28)
+
+### Features
+
+* **statistics:** persist riding sessions in the recompute ([#175](https://www.github.com/asbjorjo/VeloTimer/issues/175)) ([6cc842f](https://www.github.com/asbjorjo/VeloTimer/commit/6cc842f5ca760fbee043a9ecbf8a1ed97db16fcd))
+
+<a name="2.1.0-alpha.68"></a>
+## [2.1.0-alpha.68](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.68) (2026-11-28)
+
+### Features
+
+* **webui:** replace IDs in the admin UI with name pickers and labels ([#174](https://www.github.com/asbjorjo/VeloTimer/issues/174)) ([33f7eaf](https://www.github.com/asbjorjo/VeloTimer/commit/33f7eaf26a6955015f474ea4f44dbc43c452b65d))
+
 <a name="2.1.0-alpha.67"></a>
 ## [2.1.0-alpha.67](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.67) (2026-11-28)
 

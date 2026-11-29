@@ -11,38 +11,41 @@
 
 <PageTitle>@L["HallOfFame"]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-6" Style="min-width:0;overflow:hidden;">
-    <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-2">@L["HallOfFame"]</MudText>
-    <MudText Class="mb-4">@L["HallOfFameDescription"]</MudText>
-    <MudSelect T="string" InputId="hall-of-fame-facility" Value="@(_request.FacilityId?.ToString("D") ?? "")"
-               ValueChanged="FacilityChanged" Label="@L["Facility"]" Class="mb-4"
-               Disabled="@_loadingFacilities">
-        <MudSelectItem T="string" Value="@string.Empty">@L["HallOfFameAllFacilities"]</MudSelectItem>
-        @foreach (var facility in _facilities)
-        {
-            <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.Name</MudSelectItem>
-        }
-    </MudSelect>
+    <PageHeader Title="@L["HallOfFame"]" Subtitle="@L["HallOfFameDescription"]" />
+    <FilterBar>
+        <MudSelect T="string" InputId="hall-of-fame-facility" Value="@(_request.FacilityId?.ToString("D") ?? "")"
+                   ValueChanged="FacilityChanged" Label="@L["Facility"]" Variant="Variant.Outlined" Dense="true"
+                   Disabled="@_loadingFacilities">
+            <MudSelectItem T="string" Value="@string.Empty">@L["HallOfFameAllFacilities"]</MudSelectItem>
+            @foreach (var facility in _facilities)
+            {
+                <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.Name</MudSelectItem>
+            }
+        </MudSelect>
+    </FilterBar>
     @if (_invalidSelection)
     {
-        <MudAlert Severity="Severity.Warning" role="alert">@L["HallOfFameInvalidSelection"]</MudAlert>
-        <MudButton Href="/hall-of-fame">@L["HallOfFameReset"]</MudButton>
+        <MudAlert Severity="Severity.Warning" role="alert" Class="mb-4">
+            <div class="vt-error-body">
+                <span>@L["HallOfFameInvalidSelection"]</span>
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Href="/hall-of-fame">@L["HallOfFameReset"]</MudButton>
+            </div>
+        </MudAlert>
     }
     else if (_facilityError)
     {
-        <MudAlert Severity="Severity.Error" role="alert">@L["HallOfFameError"]</MudAlert>
-        <MudButton OnClick="LoadAsync">@L["Retry"]</MudButton>
+        <ErrorState Message="@L["HallOfFameError"]" OnRetry="LoadAsync" />
     }
     @if (!_invalidSelection && !_facilityError)
     {
-        <MudTabs ActivePanelIndex="_tabIndex" ActivePanelIndexChanged="TabChanged" Outlined="true" Rounded="true" Style="min-width:0;max-width:100%;">
+        <MudTabs ActivePanelIndex="_tabIndex" ActivePanelIndexChanged="TabChanged" Elevation="0" Rounded="true" PanelClass="pt-4" Style="min-width:0;max-width:100%;">
             @foreach (var category in HallOfFameQuery.Categories)
             {
                 var state = GetState(category);
                 <MudTabPanel Text="@TabLabel(category)" ID="@category">
                     @if (state?.Failed == true)
                     {
-                        <MudAlert Severity="Severity.Error" role="alert">@L["HallOfFameError"]</MudAlert>
-                        <MudButton OnClick="@(() => RetryCategoryAsync(category))">@L["Retry"]</MudButton>
+                        <ErrorState Message="@L["HallOfFameError"]" OnRetry="@(() => RetryCategoryAsync(category))" />
                     }
                     else
                     {
@@ -55,7 +58,7 @@
     }
     else
     {
-        <MudTabs ActivePanelIndex="_tabIndex" ActivePanelIndexChanged="TabChanged" Outlined="true" Style="min-width:0;max-width:100%;">
+        <MudTabs ActivePanelIndex="_tabIndex" ActivePanelIndexChanged="TabChanged" Elevation="0" Rounded="true" Style="min-width:0;max-width:100%;">
             @foreach (var category in HallOfFameQuery.Categories)
             {
                 <MudTabPanel Text="@TabLabel(category)" ID="@category" />

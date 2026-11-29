@@ -100,12 +100,14 @@ internal static class BffEndpoints
         }).RequireAuthorization(VeloTime.Module.Common.AdministrationAuthorization.TimingPolicy);
 
         api.MapStatisticsEndpoints();
+        api.MapRiderSessionEndpoints();
         api.MapStatisticsAdministrationEndpoints();
         api.MapTransponderManagementEndpoints();
         api.MapTransponderStatusEndpoints();
         api.MapTransponderOwnerEndpoints();
         api.MapInfrastructureAdministrationEndpoints();
         api.MapLoopHealthEndpoints();
+        api.MapAdminLookupEndpoints();
 
         api.MapGet("/debug/auth/token", async (IAuthDebugService service, CancellationToken cancellationToken) =>
             await service.GetAccessTokenInfoAsync(cancellationToken) is { } info ? Results.Ok(info) : Results.NotFound());
@@ -124,6 +126,17 @@ internal static class BffEndpoints
         {
             return Results.Ok(await preferences.GetTimeZonesAsync(cancellationToken));
         });
+
+        api.MapGet("/profile/preferences/home-facility", async (IHomeFacilityService preferences, CancellationToken cancellationToken) =>
+            TypedResults.Ok(new VeloTime.Module.Profiles.Interface.Data.HomeFacilityPreferenceDTO(await preferences.GetAsync(cancellationToken))));
+        api.MapPut("/profile/preferences/home-facility", async (
+            VeloTime.Module.Profiles.Interface.Data.UpdateHomeFacilityPreferenceRequest? request,
+            IHomeFacilityService preferences,
+            CancellationToken cancellationToken) =>
+            request is null || request.FacilityId == Guid.Empty
+                ? Results.BadRequest()
+                : Results.Ok(new VeloTime.Module.Profiles.Interface.Data.HomeFacilityPreferenceDTO(
+                    await preferences.SaveAsync(request.FacilityId, cancellationToken))));
 
         api.MapGet("/profile/username", async (IProfileService service, CancellationToken cancellationToken) =>
             TypedResults.Ok(await service.GetUsernameAsync(cancellationToken)));

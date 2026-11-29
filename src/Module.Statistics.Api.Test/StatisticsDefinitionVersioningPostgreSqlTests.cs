@@ -74,6 +74,31 @@ public sealed class StatisticsDefinitionVersioningPostgreSqlTests
     }
 
     [PublicStatisticsPostgreSqlFact]
+    public async Task UndatedEditAppliesCoursePointsToAllHistoryAndOtherValuesFromNow()
+    {
+        await using var h = await Harness.Create();
+        var item = await h.CreateItem();
+        var config = await h.CreateConfig(item.Id);
+        // An earlier dated threshold edit keeps its own value; only the course points are rewritten before it.
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ConfigUrl(config.Id),
+            ConfigRequest(item.Id) with { MaxDuration = TimeSpan.FromSeconds(30), EffectiveFromUtc = X })).StatusCode);
+        await h.ClearRequests();
+
+        var before = DateTime.UtcNow;
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ConfigUrl(config.Id),
+            ConfigRequest(item.Id) with { CoursePointEnd = PublicStatisticsTestHost.Start, MaxDuration = TimeSpan.FromSeconds(40) })).StatusCode);
+
+        var versions = await h.Versions(config.Id);
+        Assert.Equal(3, versions.Count);
+        Assert.All(versions, v => Assert.Equal(PublicStatisticsTestHost.Start, v.CoursePointEnd));
+        Assert.Equal([(TimeSpan?)null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(40)], versions.Select(v => v.MaxDuration).ToList());
+        Assert.Equal((null, X), (versions[0].ValidFromUtc, versions[0].ValidToUtc));
+        Assert.InRange(versions[2].ValidFromUtc!.Value, before.AddSeconds(-1), DateTime.UtcNow.AddSeconds(1));
+        // The course point change marks all history dirty.
+        Assert.Contains(await h.Requests(), r => r.FromUtc is null && r.Reason == RecomputeReason.Definition);
+    }
+
+    [PublicStatisticsPostgreSqlFact]
     public async Task RecordedResultsNoLongerBlockStructuralEditsButStillGuardMovesAndDeletes()
     {
         await using var h = await Harness.Create();

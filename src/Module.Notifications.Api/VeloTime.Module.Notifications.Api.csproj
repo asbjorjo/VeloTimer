@@ -3,14 +3,13 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>2.1.0-alpha.67</Version>
+    <Version>2.1.0-alpha.76</Version>
     <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0</ContainerBaseImage>
     <ContainerRepository>asbjorjo/velotime-module-notifications-api</ContainerRepository>
     <ContainerImageTag>$(Version)</ContainerImageTag>
     <OpenApiDocumentsDirectory>..\..\api</OpenApiDocumentsDirectory>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.DataProtection.StackExchangeRedis" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
       <PrivateAssets>all</PrivateAssets>

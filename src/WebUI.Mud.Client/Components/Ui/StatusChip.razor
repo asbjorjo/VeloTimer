@@ -1,0 +1,22 @@
+@* One look for every status: coloured dot + label, never colour alone. *@
+<span class="vt-status vt-tone-@Tone.ToString().ToLowerInvariant() @Class" data-state="@State" title="@Title">
+    @if (Icon is not null)
+    {
+        <MudIcon Icon="@Icon" Size="Size.Small" />
+    }
+    else
+    {
+        <span class="vt-status-dot" aria-hidden="true"></span>
+    }
+    <span>@(ChildContent is null ? Text : null)@ChildContent</span>
+</span>
+
+@code {
+    [Parameter] public StatusTone Tone { get; set; } = StatusTone.Neutral;
+    [Parameter] public string? Text { get; set; }
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public string? State { get; set; }
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

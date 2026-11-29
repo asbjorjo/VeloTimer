@@ -27,6 +27,8 @@ public class StatisticsEntry
     /// <summary>Distance in metres captured for this entry, when known.</summary>
     public double? DistanceMetres { get; set; }
     public Guid FacilityId { get; set; }
+    /// <summary>The <see cref="RidingSession"/> the entry was derived in. Not part of the identity.</summary>
+    public Guid SessionId { get; set; }
     /// <summary>Checkpoint outcome, independent of InvalidReason. False is retained even when another
     /// failure has display precedence. True for unconfigured entries and Multi entries (which use
     /// contributor validity). Each recompute re-evaluates it from the session's passings.</summary>

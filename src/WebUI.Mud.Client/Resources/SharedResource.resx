@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
+  <data name="NotificationsHideOptionsBySeverity" xml:space="preserve"><value>Readers can hide info notices for good, warnings for good or for a day, and errors only for their current browser session.</value></data>
   <data name="NotificationsNoActive" xml:space="preserve"><value>No active notifications.</value></data>
   <data name="NotificationsRefreshList" xml:space="preserve"><value>Refresh list</value></data>
   <data name="NotificationsSaving" xml:space="preserve"><value>Saving dismissal…</value></data>
@@ -189,7 +190,6 @@
   <data name="RetryStatus" xml:space="preserve"><value>Retry status</value></data>
   <data name="Code" xml:space="preserve"><value>Code</value></data>
   <data name="SystemId" xml:space="preserve"><value>System ID</value></data>
-  <data name="TransponderId" xml:space="preserve"><value>Transponder ID</value></data>
   <data name="LastSeen" xml:space="preserve"><value>Last seen</value></data>
   <data name="NoPassingsRecorded" xml:space="preserve"><value>No passings recorded.</value></data>
   <data name="NoOwnershipSightings" xml:space="preserve"><value>No sightings during your ownership periods.</value></data>
@@ -223,7 +223,7 @@
   <data name="OwnerNamesUnavailable" xml:space="preserve"><value>Owner names unavailable</value></data>
   <data name="OwnerNamesRetry" xml:space="preserve"><value>Owner names could not be loaded. Retry to resolve names.</value></data>
   <data name="UnassignedFacility" xml:space="preserve"><value>Unassigned facility</value></data>
-  <data name="FacilityNameUnavailable" xml:space="preserve"><value>Facility name unavailable ({0})</value></data>
+  <data name="FacilityNameUnavailable" xml:space="preserve"><value>Facility name unavailable</value></data>
   <data name="TransponderCode" xml:space="preserve"><value>MyLaps X2 transponder code</value></data>
   <data name="RegistrationStart" xml:space="preserve"><value>Registration start date</value></data>
   <data name="RegistrationEndOptional" xml:space="preserve"><value>Registration end date (optional)</value></data>
@@ -280,10 +280,7 @@
   <data name="LoadMoreOwners" xml:space="preserve"><value>Load more owners</value></data>
   <data name="OwnerSearchFailed" xml:space="preserve"><value>Owner search could not be completed. Please retry.</value></data>
   <data name="SelectOwner" xml:space="preserve"><value>Select an owner from the search results.</value></data>
-  <data name="SearchTransponder" xml:space="preserve"><value>Find transponder by label or system ID</value></data>
-  <data name="RetryTransponderSearch" xml:space="preserve"><value>Retry transponder search</value></data>
   <data name="NoMatchingTransponders" xml:space="preserve"><value>No matching transponders.</value></data>
-  <data name="LoadMoreTransponders" xml:space="preserve"><value>Load more transponders</value></data>
   <data name="SelectTransponder" xml:space="preserve"><value>Select a transponder from the search results.</value></data>
   <data name="SelectTransponderResults" xml:space="preserve"><value>Select a transponder from the search results.</value></data>
   <data name="AuthDebug" xml:space="preserve"><value>Authentication diagnostics</value></data>
@@ -305,7 +302,6 @@
   <data name="TokenDetailsFailed" xml:space="preserve"><value>Authentication details could not be loaded. Please retry.</value></data>
   <data name="EnglishNative" xml:space="preserve"><value>English</value></data>
   <data name="NorwegianNative" xml:space="preserve"><value>Norsk bokmål</value></data>
-  <data name="UserId" xml:space="preserve"><value>User ID: {0}</value></data>
   <data name="FacilityNamesLoadFailed" xml:space="preserve"><value>Some facility names could not be loaded. Retry to resolve assigned facilities.</value></data>
   <data name="RequestRejected" xml:space="preserve"><value>The request was rejected. Check the information and try again.</value></data>
   <data name="Transponder" xml:space="preserve"><value>Transponder</value></data>
@@ -346,7 +342,7 @@
   <data name="StatisticsAdministrationTitle" xml:space="preserve"><value>Statistics Administration</value></data>
   <data name="Statistics" xml:space="preserve"><value>Statistics</value></data>
   <data name="PublicStatisticsNav" xml:space="preserve"><value>Public results</value></data>
-  <data name="PublicStatisticsTitle" xml:space="preserve"><value>Public statistics results</value></data>
+  <data name="PublicStatisticsTitle" xml:space="preserve"><value>All results</value></data>
   <data name="PublicStatisticsDescription" xml:space="preserve"><value>Browse individual results from profiles that are currently public.</value></data>
   <data name="LoadingPublicStatistics" xml:space="preserve"><value>Loading public results</value></data>
   <data name="PublicStatisticsFilters" xml:space="preserve"><value>Public result filters</value></data>
@@ -376,7 +372,6 @@
   <data name="UnnamedCoursePoint" xml:space="preserve"><value>Unnamed point</value></data>
   <data name="SimpleConfigurationLabel" xml:space="preserve"><value>{0} – {1}</value></data>
   <data name="MultiConfigurationLabel" xml:space="preserve"><value>{0} repetitions: {1}</value></data>
-  <data name="ConfigurationLabelWithId" xml:space="preserve"><value>{0} ({1})</value></data>
   <data name="Edit" xml:space="preserve"><value>Edit</value></data>
   <data name="New" xml:space="preserve"><value>New</value></data>
   <data name="Configuration" xml:space="preserve"><value>configuration</value></data>
@@ -405,9 +400,7 @@
   <data name="DeleteDefinitionConfirm" xml:space="preserve"><value>Deletion is permanent. Definitions with dependencies or recorded results cannot be deleted.</value></data>
   <data name="Deleted" xml:space="preserve"><value>Deleted.</value></data>
   <data name="Administration" xml:space="preserve"><value>Administration</value></data>
-  <data name="MissingItem" xml:space="preserve"><value>Missing item ({0})</value></data>
-  <data name="Point" xml:space="preserve"><value>Point {0}</value></data>
-  <data name="LayoutIdLabel" xml:space="preserve"><value>Layout {0}</value></data>
+  <data name="MissingItem" xml:space="preserve"><value>Missing item</value></data>
   <data name="MissingCoursepoint" xml:space="preserve"><value>Missing coursepoint</value></data>
   <data name="ConnectionTo" xml:space="preserve"><value>{0} to {1}</value></data>
   <data name="RepetitionsOf" xml:space="preserve"><value>{0} repetitions of {1}</value></data>
@@ -741,7 +734,6 @@
   <data name="StatisticsRecomputeScopeAll" xml:space="preserve"><value>All transponders</value></data>
   <data name="StatisticsRecomputeScopeTransponder" xml:space="preserve"><value>One transponder</value></data>
   <data name="StatisticsRecomputeScopeInstallation" xml:space="preserve"><value>Transponders seen at one installation</value></data>
-  <data name="StatisticsRecomputeInstallationId" xml:space="preserve"><value>Installation ID</value></data>
   <data name="StatisticsRecomputeNote" xml:space="preserve"><value>Note</value></data>
   <data name="StatisticsRecomputeSessionsHelp" xml:space="preserve"><value>The range is widened to whole riding sessions, so results just outside it can change too.</value></data>
   <data name="StatisticsRecomputeAllHistoryWarning" xml:space="preserve"><value>Without bounds or a scope this recomputes all statistics history. It runs in the background and can take a long time.</value></data>
@@ -750,7 +742,6 @@
   <data name="StatisticsRecomputeQueued" xml:space="preserve"><value>Recompute queued</value></data>
   <data name="StatisticsRecomputeQueueFailed" xml:space="preserve"><value>The recompute could not be queued.</value></data>
   <data name="StatisticsRecomputeLoadFailed" xml:space="preserve"><value>The recompute status could not be loaded.</value></data>
-  <data name="StatisticsRecomputeInvalidId" xml:space="preserve"><value>Enter a valid ID.</value></data>
   <data name="StatisticsRecomputeInvalidRange" xml:space="preserve"><value>The end must be after the start.</value></data>
   <data name="StatisticsRecomputeJobs" xml:space="preserve"><value>Recent recomputes</value></data>
   <data name="StatisticsRecomputeNoJobs" xml:space="preserve"><value>No recomputes have been requested.</value></data>
@@ -883,4 +874,229 @@
   <data name="LoopHealthWeakLoops" xml:space="preserve"><value>Weak at loops</value></data>
   <data name="LoopHealthWeakLoopsOf" xml:space="preserve"><value>{0} of {1}</value></data>
   <data name="LoopHealthNoWeakTransponders" xml:space="preserve"><value>No transponders were flagged in this range.</value></data>
+  <data name="TransponderSearchHelp" xml:space="preserve"><value>Search by label, code, system ID or owner name</value></data>
+  <data name="RefineTransponderSearch" xml:space="preserve"><value>More transponders match. Refine the search to narrow the list.</value></data>
+  <data name="NoCurrentOwner" xml:space="preserve"><value>No current owner</value></data>
+  <data name="SelectInstallation" xml:space="preserve"><value>Select an installation.</value></data>
+  <data name="UnknownTransponder" xml:space="preserve"><value>Unknown transponder</value></data>
+  <data name="UnknownInstallation" xml:space="preserve"><value>Unknown installation</value></data>
+  <data name="EditCourseLayout" xml:space="preserve"><value>Edit course layout</value></data>
+  <data name="EmptyCourseLayout" xml:space="preserve"><value>Layout without segments</value></data>
+  <data name="CurrentCourseLayout" xml:space="preserve"><value>Current layout</value></data>
+  <data name="ConfigurationLabelVariant" xml:space="preserve"><value>{0} (variant {1})</value></data>
+  <data name="AreaResults" xml:space="preserve"><value>Results</value></data>
+  <data name="AreaMyRiding" xml:space="preserve"><value>My riding</value></data>
+  <data name="AreaAdmin" xml:space="preserve"><value>Admin</value></data>
+  <data name="AllResultsNav" xml:space="preserve"><value>All results</value></data>
+  <data name="ThemeMode" xml:space="preserve"><value>Theme</value></data>
+  <data name="ThemeSystem" xml:space="preserve"><value>Follow system</value></data>
+  <data name="ThemeLight" xml:space="preserve"><value>Light</value></data>
+  <data name="ThemeDark" xml:space="preserve"><value>Dark</value></data>
+  <data name="AccountMenu" xml:space="preserve"><value>Account</value></data>
+  <data name="SignIn" xml:space="preserve"><value>Sign in</value></data>
+  <data name="SignOut" xml:space="preserve"><value>Sign out</value></data>
+  <data name="CreateAccount" xml:space="preserve"><value>Create account</value></data>
+  <data name="AdminTimingGroup" xml:space="preserve"><value>Timing</value></data>
+  <data name="AdminFacilitiesGroup" xml:space="preserve"><value>Facilities</value></data>
+  <data name="AdminStatisticsGroup" xml:space="preserve"><value>Statistics</value></data>
+  <data name="AdminCommunicationGroup" xml:space="preserve"><value>Communication</value></data>
+  <data name="PassingSamples" xml:space="preserve"><value>Passing samples</value></data>
+  <data name="MainNavigation" xml:space="preserve"><value>Main navigation</value></data>
+  <data name="SectionNavigation" xml:space="preserve"><value>Section navigation</value></data>
+  <data name="AdminNavigation" xml:space="preserve"><value>Administration navigation</value></data>
+  <data name="FooterNavigation" xml:space="preserve"><value>Site information</value></data>
+  <data name="HomeLink" xml:space="preserve"><value>VeloTime home</value></data>
+  <data name="NoRecords" xml:space="preserve">
+    <value>No records</value>
+  </data>
+  <data name="Filters" xml:space="preserve">
+    <value>Filters</value>
+  </data>
+  <data name="MoreFilters" xml:space="preserve">
+    <value>More filters</value>
+  </data>
+  <data name="NoChartData" xml:space="preserve">
+    <value>No data for this period</value>
+  </data>
+  <data name="BadgePersonalBest" xml:space="preserve">
+    <value>PB</value>
+  </data>
+  <data name="BadgeRecord" xml:space="preserve">
+    <value>Record</value>
+  </data>
+  <data name="Idle" xml:space="preserve">
+    <value>Idle</value>
+  </data>
+  <data name="NeverSeen" xml:space="preserve">
+    <value>Never seen</value>
+  </data>
+  <data name="HallOfFamePodium" xml:space="preserve">
+    <value>Podium</value>
+  </data>
+  <data name="TodayFastest" xml:space="preserve">
+    <value>Fastest today</value>
+  </data>
+  <data name="TodayNoResults" xml:space="preserve">
+    <value>No public results yet today</value>
+  </data>
+  <data name="TodayNoResultsHelp" xml:space="preserve">
+    <value>Results appear here as riders set times on track.</value>
+  </data>
+  <data name="TodayOnTrackChip" xml:space="preserve">
+    <value>{0} on track now</value>
+  </data>
+  <data name="TodayOnTrack" xml:space="preserve">
+    <value>On track now</value>
+  </data>
+  <data name="TodayOnTrackHelp" xml:space="preserve">
+    <value>Passed a timing loop in the last {0} min</value>
+  </data>
+  <data name="TodayRiders" xml:space="preserve">
+    <value>Riders today</value>
+  </data>
+  <data name="TodaySessions" xml:space="preserve">
+    <value>Sessions today</value>
+  </data>
+  <data name="TodayDistance" xml:space="preserve">
+    <value>Distance today</value>
+  </data>
+  <data name="TodayBest" xml:space="preserve">
+    <value>Today’s best</value>
+  </data>
+  <data name="TodayLoadFailed" xml:space="preserve">
+    <value>Today’s results could not be loaded.</value>
+  </data>
+  <data name="MySessions" xml:space="preserve"><value>My sessions</value></data>
+  <data name="MySessionsDescription" xml:space="preserve"><value>Your rides, newest first. Sessions without a valid result, such as warm-ups, are not listed.</value></data>
+  <data name="MySessionsEmpty" xml:space="preserve"><value>No sessions yet. Ride with your transponder and your sessions show up here.</value></data>
+  <data name="MySessionsLoadFailed" xml:space="preserve"><value>Your sessions could not be loaded.</value></data>
+  <data name="SessionsLoadMore" xml:space="preserve"><value>Load more sessions</value></data>
+  <data name="SessionStart" xml:space="preserve"><value>Start</value></data>
+  <data name="SessionTimeOnTrack" xml:space="preserve"><value>Time on track</value></data>
+  <data name="SessionMovingTime" xml:space="preserve"><value>Moving time</value></data>
+  <data name="SessionItems" xml:space="preserve"><value>Statistics items</value></data>
+  <data name="SessionTitle" xml:space="preserve"><value>Session</value></data>
+  <data name="SessionNotFound" xml:space="preserve"><value>This session does not exist or is not yours.</value></data>
+  <data name="SessionLoadFailed" xml:space="preserve"><value>The session could not be loaded.</value></data>
+  <data name="SessionAverageSpeed" xml:space="preserve"><value>Average speed</value></data>
+  <data name="SessionTopSpeed" xml:space="preserve"><value>Top speed</value></data>
+  <data name="SessionValidResults" xml:space="preserve"><value>Valid results</value></data>
+  <data name="SessionSelectedItems" xml:space="preserve"><value>Statistics items shown</value></data>
+  <data name="SessionSelectionNotSaved" xml:space="preserve"><value>Your choice of items could not be saved; it applies to this page only.</value></data>
+  <data name="SessionBestPerItem" xml:space="preserve"><value>Best of each statistics item</value></data>
+  <data name="SessionItem" xml:space="preserve"><value>Statistics item</value></data>
+  <data name="SessionBestTime" xml:space="preserve"><value>Best time</value></data>
+  <data name="SessionAttempts" xml:space="preserve"><value>Attempts (valid / all)</value></data>
+  <data name="SessionAttemptsValue" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="SessionEntries" xml:space="preserve"><value>Results</value></data>
+  <data name="SessionEntriesLoadFailed" xml:space="preserve"><value>The results could not be loaded.</value></data>
+  <data name="SessionValidity" xml:space="preserve"><value>Status</value></data>
+  <data name="SessionValid" xml:space="preserve"><value>Valid</value></data>
+  <data name="SessionInvalid" xml:space="preserve"><value>Invalid</value></data>
+  <data name="SessionBest" xml:space="preserve"><value>best</value></data>
+  <data name="SessionSpeedChart" xml:space="preserve"><value>Speed over the session</value></data>
+  <data name="SessionSpeedChartNote" xml:space="preserve"><value>Speed between consecutive timing points, in {0}. Pauses of 2 minutes or more are left out.</value></data>
+  <data name="SessionSpeed" xml:space="preserve"><value>Speed</value></data>
+  <data name="SessionSamplesLoadFailed" xml:space="preserve"><value>The speed data could not be loaded.</value></data>
+  <data name="SessionSamplesTruncated" xml:space="preserve"><value>Only the first 5,000 readings of this session are shown.</value></data>
+  <data name="SessionChartEmpty" xml:space="preserve"><value>Nothing to chart for this session.</value></data>
+  <data name="SessionItemTimesChart" xml:space="preserve"><value>Time per attempt</value></data>
+  <data name="SessionItemTimesChartNote" xml:space="preserve"><value>Seconds for each valid attempt at the chosen item, through the session.</value></data>
+  <data name="SessionExportCsv" xml:space="preserve"><value>Download CSV</value></data>
+  <data name="SessionFastestFlying" xml:space="preserve"><value>Fastest flying {0}</value></data>
+  <data name="SessionPersonalBestHint" xml:space="preserve"><value>Your best ever for this item</value></data>
+  <data name="SessionConsistency" xml:space="preserve"><value>Spread (median)</value></data>
+  <data name="SessionConsistencyValue" xml:space="preserve"><value>±{0} s ({1})</value></data>
+  <data name="SessionGapToPrevious" xml:space="preserve"><value>vs. last session</value></data>
+  <data name="SessionGapFaster" xml:space="preserve"><value>{0} s faster</value></data>
+  <data name="SessionGapSlower" xml:space="preserve"><value>{0} s slower</value></data>
+  <data name="SessionGapSame" xml:space="preserve"><value>Same</value></data>
+  <data name="SessionTrend" xml:space="preserve"><value>Trend across sessions</value></data>
+  <data name="SessionTrendNote" xml:space="preserve"><value>Your best time per session for the chosen item, latest {0} sessions.</value></data>
+  <data name="SessionTrendLoadFailed" xml:space="preserve"><value>The trend could not be loaded.</value></data>
+  <data name="SessionTrendTooFew" xml:space="preserve"><value>Ride this item in at least two sessions to see a trend.</value></data>
+  <data name="SessionSets" xml:space="preserve"><value>Sets</value></data>
+  <data name="SessionSetsNote" xml:space="preserve"><value>A new set starts each time you leave the track: no passing for 2 minutes or more.</value></data>
+  <data name="SessionSet" xml:space="preserve"><value>Set</value></data>
+  <data name="SessionSetName" xml:space="preserve"><value>Set {0}</value></data>
+  <data name="SessionBreakBefore" xml:space="preserve"><value>Break before</value></data>
+  <data name="SessionSetBests" xml:space="preserve"><value>Best results</value></data>
+  <data name="HomeFacilityMarker" xml:space="preserve">
+    <value>home</value>
+  </data>
+  <data name="AccountTitle" xml:space="preserve">
+    <value>Account</value>
+  </data>
+  <data name="AccountSubtitle" xml:space="preserve">
+    <value>Your settings, linked sign-ins and security</value>
+  </data>
+  <data name="AccountTabDisplay" xml:space="preserve">
+    <value>Display</value>
+  </data>
+  <data name="AccountTabLinked" xml:space="preserve">
+    <value>Linked accounts</value>
+  </data>
+  <data name="AccountTabNotices" xml:space="preserve">
+    <value>Notices</value>
+  </data>
+  <data name="AccountTabSecurity" xml:space="preserve">
+    <value>Security</value>
+  </data>
+  <data name="AccountTabs" xml:space="preserve">
+    <value>Account sections</value>
+  </data>
+  <data name="HomeFacility" xml:space="preserve">
+    <value>Home facility</value>
+  </data>
+  <data name="HomeFacilityHelp" xml:space="preserve">
+    <value>Today opens on this facility. You can still pick another one there.</value>
+  </data>
+  <data name="HomeFacilityNone" xml:space="preserve">
+    <value>None (all facilities)</value>
+  </data>
+  <data name="HomeFacilitySaved" xml:space="preserve">
+    <value>Home facility saved.</value>
+  </data>
+  <data name="HomeFacilitySaveFailed" xml:space="preserve">
+    <value>Could not save the home facility.</value>
+  </data>
+  <data name="HomeFacilityLoadFailed" xml:space="preserve">
+    <value>Could not load your home facility.</value>
+  </data>
+  <data name="LanguageAndTheme" xml:space="preserve">
+    <value>Language and theme</value>
+  </data>
+  <data name="ThemeHelp" xml:space="preserve">
+    <value>The theme is kept in this browser.</value>
+  </data>
+  <data name="LinkedAccountsHelp" xml:space="preserve">
+    <value>Sign in to the same VeloTime account with another provider.</value>
+  </data>
+  <data name="LinkedAccountConnected" xml:space="preserve">
+    <value>Linked</value>
+  </data>
+  <data name="LinkedAccountNotConnected" xml:space="preserve">
+    <value>Not linked</value>
+  </data>
+  <data name="UnlinkFailed" xml:space="preserve">
+    <value>Could not unlink the account.</value>
+  </data>
+  <data name="SecurityPasswordHelp" xml:space="preserve">
+    <value>Change the password you use to sign in to VeloTime.</value>
+  </data>
+  <data name="ViewStatus" xml:space="preserve">
+    <value>View status</value>
+  </data>
+  <data name="ShowMore" xml:space="preserve">
+    <value>Show more</value>
+  </data>
+  <data name="MyTranspondersSubtitle" xml:space="preserve">
+    <value>The chips you ride with, and how they are doing</value>
+  </data>
+  <data name="NoTransponders" xml:space="preserve">
+    <value>No transponders yet</value>
+  </data>
+  <data name="NoTranspondersHelp" xml:space="preserve">
+    <value>Register the code on your transponder to link your passings to your profile.</value>
+  </data>
 </root>

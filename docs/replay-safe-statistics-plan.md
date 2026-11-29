@@ -81,6 +81,8 @@ A **session** is a maximal run of one transponder's passings at one facility in 
 
 **Decided:** Multi windows are confined to one session; no cross-session chaining. Today they can chain across arbitrary gaps.
 
+**Persisted (2026-11-28):** the worker stores each session in `statistics.riding_session` (transponder, facility, first and last passing, start and end time, passing count, sample count and total sample distance in metres), diff-applied in the same transaction as its samples and entries. A session's ID is UUIDv5 over its first passing (`session:v1:{passing}`), so a session growing at its tail keeps its ID; a late passing that merges two sessions keeps the earlier one's ID and deletes the later one, and a split inserts a session for the new first passing. `sample.session_id` and `statistics_entry.session_id` link derived rows to their session; they are not part of those rows' identity and have no foreign key, because a moved row can point at a session inserted later in the same transaction. A changed `SessionGap` only takes effect for ranges that are recomputed, so queue a full-history recompute after changing it.
+
 ### 3.3 Dirty ranges and the recompute worker
 
 - A `RecomputeRequest(Scope, From, To, Reason, CausationId)` row is inserted in the same transaction as the fact insert, or by the change-event handler after cache eviction (§4.3). Scope is a transponder plus facility, or a facility, or an item. The worker reuses the durable checkpoint pattern of `StatisticsValidityRevalidation`.
@@ -127,6 +129,8 @@ Every result-affecting config item gets **effective-dated versions** over a half
 | **Duration/speed thresholds** (global and per-config) | Statistics | mutable; history revalidated using current values | Version them like the rest (decided, §6). `StatisticsRevalidationService` and the `StatisticsValidityThresholdsChangedV1` flow fold into the recompute worker. |
 | Statistics item/config existence (when a definition starts counting) | Statistics | none | A version's `ValidFrom` gives this for free. |
 | Manual invalidations | Statistics | per entry | Not config. They stay attached to the entry by deterministic ID (§5.4). |
+
+An admin edit without an effective date applies changed **course points** (start, end, required checkpoints and their layout) to all history, and every other changed value from now (decided 2026-11-29). Course points define what an entry measures, so passings replayed from before the edit must not produce valid entries that skip a checkpoint. A dated edit applies everything from its date.
 
 ### 4.3 Config history is read through the shared cache
 

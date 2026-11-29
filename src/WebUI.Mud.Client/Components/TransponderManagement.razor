@@ -8,18 +8,27 @@
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
 @inject UnsavedChangesTracker UnsavedChanges
+@inject IServiceProvider ServiceProvider
 @implements IDisposable
 
 <NavigationLock ConfirmExternalNavigation="@(_editor is not null)" OnBeforeInternalNavigation="ConfirmNavigation" />
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
-<MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-4">@(Administration ? L["Transponders"] : L["MyTransponders"])</MudText>
+<PageHeader Title="@(Administration ? L["Transponders"] : L["MyTransponders"])" Subtitle="@(Administration ? null : L["MyTranspondersSubtitle"].Value)">
+    <Actions>
+        @if (!Administration)
+        {
+            <MudButton OnClick="Register" Disabled="@(_busy || !_namesLoaded)" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">@L["RegisterTransponder"]</MudButton>
+        }
+    </Actions>
+</PageHeader>
 @if (_error is not null)
 {
     <MudAlert Severity="Severity.Error" ShowCloseIcon="true" CloseIconClicked="() => _error = null" Class="mb-4">@_error</MudAlert>
 }
-@if (_editor is not null)
-{
-    <MudText Typo="Typo.h6" Class="mb-4">@(_editor == "register" ? L["RegisterTransponder"] : _editor == "transponder" ? L["EditTransponderLabel"] : _ownershipId.HasValue ? L["EditOwnership"] : L["AddOwnership"])</MudText>
+<EditorDrawer Open="@(_editor is not null)" Title="@EditorTitle" Busy="_busy" OnClose="Cancel">
+    <ChildContent>
+    @if (_editor is not null)
+    {
     <MudForm @ref="_form" @bind-IsValid="_valid">
         <MudGrid>
             @if (_editor == "register")
@@ -56,21 +65,101 @@
                 }
             }
         </MudGrid>
-        <MudStack Row="true" Spacing="3" Class="mt-6">
-            <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Save" OnClick="Save" Disabled="_busy">@(_editor == "register" ? L["Register"] : L["Save"])</MudButton>
-            <MudButton OnClick="Cancel" Disabled="_busy">@L["Cancel"]</MudButton>
-        </MudStack>
     </MudForm>
+    }
+    </ChildContent>
+    <Actions>
+        <MudButton OnClick="Cancel" Disabled="_busy">@L["Cancel"]</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Save" OnClick="Save" Disabled="_busy">@(_editor == "register" ? L["Register"] : L["Save"])</MudButton>
+    </Actions>
+</EditorDrawer>
+@if (!Administration)
+{
+    <div class="vt-filter-row mb-4">
+        <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" DebounceInterval="300" Placeholder="@L["SearchTransponders"]" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Margin="Margin.Dense" Variant="Variant.Outlined" Style="max-width:320px" />
+        <MudCheckBox T="bool" Value="_showHistory" ValueChanged="HistoryChanged" Label="@L["IncludeHistory"]" />
+        <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_busy" aria-label="@L["Refresh"]" /></MudTooltip>
+    </div>
+    @if (_cards is null)
+    {
+        <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="3" />
+    }
+    else if (_cards.Count == 0)
+    {
+        @if (_error is null)
+        {
+            <EmptyState Title="@(string.IsNullOrWhiteSpace(_search) ? L["NoTransponders"] : L["NoTranspondersMatch"])" Message="@(string.IsNullOrWhiteSpace(_search) ? L["NoTranspondersHelp"].Value : null)" Icon="@Icons.Material.Outlined.Sensors" />
+        }
+    }
+    else
+    {
+        <div class="vt-transponder-cards">
+            @foreach (var card in _cards)
+            {
+                var transponder = card.Row.Transponder;
+                var ownership = card.Row.Ownership;
+                <article class="vt-transponder-card" data-testid="transponder-card">
+                    <div class="vt-transponder-card-head">
+                        <div>
+                            <div class="vt-overline">@card.Type</div>
+                            <h2 class="vt-transponder-card-title">
+                                @if (transponder.CanViewStatus)
+                                {
+                                    <a href="@($"/transponders/{transponder.Id}")">@card.Label</a>
+                                }
+                                else
+                                {
+                                    @card.Label
+                                }
+                            </h2>
+                            <div class="vt-muted vt-tabular">@transponder.SystemId</div>
+                        </div>
+                        <StatusChip Tone="@OwnershipTone(ownership)" Text="@Status(ownership)" State="@GetStatus(ownership).ToString().ToLowerInvariant()" />
+                    </div>
+                    <dl class="vt-transponder-facts">
+                        <dt>@L["From"]</dt><dd>@Format(ownership?.OwnedFrom)</dd>
+                        <dt>@L["ToExclusive"]</dt><dd>@(ownership?.OwnedTo is { } ownedTo ? Format(ownedTo) : L["NoExpiry"])</dd>
+                    </dl>
+                    @if (_health.TryGetValue(transponder.Id, out var health))
+                    {
+                        <div class="vt-status-chips">
+                            <StatusChip Tone="@(health.LowBattery ? StatusTone.Warning : StatusTone.Success)" Text="@L["LowBattery"]" State="@(health.LowBattery ? "warning" : "ok")" />
+                            <StatusChip Tone="@(health.LowStrength ? StatusTone.Warning : StatusTone.Success)" Text="@L["LowSignalStrength"]" State="@(health.LowStrength ? "warning" : "ok")" />
+                            <StatusChip Tone="@(health.LowHits ? StatusTone.Warning : StatusTone.Success)" Text="@L["LowHitCount"]" State="@(health.LowHits ? "warning" : "ok")" />
+                        </div>
+                    }
+                    <div class="vt-transponder-card-actions">
+                        @if (transponder.CanViewStatus)
+                        {
+                            <MudButton Href="@($"/transponders/{transponder.Id}")" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary">@L["ViewStatus"]</MudButton>
+                        }
+                        <MudSpacer />
+                        @if (ownership is not null)
+                        {
+                            @if (IsActive(ownership))
+                            {
+                                <MudTooltip Text="@L["EndOwnershipNow"]"><MudIconButton Icon="@Icons.Material.Filled.EventBusy" Size="Size.Small" OnClick="() => Remove(ownership.Id, true)" Disabled="_busy" aria-label="@L["EndOwnershipNow"]" /></MudTooltip>
+                            }
+                            <MudTooltip Text="@L["DeleteOwnership"]"><MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" Color="Color.Error" OnClick="() => Remove(ownership.Id, false)" Disabled="_busy" aria-label="@L["DeleteOwnership"]" /></MudTooltip>
+                        }
+                    </div>
+                </article>
+            }
+        </div>
+        @if (_cardTotal > _cards.Count)
+        {
+            <div class="mt-4"><MudButton OnClick="ShowMore" Disabled="_busy" Variant="Variant.Outlined">@L["ShowMore"]</MudButton></div>
+        }
+    }
 }
-<div style="@(_editor is null ? null : "display:none")">
+else
+{
+<div>
     <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-4">
         <MudTextField T="string" Value="_search" ValueChanged="SearchChanged" DebounceInterval="300" Placeholder="@L["SearchTransponders"]" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Margin="Margin.Dense" />
         <MudCheckBox T="bool" Value="_showHistory" ValueChanged="HistoryChanged" Label="@L["IncludeHistory"]" />
         <MudButton OnClick="Register" Disabled="@(_busy || !_namesLoaded)" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">@L["RegisterTransponder"]</MudButton>
-        @if (Administration)
-        {
-            <MudButton OnClick="AddOwnership" StartIcon="@Icons.Material.Filled.PersonAdd" Disabled="@(_busy || !_namesLoaded)">@L["AddOwnership"]</MudButton>
-        }
+        <MudButton OnClick="AddOwnership" StartIcon="@Icons.Material.Filled.PersonAdd" Disabled="@(_busy || !_namesLoaded)">@L["AddOwnership"]</MudButton>
         <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_busy" aria-label="@L["Refresh"]" /></MudTooltip>
     </MudStack>
     @foreach (var selection in _dateFilters.Values)
@@ -106,16 +195,7 @@
                 </PropertyColumn>
             }
             <PropertyColumn Property="row => row.OwnerName" Title="@L["Owner"]" FilterOperators="@ContainsFilterOperators">
-                <CellTemplate Context="cell">
-                    @if (Administration && cell.Item.Row.Ownership is { } namedOwnership)
-                    {
-                        <MudTooltip Text="@L["UserId", namedOwnership.OwnerId]"><MudText>@cell.Item.OwnerName</MudText></MudTooltip>
-                    }
-                    else
-                    {
-                        @cell.Item.OwnerName
-                    }
-                </CellTemplate>
+                <CellTemplate Context="cell">@cell.Item.OwnerName</CellTemplate>
             </PropertyColumn>
             <PropertyColumn Property="row => row.OwnedFromDate" Title="@L["From"]" FilterOperators="@DateFilterOperators" Culture="Display.DateTimeCulture">
                 <CellTemplate Context="cell">@Format(cell.Item.Row.Ownership?.OwnedFrom)</CellTemplate>
@@ -152,6 +232,7 @@
         <PagerContent><MudDataGridPager T="GridTransponderRow" PageSizeOptions="@(new[] { 10, 25, 50 })" /></PagerContent>
     </MudDataGrid>
 </div>
+}
 
 </MudContainer>
 
@@ -165,7 +246,7 @@
     private Task<GridData<GridTransponderRow>> _pageLoad = Task.FromResult(new GridData<GridTransponderRow> { Items = [], TotalItems = 0 });
     private int _page, _version;
     private int _pageSize = 10;
-    private TransponderLookupItem? _selectedTransponder;
+    private TransponderOption? _selectedTransponder;
     private MudForm? _form;
     private bool _busy, _valid, _hasEnd, _showHistory = true;
     private string? _editor, _error;
@@ -184,12 +265,66 @@
     private static readonly HashSet<string> ContainsFilterOperators = [FilterOperator.String.Contains];
     private static readonly HashSet<string> DateFilterOperators = [FilterOperator.DateOnly.Is];
     private static readonly HashSet<string> StatusFilterOperators = [FilterOperator.Enum.Is];
-    private Task Load() => _grid?.ReloadServerData() ?? Task.CompletedTask;
+    private const int CardPageSize = 24;
+    private IReadOnlyList<GridTransponderRow>? _cards;
+    private int _cardTotal, _cardLimit = CardPageSize;
+    private readonly Dictionary<Guid, TransponderStatus> _health = [];
+    private bool _cardsRequested;
+
+    private Task Load() => Administration ? _grid?.ReloadServerData() ?? Task.CompletedTask : LoadCards();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Riders see cards; the paged grid stays for administration.
+        if (Administration || _cardsRequested || !Display.IsReady) return;
+        _cardsRequested = true;
+        await LoadCards();
+    }
+
+    private async Task LoadCards()
+    {
+        var data = await LoadPage(new GridState<GridTransponderRow> { Page = 0, PageSize = _cardLimit }, CancellationToken.None);
+        _cards = data.Items.ToList();
+        _cardTotal = data.TotalItems;
+        await LoadHealth(_cards);
+    }
+
+    /// <summary>Battery, strength and hit warnings for the cards; a card without them still shows its ownership.</summary>
+    private async Task LoadHealth(IReadOnlyList<GridTransponderRow> cards)
+    {
+        if (ServiceProvider.GetService<ITransponderStatusService>() is not { } statuses) return;
+        var token = _request?.Token ?? _lifetime.Token;
+        var wanted = cards.Where(card => card.Row.Transponder.CanViewStatus && !_health.ContainsKey(card.Row.Transponder.Id))
+            .Select(card => card.Row.Transponder.Id).Distinct().Take(CardPageSize).ToArray();
+        var results = await Task.WhenAll(wanted.Select(async id =>
+        {
+            try { return (await statuses.GetAsync(id, 0, 0, 1, token)).Status; }
+            catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException) { return null; }
+        }));
+        foreach (var status in results.OfType<TransponderStatus>()) _health[status.Id] = status;
+    }
+
+    private Task ShowMore()
+    {
+        _cardLimit += CardPageSize;
+        return LoadCards();
+    }
+
+    private string EditorTitle => _editor == "register" ? L["RegisterTransponder"] : _editor == "transponder" ? L["EditTransponderLabel"]
+        : _ownershipId.HasValue ? L["EditOwnership"] : L["AddOwnership"];
+
+    private static StatusTone OwnershipTone(TransponderOwnershipDTO? owner) => GetStatus(owner) switch
+    {
+        TransponderOwnershipStatus.Active => StatusTone.Success,
+        TransponderOwnershipStatus.Scheduled => StatusTone.Info,
+        _ => StatusTone.Neutral
+    };
 
     private async Task SearchChanged(string search)
     {
         _search = search;
         _page = 0;
+        _cardLimit = CardPageSize;
         if (_grid is { CurrentPage: not 0 }) _grid.CurrentPage = 0;
         else await Load();
     }
@@ -198,6 +333,7 @@
     {
         _showHistory = history;
         _page = 0;
+        _cardLimit = CardPageSize;
         if (_grid is { CurrentPage: not 0 }) _grid.CurrentPage = 0;
         else await Load();
     }
@@ -381,7 +517,7 @@
         _error = null;
     }
 
-    private Task SelectTransponder(TransponderLookupItem? transponder)
+    private Task SelectTransponder(TransponderOption? transponder)
     {
         _selectedTransponder = transponder;
         _transponderId = transponder?.Id;
@@ -394,7 +530,7 @@
         var ownership = row.Ownership!;
         _ownershipId = ownership.Id;
         _transponderId = row.Transponder.Id;
-        _selectedTransponder = new(row.Transponder.Id, row.Transponder.Label, row.Transponder.SystemId, []);
+        _selectedTransponder = new(row.Transponder.Id, row.Transponder.Label, row.Transponder.SystemId, row.Transponder.Type, OwnerName(ownership.OwnerId));
         _owner = _owners[ownership.OwnerId];
         _from = ZonedInstantDraft.FromInstant(ownership.OwnedFrom, _editorSettings);
         _hasEnd = ownership.OwnedTo.HasValue;

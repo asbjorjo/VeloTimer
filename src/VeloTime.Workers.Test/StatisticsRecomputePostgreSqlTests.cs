@@ -28,6 +28,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     private readonly string database = $"statistics_recompute_{Guid.NewGuid():N}";
     private readonly ServiceProvider services;
     private readonly Source source = new();
+    private readonly Owners owners = new();
     private readonly ManualTime time = new(new DateTimeOffset(2026, 11, 21, 0, 0, 0, TimeSpan.Zero));
     private string admin = "";
     private string connection = "";
@@ -113,6 +114,70 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     }
 
     [PostgreSqlStatisticsFact]
+    public async Task SessionsArePersistedAndALatePassingAcrossTheGapMergesThem()
+    {
+        var rider = Guid.NewGuid();
+        await DefineLapAsync();
+        await RecordAsync(rider, 0, 20, 40 * 60, 40 * 60 + 20);
+        await StepAsync();
+
+        await using (var db = Db())
+        {
+            var sessions = await db.Set<RidingSession>().OrderBy(s => s.TimeStart).ToListAsync();
+            var facts = await db.Set<PassingFact>().OrderBy(f => f.Time).ToListAsync();
+            Assert.Equal(2, sessions.Count);
+            Assert.Equal([DeterministicId.Session(facts[0].PassingId), DeterministicId.Session(facts[2].PassingId)],
+                sessions.Select(s => s.Id));
+            Assert.All(sessions, s =>
+            {
+                Assert.Equal((rider, Facility), (s.TransponderId, s.FacilityId));
+                Assert.Equal((2, 1, 250d), (s.PassingCount, s.SampleCount, s.DistanceMetres));
+            });
+            Assert.Equal(facts[3].Time, sessions[1].TimeEnd);
+            var samples = await db.Set<Sample>().OrderBy(x => x.TimeStart).ToListAsync();
+            Assert.Equal([sessions[0].Id, sessions[1].Id], samples.Select(x => x.SessionId));
+            var entries = await db.Set<StatisticsEntry>().OrderBy(e => e.TimeStart).ToListAsync();
+            Assert.Equal([sessions[0].Id, sessions[1].Id], entries.Select(e => e.SessionId));
+        }
+
+        // A late passing 20 minutes in bridges the 30-minute gap: one session under the first passing's ID.
+        await RecordAsync(rider, 20 * 60);
+        Assert.Equal(RecomputeStepOutcome.Recomputed, (await StepAsync()).Outcome);
+
+        await using var verify = Db();
+        var merged = Assert.Single(await verify.Set<RidingSession>().ToListAsync());
+        var first = await verify.Set<PassingFact>().OrderBy(f => f.Time).FirstAsync();
+        Assert.Equal(DeterministicId.Session(first.PassingId), merged.Id);
+        Assert.Equal((5, 4, 1000d), (merged.PassingCount, merged.SampleCount, merged.DistanceMetres));
+        Assert.All(await verify.Set<Sample>().ToListAsync(), x => Assert.Equal(merged.Id, x.SessionId));
+        Assert.All(await verify.Set<StatisticsEntry>().ToListAsync(), e => Assert.Equal(merged.Id, e.SessionId));
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task SessionsCarryTheOwnerAtTheirStartMovingTimeTopSpeedAndValidCount()
+    {
+        var rider = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        // Owned for the first session only; the second starts after the period ends.
+        owners.Periods.Add(new(Guid.NewGuid(), rider, owner, new DateTimeOffset(T0.AddMinutes(-1)), new DateTimeOffset(T0.AddMinutes(10))));
+        await DefineLapAsync();
+        // 20 s lap, a 3-minute stop on the infield, a 25 s lap; then a second session an hour later.
+        await RecordAsync(rider, 0, 20, 200, 225, 3600, 3620);
+        await StepAsync();
+
+        await using var db = Db();
+        var sessions = await db.Set<RidingSession>().OrderBy(s => s.TimeStart).ToListAsync();
+        Assert.Equal(2, sessions.Count);
+        var first = sessions[0];
+        Assert.Equal(owner, first.StatsProfileUserId);
+        Assert.Equal(TimeSpan.FromSeconds(45), first.MovingTime); // the 180 s pause is left out
+        Assert.Equal(250d / 20, first.MaxSpeed, 9);
+        Assert.Equal(3, first.ValidEntryCount); // the lap item has no duration limit, so the 180 s lap counts
+        Assert.Null(sessions[1].StatsProfileUserId);
+        Assert.Equal(1, sessions[1].ValidEntryCount);
+    }
+
+    [PostgreSqlStatisticsFact]
     public async Task FailureRollsBackAndBacksOffUntilDue()
     {
         var rider = Guid.NewGuid();
@@ -176,7 +241,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         await using var db = Db();
         var history = new StatisticsConfigurationHistory(services.GetRequiredService<HybridCache>(), source);
         await history.EvictAsync([Installation], [Facility]);
-        return await new StatisticsRecomputeService(db, history, new StatisticsOwnershipService(db, new NoOwners()),
+        return await new StatisticsRecomputeService(db, history, new StatisticsOwnershipService(db, owners),
             Microsoft.Extensions.Options.Options.Create(new StatisticsRecomputeOptions()),
             Metrics(), NullLogger<StatisticsRecomputeService>.Instance, time).ProcessNextAsync(CancellationToken.None);
     }
@@ -184,10 +249,13 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     private async Task<string> SnapshotAsync()
     {
         await using var db = Db();
-        var samples = await db.Set<Sample>().OrderBy(s => s.Id).Select(s => $"{s.Id}|{s.TimeStart:O}|{s.TimeEnd:O}|{s.Distance}").ToListAsync();
+        var sessions = await db.Set<RidingSession>().OrderBy(s => s.Id)
+            .Select(s => $"{s.Id}|{s.TimeStart:O}|{s.TimeEnd:O}|{s.PassingCount}|{s.SampleCount}|{s.DistanceMetres}").ToListAsync();
+        var samples = await db.Set<Sample>().OrderBy(s => s.Id)
+            .Select(s => $"{s.Id}|{s.SessionId}|{s.TimeStart:O}|{s.TimeEnd:O}|{s.Distance}").ToListAsync();
         var entries = await db.Set<StatisticsEntry>().OrderBy(e => e.Id)
-            .Select(e => $"{e.Id}|{e.TimeStart:O}|{e.TimeEnd:O}|{e.Speed}|{e.IsValid}").ToListAsync();
-        return string.Join("\n", samples.Concat(entries));
+            .Select(e => $"{e.Id}|{e.SessionId}|{e.TimeStart:O}|{e.TimeEnd:O}|{e.Speed}|{e.IsValid}").ToListAsync();
+        return string.Join("\n", sessions.Concat(samples).Concat(entries));
     }
 
     private StatisticsMetrics Metrics() => new(services.GetRequiredService<IMeterFactory>());
@@ -228,11 +296,14 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
             });
     }
 
-    private sealed class NoOwners : ITransponderOwnershipReader
+    private sealed class Owners : ITransponderOwnershipReader
     {
+        public List<VeloTime.Module.Timing.Interface.Data.TransponderOwnershipDTO> Periods { get; } = [];
+
         public Task<IReadOnlyList<VeloTime.Module.Timing.Interface.Data.TransponderOwnershipDTO>> ReadAsync(
             Guid transponderId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<VeloTime.Module.Timing.Interface.Data.TransponderOwnershipDTO>>([]);
+            Task.FromResult<IReadOnlyList<VeloTime.Module.Timing.Interface.Data.TransponderOwnershipDTO>>(
+                Periods.Where(p => p.TransponderId == transponderId).ToList());
     }
 
     private sealed class ManualTime(DateTimeOffset now) : TimeProvider

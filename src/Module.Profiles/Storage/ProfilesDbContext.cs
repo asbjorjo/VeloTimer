@@ -9,6 +9,7 @@ public sealed class ProfilesDbContext(DbContextOptions<ProfilesDbContext> option
 {
     public DbSet<LanguagePreference> LanguagePreferences => Set<LanguagePreference>();
     public DbSet<DisplayPreference> DisplayPreferences => Set<DisplayPreference>();
+    public DbSet<HomeFacilityPreference> HomeFacilityPreferences => Set<HomeFacilityPreference>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -54,6 +55,15 @@ public sealed class ProfilesDbContext(DbContextOptions<ProfilesDbContext> option
             entity.Property(preference => preference.TimeMode).IsRequired().UseCollation("C");
             entity.Property(preference => preference.TimeZoneId).UseCollation("C");
             entity.Property(preference => preference.DateTimeCulture).UseCollation("C");
+        });
+
+        modelBuilder.Entity<HomeFacilityPreference>(entity =>
+        {
+            entity.ToTable("home_facility_preference", table =>
+                table.HasCheckConstraint("ck_home_facility_preference_facility_id", "facility_id <> '00000000-0000-0000-0000-000000000000'"));
+            entity.HasKey(preference => new { preference.Issuer, preference.Subject });
+            entity.Property(preference => preference.Issuer).UseCollation("C");
+            entity.Property(preference => preference.Subject).UseCollation("C");
         });
 
         base.OnModelCreating(modelBuilder);

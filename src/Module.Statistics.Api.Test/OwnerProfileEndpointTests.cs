@@ -38,11 +38,11 @@ public sealed class OwnerProfileEndpointTests(StatisticsApiFactory factory) : IC
 
     [Theory]
     [InlineData("user", false)]
-    [InlineData("statistics-admin", false)]
-    [InlineData("facilities-admin", false)]
+    [InlineData("statistics-admin", true)]
+    [InlineData("facilities-admin", true)]
     [InlineData("timing-admin", true)]
     [InlineData("velotime-admin", true)]
-    public async Task Admin_SearchRequiresTimingButResolutionAllowsAllAdministrators(string role, bool allowed)
+    public async Task Admin_SearchAndResolutionAllowAllAdministrators(string role, bool allowed)
     {
         await Seed(new StatsProfile { UserId = OwnerId, ProfileName = "Private racer", IsPublic = false });
         using var client = factory.CreateClient();

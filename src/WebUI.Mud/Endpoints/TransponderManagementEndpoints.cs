@@ -56,9 +56,6 @@ internal static class TransponderManagementEndpoints
             return Results.NoContent();
         });
         if (!administration) return;
-        endpoints.MapGet("/transponders/lookup", async (ITransponderManagementService service, CancellationToken cancellationToken,
-            int page = 0, string search = "") =>
-            Results.Ok(await service.LookupTranspondersAsync(page, search, cancellationToken)));
         endpoints.MapPut("/transponders/{id:guid}", async (Guid id, SaveTransponderRequest request, ITransponderManagementService service, CancellationToken cancellationToken) =>
         {
             await service.SaveTransponderAsync(id, request.Label, cancellationToken);

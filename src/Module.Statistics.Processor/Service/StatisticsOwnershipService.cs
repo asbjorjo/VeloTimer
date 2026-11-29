@@ -11,12 +11,28 @@ public sealed class StatisticsOwnershipService(StatisticsDbContext storage, ITra
     /// The only writer of entry owners (plan §5.5): assigns owners to derived entries inside the recompute's transaction, which already holds the
     /// transponder lock (see <see cref="LockTransponderAsync"/>). Owner profiles are locked in UUID order.
     /// </summary>
-    public async Task ApplyOwnersAsync(Guid transponderId, IReadOnlyList<StatisticsEntry> entries, CancellationToken cancellationToken)
+    public Task ApplyOwnersAsync(Guid transponderId, IReadOnlyList<StatisticsEntry> entries, CancellationToken cancellationToken) =>
+        ApplyOwnersAsync(transponderId, entries, [], cancellationToken);
+
+    /// <summary>
+    /// Sets each entry's owner, and each riding session's owner to the transponder's owner at the session's start
+    /// (an ownership change inside a session leaves the session with the earlier owner; its entries keep their own).
+    /// </summary>
+    public async Task ApplyOwnersAsync(Guid transponderId, IReadOnlyList<StatisticsEntry> entries,
+        IReadOnlyList<RidingSession> sessions, CancellationToken cancellationToken)
     {
-        if (entries.Count == 0) return;
+        if (entries.Count == 0 && sessions.Count == 0) return;
         var owners = await ReadOwnersAsync(transponderId, cancellationToken);
         await LockOwnersAsync(owners, cancellationToken);
         await AssignAsync(entries, owners, cancellationToken);
+        foreach (var session in sessions)
+        {
+            var matches = owners.Where(owner => session.TimeStart >= owner.OwnedFrom.UtcDateTime &&
+                    (!owner.OwnedTo.HasValue || session.TimeStart < owner.OwnedTo.Value.UtcDateTime))
+                .Select(owner => owner.OwnerId).Distinct().ToList();
+            if (matches.Count > 1) throw new InvalidOperationException($"Conflicting owners for riding session {session.Id}.");
+            session.StatsProfileUserId = matches.Count == 0 ? null : matches[0];
+        }
     }
 
     /// <summary>Serializes recomputes and ownership reconciliation for one transponder across replicas.</summary>

@@ -374,7 +374,7 @@
         finally { _busy = false; }
     }
     private void ClearAssociationConflict() { _conflictPreview = null; _pendingAssociationRequest = null; _associationError = null; }
-    private string TimingPointName(Guid id) => _timingPointNames.GetValueOrDefault(id) ?? L["MissingItem", id.ToString()];
+    private string TimingPointName(Guid id) => _timingPointNames.GetValueOrDefault(id) ?? L["MissingItem"];
     private string AssociationScheduleError(HttpRequestException exception) => exception.StatusCode switch
     {
         System.Net.HttpStatusCode.Unauthorized => L["SignInRequired"].Value,
@@ -414,7 +414,7 @@
     {
         var point = _coursePoints.FirstOrDefault(item => item.Id == conflict.Association.CoursePointId);
         return L["AssociationConflictWindow",
-            point?.Name ?? conflict.Association.CoursePointId.ToString(),
+            point?.Name ?? L["MissingCoursepoint"].Value,
             TimingPointName(conflict.Association.TimingPointId),
             FormatInterval(conflict.OverlapValidFromUtc, conflict.OverlapValidToUtc)].Value;
     }

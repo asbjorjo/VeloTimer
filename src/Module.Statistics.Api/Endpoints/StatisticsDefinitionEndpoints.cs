@@ -292,8 +292,9 @@ internal static class StatisticsDefinitionEndpoints
                 multi.Repetitions = request.Repetitions!.Value;
             }
             cacheKeys = oldCacheKeys.Concat(CacheKeysFor(config)).ToArray();
-            await StatisticsConfigVersioning.ApplyFromAsync(storage, before, StatisticsConfigVersioning.Snapshot(config.StatisticsItem, config),
-                EffectiveFrom(request.EffectiveFromUtc), DateTime.UtcNow, cancellationToken);
+            // Without an effective date, changed course points apply to all history and other values from now.
+            await StatisticsConfigVersioning.ApplyEditAsync(storage, before, StatisticsConfigVersioning.Snapshot(config.StatisticsItem, config),
+                request.EffectiveFromUtc, DateTime.UtcNow, cancellationToken);
             await storage.SaveChangesAsync(cancellationToken);
             await storage.Database.CurrentTransaction!.CommitAsync(cancellationToken);
             return TypedResults.Ok(ToDto(config));

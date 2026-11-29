@@ -44,7 +44,7 @@ public sealed record RecomputeStepResult(RecomputeStepOutcome Outcome, Guid? Tra
 
 /// <summary>
 /// The recompute worker's unit of work (plan §3.3). Each step claims the due requests of one transponder,
-/// expands their range to whole riding sessions, rebuilds samples, Simple and Multi entries from the
+/// expands their range to whole riding sessions, rebuilds sessions, samples, Simple and Multi entries from the
 /// passing facts and the configuration history, and diff-applies the result by deterministic identity,
 /// all in one transaction under the transponder lock. Readers see a session switch atomically.
 /// PostgreSQL only (row locks with SKIP LOCKED, advisory locks).
@@ -239,16 +239,21 @@ public sealed class StatisticsRecomputeService(
             .Where(e => e.TransponderId == transponderId && e.TimeStart >= clusterStart && e.TimeEnd <= clusterEnd)
             .ToListAsync(cancellationToken);
         var storedById = storedEntries.ToDictionary(e => e.Id);
+        var storedSessions = await storage.Set<RidingSession>()
+            .Where(s => s.TransponderId == transponderId && s.TimeStart >= clusterStart && s.TimeEnd <= clusterEnd)
+            .ToListAsync(cancellationToken);
 
         var now = time.GetUtcNow().UtcDateTime;
         var rejections = new List<DerivationRejection>();
         var samples = new List<Sample>();
+        var sessions = new List<RidingSession>();
         var entries = new List<StatisticsEntry>();
         var reviews = new List<ManualDecisionReview>();
         foreach (var session in SessionBuilder.Sessions(resolved, Gap))
         {
             var sessionSamples = SessionBuilder.Samples(session, courses[session.FacilityId], rejections);
             samples.AddRange(sessionSamples);
+            sessions.Add(session.ToRow(sessionSamples));
             var (sessionStart, sessionEnd) = (session.Start, session.End);
             var simple = new List<StatisticsEntry>();
             foreach (var version in simpleVersions.Where(v => v.Overlaps(sessionStart, sessionEnd)))
@@ -265,19 +270,24 @@ public sealed class StatisticsRecomputeService(
                 multi.AddRange(Versioned(version, EntryDerivation.Multi(version.ToMultiConfig(), version.Bounds(), simple)));
             }
             reviews.AddRange(RecomputeDiff.CarryManualDecisions(storedById, multi, now));
+            foreach (var entry in simple.Concat(multi)) entry.SessionId = session.Id;
+            sessions[^1].ValidEntryCount = simple.Count(e => e.IsValid) + multi.Count(e => e.IsValid);
             entries.AddRange(simple);
             entries.AddRange(multi);
         }
         reviews.AddRange(RecomputeDiff.RemovedManualDecisions(storedEntries, entries.Select(e => e.Id).ToHashSet(), now));
 
-        await ownership.ApplyOwnersAsync(transponderId, entries, cancellationToken);
+        await ownership.ApplyOwnersAsync(transponderId, entries, sessions, cancellationToken);
 
         var samplePlan = RecomputeDiff.Samples(storedSamples, samples);
         var entryPlan = RecomputeDiff.Entries(storedEntries, entries);
+        var sessionPlan = RecomputeDiff.Sessions(storedSessions, sessions);
         storage.RemoveRange(entryPlan.Deletes);
         storage.RemoveRange(samplePlan.Deletes);
+        storage.RemoveRange(sessionPlan.Deletes);
         // Deletes first: a row whose content moved to another deterministic ID never collides on a unique key.
         await storage.SaveChangesAsync(cancellationToken);
+        storage.AddRange(sessionPlan.Inserts);
         storage.AddRange(samplePlan.Inserts);
         storage.AddRange(entryPlan.Inserts);
         storage.AddRange(reviews);
@@ -285,7 +295,7 @@ public sealed class StatisticsRecomputeService(
         await storage.SaveChangesAsync(cancellationToken);
         storage.ChangeTracker.Clear();
 
-        var changed = samplePlan.Changed + entryPlan.Changed;
+        var changed = sessionPlan.Changed + samplePlan.Changed + entryPlan.Changed;
         metrics.RecomputeCommitted(stopwatch.Elapsed.TotalMilliseconds, unresolved, rejections.Count, changed, reviews.Count);
         activity?.SetTag("Passings", loaded.Count);
         activity?.SetTag("Unresolved", unresolved);
@@ -294,8 +304,8 @@ public sealed class StatisticsRecomputeService(
             logger.LogWarning("Recompute of transponder {TransponderId} surfaced {Count} manual decision(s) for review",
                 transponderId, reviews.Count);
         logger.LogDebug("Recomputed transponder {TransponderId} over {Start:o}..{End:o}: {Passings} passings ({Unresolved} unresolved), " +
-            "{Samples} samples, {Entries} entries, {Changed} rows changed, {Rejected} rejected candidates",
-            transponderId, clusterStart, clusterEnd, loaded.Count, unresolved, samples.Count, entries.Count, changed, rejections.Count);
+            "{Sessions} sessions, {Samples} samples, {Entries} entries, {Changed} rows changed, {Rejected} rejected candidates",
+            transponderId, clusterStart, clusterEnd, loaded.Count, unresolved, sessions.Count, samples.Count, entries.Count, changed, rejections.Count);
     }
 
     /// <summary>

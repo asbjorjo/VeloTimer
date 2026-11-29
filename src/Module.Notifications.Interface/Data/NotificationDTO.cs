@@ -1,46 +1,42 @@
 namespace VeloTime.Module.Notifications.Interface.Data;
 
-/// <summary>Admin-only targeting. Unused fields must be null, not empty strings.</summary>
+/// <summary>Plain text in one locale; no HTML or template execution.</summary>
+public sealed record NotificationTextDTO(string Title, string Body);
+
+public sealed record NotificationContentDTO(NotificationTextDTO English, NotificationTextDTO NorwegianBokmal);
+
+/// <summary>Admin-only targeting. Unused fields must be null.</summary>
 public sealed record NotificationAudienceDTO(
     NotificationAudienceKind Kind,
     string? Role = null,
     string? RecipientIssuer = null,
     string? RecipientSubject = null);
 
-/// <summary>Plain text in both initially supported locales; no HTML or template execution.</summary>
-public sealed record NotificationTextDTO(string Title, string Body);
+/// <summary>The caller's server-stored hide. Null HiddenUntilUtc means hidden until the notice ends.</summary>
+public sealed record NotificationHideDTO(NotificationHideOption Option, DateTimeOffset HiddenAtUtc, DateTimeOffset? HiddenUntilUtc);
 
-public sealed record NotificationContentDTO(NotificationTextDTO English, NotificationTextDTO NorwegianBokmal);
-
-/// <summary>Effective persisted policy. Duration is required iff Duration is allowed.</summary>
-public sealed record NotificationDismissalPolicyDTO(
-    IReadOnlyList<NotificationDismissalScope> AllowedScopes,
-    NotificationDismissalScope DefaultScope,
-    int? DurationSeconds);
-
-/// <summary>Reader-safe projection: deliberately excludes audience, recipient IDs and author metadata.</summary>
-public sealed record NotificationPresentationDTO(
+/// <summary>Reader projection: no audience, recipient or author data.</summary>
+public sealed record NotificationDTO(
     Guid Id,
     long Version,
     NotificationContentDTO Content,
     NotificationSeverity Severity,
     DateTimeOffset StartsAtUtc,
     DateTimeOffset? EndsAtUtc,
-    NotificationDismissalPolicyDTO DismissalPolicy);
+    NotificationHideDTO? Hide);
 
 /// <summary>
-/// Bounded, revision-checked snapshot page. NextChangeAtUtc covers all matching notices,
-/// including future starts and suppressed snoozes, not just this page. See README for restart rules.
+/// Every notice the caller may see that is active now or starts within <see cref="NotificationLimits.LookaheadSeconds"/>,
+/// hidden ones included (with <see cref="NotificationDTO.Hide"/>). NextChangeAtUtc is the earliest start, end or
+/// hide expiry among the items; clients refresh then.
 /// </summary>
 public sealed record ActiveNotificationsDTO(
     DateTimeOffset ServerNowUtc,
-    DateTimeOffset AsOfUtc,
-    DateTimeOffset SnapshotExpiresAtUtc,
     DateTimeOffset? NextChangeAtUtc,
-    IReadOnlyList<NotificationPresentationDTO> Items,
-    string? ContinuationToken);
+    IReadOnlyList<NotificationDTO> Items);
 
-/// <summary>Admin-only projection, never returned by active or dismissal-management endpoints.</summary>
+public sealed record HideNotificationRequest(NotificationHideOption For);
+
 public sealed record NotificationAdministrationDTO(
     Guid Id,
     long Version,
@@ -49,40 +45,24 @@ public sealed record NotificationAdministrationDTO(
     NotificationAudienceDTO Audience,
     DateTimeOffset StartsAtUtc,
     DateTimeOffset? EndsAtUtc,
-    NotificationDismissalPolicyDTO DismissalPolicy,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc);
 
-/// <summary>Null policy selects the severity defaults; non-null is a complete override.</summary>
 public sealed record CreateNotificationRequest(
     NotificationContentDTO Content,
     NotificationSeverity Severity,
     NotificationAudienceDTO Audience,
     DateTimeOffset StartsAtUtc,
-    DateTimeOffset? EndsAtUtc,
-    NotificationDismissalPolicyDTO? DismissalPolicy = null);
+    DateTimeOffset? EndsAtUtc);
 
-/// <summary>Full replacement with optimistic concurrency. Effective policy must be explicit.</summary>
+/// <summary>Full replacement with optimistic concurrency.</summary>
 public sealed record UpdateNotificationRequest(
     long ExpectedVersion,
     NotificationContentDTO Content,
     NotificationSeverity Severity,
     NotificationAudienceDTO Audience,
     DateTimeOffset StartsAtUtc,
-    DateTimeOffset? EndsAtUtc,
-    NotificationDismissalPolicyDTO DismissalPolicy);
+    DateTimeOffset? EndsAtUtc);
 
-/// <summary>End immediately at server UTC now; no physical delete or UUID reuse.</summary>
+/// <summary>End immediately at server UTC now. A notice that has not started is cancelled.</summary>
 public sealed record EndNotificationRequest(long ExpectedVersion);
-
-/// <summary>pageSize and continuationToken are query parameters; never identity selectors.</summary>
-public sealed record NotificationPageRequest(
-    int PageSize = NotificationLimits.DefaultPageSize,
-    string? ContinuationToken = null);
-
-public sealed record NotificationAdministrationPageDTO(
-    DateTimeOffset ServerNowUtc,
-    DateTimeOffset AsOfUtc,
-    DateTimeOffset SnapshotExpiresAtUtc,
-    IReadOnlyList<NotificationAdministrationDTO> Items,
-    string? ContinuationToken);
