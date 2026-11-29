@@ -64,7 +64,7 @@ test('Hall of Fame preserves URL selections and fixed skeleton table geometry', 
     await table().locator('.skeleton-row').first().waitFor();
     assert.equal(await table().getAttribute('aria-busy'), 'true');
     assert.equal(await table().locator('.skeleton-row').count(), 10);
-    assert.equal(await table().locator('.mud-skeleton').count(), 40);
+    assert.equal(await table().locator('.mud-skeleton').count(), 50);
     const before = await geometry();
     await waitForName('lap global');
     await waitForRequestCount(6);
@@ -75,7 +75,7 @@ test('Hall of Fame preserves URL selections and fixed skeleton table geometry', 
     assert.equal(await table().locator('.placeholder-row').count(), 9);
     assert.equal(await page.locator('a[href="hall-of-fame"]').count(), 1);
     assert.deepEqual(await table().locator('thead th').allTextContents(),
-      ['Profile', 'Time', 'Speed (km/h)', 'Facility']);
+      ['#', 'Profile', 'Time', 'Speed (km/h)', 'Facility']);
 
     const beforeTab = await requestCount();
     const beforeTabCategories = await categoryRequestCounts();
@@ -132,7 +132,7 @@ test('Hall of Fame preserves URL selections and fixed skeleton table geometry', 
       await table().locator('table.laps').waitFor();
       await waitForName('laps selected');
       assert.equal(await table().locator('.skeleton-row').count(), 0);
-      assert.deepEqual(await table().locator('thead th').allTextContents(), ['Profile', 'Lap count', 'Total distance']);
+      assert.deepEqual(await table().locator('thead th').allTextContents(), ['#', 'Profile', 'Lap count', 'Total distance']);
       assert.equal(await table().getByText('Arena', { exact: true }).count(), 0);
       if (width === 390) {
         await page.getByRole('tab', { name: 'Lap count', exact: true }).press('ArrowRight');
