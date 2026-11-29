@@ -199,6 +199,7 @@ What Phase 2 built, and how to use it:
 - **Connections:** `ConnectionStrings:velotimerdb` (v1, read-only), `ConnectionStrings:AgentDb` (agent store; the
   chart and AppHost use `velotimedb`, schema `agent`), `ConnectionStrings:MessageBus`. `VELOTIME_AGENT=velotimer-v1`.
 - **Local:** AppHost resource `agent-legacy`, started by hand.
+- **Standalone:** [deploy/agent-legacy](../deploy/agent-legacy/README.md) runs the agent with Docker Compose and its own agent store database, outside the cluster.
 - **Cluster:** `velotime-migration` chart, `velotime-agent-legacy.enabled=true` (off by default), with the
   connection strings in secret `velotime-agent-legacy` and an optional `velotime-agent-legacy.cutoverUtc`. The
   `velotimer-v1` control subscription must exist on `velotime-agent-control` if the runtime bus connection
