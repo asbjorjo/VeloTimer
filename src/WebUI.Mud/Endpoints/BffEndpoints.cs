@@ -100,6 +100,7 @@ internal static class BffEndpoints
         }).RequireAuthorization(VeloTime.Module.Common.AdministrationAuthorization.TimingPolicy);
 
         api.MapStatisticsEndpoints();
+        api.MapRiderSessionEndpoints();
         api.MapStatisticsAdministrationEndpoints();
         api.MapTransponderManagementEndpoints();
         api.MapTransponderStatusEndpoints();

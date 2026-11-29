@@ -43,6 +43,10 @@ public sealed record RiderSessionDetailDTO(RiderSessionSummaryDTO Session, IRead
 /// The best valid result of one statistics item in a session (shortest duration, then earliest end). Best fields
 /// are null when every attempt was invalid. Speed is metres per second.
 /// </summary>
+/// <param name="IsPersonalBest">The session best is the rider's all-time best valid result for the item.</param>
+/// <param name="PreviousSessionId">The rider's latest earlier session with a valid result for the item.</param>
+/// <param name="PreviousSessionStart">Start of that session.</param>
+/// <param name="PreviousBestDuration">The rider's best valid result for the item in that session.</param>
 public sealed record RiderSessionItemBestDTO(
     Guid StatisticsItemId,
     string Name,
@@ -52,7 +56,11 @@ public sealed record RiderSessionItemBestDTO(
     double? BestSpeed,
     DateTimeOffset? BestTimeEnd,
     int ValidCount,
-    int TotalCount);
+    int TotalCount,
+    bool IsPersonalBest,
+    Guid? PreviousSessionId,
+    DateTimeOffset? PreviousSessionStart,
+    TimeSpan? PreviousBestDuration);
 
 /// <summary>One result of the rider in a session. Speed is metres per second; distance is metres when known.</summary>
 public sealed record RiderSessionEntryDTO(
@@ -76,3 +84,13 @@ public sealed record RiderSessionSampleDTO(
     TimeSpan Duration,
     double DistanceMetres,
     double Speed);
+
+/// <summary>The statistics items a rider shows on their session pages, in their order (at most 50).</summary>
+/// <param name="StatisticsItemIds">Item identifiers; an empty list means "every item ridden".</param>
+public sealed record RiderSessionItemsDTO(IReadOnlyList<Guid> StatisticsItemIds);
+
+/// <summary>The rider's best valid result for one statistics item in each of their latest sessions, oldest first.</summary>
+public sealed record RiderItemTrendDTO(Guid StatisticsItemId, IReadOnlyList<RiderSessionBestPointDTO> Sessions);
+
+/// <summary>One session's best result for an item. Speed is metres per second.</summary>
+public sealed record RiderSessionBestPointDTO(Guid SessionId, DateTimeOffset TimeStart, TimeSpan BestDuration, double BestSpeed);

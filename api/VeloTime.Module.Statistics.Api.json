@@ -660,6 +660,135 @@
         }
       }
     },
+    "/api/statistics/me/session-items": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get the statistics items the signed-in rider shows on their session pages",
+        "operationId": "GetOwnSessionItems",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderSessionItemsDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Replace the statistics items the signed-in rider shows on their session pages (at most 50)",
+        "operationId": "SaveOwnSessionItems",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RiderSessionItemsDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderSessionItemsDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/statistics/me/items/{statisticsItemId}/session-bests": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get the signed-in rider's best valid result for a statistics item in each of their latest sessions (at most 100), oldest first",
+        "operationId": "GetOwnItemSessionTrend",
+        "parameters": [
+          {
+            "name": "statisticsItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderItemTrendDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
     "/api/statistics/me/sessions": {
       "get": {
         "tags": [
@@ -2689,6 +2818,52 @@
           }
         }
       },
+      "RiderItemTrendDTO": {
+        "required": [
+          "statisticsItemId",
+          "sessions"
+        ],
+        "type": "object",
+        "properties": {
+          "statisticsItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiderSessionBestPointDTO"
+            }
+          }
+        }
+      },
+      "RiderSessionBestPointDTO": {
+        "required": [
+          "sessionId",
+          "timeStart",
+          "bestDuration",
+          "bestSpeed"
+        ],
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timeStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bestDuration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          },
+          "bestSpeed": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "RiderSessionDetailDTO": {
         "required": [
           "session",
@@ -2777,7 +2952,11 @@
           "bestSpeed",
           "bestTimeEnd",
           "validCount",
-          "totalCount"
+          "totalCount",
+          "isPersonalBest",
+          "previousSessionId",
+          "previousSessionStart",
+          "previousBestDuration"
         ],
         "type": "object",
         "properties": {
@@ -2827,6 +3006,30 @@
           "totalCount": {
             "type": "integer",
             "format": "int32"
+          },
+          "isPersonalBest": {
+            "type": "boolean"
+          },
+          "previousSessionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "previousSessionStart": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "previousBestDuration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2843,6 +3046,21 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "RiderSessionItemsDTO": {
+        "required": [
+          "statisticsItemIds"
+        ],
+        "type": "object",
+        "properties": {
+          "statisticsItemIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },

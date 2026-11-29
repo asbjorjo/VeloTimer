@@ -929,4 +929,59 @@
   <data name="NeverSeen" xml:space="preserve">
     <value>Never seen</value>
   </data>
+  <data name="MySessions" xml:space="preserve"><value>My sessions</value></data>
+  <data name="MySessionsDescription" xml:space="preserve"><value>Your rides, newest first. Sessions without a valid result, such as warm-ups, are not listed.</value></data>
+  <data name="MySessionsEmpty" xml:space="preserve"><value>No sessions yet. Ride with your transponder and your sessions show up here.</value></data>
+  <data name="MySessionsLoadFailed" xml:space="preserve"><value>Your sessions could not be loaded.</value></data>
+  <data name="SessionsLoadMore" xml:space="preserve"><value>Load more sessions</value></data>
+  <data name="SessionStart" xml:space="preserve"><value>Start</value></data>
+  <data name="SessionTimeOnTrack" xml:space="preserve"><value>Time on track</value></data>
+  <data name="SessionMovingTime" xml:space="preserve"><value>Moving time</value></data>
+  <data name="SessionItems" xml:space="preserve"><value>Statistics items</value></data>
+  <data name="SessionTitle" xml:space="preserve"><value>Session</value></data>
+  <data name="SessionNotFound" xml:space="preserve"><value>This session does not exist or is not yours.</value></data>
+  <data name="SessionLoadFailed" xml:space="preserve"><value>The session could not be loaded.</value></data>
+  <data name="SessionAverageSpeed" xml:space="preserve"><value>Average speed</value></data>
+  <data name="SessionTopSpeed" xml:space="preserve"><value>Top speed</value></data>
+  <data name="SessionValidResults" xml:space="preserve"><value>Valid results</value></data>
+  <data name="SessionSelectedItems" xml:space="preserve"><value>Statistics items shown</value></data>
+  <data name="SessionSelectionNotSaved" xml:space="preserve"><value>Your choice of items could not be saved; it applies to this page only.</value></data>
+  <data name="SessionBestPerItem" xml:space="preserve"><value>Best of each statistics item</value></data>
+  <data name="SessionItem" xml:space="preserve"><value>Statistics item</value></data>
+  <data name="SessionBestTime" xml:space="preserve"><value>Best time</value></data>
+  <data name="SessionAttempts" xml:space="preserve"><value>Attempts (valid / all)</value></data>
+  <data name="SessionAttemptsValue" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="SessionEntries" xml:space="preserve"><value>Results</value></data>
+  <data name="SessionEntriesLoadFailed" xml:space="preserve"><value>The results could not be loaded.</value></data>
+  <data name="SessionValidity" xml:space="preserve"><value>Status</value></data>
+  <data name="SessionValid" xml:space="preserve"><value>Valid</value></data>
+  <data name="SessionInvalid" xml:space="preserve"><value>Invalid</value></data>
+  <data name="SessionBest" xml:space="preserve"><value>best</value></data>
+  <data name="SessionSpeedChart" xml:space="preserve"><value>Speed over the session</value></data>
+  <data name="SessionSpeedChartNote" xml:space="preserve"><value>Speed between consecutive timing points, in {0}. Pauses of 2 minutes or more are left out.</value></data>
+  <data name="SessionSpeed" xml:space="preserve"><value>Speed</value></data>
+  <data name="SessionSamplesLoadFailed" xml:space="preserve"><value>The speed data could not be loaded.</value></data>
+  <data name="SessionSamplesTruncated" xml:space="preserve"><value>Only the first 5,000 readings of this session are shown.</value></data>
+  <data name="SessionChartEmpty" xml:space="preserve"><value>Nothing to chart for this session.</value></data>
+  <data name="SessionItemTimesChart" xml:space="preserve"><value>Time per attempt</value></data>
+  <data name="SessionItemTimesChartNote" xml:space="preserve"><value>Seconds for each valid attempt at the chosen item, through the session.</value></data>
+  <data name="SessionExportCsv" xml:space="preserve"><value>Download CSV</value></data>
+  <data name="SessionFastestFlying" xml:space="preserve"><value>Fastest flying {0}</value></data>
+  <data name="SessionPersonalBestHint" xml:space="preserve"><value>Your best ever for this item</value></data>
+  <data name="SessionConsistency" xml:space="preserve"><value>Spread (median)</value></data>
+  <data name="SessionConsistencyValue" xml:space="preserve"><value>±{0} s ({1})</value></data>
+  <data name="SessionGapToPrevious" xml:space="preserve"><value>vs. last session</value></data>
+  <data name="SessionGapFaster" xml:space="preserve"><value>{0} s faster</value></data>
+  <data name="SessionGapSlower" xml:space="preserve"><value>{0} s slower</value></data>
+  <data name="SessionGapSame" xml:space="preserve"><value>Same</value></data>
+  <data name="SessionTrend" xml:space="preserve"><value>Trend across sessions</value></data>
+  <data name="SessionTrendNote" xml:space="preserve"><value>Your best time per session for the chosen item, latest {0} sessions.</value></data>
+  <data name="SessionTrendLoadFailed" xml:space="preserve"><value>The trend could not be loaded.</value></data>
+  <data name="SessionTrendTooFew" xml:space="preserve"><value>Ride this item in at least two sessions to see a trend.</value></data>
+  <data name="SessionSets" xml:space="preserve"><value>Sets</value></data>
+  <data name="SessionSetsNote" xml:space="preserve"><value>A new set starts each time you leave the track: no passing for 2 minutes or more.</value></data>
+  <data name="SessionSet" xml:space="preserve"><value>Set</value></data>
+  <data name="SessionSetName" xml:space="preserve"><value>Set {0}</value></data>
+  <data name="SessionBreakBefore" xml:space="preserve"><value>Break before</value></data>
+  <data name="SessionSetBests" xml:space="preserve"><value>Best results</value></data>
 </root>
