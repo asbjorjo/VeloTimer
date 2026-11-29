@@ -771,6 +771,8 @@
             {
                 var read = 0;
                 while (read < buffer.Length && await stream.ReadAsync(buffer.AsMemory(read), _lifetime.Token) is var n and > 0) read += n;
+                // A short read (the file changed or the stream ended early) would upload a zero-padded image.
+                if (read != buffer.Length) { _assetError = L["DisplaysUploadFailed"]; return; }
             }
             var name = Path.GetFileNameWithoutExtension(file.Name);
             if (string.IsNullOrWhiteSpace(name)) name = file.Name;
