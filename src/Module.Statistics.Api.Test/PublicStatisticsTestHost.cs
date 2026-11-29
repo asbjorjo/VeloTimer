@@ -18,6 +18,12 @@ namespace VeloTime.Module.Statistics.Api.Test;
 internal sealed class PublicStatisticsTestHost : IAsyncDisposable
 {
     public const string PostgreSqlEnvironment = "VELOTIMER_PUBLIC_STATISTICS_POSTGRES";
+    /// <summary>The CI integration job's Statistics admin connection, used when the specific variable is unset.</summary>
+    public const string CiPostgreSqlEnvironment = "VELOTIME_TEST_STATISTICS_POSTGRES";
+
+    public static string? PostgreSqlAdminConnection =>
+        new[] { PostgreSqlEnvironment, CiPostgreSqlEnvironment }.Select(Environment.GetEnvironmentVariable)
+            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
     public static readonly Guid Facility = Guid.Parse("10000000-0000-0000-0000-000000000001");
     public static readonly Guid OtherFacility = Guid.Parse("10000000-0000-0000-0000-000000000002");
     public static readonly Guid Start = Guid.Parse("20000000-0000-0000-0000-000000000001");
@@ -38,8 +44,8 @@ internal sealed class PublicStatisticsTestHost : IAsyncDisposable
             string? connection = null;
             if (postgres)
             {
-                host.adminConnection = Environment.GetEnvironmentVariable(PostgreSqlEnvironment)
-                    ?? throw new InvalidOperationException($"Set {PostgreSqlEnvironment} to an isolated test PostgreSQL server.");
+                host.adminConnection = PostgreSqlAdminConnection
+                    ?? throw new InvalidOperationException($"Set {PostgreSqlEnvironment} or {CiPostgreSqlEnvironment} to an isolated test PostgreSQL server.");
                 host.database = "velotimer_public_tests_" + Guid.NewGuid().ToString("N");
                 await using var admin = new NpgsqlConnection(host.adminConnection);
                 await admin.OpenAsync();
@@ -162,7 +168,7 @@ public sealed class PublicStatisticsPostgreSqlFactAttribute : FactAttribute
 {
     public PublicStatisticsPostgreSqlFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(PublicStatisticsTestHost.PostgreSqlEnvironment)))
-            Skip = $"Requires {PublicStatisticsTestHost.PostgreSqlEnvironment}; PostgreSQL-specific behavior is not validated by SQLite.";
+        if (PublicStatisticsTestHost.PostgreSqlAdminConnection is null)
+            Skip = $"Requires {PublicStatisticsTestHost.PostgreSqlEnvironment} or {PublicStatisticsTestHost.CiPostgreSqlEnvironment}; PostgreSQL-specific behavior is not validated by SQLite.";
     }
 }
