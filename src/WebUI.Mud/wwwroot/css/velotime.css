@@ -327,3 +327,4 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-text-start { justify-content: flex-start; text-align: left; }
 .vt-avatar { background: var(--vt-timber); color: var(--vt-ink); font-weight: 700; cursor: pointer; }
 .vt-language-appbar { width: 128px; }
+.vt-entries-table th:nth-child(-n+3) { white-space: nowrap; }
