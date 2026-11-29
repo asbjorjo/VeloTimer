@@ -380,6 +380,9 @@ public sealed class DisplaySettingsBrowserHostTests
 
     public sealed class FakeStatisticsService : IStatisticsService
     {
+        public Task<Stats.ActivitySummaryDTO> GetActivityAsync(DateTimeOffset from, DateTimeOffset? to = null, Guid? facilityId = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new Stats.ActivitySummaryDTO(14, 9, 3, 412_500, TimeSpan.FromMinutes(2), DateTimeOffset.UtcNow));
         public Task<HallOfFameView> GetHallOfFameAsync(Stats.HallOfFameRequest request, CancellationToken cancellationToken = default) =>
             Task.FromResult(new HallOfFameView(true,
                 request.Category == "laps" ? [] :
@@ -400,7 +403,13 @@ public sealed class DisplaySettingsBrowserHostTests
                 new(Guid.Parse("00000102-0000-0000-0000-000000000001"), "Rider 36 kmh", ItemId, ConfigId, FacilityId, TimeSpan.FromSeconds(25), 36, new DateTimeOffset(2026, 10, 25, 1, 30, 0, TimeSpan.Zero))
             ], null, null));
         public Task<IReadOnlyList<BestStatisticsResultView>> GetBestResultsAsync(Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<BestStatisticsResultView>>([new(Guid.NewGuid(), "Lap", "Rider 45 kmh", "Harness Arena", TimeSpan.FromSeconds(20), 45)]);
+            Task.FromResult<IReadOnlyList<BestStatisticsResultView>>(
+            [
+                new(Guid.NewGuid(), "Lap", "Rider 45 kmh", "Harness Arena", TimeSpan.FromSeconds(20), 45),
+                new(Guid.NewGuid(), "200m", "Sprint rider", "Harness Arena", TimeSpan.FromSeconds(11.412), 63.09),
+                new(Guid.NewGuid(), "1000m", "Kilo rider", "Harness Arena", TimeSpan.FromSeconds(64.25), 56.03),
+                new(Guid.NewGuid(), "4000m", "Pursuit rider", "Harness Arena", TimeSpan.FromSeconds(272.8), 52.79)
+            ]);
         // Repeated Oslo hour, base SI/API units: metres, km/h, UTC DateTime.
         public Task<IEnumerable<SampleView>> GetSamplesAsync(DateTime? cursor, bool isNextPage, int pageSize, CancellationToken cancellationToken = default) =>
             Task.FromResult<IEnumerable<SampleView>>(

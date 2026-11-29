@@ -2,18 +2,44 @@
 @using VeloTime.Module.Statistics.Interface.Data
 @using VeloTime.WebUI.Mud.Client.ViewModel
 
-@* Hall of Fame view over the shared ResultsTable: ten fixed rows so switching tabs keeps the footprint. *@
-<ResultsTable Class="@($"hall-of-fame-table {(LapCounter ? "laps" : "times")}")" Rows="Rows" Loading="Loading" FixedRows="HallOfFameQuery.Limit"
-              RiderHeader="@L["Profile"]"
-              PrimaryHeader="@(LapCounter ? L["HallOfFameLapCount"] : L["Time"])"
-              SecondaryHeader="@(LapCounter ? L["HallOfFameTotalDistance"] : L["SpeedInUnit", Display.SpeedUnit])"
-              SecondarySort="@(SpeedRanked ? "descending" : null)"
-              FacilityHeader="@(LapCounter ? null : L["Facility"].Value)"
-              Caption="@(SpeedRanked ? L["HallOfFameSpeedRanking"].Value : null)"
-              EmptyText="@(Results?.IsAvailable == false ? L["HallOfFameUnavailable"] : L["HallOfFameEmpty"])"
-              LoadingText="@L["HallOfFameLoading"]" RegionLabel="@L["HallOfFame"]" />
+@* Hall of Fame: places 1-3 on a podium, 4-10 in the shared ResultsTable. Both keep a fixed footprint so tabs do not jump. *@
+<div class="hall-of-fame-table @(LapCounter ? "laps" : "times")" aria-busy="@(Loading ? "true" : "false")">
+    <ol class="vt-podium" aria-label="@L["HallOfFamePodium"]">
+        @for (var place = 1; place <= PodiumPlaces; place++)
+        {
+            var row = Loading ? null : Rows.ElementAtOrDefault(place - 1);
+            <li class="@PlaceClass(place, row is null)" aria-hidden="@(row is null ? "true" : null)">
+                <span class="vt-rank">@place</span>
+                @if (Loading)
+                {
+                    <MudSkeleton SkeletonType="SkeletonType.Text" Width="70%" Height="24px" />
+                    <MudSkeleton SkeletonType="SkeletonType.Text" Width="50%" Height="40px" />
+                }
+                else if (row is not null)
+                {
+                    <span class="vt-podium-rider" title="@row.Rider">@row.Rider</span>
+                    <span class="vt-podium-value">@row.Primary</span>
+                    <span class="vt-podium-detail">@row.Secondary@(row.Facility is null ? null : $" · {row.Facility}")</span>
+                }
+            </li>
+        }
+    </ol>
+    <ResultsTable Rows="@Rows.Skip(PodiumPlaces).ToList()" Loading="Loading" FixedRows="@(HallOfFameQuery.Limit - PodiumPlaces)"
+                  RiderHeader="@L["Profile"]"
+                  PrimaryHeader="@(LapCounter ? L["HallOfFameLapCount"] : L["Time"])"
+                  SecondaryHeader="@(LapCounter ? L["HallOfFameTotalDistance"] : L["SpeedInUnit", Display.SpeedUnit])"
+                  SecondarySort="@(SpeedRanked ? "descending" : null)"
+                  FacilityHeader="@(LapCounter ? null : L["Facility"].Value)"
+                  Caption="@(SpeedRanked ? L["HallOfFameSpeedRanking"].Value : null)"
+                  EmptyText="@(Rows.Count == 0 ? (Results?.IsAvailable == false ? L["HallOfFameUnavailable"] : L["HallOfFameEmpty"]).Value : null)"
+                  LoadingText="@L["HallOfFameLoading"]" RegionLabel="@L["HallOfFame"]" />
+</div>
 
 @code {
+    private const int PodiumPlaces = 3;
+
+    private static string PlaceClass(int place, bool vacant) => $"vt-podium-place podium-{place}" + (vacant ? " vacant" : "");
+
     [Parameter] public bool Loading { get; set; }
     [Parameter] public bool LapCounter { get; set; }
     [Parameter] public bool SpeedRanked { get; set; }
@@ -21,7 +47,7 @@
 
     private IReadOnlyList<ResultsTableRow> Rows => Results is null ? [] : LapCounter
         ? Results.Laps.Select((row, index) => new ResultsTableRow(row.ProfileName, row.LapCount.ToString("N0", Display.NumberCulture),
-            Display.Distance(row.TotalDistanceMetres, "N0"), null, null, index + 1, ResultBadge.None, false, null)).ToList()
+            Display.Distance(row.TotalDistanceMetres, "N0"), Rank: index + 1)).ToList()
         : Results.Times.Select((row, index) => new ResultsTableRow(row.ProfileName, Display.Duration(row.Duration),
-            Display.StatisticsSpeed(row.SpeedMetresPerSecond * 3.6d), row.FacilityName, null, index + 1, ResultBadge.None, false, null)).ToList();
+            Display.StatisticsSpeed(row.SpeedMetresPerSecond * 3.6d), row.FacilityName, Rank: index + 1)).ToList();
 }

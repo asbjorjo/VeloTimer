@@ -70,22 +70,60 @@ public sealed class StatisticsTableRenderingTests
     }
 
     [Fact]
-    public async Task Home_RequestsRollingThirtyDaysAcrossAllFacilitiesAndRemovesStatus()
+    public async Task Home_ShowsTodaysFastestActivityAndThirtyDayBests()
     {
         var before = DateTimeOffset.UtcNow;
-        var service = PlatformServiceTests.TestProxy.Create<IStatisticsService>((_, args) =>
+        var bestCalls = new List<(object? Facility, DateTimeOffset From, DateTimeOffset To)>();
+        DateTimeOffset? activityFrom = null;
+        var service = PlatformServiceTests.TestProxy.Create<IStatisticsService>((method, args) =>
         {
-            Assert.Null(args[0]);
-            var from = Assert.IsType<DateTimeOffset>(args[1]);
-            var to = Assert.IsType<DateTimeOffset>(args[2]);
-            Assert.Equal(TimeSpan.FromDays(30), to - from);
-            Assert.InRange(to, before, DateTimeOffset.UtcNow);
-            return (IReadOnlyList<BestStatisticsResultView>)Array.Empty<BestStatisticsResultView>();
+            if (method.Name == nameof(IStatisticsService.GetActivityAsync))
+            {
+                activityFrom = Assert.IsType<DateTimeOffset>(args[0]);
+                Assert.Null(args[1]);
+                Assert.Null(args[2]);
+                return new VeloTime.Module.Statistics.Interface.Data.ActivitySummaryDTO(5, 4, 2, 123_400, TimeSpan.FromMinutes(2), DateTimeOffset.UtcNow);
+            }
+            Assert.Equal(nameof(IStatisticsService.GetBestResultsAsync), method.Name);
+            bestCalls.Add((args[0], Assert.IsType<DateTimeOffset>(args[1]), Assert.IsType<DateTimeOffset>(args[2])));
+            return (IReadOnlyList<BestStatisticsResultView>)
+            [
+                new(Guid.NewGuid(), "200m", "Sprinter", "Arena", TimeSpan.FromSeconds(11.5), 62.6),
+                new(Guid.NewGuid(), "4000m", "Pursuer", "Arena", TimeSpan.FromMinutes(4.5), 53.3)
+            ];
         });
-        var html = await Render<Home>(service);
+        var facilities = PlatformServiceTests.TestProxy.Create<IFacilityService>((_, _) => (IEnumerable<FacilityView>)[new FacilityView { Id = Guid.NewGuid(), Name = "Arena" }]);
+        var display = EffectiveDisplaySettings.Create(new("m", "km/h", "utc", null), "Europe/Oslo", "en-US");
+        await using var provider = Services(service).AddSingleton(facilities).BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            [nameof(CascadingValue<EffectiveDisplaySettings>.Value)] = display,
+            [nameof(CascadingValue<EffectiveDisplaySettings>.ChildContent)] = (RenderFragment)(b => { b.OpenComponent<Home>(0); b.CloseComponent(); })
+        });
+        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<CascadingValue<EffectiveDisplaySettings>>(parameters);
+            await root.QuiescenceTask;
+            return root.ToHtmlString();
+        });
+
+        // Today starts at midnight in the display zone (UTC here), and both of today's queries use it across all facilities.
+        var expectedStart = DateTimeOffset.UtcNow - display.Local(DateTimeOffset.UtcNow).TimeOfDay;
+        Assert.InRange(activityFrom!.Value, expectedStart.AddSeconds(-5), expectedStart.AddSeconds(5));
+        var today = Assert.Single(bestCalls, call => call.To - call.From < TimeSpan.FromDays(2));
+        Assert.Null(today.Facility);
+        Assert.Equal(activityFrom, today.From);
+        var month = Assert.Single(bestCalls, call => call.To - call.From == TimeSpan.FromDays(30));
+        Assert.InRange(month.To, before, DateTimeOffset.UtcNow);
+
+        Assert.Contains("<div class=\"vt-hero-time\">11.500</div>", html);
+        Assert.Contains("Sprinter", html);
+        Assert.Contains("2 on track now", html);
+        Assert.Contains("123.4<span class=\"vt-stat-unit\">km</span>", html);
+        Assert.Contains("Pursuer", html);
+        Assert.Contains("53.300 km/h", html);
         Assert.Contains("Best times - last 30 days", html);
-        Assert.DoesNotContain("Status", html);
-        Assert.Single(((PlatformServiceTests.TestProxy)(object)service).Calls);
     }
 
     [Fact]
@@ -201,6 +239,8 @@ public sealed class StatisticsTableRenderingTests
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<BestStatisticsResultView>> GetBestResultsAsync(Guid? facilityId = null, DateTimeOffset? from = null,
             DateTimeOffset? to = null, CancellationToken cancellationToken = default) => get(facilityId, from, to, cancellationToken);
+        public Task<VeloTime.Module.Statistics.Interface.Data.ActivitySummaryDTO> GetActivityAsync(DateTimeOffset from, DateTimeOffset? to = null,
+            Guid? facilityId = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<IEnumerable<SampleView>> GetSamplesAsync(DateTime? cursor, bool isNextPage, int pageSize, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
     }

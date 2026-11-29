@@ -341,7 +341,7 @@
   <data name="StatisticsAdministrationTitle" xml:space="preserve"><value>Statistics Administration</value></data>
   <data name="Statistics" xml:space="preserve"><value>Statistics</value></data>
   <data name="PublicStatisticsNav" xml:space="preserve"><value>Public results</value></data>
-  <data name="PublicStatisticsTitle" xml:space="preserve"><value>Public statistics results</value></data>
+  <data name="PublicStatisticsTitle" xml:space="preserve"><value>All results</value></data>
   <data name="PublicStatisticsDescription" xml:space="preserve"><value>Browse individual results from profiles that are currently public.</value></data>
   <data name="LoadingPublicStatistics" xml:space="preserve"><value>Loading public results</value></data>
   <data name="PublicStatisticsFilters" xml:space="preserve"><value>Public result filters</value></data>
@@ -928,6 +928,42 @@
   </data>
   <data name="NeverSeen" xml:space="preserve">
     <value>Never seen</value>
+  </data>
+  <data name="HallOfFamePodium" xml:space="preserve">
+    <value>Podium</value>
+  </data>
+  <data name="TodayFastest" xml:space="preserve">
+    <value>Fastest today</value>
+  </data>
+  <data name="TodayNoResults" xml:space="preserve">
+    <value>No public results yet today</value>
+  </data>
+  <data name="TodayNoResultsHelp" xml:space="preserve">
+    <value>Results appear here as riders set times on track.</value>
+  </data>
+  <data name="TodayOnTrackChip" xml:space="preserve">
+    <value>{0} on track now</value>
+  </data>
+  <data name="TodayOnTrack" xml:space="preserve">
+    <value>On track now</value>
+  </data>
+  <data name="TodayOnTrackHelp" xml:space="preserve">
+    <value>Passed a timing loop in the last {0} min</value>
+  </data>
+  <data name="TodayRiders" xml:space="preserve">
+    <value>Riders today</value>
+  </data>
+  <data name="TodaySessions" xml:space="preserve">
+    <value>Sessions today</value>
+  </data>
+  <data name="TodayDistance" xml:space="preserve">
+    <value>Distance today</value>
+  </data>
+  <data name="TodayBest" xml:space="preserve">
+    <value>Today’s best</value>
+  </data>
+  <data name="TodayLoadFailed" xml:space="preserve">
+    <value>Today’s results could not be loaded.</value>
   </data>
   <data name="MySessions" xml:space="preserve"><value>My sessions</value></data>
   <data name="MySessionsDescription" xml:space="preserve"><value>Your rides, newest first. Sessions without a valid result, such as warm-ups, are not listed.</value></data>

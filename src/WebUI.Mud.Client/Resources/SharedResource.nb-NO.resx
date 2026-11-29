@@ -342,7 +342,7 @@
   <data name="StatisticsAdministrationTitle" xml:space="preserve"><value>Statistikkadministrasjon</value></data>
   <data name="Statistics" xml:space="preserve"><value>Statistikk</value></data>
   <data name="PublicStatisticsNav" xml:space="preserve"><value>Offentlige resultater</value></data>
-  <data name="PublicStatisticsTitle" xml:space="preserve"><value>Offentlige statistikkresultater</value></data>
+  <data name="PublicStatisticsTitle" xml:space="preserve"><value>Alle resultater</value></data>
   <data name="PublicStatisticsDescription" xml:space="preserve"><value>Vis individuelle resultater fra profiler som for øyeblikket er offentlige.</value></data>
   <data name="LoadingPublicStatistics" xml:space="preserve"><value>Laster inn offentlige resultater</value></data>
   <data name="PublicStatisticsFilters" xml:space="preserve"><value>Filtre for offentlige resultater</value></data>
@@ -928,6 +928,42 @@
   </data>
   <data name="NeverSeen" xml:space="preserve">
     <value>Aldri sett</value>
+  </data>
+  <data name="HallOfFamePodium" xml:space="preserve">
+    <value>Pallen</value>
+  </data>
+  <data name="TodayFastest" xml:space="preserve">
+    <value>Raskest i dag</value>
+  </data>
+  <data name="TodayNoResults" xml:space="preserve">
+    <value>Ingen offentlige resultater i dag ennå</value>
+  </data>
+  <data name="TodayNoResultsHelp" xml:space="preserve">
+    <value>Resultatene vises her etter hvert som ryttere setter tider på banen.</value>
+  </data>
+  <data name="TodayOnTrackChip" xml:space="preserve">
+    <value>{0} på banen nå</value>
+  </data>
+  <data name="TodayOnTrack" xml:space="preserve">
+    <value>På banen nå</value>
+  </data>
+  <data name="TodayOnTrackHelp" xml:space="preserve">
+    <value>Passerte en tidtakingssløyfe de siste {0} min</value>
+  </data>
+  <data name="TodayRiders" xml:space="preserve">
+    <value>Ryttere i dag</value>
+  </data>
+  <data name="TodaySessions" xml:space="preserve">
+    <value>Økter i dag</value>
+  </data>
+  <data name="TodayDistance" xml:space="preserve">
+    <value>Distanse i dag</value>
+  </data>
+  <data name="TodayBest" xml:space="preserve">
+    <value>Dagens beste</value>
+  </data>
+  <data name="TodayLoadFailed" xml:space="preserve">
+    <value>Dagens resultater kunne ikke lastes.</value>
   </data>
   <data name="MySessions" xml:space="preserve"><value>Mine økter</value></data>
   <data name="MySessionsDescription" xml:space="preserve"><value>Øktene dine, nyeste først. Økter uten gyldige resultater, som oppvarming, vises ikke.</value></data>

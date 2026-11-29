@@ -180,3 +180,42 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* Previous and next buttons under a paged results table. */
+.vt-pager { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+/* Hall of Fame podium: second, first, third left to right, first raised; stacked in rank order on small screens. */
+.vt-podium { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 12px; }
+.vt-podium-place { --vt-medal: var(--vt-bronze); position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 148px; padding: 16px 12px 14px; text-align: center; background: var(--mud-palette-surface); border: 1px solid var(--mud-palette-lines-default); border-top: 4px solid var(--vt-medal); border-radius: var(--vt-radius-card); }
+.vt-podium-place.podium-1 { --vt-medal: var(--vt-gold); order: 2; min-height: 176px; background: linear-gradient(180deg, color-mix(in srgb, var(--vt-gold) 14%, var(--mud-palette-surface)), var(--mud-palette-surface) 70%); }
+.vt-podium-place.podium-2 { --vt-medal: var(--vt-silver); order: 1; }
+.vt-podium-place.podium-3 { order: 3; }
+.vt-podium-place.vacant { border-style: dashed; border-top-style: solid; background: transparent; opacity: 0.55; }
+.vt-podium-place .vt-rank { width: 36px; height: 36px; font-size: 1.125rem; }
+.vt-podium-place.podium-1 .vt-rank { background: var(--vt-gold); color: #3B2A00; }
+.vt-podium-place.podium-2 .vt-rank { background: var(--vt-silver); color: #1F2937; }
+.vt-podium-place.podium-3 .vt-rank { background: var(--vt-bronze); color: #2B1700; }
+.vt-podium-rider { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vt-podium-value { font-family: var(--vt-font-display); font-weight: 700; font-size: 2rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.vt-podium-place.podium-1 .vt-podium-value { font-size: 2.5rem; }
+.vt-podium-detail { font-size: 0.8125rem; color: var(--mud-palette-text-secondary); font-variant-numeric: tabular-nums; }
+@media (max-width: 599.98px) {
+    .vt-podium { grid-template-columns: 1fr; }
+    .vt-podium-place, .vt-podium-place.podium-1 { min-height: 0; flex-direction: row; justify-content: flex-start; text-align: left; gap: 12px; }
+    .vt-podium-place.podium-1 { order: 1; } .vt-podium-place.podium-2 { order: 2; }
+    .vt-podium-value, .vt-podium-place.podium-1 .vt-podium-value { font-size: 1.5rem; margin-left: auto; }
+    .vt-podium-detail { display: none; }
+}
+
+/* Today hero: ink panel with the track lines and the day's fastest time in large display type. */
+.vt-hero { position: relative; overflow: hidden; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 24px; padding: 28px 28px 32px; border-radius: var(--vt-radius-card); background: var(--vt-ink); color: #fff; }
+.vt-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--vt-stripe); }
+.vt-hero .vt-hero-overline { color: rgba(255, 255, 255, 0.7); }
+.vt-hero-time { font-family: var(--vt-font-display); font-weight: 700; font-size: clamp(3rem, 9vw, 5.5rem); line-height: 1; letter-spacing: -0.02em; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.vt-hero-detail { margin-top: 10px; color: rgba(255, 255, 255, 0.85); font-variant-numeric: tabular-nums; }
+.vt-hero-empty { font-family: var(--vt-font-display); font-weight: 600; font-size: 1.75rem; margin-top: 8px; color: rgba(255, 255, 255, 0.85); }
+.vt-hero .mud-skeleton { background-color: rgba(255, 255, 255, 0.12); }
+.vt-hero .vt-status { background: rgba(255, 255, 255, 0.1); }
+.vt-hero .vt-status.vt-tone-live { color: #FF6A5C; }
+.vt-hero .vt-status.vt-tone-neutral { color: rgba(255, 255, 255, 0.75); }
+.vt-tiles.mb-0 { margin-bottom: 0; }

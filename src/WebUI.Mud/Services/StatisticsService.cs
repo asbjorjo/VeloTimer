@@ -149,6 +149,26 @@ public class StatisticsService(
         }
     }
 
+    public async Task<VeloTime.Module.Statistics.Interface.Data.ActivitySummaryDTO> GetActivityAsync(DateTimeOffset from, DateTimeOffset? to = null, Guid? facilityId = null,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var response = await statistics.GetActivitySummaryAsync(from, to, facilityId, cancellationToken);
+            return new VeloTime.Module.Statistics.Interface.Data.ActivitySummaryDTO(response.Sessions, response.Riders, response.ActiveNow, response.DistanceMetres,
+                TimeSpan.Parse(response.ActiveWindow, CultureInfo.InvariantCulture),
+                response.AsOfUtc);
+        }
+        catch (Module.Statistics.Client.ApiException exception)
+        {
+            throw new HttpRequestException("Activity could not be loaded.", exception, (HttpStatusCode)exception.StatusCode);
+        }
+        catch (FormatException exception)
+        {
+            throw new HttpRequestException("The activity response was invalid.", exception, HttpStatusCode.BadGateway);
+        }
+    }
+
     public async Task<IEnumerable<SampleView>> GetSamplesAsync(DateTime? cursor, bool isNextPage, int pageSize, CancellationToken cancellationToken = default)
     {
         var samples = new List<SampleView>();
