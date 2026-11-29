@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.91"></a>
+## [2.1.0-alpha.91](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.91) (2026-11-29)
+
+### Bug Fixes
+
+* **webui:** order Today's best results lap first using item distances ([#209](https://www.github.com/asbjorjo/VeloTimer/issues/209)) ([79a5171](https://www.github.com/asbjorjo/VeloTimer/commit/79a5171f916fb46c4c932e2fed5d963579383c58))
+
 <a name="2.1.0-alpha.90"></a>
 ## [2.1.0-alpha.90](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.90) (2026-11-29)
 
