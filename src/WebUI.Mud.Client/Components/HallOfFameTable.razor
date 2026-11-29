@@ -48,7 +48,7 @@
                         var row = Results!.Times[index];
                         <tr class="result-row">
                             <th scope="row" title="@row.ProfileName">@row.ProfileName</th>
-                            <td class="numeric">@row.Duration.ToString(row.Duration.TotalDays >= 1 ? @"d\.hh\:mm\:ss\.fff" : @"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture)</td>
+                            <td class="numeric">@Display.Duration(row.Duration)</td>
                             <td class="numeric">@Display.StatisticsSpeed(row.SpeedMetresPerSecond * 3.6d)</td>
                             <td title="@row.FacilityName">@row.FacilityName</td>
                         </tr>

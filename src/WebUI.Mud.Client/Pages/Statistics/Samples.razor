@@ -1,68 +1,66 @@
 @inherits PresentationComponentBase
-@page "/statistcs/samples"
-@using Microsoft.AspNetCore.Authorization
+@page "/admin/timing/samples"
+@attribute [Authorize(Policy = AdministrationPolicies.Timing)]
 @using System.Globalization
 @using VeloTime.WebUI.Mud.Client.ViewModel
-@* @rendermode InteractiveWebAssembly *@
 @inject IStatisticsService Client
 @implements IDisposable
 
-@* @attribute [Authorize] *@
-
-<PageTitle>@L["SamplesTitle"]</PageTitle>
-
-@if (_error is not null)
-{
-    <MudAlert Severity="Severity.Error" role="alert">@L[_error]</MudAlert>
-    <MudButton OnClick="Load">@L["Retry"]</MudButton>
-}
-else if (samples is null)
-{
-    <p><em>@L["Loading"]</em></p>
-}
-else if (!samples.Any()) { <MudText role="status">@L["NoSamples"]</MudText> }
-else
-{
-    <div role="region" aria-label="@L["SamplesTitle"]" tabindex="0" style="overflow-x:auto">
-    <table class="table">
-        <thead>
-            <tr>
-                <th>@L["Time"]</th>
-                <th>@L["Transponder"]</th>
-                <th>@L["Start"]</th>
-                <th>@L["End"]</th>
-                <th>@L["Distance"]</th>
-                <th>@L["Duration"]</th>
-                <th>@L["Speed"]</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var sample in samples)
-            {
-                <tr>
-                    <td>@Display.Timestamp(sample.Time)</td>
-                    <td>
-                        @if (sample.TransponderId != Guid.Empty)
-                        {
-                            <MudLink Href="@($"/transponders/{sample.TransponderId}")">@sample.TransponderLabel</MudLink>
-                        }
-                        else
-                        {
-                            @sample.TransponderLabel
-                        }
-                    </td>
-                    <td>@sample.StartPoint</td>
-                    <td>@sample.EndPoint</td>
-                    <td>@Display.Distance(sample.Distance)</td>
-                    <td>@sample.Duration.TotalSeconds.ToString(CultureInfo.CurrentCulture)</td>
-                    <td>@Display.StatisticsSpeed(sample.Speed)</td>
-                </tr>
-            }
-        </tbody>
-    </table>
-    </div>
-}
-
+<PageTitle>@L["PassingSamples"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-4">@L["PassingSamples"]</MudText>
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" role="alert">@L[_error]</MudAlert>
+        <MudButton OnClick="Load" Class="mt-2">@L["Retry"]</MudButton>
+    }
+    else if (samples is null)
+    {
+        <MudProgressLinear Indeterminate="true" aria-label="@L["Loading"]" />
+    }
+    else if (!samples.Any()) { <MudText role="status">@L["NoSamples"]</MudText> }
+    else
+    {
+        <div role="region" aria-label="@L["PassingSamples"]" tabindex="0" style="overflow-x:auto">
+            <MudSimpleTable Dense="true" Hover="true" Elevation="0" Outlined="true">
+                <thead>
+                    <tr>
+                        <th>@L["Time"]</th>
+                        <th>@L["Transponder"]</th>
+                        <th>@L["Start"]</th>
+                        <th>@L["End"]</th>
+                        <th class="text-right">@L["Distance"]</th>
+                        <th class="text-right">@L["Duration"]</th>
+                        <th class="text-right">@L["Speed"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var sample in samples)
+                    {
+                        <tr>
+                            <td>@Display.Timestamp(sample.Time)</td>
+                            <td>
+                                @if (sample.TransponderId != Guid.Empty)
+                                {
+                                    <MudLink Href="@($"/transponders/{sample.TransponderId}")">@sample.TransponderLabel</MudLink>
+                                }
+                                else
+                                {
+                                    @sample.TransponderLabel
+                                }
+                            </td>
+                            <td>@sample.StartPoint</td>
+                            <td>@sample.EndPoint</td>
+                            <td class="text-right">@Display.Distance(sample.Distance)</td>
+                            <td class="text-right">@Display.Duration(sample.Duration)</td>
+                            <td class="text-right">@Display.StatisticsSpeed(sample.Speed)</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </div>
+    }
+</MudContainer>
 
 @code {
     private IEnumerable<SampleView>? samples;

@@ -735,8 +735,7 @@
             : simpleLabel;
     }
 
-    private static string FormatResultDuration(TimeSpan duration) =>
-        duration.ToString(duration.Days == 0 ? @"hh\:mm\:ss\.fff" : @"d\.hh\:mm\:ss\.fff", CultureInfo.CurrentCulture);
+    private string FormatResultDuration(TimeSpan duration) => Display.Duration(duration);
 
     public void Dispose()
     {

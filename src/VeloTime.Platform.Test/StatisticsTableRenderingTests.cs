@@ -23,21 +23,21 @@ public sealed class StatisticsTableRenderingTests
             new TimeSpan(1, 2, 3, 4, 567), 45.25);
         var html = await Render<StatisticsTable>(CreateService([row]));
         foreach (var text in new[] { "Statistics item", "Profile", "Average speed (km/h)", "Time", "Facility",
-            "Long ride", "Public rider", "Sola", "1.02:03:04.567" })
+            "Long ride", "Public rider", "Sola", "26:03:04.567" })
             Assert.Contains(text, html);
         Assert.DoesNotContain("1.02:03:04.5670000", html);
         Assert.Matches("<th[^>]*class=\"[^\"]*text-right[^\"]*\"[^>]*>Average speed", html);
         Assert.Matches("<th[^>]*class=\"[^\"]*text-right[^\"]*\"[^>]*>Time", html);
         Assert.Matches("<td[^>]*class=\"[^\"]*text-right[^\"]*\"[^>]*>" +
             System.Text.RegularExpressions.Regex.Escape(row.Speed.ToString("N3", System.Globalization.CultureInfo.InvariantCulture) + " km/h") + "</td>", html);
-        Assert.Matches("<td[^>]*class=\"[^\"]*text-right[^\"]*\"[^>]*>1.02:03:04.567</td>", html);
+        Assert.Matches("<td[^>]*class=\"[^\"]*text-right[^\"]*\"[^>]*>26:03:04.567</td>", html);
         Assert.DoesNotContain(row.Id.ToString(), html);
     }
 
     [Theory]
-    [InlineData(0, "00:00:00.000")]
-    [InlineData(20123.4567, "00:00:20.123")]
-    [InlineData(3600000, "01:00:00.000")]
+    [InlineData(0, "0.000")]
+    [InlineData(20123.4567, "20.123")]
+    [InlineData(3600000, "1:00:00.000")]
     public async Task Table_FormatsDurationsWithExactlyThreeDecimals(double milliseconds, string expected)
     {
         var row = new BestStatisticsResultView(Guid.NewGuid(), "Lap", "Rider", "Arena",

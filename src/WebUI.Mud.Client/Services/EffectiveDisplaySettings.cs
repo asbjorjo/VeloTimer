@@ -39,6 +39,7 @@ public sealed record EffectiveDisplaySettings(DisplayPreferenceDTO Preference, T
     }
     public double SpeedToKilometresPerHour(double value) => (SpeedUnit switch { "mph" => Speed.FromMilesPerHour(value), "m/s" => Speed.FromMetersPerSecond(value), _ => Speed.FromKilometersPerHour(value) }).KilometersPerHour;
     public string Distance(double metres, string format = "G") => $"{DistanceFromMetres(metres).ToString(format, NumberCulture)} {DistanceUnit}";
+    public string Duration(TimeSpan duration, int decimals = 3) => TimeFormat.Duration(duration, NumberCulture, decimals);
     public string StatisticsSpeed(double kmh) => $"{SpeedFromKilometresPerHour(kmh).ToString("N3", NumberCulture)} {SpeedUnit}";
     public string SpeedDraft(double? kmh) => kmh.HasValue ? SpeedFromKilometresPerHour(kmh.Value).ToString("R", NumberCulture) : "";
     public bool TrySpeedDraft(string text, out double? kmh)

@@ -883,4 +883,26 @@
   <data name="EmptyCourseLayout" xml:space="preserve"><value>Baneløp uten segmenter</value></data>
   <data name="CurrentCourseLayout" xml:space="preserve"><value>Nåværende baneløp</value></data>
   <data name="ConfigurationLabelVariant" xml:space="preserve"><value>{0} (variant {1})</value></data>
+  <data name="AreaResults" xml:space="preserve"><value>Resultater</value></data>
+  <data name="AreaMyRiding" xml:space="preserve"><value>Min sykling</value></data>
+  <data name="AreaAdmin" xml:space="preserve"><value>Admin</value></data>
+  <data name="AllResultsNav" xml:space="preserve"><value>Alle resultater</value></data>
+  <data name="ThemeMode" xml:space="preserve"><value>Tema</value></data>
+  <data name="ThemeSystem" xml:space="preserve"><value>Følg systemet</value></data>
+  <data name="ThemeLight" xml:space="preserve"><value>Lys</value></data>
+  <data name="ThemeDark" xml:space="preserve"><value>Mørk</value></data>
+  <data name="AccountMenu" xml:space="preserve"><value>Konto</value></data>
+  <data name="SignIn" xml:space="preserve"><value>Logg inn</value></data>
+  <data name="SignOut" xml:space="preserve"><value>Logg ut</value></data>
+  <data name="CreateAccount" xml:space="preserve"><value>Opprett konto</value></data>
+  <data name="AdminTimingGroup" xml:space="preserve"><value>Tidtaking</value></data>
+  <data name="AdminFacilitiesGroup" xml:space="preserve"><value>Anlegg</value></data>
+  <data name="AdminStatisticsGroup" xml:space="preserve"><value>Statistikk</value></data>
+  <data name="AdminCommunicationGroup" xml:space="preserve"><value>Kommunikasjon</value></data>
+  <data name="PassingSamples" xml:space="preserve"><value>Passeringsprøver</value></data>
+  <data name="MainNavigation" xml:space="preserve"><value>Hovednavigasjon</value></data>
+  <data name="SectionNavigation" xml:space="preserve"><value>Seksjonsnavigasjon</value></data>
+  <data name="AdminNavigation" xml:space="preserve"><value>Administrasjonsnavigasjon</value></data>
+  <data name="FooterNavigation" xml:space="preserve"><value>Om nettstedet</value></data>
+  <data name="HomeLink" xml:space="preserve"><value>VeloTime forside</value></data>
 </root>

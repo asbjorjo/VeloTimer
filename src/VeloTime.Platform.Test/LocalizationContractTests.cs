@@ -155,8 +155,8 @@ public sealed class LocalizationContractTests
     }
 
     [Theory]
-    [InlineData("en", "Statistics item", "Facility", "45.250", "1.02:03:04.567")]
-    [InlineData("nb-NO", "Statistikkelement", "Anlegg", "45,250", "1.02:03:04.567")]
+    [InlineData("en", "Statistics item", "Facility", "45.250", "26:03:04.567")]
+    [InlineData("nb-NO", "Statistikkelement", "Anlegg", "45,250", "26:03:04,567")]
     public async Task PublicStatisticsOutput_UsesCultureLabelsAndNumbersWithoutChangingTimingPrecision(
         string cultureName, string expectedItemHeading, string expectedFacilityHeading, string expectedSpeed,
         string expectedDuration)

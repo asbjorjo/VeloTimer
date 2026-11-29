@@ -1,4 +1,5 @@
-﻿<Router AppAssembly="typeof(Program).Assembly">
+<CascadingValue Name="InitialDarkMode" Value="InitialDarkMode" IsFixed="true">
+<Router AppAssembly="typeof(Program).Assembly">
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
             <NotAuthorized Context="authenticationState">
@@ -15,3 +16,8 @@
         <FocusOnNavigate RouteData="routeData" Selector="h1" />
     </Found>
 </Router>
+</CascadingValue>
+
+@code {
+    [Parameter] public bool InitialDarkMode { get; set; }
+}

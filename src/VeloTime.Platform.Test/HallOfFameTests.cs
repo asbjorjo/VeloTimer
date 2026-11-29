@@ -181,7 +181,7 @@ public sealed class HallOfFameTests
         Assert.Contains("Rider", html);
         Assert.Contains(laps ? "2,500 m" : "45.000 km/h", html);
         if (laps) Assert.DoesNotContain("Arena", html);
-        else Assert.Contains("00:00:20.123", html);
+        else Assert.Contains(">20.123<", html);
         Assert.Contains("aria-busy=\"false\"", html);
     }
 
