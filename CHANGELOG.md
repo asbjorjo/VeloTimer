@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.86"></a>
+## [2.1.0-alpha.86](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.86) (2026-11-29)
+
+### Bug Fixes
+
+* **webui:** keep the timing point editor open across layout re-renders ([#201](https://www.github.com/asbjorjo/VeloTimer/issues/201)) ([445d092](https://www.github.com/asbjorjo/VeloTimer/commit/445d092f996f7211c1ba9b7d1c373313f3e61704))
+
 <a name="2.1.0-alpha.85"></a>
 ## [2.1.0-alpha.85](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.85) (2026-11-29)
 
