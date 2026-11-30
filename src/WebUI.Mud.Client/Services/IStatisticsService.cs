@@ -17,4 +17,10 @@ public interface IStatisticsService
     /// <summary>Public riding activity from <paramref name="from"/> to <paramref name="to"/> (default now), optionally at one facility.</summary>
     Task<ActivitySummaryDTO> GetActivityAsync(DateTimeOffset from, DateTimeOffset? to = null, Guid? facilityId = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Public riders' default-lap counts and distance in the request's window, ranked by its measure; a null
+    /// facility counts every facility.
+    /// </summary>
+    Task<PublicLapTotalsDTO> GetLapTotalsAsync(PublicLapTotalsRequest request, CancellationToken cancellationToken = default);
 }

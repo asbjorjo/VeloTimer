@@ -58,5 +58,8 @@ public sealed record PublicLatestRequest(Guid FacilityId, Guid StatisticsItemId,
 /// <summary>Validated leaderboard selection; the window is [From, To) in UTC, each bound optional.</summary>
 public sealed record PublicLeaderboardRequest(Guid FacilityId, Guid StatisticsItemId, DateTimeOffset? From, DateTimeOffset? To, int Limit);
 
-/// <summary>Validated lap-totals selection; the window is [From, To) in UTC, each bound optional.</summary>
-public sealed record PublicLapTotalsRequest(Guid FacilityId, DateTimeOffset? From, DateTimeOffset? To, int Limit, PublicLapTotalsMeasure Measure);
+/// <summary>
+/// Validated lap-totals selection; the window is [From, To) in UTC, each bound optional. A null facility
+/// counts every facility.
+/// </summary>
+public sealed record PublicLapTotalsRequest(Guid? FacilityId, DateTimeOffset? From, DateTimeOffset? To, int Limit, PublicLapTotalsMeasure Measure);

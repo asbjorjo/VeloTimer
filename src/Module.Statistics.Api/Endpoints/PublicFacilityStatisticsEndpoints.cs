@@ -26,6 +26,10 @@ internal static class PublicFacilityStatisticsEndpoints
         group.MapGet("/lap-totals", GetLapTotals).WithName("GetPublicFacilityLapTotals")
             .WithSummary("Get valid default-lap counts and summed distance in metres per public rider at a facility in a UTC window")
             .ProducesProblem(400).ProducesProblem(409);
+
+        endpoints.MapGet("/public/lap-totals", GetAllFacilityLapTotals).AllowAnonymous().WithName("GetPublicLapTotals")
+            .WithSummary("Get valid default-lap counts and summed distance in metres per public rider across all facilities in a UTC window")
+            .ProducesProblem(400).ProducesProblem(409);
     }
 
     // Explicit string parameters document the wire contract in OpenAPI/NSwag; parsing uses the raw
@@ -122,22 +126,48 @@ internal static class PublicFacilityStatisticsEndpoints
         return rows;
     }
 
-    private static async Task<Results<Ok<PublicLapTotalsDTO>, ValidationProblem, ProblemHttpResult>> GetLapTotals(
+    private static Task<Results<Ok<PublicLapTotalsDTO>, ValidationProblem, ProblemHttpResult>> GetLapTotals(
         HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
         ILoggerFactory loggerFactory, CancellationToken cancellationToken,
-        string facilityId, string? from = null, string? to = null, string? limit = null, string? measure = null)
+        string facilityId, string? from = null, string? to = null, string? limit = null, string? measure = null) =>
+        LapTotalsResponseAsync(http, storage, cache, configuration, loggerFactory, cancellationToken,
+            (out PublicLapTotalsRequest? request, out Dictionary<string, string[]> errors) =>
+                PublicFacilityStatisticsQuery.TryParseLapTotals(facilityId, Query(http), out request, out errors));
+
+    private static Task<Results<Ok<PublicLapTotalsDTO>, ValidationProblem, ProblemHttpResult>> GetAllFacilityLapTotals(
+        HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
+        ILoggerFactory loggerFactory, CancellationToken cancellationToken,
+        string? from = null, string? to = null, string? limit = null, string? measure = null) =>
+        LapTotalsResponseAsync(http, storage, cache, configuration, loggerFactory, cancellationToken,
+            (out PublicLapTotalsRequest? request, out Dictionary<string, string[]> errors) =>
+                PublicFacilityStatisticsQuery.TryParseAllFacilityLapTotals(Query(http), out request, out errors));
+
+    private delegate bool LapTotalsParser(out PublicLapTotalsRequest? request, out Dictionary<string, string[]> errors);
+
+    private static async Task<Results<Ok<PublicLapTotalsDTO>, ValidationProblem, ProblemHttpResult>> LapTotalsResponseAsync(
+        HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
+        ILoggerFactory loggerFactory, CancellationToken cancellationToken, LapTotalsParser parse)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (Duplicates(http) is { } duplicates) return duplicates;
-        if (!PublicFacilityStatisticsQuery.TryParseLapTotals(facilityId, Query(http), out var request, out var errors))
+        if (!parse(out var request, out var errors))
             return TypedResults.ValidationProblem(errors);
 
         var logger = loggerFactory.CreateLogger("PublicFacilityStatistics");
-        var snapshot = request!.From is null && request.To is null
-            ? await PublicLeaderboardCache.GetOrComputeAsync(cache, configuration,
-                $"facility-lap-totals:{request.FacilityId:N}:{request.Measure}:{request.Limit}",
-                token => LapTotalsAsync(storage, request, logger, token), cancellationToken)
-            : await LapTotalsAsync(storage, request, logger, cancellationToken);
+        var scope = request!.FacilityId is { } facility ? facility.ToString("N") : "all";
+        var snapshot = request.To is not null
+            ? await LapTotalsAsync(storage, request, logger, cancellationToken)
+            : request.From is { } from
+                // Windows running up to now (today, this season) are polled by Today and info screens; a short
+                // reuse keeps one grouped pass per window, not one per viewer.
+                ? await PublicLeaderboardCache.GetOrComputeLiveAsync(cache, configuration,
+                    $"lap-totals:{scope}:{from.UtcTicks}:{request.Measure}:{request.Limit}",
+                    token => LapTotalsAsync(storage, request, logger, token), cancellationToken)
+                : await PublicLeaderboardCache.GetOrComputeAsync(cache, configuration,
+                    request.FacilityId is null
+                        ? $"lap-totals:all:{request.Measure}:{request.Limit}"
+                        : $"facility-lap-totals:{scope}:{request.Measure}:{request.Limit}",
+                    token => LapTotalsAsync(storage, request, logger, token), cancellationToken);
         if (snapshot.Problem is { } problem) return TypedResults.Problem(problem, statusCode: 409);
         return TypedResults.Ok(new PublicLapTotalsDTO(snapshot.IsAvailable, snapshot.StatisticsItemId,
             snapshot.Rows.Select(row => new PublicLapTotalsRowDTO(row.Rank, row.ProfileName, row.LapCount, row.TotalDistanceMetres)).ToList()));
@@ -164,7 +194,7 @@ internal static class PublicFacilityStatisticsEndpoints
         var totals = await LapDistance.PerProfileAsync(entries, item, cancellationToken);
         if (totals.Any(row => row.Uncountable != 0))
         {
-            logger.LogWarning("Lap entries at facility {FacilityId} have missing or invalid distance snapshots.", request.FacilityId);
+            logger.LogWarning("Lap entries at facility {FacilityId} (none: all facilities) have missing or invalid distance snapshots.", request.FacilityId);
             return new LapTotalsSnapshot { Problem = "Lap distance snapshots require correction before lap totals can be loaded." };
         }
 
@@ -220,7 +250,13 @@ internal static class PublicFacilityStatisticsEndpoints
     }
 
     private static IQueryable<StatisticsEntry> PublicEntries(StatisticsDbContext storage, Guid facilityId) =>
-        storage.Set<StatisticsEntry>().AsNoTracking().Where(entry => entry.IsValid && entry.FacilityId == facilityId &&
+        PublicEntries(storage).Where(entry => entry.FacilityId == facilityId);
+
+    private static IQueryable<StatisticsEntry> PublicEntries(StatisticsDbContext storage, Guid? facilityId) =>
+        facilityId is { } facility ? PublicEntries(storage, facility) : PublicEntries(storage);
+
+    private static IQueryable<StatisticsEntry> PublicEntries(StatisticsDbContext storage) =>
+        storage.Set<StatisticsEntry>().AsNoTracking().Where(entry => entry.IsValid &&
             entry.StatsProfile != null && entry.StatsProfile.IsPublic);
 
     private static IQueryable<StatisticsEntry> Window(IQueryable<StatisticsEntry> entries, DateTimeOffset? from, DateTimeOffset? to)

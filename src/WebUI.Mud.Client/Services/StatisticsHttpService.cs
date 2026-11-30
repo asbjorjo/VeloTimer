@@ -60,4 +60,15 @@ public class StatisticsHttpService(HttpClient httpClient) : IStatisticsService
         return await httpClient.GetFromJsonAsync<ActivitySummaryDTO>(url, cancellationToken)
             ?? throw new HttpRequestException("The activity response was empty.");
     }
+
+    public async Task<PublicLapTotalsDTO> GetLapTotalsAsync(PublicLapTotalsRequest request, CancellationToken cancellationToken = default)
+    {
+        var parameters = PublicFacilityStatisticsQuery.ToQuery(request);
+        if (request.FacilityId is { } facility)
+            parameters["facilityId"] = facility.ToString("D");
+        using var query = new FormUrlEncodedContent(parameters);
+        var url = "api/statistics/lap-totals?" + await query.ReadAsStringAsync(cancellationToken);
+        return await httpClient.GetFromJsonAsync<PublicLapTotalsDTO>(url, cancellationToken)
+            ?? throw new HttpRequestException("The lap totals response was empty.");
+    }
 }

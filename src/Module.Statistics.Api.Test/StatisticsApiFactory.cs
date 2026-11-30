@@ -43,7 +43,8 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
             ["ConnectionStrings:velotimedb"] = "Host=localhost;Database=statistics-tests;Username=test;Password=test",
             ["ConnectionStrings:cache"] = "localhost:6379",
             // Tests seed and re-query within one host; leaderboard reuse is covered separately.
-            ["Statistics:PublicLeaderboardCacheSeconds"] = PublicLeaderboardCacheSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            ["Statistics:PublicLeaderboardCacheSeconds"] = PublicLeaderboardCacheSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["Statistics:PublicLiveTotalsCacheSeconds"] = PublicLeaderboardCacheSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
         }));
         builder.ConfigureServices(services =>
         {

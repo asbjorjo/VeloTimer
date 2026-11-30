@@ -75,8 +75,15 @@ public sealed class StatisticsTableRenderingTests
         var before = DateTimeOffset.UtcNow;
         var bestCalls = new List<(object? Facility, DateTimeOffset From, DateTimeOffset To)>();
         DateTimeOffset? activityFrom = null;
+        VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsRequest? lapRequest = null;
         var service = PlatformServiceTests.TestProxy.Create<IStatisticsService>((method, args) =>
         {
+            if (method.Name == nameof(IStatisticsService.GetLapTotalsAsync))
+            {
+                lapRequest = Assert.IsType<VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsRequest>(args[0]);
+                return new VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsDTO(true, Guid.NewGuid(),
+                    [new(1, "Lapper", 1234, 308_500), new(2, "Pursuer", 96, 24_000)]);
+            }
             if (method.Name == nameof(IStatisticsService.GetActivityAsync))
             {
                 activityFrom = Assert.IsType<DateTimeOffset>(args[0]);
@@ -128,6 +135,13 @@ public sealed class StatisticsTableRenderingTests
         Assert.Contains("Pursuer", html);
         Assert.Contains("53.300 km/h", html);
         Assert.DoesNotContain("Best times - last 30 days", html);
+
+        // Today's lap ranking reads the lap-totals query for today only (open end, so Statistics can reuse it), by lap count.
+        Assert.Equal(new VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsRequest(null, activityFrom!.Value, null, 10, VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsMeasure.Laps), lapRequest);
+        Assert.Contains("data-testid=\"today-laps\"", html);
+        Assert.Contains("Laps today", html);
+        Assert.Contains("1,234", html);
+        Assert.Contains("308.5 km", html);
     }
 
     [Theory]
@@ -140,6 +154,8 @@ public sealed class StatisticsTableRenderingTests
         var activityFacilities = new List<Guid?>();
         var service = PlatformServiceTests.TestProxy.Create<IStatisticsService>((method, args) =>
         {
+            if (method.Name == nameof(IStatisticsService.GetLapTotalsAsync))
+                return new VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsDTO(true, Guid.NewGuid(), []);
             if (method.Name == nameof(IStatisticsService.GetActivityAsync))
             {
                 activityFacilities.Add((Guid?)args[2]);
@@ -187,6 +203,8 @@ public sealed class StatisticsTableRenderingTests
         DateTimeOffset? activityFrom = null;
         var service = PlatformServiceTests.TestProxy.Create<IStatisticsService>((method, args) =>
         {
+            if (method.Name == nameof(IStatisticsService.GetLapTotalsAsync))
+                return new VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsDTO(true, Guid.NewGuid(), []);
             if (method.Name == nameof(IStatisticsService.GetActivityAsync))
             {
                 activityFrom = Assert.IsType<DateTimeOffset>(args[0]);
@@ -347,6 +365,8 @@ public sealed class StatisticsTableRenderingTests
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<BestStatisticsResultView>> GetBestResultsAsync(Guid? facilityId = null, DateTimeOffset? from = null,
             DateTimeOffset? to = null, CancellationToken cancellationToken = default) => get(facilityId, from, to, cancellationToken);
+        public Task<VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsDTO> GetLapTotalsAsync(VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsRequest request,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<VeloTime.Module.Statistics.Interface.Data.ActivitySummaryDTO> GetActivityAsync(DateTimeOffset from, DateTimeOffset? to = null,
             Guid? facilityId = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
