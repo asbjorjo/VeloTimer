@@ -63,6 +63,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -130,6 +133,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       },
@@ -154,6 +160,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -468,6 +477,71 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/timing/admin/installations": {
+      "get": {
+        "tags": [
+          "Timing"
+        ],
+        "summary": "Installations at facilities where the caller holds timing.view or timing.manage; unassigned ones need the platform",
+        "operationId": "ListManagedInstallations",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InstallationDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Timing"
+        ],
+        "operationId": "CreateManagedInstallation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveInstallationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstallationDTO"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -1310,36 +1384,6 @@
         }
       }
     },
-    "/api/timing/admin/installations": {
-      "post": {
-        "tags": [
-          "Timing"
-        ],
-        "operationId": "CreateManagedInstallation",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SaveInstallationRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InstallationDTO"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/timing/admin/installations/{id}": {
       "put": {
         "tags": [
@@ -1377,6 +1421,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       },
@@ -1399,6 +1446,9 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -1433,6 +1483,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -1487,6 +1540,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       },
@@ -1535,6 +1591,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -1578,6 +1637,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -1619,6 +1681,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -1669,6 +1734,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       },
@@ -1700,6 +1768,9 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -1971,6 +2042,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -2025,6 +2099,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
