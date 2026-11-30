@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.114"></a>
+## [2.1.0-alpha.114](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.114) (2026-11-30)
+
+### Features
+
+* **statistics:** coach live streams and Squad live page ([#256](https://www.github.com/asbjorjo/VeloTimer/issues/256)) ([cb831b0](https://www.github.com/asbjorjo/VeloTimer/commit/cb831b0edea16e78837c63e54ce38c7f2c6049e1))
+
 <a name="2.1.0-alpha.113"></a>
 ## [2.1.0-alpha.113](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.113) (2026-11-30)
 
