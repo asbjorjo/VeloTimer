@@ -14,7 +14,7 @@ document is [VeloTime.Module.Displays.Api.json](VeloTime.Module.Displays.Api.jso
 | `GET /api/displays/slug/{slug}` | anonymous | `PublicDisplayDTO`: the saved configuration of an enabled display. Unknown, disabled or malformed slug: 404 |
 | `GET /api/displays/slug/{slug}/content` | anonymous | `DisplayContentDTO`: the composed content of an enabled display, `ETag` (strong) and `Cache-Control: no-cache`; 304 on a matching `If-None-Match`; 404 as above. Records last seen |
 | `GET /api/displays/assets/{id}` | anonymous | asset bytes; 304 on a matching `If-None-Match`; 404 when unknown |
-| `GET /api/admin/displays?facilityId=` | `Displays.Admin` | `DisplaySummaryDTO[]` by name, optionally for one facility, with `lastSeenUtc` |
+| `GET /api/admin/displays?facilityId=` | `Displays.Admin` | `DisplaySummaryDTO[]` by name, only at facilities the caller manages, optionally for one facility, with `lastSeenUtc` |
 | `POST /api/admin/displays` | `Displays.Admin` | 201 `DisplayAdministrationDTO`; body `DisplayDraftDTO` |
 | `GET /api/admin/displays/{id}` | `Displays.Admin` | `DisplayAdministrationDTO` with pages, panels and `lastSeenUtc` |
 | `PUT /api/admin/displays/{id}` | `Displays.Admin` | `DisplayAdministrationDTO`; body `UpdateDisplayRequest(expectedVersion, display)`. Replaces the whole display atomically; 409 on a stale version, 404 when the display was deleted meanwhile |
@@ -27,10 +27,26 @@ document is [VeloTime.Module.Displays.Api.json](VeloTime.Module.Displays.Api.jso
 | `DELETE /api/admin/displays/assets/{id}` | `Displays.Admin` | 204, or 409 `displays.asset_in_use` with a `displays` extension listing `DisplayReferenceDTO(id, slug, name)` |
 | `GET /api/displays/references/facilities/{id}/dependencies` | `Administration.References` | `DependencySummary(count, description)`: displays bound to the facility, for the facility deletion check |
 
-`Displays.Admin` needs `displays.manage` on the platform (the `platform-admin` grant or the `velotime-admin` realm
-role); see [access-contract.md](access-contract.md). Any Access grant opens `Administration.References`, which the
-facility lookup on save and the WebUI facility pickers need. Policies live in `AccessPolicies`
-(`Module.Access.Interface`) and are registered by Module.Common `AdministrationAuthorization`.
+`Displays.Admin` is an entry gate: it opens the admin routes when the caller holds `displays.manage` anywhere (a
+`facility-admin` or `facility-display-admin` grant on a facility, `platform-admin`, or the `velotime-admin` realm
+role); see [access-contract.md](access-contract.md#facility-scope-phase-2). Each handler then checks the facility:
+
+- **Displays.** Reading, previewing, creating, updating, duplicating and deleting need `displays.manage` on the
+  display's `facilityId`. Create and preview check the draft's facility; an update checks the current facility and,
+  when the display moves, the target facility too; a duplicate stays at the source's facility. Every display has a
+  facility (`facilityId` is required), so there are no facility-less displays to guard. The list returns only
+  displays at facilities the caller manages, combined with the `facilityId` filter.
+- **Shared images.** Images are one pool used by every screen, and nothing records which facility uploaded one. Any
+  `Displays.Admin` holder may list and upload them, so facility display admins can add sponsor images. Renaming or
+  deleting needs `displays.manage` on the platform, or on the facility of **every** display that uses the image; an
+  unused image therefore qualifies, so a facility admin can clean up a mistaken upload. Otherwise the answer is 403
+  before the in-use check, so a 409 never lists another facility's displays. Asset bytes stay anonymous.
+- A failed check is 403 `displays.forbidden` (ids are not secret, so no 404 masking). A missing display is still
+  404, because its facility is unknown.
+
+Any Access grant opens `Administration.References`, which the facility lookup on save and the WebUI facility pickers
+need. Policies live in `AccessPolicies` (`Module.Access.Interface`) and are registered by Module.Common
+`AdministrationAuthorization`.
 
 ## Errors
 
@@ -39,7 +55,7 @@ facility lookup on save and the WebUI facility pickers need. Policies live in `A
   `required`, `too_long`, `invalid`, `out_of_range`, `not_allowed`, `duplicate`, `too_many`, `end_before_start`,
   `taken` (slug in use), `not_found` (asset or facility). Upload codes for `data`: `empty`, `invalid` (not base64),
   `too_large`, `unsupported_type`, `malformed`, `not_svg`, `no_size`, `invalid_size`; for `contentType`: `mismatch`.
-- Other failures return ProblemDetails with a `code` extension: `displays.not_found` (404),
+- Other failures return ProblemDetails with a `code` extension: `displays.forbidden` (403), `displays.not_found` (404),
   `displays.version_conflict` (409), `displays.asset_in_use` (409), `displays.dependency_unavailable` (503, the
   Facilities lookup failed; nothing was saved).
 - Unknown enum codes in a request body are a 400 from the JSON reader.
