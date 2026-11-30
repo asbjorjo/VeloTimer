@@ -585,7 +585,8 @@ public sealed class DisplaySettingsBrowserHostTests
         }
     }
 
-    /// <summary>One sample session at /sessions/{SampleSessionId}: two sets with a long break, four items, one invalid result.</summary>
+    /// <summary>One sample session at /sessions/{SampleSessionId}: two sets with a long break, four items, invalid results
+    /// (one of them a double read).</summary>
     public sealed class FakeRiderSessionService : IRiderSessionService
     {
         public static readonly Guid SampleSessionId = Guid.Parse("5e550000-0000-0000-0000-000000000001");
@@ -611,6 +612,13 @@ public sealed class DisplaySettingsBrowserHostTests
                     var duration = TimeSpan.FromSeconds(250 / speed);
                     samples.Add(new(time, time + duration, duration, 250, speed));
                     time += duration;
+                    if (set == 0 && lap == 9) // sample 10, which the lap results cover
+                    {
+                        // A double read: a lap far too fast to be real, an invalid result the speed chart leaves out.
+                        var glitch = TimeSpan.FromSeconds(4);
+                        samples.Add(new(time, time + glitch, glitch, 250, 250 / glitch.TotalSeconds));
+                        time += glitch;
+                    }
                 }
                 time += TimeSpan.FromMinutes(7);
             }
@@ -628,9 +636,11 @@ public sealed class DisplaySettingsBrowserHostTests
                 {
                     var end = samples[i + step - 1].TimeEnd;
                     var duration = TimeSpan.FromSeconds(item.Metres / samples[i].Speed);
-                    var valid = i != 3;
+                    var glitch = samples[i].Speed > 30;
+                    var valid = i != 3 && !glitch;
                     entries.Add(new(Guid.NewGuid(), item.Id, end - duration, end, duration, samples[i].Speed, item.Metres, valid,
-                        valid ? null : Stats.StatisticsEntryInvalidReason.RequiredCoursePointsNotSatisfied));
+                        valid ? null : glitch ? Stats.StatisticsEntryInvalidReason.BelowMinimumDuration
+                            : Stats.StatisticsEntryInvalidReason.RequiredCoursePointsNotSatisfied));
                 }
             }
             return entries;
