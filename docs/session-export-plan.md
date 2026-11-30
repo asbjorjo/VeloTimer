@@ -1,6 +1,6 @@
 # Session export (Strava, other services, files)
 
-Status: approved plan; phase 1 (FIT and TCX downloads) is implemented. Decisions confirmed by the owner on 2026-11-30. The working plan lives in the
+Status: approved plan; phase 1 (FIT and TCX downloads) is implemented and phase 2 (Strava manual export) is implemented. Decisions confirmed by the owner on 2026-11-30. The working plan lives in the
 project's "Session export plan" document; this file records what the code follows.
 
 ## Summary
@@ -76,19 +76,32 @@ export read route.
   (accepted formats, can replace or delete, OAuth endpoints, rate limit policy), `export.connection` (encrypted
   tokens via Data Protection) and `export.export_job` (session, target, rider, status, remote id, content hash,
   attempts, last error).
-- Routes (BFF passes through with the user's token):
+- Routes (BFF passes through with the user's token; the Export API contract is
+  [api/export-contract.md](../api/export-contract.md)):
 
 | Route | Purpose |
 | --- | --- |
 | `GET /api/me/sessions/{id}/activity.fit` (`.tcx`), BFF | Download, built on request (phase 1) |
 | `GET /api/riders/{riderId}/sessions/{id}/activity.fit` (`.tcx`), BFF | Coach download, `rider.view` grant (phase 1) |
-| `GET /api/export/me/connections` | Connected services, status, auto-export flag |
-| `POST /api/export/me/connections/{provider}/start` | Authorize URL with state |
-| `GET /export/callback/{provider}` | OAuth callback |
+| `GET /api/export/me/connections` | Set-up services and the rider's connection to each |
+| `POST /api/export/me/connections/{provider}/authorize` | Consent page URL with a signed state |
+| `POST /api/export/me/connections/{provider}/complete` | Exchange the code; the BFF calls it from `GET /export/strava/callback` |
 | `DELETE /api/export/me/connections/{provider}` | Disconnect and deauthorize |
-| `POST /api/export/me/sessions/{id}/exports` | Queue an export (or a backfill of up to 50 sessions) |
+| `POST /api/export/me/sessions/{id}/exports` | Queue an export (the BFF builds the FIT file from the own session) |
 | `GET /api/export/me/sessions/{id}/exports` | Job status and remote links |
-| `POST /webhooks/strava` | Deauthorization and activity-deleted events |
+| `GET`/`POST /api/export/webhooks/strava` | Subscription check, deauthorization and activity-deleted events; the WebUI forwards its public `/webhooks/strava` |
+
+Phase 2 notes:
+
+- The BFF builds the FIT file from the rider's own session (read from Statistics with their token) and passes it to
+  the Export API, so Export needs no Statistics route and only ever uploads a rider's own data to their own account.
+  The file is dropped once the job finishes.
+- The OAuth state is a 10-minute Data Protection token bound to the rider, the provider and the return path, so no
+  state cookie is needed. The Data Protection key ring lives in the `export` schema.
+- Rate limit state is in memory, so the Export API runs one replica (the chart schema enforces it).
+- A Strava athlete deauthorization removes the connection and fails waiting jobs; an activity deleted on Strava marks
+  its job `deleted`, and the rider can send the session again. The webhook is unsigned and can only remove data.
+- Backfills (up to 50 sessions) wait for phase 3.
 
 ## Strava specifics
 
@@ -107,8 +120,8 @@ export read route.
 - Connecting a service is the consent; VeloTime says what is sent before the provider's OAuth screen. Disconnect
   and Strava's `athlete.deauthorized` webhook delete tokens. Account deletion cascades to Export; remote activities
   are left alone.
-- The OAuth state cookie (`velotime.export.oauth`, 10 minutes, HttpOnly, SameSite=Lax) is strictly necessary and is
-  listed in `CookieRegister`. The privacy page names each connector, what is sent and how to revoke.
+- No cookie: the OAuth state is a signed token bound to the rider (see phase 2 notes). The privacy page names each
+  connector, what is stored and how to revoke.
 - Own routes check the session's `stats_profile_user_id` against the caller. Coach routes check `rider.view` on the
   rider. No administrator can send to a rider's service.
 
@@ -118,9 +131,11 @@ export read route.
    lap length on Statistics samples, BFF download routes and buttons on the session page (rider and coach). The
    results CSV stays as it was; a samples CSV waits until someone asks. Left for the owner: check a real file by
    manual upload to Strava and intervals.icu.
-2. **Strava manual export.** App registration and capacity request, connect and disconnect on the Account page,
+2. **Strava manual export (done).** App registration and capacity request, connect and disconnect on the Account page,
    encrypted tokens and refresh, upload worker with rate limiting, job status on the session page, deauthorization
-   webhook, cookie register and privacy page. Infra: Strava client secret, webhook route, topology.
+   webhook and privacy page. Infra: Strava client ID and secret, webhook verify token, webhook route through the
+   WebUI. No message bus topology. Left for the owner: the Strava app's callback domain, the vault secrets and the
+   one-time push subscription (README "Session export").
 3. **Auto-export and re-export.** `RidingSessionChanged`, settled-session rule, auto-export toggle, out-of-date flag
    with title and description updates, backfill picker.
 4. **intervals.icu**, then other targets on demand.
