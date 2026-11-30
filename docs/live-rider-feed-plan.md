@@ -1,6 +1,6 @@
 # Live rider lap times
 
-Status: approved plan; phases 1 to 3 implemented (contract in
+Status: approved plan; phases 1 to 4 implemented (contract in
 [api/rider-sessions-contract.md](../api/rider-sessions-contract.md#live)). Answers to issue
 [#101](https://github.com/asbjorjo/VeloTimer/issues/101) (live passings for one rider, plus an API third parties can
 use for pacing apps). Decisions confirmed by the owner on 2026-11-30. Surveyed `v2` at 2.1.0-alpha.111.
@@ -92,7 +92,12 @@ each must pass the `RiderView` check.
   expiry, scope `live:read` (live stream and live session read, own data and granted riders only). Format
   `vt_pat_<id>_<secret>`. Statistics API adds a `PersonalToken` authentication scheme that resolves the token through
   the Access API (introspection cached 30 s, like the access snapshot). Use is audited in the access audit.
-- Published guide in `docs/` for app developers: sign-in, endpoints, event shapes, limits.
+- Published guide for app developers: [app-developer-guide.md](app-developer-guide.md) (sign-in, endpoints, event
+  shapes, limits). `GET /me/coached-riders` lets coach apps find the riders they may follow.
+- In velotime-infra, Keycloak's `KeycloakOIDCClient` resource cannot declare a public client with consent, so a
+  CronJob (`keycloak-app-clients`) keeps `velotime-apps` in shape through the admin API. In the development cluster
+  the Statistics API is on its own host, `api.development.veloti.me`, because the WebUI host serves the BFF's
+  `/api/statistics`. The live routes on both hosts have no request timeout (`timeouts.request: 0s`).
 
 ### WebUI Live page
 

@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Http.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 using VeloTime.Module.Access.Interface;
@@ -45,6 +46,13 @@ internal static class RiderLiveEndpoints
             .Produces<RiderLiveSessionDTO>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status304NotModified)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+
+        endpoints.MapGet("/me/coached-riders", CoachedRiders).RequireAuthorization().WithTags(["RiderLive"])
+            .WithName("ListCoachedRiders")
+            .WithSummary("List the riders the signed-in user coaches (holds rider.view on), with their profile names, by name")
+            .Produces<IReadOnlyList<RiderProfileDTO>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
 
@@ -133,6 +141,26 @@ internal static class RiderLiveEndpoints
         var stream = new RiderLiveStream(storage, riders, subscription, options.Value, json.Value.SerializerOptions, metrics, time,
             stillAllowed);
         return TypedResults.ServerSentEvents(stream.RunAsync(resume, cancellationToken));
+    }
+
+    /// <summary>The riders the caller may follow on coach streams; one without a statistics profile has an empty name.</summary>
+    private static async Task<Results<Ok<IReadOnlyList<RiderProfileDTO>>, ForbidHttpResult>> CoachedRiders(
+        ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage,
+        CancellationToken cancellationToken)
+    {
+        if (RiderSessionEndpoints.Rider(user) is null) return TypedResults.Forbid();
+        http.Response.Headers.CacheControl = "no-store";
+        var ids = (await access.GetAsync(user, cancellationToken)).CoachedRiders();
+        var profiles = await storage.Set<VeloTime.Module.Statistics.Model.StatsProfile>().AsNoTracking()
+            .Where(p => ids.Contains(p.UserId))
+            .ToDictionaryAsync(p => p.UserId, p => p, cancellationToken);
+        IReadOnlyList<RiderProfileDTO> riders = ids
+            .Select(id => profiles.TryGetValue(id, out var profile)
+                ? new RiderProfileDTO(id, profile.ProfileName, profile.IsPublic)
+                : new RiderProfileDTO(id, "", false))
+            .OrderBy(r => r.ProfileName.Length == 0).ThenBy(r => r.ProfileName, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.UserId)
+            .ToList();
+        return TypedResults.Ok(riders);
     }
 
     private static Func<CancellationToken, Task<bool>> Recheck(IReadOnlyList<Guid> riders, ClaimsPrincipal user, Guid caller,

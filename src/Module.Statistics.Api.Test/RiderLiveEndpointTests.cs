@@ -275,6 +275,18 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task CoachedRidersListsGrantedRidersByName()
+    {
+        var unknown = Guid.NewGuid();
+        using var client = Client(coach, rider, other, unknown);
+        var riders = (await client.GetFromJsonAsync<List<RiderProfileDTO>>("/api/statistics/me/coached-riders", Json))!;
+        Assert.Equal([(rider, "Me"), (other, "Other"), (unknown, "")], riders.Select(r => (r.UserId, r.ProfileName)));
+
+        using var nobody = Client(Guid.NewGuid());
+        Assert.Empty((await nobody.GetFromJsonAsync<List<RiderProfileDTO>>("/api/statistics/me/coached-riders", Json))!);
+    }
+
+    [Fact]
     public async Task CoachStreamEndsWhenTheGrantIsRevoked()
     {
         using var client = Client(coach, rider);

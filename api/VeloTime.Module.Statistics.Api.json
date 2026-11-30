@@ -252,6 +252,36 @@
         }
       }
     },
+    "/api/statistics/me/coached-riders": {
+      "get": {
+        "tags": [
+          "RiderLive"
+        ],
+        "summary": "List the riders the signed-in user coaches (holds rider.view on), with their profile names, by name",
+        "operationId": "ListCoachedRiders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RiderProfileDTO"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
     "/api/statistics/coach/live": {
       "get": {
         "tags": [
