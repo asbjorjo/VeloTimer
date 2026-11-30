@@ -41,6 +41,7 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains("data-list=\"sets\"", html);
         Assert.Contains("aria-expanded=\"true\"", html); // a single set opens by itself
         Assert.Contains("data-entries=\"set-1\"", html);
+        Assert.Contains("data-chart=\"speed-set-1\"", html);
         Assert.DoesNotContain("data-entries=\"session\"", html);
         Assert.Contains("Fastest flying 1,000 m", html);
         Assert.Contains($"href=\"api/me/sessions/{SessionId:D}/entries.csv\"", html);
@@ -70,6 +71,7 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains("aria-expanded=\"false\"", html);
         Assert.DoesNotContain("aria-expanded=\"true\"", html);
         Assert.DoesNotContain("data-table=\"entries\"", html);
+        Assert.DoesNotContain("data-chart=\"speed-set-", html);
         Assert.Contains("0:17.500", html); // set bests still show on the closed row
     }
 

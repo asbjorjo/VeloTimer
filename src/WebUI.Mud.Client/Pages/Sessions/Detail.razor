@@ -124,6 +124,10 @@
                                 @if (open)
                                 {
                                     <div class="vt-set-body" id="@panelId" role="region" aria-label="@L["SessionSetName", set.Number.ToString(Display.NumberCulture)]">
+                                        @{ var setSpeed = SetSpeed(set); }
+                                        <TrendChart Key="@($"speed-set-{set.Number}")" Title="@L["SessionSpeed"]" Note="@L["SessionSpeedChartNote", Display.SpeedUnit]"
+                                                    Height="220px" Series="@([setSpeed])" EmptyText="@L["SessionChartEmpty"]" Class="mb-4"
+                                                    Options="@RiderSessionChartView.Options(set.Duration, setSpeed.Data.Count <= 40, Display.DateTimeCulture)" />
                                         @if (!_entriesError)
                                         {
                                             @Entries(EntriesIn(set), $"set-{set.Number}")
@@ -432,6 +436,10 @@
         }
         return cache.Series;
     }
+
+    // The open set's own speed line, without invalid efforts, like the session chart.
+    private ChartSeries<double> SetSpeed(RiderSessionSet set) =>
+        RiderSessionChartView.Speed(set.Samples, Display, L["SessionSetName", set.Number.ToString(Display.NumberCulture)], _speedCache?.Invalid);
 
     // The set's top speed leaves out invalid efforts, like the chart, so a double read does not show as 200+ km/h.
     private double? SetTopSpeed(RiderSessionSet set)
