@@ -515,6 +515,11 @@
   <data name="DisplaySettings" xml:space="preserve"><value>Units and time</value></data>
   <data name="DisplaySettingsHelp" xml:space="preserve"><value>Your saved settings follow your account across devices. Dates and times follow the UI language unless you choose another format. Browser time uses the current device’s time zone. Number formatting is unchanged. Changes take effect only after a successful save.</value></data>
   <data name="DateTimeFormat" xml:space="preserve"><value>Date and time format</value></data>
+  <data name="Clock" xml:space="preserve"><value>Clock</value></data>
+  <data name="ClockFollowFormat" xml:space="preserve"><value>Follow date and time format (default)</value></data>
+  <data name="Clock24Hour" xml:space="preserve"><value>24-hour</value></data>
+  <data name="Clock12Hour" xml:space="preserve"><value>12-hour (AM/PM)</value></data>
+  <data name="ClockExample" xml:space="preserve"><value>Example: {0}</value></data>
   <data name="FollowUiLanguage" xml:space="preserve"><value>Follow UI language (default)</value></data>
   <data name="BrowserDateTimeFormat" xml:space="preserve"><value>Browser format (current device)</value></data>
   <data name="DisplaySettingsLoading" xml:space="preserve"><value>Resolving your display settings and browser time zone…</value></data>

@@ -49,6 +49,19 @@ public static class ProfileDateTimeCultureCodes
         culture is null or Browser or English or NorwegianBokmal;
 }
 
+/// <summary>12- or 24-hour clock for shown times, independent of the date/time culture and UI language.</summary>
+public static class ProfileHourCycleCodes
+{
+    /// <summary>12-hour clock with AM/PM.</summary>
+    public const string TwelveHour = "h12";
+    /// <summary>24-hour clock (00-23).</summary>
+    public const string TwentyFourHour = "h23";
+
+    /// <summary>Null follows the date/time culture; non-null codes must match exactly.</summary>
+    public static bool IsSupportedPreference(string? hourCycle) =>
+        hourCycle is null or TwelveHour or TwentyFourHour;
+}
+
 /// <summary>Light/dark theme override. Null (never chosen) keeps whatever the browser already uses.</summary>
 public static class ProfileThemeModeCodes
 {
@@ -75,4 +88,5 @@ public static class ProfilePreferenceErrorCodes
     public const string TimeZoneNotAllowed = "profiles.time_zone_not_allowed";
     public const string InvalidFacility = "profiles.invalid_facility";
     public const string InvalidThemeMode = "profiles.invalid_theme_mode";
+    public const string InvalidHourCycle = "profiles.invalid_hour_cycle";
 }

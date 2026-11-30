@@ -149,7 +149,7 @@ public sealed class DisplayPreferenceState(IDisplayPreferenceService service, IJ
     {
         var identityVersion = _identityVersion;
         var uiCulture = _uiCulture ?? throw new PresentationValidationException("DisplaySettingsLoading");
-        _ = EffectiveDisplaySettings.Create(new(value.DistanceUnit, value.SpeedUnit, value.TimeMode, value.TimeZoneId, value.DateTimeCulture), _browserZone!, _browserLocale!, uiCulture);
+        _ = EffectiveDisplaySettings.Create(new(value.DistanceUnit, value.SpeedUnit, value.TimeMode, value.TimeZoneId, value.DateTimeCulture, HourCycle: value.HourCycle), _browserZone!, _browserLocale!, uiCulture);
         var saved = await service.SaveAsync(value, token);
         token.ThrowIfCancellationRequested();
         if (identityVersion != _identityVersion) throw new OperationCanceledException("The authenticated identity changed during the preference save.", token);

@@ -45,15 +45,19 @@ public static class RiderSessionChartView
     };
 
     /// <summary>About six time-of-day labels over the session, on whole minutes; markers only for short series.</summary>
-    public static TimeSeriesChartOptions Options(TimeSpan sessionLength, bool markers)
+    /// <remarks>
+    /// With <paramref name="culture"/> (the display date/time culture) the labels use its patterns, so the
+    /// chosen 12/24-hour clock applies; without it they use the standard "t"/"T" formats.
+    /// </remarks>
+    public static TimeSeriesChartOptions Options(TimeSpan sessionLength, bool markers, System.Globalization.CultureInfo? culture = null)
     {
         var minutes = Math.Max(1, (int)Math.Ceiling(sessionLength.TotalMinutes / 6));
         return new TimeSeriesChartOptions
         {
             ShowDataMarkers = markers,
             TimeLabelSpacing = TimeSpan.FromMinutes(minutes),
-            TimeLabelFormat = "t",
-            TooltipTimeLabelFormat = "T"
+            TimeLabelFormat = culture?.DateTimeFormat.ShortTimePattern ?? "t",
+            TooltipTimeLabelFormat = culture?.DateTimeFormat.LongTimePattern ?? "T"
         };
     }
 }

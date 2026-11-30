@@ -123,7 +123,8 @@ internal static class BffEndpoints
             IDisplayPreferenceService preferences,
             CancellationToken cancellationToken) =>
             Results.Ok(await preferences.SaveAsync(new VeloTime.Module.Profiles.Interface.Data.UpdateDisplayPreferenceRequest(
-                request.DistanceUnit, request.SpeedUnit, request.TimeMode, request.TimeZoneId, request.DateTimeCulture), cancellationToken)));
+                request.DistanceUnit, request.SpeedUnit, request.TimeMode, request.TimeZoneId, request.DateTimeCulture,
+                request.HourCycle), cancellationToken)));
         api.MapPut("/profile/preferences/display/theme", async (
             VeloTime.Module.Profiles.Interface.Data.UpdateThemePreferenceRequest? request,
             IDisplayPreferenceService preferences,

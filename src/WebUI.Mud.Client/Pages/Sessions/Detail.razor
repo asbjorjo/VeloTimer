@@ -75,7 +75,7 @@
             else
             {
                 <TrendChart Key="speed" Series="speed" EmptyText="@L["SessionChartEmpty"]"
-                            Options="@RiderSessionChartView.Options(session.TimeOnTrack, speed.Sum(series => series.Data.Count) <= 40)" />
+                            Options="@RiderSessionChartView.Options(session.TimeOnTrack, speed.Sum(series => series.Data.Count) <= 40, Display.DateTimeCulture)" />
                 @if (_samplesTruncated)
                 {
                     <MudText Typo="Typo.caption" Class="vt-muted">@L["SessionSamplesTruncated"]</MudText>
@@ -205,7 +205,7 @@
                     var itemTimes = ItemTimes();
                     <TrendChart Key="item-times" Title="@L["SessionItemTimesChart"]" Note="@L["SessionItemTimesChartNote"]" Height="220px"
                                 Series="@([itemTimes])" EmptyText="@L["SessionChartEmpty"]"
-                                Options="@RiderSessionChartView.Options(_detail.Session.TimeOnTrack, itemTimes.Data.Count <= 40)" />
+                                Options="@RiderSessionChartView.Options(_detail.Session.TimeOnTrack, itemTimes.Data.Count <= 40, Display.DateTimeCulture)" />
                     <div class="table-scroll mt-4" tabindex="0" role="region" aria-label="@L["SessionEntries"]">
                         <table class="vt-results-table vt-session-table" data-table="entries">
                             <thead>

@@ -19,9 +19,13 @@ public sealed record UpdateLanguagePreferenceRequest(string? Language);
 /// chosen one, so the browser keeps its own choice. Not part of <see cref="UpdateDisplayPreferenceRequest"/>;
 /// set it with <see cref="UpdateThemePreferenceRequest"/>.
 /// </param>
+/// <param name="HourCycle">
+/// Clock used for shown times: <c>h12</c> (12-hour with AM/PM) or <c>h23</c> (24-hour). Null follows the
+/// date/time culture. Independent of the UI language and the date/time culture.
+/// </param>
 public sealed record DisplayPreferenceDTO(
     string DistanceUnit, string SpeedUnit, string TimeMode, string? TimeZoneId, string? DateTimeCulture = null,
-    string? ThemeMode = null);
+    string? ThemeMode = null, string? HourCycle = null);
 
 /// <summary>Replaces all display preferences as one complete snapshot.</summary>
 /// <remarks>Browser and UTC modes require a null time-zone ID; timeZone mode requires a valid IANA ID.</remarks>
@@ -31,8 +35,12 @@ public sealed record DisplayPreferenceDTO(
 /// Null or omission follows the resolved UI language; <c>browser</c> explicitly uses the browser locale;
 /// <c>en</c> and <c>nb-NO</c> explicitly select a supported formatting culture.
 /// </param>
+/// <param name="HourCycle">
+/// <c>h12</c> or <c>h23</c> to force a 12- or 24-hour clock; null or omission follows the date/time culture.
+/// </param>
 public sealed record UpdateDisplayPreferenceRequest(
-    string DistanceUnit, string SpeedUnit, string TimeMode, string? TimeZoneId, string? DateTimeCulture = null);
+    string DistanceUnit, string SpeedUnit, string TimeMode, string? TimeZoneId, string? DateTimeCulture = null,
+    string? HourCycle = null);
 
 /// <summary>Sets only the saved theme mode; the other display preferences are left as they are.</summary>
 /// <param name="ThemeMode">Exactly <c>system</c>, <c>light</c> or <c>dark</c>.</param>
