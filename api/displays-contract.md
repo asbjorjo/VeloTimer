@@ -208,7 +208,7 @@ takes the earlier instant.
 | `previousSeason` | the season before `season` |
 | `allTime` | no bounds |
 | `lastNDays` | local midnight N-1 days ago to tomorrow's midnight (today and the N-1 days before; `days: 1` equals today) |
-| `fixedWindow` | `fromUtc` to `toUtc` as saved |
+| `fixedWindow` | `fromUtc` to `toUtc` as saved (the admin editor's "Custom period": a start date and optional time, and an end date and optional exclusive end time, in the display's zone; no end time ends at the midnight after the end date) |
 
 Bounds go to the Statistics latest, leaderboard and lap-totals reads as round-trip UTC strings (`"O"`, with
 `+00:00`), URL-encoded by the generated client. The generated client sends the activity bounds as whole UTC seconds

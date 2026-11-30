@@ -1341,11 +1341,15 @@
   <data name="DisplaysPeriodPreviousSeason" xml:space="preserve"><value>Forrige sesong</value></data>
   <data name="DisplaysPeriodAllTime" xml:space="preserve"><value>Alle tider</value></data>
   <data name="DisplaysPeriodLastNDays" xml:space="preserve"><value>Siste dager</value></data>
-  <data name="DisplaysPeriodFixedWindow" xml:space="preserve"><value>Faste datoer</value></data>
+  <data name="DisplaysPeriodFixedWindow" xml:space="preserve"><value>Egendefinert periode</value></data>
   <data name="DisplaysDays" xml:space="preserve"><value>Antall dager</value></data>
-  <data name="DisplaysFromDate" xml:space="preserve"><value>Første dag</value></data>
-  <data name="DisplaysToDate" xml:space="preserve"><value>Siste dag</value></data>
-  <data name="DisplaysFixedWindowHelp" xml:space="preserve"><value>Hele dager i skjermens tidssone ({0}), begge dagene medregnet.</value></data>
+  <data name="DisplaysFromDate" xml:space="preserve"><value>Startdato</value></data>
+  <data name="DisplaysToDate" xml:space="preserve"><value>Sluttdato</value></data>
+  <data name="DisplaysFixedWindowHelp" xml:space="preserve"><value>Datoer og klokkeslett i skjermens tidssone ({0}). Perioden går fra start til sluttidspunktet; uten sluttidspunkt er hele sluttdatoen med.</value></data>
+  <data name="DisplaysFromTime" xml:space="preserve"><value>Starttid</value></data>
+  <data name="DisplaysFromTimePlaceholder" xml:space="preserve"><value>Midnatt</value></data>
+  <data name="DisplaysToTime" xml:space="preserve"><value>Sluttid</value></data>
+  <data name="DisplaysToTimePlaceholder" xml:space="preserve"><value>Dagens slutt</value></data>
   <data name="DisplaysRows" xml:space="preserve"><value>Rader</value></data>
   <data name="DisplaysRowsHelp" xml:space="preserve"><value>{0}–{1} rader, {2} når tomt. Rader som ikke får plass, kuttes.</value></data>
   <data name="DisplaysColumns" xml:space="preserve"><value>Kolonner</value></data>

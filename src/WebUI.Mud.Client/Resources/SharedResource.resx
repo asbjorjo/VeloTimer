@@ -1341,11 +1341,15 @@
   <data name="DisplaysPeriodPreviousSeason" xml:space="preserve"><value>Previous season</value></data>
   <data name="DisplaysPeriodAllTime" xml:space="preserve"><value>All time</value></data>
   <data name="DisplaysPeriodLastNDays" xml:space="preserve"><value>Last days</value></data>
-  <data name="DisplaysPeriodFixedWindow" xml:space="preserve"><value>Fixed dates</value></data>
+  <data name="DisplaysPeriodFixedWindow" xml:space="preserve"><value>Custom period</value></data>
   <data name="DisplaysDays" xml:space="preserve"><value>Number of days</value></data>
-  <data name="DisplaysFromDate" xml:space="preserve"><value>First day</value></data>
-  <data name="DisplaysToDate" xml:space="preserve"><value>Last day</value></data>
-  <data name="DisplaysFixedWindowHelp" xml:space="preserve"><value>Whole days in the screen's time zone ({0}), both days included.</value></data>
+  <data name="DisplaysFromDate" xml:space="preserve"><value>Start date</value></data>
+  <data name="DisplaysToDate" xml:space="preserve"><value>End date</value></data>
+  <data name="DisplaysFixedWindowHelp" xml:space="preserve"><value>Dates and times in the screen's time zone ({0}). The period runs from the start up to the end time; without an end time the whole end date is included.</value></data>
+  <data name="DisplaysFromTime" xml:space="preserve"><value>Start time</value></data>
+  <data name="DisplaysFromTimePlaceholder" xml:space="preserve"><value>Midnight</value></data>
+  <data name="DisplaysToTime" xml:space="preserve"><value>End time</value></data>
+  <data name="DisplaysToTimePlaceholder" xml:space="preserve"><value>End of day</value></data>
   <data name="DisplaysRows" xml:space="preserve"><value>Rows</value></data>
   <data name="DisplaysRowsHelp" xml:space="preserve"><value>{0}–{1} rows, {2} when empty. Rows that do not fit are cut.</value></data>
   <data name="DisplaysColumns" xml:space="preserve"><value>Columns</value></data>

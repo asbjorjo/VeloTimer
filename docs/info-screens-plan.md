@@ -73,7 +73,7 @@ A display belongs to one facility and holds a header, a footer and an ordered li
 | Text | short formatted text (bold, italic, line breaks) | new, for announcements |
 | Image | an asset, fit or fill | new, posters and sponsors |
 
-**Periods:** Today, This week, This month, Season (start and end month set on the display, default September to March), Previous season, All time, Last N days, and Fixed window (from and to dates, for challenges like Sola 300). Periods resolve to UTC bounds on the server at request time, using the display's time zone.
+**Periods:** Today, This week, This month, Season (start and end month set on the display, default September to March), Previous season, All time, Last N days, and Custom period (`fixedWindow`: start and end date, each with an optional time of day, for challenges like Sola 300; without an end time the whole end date is included). Periods resolve to UTC bounds on the server at request time, using the display's time zone.
 
 ## Data from Statistics
 

@@ -397,11 +397,60 @@ public sealed class DisplayAdministrationTests
     }
 
     [Fact]
-    public void DraftKeepsFixedWindowBoundsThatAreNotLocalMidnightsUntilTheirDatesChange()
+    public void DraftSendsCustomPeriodTimesInTheScreenZone()
     {
-        // 12:00 Oslo on 24 Dec to 18:30 Oslo on 31 Dec: shown as 24–31 Dec, but not local midnights.
-        var from = new DateTimeOffset(2026, 12, 24, 11, 0, 0, TimeSpan.Zero);
-        var to = new DateTimeOffset(2026, 12, 31, 17, 30, 0, TimeSpan.Zero);
+        var oslo = TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo");
+        var panel = new DisplayPanelDraft
+        {
+            Kind = DisplayPanelKind.LapTotals, PeriodKind = DisplayPeriodKind.FixedWindow,
+            FromDate = new DateTime(2026, 12, 24), FromTime = new TimeSpan(18, 0, 0),
+            ToDate = new DateTime(2026, 12, 26), ToTime = new TimeSpan(12, 30, 0)
+        };
+        var period = panel.ToDto(oslo).Settings.Period!;
+        Assert.Equal(new DateTimeOffset(2026, 12, 24, 17, 0, 0, TimeSpan.Zero), period.FromUtc);
+        Assert.Equal(new DateTimeOffset(2026, 12, 26, 11, 30, 0, TimeSpan.Zero), period.ToUtc);
+
+        // An empty or midnight end time includes the whole end date.
+        panel.ToTime = null;
+        Assert.Equal(new DateTimeOffset(2026, 12, 26, 23, 0, 0, TimeSpan.Zero), panel.ToDto(oslo).Settings.Period!.ToUtc);
+        panel.ToTime = TimeSpan.Zero;
+        Assert.Equal(new DateTimeOffset(2026, 12, 26, 23, 0, 0, TimeSpan.Zero), panel.ToDto(oslo).Settings.Period!.ToUtc);
+
+        // Summer time: 18:00 Oslo is 16:00 UTC; a wall clock in the spring-forward gap moves past it.
+        panel.FromDate = new DateTime(2026, 7, 1);
+        Assert.Equal(new DateTimeOffset(2026, 7, 1, 16, 0, 0, TimeSpan.Zero), panel.ToDto(oslo).Settings.Period!.FromUtc);
+        Assert.Equal(new DateTimeOffset(2026, 3, 29, 1, 0, 0, TimeSpan.Zero), DisplayPanelDraft.Wall(new DateTime(2026, 3, 29), new TimeSpan(2, 30, 0), oslo));
+    }
+
+    [Fact]
+    public void DraftLoadsCustomPeriodTimesAndRoundTripsThem()
+    {
+        var oslo = TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo");
+        var from = new DateTimeOffset(2026, 12, 24, 17, 0, 0, TimeSpan.Zero);
+        var to = new DateTimeOffset(2026, 12, 31, 23, 0, 0, TimeSpan.Zero);
+        var panel = DisplayPanelDraft.From(new(0, DisplayPanelKind.LapTotals,
+            new(Period: new(DisplayPeriodKind.FixedWindow, FromUtc: from, ToUtc: to))), oslo);
+        Assert.Equal((new DateTime(2026, 12, 24), new TimeSpan(18, 0, 0)), (panel.FromDate, panel.FromTime));
+        // An end at local midnight is the whole previous day, with no end time.
+        Assert.Equal(new DateTime(2026, 12, 31), panel.ToDate);
+        Assert.Null(panel.ToTime);
+
+        var copy = panel.Copy();
+        copy.ToTime = new TimeSpan(20, 0, 0);
+        var period = copy.ToDto(oslo).Settings.Period!;
+        Assert.Equal(from, period.FromUtc);
+        Assert.Equal(new DateTimeOffset(2026, 12, 31, 19, 0, 0, TimeSpan.Zero), period.ToUtc);
+
+        var reloaded = DisplayPanelDraft.From(copy.ToDto(oslo), oslo);
+        Assert.Equal((new DateTime(2026, 12, 31), new TimeSpan(20, 0, 0)), (reloaded.ToDate, reloaded.ToTime));
+    }
+
+    [Fact]
+    public void DraftKeepsCustomPeriodBoundsOffTheMinuteUntilTheirDateOrTimeChanges()
+    {
+        // 12:00:30 Oslo on 24 Dec to 18:30:15 Oslo on 31 Dec (set through the API): shown as 12:00 and 18:30.
+        var from = new DateTimeOffset(2026, 12, 24, 11, 0, 30, TimeSpan.Zero);
+        var to = new DateTimeOffset(2026, 12, 31, 17, 30, 15, TimeSpan.Zero);
         var dto = DisplayEditorDraft.New(Guid.NewGuid(), "Window", "window") with
         {
             TimeZone = "Europe/Oslo",
@@ -410,8 +459,8 @@ public sealed class DisplayAdministrationTests
         };
         var draft = DisplayEditorDraft.From(dto);
         var panel = draft.Pages[0].Panels[0];
-        Assert.Equal(new DateTime(2026, 12, 24), panel.FromDate);
-        Assert.Equal(new DateTime(2026, 12, 31), panel.ToDate);
+        Assert.Equal((new DateTime(2026, 12, 24), new TimeSpan(12, 0, 0)), (panel.FromDate, panel.FromTime));
+        Assert.Equal((new DateTime(2026, 12, 31), new TimeSpan(18, 30, 0)), (panel.ToDate, panel.ToTime));
 
         // An unrelated edit sends the bounds back as loaded.
         draft.Name = "Renamed";
@@ -419,15 +468,16 @@ public sealed class DisplayAdministrationTests
         Assert.Equal(from, period.FromUtc);
         Assert.Equal(to, period.ToUtc);
 
-        // The drawer works on a copy; changing one date moves only that bound to the local midnight.
+        // The drawer works on a copy; changing one date moves only that bound, to the shown time on the new date.
+        var oslo = TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo");
         var copy = panel.Copy();
         copy.ToDate = new DateTime(2027, 1, 1);
-        period = copy.ToDto(TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo")).Settings.Period!;
+        period = copy.ToDto(oslo).Settings.Period!;
         Assert.Equal(from, period.FromUtc);
-        Assert.Equal(new DateTimeOffset(2027, 1, 1, 23, 0, 0, TimeSpan.Zero), period.ToUtc);
-        copy.FromDate = new DateTime(2026, 12, 25);
-        period = copy.ToDto(TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo")).Settings.Period!;
-        Assert.Equal(new DateTimeOffset(2026, 12, 24, 23, 0, 0, TimeSpan.Zero), period.FromUtc);
+        Assert.Equal(new DateTimeOffset(2027, 1, 1, 17, 30, 0, TimeSpan.Zero), period.ToUtc);
+        copy.FromTime = null;
+        period = copy.ToDto(oslo).Settings.Period!;
+        Assert.Equal(new DateTimeOffset(2026, 12, 23, 23, 0, 0, TimeSpan.Zero), period.FromUtc);
     }
 
     // Images
