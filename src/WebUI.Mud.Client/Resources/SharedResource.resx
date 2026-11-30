@@ -981,6 +981,7 @@
   <data name="SessionChartEmpty" xml:space="preserve"><value>Nothing to chart for this session.</value></data>
   <data name="SessionItemTimesChart" xml:space="preserve"><value>Time per attempt</value></data>
   <data name="SessionItemTimesChartNote" xml:space="preserve"><value>Seconds for each valid attempt at the chosen item, through the session.</value></data>
+  <data name="SessionItemTimesSetNote" xml:space="preserve"><value>Seconds for each valid attempt at the chosen item, through the set.</value></data>
   <data name="SessionExportCsv" xml:space="preserve"><value>Download CSV</value></data>
   <data name="SessionExportFit" xml:space="preserve"><value>Download FIT</value></data>
   <data name="SessionExportFitHint" xml:space="preserve"><value>Activity file with laps for Strava, Garmin Connect, intervals.icu and other training logs</value></data>
@@ -1004,6 +1005,8 @@
   <data name="SessionSetName" xml:space="preserve"><value>Set {0}</value></data>
   <data name="SessionBreakBefore" xml:space="preserve"><value>Break before</value></data>
   <data name="SessionSetBests" xml:space="preserve"><value>Best results</value></data>
+  <data name="SessionSetChart" xml:space="preserve"><value>Chart for the set</value></data>
+  <data name="SessionSetNoEntries" xml:space="preserve"><value>No results for this item in this set.</value></data>
   <data name="HomeFacilityMarker" xml:space="preserve">
     <value>home</value>
   </data>

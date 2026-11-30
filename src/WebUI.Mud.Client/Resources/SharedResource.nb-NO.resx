@@ -981,6 +981,7 @@
   <data name="SessionChartEmpty" xml:space="preserve"><value>Ingenting å vise i diagram for denne økten.</value></data>
   <data name="SessionItemTimesChart" xml:space="preserve"><value>Tid per forsøk</value></data>
   <data name="SessionItemTimesChartNote" xml:space="preserve"><value>Sekunder for hvert gyldige forsøk på valgt element, gjennom økten.</value></data>
+  <data name="SessionItemTimesSetNote" xml:space="preserve"><value>Sekunder for hvert gyldige forsøk på valgt element, gjennom draget.</value></data>
   <data name="SessionExportCsv" xml:space="preserve"><value>Last ned CSV</value></data>
   <data name="SessionExportFit" xml:space="preserve"><value>Last ned FIT</value></data>
   <data name="SessionExportFitHint" xml:space="preserve"><value>Aktivitetsfil med runder for Strava, Garmin Connect, intervals.icu og andre treningslogger</value></data>
@@ -1004,6 +1005,8 @@
   <data name="SessionSetName" xml:space="preserve"><value>Drag {0}</value></data>
   <data name="SessionBreakBefore" xml:space="preserve"><value>Pause før</value></data>
   <data name="SessionSetBests" xml:space="preserve"><value>Beste resultater</value></data>
+  <data name="SessionSetChart" xml:space="preserve"><value>Graf for draget</value></data>
+  <data name="SessionSetNoEntries" xml:space="preserve"><value>Ingen resultater for dette elementet i dette draget.</value></data>
   <data name="HomeFacilityMarker" xml:space="preserve">
     <value>hjemme</value>
   </data>
