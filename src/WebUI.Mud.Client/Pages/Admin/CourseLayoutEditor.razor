@@ -476,7 +476,7 @@
     private sealed record AssignmentRow(DateTimeOffset? ValidFromUtc, DateTimeOffset? ValidToUtc, bool InUse);
     private async Task ConfirmNavigation(LocationChangingContext context)
     {
-        if (_dirty && await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["DiscardLayoutChanges"], yesText: L["Delete"], cancelText: L["KeepEditingAction"]) != true) context.PreventNavigation();
+        if (_dirty && await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["DiscardLayoutChanges"], yesText: L["Discard"], cancelText: L["KeepEditingAction"]) != true) context.PreventNavigation();
     }
     private string ErrorFor(HttpRequestException exception) => exception.StatusCode switch
     {

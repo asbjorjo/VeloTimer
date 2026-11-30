@@ -685,6 +685,7 @@
     private void OpenPanel(DisplayPageDraft page, DisplayPanelDraft working, DisplayPanelDraft? original)
     {
         _panelPage = page; _panel = working; _panelOriginal = original; _panelIsNew = original is null; _panelError = null;
+        _panelStart = FormSnapshot.Of(working);
         _panelErrors = new Dictionary<string, string[]>();
         if (original is not null)
         {
@@ -719,7 +720,14 @@
         Changed();
     }
 
-    private void ClosePanel() { _panel = null; _panelPage = null; _panelOriginal = null; }
+    private string _panelStart = "";
+    private async Task ClosePanel()
+    {
+        // Closes freely when the panel is unchanged; asks before dropping edits that were not applied.
+        if (_panel is { } panel && FormSnapshot.Of(panel) != _panelStart &&
+            await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["UnsavedChangesLost"], yesText: L["DisplaysDiscard"], cancelText: L["KeepEditingAction"]) != true) return;
+        _panel = null; _panelPage = null; _panelOriginal = null;
+    }
 
     // Saving
 

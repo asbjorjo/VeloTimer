@@ -109,6 +109,7 @@
   <data name="DiscardChanges" xml:space="preserve"><value>Forkaste endringene?</value></data>
   <data name="UnsavedChangesLost" xml:space="preserve"><value>Ulagrede endringer går tapt.</value></data>
   <data name="KeepEditingAction" xml:space="preserve"><value>Fortsett redigering</value></data>
+  <data name="Discard" xml:space="preserve"><value>Forkast</value></data>
   <data name="Save" xml:space="preserve"><value>Lagre</value></data><data name="Saved" xml:space="preserve"><value>Lagret.</value></data>
   <data name="Refresh" xml:space="preserve"><value>Oppdater</value></data><data name="Search" xml:space="preserve"><value>Søk</value></data>
   <data name="NoFacilities" xml:space="preserve"><value>Ingen anlegg.</value></data>

@@ -109,6 +109,7 @@
   <data name="DiscardChanges" xml:space="preserve"><value>Discard changes?</value></data>
   <data name="UnsavedChangesLost" xml:space="preserve"><value>Unsaved changes will be lost.</value></data>
   <data name="KeepEditingAction" xml:space="preserve"><value>Keep editing</value></data>
+  <data name="Discard" xml:space="preserve"><value>Discard</value></data>
   <data name="Save" xml:space="preserve"><value>Save</value></data><data name="Saved" xml:space="preserve"><value>Saved.</value></data>
   <data name="Refresh" xml:space="preserve"><value>Refresh</value></data><data name="Search" xml:space="preserve"><value>Search</value></data>
   <data name="NoFacilities" xml:space="preserve"><value>No facilities.</value></data>
