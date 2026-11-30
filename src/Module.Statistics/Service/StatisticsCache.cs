@@ -20,6 +20,8 @@ public static class StatisticsCacheTags
 {
     // Both cached query shapes embed StatisticsItem and configuration data.
     public const string ConfigurationDefinitions = "Statistics.ConfigurationDefinitions";
+    // Cached public leaderboards (Hall of Fame) embed profile names and visibility.
+    public const string PublicLeaderboards = "Statistics.PublicLeaderboards";
 }
 
 public readonly record struct SimpleStatisticsCacheIdentity(Guid ConfigId, Guid CoursePointEndId)

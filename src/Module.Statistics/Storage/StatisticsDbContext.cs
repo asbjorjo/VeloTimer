@@ -167,9 +167,32 @@ public class StatisticsDbContext : BaseDbContext
                 .IsCreatedConcurrently();
             // Unfiltered administrative pages need time-first ordering without equality prefixes.
             // One B-tree supports newest-first backward and previous-page forward scans.
+            // The included columns let the public best-results window (Today, best in the last
+            // 30 days) run as an index-only scan over the time range instead of a heap scan.
             e.HasIndex(s => new { s.TimeEnd, s.Id })
+                .IncludeProperties(s => new
+                {
+                    s.IsValid, s.StatisticsItemId, s.StatsProfileUserId, s.Duration, s.Speed, s.FacilityId
+                })
                 .IsCreatedConcurrently()
                 .HasDatabaseName("ix_statistics_entry_time_end_id");
+            // Hall of Fame: one short probe per public profile finds its best valid entry
+            // (time categories by duration, all-facility lap by speed), and the lap totals
+            // aggregate streams per profile as an index-only scan. PostgreSQL-only: the
+            // partial-index filter uses the snake_case column name.
+            if (Database.IsNpgsql())
+            {
+                e.HasIndex(s => new { s.StatisticsItemId, s.StatsProfileUserId, s.Duration, s.TimeEnd, s.Id })
+                    .IncludeProperties(s => new { s.DistanceMetres })
+                    .HasFilter("is_valid")
+                    .IsCreatedConcurrently()
+                    .HasDatabaseName("ix_statistics_entry_hall_of_fame_duration");
+                e.HasIndex(s => new { s.StatisticsItemId, s.StatsProfileUserId, s.Speed, s.TimeEnd, s.Id })
+                    .IsDescending(false, false, true, false, false)
+                    .HasFilter("is_valid")
+                    .IsCreatedConcurrently()
+                    .HasDatabaseName("ix_statistics_entry_hall_of_fame_speed");
+            }
             // One non-partial B-tree per sort supports both directions and UUID ties.
             e.HasIndex(s => new { s.Duration, s.Id })
                 .IsCreatedConcurrently()
