@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.109"></a>
+## [2.1.0-alpha.109](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.109) (2026-11-30)
+
+### Features
+
+* **notifications:** pick notice recipients and roles instead of typing raw values ([#247](https://www.github.com/asbjorjo/VeloTimer/issues/247)) ([4f65596](https://www.github.com/asbjorjo/VeloTimer/commit/4f65596ee29aa5342e81001d0448b811b924117b))
+
 <a name="2.1.0-alpha.108"></a>
 ## [2.1.0-alpha.108](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.108) (2026-11-30)
 
