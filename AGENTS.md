@@ -40,7 +40,7 @@ These files change together; keep them in one commit.
 ### Local validation
 
 - **PostgreSQL integration tests** skip silently unless their connection variables are set. Start a disposable server (`docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=outbox-tests postgres:17-alpine`) and export the same variables as [CI](.github/workflows/ci.yml): `VELOTIME_TEST_OUTBOX_POSTGRES`, `VELOTIME_TEST_STATISTICS_POSTGRES`, `FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION`, `NOTIFICATIONS_API_TEST_ADMIN_CONNECTION`, `DISPLAYS_API_TEST_ADMIN_CONNECTION`, and `ACCESS_API_TEST_ADMIN_CONNECTION`, each `Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests`. A skipped test is not a pass.
-- **Charts** (CI runs these only for `master`): `helm dependency update` for each chart and subchart, `helm lint` and `helm template` for `velotime-library`, `velotime-bootstrap`, `velotime-migration`, and `velotime`, then `python3 -m unittest discover -s charts/tests -v`. See [charts-ci.yml](.github/workflows/charts-ci.yml).
+- **Charts** (CI runs these only for `master`): `helm dependency update` for each chart and subchart, `helm lint` and `helm template` for `velotime-library`, `velotime-migration`, and `velotime`, then `python3 -m unittest discover -s charts/tests -v`. See [charts-ci.yml](.github/workflows/charts-ci.yml).
 - **Workflows and YAML**: `actionlint` and `yamllint` are installed in the devcontainer.
 - **UI**: `playwright-cli` is installed in the devcontainer for browser checks against a running AppHost.
 

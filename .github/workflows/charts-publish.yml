@@ -18,7 +18,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     env:
-      APP_CHARTS: velotime-bootstrap velotime-migration velotime
+      APP_CHARTS: velotime-migration velotime
     steps:
       - uses: actions/checkout@v4
         with:
