@@ -158,13 +158,6 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-results-table .placeholder-row td { border-bottom-color: transparent; }
 .vt-results-table .result-row:hover { background: var(--vt-hover); }
 .vt-results-table .result-row.highlight { background: color-mix(in srgb, var(--vt-track-blue) 10%, transparent); box-shadow: inset 4px 0 0 var(--vt-track-blue); }
-/* Compact results (Today's laps): no horizontal scroll on phones; two short value columns share the width with the rider. */
-.vt-results-compact .vt-results-table { min-width: 0; }
-@media (max-width: 600px) {
-  .vt-results-compact .vt-results-table .rank-column { width: 44px; }
-  .vt-results-compact .vt-results-table .value-column { width: 27%; }
-  .vt-results-compact .vt-results-table th, .vt-results-compact .vt-results-table td { padding: 8px 8px; }
-}
 /* Wide tables scroll inside their own region, never the page. */
 .table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
 /* Edge shadows hint that more columns are off to the side; the covers scroll with the content and hide them at each end. */

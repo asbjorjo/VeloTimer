@@ -82,7 +82,7 @@ public sealed class StatisticsTableRenderingTests
             {
                 lapRequest = Assert.IsType<VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsRequest>(args[0]);
                 return new VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsDTO(true, Guid.NewGuid(),
-                    [new(1, "Lapper", 1234, 308_500), new(2, "Pursuer", 96, 24_000)]);
+                    [new(1, "Lapper", 1234, 308_500), new(1, "Pursuer", 1234, 24_000), new(3, "Sprinter", 96, 24_000)]);
             }
             if (method.Name == nameof(IStatisticsService.GetActivityAsync))
             {
@@ -136,12 +136,15 @@ public sealed class StatisticsTableRenderingTests
         Assert.Contains("53.300 km/h", html);
         Assert.DoesNotContain("Best times - last 30 days", html);
 
-        // Today's lap ranking reads the lap-totals query for today only (open end, so Statistics can reuse it), by lap count.
+        // The Most laps tile reads the lap-totals query for today only (open end, so Statistics can reuse it), by lap count,
+        // and sits among Today's best right after the lap item.
         Assert.Equal(new VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsRequest(null, activityFrom!.Value, null, 10, VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsMeasure.Laps), lapRequest);
-        Assert.Contains("data-testid=\"today-laps\"", html);
-        Assert.Contains("Laps today", html);
-        Assert.Contains("1,234", html);
-        Assert.Contains("308.5 km", html);
+        Assert.Contains("data-testid=\"today-most-laps\"", html);
+        Assert.Contains("Most laps", html);
+        Assert.Contains("1,234<span class=\"vt-stat-unit\">laps</span>", html);
+        // Pursuer ties on laps, so the leader is named with how many share the count.
+        Assert.Matches("Lapper (\\+|&#x2B;)1 (·|&#xB7;) 308.5 km", html);
+        Assert.True(html.IndexOf("today-most-laps", StringComparison.Ordinal) < html.IndexOf("Sprinter", StringComparison.Ordinal));
     }
 
     [Theory]
