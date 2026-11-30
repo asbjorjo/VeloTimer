@@ -162,7 +162,17 @@ builder.Services
     .AddDefaultAccessTokenResiliency()
     .AddUserAccessTokenHandler();
 
+builder.Services
+    .AddExportClient()
+    .AddDefaultAccessTokenResiliency()
+    .AddUserAccessTokenHandler();
+// Strava's webhook is anonymous: forwarded to the Export API without a token (it can only remove data there).
+builder.Services.AddHttpClient(VeloTime.WebUI.Mud.Endpoints.ExportEndpoints.WebhookClient,
+    client => client.BaseAddress = new Uri("https+http://module-export-api"));
+
 builder.Services.AddScoped<IProfileService, ProfileService>();
+builder.Services.AddScoped<ExportService>();
+builder.Services.AddScoped<IExportService>(provider => provider.GetRequiredService<ExportService>());
 builder.Services.AddScoped<WebUiCache>();
 builder.Services.AddScoped<IDisplayPreferenceService, DisplayPreferenceService>();
 builder.Services.AddScoped<IHomeFacilityService, HomeFacilityService>();
@@ -226,6 +236,7 @@ app.MapRazorComponents<App>()
 
 app.MapGroup("/authentication").MapLoginAndLogout();
 app.MapBffEndpoints();
+app.MapExportRedirectEndpoints();
 app.MapNotificationBffEndpoints();
 app.MapDisplayScreenEndpoints();
 app.MapDisplayAdministrationBffEndpoints();

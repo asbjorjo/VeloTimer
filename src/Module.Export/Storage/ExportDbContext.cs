@@ -1,0 +1,62 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+using VeloTime.Module.Common;
+using VeloTime.Module.Export.Interface;
+using VeloTime.Module.Export.Model;
+
+namespace VeloTime.Module.Export.Storage;
+
+/// <summary>The <c>export</c> schema: service connections, export jobs and the Data Protection key ring.</summary>
+public sealed class ExportDbContext(DbContextOptions<ExportDbContext> options) : BaseDbContext(options), IDataProtectionKeyContext
+{
+    public DbSet<ExportConnection> Connections => Set<ExportConnection>();
+    public DbSet<ExportJob> Jobs => Set<ExportJob>();
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema("export");
+
+        modelBuilder.Entity<ExportConnection>(entity =>
+        {
+            entity.ToTable("connection");
+            entity.HasKey(c => new { c.UserId, c.Provider });
+            entity.Property(c => c.Provider).HasMaxLength(32);
+            entity.Property(c => c.RemoteAccountId).HasMaxLength(64);
+            entity.HasIndex(c => new { c.Provider, c.RemoteAccountId });
+            entity.Property(c => c.Scopes).HasMaxLength(200);
+            entity.Property(c => c.Status).HasConversion<string>().HasMaxLength(32);
+        });
+
+        modelBuilder.Entity<ExportJob>(entity =>
+        {
+            entity.ToTable("job");
+            entity.HasKey(j => j.Id);
+            entity.Property(j => j.Id).ValueGeneratedNever();
+            entity.Property(j => j.Provider).HasMaxLength(32);
+            entity.Property(j => j.Status).HasConversion<string>().HasMaxLength(32);
+            entity.Property(j => j.Format).HasMaxLength(8);
+            entity.Property(j => j.Name).HasMaxLength(ExportLimits.MaximumNameLength);
+            entity.Property(j => j.Description).HasMaxLength(ExportLimits.MaximumDescriptionLength);
+            entity.Property(j => j.ContentHash).HasMaxLength(64);
+            entity.Property(j => j.ExternalId).HasMaxLength(100);
+            entity.Property(j => j.UploadId).HasMaxLength(64);
+            entity.Property(j => j.RemoteActivityId).HasMaxLength(64);
+            entity.Property(j => j.Error).HasMaxLength(500);
+            entity.HasIndex(j => new { j.UserId, j.SessionId });
+            entity.HasIndex(j => new { j.Status, j.NextAttemptAt });
+            entity.HasIndex(j => new { j.Provider, j.RemoteActivityId });
+        });
+
+        modelBuilder.Entity<DataProtectionKey>().ToTable("data_protection_key");
+    }
+}
+
+public sealed class ExportDbContextFactory : IDesignTimeDbContextFactory<ExportDbContext>
+{
+    public ExportDbContext CreateDbContext(string[] args) => new(new DbContextOptionsBuilder<ExportDbContext>()
+        .UseNpgsql("Host=localhost;Database=velotime", o => o.MigrationsHistoryTable("__ef_migrations_history", "ef"))
+        .UseSnakeCaseNamingConvention()
+        .Options);
+}

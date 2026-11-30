@@ -10,6 +10,11 @@
       "items": [
         {
           "audience": "riders",
+          "en": "Send a session straight to Strava. Connect Strava once under Account, then press Send to Strava on a session. VeloTime only sends the sessions you choose, and you can disconnect at any time.",
+          "nb": "Send en økt rett til Strava. Koble til Strava én gang under Konto, og trykk så Send til Strava på en økt. VeloTime sender bare øktene du velger, og du kan koble fra når som helst."
+        },
+        {
+          "audience": "riders",
           "en": "Invite a coach. Under Account, create a one-time link and send it to your coach. They can then follow your sessions, results and charts. You can remove a coach at any time and see who has had access.",
           "nb": "Inviter en trener. Under Konto lager du en engangslenke som du sender til treneren din. Treneren kan da følge øktene, resultatene og grafene dine. Du kan fjerne en trener når som helst og se hvem som har hatt tilgang."
         },

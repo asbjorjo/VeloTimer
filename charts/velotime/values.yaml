@@ -120,6 +120,7 @@ migrationJobs:
     notifications: {}
     displays: {}
     access: {}
+    export: {}
 # Dev seed data (Sola Arena facility, timing installation, statistics items and info screens).
 # Runs as a hook after the schema migration Jobs, so it needs no migrations of its own.
 # Off by default; enable only in environments that should get the seed data.

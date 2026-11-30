@@ -1,0 +1,39 @@
+# When set, this Secret replaces the chart-managed Secret. It must include
+# ConnectionStrings__velotimedb, Export__Strava__ClientSecret and Export__Strava__WebhookVerifyToken.
+existingSecret: ""
+oidcAudience: ""
+# Rate limits and the upload queue assume one replica (docs/session-export-plan.md).
+replicaCount: 1
+database:
+  host: postgres-service
+  port: 5432
+  user: velotime
+  password: ""
+# The Strava app (https://www.strava.com/settings/api). Strava is offered only when clientId, clientSecret and
+# redirectUri are set. redirectUri is the WebUI's https://<host>/export/strava/callback; the app's
+# Authorization Callback Domain must be that host.
+strava:
+  clientId: ""
+  redirectUri: ""
+  # The push subscription's ID, from creating it once (README "Session export").
+  webhookSubscriptionId: ""
+  # Secrets, used only by the chart-managed Secret.
+  clientSecret: ""
+  webhookVerifyToken: ""
+image:
+  pullPolicy: IfNotPresent
+migration:
+  enabled: true
+  image:
+    pullPolicy: IfNotPresent
+service:
+  type: ClusterIP
+  port: 80
+global:
+  image:
+    repository: ghcr.io/asbjorjo/
+    tag: 2.1.0-alpha.106
+  oidcAudience: ""
+  oidcAuthority: ""
+  imagePullSecrets:
+    - name: ghcr

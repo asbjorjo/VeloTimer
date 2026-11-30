@@ -1,0 +1,125 @@
+@using VeloTime.Module.Export.Interface
+@inject IExportService Export
+@implements IDisposable
+
+@* "Send to Strava" on the rider's own session (docs/session-export-plan.md). Shown only while Strava is connected or
+   the session has been sent; the BFF builds the FIT file. Coaches never see it. *@
+@if (_job is { } job)
+{
+    <StatusChip Tone="@Tone(job.Status)" Text="@L[StatusKey(job.Status)]" State="@job.Status.ToString().ToLowerInvariant()"
+                Title="@job.Error" Class="vt-session-export" />
+    @if (job.RemoteUrl is { } url)
+    {
+        <MudButton Href="@url" Target="_blank" Rel="noopener" EndIcon="@Icons.Material.Filled.OpenInNew" Variant="Variant.Text"
+                   data-testid="export-remote-link">@L["ExportViewOnStrava"]</MudButton>
+    }
+}
+@if (CanSend)
+{
+    <MudButton OnClick="SendAsync" StartIcon="@Icons.Material.Filled.CloudUpload" Variant="Variant.Text" Disabled="_busy"
+               data-testid="export-send">@L["ExportSendStrava"]</MudButton>
+}
+@if (_failed is not null)
+{
+    <MudText Typo="Typo.body2" Class="mud-error-text" role="alert" data-testid="export-send-failed">@L[_failed]</MudText>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid SessionId { get; set; }
+    /// <summary>The activity title, in the rider's language.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    /// <summary>The activity description: best results in the rider's units.</summary>
+    [Parameter] public string? Description { get; set; }
+
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(3);
+    private const int MaximumPolls = 40;
+    private readonly CancellationTokenSource _lifetime = new();
+    private bool _connected, _busy;
+    private ExportJobDTO? _job;
+    private string? _failed;
+    private Guid _loaded;
+
+    /// <summary>A failed or deleted export can be sent again.</summary>
+    private bool CanSend => _connected && _job?.Status is null or ExportJobStatus.Failed or ExportJobStatus.Deleted;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded == SessionId) return;
+        _loaded = SessionId;
+        try
+        {
+            var connections = await Export.GetConnectionsAsync(_lifetime.Token);
+            _connected = connections.Any(c => c.Provider == ExportProviders.Strava && c.Status == ExportConnectionStatus.Connected);
+            if (!connections.Any(c => c.Provider == ExportProviders.Strava)) return; // Strava is not set up here.
+            _job = (await Export.GetSessionExportsAsync(SessionId, _lifetime.Token)).FirstOrDefault(j => j.Provider == ExportProviders.Strava);
+            if (Waiting(_job)) _ = PollAsync();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException) { _connected = false; } // The rest of the page works without it.
+    }
+
+    private async Task SendAsync()
+    {
+        _busy = true; _failed = null;
+        try
+        {
+            _job = await Export.SendSessionAsync(SessionId, new SendSessionRequest(ExportProviders.Strava, Name, Description), _lifetime.Token);
+            _ = PollAsync();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (ExportFailure failure)
+        {
+            _failed = failure.Code switch
+            {
+                "already_exported" => "ExportAlreadyExported",
+                "not_connected" => "ExportNotConnected",
+                _ => "ExportSendFailed",
+            };
+        }
+        catch (HttpRequestException) { _failed = "ExportSendFailed"; }
+        finally { _busy = false; }
+    }
+
+    private async Task PollAsync()
+    {
+        try
+        {
+            for (var poll = 0; poll < MaximumPolls && Waiting(_job); poll++)
+            {
+                await Task.Delay(PollInterval, _lifetime.Token);
+                var latest = (await Export.GetSessionExportsAsync(SessionId, _lifetime.Token)).FirstOrDefault(j => j.Provider == ExportProviders.Strava);
+                if (latest is null) break;
+                _job = latest;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (HttpRequestException) { } // The status stays as last read; a reload shows the latest.
+    }
+
+    private static bool Waiting(ExportJobDTO? job) => job?.Status is ExportJobStatus.Queued or ExportJobStatus.Processing;
+
+    private static string StatusKey(ExportJobStatus status) => status switch
+    {
+        ExportJobStatus.Queued => "ExportJobQueued",
+        ExportJobStatus.Processing => "ExportJobProcessing",
+        ExportJobStatus.Done => "ExportJobDone",
+        ExportJobStatus.Duplicate => "ExportJobDuplicate",
+        ExportJobStatus.Deleted => "ExportJobDeleted",
+        _ => "ExportJobFailed",
+    };
+
+    private static StatusTone Tone(ExportJobStatus status) => status switch
+    {
+        ExportJobStatus.Done or ExportJobStatus.Duplicate => StatusTone.Success,
+        ExportJobStatus.Queued or ExportJobStatus.Processing => StatusTone.Info,
+        ExportJobStatus.Failed => StatusTone.Error,
+        _ => StatusTone.Neutral,
+    };
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

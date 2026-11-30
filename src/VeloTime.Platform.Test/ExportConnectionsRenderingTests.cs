@@ -1,0 +1,79 @@
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
+using MudBlazor;
+using MudBlazor.Services;
+using VeloTime.Module.Export.Interface;
+using VeloTime.WebUI.Mud.Client.Components;
+using VeloTime.WebUI.Mud.Client.Services;
+
+namespace VeloTime.Platform.Test;
+
+/// <summary>The account page's export connections (docs/session-export-plan.md phase 2).</summary>
+public sealed class ExportConnectionsRenderingTests
+{
+    [Fact]
+    public async Task ShowsReconnectAndTheCallbackOutcome()
+    {
+        var html = System.Net.WebUtility.HtmlDecode(await Render(ExportConnectionStatus.ReconnectNeeded, "/profile?tab=linked&export=scope_missing"));
+
+        Assert.Contains("Send sessions to other services", html);
+        Assert.Contains("Strava", html);
+        Assert.Contains("Reconnect needed", html);
+        Assert.Contains("data-testid=\"export-connect\"", html);
+        Assert.Contains("data-testid=\"export-reconnect-help\"", html);
+        Assert.Contains("VeloTime needs permission to upload activities", html);
+    }
+
+    [Fact]
+    public async Task ShowsDisconnectWhileConnected()
+    {
+        var html = System.Net.WebUtility.HtmlDecode(await Render(ExportConnectionStatus.Connected, "/profile?tab=linked&export=connected"));
+
+        Assert.Contains("data-testid=\"export-disconnect\"", html);
+        Assert.Contains("Strava is connected", html);
+        Assert.DoesNotContain("export-reconnect-help", html);
+    }
+
+    [Fact]
+    public async Task RendersNothingWhenNoServiceIsSetUp()
+    {
+        var html = await Render(null, "/profile?tab=linked");
+        Assert.DoesNotContain("export-connections", html);
+    }
+
+    private static async Task<string> Render(ExportConnectionStatus? status, string path)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddLocalization(options => options.ResourcesPath = "Resources");
+        services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
+        services.AddTransient<MudLocalizer, LocalizedMudLocalizer>();
+        services.AddSingleton<IJSRuntime, NoJavaScript>();
+        services.AddSingleton<NavigationManager>(new TestNavigation(path));
+        services.AddSingleton(PlatformServiceTests.TestProxy.Create<IExportService>((method, _) => method.Name switch
+        {
+            nameof(IExportService.GetConnectionsAsync) => status is { } value
+                ? (IReadOnlyList<ExportConnectionDTO>)[new(ExportProviders.Strava, value, DateTimeOffset.UnixEpoch, "42")]
+                : (IReadOnlyList<ExportConnectionDTO>)[],
+            _ => throw new NotSupportedException(method.Name)
+        }));
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        return await renderer.Dispatcher.InvokeAsync(async () =>
+            (await renderer.RenderComponentAsync<ExportConnections>()).ToHtmlString());
+    }
+
+    private sealed class TestNavigation : NavigationManager
+    {
+        public TestNavigation(string path) => Initialize("http://localhost/", "http://localhost" + path);
+    }
+
+    private sealed class NoJavaScript : IJSRuntime
+    {
+        public ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args) => throw new JSDisconnectedException("Static rendering");
+        public ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken cancellationToken, object?[]? args) => throw new JSDisconnectedException("Static rendering");
+    }
+}

@@ -49,6 +49,10 @@
                            UserAttributes="@(new Dictionary<string, object> { ["download"] = "", ["title"] = L["SessionExportTcxHint"].Value })">@L["SessionExportTcx"]</MudButton>
                 <MudButton Href="@RiderSessionRoutes.CsvUrl(session.Id, _rider)" StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Text"
                            UserAttributes="@(new Dictionary<string, object> { ["download"] = "" })">@L["SessionExportCsv"]</MudButton>
+                @if (_rider is null)
+                {
+                    <SessionExport SessionId="session.Id" Name="@ExportName()" Description="@ExportDescription(session)" />
+                }
             </Actions>
         </PageHeader>
         @if (_rider is not null)
@@ -288,6 +292,26 @@
             }
         }
         await LoadAsync();
+    }
+
+    /// <summary>The Strava activity title: where the session was ridden.</summary>
+    private string ExportName() => _facilityName.Length > 0 ? L["ExportActivityName", _facilityName] : L["ExportActivityNameNoFacility"];
+
+    /// <summary>The Strava activity description: the session's headline numbers in the rider's units.</summary>
+    private string ExportDescription(RiderSessionSummaryDTO session)
+    {
+        var lines = new List<string>
+        {
+            $"{L["Distance"]}: {RiderSessionFormat.Distance(Display, session.DistanceMetres)}",
+            $"{L["SessionMovingTime"]}: {RiderSessionFormat.Span(session.MovingTime)}",
+            $"{L["SessionAverageSpeed"]}: {RiderSessionFormat.Speed(Display, session.AverageSpeed)}",
+            $"{L["SessionTopSpeed"]}: {RiderSessionFormat.Speed(Display, session.MaxSpeed)}",
+        };
+        foreach (var flying in _flying)
+            lines.Add($"{L["SessionFastestFlying", Display.Distance(flying.TargetMetres, "N0")]}: {RiderSessionFormat.Result(flying.Time)} ({RiderSessionFormat.Speed(Display, flying.SpeedMetresPerSecond)})");
+        lines.Add("");
+        lines.Add(L["ExportTimedBy"]);
+        return string.Join("\n", lines);
     }
 
     private string ListTitle => _rider is null ? L["MySessions"] : L["CoachRiderSessions", _riderName ?? L["CoachRiderUnnamed"]];
