@@ -87,3 +87,12 @@ route group or page when the permission is held on any facility, and the handler
 A failed object check returns 403 (object ids are not secret, so there is no 404 masking). Lists are filtered with
 `AccessSnapshotDTO.ObjectsWith(permission, "facility")` (null means every facility). Facility pickers in the WebUI
 offer only facilities the caller holds the permission on.
+
+The WebUI BFF uses the same gates: `/api/admin/timing/installations` writes need `Timing.Installations.Admin` and its
+list (`GET`, Timing `ListManagedInstallations`) `Timing.View`; loop health `Timing.View`; entry list, contributions and
+manual invalidation `Statistics.Entries.Moderate` (course-point name resolution any administrator); and
+`GET /api/admin/timing/facilities/{facilityId}/transponders-seen?days=` `Transponders.Seen`. That route returns
+`TransponderSeenView` rows whose owner is `ownerName` (a public Statistics profile name) or `ownerPrivate: true`, never
+a user id or email. Timing `GET /api/timing/passings` (the entry dialog) opens for `transponders.view` or
+`entries.moderate` anywhere and checks the facility of every returned passing at its time. Pages read the facilities
+from the `velotime_access` claims (`FacilityAccess` in `WebUI.Mud.Client`).

@@ -620,8 +620,17 @@ key when a user's grants change and the Redis backplane evicts it on every repli
 nothing is cached, protected routes fail closed with 503. The WebUI adds the snapshot to the signed-in user as
 `velotime_access` claims so the browser shows the same navigation; servers always re-check.
 
-In phase 1 every administration policy needs its permission on the platform, so facility and rider grants are
-recorded and shown but do not yet open facility pages (phase 2) or rider data (phase 3). `/admin/access` lists
+Phase 2 opens the facility pages ([api/access-contract.md](api/access-contract.md#facility-scope-phase-2)). The
+*Anywhere* policies (`Facilities.Admin`, `Displays.Admin`, `CoursePointTimingLink.Write`, `Access.Admin`,
+`Timing.Installations.Admin`, `Timing.View`, `Transponders.Seen`, `Statistics.Entries.Moderate`) are entry gates:
+a grant on any facility opens the page, and every API then checks the facility of the object and filters lists to
+permitted facilities. The admin rail, the admin home and every facility picker show only what the user may use:
+a `facility-admin` sees their facility's installations, loop health, transponders seen, layouts, displays, entry
+moderation and access; a `facility-display-admin` sees displays; a `facility-timing-viewer` sees loop health and
+transponders seen (read-only). Creating or deleting a facility or an installation, unassigned installations, the
+transponder register, ownerships, statistics definitions, recompute and notices stay platform-only. A refused
+object check is shown as "You do not have permission". Facility moderators see private riders' entries as
+"Private rider". Rider data (coach grants) follows in phase 3. `/admin/access` lists
 and revokes grants, grants a role to an exact email address (platform admins only) and creates single-use invite
 links (`/invite/{token}`, valid for seven days). A facility admin manages access on their own facility; the last
 facility admin can only be removed by a platform admin. Granting by email looks the account up in Keycloak with
@@ -722,6 +731,18 @@ explicitly include these read-only roles. Sign out and sign in after changing
 role/scope assignments. Name lookup failures with 403 indicate that these
 permissions or token scope need checking; the application does not silently
 fall back to raw UUIDs.
+
+### Transponders seen here
+
+`/admin/timing/transponders-seen` (policy `Transponders.Seen`, `transponders.view` on a facility) lists the
+transponders read at a facility's timing loops in the last 24 hours, 7 or 30 days: printed code and label, type,
+last seen (browser-local time), passings, low-strength and low-hits counts, and last/mean strength and hits. The
+facility picker offers only facilities where the user holds `transponders.view`. The page is read-only. The BFF
+route `GET /api/admin/timing/facilities/{facilityId}/transponders-seen?days=7` calls Timing
+`ListTranspondersSeenAtFacility` and composes owners on the server: the owner's Statistics profile name when the
+profile is public, otherwise "Private rider" (`ownerPrivate`). The owner's user id and email are never sent to the
+browser (docs/access-control-plan.md decision 4). Owner profiles are read per owner with the user's token
+(`GET /api/statistics/profiles/{userId}`); an owner whose profile cannot be read is shown as private.
 
 ### Transponder Status
 
