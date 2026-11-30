@@ -1,6 +1,6 @@
 # Live rider lap times
 
-Status: approved plan; phase 1 implemented (contract in
+Status: approved plan; phases 1 and 2 implemented (contract in
 [api/rider-sessions-contract.md](../api/rider-sessions-contract.md#live)). Answers to issue
 [#101](https://github.com/asbjorjo/VeloTimer/issues/101) (live passings for one rider, plus an API third parties can
 use for pacing apps). Decisions confirmed by the owner on 2026-11-30. Surveyed `v2` at 2.1.0-alpha.111.
@@ -92,10 +92,19 @@ each must pass the `RiderView` check.
 
 ### WebUI Live page
 
-`/live` under My riding, and on the coach's rider view: current session, running lap, last laps and splits, best of
-session. Spoken callouts through the browser's Web Speech API, **off by default**, switched on per device; format is
-the last two digits plus tenths ("two two" = 22.2 s), with the item to call out chosen by the user. The BFF proxies
-the stream with cookie auth.
+`/live` under My riding (the coach's rider view follows in phase 3): the live session's last time in large type,
+best of session, time since the last passing, time on track, distance, and the latest 30 times of the chosen source
+(every split, or one statistics item ridden in the session) with the best highlighted. The page shows Reconnecting and
+retries every 3 s when the stream drops; a reconnect replaces the state with the server's snapshot.
+
+Spoken callouts use the browser's Web Speech API, **off by default** and saved per device (browser storage key
+`velotime-live`, not a cookie): the pacing call is the seconds' last digit and the tenths ("two two" = 22.2 s, "six one"
+= 16.1 or 26.1 s), or the full time; the speech engine reads the digits in the page's language. Only times that arrive
+while the page is open are called out, the newest one when several arrive together.
+
+The BFF route `GET /api/me/live` relays the Statistics stream with the user's token. Its HTTP client has no resilience
+handler and no timeout, which would cut a stream that stays open for hours. The browser reads it with response
+streaming on. Note for phase 4: the shared gateway's route timeouts must allow long-lived responses on `/api/me/live`.
 
 ## Phases
 

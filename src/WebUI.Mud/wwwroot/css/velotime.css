@@ -476,3 +476,14 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-display-preview-stage .vt-display-preview { width: min(100%, calc(70vh * var(--vt-display-aspect, 16 / 9))); flex: none; box-shadow: 0 0 0 1px var(--vt-line); }
 .vt-display-preview-empty { display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center; color: var(--vt-text-muted); background: var(--vt-bg-gray); }
 
+
+/* Live (docs/live-rider-feed-plan.md phase 2): the last time reads from arm's length on a phone at the track. */
+.vt-live-tiles { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.vt-live-tiles .vt-live-last { grid-column: 1 / -1; }
+.vt-live-times .vt-results-table { min-width: 0; }
+.vt-live-times .vt-results-table col:nth-child(2) { width: 22%; }
+.vt-live-times .vt-results-table col:nth-child(3) { width: 38%; }
+.vt-live-times .vt-results-table th, .vt-live-times .vt-results-table td { padding-left: 10px; padding-right: 10px; }
+.vt-live-tiles .vt-live-last .vt-stat-value { font-size: clamp(3rem, 14vw, 6rem); line-height: 1.05; }
+.vt-live-callouts { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.vt-live-callouts .mud-input-control { flex: 0 1 320px; margin-top: 0; }

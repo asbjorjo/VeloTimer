@@ -1586,4 +1586,29 @@
   <data name="TodayMostLaps" xml:space="preserve"><value>Most laps</value></data>
   <data name="TodayMostLapsUnit" xml:space="preserve"><value>laps</value></data>
   <data name="TodayMostLapsTied" xml:space="preserve"><value>{0} +{1}</value></data>
+  <data name="LiveTitle" xml:space="preserve"><value>Live</value></data>
+  <data name="LiveDescription" xml:space="preserve"><value>Your lap times as you ride. Open this page on your phone or let a coach hold it trackside.</value></data>
+  <data name="LiveSince" xml:space="preserve"><value>riding since {0}</value></data>
+  <data name="LiveConnected" xml:space="preserve"><value>Live</value></data>
+  <data name="LiveReconnecting" xml:space="preserve"><value>Reconnecting</value></data>
+  <data name="LiveIdle" xml:space="preserve"><value>You are not on the track right now</value></data>
+  <data name="LiveIdleHelp" xml:space="preserve"><value>Ride with your transponder and your laps show up here within seconds. The page stays open and picks up your next session.</value></data>
+  <data name="LiveLast" xml:space="preserve"><value>Last</value></data>
+  <data name="LiveBest" xml:space="preserve"><value>Best this session</value></data>
+  <data name="LiveSinceLastPassing" xml:space="preserve"><value>Since last passing</value></data>
+  <data name="LiveTimes" xml:space="preserve"><value>Times</value></data>
+  <data name="LiveTimesNote" xml:space="preserve"><value>Newest first. Splits run from one timing point to the next; on a track with one timing loop they are laps.</value></data>
+  <data name="LiveSource" xml:space="preserve"><value>Show</value></data>
+  <data name="LiveSourceSamples" xml:space="preserve"><value>Every split</value></data>
+  <data name="LiveClock" xml:space="preserve"><value>At</value></data>
+  <data name="LiveNoTimes" xml:space="preserve"><value>No times yet in this session.</value></data>
+  <data name="LiveCallouts" xml:space="preserve"><value>Spoken callouts</value></data>
+  <data name="LiveCalloutsNote" xml:space="preserve"><value>Your phone reads out each new time. The setting is saved on this device only.</value></data>
+  <data name="LiveCalloutsUnsupported" xml:space="preserve"><value>This browser cannot speak, so callouts are not available here.</value></data>
+  <data name="LiveCalloutsEnabled" xml:space="preserve"><value>Read out new times</value></data>
+  <data name="LiveCalloutFormat" xml:space="preserve"><value>Callout</value></data>
+  <data name="LiveCalloutShort" xml:space="preserve"><value>Pacing call (22.2 s is “two two”)</value></data>
+  <data name="LiveCalloutFull" xml:space="preserve"><value>Full time (22.2 s is “22.2”)</value></data>
+  <data name="LiveCalloutTest" xml:space="preserve"><value>Test</value></data>
+  <data name="LiveTooManyStreams" xml:space="preserve"><value>Live is already open in too many places for your account. Close it elsewhere and try again.</value></data>
 </root>
