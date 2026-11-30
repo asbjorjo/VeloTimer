@@ -78,7 +78,7 @@ route group or page when the permission is held on any facility, and the handler
 | `Facilities.Admin` | Anywhere | `facility.manage` | the facility; creating and deleting a facility needs it on the platform |
 | `CoursePointTimingLink.Write` | Anywhere | `facility.manage`, `timing.manage` | the facility of the coursepoint |
 | `Displays.Admin` | Anywhere | `displays.manage` | the display's facility; displays without a facility and shared images need it on the platform |
-| `Timing.Installations.Admin` | Anywhere | `timing.manage` | the installation's current facility; unassigned installations and creating one need the platform |
+| `Timing.Installations.Admin` | Anywhere | `timing.manage` | the installation's current facility (and the new one when it moves; a back-dated move also needs every facility whose assignment it overlaps); unassigned installations and creating one need the platform |
 | `Timing.View` | Anywhere | `timing.view`, `timing.manage` | loop health and installation reads for the installation's current facility |
 | `Transponders.Seen` | Anywhere | `transponders.view` | "Transponders seen here" for one facility |
 | `Statistics.Entries.Moderate` | Anywhere | `entries.moderate` | the entry's facility |
