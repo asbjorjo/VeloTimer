@@ -193,3 +193,15 @@ token (the newest 100 events; Access's 400 and 403 pass through with their `code
 actorName, subjectDisplayName)` rows (`IAccessAdministrationService.ListAuditAsync`). Each name is the person's
 Statistics profile name when the caller may resolve owner profiles (`Transponder.Status.Admin`, as for the grant list),
 else a `subjectName` recorded for that person in the same history, else null; never an email.
+
+### Requirement tests
+
+The permission matrix (`src/Module.Access.Api.Test/AccessPermissionMatrixTests.cs`) writes out, for every catalogue
+role on its scope, `velotime-admin`, the two service realm roles, a plain user and an anonymous caller, which named
+policies pass and what `Has` answers on facility F, another facility, the platform, rider R and another rider, plus
+`HasGrantOn("rider.view", Rider(R))`. It runs through Access's grant expansion and the server authorization pipeline,
+and its expectations are literal, so a change to the role catalogue or the policy table fails it until this contract
+and the matrix are updated together. Each API test project and `VeloTime.Platform.Test` (the WebUI host) also has an
+endpoint inventory (`EndpointAuthorizationTests`, `src/TestSupport/EndpointAuthorizationInventory.cs`): every route
+must carry authorization metadata unless it is in that host's explicit list of public routes, and a route with an
+`admin` segment can never be public.
