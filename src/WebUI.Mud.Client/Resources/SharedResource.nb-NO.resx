@@ -1413,4 +1413,73 @@
   <data name="DisplaysPreviewEmpty" xml:space="preserve"><value>Legg til en side med et panel for å se forhåndsvisningen.</value></data>
   <data name="DisplaysPreviewLanguageNote" xml:space="preserve"><value>Skjermtekst i denne forhåndsvisningen kan vises på engelsk; selve skjermen bruker norsk.</value></data>
   <data name="DisplaysPanelPosition" xml:space="preserve"><value>Side {0}, plass {1}</value></data>
+  <data name="AdminAccessGroup" xml:space="preserve"><value>Tilgang</value></data>
+  <data name="AccessTitle" xml:space="preserve"><value>Tilgang</value></data>
+  <data name="AccessSubtitle" xml:space="preserve"><value>Hvem som kan administrere plattformen, et anlegg eller en rytters data. Gi roller med invitasjonslenker som kan brukes én gang.</value></data>
+  <data name="AccessGrantByEmail" xml:space="preserve"><value>Gi tilgang via e-post</value></data>
+  <data name="AccessInvite" xml:space="preserve"><value>Inviter</value></data>
+  <data name="AccessScope" xml:space="preserve"><value>Omfang</value></data>
+  <data name="AccessShowRevoked" xml:space="preserve"><value>Vis tilbakekalte</value></data>
+  <data name="AccessInviteCreated" xml:space="preserve"><value>Invitasjon som {0} er opprettet. Den kan brukes én gang fram til {1}.</value></data>
+  <data name="AccessInviteLinkOnce" xml:space="preserve"><value>Kopier lenken nå og send den til personen. Den vises bare én gang.</value></data>
+  <data name="AccessGrants" xml:space="preserve"><value>Personer med tilgang</value></data>
+  <data name="AccessNoGrants" xml:space="preserve"><value>Ingen har en rolle her ennå</value></data>
+  <data name="AccessHolder" xml:space="preserve"><value>Person</value></data>
+  <data name="AccessRole" xml:space="preserve"><value>Rolle</value></data>
+  <data name="AccessGrantedAt" xml:space="preserve"><value>Siden</value></data>
+  <data name="AccessEnds" xml:space="preserve"><value>Slutter</value></data>
+  <data name="AccessUnnamedUser" xml:space="preserve"><value>Uten offentlig profilnavn</value></data>
+  <data name="AccessNoEnd" xml:space="preserve"><value>Ingen slutt</value></data>
+  <data name="AccessRevoked" xml:space="preserve"><value>Tilbakekalt</value></data>
+  <data name="AccessActive" xml:space="preserve"><value>Aktiv</value></data>
+  <data name="AccessRevoke" xml:space="preserve"><value>Tilbakekall</value></data>
+  <data name="AccessInvites" xml:space="preserve"><value>Invitasjoner</value></data>
+  <data name="AccessNoInvites" xml:space="preserve"><value>Ingen invitasjoner</value></data>
+  <data name="AccessCreatedAt" xml:space="preserve"><value>Opprettet</value></data>
+  <data name="AccessInviteExpires" xml:space="preserve"><value>Gyldig til</value></data>
+  <data name="AccessFormScope" xml:space="preserve"><value>Omfang: {0}</value></data>
+  <data name="Email" xml:space="preserve"><value>E-post</value></data>
+  <data name="AccessEmailHelp" xml:space="preserve"><value>Nøyaktig e-postadresse til en eksisterende konto.</value></data>
+  <data name="AccessEndsOptional" xml:space="preserve"><value>Sluttdato (valgfritt)</value></data>
+  <data name="AccessGrant" xml:space="preserve"><value>Gi tilgang</value></data>
+  <data name="AccessCreateInvite" xml:space="preserve"><value>Lag invitasjonslenke</value></data>
+  <data name="AccessPlatform" xml:space="preserve"><value>Hele plattformen</value></data>
+  <data name="AccessRole_platform-admin" xml:space="preserve"><value>Plattformadministrator</value></data>
+  <data name="AccessRole_statistics-definitions-admin" xml:space="preserve"><value>Administrator for statistikkdefinisjoner</value></data>
+  <data name="AccessRole_facility-admin" xml:space="preserve"><value>Anleggsadministrator</value></data>
+  <data name="AccessRole_facility-display-admin" xml:space="preserve"><value>Administrator for infoskjermer</value></data>
+  <data name="AccessRole_facility-timing-viewer" xml:space="preserve"><value>Tidtakingsleser</value></data>
+  <data name="AccessRole_coach" xml:space="preserve"><value>Trener</value></data>
+  <data name="AccessRoleHelp_platform-admin" xml:space="preserve"><value>Alt, på alle anlegg, også hvem som har tilgang.</value></data>
+  <data name="AccessRoleHelp_statistics-definitions-admin" xml:space="preserve"><value>Statistikkelementer, konfigurasjoner og omberegning for alle anlegg.</value></data>
+  <data name="AccessRoleHelp_facility-admin" xml:space="preserve"><value>Anlegget, banene, infoskjermene og tidtakingen der, og hvem som har tilgang.</value></data>
+  <data name="AccessRoleHelp_facility-display-admin" xml:space="preserve"><value>Anleggets infoskjermer og bildene deres, ikke noe annet.</value></data>
+  <data name="AccessRoleHelp_facility-timing-viewer" xml:space="preserve"><value>Lesetilgang til anleggets installasjoner, sløyfehelse og transpondere som er sett der.</value></data>
+  <data name="AccessRoleHelp_coach" xml:space="preserve"><value>Lesetilgang til rytterens økter, resultater og grafer, også når profilen er privat.</value></data>
+  <data name="AccessInvite_open" xml:space="preserve"><value>Åpen</value></data>
+  <data name="AccessInvite_accepted" xml:space="preserve"><value>Akseptert</value></data>
+  <data name="AccessInvite_expired" xml:space="preserve"><value>Utløpt</value></data>
+  <data name="AccessInvite_revoked" xml:space="preserve"><value>Tilbakekalt</value></data>
+  <data name="AccessGranted" xml:space="preserve"><value>Tilgang gitt.</value></data>
+  <data name="AccessRevokeQuestion" xml:space="preserve"><value>Tilbakekalle tilgang?</value></data>
+  <data name="AccessRevokeConfirm" xml:space="preserve"><value>{0} mister rollen {1} her.</value></data>
+  <data name="AccessRevokedNotice" xml:space="preserve"><value>Tilgang tilbakekalt.</value></data>
+  <data name="AccessRequestFailed" xml:space="preserve"><value>Tilgang kunne ikke lastes eller lagres. Prøv igjen.</value></data>
+  <data name="AccessLastFacilityAdmin" xml:space="preserve"><value>Et anlegg må ha minst én anleggsadministrator.</value></data>
+  <data name="AccessAlreadyGranted" xml:space="preserve"><value>Denne personen har allerede den rollen her.</value></data>
+  <data name="AccessInviteNotFound" xml:space="preserve"><value>Denne invitasjonslenken er ikke gyldig.</value></data>
+  <data name="AccessInviteUnavailable" xml:space="preserve"><value>Denne invitasjonen kan ikke lenger brukes.</value></data>
+  <data name="AccessUserNotFound" xml:space="preserve"><value>Ingen enkeltkonto har den e-postadressen.</value></data>
+  <data name="AccessInvalidRequest" xml:space="preserve"><value>Den rollen passer ikke dette omfanget.</value></data>
+  <data name="AccessInviteTitle" xml:space="preserve"><value>Invitasjon</value></data>
+  <data name="AccessInviteAcceptedNotice" xml:space="preserve"><value>Du er nå {0} for {1}.</value></data>
+  <data name="AccessInviteContinue" xml:space="preserve"><value>Fortsett</value></data>
+  <data name="AccessInviteOffer" xml:space="preserve"><value>Du er invitert til å være {0} for {1}.</value></data>
+  <data name="AccessInviteValidUntil" xml:space="preserve"><value>Gyldig til {0}.</value></data>
+  <data name="AccessInviteAccept" xml:space="preserve"><value>Godta</value></data>
+  <data name="AccessInviteStatus_open" xml:space="preserve"><value>Denne invitasjonen er åpen.</value></data>
+  <data name="AccessInviteStatus_accepted" xml:space="preserve"><value>Denne invitasjonen er allerede brukt.</value></data>
+  <data name="AccessInviteStatus_expired" xml:space="preserve"><value>Denne invitasjonen har utløpt. Be om en ny.</value></data>
+  <data name="AccessInviteStatus_revoked" xml:space="preserve"><value>Denne invitasjonen er trukket tilbake.</value></data>
+  <data name="AccessInviteRider" xml:space="preserve"><value>en rytter</value></data>
 </root>

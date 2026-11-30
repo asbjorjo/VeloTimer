@@ -139,3 +139,39 @@ public static class AccessCacheKeys
     public static string Snapshot(Guid userId) => $"velotime:access:snapshot:v1:{userId:N}";
     public const string SnapshotTag = "velotime:access:snapshot";
 }
+
+/// <summary>
+/// Carries a snapshot as claims, so the WebAssembly client (which receives the server's serialized claims) evaluates
+/// the same policies. Servers always re-check against a fresh snapshot; these claims only drive what the UI shows.
+/// </summary>
+public static class AccessClaims
+{
+    public const string ClaimType = "velotime_access";
+    public const string PlatformAdministratorValue = "platform-admin";
+
+    public static IEnumerable<System.Security.Claims.Claim> ToClaims(AccessSnapshotDTO snapshot)
+    {
+        if (snapshot.PlatformAdministrator) yield return new(ClaimType, PlatformAdministratorValue);
+        foreach (var entry in snapshot.Permissions)
+            yield return new(ClaimType, $"{entry.Permission}|{entry.ObjectType}|{entry.ObjectId?.ToString("D") ?? ""}");
+    }
+
+    public static AccessSnapshotDTO FromClaims(System.Security.Claims.ClaimsPrincipal principal)
+    {
+        var snapshot = new AccessSnapshotDTO();
+        foreach (var claim in principal.FindAll(ClaimType))
+        {
+            if (claim.Value == PlatformAdministratorValue)
+            {
+                snapshot.PlatformAdministrator = true;
+                continue;
+            }
+            var parts = claim.Value.Split('|');
+            if (parts.Length != 3 || !AccessObjectTypes.IsKnown(parts[1])) continue;
+            Guid? id = Guid.TryParse(parts[2], out var parsed) ? parsed : null;
+            if (parts[1] != AccessObjectTypes.Platform && id is null) continue;
+            snapshot.Permissions.Add(new AccessPermissionEntry(parts[0], parts[1], id));
+        }
+        return snapshot;
+    }
+}

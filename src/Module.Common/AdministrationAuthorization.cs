@@ -147,6 +147,9 @@ public interface IAccessSnapshotResolver
 public interface IAccessSnapshotSource
 {
     Task<AccessSnapshotDTO> LoadAsync(ClaimsPrincipal user, CancellationToken cancellationToken);
+
+    /// <summary>False for sources whose answer depends on more than the user id (test fakes); the resolver then never caches.</summary>
+    bool Cacheable => true;
 }
 
 /// <summary>
@@ -185,6 +188,7 @@ public sealed class AccessSnapshotResolver(
         var key = Guid.TryParse(subject, out var id) ? AccessCacheKeys.Snapshot(id) : $"velotime:access:snapshot:v1:{subject}";
         try
         {
+            if (!source.Cacheable) return await source.LoadAsync(user, cancellationToken);
             if (services.GetService<HybridCache>() is { } hybrid)
                 return await hybrid.GetOrCreateAsync(key, (source, user), static async (state, ct) => await state.source.LoadAsync(state.user, ct),
                     new HybridCacheEntryOptions { Expiration = Lifetime, LocalCacheExpiration = Lifetime },

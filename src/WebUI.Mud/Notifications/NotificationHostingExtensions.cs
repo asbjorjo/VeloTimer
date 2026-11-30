@@ -17,7 +17,5 @@ public static class NotificationHostingExtensions
         builder.Services.AddScoped<NotificationListReader>();
         builder.Services.AddScoped<INotificationsService, ServerNotificationsService>();
         builder.Services.AddScoped<NotificationsState>();
-        builder.Services.AddAuthorization(options => options.AddPolicy("Notifications.Admin", policy =>
-            policy.RequireAuthenticatedUser().RequireClaim("velotime_permission", "velotime.admin")));
     }
 }

@@ -24,6 +24,7 @@ using VeloTime.Module.Profiles.Client;
 using VeloTime.WebUI.Mud.Notifications;
 using VeloTime.WebUI.Mud.Privacy;
 using VeloTime.WebUI.Mud.Displays;
+using VeloTime.WebUI.Mud.Access;
 
 const string VELOTIME_OIDC_SCHEME = "VeloTimeOIDC";
 
@@ -180,6 +181,7 @@ builder.Services.AddScoped<IAdminLookupService, AdminLookupService>();
 builder.Services.AddScoped<ITimingService, TimingService>();
 builder.AddWebUiNotifications();
 builder.AddWebUiDisplays();
+builder.AddWebUiAccess();
 
 var app = builder.Build();
 
@@ -223,6 +225,7 @@ app.MapBffEndpoints();
 app.MapNotificationBffEndpoints();
 app.MapDisplayScreenEndpoints();
 app.MapDisplayAdministrationBffEndpoints();
+app.MapAccessBffEndpoints();
 app.MapLanguageSelectionEndpoints();
 app.MapCookieConsentEndpoints();
 

@@ -1413,4 +1413,73 @@
   <data name="DisplaysPreviewEmpty" xml:space="preserve"><value>Add a page with a panel to see the preview.</value></data>
   <data name="DisplaysPreviewLanguageNote" xml:space="preserve"><value>Screen text in this preview may show in English; the screen itself uses Norwegian.</value></data>
   <data name="DisplaysPanelPosition" xml:space="preserve"><value>Page {0}, slot {1}</value></data>
+  <data name="AdminAccessGroup" xml:space="preserve"><value>Access</value></data>
+  <data name="AccessTitle" xml:space="preserve"><value>Access</value></data>
+  <data name="AccessSubtitle" xml:space="preserve"><value>Who may manage the platform, a facility or a rider's data. Grant roles with single-use invite links.</value></data>
+  <data name="AccessGrantByEmail" xml:space="preserve"><value>Grant by email</value></data>
+  <data name="AccessInvite" xml:space="preserve"><value>Invite</value></data>
+  <data name="AccessScope" xml:space="preserve"><value>Scope</value></data>
+  <data name="AccessShowRevoked" xml:space="preserve"><value>Show revoked</value></data>
+  <data name="AccessInviteCreated" xml:space="preserve"><value>Invite for {0} created. It can be used once until {1}.</value></data>
+  <data name="AccessInviteLinkOnce" xml:space="preserve"><value>Copy the link now and send it to the person. It is shown only once.</value></data>
+  <data name="AccessGrants" xml:space="preserve"><value>People with access</value></data>
+  <data name="AccessNoGrants" xml:space="preserve"><value>Nobody has a role here yet</value></data>
+  <data name="AccessHolder" xml:space="preserve"><value>Person</value></data>
+  <data name="AccessRole" xml:space="preserve"><value>Role</value></data>
+  <data name="AccessGrantedAt" xml:space="preserve"><value>Since</value></data>
+  <data name="AccessEnds" xml:space="preserve"><value>Ends</value></data>
+  <data name="AccessUnnamedUser" xml:space="preserve"><value>No public profile name</value></data>
+  <data name="AccessNoEnd" xml:space="preserve"><value>No end</value></data>
+  <data name="AccessRevoked" xml:space="preserve"><value>Revoked</value></data>
+  <data name="AccessActive" xml:space="preserve"><value>Active</value></data>
+  <data name="AccessRevoke" xml:space="preserve"><value>Revoke</value></data>
+  <data name="AccessInvites" xml:space="preserve"><value>Invites</value></data>
+  <data name="AccessNoInvites" xml:space="preserve"><value>No invites</value></data>
+  <data name="AccessCreatedAt" xml:space="preserve"><value>Created</value></data>
+  <data name="AccessInviteExpires" xml:space="preserve"><value>Valid until</value></data>
+  <data name="AccessFormScope" xml:space="preserve"><value>Scope: {0}</value></data>
+  <data name="Email" xml:space="preserve"><value>Email</value></data>
+  <data name="AccessEmailHelp" xml:space="preserve"><value>The exact email of an existing account.</value></data>
+  <data name="AccessEndsOptional" xml:space="preserve"><value>End date (optional)</value></data>
+  <data name="AccessGrant" xml:space="preserve"><value>Grant</value></data>
+  <data name="AccessCreateInvite" xml:space="preserve"><value>Create invite link</value></data>
+  <data name="AccessPlatform" xml:space="preserve"><value>Whole platform</value></data>
+  <data name="AccessRole_platform-admin" xml:space="preserve"><value>Platform admin</value></data>
+  <data name="AccessRole_statistics-definitions-admin" xml:space="preserve"><value>Statistics definitions admin</value></data>
+  <data name="AccessRole_facility-admin" xml:space="preserve"><value>Facility admin</value></data>
+  <data name="AccessRole_facility-display-admin" xml:space="preserve"><value>Info screen admin</value></data>
+  <data name="AccessRole_facility-timing-viewer" xml:space="preserve"><value>Timing viewer</value></data>
+  <data name="AccessRole_coach" xml:space="preserve"><value>Coach</value></data>
+  <data name="AccessRoleHelp_platform-admin" xml:space="preserve"><value>Everything, on every facility, including who has access.</value></data>
+  <data name="AccessRoleHelp_statistics-definitions-admin" xml:space="preserve"><value>Statistics items, configurations and recompute for all facilities.</value></data>
+  <data name="AccessRoleHelp_facility-admin" xml:space="preserve"><value>The facility, its course layouts, info screens and timing, and who has access to it.</value></data>
+  <data name="AccessRoleHelp_facility-display-admin" xml:space="preserve"><value>The facility's info screens and their images, nothing else.</value></data>
+  <data name="AccessRoleHelp_facility-timing-viewer" xml:space="preserve"><value>Read-only view of the facility's installations, loop health and transponders seen there.</value></data>
+  <data name="AccessRoleHelp_coach" xml:space="preserve"><value>Read-only view of the rider's sessions, results and charts, also when the profile is private.</value></data>
+  <data name="AccessInvite_open" xml:space="preserve"><value>Open</value></data>
+  <data name="AccessInvite_accepted" xml:space="preserve"><value>Accepted</value></data>
+  <data name="AccessInvite_expired" xml:space="preserve"><value>Expired</value></data>
+  <data name="AccessInvite_revoked" xml:space="preserve"><value>Revoked</value></data>
+  <data name="AccessGranted" xml:space="preserve"><value>Access granted.</value></data>
+  <data name="AccessRevokeQuestion" xml:space="preserve"><value>Revoke access?</value></data>
+  <data name="AccessRevokeConfirm" xml:space="preserve"><value>{0} loses the {1} role here.</value></data>
+  <data name="AccessRevokedNotice" xml:space="preserve"><value>Access revoked.</value></data>
+  <data name="AccessRequestFailed" xml:space="preserve"><value>Access could not be loaded or saved. Try again.</value></data>
+  <data name="AccessLastFacilityAdmin" xml:space="preserve"><value>A facility keeps at least one facility admin.</value></data>
+  <data name="AccessAlreadyGranted" xml:space="preserve"><value>This person already has that role here.</value></data>
+  <data name="AccessInviteNotFound" xml:space="preserve"><value>This invite link is not valid.</value></data>
+  <data name="AccessInviteUnavailable" xml:space="preserve"><value>This invite can no longer be used.</value></data>
+  <data name="AccessUserNotFound" xml:space="preserve"><value>No single account has that email.</value></data>
+  <data name="AccessInvalidRequest" xml:space="preserve"><value>That role does not fit this scope.</value></data>
+  <data name="AccessInviteTitle" xml:space="preserve"><value>Invitation</value></data>
+  <data name="AccessInviteAcceptedNotice" xml:space="preserve"><value>You are now {0} for {1}.</value></data>
+  <data name="AccessInviteContinue" xml:space="preserve"><value>Continue</value></data>
+  <data name="AccessInviteOffer" xml:space="preserve"><value>You are invited to be {0} for {1}.</value></data>
+  <data name="AccessInviteValidUntil" xml:space="preserve"><value>Valid until {0}.</value></data>
+  <data name="AccessInviteAccept" xml:space="preserve"><value>Accept</value></data>
+  <data name="AccessInviteStatus_open" xml:space="preserve"><value>This invite is open.</value></data>
+  <data name="AccessInviteStatus_accepted" xml:space="preserve"><value>This invite has already been used.</value></data>
+  <data name="AccessInviteStatus_expired" xml:space="preserve"><value>This invite has expired. Ask for a new one.</value></data>
+  <data name="AccessInviteStatus_revoked" xml:space="preserve"><value>This invite was withdrawn.</value></data>
+  <data name="AccessInviteRider" xml:space="preserve"><value>a rider</value></data>
 </root>

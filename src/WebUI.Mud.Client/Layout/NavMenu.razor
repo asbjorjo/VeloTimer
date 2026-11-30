@@ -46,6 +46,10 @@
         <div class="vt-rail-heading">@L["AdminCommunicationGroup"]</div>
         <MudNavLink Href="admin/notifications" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Campaign">@L["Notifications"]</MudNavLink>
     </AuthorizeView>
+    <AuthorizeView Policy="@AdministrationPolicies.Access" Context="accessAccess">
+        <div class="vt-rail-heading">@L["AdminAccessGroup"]</div>
+        <MudNavLink Href="admin/access" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AdminPanelSettings">@L["AccessTitle"]</MudNavLink>
+    </AuthorizeView>
     </Authorized></AuthorizeView>
     @if (ShowAll)
     {

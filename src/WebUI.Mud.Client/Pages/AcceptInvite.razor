@@ -1,0 +1,97 @@
+@page "/invite/{Token}"
+@attribute [Authorize]
+@using VeloTime.Module.Access.Interface
+@using VeloTime.Module.Access.Interface.Data
+@inherits PresentationComponentBase
+@inject IAccessAdministrationService AccessService
+@inject IFacilityService Facilities
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<PageTitle>@L["AccessInviteTitle"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Small" Class="py-6">
+    <PageHeader Title="@L["AccessInviteTitle"]" />
+    <LoadState Loading="_loading">
+        @if (_error is not null)
+        {
+            <ErrorState Message="@L[_error]" />
+        }
+        else if (_accepted)
+        {
+            <MudAlert Severity="Severity.Success" Class="mb-4" data-testid="invite-accepted">@L["AccessInviteAcceptedNotice", RoleName, ObjectName]</MudAlert>
+            <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Continue">@L["AccessInviteContinue"]</MudButton>
+        }
+        else if (_preview is { } preview)
+        {
+            <PageSection>
+                <MudText Typo="Typo.body1" Class="mb-2">@L["AccessInviteOffer", RoleName, ObjectName]</MudText>
+                <MudText Typo="Typo.body2" Class="vt-muted mb-4">@L[$"AccessRoleHelp_{preview.Role}"]</MudText>
+                @if (preview.Status == AccessInviteStatuses.Open)
+                {
+                    <MudText Typo="Typo.caption" Class="vt-muted d-block mb-4">@L["AccessInviteValidUntil", Display.ShortTimestamp(preview.ExpiresAt)]</MudText>
+                    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Accept" Disabled="_busy" data-testid="invite-accept">@L["AccessInviteAccept"]</MudButton>
+                }
+                else
+                {
+                    <MudAlert Severity="Severity.Warning" data-testid="invite-unavailable">@L[$"AccessInviteStatus_{preview.Status}"]</MudAlert>
+                }
+            </PageSection>
+        }
+    </LoadState>
+</MudContainer>
+
+@code {
+    [Parameter] public string Token { get; set; } = "";
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private AccessInvitePreviewDTO? _preview;
+    private string? _facilityName, _error;
+    private bool _loading = true, _busy, _accepted;
+
+    private string RoleName => _preview is { } p ? L[$"AccessRole_{p.Role}"] : "";
+    private string ObjectName => _preview?.ObjectType switch
+    {
+        AccessObjectTypes.Platform => L["AccessPlatform"],
+        AccessObjectTypes.Facility => _facilityName ?? L["DisplaysUnknownFacility"],
+        AccessObjectTypes.Rider => L["AccessInviteRider"],
+        _ => ""
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true; _error = null;
+        try
+        {
+            _preview = await AccessService.PreviewInviteAsync(Token, _lifetime.Token);
+            if (_preview.ObjectType == AccessObjectTypes.Facility && _preview.ObjectId is { } facility)
+            {
+                try { _facilityName = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).FirstOrDefault(f => f.Id == facility)?.Name; }
+                catch (Exception) when (!_lifetime.IsCancellationRequested) { _facilityName = null; }
+            }
+        }
+        catch (AccessUiException e) { _error = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = "AccessRequestFailed"; }
+        finally { _loading = false; }
+    }
+
+    private async Task Accept()
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await AccessService.AcceptInviteAsync(Token, _lifetime.Token);
+            _accepted = true;
+        }
+        catch (AccessUiException e) { _error = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = "AccessRequestFailed"; }
+        finally { _busy = false; }
+    }
+
+    /// <summary>A full load picks up the new permissions in the page's authentication state.</summary>
+    private void Continue() => Navigation.NavigateTo("/", forceLoad: true);
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

@@ -46,5 +46,6 @@ builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddScoped<INotificationsService, NotificationsHttpService>();
 builder.Services.AddScoped<NotificationsState>();
 builder.Services.AddScoped<IDisplaysAdministrationService, DisplaysAdministrationHttpService>();
+builder.Services.AddScoped<IAccessAdministrationService, AccessAdministrationHttpService>();
 
 await builder.Build().RunAsync();

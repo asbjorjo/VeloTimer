@@ -2,7 +2,7 @@ using VeloTime.Module.Access.Client;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
-public static class Extensions
+public static class AccessClientExtensions
 {
     public static IHttpClientBuilder AddAccessClient(this IServiceCollection services) =>
         services.AddHttpClient<IAccessClient, AccessClient>(
