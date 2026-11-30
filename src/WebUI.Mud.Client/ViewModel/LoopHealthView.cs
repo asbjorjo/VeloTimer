@@ -52,9 +52,10 @@ public static class LoopHealthView
 
     /// <summary>
     /// Time series options with about six axis labels: times of day up to a day, dates beyond. Formats follow the current
-    /// culture; tooltips show date and time.
+    /// culture, or the patterns of <paramref name="culture"/> (the display date/time culture, which carries the
+    /// chosen 12/24-hour clock) when given; tooltips show date and time.
     /// </summary>
-    public static TimeSeriesChartOptions ChartOptions(TimeSpan range, TimeSpan bucket)
+    public static TimeSeriesChartOptions ChartOptions(TimeSpan range, TimeSpan bucket, System.Globalization.CultureInfo? culture = null)
     {
         var spacing = TimeSpan.FromTicks(Math.Max(bucket.Ticks, (long)Math.Ceiling(range.Ticks / 6.0 / bucket.Ticks) * bucket.Ticks));
         return new TimeSeriesChartOptions
@@ -62,8 +63,10 @@ public static class LoopHealthView
             ShowDataMarkers = false,
             ChartPalette = VeloTime.WebUI.Mud.Client.Components.Ui.ChartColors.Palette,
             TimeLabelSpacing = spacing,
-            TimeLabelFormat = range <= TimeSpan.FromDays(1) ? "t" : "d",
-            TooltipTimeLabelFormat = "g"
+            TimeLabelFormat = range <= TimeSpan.FromDays(1)
+                ? culture?.DateTimeFormat.ShortTimePattern ?? "t"
+                : culture?.DateTimeFormat.ShortDatePattern ?? "d",
+            TooltipTimeLabelFormat = culture is null ? "g" : $"{culture.DateTimeFormat.ShortDatePattern} {culture.DateTimeFormat.ShortTimePattern}"
         };
     }
 

@@ -184,7 +184,7 @@
             var transponders = await Service.GetTranspondersAsync(Id, from, to, _lifetime.Token);
             if (version != _version) return;
             (_series, _transponders) = (series, transponders);
-            _options = LoopHealthView.ChartOptions(to - from, TimeSpan.FromSeconds(series.BucketSeconds));
+            _options = LoopHealthView.ChartOptions(to - from, TimeSpan.FromSeconds(series.BucketSeconds), Display.DateTimeCulture);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.BadRequest) { _error = L["LoopHealthRangeInvalid"]; }

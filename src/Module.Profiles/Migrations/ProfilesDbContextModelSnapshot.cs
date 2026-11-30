@@ -46,6 +46,11 @@ namespace VeloTime.Module.Profiles.Migrations
                         .HasColumnName("distance_unit")
                         .UseCollation("C");
 
+                    b.Property<string>("HourCycle")
+                        .HasColumnType("text")
+                        .HasColumnName("hour_cycle")
+                        .UseCollation("C");
+
                     b.Property<string>("SpeedUnit")
                         .IsRequired()
                         .HasColumnType("text")
@@ -76,6 +81,8 @@ namespace VeloTime.Module.Profiles.Migrations
                             t.HasCheckConstraint("ck_display_preference_date_time_culture", "date_time_culture IS NULL OR date_time_culture IN ('browser', 'en', 'nb-NO')");
 
                             t.HasCheckConstraint("ck_display_preference_distance_unit", "distance_unit IN ('m', 'ft')");
+
+                            t.HasCheckConstraint("ck_display_preference_hour_cycle", "hour_cycle IS NULL OR hour_cycle IN ('h12', 'h23')");
 
                             t.HasCheckConstraint("ck_display_preference_speed_unit", "speed_unit IN ('km/h', 'mph', 'm/s')");
 

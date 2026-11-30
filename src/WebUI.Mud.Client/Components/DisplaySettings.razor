@@ -1,5 +1,6 @@
 @inherits PresentationComponentBase
 @using VeloTime.Module.Profiles.Interface.Data
+@using VeloTime.Module.Profiles.Interface
 @inject DisplayPreferenceState Preferences
 @inject IDisplayPreferenceService Service
 @inject UnsavedChangesTracker UnsavedChanges
@@ -40,6 +41,14 @@
             </MudSelect>
         </MudItem>
         <MudItem xs="12" sm="6">
+            <MudSelect T="string" @bind-Value="_hourCycle" @bind-Value:after="Changed" Label="@L["Clock"]" Disabled="_busy"
+                       HelperText="@L["ClockExample", ClockExample]">
+                <MudSelectItem Value="@("")">@L["ClockFollowFormat"]</MudSelectItem>
+                <MudSelectItem Value="@ProfileHourCycleCodes.TwentyFourHour">@L["Clock24Hour"]</MudSelectItem>
+                <MudSelectItem Value="@ProfileHourCycleCodes.TwelveHour">@L["Clock12Hour"]</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6">
             <MudSelect T="string" @bind-Value="_mode" @bind-Value:after="ModeChanged" Label="@L["TimeDisplay"]" Disabled="_busy">
                 <MudSelectItem Value="@("browser")">@L["BrowserTime"]</MudSelectItem>
                 <MudSelectItem Value="@("utc")">UTC</MudSelectItem>
@@ -69,6 +78,7 @@
     private string _distance = "m", _speed = "km/h", _mode = "browser";
     // Empty is a UI-only sentinel; the persisted follow-language preference is null.
     private string _dateTimeCulture = "";
+    private string _hourCycle = "";
     private TimeZoneOptionDTO? _zone;
     private string? _error;
     private bool _dirty, _busy, _saved, _pending, _saveFailed;
@@ -83,6 +93,7 @@
         var snapshot = Preferences.Effective.Preference;
         _distance = snapshot.DistanceUnit; _speed = snapshot.SpeedUnit; _mode = snapshot.TimeMode;
         _dateTimeCulture = snapshot.DateTimeCulture ?? "";
+        _hourCycle = snapshot.HourCycle ?? "";
         _zone = snapshot.TimeZoneId is { } id ? _zones?.FirstOrDefault(zone => zone.Id == id) ?? new(id, id) : null;
         _dirty = _pending = _saved = _saveFailed = false; _error = null;
     }
@@ -95,6 +106,16 @@
         catch (HttpRequestException exception) { _error = ErrorFor(exception, "TimeZonesLoadFailed"); }
         catch (Exception) { _error = "TimeZonesLoadFailed"; }
         finally { _busy = false; if (!_lifetime.IsCancellationRequested) StateHasChanged(); }
+    }
+    /// <summary>A sample afternoon time in the draft's clock, so the choice is visible before saving.</summary>
+    private string ClockExample
+    {
+        get
+        {
+            // Same base cultures as EffectiveDisplaySettings: UI language, browser locale, or an explicit culture.
+            var culture = _dateTimeCulture switch { "" => System.Globalization.CultureInfo.CurrentUICulture, "browser" => Display.NumberCulture, _ => System.Globalization.CultureInfo.GetCultureInfo(_dateTimeCulture) };
+            return new DateTime(2026, 1, 1, 15, 30, 0).ToString("t", ClockFormat.WithHourCycle(culture, _hourCycle == "" ? null : _hourCycle));
+        }
     }
     private string ZoneLabel(TimeZoneOptionDTO? zone) => zone is null ? "" : $"{zone.Id} — {zone.DisplayName}";
     private Task<IEnumerable<TimeZoneOptionDTO>> SearchZones(string text, CancellationToken token) =>
@@ -110,7 +131,7 @@
         try
         {
             await Preferences.SaveAsync(new(_distance, _speed, _mode, _mode == "timeZone" ? _zone!.Id : null,
-                _dateTimeCulture == "" ? null : _dateTimeCulture), _lifetime.Token);
+                _dateTimeCulture == "" ? null : _dateTimeCulture, _hourCycle == "" ? null : _hourCycle), _lifetime.Token);
             _dirty = _saveFailed = false; _saved = true;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }

@@ -30,7 +30,8 @@ public sealed class DisplayPreferenceService(
             SpeedUnit = request.SpeedUnit,
             TimeMode = request.TimeMode,
             TimeZoneId = request.TimeZoneId,
-            DateTimeCulture = request.DateTimeCulture
+            DateTimeCulture = request.DateTimeCulture,
+            HourCycle = request.HourCycle
         }, cancellationToken), preferenceTag, "saving display preferences");
         return Map(response);
     }
@@ -74,13 +75,14 @@ public sealed class DisplayPreferenceService(
             preference.SpeedUnit is not ("km/h" or "mph" or "m/s") ||
             !ProfileDateTimeCultureCodes.IsSupportedPreference(preference.DateTimeCulture) ||
             !ProfileThemeModeCodes.IsSupportedPreference(preference.ThemeMode) ||
+            !ProfileHourCycleCodes.IsSupportedPreference(preference.HourCycle) ||
             preference.TimeMode is not ("browser" or "utc" or "timeZone") ||
             (preference.TimeMode != "timeZone" && preference.TimeZoneId is not null))
             throw new InvalidDataException("The persisted display preference is invalid.");
         if (preference.TimeMode == "timeZone")
             ValidateZone(preference.TimeZoneId);
         return new(preference.DistanceUnit, preference.SpeedUnit, preference.TimeMode, preference.TimeZoneId,
-            preference.DateTimeCulture, preference.ThemeMode);
+            preference.DateTimeCulture, preference.ThemeMode, preference.HourCycle);
     }
 
     private static void ValidateZone(string? id)

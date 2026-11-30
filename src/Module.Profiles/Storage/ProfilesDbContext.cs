@@ -48,6 +48,9 @@ public sealed class ProfilesDbContext(DbContextOptions<ProfilesDbContext> option
                 table.HasCheckConstraint(
                     "ck_display_preference_theme_mode",
                     "theme_mode IS NULL OR theme_mode IN ('system', 'light', 'dark')");
+                table.HasCheckConstraint(
+                    "ck_display_preference_hour_cycle",
+                    "hour_cycle IS NULL OR hour_cycle IN ('h12', 'h23')");
             });
             entity.HasKey(preference => new { preference.Issuer, preference.Subject });
             // Identity values are opaque, case-sensitive strings, not normalized URLs or user IDs.
@@ -59,6 +62,7 @@ public sealed class ProfilesDbContext(DbContextOptions<ProfilesDbContext> option
             entity.Property(preference => preference.TimeZoneId).UseCollation("C");
             entity.Property(preference => preference.DateTimeCulture).UseCollation("C");
             entity.Property(preference => preference.ThemeMode).UseCollation("C");
+            entity.Property(preference => preference.HourCycle).UseCollation("C");
         });
 
         modelBuilder.Entity<HomeFacilityPreference>(entity =>

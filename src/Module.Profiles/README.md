@@ -106,7 +106,11 @@ a check constraint accepting only the two canonical languages. The following
 supported-code checks, and a time-mode / time-zone nullability check. It performs
 no backfill and leaves the language table untouched.
 `20261130073712_AddDisplayPreferenceThemeMode` adds the nullable `theme_mode`
-column with a check for the three modes; existing rows read as never chosen. EF migration history uses `ef.__ef_migrations_history`, matching shared storage
+column with a check for the three modes; existing rows read as never chosen.
+`20261130122317_AddDisplayPreferenceHourCycle` adds the nullable `hour_cycle`
+column (`h12` 12-hour, `h23` 24-hour, null follows the date/time culture). It is
+part of the display snapshot (`UpdateDisplayPreferenceRequest.HourCycle`), so a
+snapshot write that omits it resets it to null; theme writes keep it. EF migration history uses `ef.__ef_migrations_history`, matching shared storage
 registration. There is no seed, backfill, cross-service access, audit history, or
 outbox event.
 The current common base context does not generate row-history tables.

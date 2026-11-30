@@ -16,7 +16,8 @@ public sealed record EffectiveDisplaySettings(DisplayPreferenceDTO Preference, T
     public string ZoneLabel => Zone?.Id ?? "";
     public static EffectiveDisplaySettings Create(DisplayPreferenceDTO value, string browserZone, string browserLocale, CultureInfo? uiCulture = null)
     {
-        if (!ProfileDateTimeCultureCodes.IsSupportedPreference(value.DateTimeCulture)) throw new PresentationValidationException("DisplaySettingsInvalid");
+        if (!ProfileDateTimeCultureCodes.IsSupportedPreference(value.DateTimeCulture) ||
+            !ProfileHourCycleCodes.IsSupportedPreference(value.HourCycle)) throw new PresentationValidationException("DisplaySettingsInvalid");
         if (value.TimeMode != "timeZone" && value.TimeZoneId is not null) throw new PresentationValidationException("DisplaySettingsInvalid");
         if (value.DistanceUnit is not ("m" or "ft") || value.SpeedUnit is not ("km/h" or "mph" or "m/s")) throw new PresentationValidationException("DisplaySettingsInvalid");
         var id = value.TimeMode switch { "utc" => "UTC", "browser" => browserZone, "timeZone" => value.TimeZoneId, _ => throw new PresentationValidationException("DisplaySettingsInvalid") };
@@ -28,7 +29,8 @@ public sealed record EffectiveDisplaySettings(DisplayPreferenceDTO Preference, T
             ProfileDateTimeCultureCodes.Browser => CultureInfo.GetCultureInfo(browserLocale),
             _ => CultureInfo.GetCultureInfo(value.DateTimeCulture)
         };
-        return new(value, TimeZoneInfo.FindSystemTimeZoneById(id), CultureInfo.GetCultureInfo(browserLocale), dateTimeCulture);
+        return new(value, TimeZoneInfo.FindSystemTimeZoneById(id), CultureInfo.GetCultureInfo(browserLocale),
+            ClockFormat.WithHourCycle(dateTimeCulture, value.HourCycle));
     }
     public double DistanceFromMetres(double metres) => DistanceUnit == "ft" ? Length.FromMeters(metres).Feet : Length.FromMeters(metres).Meters;
     public double DistanceToMetres(double value) => DistanceUnit == "ft" ? Length.FromFeet(value).Meters : Length.FromMeters(value).Meters;

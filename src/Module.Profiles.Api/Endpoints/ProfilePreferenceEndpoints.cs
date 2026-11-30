@@ -239,6 +239,11 @@ internal static class ProfilePreferenceEndpoints
             return PreferenceProblem("Invalid date/time culture", "Date/time culture must be null or exactly 'browser', 'en', or 'nb-NO'.", ProfilePreferenceErrorCodes.InvalidDateTimeCulture);
         }
 
+        if (!ProfileHourCycleCodes.IsSupportedPreference(request.HourCycle))
+        {
+            return PreferenceProblem("Invalid hour cycle", "Hour cycle must be null or exactly 'h12' or 'h23'.", ProfilePreferenceErrorCodes.InvalidHourCycle);
+        }
+
         return null;
     }
 

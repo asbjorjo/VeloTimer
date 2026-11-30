@@ -17,6 +17,15 @@ discard restores the saved selection. Language changes reload the UI: the defaul
 follows that language, while explicit overrides remain in effect. Numeric input
 and output retain their existing formatting.
 
+**Clock** picks a 12- or 24-hour clock independently of the UI language and the
+date/time format: **Follow date and time format (default)**, **24-hour** or
+**12-hour (AM/PM)**, persisted as `hourCycle` `null`, `h23` or `h12` in the same
+snapshot. `ClockFormat.WithHourCycle` rewrites the short and long time patterns
+of the effective date/time culture (dates untouched), so every "t", "T", "g" and
+"G" format, the time pickers and the session and loop-health chart axes follow
+it. Signed out, the clock follows the culture. Info screens (`/display/{slug}`)
+are facility-wide and keep their own fixed 24-hour clock.
+
 Named zones are searchable by IANA ID and catalogue label. Failed saves retain
 the draft and keep the previous settings effective. Retry or discard explicitly.
 Other unfinished editors keep a settings change pending until those edits are

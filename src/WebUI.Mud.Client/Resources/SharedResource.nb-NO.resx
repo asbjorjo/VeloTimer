@@ -515,6 +515,11 @@
   <data name="DisplaySettings" xml:space="preserve"><value>Enheter og tid</value></data>
   <data name="DisplaySettingsHelp" xml:space="preserve"><value>Lagrede innstillinger følger kontoen din på tvers av enheter. Datoer og klokkeslett følger grensesnittspråket med mindre du velger et annet format. Nettlesertid bruker tidssonen på enheten du bruker. Tallformatet er uendret. Endringer tas i bruk først når lagringen er vellykket.</value></data>
   <data name="DateTimeFormat" xml:space="preserve"><value>Dato- og klokkeslettformat</value></data>
+  <data name="Clock" xml:space="preserve"><value>Klokke</value></data>
+  <data name="ClockFollowFormat" xml:space="preserve"><value>Følg dato- og klokkeslettformatet (standard)</value></data>
+  <data name="Clock24Hour" xml:space="preserve"><value>24-timers</value></data>
+  <data name="Clock12Hour" xml:space="preserve"><value>12-timers (AM/PM)</value></data>
+  <data name="ClockExample" xml:space="preserve"><value>Eksempel: {0}</value></data>
   <data name="FollowUiLanguage" xml:space="preserve"><value>Følg grensesnittspråket (standard)</value></data>
   <data name="BrowserDateTimeFormat" xml:space="preserve"><value>Nettleserformat (denne enheten)</value></data>
   <data name="DisplaySettingsLoading" xml:space="preserve"><value>Henter visningsinnstillinger og nettleserens tidssone …</value></data>

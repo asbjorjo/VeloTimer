@@ -42,10 +42,15 @@ public sealed class DisplayPreferenceTests(PostgresFixture database) : IClassFix
         { Json("m", "km/h", "browser", null, "nb-no"), "profiles.invalid_date_time_culture" },
         { Json("m", "km/h", "browser", null, "nb"), "profiles.invalid_date_time_culture" },
         { Json("m", "km/h", "browser", null, "nb-NO "), "profiles.invalid_date_time_culture" },
-        { Json("m", "km/h", "browser", null, "fr-FR"), "profiles.invalid_date_time_culture" }
+        { Json("m", "km/h", "browser", null, "fr-FR"), "profiles.invalid_date_time_culture" },
+        { Json("m", "km/h", "browser", null, null, ""), "profiles.invalid_hour_cycle" },
+        { Json("m", "km/h", "browser", null, null, "H23"), "profiles.invalid_hour_cycle" },
+        { Json("m", "km/h", "browser", null, null, "24"), "profiles.invalid_hour_cycle" },
+        { Json("m", "km/h", "browser", null, null, "h24"), "profiles.invalid_hour_cycle" },
+        { Json("m", "km/h", "browser", null, null, "h12 "), "profiles.invalid_hour_cycle" }
     };
-    private static string Json(string? distance, string? speed, string? mode, string? zone, string? dateTimeCulture = null) =>
-        JsonSerializer.Serialize(new { distanceUnit = distance, speedUnit = speed, timeMode = mode, timeZoneId = zone, dateTimeCulture });
+    private static string Json(string? distance, string? speed, string? mode, string? zone, string? dateTimeCulture = null, string? hourCycle = null) =>
+        JsonSerializer.Serialize(new { distanceUnit = distance, speedUnit = speed, timeMode = mode, timeZoneId = zone, dateTimeCulture, hourCycle });
 
     [Theory]
     [InlineData(null, true)] [InlineData("browser", true)] [InlineData("en", true)] [InlineData("nb-NO", true)]
@@ -99,7 +104,7 @@ public sealed class DisplayPreferenceTests(PostgresFixture database) : IClassFix
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.Equal("application/json", response.Content.Headers.ContentType!.MediaType);
             using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            Assert.Equal(new[] { "distanceUnit", "speedUnit", "timeMode", "timeZoneId", "dateTimeCulture", "themeMode" },
+            Assert.Equal(new[] { "distanceUnit", "speedUnit", "timeMode", "timeZoneId", "dateTimeCulture", "themeMode", "hourCycle" },
                 body.RootElement.EnumerateObject().Select(x => x.Name).ToArray());
             Assert.Equal(new DisplayPreferenceDTO(distance, speed, mode, zone, culture),
                 body.RootElement.Deserialize<DisplayPreferenceDTO>(new JsonSerializerOptions(JsonSerializerDefaults.Web)));
@@ -188,6 +193,57 @@ public sealed class DisplayPreferenceTests(PostgresFixture database) : IClassFix
         Assert.Null((await new DisplayPreferenceService(verify).GetAsync("theme", subject.ToUpperInvariant())).ThemeMode);
     }
 
+    [Theory]
+    [InlineData(null, true)] [InlineData("h12", true)] [InlineData("h23", true)]
+    [InlineData("", false)] [InlineData("H12", false)] [InlineData("h24", false)] [InlineData("12", false)] [InlineData("h23 ", false)]
+    public void HourCycleHelper_AcceptsNullOrExactContractValues(string? value, bool supported) =>
+        Assert.Equal(supported, ProfileHourCycleCodes.IsSupportedPreference(value));
+
+    [PostgresFact]
+    public async Task HourCycle_RoundTripsWithSnapshot_SurvivesThemeWrites_AndResetsWhenOmitted()
+    {
+        var subject = Guid.NewGuid().ToString();
+        using var root = new ProfilesApiFactory { UseRealPreferences = true, Principal = ProfilesApiFactory.Identity("hour-cycle", subject) };
+        using var factory = root.WithWebHostBuilder(b => b.ConfigureTestServices(ConfigureStorage));
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
+        Assert.Null((await client.GetFromJsonAsync<DisplayPreferenceDTO>(Route, options))!.HourCycle);
+
+        // Independent of the date/time culture: Norwegian dates with a 12-hour clock.
+        using (var saved = await client.PutAsJsonAsync(Route, new UpdateDisplayPreferenceRequest("m", "km/h", "browser", null, "nb-NO", "h12")))
+            Assert.Equal(new DisplayPreferenceDTO("m", "km/h", "browser", null, "nb-NO", null, "h12"),
+                await saved.Content.ReadFromJsonAsync<DisplayPreferenceDTO>(options));
+
+        // A theme write keeps the clock and returns it.
+        using (var theme = await client.PutAsJsonAsync(ThemeRoute, new UpdateThemePreferenceRequest("dark")))
+            Assert.Equal(new DisplayPreferenceDTO("m", "km/h", "browser", null, "nb-NO", "dark", "h12"),
+                await theme.Content.ReadFromJsonAsync<DisplayPreferenceDTO>(options));
+
+        using (var english = await client.PutAsJsonAsync(Route, new UpdateDisplayPreferenceRequest("m", "km/h", "browser", null, "en", "h23")))
+            Assert.Equal("h23", (await english.Content.ReadFromJsonAsync<DisplayPreferenceDTO>(options))!.HourCycle);
+        await using (var stored = database.CreateContext())
+            Assert.Equal("h23", (await stored.DisplayPreferences.AsNoTracking().SingleAsync(x => x.Issuer == "hour-cycle" && x.Subject == subject)).HourCycle);
+
+        // The snapshot is a full replacement: omitting the clock goes back to following the culture.
+        using (var reset = await client.PutAsync(Route, new StringContent(
+            """{"distanceUnit":"m","speedUnit":"km/h","timeMode":"browser","timeZoneId":null,"dateTimeCulture":"en"}""", Encoding.UTF8, "application/json")))
+            Assert.Null((await reset.Content.ReadFromJsonAsync<DisplayPreferenceDTO>(options))!.HourCycle);
+        Assert.Equal(new DisplayPreferenceDTO("m", "km/h", "browser", null, "en", "dark"),
+            await client.GetFromJsonAsync<DisplayPreferenceDTO>(Route, options));
+    }
+
+    [PostgresTheory]
+    [InlineData("")] [InlineData("H12")] [InlineData("h24")] [InlineData("h23 ")]
+    public async Task HourCycleDatabaseConstraint_RejectsNonExactValues(string hourCycle)
+    {
+        await using var context = database.CreateContext();
+        var failure = await Assert.ThrowsAsync<PostgresException>(() => context.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT INTO profiles.display_preference (issuer, subject, distance_unit, speed_unit, time_mode, hour_cycle) VALUES ({"hour-cycle-constraint"}, {Guid.NewGuid().ToString()}, {"m"}, {"km/h"}, {"browser"}, {hourCycle})"));
+        Assert.Equal(PostgresErrorCodes.CheckViolation, failure.SqlState);
+        Assert.Equal("ck_display_preference_hour_cycle", failure.ConstraintName);
+    }
+
     [PostgresTheory]
     [InlineData("")] [InlineData("Dark")] [InlineData("auto")] [InlineData("light ")]
     public async Task ThemeModeDatabaseConstraint_RejectsNonExactValues(string themeMode)
@@ -242,7 +298,7 @@ public sealed class DisplayPreferenceTests(PostgresFixture database) : IClassFix
         using var root = new ProfilesApiFactory { UseRealPreferences = true, Principal = ProfilesApiFactory.Identity("api-display", Guid.NewGuid().ToString()) };
         using var factory = root.WithWebHostBuilder(b => b.ConfigureTestServices(ConfigureStorage)); using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
         using var initial = await client.GetAsync(Route); using var shape = JsonDocument.Parse(await initial.Content.ReadAsStringAsync());
-        Assert.Equal(new[] { "distanceUnit", "speedUnit", "timeMode", "timeZoneId", "dateTimeCulture", "themeMode" }, shape.RootElement.EnumerateObject().Select(x => x.Name).ToArray());
+        Assert.Equal(new[] { "distanceUnit", "speedUnit", "timeMode", "timeZoneId", "dateTimeCulture", "themeMode", "hourCycle" }, shape.RootElement.EnumerateObject().Select(x => x.Name).ToArray());
         Assert.Equal(JsonValueKind.Null, shape.RootElement.GetProperty("timeZoneId").ValueKind);
         Assert.Equal(JsonValueKind.Null, shape.RootElement.GetProperty("dateTimeCulture").ValueKind);
         var zones = (await client.GetFromJsonAsync<List<TimeZoneOptionDTO>>("/api/profiles/me/preferences/time-zones"))!;
