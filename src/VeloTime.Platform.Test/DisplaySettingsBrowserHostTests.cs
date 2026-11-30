@@ -37,6 +37,7 @@ public sealed class DisplaySettingsBrowserHostTests
     public const string AuthenticationScheme = "BrowserHarness";
     public static readonly Guid UserId = Guid.Parse("0000000a-0000-0000-0000-00000000000a");
     public static readonly Guid OtherOwnerId = Guid.Parse("0000000b-0000-0000-0000-00000000000b");
+    public const string HarnessIssuer = "https://harness.invalid/realms/velotime";
 
     [DisplaySettingsBrowserHostFact]
     public async Task HostRealProfileDisplaySettings_ForExternalBrowserControl()
@@ -119,6 +120,12 @@ public sealed class DisplaySettingsBrowserHostTests
                     new("Feil i tidtakingen", "Rundetider fra i morges er forsinket.")),
                     VeloTime.Module.Notifications.Interface.NotificationSeverity.Error, new(VeloTime.Module.Notifications.Interface.NotificationAudienceKind.Authenticated),
                     now.AddDays(-3), now.AddDays(-2), now.AddDays(-3), now.AddDays(-2)),
+                new(Guid.Parse("30000000-0000-0000-0000-000000000005"), 1, new(
+                    new("Your transponder", "Your transponder subscription ends next week."),
+                    new("Transponderen din", "Abonnementet på transponderen din går ut neste uke.")),
+                    VeloTime.Module.Notifications.Interface.NotificationSeverity.Info, new(VeloTime.Module.Notifications.Interface.NotificationAudienceKind.User,
+                        RecipientIssuer: HarnessIssuer, RecipientSubject: OtherOwnerId.ToString("D")),
+                    now.AddHours(-1), now.AddDays(3), now.AddHours(-1), now.AddHours(-1)),
             ]);
         }
 
@@ -417,7 +424,7 @@ public sealed class DisplaySettingsBrowserHostTests
             : new AccessSnapshotDTO { UserId = UserId, PlatformAdministrator = true };
         return new(new ClaimsIdentity(
         [
-            new Claim("sub", UserId.ToString()), new Claim(ClaimTypes.NameIdentifier, UserId.ToString()),
+            new Claim("sub", UserId.ToString()), new Claim(ClaimTypes.NameIdentifier, UserId.ToString()), new Claim("iss", HarnessIssuer),
             new Claim(ClaimTypes.Name, "Harness Rider"), new Claim("name", "Harness Rider"),
             .. AccessClaims.ToClaims(snapshot)
         ], AuthenticationScheme, ClaimTypes.Name, ClaimTypes.Role));

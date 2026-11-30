@@ -30,6 +30,19 @@ public sealed class NotificationRulesTests
     }
 
     [Theory]
+    [InlineData("facility-admin", null)]
+    [InlineData("coach", null)]
+    [InlineData("velotime-admin", NotificationRules.Invalid)]
+    [InlineData("Coach", NotificationRules.Invalid)]
+    [InlineData(" ", NotificationRules.Required)]
+    public void RoleAudienceMustNameACatalogueRole(string role, string? expected)
+    {
+        var errors = NotificationRules.Validate(Content, NotificationSeverity.Info, new(NotificationAudienceKind.Role, Role: role), Start, null);
+        if (expected is null) Assert.False(errors.ContainsKey("audience.role"));
+        else Assert.Equal([expected], errors["audience.role"]);
+    }
+
+    [Theory]
     [InlineData(NotificationSeverity.Info, new[] { NotificationHideOption.Good })]
     [InlineData(NotificationSeverity.Warning, new[] { NotificationHideOption.Good, NotificationHideOption.Day })]
     [InlineData(NotificationSeverity.Error, new[] { NotificationHideOption.Session })]

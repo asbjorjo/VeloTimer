@@ -12,7 +12,7 @@ namespace VeloTime.Module.Notifications.Api.Test;
 public sealed class NotificationServiceTests(PostgresFixture database) : IClassFixture<PostgresFixture>
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
-    private static readonly NotificationReader Rider = new("https://issuer", "rider", ["Rider"]);
+    private static readonly NotificationReader Rider = new("https://issuer", "rider", ["coach"]);
     private readonly TestClock clock = new(Now);
 
     private NotificationService Service(NotificationsDbContext? db = null) =>
@@ -32,8 +32,8 @@ public sealed class NotificationServiceTests(PostgresFixture database) : IClassF
         await database.ResetAsync();
         var everyone = await Create();
         var signedIn = await Create(audience: new(NotificationAudienceKind.Authenticated));
-        var role = await Create(audience: new(NotificationAudienceKind.Role, Role: "Rider"));
-        _ = await Create(audience: new(NotificationAudienceKind.Role, Role: "Admin"));
+        var role = await Create(audience: new(NotificationAudienceKind.Role, Role: "coach"));
+        _ = await Create(audience: new(NotificationAudienceKind.Role, Role: "platform-admin"));
         var user = await Create(audience: new(NotificationAudienceKind.User, RecipientIssuer: "https://issuer", RecipientSubject: "rider"));
         _ = await Create(audience: new(NotificationAudienceKind.User, RecipientIssuer: "https://issuer", RecipientSubject: "other"));
         var soon = await Create(startIn: TimeSpan.FromHours(3));
@@ -113,7 +113,7 @@ public sealed class NotificationServiceTests(PostgresFixture database) : IClassF
     {
         await database.ResetAsync();
         var ended = await Create(startIn: TimeSpan.FromHours(-2), endIn: TimeSpan.FromHours(-1));
-        var invisible = await Create(audience: new(NotificationAudienceKind.Role, Role: "Admin"));
+        var invisible = await Create(audience: new(NotificationAudienceKind.Role, Role: "platform-admin"));
 
         await Service().HideAsync(ended.Id, Rider, NotificationHideOption.Good);
         await Service().HideAsync(invisible.Id, Rider, NotificationHideOption.Good);

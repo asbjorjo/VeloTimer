@@ -10,6 +10,11 @@
       "items": [
         {
           "audience": "admins",
+          "en": "When you send a notice to one user or one role, pick the user by searching for their name and choose the role from a list, instead of typing ids. Role notices now reach everyone who holds that role in VeloTime.",
+          "nb": "Når du sender en melding til én bruker eller én rolle, finner du brukeren ved å søke på navnet og velger rollen fra en liste, i stedet for å skrive inn ID-er. Rollemeldinger når nå alle som har den rollen i VeloTime."
+        },
+        {
+          "audience": "admins",
           "en": "The course layout drawing now places the red and green pursuit lines in the middle of the straights, directly opposite each other, like on the track.",
           "nb": "Tegningen av rundeoppsettet plasserer nå den røde og den grønne forfølgelseslinjen midt på langsidene, rett overfor hverandre, slik som på banen."
         },
