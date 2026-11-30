@@ -640,7 +640,8 @@ below (the `velotime-admin` composite has them); admins without them use invite 
 the account's first and last name (else its username) as the holder name, which `/admin/access` shows when the
 holder has no Statistics profile name. The audit of an object's grants and invites (granted, revoked, left, invite
 created, revoked or accepted; newest first) is served to the same managers by Access `GET /api/access/audit` and the
-BFF `GET /api/admin/access/audit` ([api/access-contract.md](api/access-contract.md#audit)).
+BFF `GET /api/admin/access/audit` ([api/access-contract.md](api/access-contract.md#audit)), shown as "Access history" on
+`/admin/access`; a rider sees their own coach history under Account → Privacy through `GET /api/access/me/coach-history`.
 
 Phase 3 adds coaches ([api/access-contract.md](api/access-contract.md#coach-access-phase-3)). A rider manages them
 under Account → Privacy (`/profile?tab=privacy`): "Coaches" lists live coach grants by the name recorded when the

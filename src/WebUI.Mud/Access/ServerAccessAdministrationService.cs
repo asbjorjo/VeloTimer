@@ -126,6 +126,14 @@ public sealed class ServerAccessAdministrationService(
         await Call(() => access.RevokeAccessInviteAsync(inviteId, ct));
     }
 
+    public async Task<IReadOnlyList<AccessAuditView>> MyCoachHistoryAsync(CancellationToken ct)
+    {
+        // Always rider/{the caller}: Access lets the rider read their own object's history without Access.Admin.
+        var self = await SelfAsync();
+        return (await ListAuditAsync(AccessObjectTypes.Rider, self, ct))
+            .Where(view => view.Event.ObjectType == AccessObjectTypes.Rider && view.Event.ObjectId == self).ToList();
+    }
+
     /// <summary>The Keycloak account's display name for the grant: first and last name, else the username (at most 200 characters).</summary>
     internal static string? SubjectName(Directory.UserRepresentation account)
     {

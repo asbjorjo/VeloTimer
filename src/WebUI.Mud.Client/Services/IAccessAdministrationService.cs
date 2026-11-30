@@ -49,6 +49,8 @@ public interface IAccessAdministrationService
     Task RevokeCoachAsync(Guid grantId, CancellationToken ct);
     /// <summary>Withdraws one of the caller's open coach invites; 404 for any other invite.</summary>
     Task RevokeCoachInviteAsync(Guid inviteId, CancellationToken ct);
+    /// <summary>The access changes on the caller's own rider object (coach history), newest first (at most 100).</summary>
+    Task<IReadOnlyList<AccessAuditView>> MyCoachHistoryAsync(CancellationToken ct);
 }
 
 /// <summary>A coach invite on the caller's own rider object; <paramref name="GrantExpiresAt"/> optionally ends the coach access (decision 6).</summary>

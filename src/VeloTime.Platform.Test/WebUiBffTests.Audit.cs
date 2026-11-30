@@ -12,7 +12,8 @@ namespace VeloTime.Platform.Test;
 /// <summary>
 /// The access audit through the BFF (api/access-contract.md "Audit"): <c>GET /api/admin/access/audit</c> behind
 /// <c>Access.Admin</c>, forwarding to Access <c>ListAccessAudit</c> with the user's token and adding display names from
-/// Statistics or the recorded holder names, never emails.
+/// Statistics or the recorded holder names, never emails; and <c>GET /api/access/me/coach-history</c>, the same for the
+/// signed-in rider's own rider object without <c>Access.Admin</c>.
 /// </summary>
 public sealed partial class WebUiBffTests
 {
@@ -95,5 +96,61 @@ public sealed partial class WebUiBffTests
                 new AccessAdministrationHttpService(client).ListAuditAsync(AccessObjectTypes.Platform, null, CancellationToken.None));
             Assert.Equal((403, AccessProblemCodes.Forbidden), (exception.Status, exception.Code));
         }
+    }
+
+    [Fact]
+    public async Task CoachHistory_ReadsOnlyTheCallersOwnRiderObject()
+    {
+        var at = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        var coach = Guid.NewGuid();
+        var invite = Guid.NewGuid();
+        var events = new List<AccessAuditEventDTO>
+        {
+            new(at.AddMinutes(1), AccessAuditKinds.InviteAccepted, AccessRoles.Coach, AccessObjectTypes.Rider, CoachSelf, coach, coach, "Coach Carter", Guid.NewGuid(), invite),
+            new(at, AccessAuditKinds.InviteCreated, AccessRoles.Coach, AccessObjectTypes.Rider, CoachSelf, CoachSelf, null, null, null, invite),
+            // Never another object's events, even if Access returned one.
+            new(at, AccessAuditKinds.Granted, AccessRoles.Coach, AccessObjectTypes.Rider, CoachRider, CoachRider, Guid.NewGuid(), "Someone else", Guid.NewGuid(), null),
+        };
+        var access = PlatformServiceTests.TestProxy.Create<IAccessClient>((method, args) =>
+        {
+            Assert.Equal(nameof(IAccessClient.ListAccessAuditAsync), method.Name);
+            return (ICollection<AccessAuditEventDTO>)events;
+        });
+        // The rider may not resolve owner profiles: names fall back to the recorded ones.
+        var statistics = PlatformServiceTests.TestProxy.Create<Wire.IStatisticsClient>((_, _) =>
+            throw new Wire.ApiException("forbidden", 403, "", new Dictionary<string, IEnumerable<string>>(), null));
+        // A plain rider: no access.manage anywhere, so the admin route is closed to them.
+        await using var app = await CreateCoachAppAsync(statistics, access);
+        using var client = CreateClient(app);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("api/access/me/coach-history")).StatusCode);
+        await client.GetAsync("signin");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"api/admin/access/audit?objectType=rider&objectId={CoachSelf}")).StatusCode);
+
+        // A query naming another rider is ignored: the object is always the caller.
+        using var response = await client.GetAsync($"api/access/me/coach-history?objectType=rider&objectId={CoachRider}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+        var history = await new AccessAdministrationHttpService(client).MyCoachHistoryAsync(CancellationToken.None);
+
+        Assert.Equal(events.Take(2), history.Select(view => view.Event));
+        Assert.Equal([("Coach Carter", "Coach Carter"), (null, null)], history.Select(view => (view.ActorName, view.SubjectDisplayName)));
+        var calls = ((PlatformServiceTests.TestProxy)(object)access).Calls;
+        Assert.Equal(2, calls.Count);
+        Assert.All(calls, call => Assert.Equal((AccessObjectTypes.Rider, (Guid?)CoachSelf, (int?)AccessAuditLimits.DefaultLimit),
+            ((string?)call.Arguments[0], (Guid?)call.Arguments[1], (int?)call.Arguments[2])));
+    }
+
+    [Fact]
+    public async Task CoachHistory_ForwardsAccessRefusals()
+    {
+        var access = PlatformServiceTests.TestProxy.Create<IAccessClient>((_, _) =>
+            throw new ApiException<ProblemDetails>("forbidden", 403, "", new Dictionary<string, IEnumerable<string>>(),
+                new ProblemDetails { Code = AccessProblemCodes.Forbidden }, null));
+        await using var app = await CreateCoachAppAsync(access: access);
+        using var client = CreateClient(app);
+        await client.GetAsync("signin");
+        var exception = await Assert.ThrowsAsync<AccessUiException>(() => new AccessAdministrationHttpService(client).MyCoachHistoryAsync(CancellationToken.None));
+        Assert.Equal((403, AccessProblemCodes.Forbidden), (exception.Status, exception.Code));
     }
 }

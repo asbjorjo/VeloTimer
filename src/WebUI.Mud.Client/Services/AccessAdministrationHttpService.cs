@@ -53,6 +53,9 @@ public sealed class AccessAdministrationHttpService(HttpClient http) : IAccessAd
 
     public Task RevokeCoachInviteAsync(Guid inviteId, CancellationToken ct) => Send(HttpMethod.Delete, $"{UserRoot}/me/coach-invites/{inviteId}", null, ct);
 
+    public async Task<IReadOnlyList<AccessAuditView>> MyCoachHistoryAsync(CancellationToken ct) =>
+        await Request<List<AccessAuditView>>(HttpMethod.Get, $"{UserRoot}/me/coach-history", null, ct);
+
     private static string Query(string objectType, Guid? objectId) =>
         $"?objectType={Uri.EscapeDataString(objectType)}{(objectId is { } id ? $"&objectId={id}" : "")}";
 

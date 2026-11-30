@@ -137,6 +137,7 @@ The BFF serves the signed-in rider's coach access under `/api/access` (cookie au
 | `GET /api/access/me/coach-invites` | `AccessInviteDTO[]`: open `coach` invites on the caller, newest first |
 | `POST /api/access/me/coach-invites` | 201 `AccessInviteCreatedDTO`; body `CreateCoachInviteRequest(grantExpiresAt?)` |
 | `DELETE /api/access/me/coach-invites/{inviteId}` | 204; withdraws one of those invites, 404 `invite_not_found` for any other |
+| `GET /api/access/me/coach-history` | `AccessAuditView[]`: the [audit](#audit) of `rider/{the caller}` (newest 100), named as on the admin route; the object never comes from the request |
 
 A coach leaves with the existing `DELETE /api/access/grants/{id}` on a grant from `GET /api/access/me/grants`. The
 session reads mirror the `/api/me` session routes under `/api/riders/{riderId}` (`sessions`, `sessions/{id}`,
@@ -192,4 +193,8 @@ The BFF route `GET /api/admin/access/audit?objectType=&objectId=` (`Access.Admin
 token (the newest 100 events; Access's 400 and 403 pass through with their `code`) and returns `AccessAuditView(event,
 actorName, subjectDisplayName)` rows (`IAccessAdministrationService.ListAuditAsync`). Each name is the person's
 Statistics profile name when the caller may resolve owner profiles (`Transponder.Status.Admin`, as for the grant list),
-else a `subjectName` recorded for that person in the same history, else null; never an email.
+else a `subjectName` recorded for that person in the same history, else null; never an email. `/admin/access` shows the
+audit of the selected scope under "Access history" (loaded when opened and again for each scope), and Account → Privacy
+shows the rider's own as a collapsible "Coach history" through `GET /api/access/me/coach-history` (any signed-in rider,
+only their own object). Both show the time in the browser's zone, the localized kind (a grant says "via invite" when it
+has an `inviteId`, else "directly"), the role and the names, "Unknown user" for an unnamed person, and never ids.
