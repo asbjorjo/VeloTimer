@@ -20,9 +20,10 @@ public static class HostingExtensions
     {
         builder.AddModuleStorage<ExportDbContext>(connectionName: "velotimedb");
         builder.Services.AddSingleton(TimeProvider.System);
-        builder.Services.AddDataProtection()
-            .SetApplicationName(DataProtectionApplication)
-            .PersistKeysToDbContext<ExportDbContext>();
+        // Build-time OpenAPI generation starts the host without a database: no key ring and no worker there.
+        var openApiGeneration = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+        var dataProtection = builder.Services.AddDataProtection().SetApplicationName(DataProtectionApplication);
+        if (!openApiGeneration) dataProtection.PersistKeysToDbContext<ExportDbContext>();
         builder.Services.AddOptions<StravaOptions>().BindConfiguration(StravaOptions.Section);
         builder.Services.AddSingleton<StravaRateLimit>();
         // No retries of uploads or token exchanges: the worker retries with backoff and Strava answers duplicates.
@@ -34,9 +35,7 @@ public static class HostingExtensions
         builder.Services.AddScoped<ExportConnectionService>();
         builder.Services.AddScoped<ExportJobService>();
         builder.Services.AddScoped<StravaWebhookService>();
-        // Build-time OpenAPI generation starts the host without a database: no worker there.
-        if (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name != "GetDocument.Insider")
-            builder.Services.AddHostedService<ExportUploadWorker>();
+        if (!openApiGeneration) builder.Services.AddHostedService<ExportUploadWorker>();
         return builder;
     }
 }

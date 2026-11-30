@@ -1,0 +1,50 @@
+using VeloTime.Module.Export.Interface;
+
+namespace VeloTime.WebUI.Mud.Client.Services;
+
+/// <summary>
+/// Sending riding sessions to services such as Strava (docs/session-export-plan.md). Only the signed-in rider's own
+/// sessions and connections; coaches download files instead.
+/// </summary>
+public interface IExportService
+{
+    Task<IReadOnlyList<ExportConnectionDTO>> GetConnectionsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The service's consent page; <paramref name="returnPath"/> is where the browser lands afterwards.</summary>
+    Task<string> StartConnectAsync(string provider, string returnPath, CancellationToken cancellationToken = default);
+
+    Task DisconnectAsync(string provider, CancellationToken cancellationToken = default);
+
+    /// <summary>Queues the session's FIT file for the service, with the title and description the page composed.</summary>
+    Task<ExportJobDTO> SendSessionAsync(Guid sessionId, SendSessionRequest request, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ExportJobDTO>> GetSessionExportsAsync(Guid sessionId, CancellationToken cancellationToken = default);
+}
+
+/// <summary>What the session page sends: the service and the activity's title and description in the rider's
+/// language and units. The BFF builds the file from the session itself.</summary>
+public sealed record SendSessionRequest(string Provider, string Name, string? Description);
+
+/// <summary>An export call failed; <see cref="Code"/> is the Export API's problem code (for example
+/// <c>not_connected</c>, <c>already_exported</c>, <c>scope_missing</c>) when it gave one.</summary>
+public sealed class ExportFailure(System.Net.HttpStatusCode status, string? code, string message)
+    : HttpRequestException(message, null, status)
+{
+    public string? Code { get; } = code;
+}
+
+/// <summary>Routes shared by the BFF and the browser client.</summary>
+public static class ExportRoutes
+{
+    public const string Connections = "api/me/export/connections";
+    /// <summary>Where the provider's consent page sends the browser back (registered as the Strava app's callback domain).</summary>
+    public const string StravaCallback = "/export/strava/callback";
+    /// <summary>The account tab the connections live on.</summary>
+    public const string AccountPage = "/profile?tab=linked";
+    /// <summary>Query values the callback adds to the return path.</summary>
+    public const string ResultQuery = "export";
+
+    public static string Authorize(string provider) => $"{Connections}/{Uri.EscapeDataString(provider)}/authorize";
+    public static string Connection(string provider) => $"{Connections}/{Uri.EscapeDataString(provider)}";
+    public static string SessionExports(Guid sessionId) => $"api/me/sessions/{sessionId:D}/exports";
+}

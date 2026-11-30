@@ -1572,4 +1572,100 @@
   <data name="AccessAuditKind_other" xml:space="preserve"><value>Tilgang endret</value></data>
   <data name="CoachHistoryTitle" xml:space="preserve"><value>Trenerhistorikk</value></data>
   <data name="CoachHistoryEmpty" xml:space="preserve"><value>Ingen trenerendringer ennå</value></data>
+  <data name="ExportConnectionsTitle" xml:space="preserve">
+    <value>Send økter til andre tjenester</value>
+  </data>
+  <data name="ExportConnectionsHelp" xml:space="preserve">
+    <value>Koble til en tjeneste for å sende øktene dine dit. Dette er atskilt fra innlogging, og VeloTime sender bare øktene du velger.</value>
+  </data>
+  <data name="ExportStatusConnected" xml:space="preserve">
+    <value>Tilkoblet</value>
+  </data>
+  <data name="ExportStatusNotConnected" xml:space="preserve">
+    <value>Ikke tilkoblet</value>
+  </data>
+  <data name="ExportStatusReconnectNeeded" xml:space="preserve">
+    <value>Må kobles til på nytt</value>
+  </data>
+  <data name="ExportConnect" xml:space="preserve">
+    <value>Koble til</value>
+  </data>
+  <data name="ExportReconnect" xml:space="preserve">
+    <value>Koble til på nytt</value>
+  </data>
+  <data name="ExportDisconnect" xml:space="preserve">
+    <value>Koble fra</value>
+  </data>
+  <data name="ExportReconnectHelp" xml:space="preserve">
+    <value>Tjenesten godtar ikke lenger tilgangen til VeloTime. Koble til på nytt for å fortsette å sende økter.</value>
+  </data>
+  <data name="ExportConnectionsLoadFailed" xml:space="preserve">
+    <value>Kunne ikke hente tjenestene du kan sende økter til.</value>
+  </data>
+  <data name="ExportConnectFailed" xml:space="preserve">
+    <value>Kunne ikke starte tilkoblingen. Prøv igjen.</value>
+  </data>
+  <data name="ExportDisconnectFailed" xml:space="preserve">
+    <value>Kunne ikke koble fra. Prøv igjen.</value>
+  </data>
+  <data name="ExportResultConnected" xml:space="preserve">
+    <value>Strava er tilkoblet. Send en økt fra siden til økten.</value>
+  </data>
+  <data name="ExportResultDeclined" xml:space="preserve">
+    <value>Tilkoblingen ble avbrutt.</value>
+  </data>
+  <data name="ExportResultScopeMissing" xml:space="preserve">
+    <value>VeloTime trenger tillatelse til å laste opp aktiviteter. Koble til på nytt og la den tillatelsen være huket av.</value>
+  </data>
+  <data name="ExportResultInvalidState" xml:space="preserve">
+    <value>Tilkoblingslenken er utløpt. Prøv å koble til på nytt.</value>
+  </data>
+  <data name="ExportResultFailed" xml:space="preserve">
+    <value>Fikk ikke kontakt med Strava. Prøv igjen senere.</value>
+  </data>
+  <data name="ExportSendStrava" xml:space="preserve">
+    <value>Send til Strava</value>
+  </data>
+  <data name="ExportViewOnStrava" xml:space="preserve">
+    <value>Vis på Strava</value>
+  </data>
+  <data name="ExportActivityName" xml:space="preserve">
+    <value>Baneøkt på {0}</value>
+  </data>
+  <data name="ExportActivityNameNoFacility" xml:space="preserve">
+    <value>Baneøkt</value>
+  </data>
+  <data name="ExportTimedBy" xml:space="preserve">
+    <value>Tidtatt av VeloTime</value>
+  </data>
+  <data name="ExportJobQueued" xml:space="preserve">
+    <value>Venter på sending</value>
+  </data>
+  <data name="ExportJobProcessing" xml:space="preserve">
+    <value>Sender til Strava</value>
+  </data>
+  <data name="ExportJobDone" xml:space="preserve">
+    <value>På Strava</value>
+  </data>
+  <data name="ExportJobDuplicate" xml:space="preserve">
+    <value>Allerede på Strava</value>
+  </data>
+  <data name="ExportJobFailed" xml:space="preserve">
+    <value>Sending feilet</value>
+  </data>
+  <data name="ExportJobDeleted" xml:space="preserve">
+    <value>Slettet på Strava</value>
+  </data>
+  <data name="ExportAlreadyExported" xml:space="preserve">
+    <value>Denne økten er allerede på Strava.</value>
+  </data>
+  <data name="ExportNotConnected" xml:space="preserve">
+    <value>Koble til Strava på kontosiden først.</value>
+  </data>
+  <data name="ExportSendFailed" xml:space="preserve">
+    <value>Kunne ikke sende økten. Prøv igjen.</value>
+  </data>
+  <data name="PrivacyStoredExport" xml:space="preserve">
+    <value>Hvis du kobler til Strava for å sende økter dit: Strava-utøver-ID-en din og krypterte tilgangsnøkler, og øktene du sender til de er lastet opp. Når du kobler fra, eller fjerner VeloTime i Strava, slettes nøklene. VeloTime skriver bare til Strava og leser aldri de andre aktivitetene dine.</value>
+  </data>
 </root>

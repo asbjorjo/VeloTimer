@@ -42,6 +42,13 @@ internal static class BffEndpoints
             {
                 return Results.Json(exception.Preview, statusCode: StatusCodes.Status409Conflict);
             }
+            catch (ExportFailure failure)
+            {
+                // Export problems keep their code so the page can explain them (docs/session-export-plan.md).
+                var status = (int?)failure.StatusCode is 400 or 401 or 403 or 404 or 409 ? (int)failure.StatusCode! : StatusCodes.Status502BadGateway;
+                return Results.Problem(detail: failure.Message, statusCode: status,
+                    extensions: failure.Code is null ? null : new Dictionary<string, object?> { ["code"] = failure.Code });
+            }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 var status = exception switch
@@ -102,6 +109,7 @@ internal static class BffEndpoints
 
         api.MapStatisticsEndpoints();
         api.MapRiderSessionEndpoints();
+        api.MapExportEndpoints();
         api.MapStatisticsAdministrationEndpoints();
         api.MapTransponderManagementEndpoints();
         api.MapTransponderStatusEndpoints();

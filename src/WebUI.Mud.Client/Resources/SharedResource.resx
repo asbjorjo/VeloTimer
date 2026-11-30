@@ -1572,4 +1572,100 @@
   <data name="AccessAuditKind_other" xml:space="preserve"><value>Access changed</value></data>
   <data name="CoachHistoryTitle" xml:space="preserve"><value>Coach history</value></data>
   <data name="CoachHistoryEmpty" xml:space="preserve"><value>No coach changes yet</value></data>
+  <data name="ExportConnectionsTitle" xml:space="preserve">
+    <value>Send sessions to other services</value>
+  </data>
+  <data name="ExportConnectionsHelp" xml:space="preserve">
+    <value>Connect a service to send your riding sessions there. This is separate from signing in, and VeloTime only sends the sessions you choose.</value>
+  </data>
+  <data name="ExportStatusConnected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="ExportStatusNotConnected" xml:space="preserve">
+    <value>Not connected</value>
+  </data>
+  <data name="ExportStatusReconnectNeeded" xml:space="preserve">
+    <value>Reconnect needed</value>
+  </data>
+  <data name="ExportConnect" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="ExportReconnect" xml:space="preserve">
+    <value>Reconnect</value>
+  </data>
+  <data name="ExportDisconnect" xml:space="preserve">
+    <value>Disconnect</value>
+  </data>
+  <data name="ExportReconnectHelp" xml:space="preserve">
+    <value>The service no longer accepts VeloTime's access. Connect again to keep sending sessions.</value>
+  </data>
+  <data name="ExportConnectionsLoadFailed" xml:space="preserve">
+    <value>Could not load the services you can send sessions to.</value>
+  </data>
+  <data name="ExportConnectFailed" xml:space="preserve">
+    <value>Could not start connecting. Try again.</value>
+  </data>
+  <data name="ExportDisconnectFailed" xml:space="preserve">
+    <value>Could not disconnect. Try again.</value>
+  </data>
+  <data name="ExportResultConnected" xml:space="preserve">
+    <value>Strava is connected. Send a session from its page.</value>
+  </data>
+  <data name="ExportResultDeclined" xml:space="preserve">
+    <value>Connecting was cancelled.</value>
+  </data>
+  <data name="ExportResultScopeMissing" xml:space="preserve">
+    <value>VeloTime needs permission to upload activities. Connect again and keep that permission ticked.</value>
+  </data>
+  <data name="ExportResultInvalidState" xml:space="preserve">
+    <value>The connection link expired. Try connecting again.</value>
+  </data>
+  <data name="ExportResultFailed" xml:space="preserve">
+    <value>Strava could not be reached. Try again later.</value>
+  </data>
+  <data name="ExportSendStrava" xml:space="preserve">
+    <value>Send to Strava</value>
+  </data>
+  <data name="ExportViewOnStrava" xml:space="preserve">
+    <value>View on Strava</value>
+  </data>
+  <data name="ExportActivityName" xml:space="preserve">
+    <value>Track session at {0}</value>
+  </data>
+  <data name="ExportActivityNameNoFacility" xml:space="preserve">
+    <value>Track session</value>
+  </data>
+  <data name="ExportTimedBy" xml:space="preserve">
+    <value>Timed by VeloTime</value>
+  </data>
+  <data name="ExportJobQueued" xml:space="preserve">
+    <value>Waiting to send</value>
+  </data>
+  <data name="ExportJobProcessing" xml:space="preserve">
+    <value>Sending to Strava</value>
+  </data>
+  <data name="ExportJobDone" xml:space="preserve">
+    <value>On Strava</value>
+  </data>
+  <data name="ExportJobDuplicate" xml:space="preserve">
+    <value>Already on Strava</value>
+  </data>
+  <data name="ExportJobFailed" xml:space="preserve">
+    <value>Sending failed</value>
+  </data>
+  <data name="ExportJobDeleted" xml:space="preserve">
+    <value>Deleted on Strava</value>
+  </data>
+  <data name="ExportAlreadyExported" xml:space="preserve">
+    <value>This session is already on Strava.</value>
+  </data>
+  <data name="ExportNotConnected" xml:space="preserve">
+    <value>Connect Strava on your account page first.</value>
+  </data>
+  <data name="ExportSendFailed" xml:space="preserve">
+    <value>Could not send the session. Try again.</value>
+  </data>
+  <data name="PrivacyStoredExport" xml:space="preserve">
+    <value>If you connect Strava to send sessions there: your Strava athlete ID and encrypted access keys, and the sessions you send until they are uploaded. Disconnecting, or removing VeloTime in Strava, deletes the keys. VeloTime only writes to Strava and never reads your other activities.</value>
+  </data>
 </root>
