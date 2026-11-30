@@ -98,7 +98,7 @@
                                     <td class="numeric">@RiderSessionFormat.Distance(Display, set.DistanceMetres)</td>
                                     <td class="numeric">@RiderSessionFormat.Speed(Display, set.AverageSpeed)</td>
                                     <td class="numeric">@RiderSessionFormat.Speed(Display, set.MaxSpeed)</td>
-                                    <td>@SetBests(set)</td>
+                                    <td class="wrap set-bests">@SetBests(set)</td>
                                 </tr>
                             }
                         </tbody>
@@ -139,7 +139,7 @@
                             {
                                 var gap = RiderSessionExtras.GapToPreviousSeconds(best);
                                 <tr>
-                                    <td>
+                                    <td class="wrap">
                                         @best.Name
                                         @if (best.IsPersonalBest)
                                         {

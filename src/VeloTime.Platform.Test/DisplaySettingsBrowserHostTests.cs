@@ -69,6 +69,7 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddScoped<IProfileService, FakeProfileService>();
         builder.Services.AddScoped<IStatisticsService, FakeStatisticsService>();
         builder.Services.AddScoped<IFacilityService, FakeFacilityService>();
+        builder.Services.AddSingleton<IRiderSessionService, FakeRiderSessionService>();
         builder.Services.AddScoped<ITransponderManagementService, FakeTransponderManagementService>();
         builder.Services.AddScoped<ITransponderStatusService, FakeTransponderStatusService>();
         builder.Services.AddScoped<IAdminLookupService, FakeAdminLookupService>();
@@ -467,6 +468,104 @@ public sealed class DisplaySettingsBrowserHostTests
                 Sighting(1, false, false, false), end.AddDays(-7), end, true, true, true,
                 [new(Guid.NewGuid(), id, UserId, end.AddDays(-120), null)], 1, warnings.Take(pageSize).ToArray(), warnings.Length);
             return Task.FromResult(new TransponderStatusView(status, new Dictionary<Guid, string> { [FacilityId] = "Harness Arena" }, null));
+        }
+    }
+
+    /// <summary>One sample session at /sessions/{SampleSessionId}: two sets with a long break, four items, one invalid result.</summary>
+    public sealed class FakeRiderSessionService : IRiderSessionService
+    {
+        public static readonly Guid SampleSessionId = Guid.Parse("5e550000-0000-0000-0000-000000000001");
+        private static readonly (Guid Id, string Name, double Metres, double Lap)[] Items =
+        [
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000a1"), "Lap 250 m", 250, 1),
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000a2"), "Flying 200 m", 200, 0.8),
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000a3"), "Flying 500 m", 500, 2),
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000a4"), "Standing start kilometre", 1000, 4),
+        ];
+        private readonly DateTimeOffset _start = new(DateTimeOffset.UtcNow.Date.AddHours(-6), TimeSpan.Zero);
+        private readonly List<Guid> _selected = [];
+
+        private IReadOnlyList<Stats.RiderSessionSampleDTO> Samples()
+        {
+            var samples = new List<Stats.RiderSessionSampleDTO>();
+            var time = _start;
+            for (var set = 0; set < 2; set++)
+            {
+                for (var lap = 0; lap < 24; lap++)
+                {
+                    var speed = 11.5 + set * 0.6 + Math.Sin(lap / 3.0) * 1.4;
+                    var duration = TimeSpan.FromSeconds(250 / speed);
+                    samples.Add(new(time, time + duration, duration, 250, speed));
+                    time += duration;
+                }
+                time += TimeSpan.FromMinutes(7);
+            }
+            return samples;
+        }
+
+        private IReadOnlyList<Stats.RiderSessionEntryDTO> Entries()
+        {
+            var samples = Samples();
+            var entries = new List<Stats.RiderSessionEntryDTO>();
+            foreach (var item in Items)
+            {
+                var step = Math.Max(1, (int)Math.Ceiling(item.Lap));
+                for (var i = 0; i + step <= samples.Count; i += step + 1)
+                {
+                    var end = samples[i + step - 1].TimeEnd;
+                    var duration = TimeSpan.FromSeconds(item.Metres / samples[i].Speed);
+                    var valid = i != 3;
+                    entries.Add(new(Guid.NewGuid(), item.Id, end - duration, end, duration, samples[i].Speed, item.Metres, valid,
+                        valid ? null : Stats.StatisticsEntryInvalidReason.RequiredCoursePointsNotSatisfied));
+                }
+            }
+            return entries;
+        }
+
+        private Stats.RiderSessionSummaryDTO Summary()
+        {
+            var samples = Samples();
+            var moving = TimeSpan.FromTicks(samples.Sum(s => s.Duration.Ticks));
+            var distance = samples.Sum(s => s.DistanceMetres);
+            return new(SampleSessionId, FacilityId, samples[0].TimeStart, samples[^1].TimeEnd, samples[^1].TimeEnd - samples[0].TimeStart, moving,
+                distance, distance / moving.TotalSeconds, samples.Max(s => s.Speed), 40, Items.Select(i => new Stats.RiderSessionItemDTO(i.Id, i.Name)).ToList());
+        }
+
+        public Task<Stats.RiderSessionsPageDTO> ListAsync(Guid? facilityId, DateTimeOffset? from, DateTimeOffset? to, int offset, int pageSize,
+            CancellationToken cancellationToken = default) => Task.FromResult(new Stats.RiderSessionsPageDTO([Summary()], null));
+
+        public Task<Stats.RiderSessionDetailDTO?> GetAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            if (id != SampleSessionId) return Task.FromResult<Stats.RiderSessionDetailDTO?>(null);
+            var entries = Entries();
+            var bests = Items.Select((item, index) =>
+            {
+                var mine = entries.Where(e => e.StatisticsItemId == item.Id).ToList();
+                var best = mine.Where(e => e.IsValid).OrderBy(e => e.Duration).First();
+                return new Stats.RiderSessionItemBestDTO(item.Id, item.Name, item.Metres, best.Id, best.Duration, best.Speed, best.TimeEnd,
+                    mine.Count(e => e.IsValid), mine.Count, index == 1, Guid.NewGuid(), _start.AddDays(-7),
+                    best.Duration + TimeSpan.FromSeconds(index % 2 == 0 ? 0.412 : -0.137));
+            }).ToList();
+            return Task.FromResult<Stats.RiderSessionDetailDTO?>(new(Summary(), bests));
+        }
+
+        public Task<IReadOnlyList<Stats.RiderSessionEntryDTO>> GetEntriesAsync(Guid id, Guid? statisticsItemId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Entries());
+
+        public Task<Stats.RiderSessionSamplesDTO> GetSamplesAsync(Guid id, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new Stats.RiderSessionSamplesDTO(Samples(), false));
+
+        public Task<Stats.RiderItemTrendDTO> GetTrendAsync(Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new Stats.RiderItemTrendDTO(statisticsItemId, []));
+
+        public Task<IReadOnlyList<Guid>> GetSelectedItemsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Guid>>(_selected.ToList());
+
+        public Task<IReadOnlyList<Guid>> SaveSelectedItemsAsync(IReadOnlyList<Guid> statisticsItemIds, CancellationToken cancellationToken = default)
+        {
+            _selected.Clear();
+            _selected.AddRange(statisticsItemIds);
+            return Task.FromResult<IReadOnlyList<Guid>>(_selected.ToList());
         }
     }
 
