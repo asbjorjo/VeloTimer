@@ -1,4 +1,6 @@
-﻿namespace VeloTime.Module.Statistics.Api.Endpoints;
+﻿using VeloTime.Module.Statistics.Api.Live;
+
+namespace VeloTime.Module.Statistics.Api.Endpoints;
 
 internal static class StatisticsEndpoints
 {
@@ -14,6 +16,7 @@ internal static class StatisticsEndpoints
         statistics.MapStatsProfileEndpoints();
         statistics.MapOwnerProfileEndpoints();
         statistics.MapRiderSessionEndpoints();
+        statistics.MapRiderLiveEndpoints();
         statistics.MapStatisticsDefinitionEndpoints();
         statistics.MapAdminStatisticsEntryEndpoints();
         statistics.MapAdminRecomputeEndpoints();

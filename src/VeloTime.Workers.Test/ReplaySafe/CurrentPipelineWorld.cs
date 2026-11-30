@@ -483,7 +483,9 @@ internal sealed class CurrentPipelineWorld : IPipelineWorld
 
     private StatisticsRecomputeService RecomputeService(StatisticsDbContext db) => new(db, History(),
         new StatisticsOwnershipService(db, new NoOwners()),
-        Microsoft.Extensions.Options.Options.Create(new StatisticsRecomputeOptions()), new StatisticsMetrics(Meters),
+        Microsoft.Extensions.Options.Options.Create(new StatisticsRecomputeOptions()),
+        Microsoft.Extensions.Options.Options.Create(new VeloTime.Module.Statistics.Service.Live.RiderLiveOptions()),
+        new RecordingRiderLiveHints(), new StatisticsMetrics(Meters),
         NullLogger<StatisticsRecomputeService>.Instance);
 
     /// <summary>The owners' history read straight from their databases, where production reads their APIs.</summary>
