@@ -1,0 +1,118 @@
+# Live rider lap times
+
+Status: approved plan, not started. Answers to issue
+[#101](https://github.com/asbjorjo/VeloTimer/issues/101) (live passings for one rider, plus an API third parties can
+use for pacing apps). Decisions confirmed by the owner on 2026-11-30. Surveyed `v2` at 2.1.0-alpha.111.
+
+## Summary
+
+Push a rider's new laps to their phone (or their coach's) within seconds of the passing, over a plain HTTP stream any
+app can consume, and let third-party apps sign in on the rider's behalf.
+
+- **Change hint:** after the Statistics recompute worker commits a transponder range, it publishes a small hint on
+  Valkey pub/sub. The REST reads stay the source of truth, so a lost hint costs one refresh, never data.
+- **Live stream:** Server-Sent Events in the Statistics API at `/me/live` and `/riders/{riderId}/live` (coach grant),
+  pushing new samples (every split), new entries (statistics items such as a 250 m lap) and revisions.
+- **Live session read:** the open riding session since a cursor, used at startup, after a reconnect, and as a polling
+  fallback.
+- **Third-party sign-in:** a Keycloak public client for apps (Authorization Code with PKCE), plus personal access
+  tokens for scripts.
+- **First-party consumer:** a WebUI Live page with optional spoken callouts ("two two" for 22.2 s).
+
+## What v2 has today
+
+- No live push. v1's SignalR `PassingHub` (on `master`) was not ported; Notifications and info screens poll.
+- Passing flow: Timing outbox, `PassingRecordedV1`, Statistics `PassingRecordedHandler` stores `passing_fact`, marks the
+  transponder range dirty and signals the recompute worker, which derives samples, entries and riding sessions. The
+  worker is signal driven, so derivation is near real time.
+- Reads: `/me/sessions/{id}/samples` and `/entries`, and the same under `/riders/{riderId}` for holders of the
+  `RiderView` grant (Module.Access).
+- The Statistics API is routed publicly at `/api/statistics` and validates Keycloak JWTs, so a token for the API
+  audience is all a third party needs.
+- Valkey is deployed (distributed cache) and reachable from every module.
+
+## Design
+
+### Change hint
+
+`StatisticsRecomputeService` publishes `RiderLiveChanged` on the Valkey channel `velotime:statistics:live` after the
+commit of each transponder recompute that changed samples or entries:
+
+| Field | Meaning |
+| --- | --- |
+| `OwnerId` | Rider (stats profile owner) of the transponder in the recomputed range; no hint for unowned transponders |
+| `SessionIds` | Riding sessions touched |
+| `Changed` | Ids of inserted or updated samples and entries |
+| `Removed` | Ids of removed samples and entries |
+| `HighWaterUtc` | Latest passing time covered |
+
+The hint is published only from the passing path, not from bulk recomputes (config changes, full history, replays),
+which instead publish one `Refresh` hint per affected owner so open streams reload. Publish failures are logged and
+counted, never retried and never fail the recompute.
+
+Metric: `velotime.statistics.live.latency` (passing time to hint publish).
+
+### Stream
+
+`GET /api/statistics/me/live` and `GET /api/statistics/riders/{riderId}/live`, `text/event-stream` via
+`TypedResults.ServerSentEvents`. Each API replica subscribes once to the Valkey channel and fans out in process to the
+streams whose caller may read that owner.
+
+| Event | Data |
+| --- | --- |
+| `session` | Open session summary (start, facility, time on track, moving time) on connect and when it changes |
+| `sample` | Sample: id, start and end timing point, time start/end, duration (s), distance (m), speed (m/s) |
+| `entry` | Statistics entry: id, item id and name, duration, distance, speed, validity |
+| `revised` | Ids of samples or entries replaced or removed (late passing, replay); replacements follow as `sample`/`entry` |
+| `refresh` | The client should reload the live session read |
+
+- SI units and UTC throughout; callouts are formatted in the client.
+- Event ids are the sample/entry `TimeEnd` ticks plus id; `Last-Event-ID` resumes by re-reading from that point.
+- Heartbeat comment every 15 s. Streams close after 4 h; clients reconnect.
+- Limits per user: 3 concurrent streams for `/me`, 10 for coach streams.
+- Access: `/me/live` requires sign-in; `/riders/{riderId}/live` requires `RiderView` on the rider (re-checked on
+  connect and every 5 min, so a revoked grant ends the stream).
+
+### Live session read
+
+`GET /api/statistics/me/live/session?since=<cursor>` (and under `/riders/{riderId}`): the open riding session (last
+passing within the session gap) with its samples and entries after the cursor, and the cursor to use next. Returns
+204 when no session is open. ETag so polling clients get 304.
+
+### Squad stream (coach)
+
+`GET /api/statistics/coach/live?riders=<id>,<id>`: one stream over several riders, each event tagged with `riderId`.
+It reuses the per-owner filter of the single-rider stream, so it is built in phase 3 with it. Capped at 20 riders;
+each must pass the `RiderView` check.
+
+### Third-party sign-in
+
+- Keycloak public client `velotime-apps` (Authorization Code with PKCE, refresh tokens, redirect URIs for registered
+  apps, audience mapper for the API audience). Consent screen on.
+- **Personal access tokens** in Module.Access: created and revoked in Account, shown once, stored as a hash, optional
+  expiry, scope `live:read` (live stream and live session read, own data and granted riders only). Format
+  `vt_pat_<id>_<secret>`. Statistics API adds a `PersonalToken` authentication scheme that resolves the token through
+  the Access API (introspection cached 30 s, like the access snapshot). Use is audited in the access audit.
+- Published guide in `docs/` for app developers: sign-in, endpoints, event shapes, limits.
+
+### WebUI Live page
+
+`/live` under My riding, and on the coach's rider view: current session, running lap, last laps and splits, best of
+session. Spoken callouts through the browser's Web Speech API, **off by default**, switched on per device; format is
+the last two digits plus tenths ("two two" = 22.2 s), with the item to call out chosen by the user. The BFF proxies
+the stream with cookie auth.
+
+## Phases
+
+1. **Hint and stream.** Valkey hint from recompute, `/me/live` stream and live session read, latency metric,
+   contract in `api/rider-sessions-contract.md`, tests.
+2. **Live page.** WebUI Live page with callouts, BFF stream proxy, localization.
+3. **Coach live.** `/riders/{riderId}/live`, squad stream, coach view in WebUI.
+4. **Third-party access.** Keycloak `velotime-apps` client (velotime-infra), Gateway stream timeouts, app developer
+   guide. When it lands, reply on issue #101 with the guide.
+5. **Personal access tokens.** Module.Access tokens, Account UI, `PersonalToken` scheme in Statistics API, audit.
+
+## Out of scope
+
+- Facility-wide live feed of all public riders (for screens and apps): tracked separately as a follow-up issue.
+- Push notifications to phones and two-way messaging.
