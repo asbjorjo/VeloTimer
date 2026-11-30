@@ -265,7 +265,8 @@
     private IReadOnlyList<RiderSessionSampleDTO> _samples = [];
     private IReadOnlyList<RiderFlyingEffort> _flying = [];
     private IReadOnlyList<RiderSessionSet> _sets = [];
-    private (IReadOnlyList<RiderSessionSet> Sets, EffectiveDisplaySettings Display, List<ChartSeries<double>> Series)? _speedCache;
+    private (IReadOnlyList<RiderSessionSet> Sets, IReadOnlyList<RiderSessionEntryDTO> Entries, EffectiveDisplaySettings Display,
+        List<ChartSeries<double>> Series)? _speedCache;
     private string? _error;
     private bool _notFound, _entriesError, _saveFailed, _samplesError, _samplesTruncated;
 
@@ -374,12 +375,14 @@
         }
     }
 
-    // Built at render time, once display settings are ready, and reused until the samples or display settings change.
+    // Built at render time, once display settings are ready, and reused until the samples, results or display settings
+    // change. Samples of invalid efforts are left out of the chart; the tables still show them.
     private List<ChartSeries<double>> SpeedSeries()
     {
-        if (_speedCache is not { } cache || !ReferenceEquals(cache.Sets, _sets) || !ReferenceEquals(cache.Display, Display))
-            _speedCache = cache = (_sets, Display, RiderSessionChartView.SpeedBySet(_sets, Display, L["SessionSpeed"],
-                number => L["SessionSetName", number]));
+        if (_speedCache is not { } cache || !ReferenceEquals(cache.Sets, _sets) || !ReferenceEquals(cache.Entries, _entries)
+            || !ReferenceEquals(cache.Display, Display))
+            _speedCache = cache = (_sets, _entries, Display, RiderSessionChartView.SpeedBySet(_sets, Display, L["SessionSpeed"],
+                number => L["SessionSetName", number], RiderSessionChartView.InvalidSamples(_samples, _entries)));
         return cache.Series;
     }
 
