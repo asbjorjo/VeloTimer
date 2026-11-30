@@ -255,6 +255,12 @@ public sealed class CoachAccessRenderingTests
         services.AddSingleton<IJSRuntime, NoJavaScript>();
         services.AddSingleton<NavigationManager, TestNavigation>();
         services.AddSingleton(sessions);
+        // Strava not set up: the session page shows no export controls.
+        services.AddSingleton(PlatformServiceTests.TestProxy.Create<IExportService>((method, _) => method.Name switch
+        {
+            nameof(IExportService.GetConnectionsAsync) => (IReadOnlyList<VeloTime.Module.Export.Interface.ExportConnectionDTO>)[],
+            _ => throw new NotSupportedException(method.Name)
+        }));
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((method, _) => method.Name switch
         {
             nameof(IFacilityService.GetFacilitiesAsync) => (IEnumerable<FacilityView>)[new FacilityView { Id = FacilityId, Name = "Arena" }],

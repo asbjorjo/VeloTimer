@@ -155,7 +155,7 @@ statisticsapi.WithReference(facilityapi);
 facilityapi.WithReference(timingapi).WithReference(statisticsapi).WithReference(displaysapi);
 displaysapi.WithReference(facilityapi).WithReference(statisticsapi);
 timingapi.WithReference(facilityapi).WithReference(statisticsapi);
-foreach (var moduleapi in new[] { facilityapi, statisticsapi, timingapi, profilesapi, notificationsapi, displaysapi, exportapi })
+foreach (var moduleapi in new[] { facilityapi, statisticsapi, timingapi, profilesapi, notificationsapi, displaysapi })
 {
     moduleapi.WithReference(accessapi);
 }
