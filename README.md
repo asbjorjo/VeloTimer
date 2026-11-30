@@ -355,8 +355,9 @@ Public reads:
 * `GET /api/layouts/{layoutId}`
 * `GET /api/statistics/best-results?facilityId=...&from=...&to=...`
 
-The front page shows one fastest public result per statistics item across all
-facilities for the rolling last 30 days. Each row includes the statistics profile
+The `StatisticsTable` component shows one fastest public result per statistics item
+(the front page no longer shows its rolling last-30-days table, which was slow on large
+histories; Hall of Fame covers best results). Each row includes the statistics profile
 name, average speed in km/h, elapsed time, and facility name. Speed and elapsed
 seconds display three decimal places; both columns are right-aligned. Hidden profiles and
 results without a linked statistics profile are excluded before selecting winners.
