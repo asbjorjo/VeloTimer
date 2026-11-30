@@ -171,7 +171,9 @@ public sealed class AccessSnapshotResolver(
     {
         var snapshot = AdministrationAuthorization.RealmSnapshot(user);
         if (snapshot.PlatformAdministrator || AdministrationAuthorization.IsServiceAccount(user)) return snapshot;
-        var subject = user.FindFirstValue("sub");
+        // sub, or NameIdentifier on hosts that map inbound claims (Timing, Statistics, Facilities).
+        var subject = AdministrationAuthorization.UserId(user)?.ToString("N")
+                      ?? user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(subject)) return snapshot;
 
         var items = accessor.HttpContext?.Items;
