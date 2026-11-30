@@ -178,7 +178,6 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 
 /* Results table: ranked rows with podium marks. */
 .vt-results { background: var(--mud-palette-surface); border: 1px solid var(--mud-palette-lines-default); border-radius: var(--vt-radius-card); overflow: hidden; }
-.vt-results .table-scroll { overflow-x: auto; }
 .vt-results-table { width: 100%; min-width: 520px; table-layout: fixed; border-collapse: collapse; }
 .vt-results-table caption { caption-side: top; text-align: left; padding: 10px 14px 0; font-size: 0.8125rem; color: var(--mud-palette-text-secondary); }
 .vt-results-table .rank-column { width: 56px; }
@@ -198,9 +197,36 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-results-table .placeholder-row td { border-bottom-color: transparent; }
 .vt-results-table .result-row:hover { background: var(--mud-palette-action-default-hover); }
 .vt-results-table .result-row.highlight { background: color-mix(in srgb, var(--vt-track-blue) 10%, transparent); box-shadow: inset 4px 0 0 var(--vt-track-blue); }
-/* Rider session tables: many short columns, so size to content instead of the fixed results layout. */
-.vt-session-table { table-layout: auto; min-width: 640px; }
-.vt-session-table td:last-child { white-space: normal; }
+/* Wide tables scroll inside their own region, never the page. */
+.table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+/* Edge shadows hint that more columns are off to the side; the covers scroll with the content and hide them at each end. */
+.vt-section > .table-scroll {
+    background:
+        linear-gradient(to right, var(--mud-palette-surface) 30%, transparent) left / 24px 100% no-repeat local,
+        linear-gradient(to left, var(--mud-palette-surface) 30%, transparent) right / 24px 100% no-repeat local,
+        radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--mud-palette-text-primary) 22%, transparent), transparent) left / 10px 100% no-repeat scroll,
+        radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--mud-palette-text-primary) 22%, transparent), transparent) right / 10px 100% no-repeat scroll;
+}
+/* Rider session tables: many short columns, so size to content instead of the fixed results layout.
+   Headers and text columns wrap; numbers stay on one line and the region scrolls when they still don't fit. */
+.vt-session-table { table-layout: auto; min-width: 0; }
+.vt-session-table thead th { white-space: normal; vertical-align: bottom; overflow-wrap: normal; hyphens: auto; }
+.vt-session-table td.wrap { white-space: normal; min-width: 9rem; }
+.vt-session-table td.set-bests { min-width: 16rem; }
+/* Below desktop width, tighten cells and let values break between number and unit so most tables fit without scrolling. */
+@media (max-width: 959.98px) {
+    .vt-session-table th, .vt-session-table td { padding: 8px 10px; }
+    .vt-session-table td { white-space: normal; }
+    .vt-session-table thead th { letter-spacing: 0.02em; }
+    .vt-session-table td.wrap { min-width: 7rem; }
+    .vt-session-table td.set-bests { min-width: 14rem; }
+}
+@media (max-width: 599.98px) {
+    .vt-section { padding: 14px; }
+    .vt-session-table { font-size: 0.8125rem; }
+    .vt-session-table th, .vt-session-table td { padding: 6px 6px; }
+    .vt-session-table td.primary { font-size: 0.9375rem; }
+}
 .vt-rank { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; border-radius: 50%; font-family: var(--vt-font-display); font-weight: 700; color: var(--mud-palette-text-secondary); }
 .podium-1 .vt-rank { background: var(--vt-gold); color: #3B2A00; }
 .podium-2 .vt-rank { background: var(--vt-silver); color: #1F2937; }
