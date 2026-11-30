@@ -19,8 +19,11 @@ internal static class FacilityAdministrationEndpoints
 {
     internal static void MapFacilityAdministrationEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        // Facilities.Admin and CoursePointTimingLink.Write are entry gates (held on any facility); the filters check
+        // the facility in the route, or the coursepoint's facility, and answer 403 otherwise.
         var layouts = endpoints.MapGroup("/facility/{facilityId:guid}/layouts")
-            .RequireAuthorization(AdministrationAuthorization.FacilitiesPolicy).AddEndpointFilter<AdministrationDependencyFilter>();
+            .RequireAuthorization(AdministrationAuthorization.FacilitiesPolicy).AddEndpointFilter<AdministrationDependencyFilter>()
+            .AddEndpointFilter(FacilityAccess.RequireFacilityManage).ProducesProblem(StatusCodes.Status403Forbidden);
         layouts.MapPost("", CreateLayout).WithName("CreateCourseLayout");
         layouts.MapDelete("/{id:guid}", DeleteLayout).WithName("DeleteCourseLayout");
         layouts.MapGet("/{id:guid}/history", GetLayoutHistory).WithName("GetCourseLayoutHistory")
@@ -38,11 +41,13 @@ internal static class FacilityAdministrationEndpoints
             .WithDescription("Sets whether the facility runs the layout over [ValidFromUtc, ValidToUtc). Statistics recompute results in the interval.");
         endpoints.MapPut("/coursepoint/{id:guid}/timing-link", SetTimingLink)
             .RequireAuthorization(AdministrationAuthorization.TimingLinkPolicy).AddEndpointFilter<AdministrationDependencyFilter>()
+            .AddEndpointFilter(FacilityAccess.RequireCoursePointTimingLink).ProducesProblem(StatusCodes.Status403Forbidden)
             .WithName("SetCoursePointTimingLink")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
         endpoints.MapPut("/coursepoint/{id:guid}/timing-association", SetTimingAssociation)
             .RequireAuthorization(AdministrationAuthorization.TimingLinkPolicy).AddEndpointFilter<AdministrationDependencyFilter>()
+            .AddEndpointFilter(FacilityAccess.RequireCoursePointTimingLink).ProducesProblem(StatusCodes.Status403Forbidden)
             .WithName("SetCoursePointTimingAssociation")
             .Produces<SetCoursePointTimingAssociationResponse>()
             .Produces<TimingAssociationConflictPreview>(StatusCodes.Status409Conflict)
@@ -50,6 +55,7 @@ internal static class FacilityAdministrationEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         endpoints.MapGet("/coursepoint/{id:guid}/timing-associations", GetTimingAssociations)
             .RequireAuthorization(AdministrationAuthorization.TimingLinkPolicy)
+            .AddEndpointFilter(FacilityAccess.RequireCoursePointTimingLink).ProducesProblem(StatusCodes.Status403Forbidden)
             .WithName("GetCoursePointTimingAssociations")
             .Produces<IReadOnlyList<CoursePointTimingAssociationSnapshot>>()
             .Produces(StatusCodes.Status404NotFound)
@@ -61,7 +67,7 @@ internal static class FacilityAdministrationEndpoints
                 ? Results.Ok(new EntityReference(id, id)) : Results.NotFound()).Produces<EntityReference>();
         references.MapGet("/coursepoints/{id:guid}", async (Guid id, FacilityDbContext storage, CancellationToken cancellationToken) =>
         {
-            var facilityId = await PointFacility(storage, id, cancellationToken);
+            var facilityId = await FacilityAccess.CoursePointFacilityAsync(storage, id, cancellationToken);
             return facilityId.HasValue ? Results.Ok(new EntityReference(id, facilityId.Value)) : Results.NotFound();
         }).Produces<EntityReference>();
         references.MapGet("/timingpoints/{id:guid}/dependencies", async (Guid id, FacilityDbContext storage, CancellationToken cancellationToken) =>
@@ -286,10 +292,6 @@ internal static class FacilityAdministrationEndpoints
         await transaction.CommitAsync(cancellationToken);
         return Results.Ok(history);
     }
-
-    private static Task<Guid?> PointFacility(FacilityDbContext storage, Guid id, CancellationToken cancellationToken) => storage.Set<CourseSegment>()
-        .Where(segment => segment.Start.Id == id || segment.End.Id == id).Select(segment => (Guid?)segment.Revision.CourseLayout.FacilityId)
-        .Distinct().SingleOrDefaultAsync(cancellationToken);
 
     private static async Task<CourseLayoutDTO> LayoutAtAsync(FacilityDbContext storage, Guid layoutId, DateTimeOffset at,
         CancellationToken cancellationToken)
