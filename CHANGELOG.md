@@ -21,6 +21,18 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.102"></a>
+## [2.1.0-alpha.102](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.102) (2026-11-30)
+
+### Features
+
+* **profiles:** let users choose a 12- or 24-hour clock ([#235](https://www.github.com/asbjorjo/VeloTimer/issues/235)) ([34695ec](https://www.github.com/asbjorjo/VeloTimer/commit/34695ece29d5ae1ab5f8bc350589d49deb7b2daf))
+
+### Bug Fixes
+
+* **access:** read the user directory with the frontend service account ([#234](https://www.github.com/asbjorjo/VeloTimer/issues/234)) ([d4dd9b4](https://www.github.com/asbjorjo/VeloTimer/commit/d4dd9b4ddd856226c0ea2819cb2c8d1828709557))
+* **webui:** leave invalid efforts out of the session speed chart ([#236](https://www.github.com/asbjorjo/VeloTimer/issues/236)) ([d053393](https://www.github.com/asbjorjo/VeloTimer/commit/d053393f4c25b6ba51501d32bfe315b1be8ea340))
+
 <a name="2.1.0-alpha.101"></a>
 ## [2.1.0-alpha.101](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.101) (2026-11-30)
 
