@@ -3,7 +3,11 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net.ServerSentEvents;
 using System.Text.Json;
+using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
+using VeloTime.Module.Access.Interface;
+using VeloTime.Module.Common;
+using VeloTime.TestSupport;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service.Live;
@@ -11,7 +15,10 @@ using VeloTime.Module.Statistics.Storage;
 
 namespace VeloTime.Module.Statistics.Api.Test;
 
-/// <summary>The live rider feed (docs/live-rider-feed-plan.md phase 1): the live session read and the SSE stream.</summary>
+/// <summary>
+/// The live rider feed (docs/live-rider-feed-plan.md phases 1 and 3): the live session read and the SSE stream, for the
+/// rider themself, a coach on one rider and a coach's squad stream.
+/// </summary>
 public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
 {
     private const string Root = "/api/statistics/me/live";
@@ -22,17 +29,33 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
     private static readonly Guid Facility = Guid.Parse("10000000-0000-0000-0000-000000000001");
     private readonly Guid rider = Guid.NewGuid();
     private readonly Guid other = Guid.NewGuid();
+    private readonly Guid coach = Guid.NewGuid();
+    private readonly RevocableAccessSource access = new();
     private readonly DateTime now = DateTime.UtcNow;
     private readonly StatisticsItem lap = new() { Id = Guid.NewGuid(), Name = "Lap", Distance = 250 };
-    private readonly StatisticsApiFactory factory = new()
+    private readonly StatisticsApiFactory factory;
+    private RidingSession otherLive = null!;
+
+    public RiderLiveEndpointTests()
     {
-        ConfigureAdditionalServices = services => services.Configure<RiderLiveOptions>(options =>
+        factory = new()
         {
-            options.HeartbeatInterval = TimeSpan.FromSeconds(1);
-            options.CoalesceDelay = TimeSpan.Zero;
-            options.MaxStreamsPerUser = 1;
-        })
-    };
+            ConfigureAdditionalServices = services =>
+            {
+                services.Configure<RiderLiveOptions>(options =>
+                {
+                    options.HeartbeatInterval = TimeSpan.FromSeconds(1);
+                    options.CoalesceDelay = TimeSpan.Zero;
+                    options.MaxStreamsPerUser = 1;
+                    options.MaxCoachStreamsPerUser = 1;
+                    options.GrantRecheckInterval = TimeSpan.FromSeconds(1);
+                });
+                foreach (var descriptor in services.Where(d => d.ServiceType == typeof(IAccessSnapshotSource)).ToList())
+                    services.Remove(descriptor);
+                services.AddSingleton<IAccessSnapshotSource>(access);
+            }
+        };
+    }
     private RidingSession live = null!;
     private RidingSession earlier = null!;
     private SimpleStatisticsItemConfig config = null!;
@@ -51,7 +74,8 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
         await using var scope = factory.Services.CreateAsyncScope();
         var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
         storage.AddRange(profile, new StatsProfile { UserId = other, ProfileName = "Other", IsPublic = true });
-        storage.AddRange(earlier, live, Session(other, now.AddMinutes(-5), now.AddMinutes(-1)));
+        otherLive = Session(other, now.AddMinutes(-5), now.AddMinutes(-1));
+        storage.AddRange(earlier, live, otherLive, Sample(otherLive, now.AddMinutes(-4), 19.5));
         storage.AddRange(Sample(earlier, now.AddHours(-2).AddSeconds(-20), 20), Sample(live, now.AddMinutes(-2), 22.2),
             Sample(live, now.AddMinutes(-3), 23));
         storage.Add(Entry(live, now.AddMinutes(-2).AddSeconds(22.2), 22.2));
@@ -170,6 +194,103 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
         Assert.Equal(TimeSpan.FromSeconds(22.2), Parse<RiderLiveSampleDTO>(await NextAsync(events, RiderLiveEvents.Sample)).Duration);
     }
 
+    [Fact]
+    public async Task CoachReadsAndStreamsNeedARiderViewGrant()
+    {
+        var routes = $"/api/statistics/riders/{rider:D}/live";
+        using var stranger = Client(coach);
+        Assert.Equal(HttpStatusCode.Forbidden, (await stranger.GetAsync($"{routes}/session")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await stranger.GetAsync(routes, HttpCompletionOption.ResponseHeadersRead)).StatusCode);
+
+        using var self = Client(rider);
+        Assert.Equal(live.Id, (await self.GetFromJsonAsync<RiderLiveSessionDTO>($"{routes}/session", Json))!.Session.Id);
+
+        using var client = Client(coach, rider);
+        var read = (await client.GetFromJsonAsync<RiderLiveSessionDTO>($"{routes}/session", Json))!;
+        Assert.Equal(live.Id, read.Session.Id);
+        Assert.All(read.Samples, s => Assert.Equal(rider, s.RiderId));
+
+        using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var response = await client.GetAsync(routes, HttpCompletionOption.ResponseHeadersRead, cancel.Token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await using var stream = await response.Content.ReadAsStreamAsync(cancel.Token);
+        await using var events = SseParser.Create(stream).EnumerateAsync(cancel.Token).GetAsyncEnumerator(cancel.Token);
+        var session = Parse<RiderLiveSessionStateDTO>(await NextAsync(events, RiderLiveEvents.Session));
+        Assert.Equal((rider, live.Id), (session.RiderId, session.Session!.Id));
+        Assert.Equal(rider, Parse<RiderLiveSampleDTO>(await NextAsync(events, RiderLiveEvents.Sample)).RiderId);
+
+        // Coach streams count apart from own streams: one of each is allowed in this test.
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.GetAsync(routes, HttpCompletionOption.ResponseHeadersRead)).StatusCode);
+        using var own = Client(coach);
+        using var ownStream = await own.GetAsync(Root, HttpCompletionOption.ResponseHeadersRead, cancel.Token);
+        Assert.Equal(HttpStatusCode.OK, ownStream.StatusCode);
+    }
+
+    [Fact]
+    public async Task SquadStreamTagsEveryEventWithItsRiderAndChecksEachGrant()
+    {
+        const string squad = "/api/statistics/coach/live";
+        using var partial = Client(coach, rider);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await partial.GetAsync($"{squad}?riders={rider:D},{other:D}", HttpCompletionOption.ResponseHeadersRead)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await partial.GetAsync(squad)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await partial.GetAsync($"{squad}?riders=nope")).StatusCode);
+        var tooMany = string.Join(',', Enumerable.Range(0, RiderLiveOptions.MaxSquadRiders + 1).Select(_ => Guid.NewGuid()));
+        Assert.Equal(HttpStatusCode.BadRequest, (await partial.GetAsync($"{squad}?riders={tooMany}")).StatusCode);
+
+        using var client = Client(coach, rider, other);
+        await factory.LiveHints.Subscribed.WaitAsync(TimeSpan.FromSeconds(10));
+        using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var response = await client.GetAsync($"{squad}?riders={rider:D},{other:D}", HttpCompletionOption.ResponseHeadersRead,
+            cancel.Token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await using var stream = await response.Content.ReadAsStreamAsync(cancel.Token);
+        await using var events = SseParser.Create(stream).EnumerateAsync(cancel.Token).GetAsyncEnumerator(cancel.Token);
+
+        // Both riders' sessions, then every rider's rows in end-time order.
+        var sessions = new[] { await NextAsync(events, RiderLiveEvents.Session), await NextAsync(events, RiderLiveEvents.Session) }
+            .Select(Parse<RiderLiveSessionStateDTO>).ToDictionary(s => s.RiderId, s => s.Session!.Id);
+        Assert.Equal(new Dictionary<Guid, Guid> { [rider] = live.Id, [other] = otherLive.Id }, sessions);
+        var rows = new List<SseItem<string>>();
+        for (var i = 0; i < 4; i++) rows.Add(await NextAsync(events, null));
+        Assert.Equal([RiderLiveEvents.Entry, RiderLiveEvents.Sample, RiderLiveEvents.Sample, RiderLiveEvents.Sample],
+            rows.Select(r => r.EventType).Order());
+        Assert.Equal(rows.Select(r => DateTimeOffset.Parse(r.EventId!)).Order(), rows.Select(r => DateTimeOffset.Parse(r.EventId!)));
+        Assert.Equal(other, rows.Where(r => r.EventType == RiderLiveEvents.Sample).Select(Parse<RiderLiveSampleDTO>)
+            .Single(s => s.SessionId == otherLive.Id).RiderId);
+
+        // A hint for one rider sends only that rider's new row.
+        var added = Sample(otherLive, now.AddSeconds(-40), 18.9);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            storage.Add(added);
+            await storage.SaveChangesAsync();
+        }
+        await factory.LiveHints.PublishAsync([new RiderLiveHint(other, now)], CancellationToken.None);
+        SseItem<string> next;
+        do next = await NextAsync(events, null); while (next.EventType == RiderLiveEvents.Heartbeat);
+        var sent = Parse<RiderLiveSampleDTO>(next);
+        Assert.Equal((added.Id, other), (sent.Id, sent.RiderId));
+    }
+
+    [Fact]
+    public async Task CoachStreamEndsWhenTheGrantIsRevoked()
+    {
+        using var client = Client(coach, rider);
+        using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var response = await client.GetAsync($"/api/statistics/riders/{rider:D}/live", HttpCompletionOption.ResponseHeadersRead,
+            cancel.Token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await using var stream = await response.Content.ReadAsStreamAsync(cancel.Token);
+        await using var events = SseParser.Create(stream).EnumerateAsync(cancel.Token).GetAsyncEnumerator(cancel.Token);
+        await NextAsync(events, RiderLiveEvents.Session);
+
+        access.Revoked = true;
+        while (await events.MoveNextAsync()) Assert.NotEqual(RiderLiveEvents.Session, events.Current.EventType);
+        Assert.False(cancel.IsCancellationRequested, "The stream should end on the grant re-check, not the test timeout.");
+    }
+
     private static async Task<SseItem<string>> NextAsync(IAsyncEnumerator<SseItem<string>> events, string? type)
     {
         Assert.True(await events.MoveNextAsync(), "The stream ended early.");
@@ -179,10 +300,12 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
 
     private static T Parse<T>(SseItem<string> item) => JsonSerializer.Deserialize<T>(item.Data, Json)!;
 
-    private HttpClient Client(Guid subject)
+    private HttpClient Client(Guid subject, params Guid[] coached)
     {
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Test-Subject", subject.ToString());
+        foreach (var rider in coached)
+            client.DefaultRequestHeaders.Add("X-Test-Grant", $"{AccessPermissions.RiderView}|{AccessObjectTypes.Rider}|{rider:D}");
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
         return client;
     }
@@ -209,4 +332,16 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
         TimeStart = end.AddSeconds(-seconds), TimeEnd = end, Duration = TimeSpan.FromSeconds(seconds),
         Speed = 250 / seconds, DistanceMetres = 250, IsValid = true
     };
+
+    /// <summary>The test principal's grants until <see cref="Revoked"/> is set, then none (a coach grant was revoked).</summary>
+    private sealed class RevocableAccessSource : IAccessSnapshotSource
+    {
+        public volatile bool Revoked;
+
+        public Task<AccessSnapshotDTO> LoadAsync(ClaimsPrincipal user, CancellationToken cancellationToken) =>
+            Task.FromResult(Revoked ? AccessSnapshotDTO.Empty(AdministrationAuthorization.UserId(user) ?? Guid.Empty)
+                : LegacyTestAccess.Snapshot(user));
+
+        public bool Cacheable => false;
+    }
 }

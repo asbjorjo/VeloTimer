@@ -99,6 +99,54 @@ public sealed class RiderLiveView
     public RiderLiveTime? Find(RiderLiveSource source, Guid id) => Times(source).FirstOrDefault(t => t.Id == id);
 }
 
+/// <summary>
+/// The squad page's state: one <see cref="RiderLiveView"/> per rider, fed from one squad stream whose events each carry
+/// their rider's id (api/rider-sessions-contract.md "Live").
+/// </summary>
+public sealed class RiderLiveSquadView
+{
+    private readonly Dictionary<Guid, RiderLiveView> riders = [];
+
+    /// <summary>The rider's state; empty (not <see cref="RiderLiveView.Known"/>) until their first session event.</summary>
+    public RiderLiveView Rider(Guid riderId)
+    {
+        if (!riders.TryGetValue(riderId, out var view)) riders[riderId] = view = new RiderLiveView();
+        return view;
+    }
+
+    /// <summary>True once the stream said, for at least one rider, whether a session is live.</summary>
+    public bool Known => riders.Values.Any(r => r.Known);
+
+    public void Reset()
+    {
+        foreach (var view in riders.Values) view.Reset();
+    }
+
+    /// <summary>Applies one event to its rider. Returns the rider and the rows added, or null for heartbeats and
+    /// events without a rider.</summary>
+    public (Guid RiderId, IReadOnlyList<Guid> Added)? Apply(RiderLiveMessage message)
+    {
+        if (RiderOf(message) is not { } rider) return null;
+        return (rider, Rider(rider).Apply(message));
+    }
+
+    /// <summary>The <c>riderId</c> of an event's data, when it has one.</summary>
+    public static Guid? RiderOf(RiderLiveMessage message)
+    {
+        if (message.EventType == RiderLiveEvents.Heartbeat) return null;
+        try
+        {
+            using var document = JsonDocument.Parse(message.Data);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                   && document.RootElement.TryGetProperty("riderId", out var value) && value.TryGetGuid(out var id) ? id : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+}
+
 /// <summary>How a time is spoken on the Live page.</summary>
 public enum RiderLiveCalloutFormat
 {

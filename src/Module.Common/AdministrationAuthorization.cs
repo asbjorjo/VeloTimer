@@ -130,6 +130,12 @@ public interface IAccessSnapshotResolver
 {
     /// <summary>The caller's effective permissions: realm roles merged with their Access grants.</summary>
     Task<AccessSnapshotDTO> GetAsync(ClaimsPrincipal user, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Like <see cref="GetAsync"/>, but ignores the answer this request already got, for long-lived requests (live
+    /// streams) that re-check grants while they run. The shared 30-second cache still applies.
+    /// </summary>
+    Task<AccessSnapshotDTO> RecheckAsync(ClaimsPrincipal user, CancellationToken cancellationToken) => GetAsync(user, cancellationToken);
 }
 
 /// <summary>Loads a user's grant snapshot from Access. The resolver caches the result per user.</summary>
@@ -156,7 +162,13 @@ public sealed class AccessSnapshotResolver(
     public static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(30);
     private static readonly object ItemKey = new();
 
-    public async Task<AccessSnapshotDTO> GetAsync(ClaimsPrincipal user, CancellationToken cancellationToken)
+    public Task<AccessSnapshotDTO> GetAsync(ClaimsPrincipal user, CancellationToken cancellationToken) =>
+        GetAsync(user, reuseRequest: true, cancellationToken);
+
+    public Task<AccessSnapshotDTO> RecheckAsync(ClaimsPrincipal user, CancellationToken cancellationToken) =>
+        GetAsync(user, reuseRequest: false, cancellationToken);
+
+    private async Task<AccessSnapshotDTO> GetAsync(ClaimsPrincipal user, bool reuseRequest, CancellationToken cancellationToken)
     {
         var snapshot = AdministrationAuthorization.RealmSnapshot(user);
         if (snapshot.PlatformAdministrator || AdministrationAuthorization.IsServiceAccount(user)) return snapshot;
@@ -166,7 +178,7 @@ public sealed class AccessSnapshotResolver(
         if (string.IsNullOrWhiteSpace(subject)) return snapshot;
 
         var items = accessor.HttpContext?.Items;
-        if (items?[ItemKey] is (string cachedSubject, AccessSnapshotDTO cached) && cachedSubject == subject)
+        if (reuseRequest && items?[ItemKey] is (string cachedSubject, AccessSnapshotDTO cached) && cachedSubject == subject)
             return Copy(snapshot.Merge(cached));
 
         var grants = await LoadCachedAsync(user, subject, cancellationToken);

@@ -346,6 +346,15 @@ public sealed class DisplaySettingsBrowserHostTests
     /// <summary>The rider the harness user coaches with VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE=coach.</summary>
     public static readonly Guid CoachedRiderId = Guid.Parse("0000000c-0000-0000-0000-00000000000c");
 
+    /// <summary>Everyone the coach follows on Squad live: <see cref="CoachedRiderId"/> first, the last one off the track.</summary>
+    public static readonly IReadOnlyList<(Guid Id, string Name)> SquadRiders =
+    [
+        (CoachedRiderId, "Kari Rider"),
+        (Guid.Parse("0000000c-0000-0000-0000-0000000000a1"), "Ola Sprint"),
+        (Guid.Parse("0000000c-0000-0000-0000-0000000000a2"), "Nora Bane"),
+        (Guid.Parse("0000000c-0000-0000-0000-0000000000a3"), "Per Pause"),
+    ];
+
     /// <summary>Account → Privacy: two coaches (one unnamed, one ending), an open invite, and the coached rider.</summary>
     private static IAccessAdministrationService HarnessCoachAccess()
     {
@@ -410,15 +419,15 @@ public sealed class DisplaySettingsBrowserHostTests
 
     /// <summary>
     /// The harness user: a platform admin, or with VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE set to a facility role
-    /// (for example <c>facility-admin</c>), that role on the harness facility only; <c>coach</c> coaches
-    /// <see cref="CoachedRiderId"/> and nothing else.
+    /// (for example <c>facility-admin</c>), that role on the harness facility only; <c>coach</c> coaches the
+    /// <see cref="SquadRiders"/> (<see cref="CoachedRiderId"/> first) and nothing else.
     /// </summary>
     public static ClaimsPrincipal User()
     {
         var role = AccessRoles.Find(Environment.GetEnvironmentVariable("VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE"));
         var snapshot = role is { ObjectType: AccessObjectTypes.Rider }
-            ? new AccessSnapshotDTO { UserId = UserId, Permissions = role.Permissions.Select(permission =>
-                new AccessPermissionEntry(permission, AccessObjectTypes.Rider, CoachedRiderId)).ToList() }
+            ? new AccessSnapshotDTO { UserId = UserId, Permissions = SquadRiders.SelectMany(rider => role.Permissions.Select(permission =>
+                new AccessPermissionEntry(permission, AccessObjectTypes.Rider, rider.Id))).ToList() }
             : role is { ObjectType: AccessObjectTypes.Facility }
             ? new AccessSnapshotDTO { UserId = UserId, Permissions = role.Permissions.Select(permission =>
                 new AccessPermissionEntry(permission, AccessObjectTypes.Facility, FacilityId)).ToList() }
@@ -701,12 +710,13 @@ public sealed class DisplaySettingsBrowserHostTests
         }
 
         public Task<Stats.RiderProfileDTO?> GetRiderProfileAsync(Guid riderId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(riderId == CoachedRiderId ? new Stats.RiderProfileDTO(CoachedRiderId, "Kari Rider", false) : null);
+            Task.FromResult(SquadRiders.Where(r => r.Id == riderId).Select(r => new Stats.RiderProfileDTO(r.Id, r.Name, false)).FirstOrDefault());
     }
 
     /// <summary>
     /// A rider on track (VELOTIMER_HARNESS_LIVE=idle shows no session): eight laps around 22-23 s, a 250 m lap result
-    /// for each, then a new lap every few seconds while the page is open.
+    /// for each, then a new lap every few seconds while the page is open. The squad stream does the same for each rider,
+    /// except the last of <see cref="SquadRiders"/>, who is not riding.
     /// </summary>
     public sealed class FakeRiderLiveService : IRiderLiveService
     {
@@ -715,53 +725,75 @@ public sealed class DisplaySettingsBrowserHostTests
         private static readonly Guid Loop = Guid.Parse("0000000d-0000-0000-0000-00000000000d");
 
         public Task<IAsyncEnumerable<RiderLiveMessage>> OpenAsync(Guid? riderId, CancellationToken cancellationToken) =>
-            Task.FromResult(StreamAsync(cancellationToken));
+            Task.FromResult(StreamAsync([riderId ?? UserId], idle: Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_LIVE") == "idle"
+                ? [riderId ?? UserId] : [], cancellationToken));
 
-        private static async IAsyncEnumerable<RiderLiveMessage> StreamAsync(
+        public Task<IAsyncEnumerable<RiderLiveMessage>> OpenSquadAsync(IReadOnlyList<Guid> riderIds, CancellationToken cancellationToken) =>
+            Task.FromResult(StreamAsync(riderIds, [SquadRiders[^1].Id], cancellationToken));
+
+        private sealed class Rider(Guid id, Guid session, DateTimeOffset start, int seed)
+        {
+            public Guid Id { get; } = id;
+            public Guid Session { get; } = session;
+            public DateTimeOffset Start { get; } = start;
+            public Random Random { get; } = new(seed);
+            public int Laps { get; set; }
+        }
+
+        private static async IAsyncEnumerable<RiderLiveMessage> StreamAsync(IReadOnlyList<Guid> riderIds, IReadOnlyList<Guid> idle,
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
         {
-            if (Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_LIVE") == "idle")
+            var riding = new List<Rider>();
+            for (var i = 0; i < riderIds.Count; i++)
             {
-                yield return Message(Stats.RiderLiveEvents.Session, new Stats.RiderLiveSessionStateDTO(null));
-                yield break;
+                var id = riderIds[i];
+                if (idle.Contains(id))
+                {
+                    yield return Message(Stats.RiderLiveEvents.Session, new Stats.RiderLiveSessionStateDTO(id, null));
+                    continue;
+                }
+                var laps = new[] { 23.41, 22.87, 22.63, 22.18, 22.35, 21.96, 22.04, 22.21 }.Select(l => Math.Round(l + i * 0.7, 2)).ToArray();
+                var now = DateTimeOffset.UtcNow.AddSeconds(-4 - i * 7);
+                var start = now.AddSeconds(-laps.Sum() - 300);
+                var rider = new Rider(id, Guid.NewGuid(), start, 7 + i) { Laps = laps.Length };
+                riding.Add(rider);
+                yield return Message(Stats.RiderLiveEvents.Session, State(rider, now));
+                var end = start.AddSeconds(300);
+                foreach (var seconds in laps)
+                {
+                    foreach (var message in LapMessages(rider, end, seconds)) yield return message;
+                    end = end.AddSeconds(seconds);
+                }
             }
-            var laps = new[] { 23.41, 22.87, 22.63, 22.18, 22.35, 21.96, 22.04, 22.21 };
-            var now = DateTimeOffset.UtcNow.AddSeconds(-4);
-            var start = now.AddSeconds(-laps.Sum() - 300);
-            var end = start.AddSeconds(300);
-            var session = Guid.NewGuid();
-            yield return Message(Stats.RiderLiveEvents.Session, State(session, start, now, laps.Length));
-            foreach (var seconds in laps)
-            {
-                foreach (var message in LapMessages(session, end, seconds)) yield return message;
-                end = end.AddSeconds(seconds);
-            }
-            var random = new Random(7);
-            var count = laps.Length;
+            if (riding.Count == 0) yield break;
+            var turn = 0;
             while (!cancellationToken.IsCancellationRequested)
             {
-                try { await Task.Delay(TimeSpan.FromSeconds(6), cancellationToken); }
+                try { await Task.Delay(TimeSpan.FromSeconds(6.0 / riding.Count), cancellationToken); }
                 catch (OperationCanceledException) { yield break; }
-                var seconds = Math.Round(21.8 + random.NextDouble() * 1.2, 2);
-                end = DateTimeOffset.UtcNow;
-                foreach (var message in LapMessages(session, end.AddSeconds(-seconds), seconds)) yield return message;
-                yield return Message(Stats.RiderLiveEvents.Session, State(session, start, end, ++count));
+                var rider = riding[turn++ % riding.Count];
+                var seconds = Math.Round(21.8 + rider.Random.NextDouble() * 1.2, 2);
+                var end = DateTimeOffset.UtcNow;
+                foreach (var message in LapMessages(rider, end.AddSeconds(-seconds), seconds)) yield return message;
+                rider.Laps++;
+                yield return Message(Stats.RiderLiveEvents.Session, State(rider, end));
             }
         }
 
-        private static IEnumerable<RiderLiveMessage> LapMessages(Guid session, DateTimeOffset start, double seconds)
+        private static IEnumerable<RiderLiveMessage> LapMessages(Rider rider, DateTimeOffset start, double seconds)
         {
             var end = start.AddSeconds(seconds);
             var duration = TimeSpan.FromSeconds(seconds);
-            yield return Message(Stats.RiderLiveEvents.Sample, new Stats.RiderLiveSampleDTO(Guid.NewGuid(), session, Loop, Loop, start, end,
-                duration, 250, 250 / seconds, 250));
-            yield return Message(Stats.RiderLiveEvents.Entry, new Stats.RiderLiveEntryDTO(Guid.NewGuid(), session, LapItem, "Lap 250 m", 250,
-                start, end, duration, 250 / seconds, 250, true, null));
+            yield return Message(Stats.RiderLiveEvents.Sample, new Stats.RiderLiveSampleDTO(Guid.NewGuid(), rider.Id, rider.Session, Loop, Loop,
+                start, end, duration, 250, 250 / seconds, 250));
+            yield return Message(Stats.RiderLiveEvents.Entry, new Stats.RiderLiveEntryDTO(Guid.NewGuid(), rider.Id, rider.Session, LapItem,
+                "Lap 250 m", 250, start, end, duration, 250 / seconds, 250, true, null));
         }
 
-        private static Stats.RiderLiveSessionStateDTO State(Guid session, DateTimeOffset start, DateTimeOffset end, int laps) =>
-            new(new Stats.RiderSessionSummaryDTO(session, FacilityId, start, end, end - start, end - start - TimeSpan.FromMinutes(5),
-                laps * 250, 250 / 22.4, 250 / 21.96, laps, [new Stats.RiderSessionItemDTO(LapItem, "Lap 250 m")]));
+        private static Stats.RiderLiveSessionStateDTO State(Rider rider, DateTimeOffset end) =>
+            new(rider.Id, new Stats.RiderSessionSummaryDTO(rider.Session, FacilityId, rider.Start, end, end - rider.Start,
+                end - rider.Start - TimeSpan.FromMinutes(5), rider.Laps * 250, 250 / 22.4, 250 / 21.96, rider.Laps,
+                [new Stats.RiderSessionItemDTO(LapItem, "Lap 250 m")]));
 
         private static RiderLiveMessage Message<T>(string type, T value) => new(type, System.Text.Json.JsonSerializer.Serialize(value, Json));
     }

@@ -39,4 +39,15 @@ public sealed class RiderLiveOptions
     /// <summary>Concurrent streams per user on one API replica; more are refused with 429.</summary>
     [Range(1, 100)]
     public int MaxStreamsPerUser { get; set; } = 3;
+
+    /// <summary>Concurrent coach streams (one rider or a squad) per user on one API replica; more are refused with 429.</summary>
+    [Range(1, 100)]
+    public int MaxCoachStreamsPerUser { get; set; } = 10;
+
+    /// <summary>Coach streams re-check the caller's <c>rider.view</c> grants this often and end when one is gone.</summary>
+    [Range(typeof(TimeSpan), "00:00:01", "01:00:00")]
+    public TimeSpan GrantRecheckInterval { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>Riders one squad stream may follow.</summary>
+    public const int MaxSquadRiders = 20;
 }

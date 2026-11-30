@@ -17,18 +17,8 @@ internal static class RiderSessionEndpoints
         var me = endpoints.MapGroup("/me").RequireAuthorization();
         MapReads(me);
         // The live stream (docs/live-rider-feed-plan.md phase 2): relays the Statistics API's events to the browser.
-        me.MapGet("/live", async (HttpContext http, [FromServices] IRiderLiveService live, CancellationToken cancellationToken) =>
-        {
-            IAsyncEnumerable<RiderLiveMessage> messages;
-            try { messages = await live.OpenAsync(null, cancellationToken); }
-            catch (HttpRequestException exception) when (exception.StatusCode is { } status)
-            {
-                return Results.StatusCode((int)status);
-            }
-            http.Response.Headers.CacheControl = "no-store";
-            http.Response.Headers["X-Accel-Buffering"] = "no";
-            return TypedResults.ServerSentEvents(Relay(messages, cancellationToken));
-        });
+        me.MapGet("/live", (HttpContext http, [FromServices] IRiderLiveService live, CancellationToken cancellationToken) =>
+            RelayAsync(http, live.OpenAsync(null, cancellationToken), cancellationToken));
         me.MapPut("/session-items", async (RiderSessionItemsDTO request, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
             Results.Ok(new RiderSessionItemsDTO(await sessions.SaveSelectedItemsAsync(request.StatisticsItemIds ?? [], cancellationToken))));
 
@@ -40,6 +30,34 @@ internal static class RiderSessionEndpoints
             http.Response.Headers.CacheControl = "no-store";
             return await sessions.GetRiderProfileAsync(riderId, cancellationToken) is { } profile ? Results.Ok(profile) : Results.NotFound();
         });
+        // Coach live (docs/live-rider-feed-plan.md phase 3): one coached rider, or a squad of them in one stream.
+        riders.MapGet("/live", (Guid riderId, HttpContext http, [FromServices] IRiderLiveService live, CancellationToken cancellationToken) =>
+            RelayAsync(http, live.OpenAsync(riderId, cancellationToken), cancellationToken));
+        endpoints.MapGet("/coach/live", (HttpContext http, [FromServices] IRiderLiveService live, CancellationToken cancellationToken,
+            string? riders = null) =>
+        {
+            var ids = (riders ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(value => Guid.TryParse(value, out var id) ? id : Guid.Empty).Distinct().ToList();
+            if (ids.Count is 0 or > RiderLiveRoutes.MaxSquadRiders || ids.Contains(Guid.Empty))
+                return Task.FromResult(Results.Problem(statusCode: 400,
+                    detail: $"Pass riders as 1-{RiderLiveRoutes.MaxSquadRiders} comma-separated rider ids."));
+            return RelayAsync(http, live.OpenSquadAsync(ids, cancellationToken), cancellationToken);
+        }).RequireAuthorization();
+    }
+
+    /// <summary>Relays a Statistics API stream to the browser, or its refusal status (403, 429).</summary>
+    private static async Task<IResult> RelayAsync(HttpContext http, Task<IAsyncEnumerable<RiderLiveMessage>> open,
+        CancellationToken cancellationToken)
+    {
+        IAsyncEnumerable<RiderLiveMessage> messages;
+        try { messages = await open; }
+        catch (HttpRequestException exception) when (exception.StatusCode is { } status)
+        {
+            return Results.StatusCode((int)status);
+        }
+        http.Response.Headers.CacheControl = "no-store";
+        http.Response.Headers["X-Accel-Buffering"] = "no";
+        return TypedResults.ServerSentEvents(Relay(messages, cancellationToken));
     }
 
     private static async IAsyncEnumerable<System.Net.ServerSentEvents.SseItem<string>> Relay(IAsyncEnumerable<RiderLiveMessage> messages,

@@ -17,26 +17,40 @@ public sealed class RiderLiveBroker(IRiderLiveHints hints, IOptions<RiderLiveOpt
     private readonly ConcurrentDictionary<Guid, ConcurrentDictionary<RiderLiveSubscription, byte>> subscriptions = new();
     private readonly Lock gate = new();
 
-    /// <summary>Opens a subscription for one stream, or returns null when the user already has the maximum open here.</summary>
-    public RiderLiveSubscription? TryOpen(Guid riderId, Guid userId)
+    private readonly HashSet<RiderLiveSubscription> open = [];
+
+    /// <summary>
+    /// Opens a subscription for one stream over <paramref name="riderIds"/>, or returns null when the user already has
+    /// the maximum of that kind open here: <see cref="RiderLiveOptions.MaxStreamsPerUser"/> own streams, or
+    /// <see cref="RiderLiveOptions.MaxCoachStreamsPerUser"/> coach streams (one rider or a squad).
+    /// </summary>
+    public RiderLiveSubscription? TryOpen(IReadOnlyCollection<Guid> riderIds, Guid userId, bool coach = false)
     {
         lock (gate)
         {
-            var open = subscriptions.Values.Sum(set => set.Keys.Count(s => s.UserId == userId));
-            if (open >= options.Value.MaxStreamsPerUser) return null;
-            var subscription = new RiderLiveSubscription(this, riderId, userId);
-            subscriptions.GetOrAdd(riderId, _ => new()).TryAdd(subscription, 0);
+            var limit = coach ? options.Value.MaxCoachStreamsPerUser : options.Value.MaxStreamsPerUser;
+            if (open.Count(s => s.UserId == userId && s.Coach == coach) >= limit) return null;
+            var subscription = new RiderLiveSubscription(this, riderIds.Distinct().ToArray(), userId, coach);
+            open.Add(subscription);
+            foreach (var rider in subscription.RiderIds) subscriptions.GetOrAdd(rider, _ => new()).TryAdd(subscription, 0);
             return subscription;
         }
     }
+
+    /// <summary>Opens a subscription for the signed-in rider's own stream.</summary>
+    public RiderLiveSubscription? TryOpen(Guid riderId, Guid userId) => TryOpen([riderId], userId);
 
     internal void Close(RiderLiveSubscription subscription)
     {
         lock (gate)
         {
-            if (!subscriptions.TryGetValue(subscription.RiderId, out var set)) return;
-            set.TryRemove(subscription, out _);
-            if (set.IsEmpty) subscriptions.TryRemove(subscription.RiderId, out _);
+            if (!open.Remove(subscription)) return;
+            foreach (var rider in subscription.RiderIds)
+            {
+                if (!subscriptions.TryGetValue(rider, out var set)) continue;
+                set.TryRemove(subscription, out _);
+                if (set.IsEmpty) subscriptions.TryRemove(rider, out _);
+            }
         }
     }
 
@@ -44,7 +58,7 @@ public sealed class RiderLiveBroker(IRiderLiveHints hints, IOptions<RiderLiveOpt
     public void Deliver(RiderLiveHint hint)
     {
         if (!subscriptions.TryGetValue(hint.RiderId, out var set)) return;
-        foreach (var subscription in set.Keys) subscription.Wake();
+        foreach (var subscription in set.Keys) subscription.Wake(hint.RiderId);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -73,18 +87,35 @@ public sealed class RiderLiveBroker(IRiderLiveHints hints, IOptions<RiderLiveOpt
     }
 }
 
-/// <summary>One open stream's registration with the <see cref="RiderLiveBroker"/>.</summary>
-public sealed class RiderLiveSubscription(RiderLiveBroker broker, Guid riderId, Guid userId) : IDisposable
+/// <summary>One open stream's registration with the <see cref="RiderLiveBroker"/>: its riders, and which of them were
+/// hinted since the stream last asked.</summary>
+public sealed class RiderLiveSubscription(RiderLiveBroker broker, IReadOnlyList<Guid> riderIds, Guid userId, bool coach) : IDisposable
 {
+    private readonly ConcurrentDictionary<Guid, byte> hinted = new();
+
     private readonly Channel<bool> wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1)
     {
         FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true
     });
 
-    public Guid RiderId { get; } = riderId;
+    public IReadOnlyList<Guid> RiderIds { get; } = riderIds;
     public Guid UserId { get; } = userId;
+    public bool Coach { get; } = coach;
 
-    internal void Wake() => wake.Writer.TryWrite(true);
+    internal void Wake(Guid riderId)
+    {
+        hinted[riderId] = 0;
+        wake.Writer.TryWrite(true);
+    }
+
+    /// <summary>The riders hinted since the last call, clearing the set.</summary>
+    public IReadOnlyList<Guid> TakeHinted()
+    {
+        var riders = new List<Guid>();
+        foreach (var rider in hinted.Keys)
+            if (hinted.TryRemove(rider, out _)) riders.Add(rider);
+        return riders;
+    }
 
     /// <summary>Waits for a hint, returning false when <paramref name="timeout"/> passes first.</summary>
     public async Task<bool> WaitAsync(TimeSpan timeout, CancellationToken cancellationToken)

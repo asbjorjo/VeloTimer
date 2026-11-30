@@ -8,8 +8,8 @@ namespace VeloTime.WebUI.Mud.Client.Services;
 public sealed record RiderLiveMessage(string EventType, string Data);
 
 /// <summary>
-/// The live rider stream (docs/live-rider-feed-plan.md, api/rider-sessions-contract.md "Live"). <c>riderId</c> null
-/// means the signed-in rider. The server implementation reads the Statistics API with the user's token; the browser
+/// The live rider streams (docs/live-rider-feed-plan.md, api/rider-sessions-contract.md "Live"). <c>riderId</c> null
+/// means the signed-in rider; another id is a coached rider, and the squad stream follows several. The server implementation reads the Statistics API with the user's token; the browser
 /// one reads the BFF route, which relays the same events.
 /// </summary>
 public interface IRiderLiveService
@@ -19,11 +19,35 @@ public interface IRiderLiveService
     /// The events end when the server closes the stream or <paramref name="cancellationToken"/> fires.
     /// </summary>
     Task<IAsyncEnumerable<RiderLiveMessage>> OpenAsync(Guid? riderId, CancellationToken cancellationToken);
+
+    /// <summary>Opens one stream over up to <see cref="RiderLiveRoutes.MaxSquadRiders"/> coached riders; every event
+    /// carries its rider's id. Throws like <see cref="OpenAsync"/>.</summary>
+    Task<IAsyncEnumerable<RiderLiveMessage>> OpenSquadAsync(IReadOnlyList<Guid> riderIds, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// Stream paths, shared by the BFF (<c>api/</c> + path) and the Statistics API (<c>api/statistics/</c> + path), and the
+/// Live pages.
+/// </summary>
 public static class RiderLiveRoutes
 {
+    /// <summary>Riders one squad stream may follow (the Statistics API's limit).</summary>
+    public const int MaxSquadRiders = 20;
+
     public const string Me = "api/me/live";
+
+    /// <summary><c>me/live</c>, or <c>riders/{riderId}/live</c> for a coached rider.</summary>
+    public static string Path(Guid? riderId) => riderId is { } rider ? $"riders/{rider:D}/live" : "me/live";
+
+    /// <summary><c>coach/live?riders=...</c> for the squad stream.</summary>
+    public static string SquadPath(IEnumerable<Guid> riderIds) =>
+        $"coach/live?riders={string.Join(',', riderIds.Select(r => r.ToString("D")))}";
+
+    /// <summary>The Live page, for the signed-in rider or a coached rider.</summary>
+    public static string Page(Guid? riderId) => riderId is { } rider ? $"live?{RiderSessionRoutes.RiderQuery}={rider:D}" : "live";
+
+    /// <summary>The coach's squad page.</summary>
+    public const string SquadPage = "live/squad";
 }
 
 /// <summary>Opens a Server-Sent Events request and reads its events; shared by the server and browser services.</summary>

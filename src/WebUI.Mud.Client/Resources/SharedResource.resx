@@ -1611,4 +1611,18 @@
   <data name="LiveCalloutFull" xml:space="preserve"><value>Full time (22.2 s is “22.2”)</value></data>
   <data name="LiveCalloutTest" xml:space="preserve"><value>Test</value></data>
   <data name="LiveTooManyStreams" xml:space="preserve"><value>Live is already open in too many places for your account. Close it elsewhere and try again.</value></data>
+  <data name="LiveCoachTitle" xml:space="preserve"><value>Live: {0}</value></data>
+  <data name="LiveSquad" xml:space="preserve"><value>Squad</value></data>
+  <data name="LiveSquadTitle" xml:space="preserve"><value>Squad live</value></data>
+  <data name="LiveSquadDescription" xml:space="preserve"><value>The riders you coach on one screen. Riders on track come first; open a card for their times and callouts.</value></data>
+  <data name="LiveSquadNoRidersHelp" xml:space="preserve"><value>Riders can invite you as their coach from their account page.</value></data>
+  <data name="LiveSquadRiders" xml:space="preserve"><value>Riders</value></data>
+  <data name="LiveSquadRidersHelp" xml:space="preserve"><value>Up to {0} riders at a time.</value></data>
+  <data name="LiveSquadRidersSelected" xml:space="preserve"><value>{0} riders</value></data>
+  <data name="LiveSquadNoneSelected" xml:space="preserve"><value>Choose the riders to follow.</value></data>
+  <data name="LiveSquadRiding" xml:space="preserve"><value>On track</value></data>
+  <data name="LiveSquadNotRiding" xml:space="preserve"><value>Not riding</value></data>
+  <data name="LiveSquadAgo" xml:space="preserve"><value>{0} ago</value></data>
+  <data name="LiveSquadCount" xml:space="preserve"><value>{0} times</value></data>
+  <data name="LiveSquadBest" xml:space="preserve"><value>Best {0}</value></data>
 </root>

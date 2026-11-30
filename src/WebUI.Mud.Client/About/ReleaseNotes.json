@@ -10,6 +10,16 @@
       "items": [
         {
           "audience": "riders",
+          "en": "New Live page under My riding: your lap times appear seconds after you pass the timing loop, with your best of the session and the time since your last passing. Turn on spoken callouts to hear each new time, either as a pacing call (22.2 s is \"two two\") or in full.",
+          "nb": "Ny Direkte-side under Min sykling: rundetidene dine dukker opp sekunder etter at du passerer tidtakersløyfa, med beste tid i økta og tiden siden forrige passering. Slå på opplesning for å høre hver nye tid, enten som tempoangivelse (22,2 s er «to to») eller i sin helhet."
+        },
+        {
+          "audience": "coaches",
+          "en": "Coaches can follow a rider's Live page from the infield, callouts included, and open Squad live to see up to 20 of their riders at once, with each rider's latest time, best time and time since their last passing.",
+          "nb": "Trenere kan følge Direkte-siden til en rytter fra innerbanen, med opplesning, og åpne Gruppe direkte for å se opptil 20 av rytterne sine samtidig, med siste tid, beste tid og tid siden forrige passering for hver rytter."
+        },
+        {
+          "audience": "riders",
           "en": "On a session page, open a set to see its time-per-attempt chart and its results right beneath it. Switch the chart to Speed to see the set's speed, instead of one long list of every result at the bottom. A set's top speed now leaves out invalid efforts, just like the charts.",
           "nb": "På en øktside åpner du et drag for å se grafen over tid per forsøk og resultatene for draget rett under det. Bytt grafen til Fart for å se farten i draget, i stedet for én lang liste med alle resultatene nederst. Toppfarten for et drag tar nå ikke med ugyldige forsøk, slik som grafene."
         },

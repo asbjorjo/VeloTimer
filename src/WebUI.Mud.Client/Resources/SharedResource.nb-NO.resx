@@ -1611,4 +1611,18 @@
   <data name="LiveCalloutFull" xml:space="preserve"><value>Hele tiden (22,2 s er «22,2»)</value></data>
   <data name="LiveCalloutTest" xml:space="preserve"><value>Test</value></data>
   <data name="LiveTooManyStreams" xml:space="preserve"><value>Direkte er allerede åpen på for mange steder for kontoen din. Lukk den et annet sted og prøv igjen.</value></data>
+  <data name="LiveCoachTitle" xml:space="preserve"><value>Direkte: {0}</value></data>
+  <data name="LiveSquad" xml:space="preserve"><value>Gruppe</value></data>
+  <data name="LiveSquadTitle" xml:space="preserve"><value>Gruppe direkte</value></data>
+  <data name="LiveSquadDescription" xml:space="preserve"><value>Rytterne du er trener for på én skjerm. Ryttere på banen kommer først; åpne et kort for tidene og opplesningen.</value></data>
+  <data name="LiveSquadNoRidersHelp" xml:space="preserve"><value>Ryttere kan invitere deg som trener fra kontosiden sin.</value></data>
+  <data name="LiveSquadRiders" xml:space="preserve"><value>Ryttere</value></data>
+  <data name="LiveSquadRidersHelp" xml:space="preserve"><value>Opptil {0} ryttere om gangen.</value></data>
+  <data name="LiveSquadRidersSelected" xml:space="preserve"><value>{0} ryttere</value></data>
+  <data name="LiveSquadNoneSelected" xml:space="preserve"><value>Velg rytterne du vil følge.</value></data>
+  <data name="LiveSquadRiding" xml:space="preserve"><value>På banen</value></data>
+  <data name="LiveSquadNotRiding" xml:space="preserve"><value>Sykler ikke</value></data>
+  <data name="LiveSquadAgo" xml:space="preserve"><value>{0} siden</value></data>
+  <data name="LiveSquadCount" xml:space="preserve"><value>{0} tider</value></data>
+  <data name="LiveSquadBest" xml:space="preserve"><value>Beste {0}</value></data>
 </root>

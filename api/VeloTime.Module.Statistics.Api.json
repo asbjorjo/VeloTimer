@@ -252,6 +252,56 @@
         }
       }
     },
+    "/api/statistics/coach/live": {
+      "get": {
+        "tags": [
+          "RiderLive"
+        ],
+        "summary": "Stream the live sessions of up to 20 riders the caller coaches as one Server-Sent Events stream",
+        "description": "riders is a comma-separated list of rider ids; the caller needs rider.view on each. Each event's data is JSON: session a RiderLiveSessionStateDTO, sample a RiderLiveSampleDTO, entry a RiderLiveEntryDTO, revised a RiderLiveRevisedDTO; every one carries the rider's id. Sample and entry events carry their end time as the event id; reconnect with Last-Event-ID to skip rows already received. The stream ends after a few hours; reconnect. Grants are checked again every few minutes; the stream ends when one is gone.",
+        "operationId": "StreamSquadLiveSessions",
+        "parameters": [
+          {
+            "name": "riders",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/api/statistics/public/discovery": {
       "get": {
         "tags": [
@@ -1732,7 +1782,7 @@
           "RiderLive"
         ],
         "summary": "Stream the signed-in rider's live session as Server-Sent Events (session, sample, entry, revised, heartbeat)",
-        "description": "Each event's data is JSON: session a RiderLiveSessionStateDTO, sample a RiderLiveSampleDTO, entry a RiderLiveEntryDTO, revised a RiderLiveRevisedDTO. Sample and entry events carry their end time as the event id; reconnect with Last-Event-ID to skip rows already received. The stream ends after a few hours; reconnect.",
+        "description": "Each event's data is JSON: session a RiderLiveSessionStateDTO, sample a RiderLiveSampleDTO, entry a RiderLiveEntryDTO, revised a RiderLiveRevisedDTO; every one carries the rider's id. Sample and entry events carry their end time as the event id; reconnect with Last-Event-ID to skip rows already received. The stream ends after a few hours; reconnect.",
         "operationId": "StreamOwnLiveSession",
         "responses": {
           "200": {
@@ -1765,6 +1815,100 @@
         "summary": "Get the signed-in rider's live session with its samples and results, optionally only those ending after since",
         "operationId": "GetOwnLiveSession",
         "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderLiveSessionDTO"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/statistics/riders/{riderId}/live": {
+      "get": {
+        "tags": [
+          "RiderLive"
+        ],
+        "summary": "Stream a rider's live session as Server-Sent Events (the rider themself or their coach)",
+        "description": "Each event's data is JSON: session a RiderLiveSessionStateDTO, sample a RiderLiveSampleDTO, entry a RiderLiveEntryDTO, revised a RiderLiveRevisedDTO; every one carries the rider's id. Sample and entry events carry their end time as the event id; reconnect with Last-Event-ID to skip rows already received. The stream ends after a few hours; reconnect. The caller's rider.view grant is checked again every few minutes; the stream ends when it is gone.",
+        "operationId": "StreamRiderLiveSession",
+        "parameters": [
+          {
+            "name": "riderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/statistics/riders/{riderId}/live/session": {
+      "get": {
+        "tags": [
+          "RiderLive"
+        ],
+        "summary": "Get a rider's live session with its samples and results (the rider themself or their coach)",
+        "operationId": "GetRiderLiveSession",
+        "parameters": [
+          {
+            "name": "riderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           {
             "name": "since",
             "in": "query",
@@ -3837,6 +3981,7 @@
       "RiderLiveEntryDTO": {
         "required": [
           "id",
+          "riderId",
           "sessionId",
           "statisticsItemId",
           "itemName",
@@ -3852,6 +3997,10 @@
         "type": "object",
         "properties": {
           "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "riderId": {
             "type": "string",
             "format": "uuid"
           },
@@ -3911,6 +4060,7 @@
       "RiderLiveSampleDTO": {
         "required": [
           "id",
+          "riderId",
           "sessionId",
           "coursePointStartId",
           "coursePointEndId",
@@ -3924,6 +4074,10 @@
         "type": "object",
         "properties": {
           "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "riderId": {
             "type": "string",
             "format": "uuid"
           },
@@ -4891,13 +5045,13 @@
       "name": "Statistics"
     },
     {
+      "name": "RiderLive"
+    },
+    {
       "name": "StatsProfiles"
     },
     {
       "name": "RiderSessions"
-    },
-    {
-      "name": "RiderLive"
     },
     {
       "name": "StatisticsEntries"
