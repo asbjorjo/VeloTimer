@@ -44,6 +44,7 @@ var servicebusconnection = builder.AddConnectionString("MessageBus");
 var statisticsprocsecret = builder.AddParameter("StatisticsProcessorSecret", secret: true);
 var timingprocsecret = builder.AddParameter("TimingProcessorSecret", secret: true);
 var usermigrationsecret = builder.AddParameter("UserMigrationSecret", secret: true);
+var userdirectorysecret = builder.AddParameter("UserDirectorySecret", secret: true);
 
 var velotimerdb = builder.AddConnectionString("VeloTimerDb");
 var velotimeridentitydb = builder.AddConnectionString("VeloTimerIdentityDb");
@@ -57,6 +58,7 @@ var keycloak = builder.AddKeycloak("keycloak", 8888, keycloakadminuser, keycloak
     .WithEnvironment("STATISTICS_PROCESSOR_SECRET", statisticsprocsecret)
     .WithEnvironment("TIMING_PROCESSOR_SECRET", timingprocsecret)
     .WithEnvironment("USER_MIGRATION_SECRET", usermigrationsecret)
+    .WithEnvironment("USER_DIRECTORY_SECRET", userdirectorysecret)
     .WithOtlpExporter();
 
 var postgres = builder.AddPostgres("postgres")
@@ -177,7 +179,8 @@ var frontend = builder.AddProject<Projects.VeloTime_WebUI_Mud>("frontend")
     .WithReference(notificationsapi)
     .WithReference(displaysapi)
     .WithReference(accessapi)
-    .WithReference(timingapi);
+    .WithReference(timingapi)
+    .WithEnvironment("USER_DIRECTORY_CLIENT_SECRET", userdirectorysecret);
 
 var statsproc = builder.AddProject<Projects.VeloTime_Module_Statistics_Processor>("module-statistics-processor")
     .WithReference(cache)

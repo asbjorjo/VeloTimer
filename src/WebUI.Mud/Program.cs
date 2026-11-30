@@ -136,11 +136,14 @@ builder.Services
     .AddDefaultAccessTokenResiliency()
     .AddUserAccessTokenHandler();
 
+// User directory reads (owner names, grant by email) use the frontend's own service account, so administrators need
+// no Keycloak roles: the BFF checks AccessPolicies before every lookup (api/access-contract.md "User directory").
+builder.AddUserDirectoryIdentity();
 builder.Services
     .AddHttpClient<VeloTime.WebUI.KeycloakAdmin.IKeycloakAdminClient, VeloTime.WebUI.KeycloakAdmin.KeycloakAdminClient>(client =>
         client.BaseAddress = new Uri("https+http://keycloak/"))
     .AddDefaultAccessTokenResiliency()
-    .AddUserAccessTokenHandler();
+    .AddClientCredentialsTokenHandler(UserDirectoryIdentity.ClientName);
 
 builder.Services
     .AddFacilitiesClient()

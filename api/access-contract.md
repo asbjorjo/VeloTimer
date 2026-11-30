@@ -74,6 +74,14 @@ The BFF exposes `GET /api/access/me` (snapshot), `GET /api/access/me/grants`, `D
 the WebAssembly client evaluates the same `AccessPolicies`. The coach routes and pages are described under
 [Coach access (phase 3)](#coach-access-phase-3).
 
+### User directory
+
+Owner names on the transponder pages (`POST /admin/timing/transponder-owners/resolve`, `GET .../search`) and grant by
+email read Keycloak's admin API with the frontend's own service account, client `velotime.webui.directory` (realm role
+`velotime-user-directory`: realm-management `view-users` and `query-users`, secret `USER_DIRECTORY_CLIENT_SECRET`).
+The BFF checks the route's `AccessPolicies` first, so administrators need no Keycloak roles. Without the secret the
+lookups fail and sign-in is unaffected.
+
 ## Facility scope (phase 2)
 
 Phase 2 turns the facility grants on. Policies marked *Anywhere* in `AccessPolicies` are entry gates: they open a
