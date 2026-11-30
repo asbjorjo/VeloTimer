@@ -145,7 +145,7 @@ public sealed class LocalizationContractTests
         Assert.Equal(expectedLanguage, language);
 
         var markup = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "App.razor"));
-        Assert.Contains("<html lang=\"@documentLanguage\">", markup);
+        Assert.Contains("<html lang=\"@documentLanguage\"", markup);
         Assert.Contains("autostart=\"false\"", markup);
         Assert.Contains("Blazor.start({ webAssembly: { applicationCulture: document.documentElement.lang } });", markup);
 

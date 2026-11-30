@@ -23,6 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Ui.Tokens\VeloTime.Ui.Tokens.csproj" />
     <ProjectReference Include="..\Module.Displays.Interface\VeloTime.Module.Displays.Interface.csproj" />
     <ProjectReference Include="..\Module.Facilities.Interface\VeloTime.Module.Facilities.Interface.csproj" />
     <ProjectReference Include="..\Module.Notifications.Interface\VeloTime.Module.Notifications.Interface.csproj" />

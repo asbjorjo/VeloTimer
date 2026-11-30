@@ -215,7 +215,13 @@ public sealed class DisplaySettingsBrowserHostTests
         MapPackageAsset(app, "MudBlazor", "MudBlazor.min.js");
         MapPackageAsset(app, "MudBlazor", "MudBlazor.min.css");
         MapPackageAsset(app, "Microsoft.AspNetCore.App.Internal.Assets", "blazor.web.js", "/_framework/blazor.web.js");
-        // Theme stylesheet, self-hosted fonts and theme.js from the WebUI host.
+        // Design tokens, self-hosted fonts, theme.js and the info-screen assets from the tokens library.
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            RequestPath = "/_content/VeloTime.Ui.Tokens",
+            FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(Path.Combine(repository, "src", "Ui.Tokens", "wwwroot"))
+        });
+        // The WebUI stylesheet.
         app.UseStaticFiles(new StaticFileOptions
         {
             FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(Path.Combine(repository, "src", "WebUI.Mud", "wwwroot"))
@@ -235,7 +241,7 @@ public sealed class DisplaySettingsBrowserHostTests
             var address = $"http://127.0.0.1:{port}";
             using (var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) })
             {
-                foreach (var route in new[] { "/__test/ready", "/profile", "/registrationDates.js", "/_framework/blazor.web.js", "/display/sample", "/display.js", "/admin/displays" })
+                foreach (var route in new[] { "/__test/ready", "/profile", "/registrationDates.js", "/_framework/blazor.web.js", "/display/sample", "/_content/VeloTime.Ui.Tokens/display.js", "/admin/displays" })
                 {
                     using var response = await client.GetAsync(address + route);
                     Assert.True(response.IsSuccessStatusCode, $"{route} returned {(int)response.StatusCode}.");
@@ -283,9 +289,11 @@ public sealed class DisplaySettingsBrowserHostTests
             builder.AddMarkupContent(3, """
                 <meta charset="utf-8"><base href="/"><title>VeloTime display settings harness (TEST ONLY)</title>
                 <link rel="stylesheet" href="/_content/MudBlazor/MudBlazor.min.css">
+                <link rel="stylesheet" href="/_content/VeloTime.Ui.Tokens/velotime-tokens.css">
+                <link rel="stylesheet" href="/_content/VeloTime.Ui.Tokens/velotime-display.css">
                 <link rel="stylesheet" href="/css/velotime.css">
                 <link rel="stylesheet" href="/VeloTime.WebUI.Mud.Client.styles.css">
-                <script src="/theme.js"></script>
+                <script src="/_content/VeloTime.Ui.Tokens/theme.js"></script>
                 """);
             builder.CloseElement();
             builder.OpenElement(4, "body");
