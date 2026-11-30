@@ -244,6 +244,11 @@ internal static class ProfilePreferenceEndpoints
             return PreferenceProblem("Invalid hour cycle", "Hour cycle must be null or exactly 'h12' or 'h23'.", ProfilePreferenceErrorCodes.InvalidHourCycle);
         }
 
+        if (!ProfileDateFormatCodes.IsSupportedPreference(request.DateFormat))
+        {
+            return PreferenceProblem("Invalid date format", "Date format must be null or exactly 'yyyy-MM-dd', 'dd.MM.yyyy', 'dd/MM/yyyy' or 'MM/dd/yyyy'.", ProfilePreferenceErrorCodes.InvalidDateFormat);
+        }
+
         return null;
     }
 

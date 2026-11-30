@@ -35,6 +35,11 @@ namespace VeloTime.Module.Profiles.Migrations
                         .HasColumnName("subject")
                         .UseCollation("C");
 
+                    b.Property<string>("DateFormat")
+                        .HasColumnType("text")
+                        .HasColumnName("date_format")
+                        .UseCollation("C");
+
                     b.Property<string>("DateTimeCulture")
                         .HasColumnType("text")
                         .HasColumnName("date_time_culture")
@@ -78,6 +83,8 @@ namespace VeloTime.Module.Profiles.Migrations
 
                     b.ToTable("display_preference", "profiles", t =>
                         {
+                            t.HasCheckConstraint("ck_display_preference_date_format", "date_format IS NULL OR date_format IN ('yyyy-MM-dd', 'dd.MM.yyyy', 'dd/MM/yyyy', 'MM/dd/yyyy')");
+
                             t.HasCheckConstraint("ck_display_preference_date_time_culture", "date_time_culture IS NULL OR date_time_culture IN ('browser', 'en', 'nb-NO')");
 
                             t.HasCheckConstraint("ck_display_preference_distance_unit", "distance_unit IN ('m', 'ft')");

@@ -62,6 +62,22 @@ public static class ProfileHourCycleCodes
         hourCycle is null or TwelveHour or TwentyFourHour;
 }
 
+/// <summary>
+/// Numeric date format for shown dates, independent of the date/time culture and UI language. Each code is the
+/// pattern it shows: year-month-day, day.month.year, day/month/year or month/day/year, with two-digit day and month.
+/// </summary>
+public static class ProfileDateFormatCodes
+{
+    public const string Iso = "yyyy-MM-dd";
+    public const string DayMonthYearDots = "dd.MM.yyyy";
+    public const string DayMonthYearSlashes = "dd/MM/yyyy";
+    public const string MonthDayYearSlashes = "MM/dd/yyyy";
+
+    /// <summary>Null follows the date/time culture; non-null codes must match exactly.</summary>
+    public static bool IsSupportedPreference(string? dateFormat) =>
+        dateFormat is null or Iso or DayMonthYearDots or DayMonthYearSlashes or MonthDayYearSlashes;
+}
+
 /// <summary>Light/dark theme override. Null (never chosen) keeps whatever the browser already uses.</summary>
 public static class ProfileThemeModeCodes
 {
@@ -89,4 +105,5 @@ public static class ProfilePreferenceErrorCodes
     public const string InvalidFacility = "profiles.invalid_facility";
     public const string InvalidThemeMode = "profiles.invalid_theme_mode";
     public const string InvalidHourCycle = "profiles.invalid_hour_cycle";
+    public const string InvalidDateFormat = "profiles.invalid_date_format";
 }

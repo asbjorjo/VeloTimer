@@ -520,6 +520,8 @@
   <data name="Clock24Hour" xml:space="preserve"><value>24-timers</value></data>
   <data name="Clock12Hour" xml:space="preserve"><value>12-timers (AM/PM)</value></data>
   <data name="ClockExample" xml:space="preserve"><value>Eksempel: {0}</value></data>
+  <data name="DateFormat" xml:space="preserve"><value>Datoformat</value></data>
+  <data name="DateFormatFollow" xml:space="preserve"><value>Følg dato- og klokkeslettformatet (standard)</value></data>
   <data name="FollowUiLanguage" xml:space="preserve"><value>Følg grensesnittspråket (standard)</value></data>
   <data name="BrowserDateTimeFormat" xml:space="preserve"><value>Nettleserformat (denne enheten)</value></data>
   <data name="DisplaySettingsLoading" xml:space="preserve"><value>Henter visningsinnstillinger og nettleserens tidssone …</value></data>
