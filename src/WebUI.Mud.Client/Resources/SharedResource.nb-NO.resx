@@ -980,6 +980,10 @@
   <data name="SessionItemTimesChart" xml:space="preserve"><value>Tid per forsøk</value></data>
   <data name="SessionItemTimesChartNote" xml:space="preserve"><value>Sekunder for hvert gyldige forsøk på valgt element, gjennom økten.</value></data>
   <data name="SessionExportCsv" xml:space="preserve"><value>Last ned CSV</value></data>
+  <data name="SessionExportFit" xml:space="preserve"><value>Last ned FIT</value></data>
+  <data name="SessionExportFitHint" xml:space="preserve"><value>Aktivitetsfil med runder for Strava, Garmin Connect, intervals.icu og andre treningslogger</value></data>
+  <data name="SessionExportTcx" xml:space="preserve"><value>Last ned TCX</value></data>
+  <data name="SessionExportTcxHint" xml:space="preserve"><value>Aktivitetsfil for treningslogger som ikke leser FIT</value></data>
   <data name="SessionFastestFlying" xml:space="preserve"><value>Raskeste flygende {0}</value></data>
   <data name="SessionPersonalBestHint" xml:space="preserve"><value>Din beste noensinne for dette elementet</value></data>
   <data name="SessionConsistency" xml:space="preserve"><value>Spredning (median)</value></data>

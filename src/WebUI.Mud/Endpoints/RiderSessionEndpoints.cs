@@ -1,3 +1,4 @@
+using VeloTime.Module.Export;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.WebUI.Mud.Client.Services;
 using FromServices = Microsoft.AspNetCore.Mvc.FromServicesAttribute;
@@ -62,6 +63,19 @@ internal static class RiderSessionEndpoints
             var entries = await sessions.GetEntriesAsync(rider, id, null, cancellationToken);
             var name = $"session-{session.Session.TimeStart.UtcDateTime:yyyyMMdd-HHmm}.csv";
             return Results.File(System.Text.Encoding.UTF8.GetBytes(Services.RiderSessionCsv.Write(session, entries)), "text/csv; charset=utf-8", name);
+        });
+        group.MapGet("/sessions/{id:guid}/activity.{format}", async (Guid id, string format, HttpContext http,
+            [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            if (format is not ("fit" or "tcx")) return Results.NotFound();
+            var rider = Rider(http);
+            if (await sessions.GetAsync(rider, id, cancellationToken) is not { } session) return Results.NotFound();
+            var activity = ExportActivityBuilder.Build(session.Session, await sessions.GetSamplesAsync(rider, id, cancellationToken));
+            var name = $"session-{session.Session.TimeStart.UtcDateTime:yyyyMMdd-HHmm}.{format}";
+            return format == "fit"
+                ? Results.File(FitActivityWriter.Write(activity), FitActivityWriter.ContentType, name)
+                : Results.File(TcxActivityWriter.Write(activity), TcxActivityWriter.ContentType, name);
         });
         group.MapGet("/items/{statisticsItemId:guid}/session-bests", async (Guid statisticsItemId, HttpContext http,
             [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken, int limit = RiderSessionRoutes.TrendSessions) =>

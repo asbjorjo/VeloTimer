@@ -1,6 +1,6 @@
 # Session export (Strava, other services, files)
 
-Status: approved plan, not started. Decisions confirmed by the owner on 2026-11-30. The working plan lives in the
+Status: approved plan; phase 1 (FIT and TCX downloads) is implemented. Decisions confirmed by the owner on 2026-11-30. The working plan lives in the
 project's "Session export plan" document; this file records what the code follows.
 
 ## Summary
@@ -64,8 +64,13 @@ One in-memory `ExportActivity` is built from Statistics data; every format is wr
 
 ## Design
 
-- Statistics gains a service-to-service read `GET /api/statistics/sessions/{id}/export` (session, ordered samples,
-  entries, facility and track length) and, in phase 3, a `RidingSessionChanged` event from its outbox after each
+Phase 1 note: file downloads need no tokens or state, so the `Module.Export` library (activity builder and FIT/TCX
+writers) runs inside the WebUI BFF, which already reads the session, its samples and the coach grant from
+Statistics. The `Module.Export` service (API, worker, schema) arrives with phase 2, when it holds tokens; downloads
+can stay in the BFF. Statistics samples carry `ClosedLoopDistanceMetres` for the lap split instead of a separate
+export read route.
+
+- Statistics gains, in phase 3, a `RidingSessionChanged` event from its outbox after each
   recompute commit that touches a session.
 - `Module.Export`: `ExportActivityBuilder`, `IActivityFileWriter` (FIT, TCX, CSV), `IExportTarget` per service
   (accepted formats, can replace or delete, OAuth endpoints, rate limit policy), `export.connection` (encrypted
@@ -75,8 +80,8 @@ One in-memory `ExportActivity` is built from Statistics data; every format is wr
 
 | Route | Purpose |
 | --- | --- |
-| `GET /api/export/me/sessions/{id}.fit` (`.tcx`, `.csv`) | Download, built on request |
-| `GET /api/export/riders/{riderId}/sessions/{id}.fit` (`.tcx`, `.csv`) | Coach download, `rider.view` grant |
+| `GET /api/me/sessions/{id}/activity.fit` (`.tcx`), BFF | Download, built on request (phase 1) |
+| `GET /api/riders/{riderId}/sessions/{id}/activity.fit` (`.tcx`), BFF | Coach download, `rider.view` grant (phase 1) |
 | `GET /api/export/me/connections` | Connected services, status, auto-export flag |
 | `POST /api/export/me/connections/{provider}/start` | Authorize URL with state |
 | `GET /export/callback/{provider}` | OAuth callback |
@@ -109,8 +114,9 @@ One in-memory `ExportActivity` is built from Statistics data; every format is wr
 
 ## Phases
 
-1. **Activity model and FIT/TCX download.** Module skeleton, Statistics export read, builder, FIT and TCX writers,
-   samples CSV, download buttons on the session page (rider and coach). Check files in Garmin's FIT validator and by
+1. **Activity model and FIT/TCX download (done).** `Module.Export` library with the builder and FIT and TCX writers,
+   lap length on Statistics samples, BFF download routes and buttons on the session page (rider and coach). The
+   results CSV stays as it was; a samples CSV waits until someone asks. Left for the owner: check a real file by
    manual upload to Strava and intervals.icu.
 2. **Strava manual export.** App registration and capacity request, connect and disconnect on the Account page,
    encrypted tokens and refresh, upload worker with rate limiting, job status on the session page, deauthorization

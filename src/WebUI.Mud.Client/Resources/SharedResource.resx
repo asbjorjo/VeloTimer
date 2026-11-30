@@ -980,6 +980,10 @@
   <data name="SessionItemTimesChart" xml:space="preserve"><value>Time per attempt</value></data>
   <data name="SessionItemTimesChartNote" xml:space="preserve"><value>Seconds for each valid attempt at the chosen item, through the session.</value></data>
   <data name="SessionExportCsv" xml:space="preserve"><value>Download CSV</value></data>
+  <data name="SessionExportFit" xml:space="preserve"><value>Download FIT</value></data>
+  <data name="SessionExportFitHint" xml:space="preserve"><value>Activity file with laps for Strava, Garmin Connect, intervals.icu and other training logs</value></data>
+  <data name="SessionExportTcx" xml:space="preserve"><value>Download TCX</value></data>
+  <data name="SessionExportTcxHint" xml:space="preserve"><value>Activity file for training logs that do not read FIT</value></data>
   <data name="SessionFastestFlying" xml:space="preserve"><value>Fastest flying {0}</value></data>
   <data name="SessionPersonalBestHint" xml:space="preserve"><value>Your best ever for this item</value></data>
   <data name="SessionConsistency" xml:space="preserve"><value>Spread (median)</value></data>

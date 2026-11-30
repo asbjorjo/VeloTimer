@@ -35,6 +35,7 @@
     <ProjectReference Include="..\Module.Displays.Client\VeloTime.Module.Displays.Client.csproj" />
     <ProjectReference Include="..\Module.Notifications.Client\VeloTime.Module.Notifications.Client.csproj" />
     <ProjectReference Include="..\Module.Facilities.Interface\VeloTime.Module.Facilities.Interface.csproj" />
+    <ProjectReference Include="..\Module.Export\VeloTime.Module.Export.csproj" />
     <ProjectReference Include="..\Module.Statistics.Interface\VeloTime.Module.Statistics.Interface.csproj" />
     <ProjectReference Include="..\Module.Timing.Interface\VeloTime.Module.Timing.Interface.csproj" />
     <ProjectReference Include="..\Module.Facilities.Client\VeloTime.Module.Facilities.Client.csproj" />
