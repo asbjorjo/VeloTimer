@@ -9,6 +9,11 @@
       },
       "items": [
         {
+          "audience": "everyone",
+          "en": "Edit panels no longer get stuck. Click outside a panel to close it: it closes right away when you have not changed anything, and asks before throwing away changes you have made. You can open the next one straight after, without reloading the page.",
+          "nb": "Redigeringspanelene henger seg ikke lenger opp. Klikk utenfor et panel for å lukke det: det lukkes med en gang hvis du ikke har endret noe, og spør før endringer du har gjort, blir forkastet. Du kan åpne det neste med en gang, uten å laste inn siden på nytt."
+        },
+        {
           "audience": "admins",
           "en": "When you send a notice to one user or one role, pick the user by searching for their name and choose the role from a list, instead of typing ids. Role notices now reach everyone who holds that role in VeloTime.",
           "nb": "Når du sender en melding til én bruker eller én rolle, finner du brukeren ved å søke på navnet og velger rollen fra en liste, i stedet for å skrive inn ID-er. Rollemeldinger når nå alle som har den rollen i VeloTime."

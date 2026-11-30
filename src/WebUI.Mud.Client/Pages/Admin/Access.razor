@@ -102,7 +102,7 @@
         </ChildContent>
     </PageSection>
 
-    <EditorDrawer Open="_formOpen" Title="@L[_grantByEmail ? "AccessGrantByEmail" : "AccessInvite"]" Busy="_busy" OnClose="() => _formOpen = false">
+    <EditorDrawer Open="_formOpen" Title="@L[_grantByEmail ? "AccessGrantByEmail" : "AccessInvite"]" Busy="_busy" OnClose="CloseForm">
         <ChildContent>
             @if (_formOpen)
             {
@@ -126,7 +126,7 @@
             }
         </ChildContent>
         <Actions>
-            <MudButton OnClick="() => _formOpen = false" Disabled="_busy">@L["Cancel"]</MudButton>
+            <MudButton OnClick="CloseForm" Disabled="_busy">@L["Cancel"]</MudButton>
             <MudButton StartIcon="@(_grantByEmail ? Icons.Material.Filled.PersonAdd : Icons.Material.Filled.Link)" Color="Color.Primary" Variant="Variant.Filled"
                        OnClick="Submit" Disabled="@(_busy || _role is null)" data-testid="access-form-submit">@L[_grantByEmail ? "AccessGrant" : "AccessCreateInvite"]</MudButton>
         </Actions>
@@ -146,6 +146,9 @@
     private bool _loading = true, _busy, _formOpen, _grantByEmail, _includeRevoked;
     private string? _error, _formError, _role, _email;
     private DateTime? _ends;
+    private string _formStart = "";
+    private string FormState => FormSnapshot.Of(_email, _role, _ends);
+    private bool FormDirty => _formOpen && FormState != _formStart;
     private AccessInviteCreatedDTO? _created;
     // The audit loads on demand (the Show history button) and again for each scope while it is open.
     private IReadOnlyList<AccessAuditView> _audit = [];
@@ -246,7 +249,7 @@
 
     private void Begin(bool byEmail)
     {
-        _grantByEmail = byEmail; _role = Roles.Count == 1 ? Roles[0].Name : null; _email = ""; _ends = null; _formError = null; _formOpen = true;
+        _grantByEmail = byEmail; _role = Roles.Count == 1 ? Roles[0].Name : null; _email = ""; _ends = null; _formError = null; _formStart = FormState; _formOpen = true;
     }
 
     /// <summary>The grant ends at the start of the chosen day, UTC.</summary>
@@ -314,5 +317,10 @@
         finally { _busy = false; }
     }
 
+    private async Task CloseForm()
+    {
+        if (FormDirty && await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["UnsavedChangesLost"], yesText: L["Discard"], cancelText: L["KeepEditingAction"]) != true) return;
+        _formOpen = false;
+    }
     public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
 }

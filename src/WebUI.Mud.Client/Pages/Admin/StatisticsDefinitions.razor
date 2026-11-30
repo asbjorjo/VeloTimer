@@ -14,7 +14,7 @@
 @implements IDisposable
 
 <PageTitle>@L["StatisticsAdministrationTitle"]</PageTitle>
-<NavigationLock ConfirmExternalNavigation="@_editing" OnBeforeInternalNavigation="ConfirmNavigation" />
+<NavigationLock ConfirmExternalNavigation="Dirty" OnBeforeInternalNavigation="ConfirmNavigation" />
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
 <PageHeader Title="@(IsConfigurations ? L["Configurations"] : L["Items"])" Subtitle="@L["Statistics"]">
     <Actions>
@@ -228,11 +228,16 @@ else
         : _distanceMode == StatisticsDistanceMode.Fixed && FixedDistanceValid && float.IsFinite((float)FixedDistance) ? FixedDistance : 0;
     private int _repetitions = 2;
     private StatisticsConfigurationType _type;
+    private string _formStart = "";
+    private string FormState => FormSnapshot.Of(_name, _description, _distanceMode, _requireNewFixedDistance, _newFixedDistance,
+        _distanceDraft?.Value, _thresholds?.Minimum, _thresholds?.Maximum, _thresholds?.LowerValid, _thresholds?.UpperValid,
+        _itemId, _type, _parentId, _repetitions, _facilityId, _layoutId, _startId, _endId, _requiredPoints.Selected);
+    private bool Dirty => _editing && FormState != _formStart;
     private bool IsConfigurations => Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("admin/statistics/configurations", StringComparison.OrdinalIgnoreCase);
 
     protected override Task OnInitializedAsync()
     {
-        _unsavedRegistration = UnsavedChanges.Register(() => _editing);
+        _unsavedRegistration = UnsavedChanges.Register(() => Dirty);
         return Load();
     }
 
@@ -289,6 +294,7 @@ else
         _points = [];
         _editing = true;
         _error = null;
+        _formStart = FormState;
     }
 
     private void OpenItem(TableRowClickEventArgs<StatisticsItemDTO> args) { if (args.Item is { } item && !_editing) EditItem(item); }
@@ -304,6 +310,7 @@ else
         _requireNewFixedDistance = _distanceMode == StatisticsDistanceMode.CourseLayout;
         _distanceDraft = new(_requireNewFixedDistance ? 0 : item.Distance, Display);
         _thresholds = new(item.MinDuration, item.MaxDuration, ThresholdDistance, Display);
+        _formStart = FormState;
     }
 
     private async Task EditConfiguration(StatisticsConfigurationDTO config)
@@ -319,12 +326,17 @@ else
         _endId = _originalEndId = config.CoursePointEnd;
         _requiredPoints = new(config.RequiredCoursePoints);
         _layoutId = config.RequiredCoursePoints?.CourseLayoutId;
+        _formStart = FormState;
         if (_type != StatisticsConfigurationType.Simple) return;
         if (_layoutId.HasValue && _layoutFacilities.TryGetValue(_layoutId.Value, out var layoutFacility))
             _facilityId = layoutFacility;
         else if (_startId.HasValue && _pointFacilities.TryGetValue(_startId.Value, out var pointFacility))
             _facilityId = pointFacility;
+        var opened = FormState;
+        _formStart = opened;
         await ReloadReferences(true, config.RequiredCoursePoints is null);
+        // Loading can fill in the layout of a legacy definition; that is not a change made by the user.
+        if (_editing && _id == config.Id && _formStart == opened && Dirty) _formStart = FormState;
     }
 
     private async Task SelectFacility(Guid? id)
@@ -489,7 +501,7 @@ else
         if (await ConfirmDiscard()) { _referenceVersion++; _referencesLoading = false; _editing = false; _error = null; }
     }
 
-    private async Task<bool> ConfirmDiscard() => !_editing || await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["UnsavedChangesLost"], yesText: L["Delete"], cancelText: L["KeepEditingAction"]) == true;
+    private async Task<bool> ConfirmDiscard() => !Dirty || await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["UnsavedChangesLost"], yesText: L["Discard"], cancelText: L["KeepEditingAction"]) == true;
     private async Task ConfirmNavigation(LocationChangingContext context) { if (!await ConfirmDiscard()) context.PreventNavigation(); }
     private bool MatchesItem(StatisticsItemDTO item) => $"{item.Name} {item.Description}".Contains(_search, StringComparison.OrdinalIgnoreCase);
     private bool MatchesConfiguration(StatisticsConfigurationDTO config) => ConfigurationLabel(config).Contains(_search, StringComparison.OrdinalIgnoreCase);

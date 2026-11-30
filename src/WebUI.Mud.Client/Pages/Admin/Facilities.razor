@@ -11,7 +11,7 @@
 @implements IDisposable
 
 <PageTitle>@L["FacilitiesAdministration"]</PageTitle>
-<NavigationLock ConfirmExternalNavigation="_editing" OnBeforeInternalNavigation="ConfirmNavigation" />
+<NavigationLock ConfirmExternalNavigation="Dirty" OnBeforeInternalNavigation="ConfirmNavigation" />
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
     <PageHeader Title="@L["Facilities"]">
         <Actions>
@@ -76,9 +76,12 @@
     private string? _timeZone = FacilityTimeZone.Default;
     private string? _error;
     private IDisposable? _unsavedRegistration;
+    private string _formStart = "";
+    private string FormState => FormSnapshot.Of(_name, _timeZone);
+    private bool Dirty => _editing && FormState != _formStart;
     protected override async Task OnInitializedAsync()
     {
-        _unsavedRegistration = UnsavedChanges.Register(() => _editing);
+        _unsavedRegistration = UnsavedChanges.Register(() => Dirty);
         _access = await FacilityAccess.ForAsync(AuthenticationState);
         await Load();
     }
@@ -94,7 +97,7 @@
         finally { _loading = false; }
     }
     private void Open(TableRowClickEventArgs<FacilityDTO> args) { if (args.Item is { } item) Navigation.NavigateTo($"/admin/facilities/{item.Id}/layouts"); }
-    private void Edit(FacilityDTO? facility) { _id = facility?.Id; _name = facility?.Name ?? ""; _timeZone = facility?.TimeZone ?? FacilityTimeZone.Default; _editing = true; _error = null; }
+    private void Edit(FacilityDTO? facility) { _id = facility?.Id; _name = facility?.Name ?? ""; _timeZone = facility?.TimeZone ?? FacilityTimeZone.Default; _formStart = FormState; _editing = true; _error = null; }
     private async Task Save()
     {
         await _form!.ValidateAsync();
@@ -116,7 +119,7 @@
         catch (Exception) { _error = L["OperationFailed"]; }
         finally { _busy = false; }
     }
-    private async Task<bool> Discard() => !_editing || await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["UnsavedChangesLost"], yesText: L["Delete"], cancelText: L["KeepEditingAction"]) == true;
+    private async Task<bool> Discard() => !Dirty || await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["UnsavedChangesLost"], yesText: L["Discard"], cancelText: L["KeepEditingAction"]) == true;
     private async Task Cancel() { if (await Discard()) { _editing = false; _error = null; } }
     private async Task ConfirmNavigation(LocationChangingContext context) { if (!await Discard()) context.PreventNavigation(); }
     public void Dispose() { _unsavedRegistration?.Dispose(); _lifetime.Cancel(); _lifetime.Dispose(); }

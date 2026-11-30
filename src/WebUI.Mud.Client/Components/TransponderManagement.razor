@@ -11,7 +11,7 @@
 @inject IServiceProvider ServiceProvider
 @implements IDisposable
 
-<NavigationLock ConfirmExternalNavigation="@(_editor is not null)" OnBeforeInternalNavigation="ConfirmNavigation" />
+<NavigationLock ConfirmExternalNavigation="Dirty" OnBeforeInternalNavigation="ConfirmNavigation" />
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
 <PageHeader Title="@(Administration ? L["Transponders"] : L["MyTransponders"])" Subtitle="@(Administration ? null : L["MyTranspondersSubtitle"].Value)">
     <Actions>
@@ -251,7 +251,11 @@ else
     private MudForm? _form;
     private bool _busy, _valid, _hasEnd, _showHistory = true;
     private string? _editor, _error;
-    protected override void OnInitialized() => _unsavedRegistration = UnsavedChanges.Register(() => _editor is not null);
+    protected override void OnInitialized() => _unsavedRegistration = UnsavedChanges.Register(() => Dirty);
+    private string _formStart = "";
+    private string FormState => FormSnapshot.Of(_editor, _code, _label, _owner?.UserId, _transponderId, _hasEnd,
+        _registrationStart.Wall, _registrationEnd.Wall, _from.Wall, _to.Wall);
+    private bool Dirty => _editor is not null && FormState != _formStart;
     private string _code = "", _search = "", _label = "";
     private TransponderOwnerView? _owner;
     private OwnTransponderProfile? _ownProfile;
@@ -485,12 +489,14 @@ else
         _registrationStart = new() { Date = Display.Local(DateTimeOffset.UtcNow).Date };
         _registrationEnd = new() { NextDay = true };
         _owner = null; _code = ""; _error = null; _editor = "register";
+        _formStart = FormState;
         return Task.CompletedTask;
     }
 
     private void EditTransponder(TransponderDTO transponder)
     {
         _editor = "transponder"; _transponderId = transponder.Id; _label = transponder.Label; _code = transponder.SystemId; _error = null;
+        _formStart = FormState;
     }
 
     private async Task DeleteTransponder(TransponderDTO transponder)
@@ -516,6 +522,7 @@ else
         _to = new() { Date = local.Date.AddDays(1), Time = local.TimeOfDay };
         _hasEnd = false;
         _error = null;
+        _formStart = FormState;
     }
 
     private Task SelectTransponder(TransponderOption? transponder)
@@ -536,6 +543,7 @@ else
         _from = ZonedInstantDraft.FromInstant(ownership.OwnedFrom, _editorSettings);
         _hasEnd = ownership.OwnedTo.HasValue;
         _to = ownership.OwnedTo is { } end ? ZonedInstantDraft.FromInstant(end, _editorSettings) : new();
+        _formStart = FormState;
     }
 
     private async Task Save()
@@ -660,7 +668,7 @@ else
         System.Net.HttpStatusCode.ServiceUnavailable or System.Net.HttpStatusCode.GatewayTimeout => L["ServiceUnavailable"].Value,
         _ => L["OperationFailed"].Value
     };
-    private async Task<bool> ConfirmDiscard() => _editor is null || await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["UnsavedChangesLost"], yesText: L["Delete"], cancelText: L["KeepEditingAction"]) == true;
+    private async Task<bool> ConfirmDiscard() => !Dirty || await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["UnsavedChangesLost"], yesText: L["Discard"], cancelText: L["KeepEditingAction"]) == true;
     private async Task Cancel() { if (await ConfirmDiscard()) { _editor = null; _error = null; } }
     private async Task ConfirmNavigation(LocationChangingContext context) { if (!await ConfirmDiscard()) context.PreventNavigation(); }
     public void Dispose() { _unsavedRegistration?.Dispose(); _lifetime.Cancel(); _request?.Cancel(); _request?.Dispose(); _lifetime.Dispose(); }

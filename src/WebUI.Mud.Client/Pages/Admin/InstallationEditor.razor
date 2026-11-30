@@ -14,7 +14,7 @@
 @implements IDisposable
 
 <PageTitle>@L["InstallationEditor"]</PageTitle>
-<NavigationLock ConfirmExternalNavigation="@(_dirty || _pointEditing)" OnBeforeInternalNavigation="ConfirmNavigation" />
+<NavigationLock ConfirmExternalNavigation="@(_dirty || PointDirty)" OnBeforeInternalNavigation="ConfirmNavigation" />
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
     <PageHeader Title="@(_installation?.AgentId ?? L["NewInstallation"].Value)" Subtitle="@(_installation?.Description)">
         <Actions>
@@ -205,7 +205,7 @@
     private Guid? _loadedInstallationId;
     protected override Task OnParametersSetAsync()
     {
-        _unsavedRegistration ??= UnsavedChanges.Register(() => _dirty || _pointEditing);
+        _unsavedRegistration ??= UnsavedChanges.Register(() => _dirty || PointDirty);
         // Layout re-renders (theme, notices, drawers) re-send the cascaded display settings; only a new
         // installation route reloads, so an open timing point editor and the selected tab survive them.
         if (_loaded && _loadedInstallationId == InstallationId) return Task.CompletedTask;
@@ -282,6 +282,7 @@
             _fromDraft.Time = new TimeSpan(local.Hour, local.Minute, 0);
             _fromDraft.Offset = local.Offset;
         }
+        _pointStart = PointState;
         await LoadAssociationSchedule(_coursePointId);
     }
     private async Task SavePoint()
@@ -490,13 +491,18 @@
         catch (Exception) { _error = L["TimingPointDeleteFailed"]; }
         finally { _busy = false; }
     }
+    private string _pointStart = "";
+    private string PointState => FormSnapshot.Of(_pointSystemId, _pointDescription, _coursePointId, _associationMode,
+        _fromUnbounded, _toUnbounded, _fromDraft.Wall, _toDraft.Wall);
+    private bool PointDirty => _pointEditing && PointState != _pointStart;
     private async Task CancelPoint()
     {
-        if (await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["DiscardTimingPointChanges"], yesText: L["Delete"], cancelText: L["KeepEditingAction"]) == true) { _pointEditing = false; _error = null; await Load(); }
+        if (!PointDirty) { _pointEditing = false; _error = null; _conflictPreview = null; _pendingAssociationRequest = null; return; }
+        if (await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["DiscardTimingPointChanges"], yesText: L["Discard"], cancelText: L["KeepEditingAction"]) == true) { _pointEditing = false; _error = null; await Load(); }
     }
     private async Task ConfirmNavigation(LocationChangingContext context)
     {
-        if ((_dirty || _pointEditing) && await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["DiscardInstallationChanges"], yesText: L["Delete"], cancelText: L["KeepEditingAction"]) != true) context.PreventNavigation();
+        if ((_dirty || PointDirty) && await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["DiscardInstallationChanges"], yesText: L["Discard"], cancelText: L["KeepEditingAction"]) != true) context.PreventNavigation();
     }
     private string ErrorFor(HttpRequestException exception) => exception.StatusCode switch
     {
