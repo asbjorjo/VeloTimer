@@ -111,6 +111,9 @@ It stores a choice the visitor made, so it is strictly functional and needs no c
 
 - `notice`: id, version, English and Norwegian Bokmål title and body, severity, audience (everyone, signed-in, role,
   user), starts at, ends at (null = open-ended), created/updated at. "End now" sets ends at to now.
+  A role audience names a role from the Access catalogue (`AccessRoles`); it reaches readers whose Access grants
+  amount to that role on some object (`AccessRoles.HeldBy`; `velotime-admin` holds every platform role). A user
+  audience is the realm issuer and the user's id; the editor fills both from a user search.
 - `notice_hide`: issuer, subject, notice id, hidden until (null = for good), hidden at. One row per person and
   notice; "Show again" deletes it.
 - Removed: `account_dismissal`, `session_dismissal`, `scheduled_work`, `refresh_outbox`, `snapshot_revision`, and the

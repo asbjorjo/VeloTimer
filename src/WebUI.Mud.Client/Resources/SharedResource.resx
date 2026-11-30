@@ -31,10 +31,11 @@
   <data name="NotificationsAudienceAuthenticated" xml:space="preserve"><value>Authenticated users</value></data>
   <data name="NotificationsAudienceRole" xml:space="preserve"><value>Specific role</value></data>
   <data name="NotificationsAudienceUser" xml:space="preserve"><value>Specific user</value></data>
-  <data name="NotificationsRole" xml:space="preserve"><value>Exact role name</value></data>
-  <data name="NotificationsRecipientIssuer" xml:space="preserve"><value>Recipient issuer</value></data>
-  <data name="NotificationsRecipientSubject" xml:space="preserve"><value>Recipient subject</value></data>
-  <data name="NotificationsExactIdentity" xml:space="preserve"><value>Matched exactly as typed, including case and spaces.</value></data>
+  <data name="NotificationsRole" xml:space="preserve"><value>Role</value></data>
+  <data name="NotificationsRecipient" xml:space="preserve"><value>Recipient</value></data>
+  <data name="NotificationsRecipientSearch" xml:space="preserve"><value>Find user by profile or name</value></data>
+  <data name="NotificationsRecipientSearchHelp" xml:space="preserve"><value>Enter at least 2 characters, then select a user below.</value></data>
+  <data name="NotificationsRecipientRequired" xml:space="preserve"><value>Select a user from the search results.</value></data>
   <data name="NotificationsStart" xml:space="preserve"><value>Starts</value></data>
   <data name="NotificationsHasEnd" xml:space="preserve"><value>Set an end time</value></data>
   <data name="NotificationsEndTime" xml:space="preserve"><value>Ends</value></data>

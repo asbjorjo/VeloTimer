@@ -31,10 +31,11 @@
   <data name="NotificationsAudienceAuthenticated" xml:space="preserve"><value>Innloggede brukere</value></data>
   <data name="NotificationsAudienceRole" xml:space="preserve"><value>Bestemt rolle</value></data>
   <data name="NotificationsAudienceUser" xml:space="preserve"><value>Bestemt bruker</value></data>
-  <data name="NotificationsRole" xml:space="preserve"><value>Nøyaktig rollenavn</value></data>
-  <data name="NotificationsRecipientIssuer" xml:space="preserve"><value>Mottakerens utsteder</value></data>
-  <data name="NotificationsRecipientSubject" xml:space="preserve"><value>Mottakerens subjekt</value></data>
-  <data name="NotificationsExactIdentity" xml:space="preserve"><value>Må samsvare nøyaktig som skrevet, også store bokstaver og mellomrom.</value></data>
+  <data name="NotificationsRole" xml:space="preserve"><value>Rolle</value></data>
+  <data name="NotificationsRecipient" xml:space="preserve"><value>Mottaker</value></data>
+  <data name="NotificationsRecipientSearch" xml:space="preserve"><value>Finn bruker etter profil eller navn</value></data>
+  <data name="NotificationsRecipientSearchHelp" xml:space="preserve"><value>Skriv minst 2 tegn, og velg en bruker nedenfor.</value></data>
+  <data name="NotificationsRecipientRequired" xml:space="preserve"><value>Velg en bruker fra søkeresultatene.</value></data>
   <data name="NotificationsStart" xml:space="preserve"><value>Starter</value></data>
   <data name="NotificationsHasEnd" xml:space="preserve"><value>Angi sluttid</value></data>
   <data name="NotificationsEndTime" xml:space="preserve"><value>Slutter</value></data>

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Notifications.Interface;
 using VeloTime.Module.Notifications.Interface.Data;
 using VeloTime.TestSupport;
@@ -46,6 +47,37 @@ public sealed class NotificationsApiTests(PostgresFixture database) : IClassFixt
 
         factory.Authenticate(client, new Claim("sub", "rider"));
         Assert.Equal(2, (await client.GetFromJsonAsync<ActiveNotificationsDTO>(NotificationRoutes.Active))!.Items.Count);
+    }
+
+    [PostgresFact]
+    public async Task RoleNoticesReachHoldersOfTheAccessRole()
+    {
+        await database.ResetAsync();
+        using var factory = new NotificationsApiFactory(database);
+        static CreateNotificationRequest ForRole(string role) =>
+            new(new(new("Title", "Body"), new("Tittel", "Innhold")), NotificationSeverity.Info,
+                new(NotificationAudienceKind.Role, Role: role), DateTimeOffset.UtcNow.AddMinutes(-5), null);
+        var facilityAdmins = await Create(factory, ForRole("facility-admin"));
+        var displayAdmins = await Create(factory, ForRole("facility-display-admin"));
+        var platformAdmins = await Create(factory, ForRole("platform-admin"));
+        var coaches = await Create(factory, ForRole("coach"));
+
+        using var client = factory.CreateContractClient();
+        var facility = Guid.NewGuid();
+        // A facility-admin grant carries every facility-display-admin permission, so both notices reach it.
+        factory.Authenticate(client, [new("sub", "facility-admin"),
+            .. AccessRoles.Find("facility-admin")!.Permissions.Select(p => new Claim(AccessClaims.ClaimType, $"{p}|facility|{facility:D}"))]);
+        var seen = (await client.GetFromJsonAsync<ActiveNotificationsDTO>(NotificationRoutes.Active))!.Items.Select(n => n.Id).Order();
+        Assert.Equal(new[] { facilityAdmins.Id, displayAdmins.Id }.Order(), seen);
+
+        factory.Authenticate(client, new Claim("sub", "rider"), new Claim(AccessClaims.ClaimType, $"rider.view|rider|{Guid.NewGuid():D}"));
+        Assert.Equal([coaches.Id], (await client.GetFromJsonAsync<ActiveNotificationsDTO>(NotificationRoutes.Active))!.Items.Select(n => n.Id));
+
+        factory.Authenticate(client, Admin);
+        Assert.Equal([platformAdmins.Id], (await client.GetFromJsonAsync<ActiveNotificationsDTO>(NotificationRoutes.Active))!.Items.Select(n => n.Id));
+
+        using var invalid = await client.PostAsJsonAsync(NotificationRoutes.Administration, ForRole("velotime-admin"));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
     }
 
     [PostgresFact]

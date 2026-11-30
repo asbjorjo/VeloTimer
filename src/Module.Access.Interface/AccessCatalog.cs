@@ -77,6 +77,24 @@ public static class AccessRoles
 
     public static AccessRoleDefinition? Find(string? name) =>
         name is not null && ByName.TryGetValue(name, out var role) ? role : null;
+
+    /// <summary>
+    /// The catalogue roles a snapshot amounts to: a role is held when one object of the role's scope type carries every
+    /// permission of the role (a grant of a broader role counts, so a facility admin also holds facility-display-admin).
+    /// The break-glass platform admin holds every platform role. Notices addressed to a role use this.
+    /// </summary>
+    public static IReadOnlyList<string> HeldBy(AccessSnapshotDTO snapshot)
+    {
+        var held = new List<string>();
+        foreach (var role in All)
+        {
+            if (snapshot.PlatformAdministrator && role.ObjectType == AccessObjectTypes.Platform) { held.Add(role.Name); continue; }
+            var objects = snapshot.Permissions.Where(entry => entry.ObjectType == role.ObjectType)
+                .GroupBy(entry => entry.ObjectId, entry => entry.Permission);
+            if (objects.Any(permissions => role.Permissions.All(permissions.Contains))) held.Add(role.Name);
+        }
+        return held;
+    }
 }
 
 /// <summary>

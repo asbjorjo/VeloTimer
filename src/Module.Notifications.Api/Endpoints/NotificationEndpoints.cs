@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
+using VeloTime.Module.Common;
 using VeloTime.Module.Notifications.Api.Identity;
 using VeloTime.Module.Notifications.Interface;
 using VeloTime.Module.Notifications.Interface.Data;
@@ -29,20 +30,22 @@ public static class NotificationEndpoints
         admin.MapPost(NotificationRoutes.End, End).WithName("EndNotification").ProducesProblem(404).ProducesProblem(409);
     }
 
-    private static async Task<Ok<ActiveNotificationsDTO>> Active(NotificationService service, ClaimsPrincipal user, CancellationToken ct) =>
-        TypedResults.Ok(await service.ActiveAsync(user.Reader(), ct));
+    private static async Task<Ok<ActiveNotificationsDTO>> Active(NotificationService service, ClaimsPrincipal user,
+        IAccessSnapshotResolver access, CancellationToken ct) =>
+        TypedResults.Ok(await service.ActiveAsync(await user.ReaderAsync(access, ct), ct));
 
     private static async Task<IResult> Hide(Guid id, HideNotificationRequest request, NotificationService service,
-        ClaimsPrincipal user, CancellationToken ct)
+        ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken ct)
     {
-        if (user.Reader() is not { } reader) return TypedResults.Unauthorized();
+        if (await user.ReaderAsync(access, ct) is not { } reader) return TypedResults.Unauthorized();
         await service.HideAsync(id, reader, request.For, ct);
         return TypedResults.NoContent();
     }
 
-    private static async Task<IResult> Unhide(Guid id, NotificationService service, ClaimsPrincipal user, CancellationToken ct)
+    private static async Task<IResult> Unhide(Guid id, NotificationService service, ClaimsPrincipal user,
+        IAccessSnapshotResolver access, CancellationToken ct)
     {
-        if (user.Reader() is not { } reader) return TypedResults.Unauthorized();
+        if (await user.ReaderAsync(access, ct) is not { } reader) return TypedResults.Unauthorized();
         await service.UnhideAsync(id, reader, ct);
         return TypedResults.NoContent();
     }

@@ -1,3 +1,4 @@
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Notifications.Interface.Data;
 
 namespace VeloTime.Module.Notifications.Interface;
@@ -49,6 +50,7 @@ public static class NotificationRules
         var role = audience.Kind == NotificationAudienceKind.Role;
         var user = audience.Kind == NotificationAudienceKind.User;
         if (role && string.IsNullOrWhiteSpace(audience.Role)) errors["audience.role"] = [Required];
+        else if (role && AccessRoles.Find(audience.Role) is null) errors["audience.role"] = [Invalid];
         if (!role && audience.Role is not null) errors["audience.role"] = [NotAllowed];
         if (user && string.IsNullOrWhiteSpace(audience.RecipientIssuer)) errors["audience.recipientIssuer"] = [Required];
         if (!user && audience.RecipientIssuer is not null) errors["audience.recipientIssuer"] = [NotAllowed];
