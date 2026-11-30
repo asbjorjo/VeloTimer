@@ -150,7 +150,9 @@ public sealed class StatisticsRecomputeService(
         if (request.InstallationId is { } installation) facts = facts.Where(f => f.InstallationId == installation);
         if (request.FromUtc is { } from) facts = facts.Where(f => f.Time >= from);
         if (request.ToUtc is { } to) facts = facts.Where(f => f.Time <= to);
-        var transponders = await facts.Select(f => f.TransponderId).Distinct().ToListAsync(cancellationToken);
+        var transponders = request.FacilityId is { } facility
+            ? await FacilityTranspondersAsync(facts, facility, cancellationToken)
+            : await facts.Select(f => f.TransponderId).Distinct().ToListAsync(cancellationToken);
         var created = time.GetUtcNow().UtcDateTime;
         foreach (var transponder in transponders.Order())
             storage.Add(new RecomputeRequest
@@ -167,6 +169,43 @@ public sealed class StatisticsRecomputeService(
         logger.LogInformation("Split {Reason} recompute request {RequestId} into {Count} transponder requests",
             request.Reason, request.Id, transponders.Count);
         return true;
+    }
+
+    /// <summary>
+    /// Transponders with facts in the query recorded at an installation while it was assigned to the facility.
+    /// An installation whose history cannot be read is kept in scope: marking too much dirty only costs work.
+    /// </summary>
+    private async Task<List<Guid>> FacilityTranspondersAsync(IQueryable<PassingFact> facts, Guid facilityId,
+        CancellationToken cancellationToken)
+    {
+        var installations = await facts.Select(f => f.InstallationId).Distinct().ToListAsync(cancellationToken);
+        var transponders = new HashSet<Guid>();
+        foreach (var installation in installations.Order())
+        {
+            IEnumerable<(DateTime? From, DateTime? To)> windows;
+            try
+            {
+                var history = await configuration.GetInstallationAsync(installation, cancellationToken);
+                windows = history.Assignments
+                    .Where(a => a.FacilityId == facilityId)
+                    .Select(a => (a.ValidFromUtc, a.ValidToUtc))
+                    .ToList();
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                logger.LogWarning(exception, "Could not read the facility history of installation {InstallationId}; "
+                    + "keeping it in the recompute scope of facility {FacilityId}", installation, facilityId);
+                windows = [(null, null)];
+            }
+            foreach (var (start, end) in windows)
+            {
+                var scoped = facts.Where(f => f.InstallationId == installation);
+                if (start is { } s) scoped = scoped.Where(f => f.Time >= s);
+                if (end is { } e) scoped = scoped.Where(f => f.Time < e);
+                transponders.UnionWith(await scoped.Select(f => f.TransponderId).Distinct().ToListAsync(cancellationToken));
+            }
+        }
+        return [.. transponders];
     }
 
     /// <summary>

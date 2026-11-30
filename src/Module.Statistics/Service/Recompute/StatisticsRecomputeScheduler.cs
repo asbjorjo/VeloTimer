@@ -35,6 +35,17 @@ public static class StatisticsRecomputeScheduler
             CreatedAtUtc = DateTime.UtcNow
         });
 
+    /// <summary>
+    /// Every transponder with facts in [from, to] recorded at an installation while it was assigned to the facility.
+    /// </summary>
+    public static RecomputeRequest Facility(StatisticsDbContext storage, Guid facilityId, RecomputeReason reason,
+        Guid? causationId = null, DateTime? from = null, DateTime? to = null) =>
+        Add(storage, new RecomputeRequest
+        {
+            FacilityId = facilityId, FromUtc = from, ToUtc = to, Reason = reason, CausationId = causationId,
+            CreatedAtUtc = DateTime.UtcNow
+        });
+
     private static RecomputeRequest Add(StatisticsDbContext storage, RecomputeRequest request)
     {
         storage.Add(request);
