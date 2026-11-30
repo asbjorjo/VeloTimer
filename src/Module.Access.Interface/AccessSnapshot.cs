@@ -42,6 +42,19 @@ public sealed class AccessSnapshotDTO
             (entry.ObjectType == AccessObjectTypes.Platform ||
              (entry.ObjectType == scope.ObjectType && entry.ObjectId == scope.ObjectId)));
 
+    /// <summary>
+    /// Whether the user holds <paramref name="permission"/> through a grant on exactly <paramref name="scope"/>: platform
+    /// entries and platform admin do not count. Coach access to a rider uses this (decision 2: platform admins need an
+    /// invite like anyone else).
+    /// </summary>
+    public bool HasGrantOn(string permission, AccessScope scope) =>
+        Permissions.Any(entry => entry.Permission == permission && entry.ObjectType == scope.ObjectType && entry.ObjectId == scope.ObjectId);
+
+    /// <summary>The riders the user may view as a coach (rider grants only).</summary>
+    public IReadOnlyList<Guid> CoachedRiders() =>
+        Permissions.Where(entry => entry.Permission == AccessPermissions.RiderView && entry.ObjectType == AccessObjectTypes.Rider && entry.ObjectId is not null)
+            .Select(entry => entry.ObjectId!.Value).Distinct().ToList();
+
     /// <summary>Whether the user holds any of <paramref name="permissions"/> on <paramref name="scope"/>.</summary>
     public bool HasAnyOf(AccessScope scope, params string[] permissions) => permissions.Any(permission => Has(permission, scope));
 

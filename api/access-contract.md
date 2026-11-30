@@ -96,3 +96,25 @@ manual invalidation `Statistics.Entries.Moderate` (course-point name resolution 
 a user id or email. Timing `GET /api/timing/passings` (the entry dialog) opens for `transponders.view` or
 `entries.moderate` anywhere and checks the facility of every returned passing at its time. Pages read the facilities
 from the `velotime_access` claims (`FacilityAccess` in `WebUI.Mud.Client`).
+
+## Coach access (phase 3)
+
+A rider invites a coach from Account → Privacy (a `coach` invite on `rider/{their user id}`); only the rider can
+create, list or revoke these, and the coach can leave (revoke their own grant). A coach sees the rider's My riding
+pages read-only (decision 5). Platform admins get no coach view without an invite (decision 2), so rider reads check
+`AccessSnapshotDTO.HasGrantOn("rider.view", AccessScope.Rider(riderId))`, which ignores platform admin and platform
+entries; the rider themself always passes.
+
+Statistics adds rider-scoped reads with the same shapes as the `/me` routes:
+
+| Route | Same as |
+| --- | --- |
+| `GET /api/statistics/riders/{riderId}/profile` | the rider's profile name (private or not) for the coach switcher |
+| `GET /api/statistics/riders/{riderId}/session-items` | `GET /me/session-items` (read only; no PUT) |
+| `GET /api/statistics/riders/{riderId}/items/{statisticsItemId}/session-bests` | `GET /me/items/{id}/session-bests` |
+| `GET /api/statistics/riders/{riderId}/riding-sessions` | `GET /me/riding-sessions` |
+| `GET /api/statistics/riders/{riderId}/riding-sessions/{id}` (+ `/entries`, `/samples`) | the `/me` session routes |
+
+Anyone else gets 403. Access records a display name for each grant's holder (`subjectName`, from the `name` or
+`preferred_username` claim of the token that accepted the invite or, for grants by email, the looked-up account), so
+riders see who coaches them without a profile lookup.
