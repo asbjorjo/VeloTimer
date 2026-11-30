@@ -114,6 +114,18 @@ public sealed class BootstrapDisplaysPostgreSqlTests
             var totals = Assert.Single(Assert.Single(challenge.Pages).Panels);
             Assert.Equal(DisplayPanelKind.LapTotals, totals.Kind);
             Assert.Equal((24, 2), (totals.Settings.Rows, totals.Settings.ColumnCount));
+            // v1's Sola 300 window: 24 December 00:00 to 1 January 00:00 in Oslo.
+            var oslo = TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo");
+            var period = totals.Settings.Period!;
+            Assert.Equal(DisplayPeriodKind.FixedWindow, period.Kind);
+            Assert.Equal((12, 24, TimeSpan.Zero), Wall(period.FromUtc!.Value));
+            Assert.Equal((1, 1, TimeSpan.Zero), Wall(period.ToUtc!.Value));
+            Assert.Equal(TimeSpan.FromDays(8), period.ToUtc - period.FromUtc);
+            (int, int, TimeSpan) Wall(DateTimeOffset instant)
+            {
+                var local = TimeZoneInfo.ConvertTime(instant, oslo);
+                return (local.Month, local.Day, local.TimeOfDay);
+            }
         }
         finally
         {

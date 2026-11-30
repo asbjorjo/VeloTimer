@@ -441,7 +441,9 @@ each only when its slug is absent, so admin edits survive later runs:
 `/display/sola-records` rotates five pages every 12 s (all time, today, this month, season and previous season), each
 with the top 5 for Lap, 200m and 4000m and the top 3 lap totals ("Rundejeger"; v1's 3000m table does not fit the four
 panel slots); and `/display/sola-lap-challenge` shows the top 24 lap totals in two columns, like v1's Sola 300, over
-the last 7 days so a dev screen has data (set a fixed window for a real challenge).
+a custom period for the Christmas window, 24–31 December in Oslo (from 24 December 00:00 to 1 January 00:00): this
+year's from July, last year's before July. The screen shows zeros until the window opens; an admin can change the
+period in the editor.
 
 ### Hall of Fame
 
