@@ -1,4 +1,4 @@
-using VeloTime.Module.Common;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Timing.Interface.Data;
 using VeloTime.WebUI.Mud.Client.Services;
 
@@ -9,7 +9,7 @@ internal static class TransponderManagementEndpoints
     internal static void MapTransponderManagementEndpoints(this IEndpointRouteBuilder endpoints)
     {
         Map(endpoints, false);
-        Map(endpoints.MapGroup("/admin/timing").RequireAuthorization(AdministrationAuthorization.TimingPolicy), true);
+        Map(endpoints.MapGroup("/admin/timing").RequireAuthorization(AccessPolicies.Timing), true);
     }
 
     private static void Map(IEndpointRouteBuilder endpoints, bool administration)

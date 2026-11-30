@@ -71,6 +71,11 @@ namespace VeloTime.Module.Access.Migrations
                         .HasColumnName("role")
                         .UseCollation("C");
 
+                    b.Property<string>("SubjectName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("subject_name");
+
                     b.Property<Guid>("SubjectUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("subject_user_id");

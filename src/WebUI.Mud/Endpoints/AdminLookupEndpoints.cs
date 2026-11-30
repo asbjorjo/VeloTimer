@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using VeloTime.Module.Common;
+using VeloTime.Module.Access.Interface;
 using VeloTime.WebUI.Mud.Client.Services;
 
 namespace VeloTime.WebUI.Mud.Endpoints;
@@ -8,7 +8,7 @@ internal static class AdminLookupEndpoints
 {
     internal static void MapAdminLookupEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var lookups = endpoints.MapGroup("/admin/lookups").RequireAuthorization(AdministrationAuthorization.ReferencePolicy);
+        var lookups = endpoints.MapGroup("/admin/lookups").RequireAuthorization(AccessPolicies.References);
         lookups.MapGet("/transponders", async ([FromServices] IAdminLookupService service, HttpContext http, CancellationToken cancellationToken,
             string search = "", int page = 0) =>
         {

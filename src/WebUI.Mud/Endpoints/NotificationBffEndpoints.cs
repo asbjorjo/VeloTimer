@@ -27,7 +27,7 @@ internal static class NotificationBffEndpoints
         var admin = endpoints.MapGroup("/api/admin/notifications").RequireAuthorization(new AuthorizeAttribute
         {
             AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme,
-            Policy = "Notifications.Admin"
+            Policy = VeloTime.Module.Access.Interface.AccessPolicies.Notifications
         });
         admin.AddEndpointFilter(Guard);
         admin.MapGet("", (INotificationsClient client, CancellationToken ct) =>

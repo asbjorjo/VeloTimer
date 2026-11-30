@@ -6,7 +6,6 @@ internal static class StatisticsEndpoints
     {
         var statistics = routeBuilder.MapGroup("/api/statistics").WithTags(["Statistics"]);
 
-        statistics.MapSampleEndpoints();
         statistics.MapBestStatisticsResultsEndpoints();
         statistics.MapActivityEndpoints();
         statistics.MapHallOfFameEndpoints();

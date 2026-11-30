@@ -94,3 +94,9 @@ public sealed record RiderItemTrendDTO(Guid StatisticsItemId, IReadOnlyList<Ride
 
 /// <summary>One session's best result for an item. Speed is metres per second.</summary>
 public sealed record RiderSessionBestPointDTO(Guid SessionId, DateTimeOffset TimeStart, TimeSpan BestDuration, double BestSpeed);
+
+/// <summary>A rider's statistics profile as the rider or their coach sees it (private or not), for the "Riders I coach" switcher.</summary>
+/// <param name="UserId">The rider's user id.</param>
+/// <param name="ProfileName">The rider's profile name.</param>
+/// <param name="IsPublic">Whether the rider shows on public statistics.</param>
+public sealed record RiderProfileDTO(Guid UserId, string ProfileName, bool IsPublic);

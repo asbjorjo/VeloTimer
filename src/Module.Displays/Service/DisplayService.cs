@@ -17,10 +17,12 @@ namespace VeloTime.Module.Displays.Service;
 public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferences references, TimeProvider clock,
     DisplayContentComposer composer, DisplayLastSeen lastSeen)
 {
-    public async Task<IReadOnlyList<DisplaySummaryDTO>> ListAsync(Guid? facilityId = null, CancellationToken ct = default)
+    /// <summary>Displays the caller may manage, optionally at one facility.</summary>
+    public async Task<IReadOnlyList<DisplaySummaryDTO>> ListAsync(DisplayAccess access, Guid? facilityId = null, CancellationToken ct = default)
     {
         var query = db.Displays.AsNoTracking();
         if (facilityId is { } facility) query = query.Where(d => d.FacilityId == facility);
+        if (access.Facilities is { } granted) query = query.Where(d => granted.Contains(d.FacilityId));
         var rows = await query.OrderBy(d => d.Name).ThenBy(d => d.Slug)
             .Select(d => new DisplaySummaryDTO(d.Id, d.FacilityId, d.Slug, d.Name, d.IsEnabled, d.Pages.Count, d.Version,
                 d.UpdatedAtUtc, d.UpdatedBy, null))
@@ -29,8 +31,12 @@ public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferenc
         return rows.Select(r => r with { LastSeenUtc = seen[r.Id] }).ToList();
     }
 
-    public async Task<DisplayAdministrationDTO> GetAsync(Guid id, CancellationToken ct = default) =>
-        (await Load(id, tracking: false, ct)).ToAdministrationDto() with { LastSeenUtc = await lastSeen.GetAsync(id, ct) };
+    public async Task<DisplayAdministrationDTO> GetAsync(Guid id, DisplayAccess access, CancellationToken ct = default)
+    {
+        var display = await Load(id, tracking: false, ct);
+        access.Require(display.FacilityId);
+        return display.ToAdministrationDto() with { LastSeenUtc = await lastSeen.GetAsync(id, ct) };
+    }
 
     /// <summary>
     /// The composed content of an enabled display (404 for unknown or disabled slugs). Records "last seen" in the
@@ -53,16 +59,18 @@ public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferenc
     }
 
     /// <summary>Validates and normalises a draft, then composes it with live data without saving anything.</summary>
-    public async Task<DisplayContentDTO> PreviewAsync(DisplayDraftDTO draft, CancellationToken ct = default)
+    public async Task<DisplayContentDTO> PreviewAsync(DisplayDraftDTO draft, DisplayAccess access, CancellationToken ct = default)
     {
         var normalised = Normalize(draft);
+        access.Require(normalised.FacilityId);
         await RequireAssets(normalised, ct);
         return await composer.ComposePreviewAsync(normalised, ct);
     }
 
-    public async Task<DisplayAdministrationDTO> CreateAsync(DisplayDraftDTO draft, string? author, CancellationToken ct = default)
+    public async Task<DisplayAdministrationDTO> CreateAsync(DisplayDraftDTO draft, string? author, DisplayAccess access, CancellationToken ct = default)
     {
         var normalised = Normalize(draft);
+        access.Require(normalised.FacilityId);
         await RequireAssets(normalised, ct);
         await RequireFacility(normalised.FacilityId, ct);
         await RequireFreeSlug(normalised.Slug, null, ct);
@@ -78,11 +86,15 @@ public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferenc
         return display.ToAdministrationDto();
     }
 
-    public async Task<DisplayAdministrationDTO> UpdateAsync(Guid id, UpdateDisplayRequest request, string? author, CancellationToken ct = default)
+    /// <summary>Needs <c>displays.manage</c> on the display's facility and, when moving it, on the target facility.</summary>
+    public async Task<DisplayAdministrationDTO> UpdateAsync(Guid id, UpdateDisplayRequest request, string? author, DisplayAccess access,
+        CancellationToken ct = default)
     {
         var normalised = Normalize(request.Display);
         var display = await db.Displays.SingleOrDefaultAsync(d => d.Id == id, ct)
             ?? throw new DisplayException(404, DisplayErrorCodes.NotFound);
+        access.Require(display.FacilityId);
+        access.Require(normalised.FacilityId);
         if (display.Version != request.ExpectedVersion) throw new DisplayException(409, DisplayErrorCodes.VersionConflict);
         await RequireAssets(normalised, ct);
         if (display.FacilityId != normalised.FacilityId) await RequireFacility(normalised.FacilityId, ct);
@@ -125,9 +137,12 @@ public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferenc
         return display.ToAdministrationDto() with { LastSeenUtc = await lastSeen.GetAsync(id, ct) };
     }
 
-    public async Task<DisplayAdministrationDTO> DuplicateAsync(Guid id, DuplicateDisplayRequest request, string? author, CancellationToken ct = default)
+    /// <summary>The copy stays at the source's facility, so one facility check covers both.</summary>
+    public async Task<DisplayAdministrationDTO> DuplicateAsync(Guid id, DuplicateDisplayRequest request, string? author, DisplayAccess access,
+        CancellationToken ct = default)
     {
         var source = await Load(id, tracking: false, ct);
+        access.Require(source.FacilityId);
         var draft = source.ToDraft();
         var name = request.Name;
         if (string.IsNullOrWhiteSpace(name))
@@ -141,12 +156,16 @@ public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferenc
             Slug = request.Slug, Name = name, IsEnabled = false,
             Pages = draft.Pages.Select(p => p with { Id = null, Panels = p.Panels.Select(x => x with { Id = null }).ToArray() }).ToArray()
         };
-        return await CreateAsync(copy, author, ct);
+        return await CreateAsync(copy, author, access, ct);
     }
 
-    public async Task DeleteAsync(Guid id, CancellationToken ct = default)
+    public async Task DeleteAsync(Guid id, DisplayAccess access, CancellationToken ct = default)
     {
-        if (await db.Displays.Where(d => d.Id == id).ExecuteDeleteAsync(ct) == 0)
+        var facilityId = await db.Displays.AsNoTracking().Where(d => d.Id == id).Select(d => (Guid?)d.FacilityId).SingleOrDefaultAsync(ct)
+            ?? throw new DisplayException(404, DisplayErrorCodes.NotFound);
+        access.Require(facilityId);
+        // Scoped to the checked facility, so a display moved meanwhile is not deleted on a stale check.
+        if (await db.Displays.Where(d => d.Id == id && d.FacilityId == facilityId).ExecuteDeleteAsync(ct) == 0)
             throw new DisplayException(404, DisplayErrorCodes.NotFound);
     }
 

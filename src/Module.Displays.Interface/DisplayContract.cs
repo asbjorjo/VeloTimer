@@ -216,4 +216,6 @@ public static class DisplayErrorCodes
     public const string VersionConflict = "displays.version_conflict";
     public const string AssetInUse = "displays.asset_in_use";
     public const string DependencyUnavailable = "displays.dependency_unavailable";
+    /// <summary>The caller lacks <c>displays.manage</c> on the display's facility (or on the platform, for shared images in use elsewhere).</summary>
+    public const string Forbidden = "displays.forbidden";
 }

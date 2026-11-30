@@ -2,7 +2,7 @@
 @page "/admin/timing/installations/new"
 @page "/admin/timing/installations/{InstallationId:guid}"
 @page "/admin/installations/{InstallationId:guid}"
-@attribute [Authorize(Policy = AdministrationPolicies.Timing)]
+@attribute [Authorize(Policy = AdministrationPolicies.Installations)]
 @using VeloTime.Module.Timing.Interface.Data
 @using CoursePoint = VeloTime.Module.Facilities.Interface.Data.CoursePointDTO
 @using Facility = VeloTime.Module.Facilities.Interface.Data.FacilityDTO
@@ -49,8 +49,8 @@
                 <MudItem xs="12" md="6"><MudSelect T="string" @bind-Value="_system" @bind-Value:after="MarkDirty" Label="@L["TimingSystem"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _pointEditing || _installation?.LastSeen is not null)">
                     <MudSelectItem Value="@("Unknown")">@L["UnknownSystem"]</MudSelectItem><MudSelectItem Value="@("MyLaps_X2")">MyLaps X2</MudSelectItem><MudSelectItem Value="@("MyLaps_P3")">MyLaps P3</MudSelectItem>
                 </MudSelect></MudItem>
-                <MudItem xs="12" md="6"><MudSelect T="Guid?" @bind-Value="_facilityId" @bind-Value:after="MarkDirty" Label="@L["Facility"]" Clearable="true" Disabled="@(_busy || _pointEditing)">
-                    @foreach (var facility in _facilities) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
+                <MudItem xs="12" md="6"><MudSelect T="Guid?" @bind-Value="_facilityId" @bind-Value:after="MarkDirty" Label="@L["Facility"]" Clearable="@_access.OnPlatform(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage)" Disabled="@(_busy || _pointEditing)">
+                    @foreach (var facility in FacilityOptions) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
                 </MudSelect></MudItem>
                 <MudItem xs="12" md="6"><MudTextField @bind-Value="_description" @bind-Value:after="MarkDirty" Label="@L["Description"]" Disabled="@(_busy || _pointEditing)" /></MudItem>
             </MudGrid>
@@ -168,6 +168,14 @@
 
 @code {
     [Parameter] public Guid? InstallationId { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+    private FacilityAccess _access = FacilityAccess.For(null);
+    /// <summary>
+    /// The facilities an installation may move to: those where the user manages timing, plus its current one so the
+    /// picker shows it. Only platform users may leave it unassigned.
+    /// </summary>
+    private IEnumerable<Facility> FacilityOptions => _facilities.Where(facility => facility.Id == _installation?.FacilityId ||
+        _access.OnFacility(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage, facility.Id));
     private readonly CancellationTokenSource _lifetime = new();
     private IDisposable? _unsavedRegistration;
     private IReadOnlyList<Facility> _facilities = [];
@@ -213,8 +221,10 @@
         _conflictPreview = null; _pendingAssociationRequest = null;
         try
         {
+            _access = await FacilityAccess.ForAsync(AuthenticationState);
             _facilities = await Service.GetFacilitiesAsync(_lifetime.Token);
-            var installations = await Service.GetInstallationsAsync(_lifetime.Token);
+            // Only installations at facilities the user may see; another facility's installation reads as not found.
+            var installations = await Service.GetManagedInstallationsAsync(null, _lifetime.Token);
             _installation = InstallationId.HasValue ? installations.FirstOrDefault(installation => installation.Id == InstallationId) : null;
             if (InstallationId.HasValue && _installation is null) { _error = L["InstallationNotFound"]; _found = false; return; }
             _agentId = _installation?.AgentId ?? ""; _system = _installation?.TimingSystem.Name ?? "Unknown"; _description = _installation?.Description ?? "";

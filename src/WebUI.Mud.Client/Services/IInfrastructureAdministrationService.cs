@@ -19,6 +19,8 @@ public interface IInfrastructureAdministrationService
     Task<IReadOnlyList<Facilities.CoursePointTimingAssociationSnapshot>> GetCoursePointTimingAssociationsAsync(Guid id, CancellationToken cancellationToken = default);
     Task SetCoursePointTimingAssociationAsync(Guid id, Facilities.SetCoursePointTimingAssociationRequest request, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Timing.InstallationDTO>> GetInstallationsAsync(CancellationToken cancellationToken = default);
+    /// <summary>Installations at facilities where the user views or manages timing (every one for platform callers).</summary>
+    Task<IReadOnlyList<Timing.InstallationDTO>> GetManagedInstallationsAsync(Guid? facilityId = null, CancellationToken cancellationToken = default);
     Task<Timing.InstallationDTO> SaveInstallationAsync(Guid? id, Timing.SaveInstallationRequest request, CancellationToken cancellationToken = default);
     Task DeleteInstallationAsync(Guid id, CancellationToken cancellationToken = default);
     /// <summary>Asks the installation's agent for a fresh capability report; it arrives asynchronously.</summary>

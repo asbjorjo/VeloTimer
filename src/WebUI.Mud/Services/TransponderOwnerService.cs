@@ -2,7 +2,7 @@ using System.Net;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
-using VeloTime.Module.Common;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Statistics.Client;
 using VeloTime.WebUI.Mud.Client.Services;
 using VeloTime.WebUI.Mud.Client.ViewModel;
@@ -44,7 +44,7 @@ public sealed class TransponderOwnerService(
     /// <inheritdoc />
     public async Task<IReadOnlyList<TransponderOwnerView>> ResolveAsync(IReadOnlyList<Guid> userIds, CancellationToken cancellationToken = default)
     {
-        if (!(await authorization.AuthorizeAsync(await GetUserAsync(), null, AdministrationAuthorization.TransponderStatusAdminPolicy)).Succeeded)
+        if (!(await authorization.AuthorizeAsync(await GetUserAsync(), null, AccessPolicies.TransponderStatus)).Succeeded)
             throw new HttpRequestException("Administrator access is required to resolve owners.", null, HttpStatusCode.Forbidden);
         if (userIds is null || userIds.Count > 100 || userIds.Any(id => id == Guid.Empty))
             throw new HttpRequestException("Provide at most 100 valid owner IDs.", null, HttpStatusCode.BadRequest);
@@ -136,7 +136,7 @@ public sealed class TransponderOwnerService(
 
     private async Task RequireAdministrationAsync()
     {
-        if (!(await authorization.AuthorizeAsync(await GetUserAsync(), null, AdministrationAuthorization.TimingPolicy)).Succeeded)
+        if (!(await authorization.AuthorizeAsync(await GetUserAsync(), null, AccessPolicies.Timing)).Succeeded)
             throw new HttpRequestException("Timing administrator access is required to look up owners.", null, HttpStatusCode.Forbidden);
     }
 

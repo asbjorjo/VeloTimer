@@ -10,7 +10,16 @@
 
 <PageTitle>@L["SessionTitle"]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
-    @if (_error is not null)
+    @if (_forbidden)
+    {
+        <PageHeader Title="@L["SessionTitle"]" Breadcrumbs="@Crumbs(L["SessionTitle"])" />
+        <div data-testid="coach-forbidden">
+            <EmptyState Title="@L["CoachNoAccess"]" Message="@L["CoachNoAccessHelp"]" Icon="@Icons.Material.Outlined.Lock">
+                <Action><MudButton Href="sessions" Variant="Variant.Outlined">@L["MySessions"]</MudButton></Action>
+            </EmptyState>
+        </div>
+    }
+    else if (_error is not null)
     {
         <PageHeader Title="@L["SessionTitle"]" Breadcrumbs="@Crumbs(L["SessionTitle"])" />
         <ErrorState Message="@L[_error]" OnRetry="LoadAsync" />
@@ -19,7 +28,7 @@
     {
         <PageHeader Title="@L["SessionTitle"]" Breadcrumbs="@Crumbs(L["SessionTitle"])" />
         <EmptyState Title="@L["SessionNotFound"]" Icon="@Icons.Material.Outlined.SearchOff">
-            <Action><MudButton Href="sessions" Variant="Variant.Outlined">@L["MySessions"]</MudButton></Action>
+            <Action><MudButton Href="@RiderSessionRoutes.ListPage(_rider)" Variant="Variant.Outlined">@ListTitle</MudButton></Action>
         </EmptyState>
     }
     else if (_detail is null || !Display.IsReady)
@@ -34,10 +43,14 @@
         <PageHeader Title="@day" Breadcrumbs="@Crumbs(day)"
                     Subtitle="@($"{_facilityName} · {RiderSessionFormat.Clock(Display, session.TimeStart)} – {RiderSessionFormat.Clock(Display, session.TimeEnd)}".TrimStart(' ', '·'))">
             <Actions>
-                <MudButton Href="@RiderSessionRoutes.CsvUrl(session.Id)" StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Text"
+                <MudButton Href="@RiderSessionRoutes.CsvUrl(session.Id, _rider)" StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Text"
                            UserAttributes="@(new Dictionary<string, object> { ["download"] = "" })">@L["SessionExportCsv"]</MudButton>
             </Actions>
         </PageHeader>
+        @if (_rider is not null)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4" data-testid="coach-read-only">@L["CoachReadOnlyNotice", _riderName ?? L["CoachRiderUnnamed"]]</MudAlert>
+        }
 
         <div class="vt-tiles" data-testid="session-tiles">
             <StatTile Label="@L["Distance"]" Value="@RiderSessionFormat.Distance(Display, session.DistanceMetres)" />
@@ -109,13 +122,17 @@
 
         <PageSection Title="@L["SessionBestPerItem"]" TestId="bests">
             <Actions>
-                <MudChipSet T="Guid" SelectedValues="_shown" SelectedValuesChanged="ShownChanged" SelectionMode="SelectionMode.MultiSelection"
-                            CheckMark="true" Size="Size.Small" aria-label="@L["SessionSelectedItems"]">
-                    @foreach (var best in _detail.Bests)
-                    {
-                        <MudChip T="Guid" Value="best.StatisticsItemId" Text="@best.Name" />
-                    }
-                </MudChipSet>
+                @* Coaches see the rider's own selection and cannot change it (decision 5). *@
+                @if (_rider is null)
+                {
+                    <MudChipSet T="Guid" SelectedValues="_shown" SelectedValuesChanged="ShownChanged" SelectionMode="SelectionMode.MultiSelection"
+                                CheckMark="true" Size="Size.Small" aria-label="@L["SessionSelectedItems"]" data-testid="session-items-editor">
+                        @foreach (var best in _detail.Bests)
+                        {
+                            <MudChip T="Guid" Value="best.StatisticsItemId" Text="@best.Name" />
+                        }
+                    </MudChipSet>
+                }
             </Actions>
             <ChildContent>
                 @if (_saveFailed)
@@ -231,8 +248,13 @@
 
 @code {
     [Parameter] public Guid Id { get; set; }
+    [Parameter, SupplyParameterFromQuery(Name = RiderSessionRoutes.RiderQuery)] public string? RiderQuery { get; set; }
 
     private readonly CancellationTokenSource _lifetime = new();
+    /// <summary>The coached rider whose session this is, or null for the signed-in rider's own.</summary>
+    private Guid? _rider;
+    private string? _riderName;
+    private bool _forbidden;
     private RiderSessionDetailDTO? _detail;
     private IReadOnlyList<Guid> _saved = [];
     private IReadOnlyCollection<Guid> _shown = [];
@@ -247,18 +269,35 @@
     private string? _error;
     private bool _notFound, _entriesError, _saveFailed, _samplesError, _samplesTruncated;
 
-    protected override Task OnParametersSetAsync() => LoadAsync();
+    protected override async Task OnParametersSetAsync()
+    {
+        var rider = RiderSessionRoutes.ParseRider(RiderQuery);
+        if (rider != _rider || (rider is not null && _riderName is null))
+        {
+            _rider = rider;
+            _riderName = null;
+            if (rider is { } id)
+            {
+                try { _riderName = (await Sessions.GetRiderProfileAsync(id, _lifetime.Token))?.ProfileName; }
+                catch (HttpRequestException) { _riderName = null; } // The page still works; the label falls back to "Rider".
+            }
+        }
+        await LoadAsync();
+    }
+
+    private string ListTitle => _rider is null ? L["MySessions"] : L["CoachRiderSessions", _riderName ?? L["CoachRiderUnnamed"]];
 
     private async Task LoadAsync()
     {
         _error = null;
         _notFound = false;
+        _forbidden = false;
         try
         {
-            _detail = await Sessions.GetAsync(Id, _lifetime.Token);
+            _detail = await Sessions.GetAsync(_rider, Id, _lifetime.Token);
             if (_detail is null) { _notFound = true; return; }
             _detail = _detail with { Bests = StatisticsItemOrder.Sort(_detail.Bests, b => b.Name, b => b.ItemDistanceMetres).ToList() };
-            try { _saved = await Sessions.GetSelectedItemsAsync(_lifetime.Token); }
+            try { _saved = await Sessions.GetSelectedItemsAsync(_rider, _lifetime.Token); }
             catch (HttpRequestException) { _saved = []; } // Fall back to every item ridden.
             _shown = RiderSessionFormat.Shown(_saved, _detail.Bests.Select(b => b.StatisticsItemId)).ToList();
             try
@@ -270,6 +309,11 @@
             _entriesItem = _shown.FirstOrDefault();
             _bestOfEntriesItem = BestEntry(_entriesItem);
             await Task.WhenAll(LoadEntriesAsync(), LoadSamplesAsync());
+        }
+        catch (HttpRequestException exception) when (_rider is not null && exception.StatusCode == System.Net.HttpStatusCode.Forbidden)
+        {
+            _detail = null;
+            _forbidden = true;
         }
         catch (HttpRequestException exception)
         {
@@ -284,7 +328,7 @@
 
     private async Task ShownChanged(IReadOnlyCollection<Guid>? values)
     {
-        if (_detail is null) return;
+        if (_detail is null || _rider is not null) return; // Coaches cannot change the rider's selection.
         var ridden = _detail.Bests.Select(b => b.StatisticsItemId).ToList();
         _shown = ridden.Where(id => values?.Contains(id) == true).ToList();
         if (!_shown.Contains(_entriesItem)) await EntriesItemChanged(_shown.FirstOrDefault());
@@ -306,7 +350,7 @@
     {
         _entries = [];
         _entriesError = false;
-        try { _entries = await Sessions.GetEntriesAsync(Id, null, _lifetime.Token); }
+        try { _entries = await Sessions.GetEntriesAsync(_rider, Id, null, _lifetime.Token); }
         catch (HttpRequestException) { _entriesError = true; }
     }
 
@@ -315,7 +359,7 @@
         _samplesError = false;
         try
         {
-            var samples = await Sessions.GetSamplesAsync(Id, _lifetime.Token);
+            var samples = await Sessions.GetSamplesAsync(_rider, Id, _lifetime.Token);
             (_samples, _samplesTruncated) = (samples.Samples, samples.Truncated);
             _flying = RiderSessionExtras.FlyingDistances.Select(metres => RiderSessionExtras.FastestFlying(_samples, metres))
                 .OfType<RiderFlyingEffort>().ToList();
@@ -359,7 +403,7 @@
         : "-";
 
     private List<BreadcrumbItem> Crumbs(string current) =>
-        [new(L["MySessions"].Value, "sessions"), new(current, null, true)];
+        [new(ListTitle, RiderSessionRoutes.ListPage(_rider)), new(current, null, true)];
 
     public void Dispose()
     {

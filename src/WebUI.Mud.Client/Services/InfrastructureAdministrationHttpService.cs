@@ -35,6 +35,9 @@ public sealed class InfrastructureAdministrationHttpService(HttpClient httpClien
         client.SendTimingAssociationAsync($"api/admin/coursepoints/{id}/timing-association", request, cancellationToken);
     public async Task<IReadOnlyList<Timing.InstallationDTO>> GetInstallationsAsync(CancellationToken cancellationToken = default) =>
         await client.SendAsync<List<Timing.InstallationDTO>>(HttpMethod.Get, "api/admin/lookups/installations", null, cancellationToken) ?? [];
+    public async Task<IReadOnlyList<Timing.InstallationDTO>> GetManagedInstallationsAsync(Guid? facilityId = null, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<List<Timing.InstallationDTO>>(HttpMethod.Get,
+            facilityId is { } id ? $"api/admin/timing/installations?facilityId={id}" : "api/admin/timing/installations", null, cancellationToken) ?? [];
     public async Task<Timing.InstallationDTO> SaveInstallationAsync(Guid? id, Timing.SaveInstallationRequest request, CancellationToken cancellationToken = default) =>
         await client.SendAsync<Timing.InstallationDTO>(id.HasValue ? HttpMethod.Put : HttpMethod.Post, $"api/admin/timing/installations{Suffix(id)}", request, cancellationToken) ?? throw new HttpRequestException("Missing installation response.");
     public Task DeleteInstallationAsync(Guid id, CancellationToken cancellationToken = default) =>

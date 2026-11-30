@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Storage;
@@ -9,7 +10,7 @@ internal static class StatisticsReferenceEndpoints
 {
     internal static void MapStatisticsReferenceEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var references = endpoints.MapGroup("/references").RequireAuthorization(AdministrationAuthorization.ReferencePolicy);
+        var references = endpoints.MapGroup("/references").RequireAuthorization(AccessPolicies.References);
         references.MapGet("/facilities/{id:guid}/dependencies", async (Guid id, StatisticsDbContext storage, CancellationToken cancellationToken) =>
         {
             var count = await storage.Set<Sample>().CountAsync(sample => sample.FacilityId == id, cancellationToken) +

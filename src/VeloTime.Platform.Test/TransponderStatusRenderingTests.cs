@@ -79,20 +79,6 @@ public sealed class TransponderStatusRenderingTests
         Assert.DoesNotContain("User unavailable", html);
     }
 
-    [Fact]
-    public async Task SamplePage_LinksDisplayedTransponderIdsToTheSharedStatusRoute()
-    {
-        var id = Guid.NewGuid();
-        var services = NavigationServices(new StatusServiceStub((_, _, _, _) => throw new InvalidOperationException()));
-        services.AddSingleton(PlatformServiceTests.TestProxy.Create<IStatisticsService>((_, _) =>
-            new[] { new SampleView { TransponderId = id, TransponderLabel = id.ToString(), StartPoint = "Start", EndPoint = "Finish" } }));
-        await using var provider = services.BuildServiceProvider();
-        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
-        var html = await renderer.Dispatcher.InvokeAsync(async () =>
-            (await renderer.RenderComponentAsync<CascadingValue<EffectiveDisplaySettings>>(DisplayTestRendering.Parameters<VeloTime.WebUI.Mud.Client.Pages.Statistics.Samples>())).ToHtmlString());
-        Assert.Contains($"href=\"/transponders/{id}\"", html);
-    }
-
     [Theory]
     [InlineData(HttpStatusCode.NotFound, "Transponder not found or not available")]
     [InlineData(HttpStatusCode.Forbidden, "Sign in with an account allowed")]

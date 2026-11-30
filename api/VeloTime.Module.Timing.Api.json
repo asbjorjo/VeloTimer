@@ -63,6 +63,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -130,6 +133,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       },
@@ -154,6 +160,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -195,115 +204,13 @@
         }
       }
     },
-    "/api/timing/agents": {
-      "get": {
-        "tags": [
-          "Timing"
-        ],
-        "parameters": [
-          {
-            "name": "FacilityId",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/InstallationDTO"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/timing/agents/{id}": {
-      "get": {
-        "tags": [
-          "Timing"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InstallationDTO"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found"
-          }
-        }
-      }
-    },
-    "/api/timing/sample": {
-      "get": {
-        "tags": [
-          "Timing"
-        ],
-        "parameters": [
-          {
-            "name": "count",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32",
-              "default": 50
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/SampleDTO"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/timing/passings": {
       "get": {
         "tags": [
           "Timing"
         ],
         "summary": "Get up to 500 raw passings for a transponder in an inclusive UTC window",
-        "description": "Requires transponderId (nonempty UUID), from and to (ISO 8601 UTC timestamps with Z or +00:00). The inclusive window may be zero through seven days. Unknown, empty, malformed and duplicate query parameters return 400. Ordered by Time, then Id; Truncated indicates additional matches. Responses are no-store.",
+        "description": "Requires transponderId (nonempty UUID), from and to (ISO 8601 UTC timestamps with Z or +00:00). The inclusive window may be zero through seven days. Unknown, empty, malformed and duplicate query parameters return 400. Ordered by Time, then Id; Truncated indicates additional matches. Needs transponders.view or entries.moderate on the facility of every returned passing at its time (403 otherwise). Responses are no-store.",
         "operationId": "GetTransponderPassings",
         "parameters": [
           {
@@ -468,6 +375,132 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/timing/admin/installations": {
+      "get": {
+        "tags": [
+          "Timing"
+        ],
+        "summary": "Installations at facilities where the caller holds timing.view or timing.manage; unassigned ones need the platform",
+        "operationId": "ListManagedInstallations",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InstallationDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Timing"
+        ],
+        "operationId": "CreateManagedInstallation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveInstallationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstallationDTO"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/timing/facilities/{facilityId}/transponders-seen": {
+      "get": {
+        "tags": [
+          "LoopHealth"
+        ],
+        "summary": "Transponders read at the facility's timing points in the last days (1 to 30, default 7), newest first, at most 500",
+        "operationId": "ListTranspondersSeenAtFacility",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 7
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TransponderSeenDTO"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -1310,36 +1343,6 @@
         }
       }
     },
-    "/api/timing/admin/installations": {
-      "post": {
-        "tags": [
-          "Timing"
-        ],
-        "operationId": "CreateManagedInstallation",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SaveInstallationRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InstallationDTO"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/timing/admin/installations/{id}": {
       "put": {
         "tags": [
@@ -1377,6 +1380,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       },
@@ -1399,6 +1405,9 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -1433,6 +1442,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -1487,6 +1499,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       },
@@ -1535,6 +1550,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -1578,6 +1596,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -1619,6 +1640,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -1669,6 +1693,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       },
@@ -1700,6 +1727,9 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -1971,6 +2001,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -2025,6 +2058,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -3328,36 +3364,6 @@
           }
         }
       },
-      "SampleDTO": {
-        "required": [
-          "transponderId",
-          "timingPointStart",
-          "timingPointEnd",
-          "time",
-          "duration"
-        ],
-        "type": "object",
-        "properties": {
-          "transponderId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "timingPointStart": {
-            "type": "string"
-          },
-          "timingPointEnd": {
-            "type": "string"
-          },
-          "time": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "duration": {
-            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
-            "type": "string"
-          }
-        }
-      },
       "SaveInstallationRequest": {
         "required": [
           "facilityId",
@@ -3881,6 +3887,114 @@
           }
         }
       },
+      "TransponderSeenDTO": {
+        "required": [
+          "transponderId",
+          "transponderType",
+          "systemId",
+          "displayCode",
+          "label",
+          "lastSeenUtc",
+          "passings",
+          "lowStrengthPassings",
+          "lowHitsPassings",
+          "lastStrength",
+          "averageStrength",
+          "lastHits",
+          "averageHits",
+          "ownerUserId"
+        ],
+        "type": "object",
+        "properties": {
+          "transponderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "transponderType": {
+            "type": "string"
+          },
+          "systemId": {
+            "type": "string"
+          },
+          "displayCode": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "lastSeenUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "passings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lowStrengthPassings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lowHitsPassings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lastStrength": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "averageStrength": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "lastHits": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "averageHits": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "ownerUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "TransponderSighting": {
         "required": [
           "id",
@@ -4054,10 +4168,10 @@
       "name": "Timing"
     },
     {
-      "name": "RejectedPassings"
+      "name": "LoopHealth"
     },
     {
-      "name": "LoopHealth"
+      "name": "RejectedPassings"
     }
   ]
 }

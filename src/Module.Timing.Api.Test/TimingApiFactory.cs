@@ -22,7 +22,7 @@ using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Timing.Api.Test;
 
-public sealed class TimingApiFactory : WebApplicationFactory<Program>
+public class TimingApiFactory : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection connection = new("Data Source=:memory:");
     public TestReferences References { get; } = new();
@@ -32,6 +32,9 @@ public sealed class TimingApiFactory : WebApplicationFactory<Program>
     private string? postgresTestConnectionString;
     private string? postgresTestDatabase;
     private bool postgresSchemaCreated;
+
+    /// <summary>The admin connection for a disposable PostgreSQL test database; SQLite in memory when unset.</summary>
+    protected virtual string? PostgresAdminConnectionString => Environment.GetEnvironmentVariable("VELOTIME_TEST_POSTGRES");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -55,7 +58,7 @@ public sealed class TimingApiFactory : WebApplicationFactory<Program>
             services.AddDbContext<TimingDbContext>(options =>
             {
                 if (postgresTestConnectionString is null) options.UseSqlite(connection);
-                else options.UseNpgsql(postgresTestConnectionString);
+                else options.UseNpgsql(postgresTestConnectionString).UseSnakeCaseNamingConvention();
             });
 
             foreach (var descriptor in services.Where(descriptor => descriptor.ServiceType == typeof(IHostedService)
@@ -89,7 +92,7 @@ public sealed class TimingApiFactory : WebApplicationFactory<Program>
         References.Dependencies = 0;
         References.Unavailable = false;
         Messages.Reset();
-        var postgres = Environment.GetEnvironmentVariable("VELOTIME_TEST_POSTGRES");
+        var postgres = PostgresAdminConnectionString;
         if (!string.IsNullOrWhiteSpace(postgres) && postgresTestDatabase is null)
         {
             postgresAdminConnectionString = postgres;

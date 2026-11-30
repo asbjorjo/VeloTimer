@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using VeloTime.Module.Access.Interface;
 using VeloTime.WebUI.Mud.Client.Services;
 using VeloTime.WebUI.Mud.Client.ViewModel;
 using ProfileClientContracts = VeloTime.Module.Profiles.Client;
@@ -97,7 +98,7 @@ internal static class BffEndpoints
 
             await service.UpdateInstallationAsync(installation, cancellationToken);
             return Results.NoContent();
-        }).RequireAuthorization(VeloTime.Module.Common.AdministrationAuthorization.TimingPolicy);
+        }).RequireAuthorization(AccessPolicies.Installations);
 
         api.MapStatisticsEndpoints();
         api.MapRiderSessionEndpoints();
@@ -107,6 +108,7 @@ internal static class BffEndpoints
         api.MapTransponderOwnerEndpoints();
         api.MapInfrastructureAdministrationEndpoints();
         api.MapLoopHealthEndpoints();
+        api.MapTranspondersSeenEndpoints();
         api.MapAdminLookupEndpoints();
 
         api.MapGet("/debug/auth/token", async (IAuthDebugService service, CancellationToken cancellationToken) =>

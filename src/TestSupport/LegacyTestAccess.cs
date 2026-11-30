@@ -54,8 +54,13 @@ public static class LegacyTestAccess
                     Permissions = permissions.Select(p => new AccessPermissionEntry(p, AccessObjectTypes.Platform, null)).ToList()
                 });
         }
-        return snapshot;
+        // Scoped test grants use the WebUI claim format: new Claim("velotime_access", "displays.manage|facility|{id}").
+        return snapshot.Merge(AccessClaims.FromClaims(user));
     }
+
+    /// <summary>A test claim granting <paramref name="permission"/> on one facility.</summary>
+    public static Claim FacilityGrant(string permission, Guid facilityId) =>
+        new(AccessClaims.ClaimType, $"{permission}|{AccessObjectTypes.Facility}|{facilityId:D}");
 
     /// <summary>Replaces the Access snapshot source with <see cref="Snapshot"/> (never cached).</summary>
     public static IServiceCollection UseLegacyTestAccess(this IServiceCollection services)

@@ -29,17 +29,6 @@ internal static class StatisticsEndpoints
 
             return Results.Ok(await statistics.GetActivityAsync(start, to, facilityId, cancellationToken));
         }).AllowAnonymous();
-
-        endpoints.MapGet("/statistics/samples", async (IStatisticsService statistics, CancellationToken cancellationToken,
-            DateTime? cursor = null, bool isNextPage = false, int pageSize = 10) =>
-        {
-            if (pageSize <= 0)
-            {
-                return Results.BadRequest();
-            }
-
-            return Results.Ok((await statistics.GetSamplesAsync(cursor, isNextPage, pageSize, cancellationToken)).ToArray());
-        }).AllowAnonymous();
     }
 
     private static async Task<IResult> GetHallOfFame(HttpContext http, IStatisticsService statistics,

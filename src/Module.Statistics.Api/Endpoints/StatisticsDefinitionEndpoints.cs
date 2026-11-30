@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
@@ -15,7 +16,7 @@ internal static class StatisticsDefinitionEndpoints
 {
     internal static void MapStatisticsDefinitionEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var definitions = endpoints.MapGroup("/admin").RequireAuthorization(AdministrationAuthorization.StatisticsPolicy);
+        var definitions = endpoints.MapGroup("/admin").RequireAuthorization(AccessPolicies.Statistics);
         definitions.MapGet("/items", ListItems).WithName("ListStatisticsItems");
         definitions.MapPost("/items", CreateItem).WithName("CreateStatisticsItem");
         definitions.MapPut("/items/{id:guid}", UpdateItem).WithName("UpdateStatisticsItem");

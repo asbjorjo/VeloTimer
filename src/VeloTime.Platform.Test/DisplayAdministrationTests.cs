@@ -49,9 +49,10 @@ public sealed class DisplayAdministrationTests
     [InlineData(AccessClaims.PlatformAdministratorValue, AccessObjectTypes.Platform, true)]
     [InlineData(AccessPermissions.StatisticsDefinitionsManage, AccessObjectTypes.Platform, false)]
     [InlineData(AccessPermissions.NotificationsManage, AccessObjectTypes.Platform, false)]
-    // A facility display admin manages that facility's displays through resource checks, not the platform policy.
-    [InlineData(AccessPermissions.DisplaysManage, AccessObjectTypes.Facility, false)]
-    public async Task DisplaysPolicyNeedsThePlatformDisplaysPermissionOrPlatformAdmin(string permission, string objectType, bool allowed)
+    // Displays.Admin is an entry gate: a facility display admin opens it, and each display is then checked by facility.
+    [InlineData(AccessPermissions.DisplaysManage, AccessObjectTypes.Facility, true)]
+    [InlineData(AccessPermissions.TimingView, AccessObjectTypes.Facility, false)]
+    public async Task DisplaysPolicyOpensForTheDisplaysPermissionAnywhereOrPlatformAdmin(string permission, string objectType, bool allowed)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -66,7 +67,7 @@ public sealed class DisplayAdministrationTests
         Assert.Equal(allowed, (await authorization.AuthorizeAsync(user, AdministrationPolicies.Displays)).Succeeded);
         Assert.False((await authorization.AuthorizeAsync(new ClaimsPrincipal(new ClaimsIdentity()), AdministrationPolicies.Displays)).Succeeded);
         // The WebAssembly policy mirrors the API's, by name and permission.
-        Assert.Equal(AdministrationAuthorization.DisplaysPolicy, AdministrationPolicies.Displays);
+        Assert.Equal(AccessPolicies.Displays, AdministrationPolicies.Displays);
         Assert.Equal([AccessPermissions.DisplaysManage], AccessPolicies.Find(AdministrationPolicies.Displays)!.Permissions);
     }
 
@@ -708,10 +709,12 @@ public sealed class DisplayAdministrationTests
         private HtmlRootComponent _root;
         private T _component = default!;
 
-        public PageHarness(FakeDisplaysAdministration api, Dictionary<string, object?>? parameters = null)
+        public PageHarness(FakeDisplaysAdministration api, Dictionary<string, object?>? parameters = null,
+            System.Security.Claims.ClaimsPrincipal? user = null)
         {
             _parameters = parameters ?? [];
             var services = new ServiceCollection();
+            services.AddTestAuthenticationState(user ?? TestAccessRendering.PlatformAdministrator());
             services.AddLogging();
             services.AddLocalization(options => options.ResourcesPath = "Resources");
             services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);

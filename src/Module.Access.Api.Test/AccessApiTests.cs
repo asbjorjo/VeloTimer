@@ -218,6 +218,104 @@ public sealed class AccessApiTests(PostgresFixture database) : IAsyncLifetime
     }
 
     [PostgresFact]
+    public async Task Coach_flow_records_the_coach_name_and_lists_both_ways()
+    {
+        var riderClient = factory.ClientFor(rider, new Dictionary<string, string> { ["name"] = "Rita Rider" });
+        var created = await riderClient.PostAsJsonAsync(AccessRoutes.Invites,
+            new CreateAccessInviteRequest(AccessRoles.Coach, AccessObjectTypes.Rider, rider));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var invite = (await created.Content.ReadFromJsonAsync<AccessInviteCreatedDTO>())!;
+
+        // The coach's token has a name; it is recorded on the grant.
+        var coachClient = factory.ClientFor(bob, new Dictionary<string, string> { ["name"] = "  Coach Bob  ", ["preferred_username"] = "bob" });
+        var accepted = await coachClient.PostAsJsonAsync(AccessRoutes.InviteAccept, new AccessInviteTokenRequest(invite.Token));
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        var grant = (await accepted.Content.ReadFromJsonAsync<AccessGrantDTO>())!;
+        Assert.Equal((bob, AccessRoles.Coach, AccessObjectTypes.Rider, rider, "Coach Bob"),
+            (grant.UserId, grant.Role, grant.ObjectType, grant.ObjectId, grant.SubjectName));
+
+        var snapshot = await SnapshotAsync(coachClient);
+        Assert.True(snapshot.HasGrantOn(AccessPermissions.RiderView, AccessScope.Rider(rider)));
+        Assert.Equal([rider], snapshot.CoachedRiders());
+
+        // The rider lists the grants on themself and sees who coaches them.
+        var onRider = await riderClient.GetFromJsonAsync<List<AccessGrantDTO>>(
+            $"{AccessRoutes.Grants}?objectType={AccessObjectTypes.Rider}&objectId={rider}");
+        var listed = Assert.Single(onRider!);
+        Assert.Equal((grant.Id, bob, "Coach Bob"), (listed.Id, listed.UserId, listed.SubjectName));
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await coachClient.GetAsync($"{AccessRoutes.Grants}?objectType={AccessObjectTypes.Rider}&objectId={rider}")).StatusCode);
+
+        // The coach lists their own grants, including the rider id.
+        var mine = Assert.Single((await coachClient.GetFromJsonAsync<List<AccessGrantDTO>>($"{AccessRoutes.Grants}?mine=true"))!);
+        Assert.Equal((grant.Id, AccessObjectTypes.Rider, (Guid?)rider), (mine.Id, mine.ObjectType, mine.ObjectId));
+
+        // A second coach whose token only has preferred_username.
+        var second = (await (await riderClient.PostAsJsonAsync(AccessRoutes.Invites,
+                new CreateAccessInviteRequest(AccessRoles.Coach, AccessObjectTypes.Rider, rider)))
+            .Content.ReadFromJsonAsync<AccessInviteCreatedDTO>())!;
+        var aliceGrant = (await (await factory.ClientFor(alice, new Dictionary<string, string> { ["preferred_username"] = "alice" })
+                .PostAsJsonAsync(AccessRoutes.InviteAccept, new AccessInviteTokenRequest(second.Token)))
+            .Content.ReadFromJsonAsync<AccessGrantDTO>())!;
+        Assert.Equal("alice", aliceGrant.SubjectName);
+
+        // The coach leaves; the rider no longer sees them and the coach loses the view.
+        Assert.Equal(HttpStatusCode.OK, (await coachClient.DeleteAsync($"{AccessRoutes.Grants}/{grant.Id}")).StatusCode);
+        Assert.False((await SnapshotAsync(coachClient)).HasGrantOn(AccessPermissions.RiderView, AccessScope.Rider(rider)));
+        Assert.Empty((await coachClient.GetFromJsonAsync<List<AccessGrantDTO>>($"{AccessRoutes.Grants}?mine=true"))!);
+        var after = await riderClient.GetFromJsonAsync<List<AccessGrantDTO>>(
+            $"{AccessRoutes.Grants}?objectType={AccessObjectTypes.Rider}&objectId={rider}");
+        Assert.Equal([alice], after!.Select(g => g.UserId));
+        var history = await riderClient.GetFromJsonAsync<List<AccessGrantDTO>>(
+            $"{AccessRoutes.Grants}?objectType={AccessObjectTypes.Rider}&objectId={rider}&includeRevoked=true");
+        Assert.Equal("Coach Bob", Assert.Single(history!, g => g.Id == grant.Id).SubjectName);
+
+        // The rider revokes the other coach.
+        Assert.Equal(HttpStatusCode.OK, (await riderClient.DeleteAsync($"{AccessRoutes.Grants}/{aliceGrant.Id}")).StatusCode);
+        Assert.Empty((await riderClient.GetFromJsonAsync<List<AccessGrantDTO>>(
+            $"{AccessRoutes.Grants}?objectType={AccessObjectTypes.Rider}&objectId={rider}"))!);
+    }
+
+    [PostgresFact]
+    public async Task Invite_acceptance_without_a_name_claim_records_no_name_and_long_names_are_cut()
+    {
+        var created = (await (await Admin.PostAsJsonAsync(AccessRoutes.Invites,
+                new CreateAccessInviteRequest(AccessRoles.FacilityTimingViewer, AccessObjectTypes.Facility, Facility)))
+            .Content.ReadFromJsonAsync<AccessInviteCreatedDTO>())!;
+        var unnamed = (await (await factory.ClientFor(bob).PostAsJsonAsync(AccessRoutes.InviteAccept, new AccessInviteTokenRequest(created.Token)))
+            .Content.ReadFromJsonAsync<AccessGrantDTO>())!;
+        Assert.Null(unnamed.SubjectName);
+
+        var another = (await (await Admin.PostAsJsonAsync(AccessRoutes.Invites,
+                new CreateAccessInviteRequest(AccessRoles.FacilityTimingViewer, AccessObjectTypes.Facility, Facility)))
+            .Content.ReadFromJsonAsync<AccessInviteCreatedDTO>())!;
+        var longName = new string('n', AccessGrantLimits.SubjectNameMaxLength + 50);
+        var named = (await (await factory.ClientFor(alice, new Dictionary<string, string> { ["name"] = longName })
+                .PostAsJsonAsync(AccessRoutes.InviteAccept, new AccessInviteTokenRequest(another.Token)))
+            .Content.ReadFromJsonAsync<AccessGrantDTO>())!;
+        Assert.Equal(longName[..AccessGrantLimits.SubjectNameMaxLength], named.SubjectName);
+    }
+
+    [PostgresFact]
+    public async Task Direct_grant_records_the_requested_subject_name()
+    {
+        var response = await Admin.PostAsJsonAsync(AccessRoutes.Grants, new CreateAccessGrantRequest(alice,
+            AccessRoles.FacilityAdmin, AccessObjectTypes.Facility, Facility, SubjectName: " Alice Admin "));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal("Alice Admin", (await response.Content.ReadFromJsonAsync<AccessGrantDTO>())!.SubjectName);
+        var listed = await Admin.GetFromJsonAsync<List<AccessGrantDTO>>(
+            $"{AccessRoutes.Grants}?objectType={AccessObjectTypes.Facility}&objectId={Facility}");
+        Assert.Equal("Alice Admin", Assert.Single(listed!).SubjectName);
+
+        Assert.Null((await GrantAsync(bob, AccessRoles.FacilityDisplayAdmin, AccessObjectTypes.Facility, Facility)).SubjectName);
+
+        var tooLong = await Admin.PostAsJsonAsync(AccessRoutes.Grants, new CreateAccessGrantRequest(rider,
+            AccessRoles.FacilityDisplayAdmin, AccessObjectTypes.Facility, Facility,
+            SubjectName: new string('x', AccessGrantLimits.SubjectNameMaxLength + 1)));
+        await AssertProblemAsync(tooLong, HttpStatusCode.BadRequest, AccessProblemCodes.ScopeMismatch);
+    }
+
+    [PostgresFact]
     public async Task Grant_expiry_ends_the_permission()
     {
         var response = await Admin.PostAsJsonAsync(AccessRoutes.Grants, new CreateAccessGrantRequest(alice,
