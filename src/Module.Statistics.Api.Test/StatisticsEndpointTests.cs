@@ -203,53 +203,6 @@ public sealed class StatisticsEndpointTests(StatisticsApiFactory factory) : ICla
     }
 
     [Fact]
-    public async Task SampleEndpoint_ReturnsEmptyCursorPage()
-    {
-        using var client = factory.CreateClient();
-        var cursor = Uri.EscapeDataString(DateTime.UtcNow.AddHours(1).ToString("O"));
-
-        var response = await client.GetAsync($"/api/statistics/sample?Cursor={cursor}&IsNextPage=true&PageSize=10");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var page = await response.Content.ReadFromJsonAsync<GetSamplesResponse>();
-        Assert.NotNull(page);
-        Assert.Empty(page.Samples);
-        Assert.Null(page.Next);
-        Assert.Null(page.Previous);
-    }
-
-    [Fact]
-    public async Task SampleEndpoint_ConvertsSpeedToKilometersPerHour()
-    {
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
-            storage.Add(new Sample
-            {
-                Id = Guid.NewGuid(),
-                TimeStart = DateTime.UtcNow.AddSeconds(-10),
-                TimeEnd = DateTime.UtcNow,
-                TransponderId = Guid.NewGuid(),
-                CoursePointStartId = Guid.NewGuid(),
-                CoursePointEndId = Guid.NewGuid(),
-                Duration = TimeSpan.FromSeconds(10),
-                Distance = 50,
-                Speed = 5,
-                FacilityId = Guid.NewGuid()
-            });
-            await storage.SaveChangesAsync();
-        }
-
-        using var client = factory.CreateClient();
-        var response = await client.GetAsync("/api/statistics/sample");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var page = await response.Content.ReadFromJsonAsync<GetSamplesResponse>();
-        Assert.NotNull(page);
-        Assert.Equal(18, Assert.Single(page.Samples).Speed);
-    }
-
-    [Fact]
     public async Task ProfileEndpoints_AllowAuthenticatedReads()
     {
         var userId = Guid.NewGuid();

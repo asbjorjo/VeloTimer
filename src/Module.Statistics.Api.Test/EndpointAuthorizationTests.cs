@@ -24,9 +24,6 @@ public sealed class EndpointAuthorizationTests
         "GET /api/statistics/public/facilities/{facilityId}/latest",
         "GET /api/statistics/public/facilities/{facilityId}/leaderboard",
         "GET /api/statistics/public/results",
-        // Pre-existing anonymous read, not decided by the access-control plan: raw samples with transponder ids
-        // (reported in phase 4 for an owner decision). Remove from this list when it gets a policy.
-        "GET /api/statistics/sample/",
     ];
 
     [Fact]
