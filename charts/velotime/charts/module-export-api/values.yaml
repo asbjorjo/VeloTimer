@@ -32,7 +32,7 @@ service:
 global:
   image:
     repository: ghcr.io/asbjorjo/
-    tag: 2.1.0-alpha.105
+    tag: 2.1.0-alpha.106
   oidcAudience: ""
   oidcAuthority: ""
   imagePullSecrets:

@@ -1668,4 +1668,10 @@
   <data name="PrivacyStoredExport" xml:space="preserve">
     <value>If you connect Strava to send sessions there: your Strava athlete ID and encrypted access keys, and the sessions you send until they are uploaded. Disconnecting, or removing VeloTime in Strava, deletes the keys. VeloTime only writes to Strava and never reads your other activities.</value>
   </data>
+  <data name="AboutVeloTimeSubtitle" xml:space="preserve"><value>Timing and statistics for velodrome riders, coaches and facilities.</value></data>
+  <data name="WhatsNew" xml:space="preserve"><value>What's new</value></data>
+  <data name="WhatsNewSubtitle" xml:space="preserve"><value>Changes you will notice, newest first.</value></data>
+  <data name="ReleaseAudienceRiders" xml:space="preserve"><value>For riders</value></data>
+  <data name="ReleaseAudienceCoaches" xml:space="preserve"><value>For coaches</value></data>
+  <data name="ReleaseAudienceAdmins" xml:space="preserve"><value>For facility admins</value></data>
 </root>

@@ -3,7 +3,7 @@ name: module-export-api
 description: VeloTime Export API
 type: application
 version: 0.1.0
-appVersion: "2.1.0-alpha.105"
+appVersion: "2.1.0-alpha.106"
 dependencies:
   - name: velotime-library
     version: 0.2.0

@@ -1668,4 +1668,10 @@
   <data name="PrivacyStoredExport" xml:space="preserve">
     <value>Hvis du kobler til Strava for å sende økter dit: Strava-utøver-ID-en din og krypterte tilgangsnøkler, og øktene du sender til de er lastet opp. Når du kobler fra, eller fjerner VeloTime i Strava, slettes nøklene. VeloTime skriver bare til Strava og leser aldri de andre aktivitetene dine.</value>
   </data>
+  <data name="AboutVeloTimeSubtitle" xml:space="preserve"><value>Tidtaking og statistikk for ryttere, trenere og anlegg på velodromen.</value></data>
+  <data name="WhatsNew" xml:space="preserve"><value>Hva er nytt</value></data>
+  <data name="WhatsNewSubtitle" xml:space="preserve"><value>Endringer du vil merke, de nyeste først.</value></data>
+  <data name="ReleaseAudienceRiders" xml:space="preserve"><value>For ryttere</value></data>
+  <data name="ReleaseAudienceCoaches" xml:space="preserve"><value>For trenere</value></data>
+  <data name="ReleaseAudienceAdmins" xml:space="preserve"><value>For anleggsadministratorer</value></data>
 </root>

@@ -1,0 +1,122 @@
+{
+  "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
+  "releases": [
+    {
+      "date": "2026-11-30",
+      "title": {
+        "en": "Coaches, info screens and your own settings",
+        "nb": "Trenere, infoskjermer og dine egne innstillinger"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "Invite a coach. Under Account, create a one-time link and send it to your coach. They can then follow your sessions, results and charts. You can remove a coach at any time and see who has had access.",
+          "nb": "Inviter en trener. Under Konto lager du en engangslenke som du sender til treneren din. Treneren kan da følge øktene, resultatene og grafene dine. Du kan fjerne en trener når som helst og se hvem som har hatt tilgang."
+        },
+        {
+          "audience": "coaches",
+          "en": "Riders you coach are listed under Account. Use the switcher on the sessions page to move between your own sessions and theirs.",
+          "nb": "Ryttere du er trener for, står under Konto. Bruk velgeren på øktsiden for å bytte mellom dine egne økter og deres."
+        },
+        {
+          "audience": "riders",
+          "en": "Download a session as a FIT or TCX file, with every lap, to upload it to Strava, Garmin Connect or your training log. CSV is still there for spreadsheets.",
+          "nb": "Last ned en økt som FIT- eller TCX-fil, med alle rundene, og last den opp til Strava, Garmin Connect eller treningsloggen din. CSV finnes fortsatt for regneark."
+        },
+        {
+          "audience": "everyone",
+          "en": "Choose a 12- or 24-hour clock and a date format in your display settings. When you are signed in, your theme is saved to your account and follows you to other browsers.",
+          "nb": "Velg 12- eller 24-timersklokke og datoformat i visningsinnstillingene. Når du er logget inn, lagres temaet på kontoen din og følger deg til andre nettlesere."
+        },
+        {
+          "audience": "everyone",
+          "en": "Each facility has its own time zone, so Today counts the day the way the facility does.",
+          "nb": "Hvert anlegg har sin egen tidssone, så I dag teller døgnet slik anlegget gjør."
+        },
+        {
+          "audience": "admins",
+          "en": "Info screens: build pages of live results and leaderboards for screens at the track, with a header, footer and your own images. Panels can cover a custom period with start and end times, such as a Christmas lap challenge. Screens that cannot run JavaScript can use the basic version of the page.",
+          "nb": "Infoskjermer: bygg sider med direkte resultater og topplister for skjermer på banen, med topptekst, bunntekst og egne bilder. Paneler kan vise en egendefinert periode med start- og sluttidspunkt, for eksempel en juleutfordring med runder. Skjermer som ikke kan kjøre JavaScript, kan bruke den enkle versjonen av siden."
+        },
+        {
+          "audience": "admins",
+          "en": "Access is now given per facility. Facility admins manage their own facilities, and the access page shows who can do what and what changed.",
+          "nb": "Tilgang gis nå per anlegg. Anleggsadministratorer styrer sine egne anlegg, og tilgangssiden viser hvem som kan gjøre hva og hva som er endret."
+        },
+        {
+          "audience": "everyone",
+          "en": "Faster pages: Hall of Fame, best results, info screen leaderboards and the front page load much quicker. Session speed charts leave out invalid efforts, and session tables fit on phones.",
+          "nb": "Raskere sider: Æresgalleriet, beste resultater, topplister på infoskjermer og forsiden lastes mye raskere. Fartsgrafene for økter utelater ugyldige forsøk, og økttabellene passer på mobilen."
+        }
+      ]
+    },
+    {
+      "date": "2026-11-29",
+      "title": {
+        "en": "A new look for VeloTime",
+        "nb": "VeloTime i ny drakt"
+      },
+      "items": [
+        {
+          "audience": "everyone",
+          "en": "VeloTime has a new design, with light and dark themes that follow your device unless you pick one. The menu is split into Results, My riding and, for admins, Admin.",
+          "nb": "VeloTime har fått nytt design, med lyst og mørkt tema som følger enheten din med mindre du velger selv. Menyen er delt i Resultater, Min sykling og, for administratorer, Admin."
+        },
+        {
+          "audience": "everyone",
+          "en": "The front page is now Today: how busy the track is and the best results of the day. All results lists every distance, laps first, and the Hall of Fame shows a podium for each.",
+          "nb": "Forsiden er nå I dag: hvor mye aktivitet det er på banen og dagens beste resultater. Alle resultater viser alle distansene, runder først, og Æresgalleriet viser en pall for hver av dem."
+        },
+        {
+          "audience": "riders",
+          "en": "My sessions: every ride is grouped into a session with your laps, speed chart and best efforts.",
+          "nb": "Mine økter: hver tur samles i en økt med rundene dine, fartsgraf og beste forsøk."
+        },
+        {
+          "audience": "riders",
+          "en": "Pick a home facility under Account, and Today opens on it. Your transponders, status and account settings have new pages too.",
+          "nb": "Velg et hjemmeanlegg under Konto, så åpner I dag på det. Transponderne dine, status og kontoinnstillingene har også fått nye sider."
+        },
+        {
+          "audience": "everyone",
+          "en": "Notices show as a banner or under the bell in the top bar. You can hide a notice once you have read it.",
+          "nb": "Varsler vises som et banner eller under bjella øverst. Du kan skjule et varsel når du har lest det."
+        },
+        {
+          "audience": "everyone",
+          "en": "A new Privacy page explains what VeloTime stores and lists every cookie. The language menu has moved to the top bar.",
+          "nb": "En ny personvernside forklarer hva VeloTime lagrer, og viser alle informasjonskapsler. Språkmenyen er flyttet til linjen øverst."
+        },
+        {
+          "audience": "admins",
+          "en": "The admin pages have a new layout with editors that slide in from the side, a track diagram for timing points, and a notification editor with preview.",
+          "nb": "Administrasjonssidene har fått ny utforming med redigering i et panel fra siden, et banediagram for tidtakingspunkter og en varseleditor med forhåndsvisning."
+        }
+      ]
+    },
+    {
+      "date": "2026-11-28",
+      "title": {
+        "en": "Better timing behind the scenes",
+        "nb": "Bedre tidtaking bak kulissene"
+      },
+      "items": [
+        {
+          "audience": "everyone",
+          "en": "Results are now worked out again from the raw passings whenever something changes, so a late passing or a corrected track layout gives the right results.",
+          "nb": "Resultatene regnes nå ut på nytt fra passeringene når noe endres, så en passering som kommer sent eller en rettet banelayout gir riktige resultater."
+        },
+        {
+          "audience": "admins",
+          "en": "Loop health pages show signal strength and status for each timing loop over time, so you can spot a failing loop early.",
+          "nb": "Sider for sløyfehelse viser signalstyrke og status for hver tidtakingssløyfe over tid, så du kan oppdage en sløyfe som svikter tidlig."
+        },
+        {
+          "audience": "admins",
+          "en": "Admin pages show names instead of IDs, and you pick facilities, installations and transponders from lists.",
+          "nb": "Administrasjonssidene viser navn i stedet for ID-er, og du velger anlegg, installasjoner og transpondere fra lister."
+        }
+      ]
+    }
+  ]
+}

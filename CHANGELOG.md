@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.106"></a>
+## [2.1.0-alpha.106](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.106) (2026-11-30)
+
+### Features
+
+* **webui:** add a user-facing What's new list to About VeloTime ([#242](https://www.github.com/asbjorjo/VeloTimer/issues/242)) ([bbb989f](https://www.github.com/asbjorjo/VeloTimer/commit/bbb989f63500fdcd80a1e57d038f3175fc1a9709))
+
 <a name="2.1.0-alpha.105"></a>
 ## [2.1.0-alpha.105](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.105) (2026-11-30)
 
