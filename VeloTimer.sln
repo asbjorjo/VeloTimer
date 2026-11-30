@@ -202,6 +202,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Module.Access.Migration", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VeloTime.Module.Access.Migration", "src\Module.Access.Migration\VeloTime.Module.Access.Migration.csproj", "{5DFA1B7F-05F2-43B8-B2D5-B3C52D7BD1C8}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VeloTime.Module.Access.Api.Test", "src\Module.Access.Api.Test\VeloTime.Module.Access.Api.Test.csproj", "{4C745B13-99E0-4BD5-9A99-180682678D00}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -944,6 +946,18 @@ Global
 		{5DFA1B7F-05F2-43B8-B2D5-B3C52D7BD1C8}.Release|x64.Build.0 = Release|Any CPU
 		{5DFA1B7F-05F2-43B8-B2D5-B3C52D7BD1C8}.Release|x86.ActiveCfg = Release|Any CPU
 		{5DFA1B7F-05F2-43B8-B2D5-B3C52D7BD1C8}.Release|x86.Build.0 = Release|Any CPU
+		{4C745B13-99E0-4BD5-9A99-180682678D00}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4C745B13-99E0-4BD5-9A99-180682678D00}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4C745B13-99E0-4BD5-9A99-180682678D00}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{4C745B13-99E0-4BD5-9A99-180682678D00}.Debug|x64.Build.0 = Debug|Any CPU
+		{4C745B13-99E0-4BD5-9A99-180682678D00}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{4C745B13-99E0-4BD5-9A99-180682678D00}.Debug|x86.Build.0 = Debug|Any CPU
+		{4C745B13-99E0-4BD5-9A99-180682678D00}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4C745B13-99E0-4BD5-9A99-180682678D00}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4C745B13-99E0-4BD5-9A99-180682678D00}.Release|x64.ActiveCfg = Release|Any CPU
+		{4C745B13-99E0-4BD5-9A99-180682678D00}.Release|x64.Build.0 = Release|Any CPU
+		{4C745B13-99E0-4BD5-9A99-180682678D00}.Release|x86.ActiveCfg = Release|Any CPU
+		{4C745B13-99E0-4BD5-9A99-180682678D00}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
