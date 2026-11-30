@@ -2255,6 +2255,10 @@
               "null",
               "string"
             ]
+          },
+          "riderHidden": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

@@ -58,11 +58,13 @@ public sealed class DisplayAssetService(DisplaysDbContext db, TimeProvider clock
     /// <summary>Validation code when the declared content type disagrees with the detected one.</summary>
     public const string AssetMismatch = "mismatch";
 
-    public async Task<DisplayAssetDTO> RenameAsync(Guid id, RenameDisplayAssetRequest request, CancellationToken ct = default)
+    /// <summary>Needs the platform, or <c>displays.manage</c> at every facility whose displays use the asset.</summary>
+    public async Task<DisplayAssetDTO> RenameAsync(Guid id, RenameDisplayAssetRequest request, DisplayAccess access, CancellationToken ct = default)
     {
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         var name = Name(errors, request.Name);
         if (errors.Count > 0) throw new DisplayValidationException(errors);
+        await RequireManagesEveryUse(id, access, ct);
         var updated = await db.Assets.Where(a => a.Id == id).ExecuteUpdateAsync(a => a.SetProperty(x => x.Name, name!), ct);
         if (updated == 0) throw new DisplayException(404, DisplayErrorCodes.NotFound);
         return await db.Assets.AsNoTracking().Where(a => a.Id == id)
@@ -70,9 +72,13 @@ public sealed class DisplayAssetService(DisplaysDbContext db, TimeProvider clock
             .SingleAsync(ct);
     }
 
-    /// <summary>Refused with 409 and the referencing displays while any display uses the asset.</summary>
-    public async Task DeleteAsync(Guid id, CancellationToken ct = default)
+    /// <summary>
+    /// Refused with 409 and the referencing displays while any display uses the asset. A caller without the platform
+    /// gets 403 first when a display they do not manage uses it, so the 409 never lists other facilities' displays.
+    /// </summary>
+    public async Task DeleteAsync(Guid id, DisplayAccess access, CancellationToken ct = default)
     {
+        await RequireManagesEveryUse(id, access, ct);
         await ThrowIfInUse(id, ct);
         int deleted;
         try
@@ -93,6 +99,19 @@ public sealed class DisplayAssetService(DisplaysDbContext db, TimeProvider clock
     public Task<DisplayAssetContent?> ContentAsync(Guid id, CancellationToken ct = default) =>
         db.Assets.AsNoTracking().Where(a => a.Id == id)
             .Select(a => new DisplayAssetContent(a.ContentType, a.Sha256, a.Bytes)).SingleOrDefaultAsync(ct);
+
+    /// <summary>
+    /// Images are shared by every screen. Without the platform, renaming or deleting one needs <c>displays.manage</c>
+    /// at the facility of every display that uses it (an unused image qualifies), so nobody can break another
+    /// facility's screens.
+    /// </summary>
+    private async Task RequireManagesEveryUse(Guid id, DisplayAccess access, CancellationToken ct)
+    {
+        if (access.Facilities is not { } granted) return;
+        var foreign = await db.Displays.AsNoTracking()
+            .AnyAsync(d => !granted.Contains(d.FacilityId) && db.AssetUses.Any(u => u.DisplayId == d.Id && u.AssetId == id), ct);
+        if (foreign) throw DisplayAccess.Forbidden();
+    }
 
     private async Task ThrowIfInUse(Guid id, CancellationToken ct)
     {

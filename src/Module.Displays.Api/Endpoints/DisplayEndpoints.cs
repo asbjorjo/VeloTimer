@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Net.Http.Headers;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Common;
 using VeloTime.Module.Displays.Content;
 using VeloTime.Module.Displays.Interface;
@@ -85,38 +86,44 @@ public static class DisplayEndpoints
         return TypedResults.Bytes(content.Bytes, content.ContentType, entityTag: new($"\"{content.Sha256}\""));
     }
 
-    private static async Task<Ok<IReadOnlyList<DisplaySummaryDTO>>> List(Guid? facilityId, DisplayService service, CancellationToken ct) =>
-        TypedResults.Ok(await service.ListAsync(facilityId, ct));
+    private static async Task<Ok<IReadOnlyList<DisplaySummaryDTO>>> List(Guid? facilityId, DisplayService service, ClaimsPrincipal user,
+        IAccessSnapshotResolver access, CancellationToken ct) =>
+        TypedResults.Ok(await service.ListAsync(await AccessOf(user, access, ct), facilityId, ct));
 
-    private static async Task<Ok<DisplayAdministrationDTO>> Get(Guid id, DisplayService service, CancellationToken ct) =>
-        TypedResults.Ok(await service.GetAsync(id, ct));
+    private static async Task<Ok<DisplayAdministrationDTO>> Get(Guid id, DisplayService service, ClaimsPrincipal user,
+        IAccessSnapshotResolver access, CancellationToken ct) =>
+        TypedResults.Ok(await service.GetAsync(id, await AccessOf(user, access, ct), ct));
 
     private static async Task<Created<DisplayAdministrationDTO>> Create(DisplayDraftDTO request, DisplayService service,
-        ClaimsPrincipal user, CancellationToken ct)
+        ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken ct)
     {
-        var result = await service.CreateAsync(request, user.Author(), ct);
+        var result = await service.CreateAsync(request, user.Author(), await AccessOf(user, access, ct), ct);
         return TypedResults.Created(DisplayRoutes.DisplayPath(result.Id), result);
     }
 
-    private static async Task<Ok<DisplayContentDTO>> Preview(DisplayDraftDTO request, DisplayService service, CancellationToken ct) =>
-        TypedResults.Ok(await service.PreviewAsync(request, ct));
+    private static async Task<Ok<DisplayContentDTO>> Preview(DisplayDraftDTO request, DisplayService service, ClaimsPrincipal user,
+        IAccessSnapshotResolver access, CancellationToken ct) =>
+        TypedResults.Ok(await service.PreviewAsync(request, await AccessOf(user, access, ct), ct));
 
     private static async Task<Ok<DisplayAdministrationDTO>> Update(Guid id, UpdateDisplayRequest request, DisplayService service,
-        ClaimsPrincipal user, CancellationToken ct) => TypedResults.Ok(await service.UpdateAsync(id, request, user.Author(), ct));
+        ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken ct) =>
+        TypedResults.Ok(await service.UpdateAsync(id, request, user.Author(), await AccessOf(user, access, ct), ct));
 
-    private static async Task<NoContent> Delete(Guid id, DisplayService service, CancellationToken ct)
+    private static async Task<NoContent> Delete(Guid id, DisplayService service, ClaimsPrincipal user, IAccessSnapshotResolver access,
+        CancellationToken ct)
     {
-        await service.DeleteAsync(id, ct);
+        await service.DeleteAsync(id, await AccessOf(user, access, ct), ct);
         return TypedResults.NoContent();
     }
 
     private static async Task<Created<DisplayAdministrationDTO>> Duplicate(Guid id, DuplicateDisplayRequest request,
-        DisplayService service, ClaimsPrincipal user, CancellationToken ct)
+        DisplayService service, ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken ct)
     {
-        var result = await service.DuplicateAsync(id, request, user.Author(), ct);
+        var result = await service.DuplicateAsync(id, request, user.Author(), await AccessOf(user, access, ct), ct);
         return TypedResults.Created(DisplayRoutes.DisplayPath(result.Id), result);
     }
 
+    /// <summary>Images are shared by every screen: any Displays.Admin holder may list and upload them.</summary>
     private static async Task<Ok<IReadOnlyList<DisplayAssetDTO>>> ListAssets(DisplayAssetService service, CancellationToken ct) =>
         TypedResults.Ok(await service.ListAsync(ct));
 
@@ -128,13 +135,19 @@ public static class DisplayEndpoints
     }
 
     private static async Task<Ok<DisplayAssetDTO>> Rename(Guid id, RenameDisplayAssetRequest request, DisplayAssetService service,
-        CancellationToken ct) => TypedResults.Ok(await service.RenameAsync(id, request, ct));
+        ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken ct) =>
+        TypedResults.Ok(await service.RenameAsync(id, request, await AccessOf(user, access, ct), ct));
 
-    private static async Task<NoContent> DeleteAsset(Guid id, DisplayAssetService service, CancellationToken ct)
+    private static async Task<NoContent> DeleteAsset(Guid id, DisplayAssetService service, ClaimsPrincipal user,
+        IAccessSnapshotResolver access, CancellationToken ct)
     {
-        await service.DeleteAsync(id, ct);
+        await service.DeleteAsync(id, await AccessOf(user, access, ct), ct);
         return TypedResults.NoContent();
     }
+
+    /// <summary>The facilities the caller holds <c>displays.manage</c> on (null: the platform).</summary>
+    private static async Task<DisplayAccess> AccessOf(ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken ct) =>
+        new((await access.GetAsync(user, ct)).ObjectsWith(AccessPermissions.DisplaysManage, AccessObjectTypes.Facility));
 
     private static async Task<Ok<DependencySummary>> FacilityDependencies(Guid id, DisplayService service, CancellationToken ct) =>
         TypedResults.Ok(await service.FacilityDependenciesAsync(id, ct));
