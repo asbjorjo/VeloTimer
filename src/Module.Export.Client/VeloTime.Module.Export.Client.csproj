@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>2.1.0-alpha.105</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
+    <PackageReference Include="NSwag.ApiDescription.Client">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <ProjectReference Include="..\Module.Export.Interface\VeloTime.Module.Export.Interface.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <OpenApiProjectReference Include="..\Module.Export.Api\VeloTime.Module.Export.Api.csproj" CodeGenerator="NSwagCSharp" Namespace="VeloTime.Module.Export.Client" ClassName="ExportClient">
+      <Options>/UseBaseUrl:false /GenerateClientInterfaces:true /JsonLibrary:SystemTextJson /DateTimeType:System.DateTimeOffset /GenerateNullableReferenceTypes:true /AdditionalNamespaceUsages:VeloTime.Module.Export.Interface /ExcludedTypeNames:ExportConnectionStatus,ExportJobStatus,ExportConnectionDTO,StartExportConnectionRequest,ExportAuthorizeDTO,CompleteExportConnectionRequest,ExportConnectionCompletedDTO,QueueSessionExportRequest,ExportJobDTO</Options>
+    </OpenApiProjectReference>
+  </ItemGroup>
+</Project>

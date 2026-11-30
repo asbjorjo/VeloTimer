@@ -1,0 +1,74 @@
+using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Export.Interface;
+using VeloTime.Module.Export.Model;
+using VeloTime.Module.Export.Storage;
+
+namespace VeloTime.Module.Export.Service;
+
+public enum QueueExportError
+{
+    Invalid,
+    NotConnected,
+    AlreadyExported,
+}
+
+public sealed class QueueExportException(QueueExportError error, string message) : Exception(message)
+{
+    public QueueExportError Error { get; } = error;
+}
+
+/// <summary>Queues and lists a rider's session exports. One live export per session and service: a new one is
+/// refused while one is queued, processing or done, and allowed after it failed or the activity was deleted.</summary>
+public sealed class ExportJobService(ExportDbContext storage, ExportConnectionService connections, TimeProvider time)
+{
+    public static readonly IReadOnlyList<string> Formats = ["fit"];
+
+    public async Task<ExportJobDTO> QueueAsync(Guid userId, Guid sessionId, QueueSessionExportRequest request, CancellationToken cancellationToken)
+    {
+        if (sessionId == Guid.Empty || !ExportProviders.All.Contains(request.Provider) || !Formats.Contains(request.Format)
+            || request.File is not { Length: > 0 and <= ExportLimits.MaximumFileBytes }
+            || string.IsNullOrWhiteSpace(request.Name) || request.Name.Length > ExportLimits.MaximumNameLength
+            || request.Description?.Length > ExportLimits.MaximumDescriptionLength
+            || string.IsNullOrWhiteSpace(request.ContentHash) || request.ContentHash.Length > 64)
+            throw new QueueExportException(QueueExportError.Invalid,
+                $"Send a known provider, the fit format, a file of at most {ExportLimits.MaximumFileBytes} bytes, a name of at most {ExportLimits.MaximumNameLength} characters, a description of at most {ExportLimits.MaximumDescriptionLength} and a content hash.");
+        if (!connections.Configured(request.Provider))
+            throw new QueueExportException(QueueExportError.NotConnected, "Export to this service is not set up.");
+        var connection = await storage.Connections.AsNoTracking()
+            .SingleOrDefaultAsync(c => c.UserId == userId && c.Provider == request.Provider, cancellationToken);
+        if (connection is not { Status: ExportConnectionStatus.Connected })
+            throw new QueueExportException(QueueExportError.NotConnected, "Connect the service on your account page first.");
+        if (await storage.Jobs.AnyAsync(j => j.UserId == userId && j.SessionId == sessionId && j.Provider == request.Provider
+                && (j.Status == ExportJobStatus.Queued || j.Status == ExportJobStatus.Processing || j.Status == ExportJobStatus.Done
+                    || j.Status == ExportJobStatus.Duplicate), cancellationToken))
+            throw new QueueExportException(QueueExportError.AlreadyExported, "This session is already sent to the service.");
+
+        var now = time.GetUtcNow().UtcDateTime;
+        var id = Guid.CreateVersion7();
+        var job = new ExportJob
+        {
+            Id = id, UserId = userId, SessionId = sessionId, Provider = request.Provider, Format = request.Format,
+            File = request.File, Name = request.Name.Trim(), Description = request.Description?.Trim(),
+            ContentHash = request.ContentHash, ExternalId = $"velotime-{sessionId:N}-{id.ToString("N")[^8..]}",
+            CreatedAt = now, UpdatedAt = now, NextAttemptAt = now,
+        };
+        storage.Jobs.Add(job);
+        await storage.SaveChangesAsync(cancellationToken);
+        return ToDto(job);
+    }
+
+    public async Task<IReadOnlyList<ExportJobDTO>> ListAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken) =>
+        (await storage.Jobs.AsNoTracking().Where(j => j.UserId == userId && j.SessionId == sessionId)
+            .OrderByDescending(j => j.CreatedAt).Take(20).ToListAsync(cancellationToken)).Select(ToDto).ToList();
+
+    public static ExportJobDTO ToDto(ExportJob job) => new(job.Id, job.SessionId, job.Provider, job.Status,
+        RemoteUrl(job), job.Error, Utc(job.CreatedAt), Utc(job.UpdatedAt));
+
+    private static string? RemoteUrl(ExportJob job) =>
+        job.Provider == ExportProviders.Strava && !string.IsNullOrEmpty(job.RemoteActivityId)
+            && job.Status is ExportJobStatus.Done or ExportJobStatus.Duplicate
+            ? $"https://www.strava.com/activities/{job.RemoteActivityId}"
+            : null;
+
+    private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
+}
