@@ -115,6 +115,7 @@ public sealed class MainLayoutCacheIdentityTests
             return completion.Task;
         }
         public Task<DisplayPreferenceDTO> SaveAsync(UpdateDisplayPreferenceRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<DisplayPreferenceDTO> SaveThemeModeAsync(string themeMode, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<TimeZoneOptionDTO>> GetTimeZonesAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
     private sealed class Navigation : NavigationManager

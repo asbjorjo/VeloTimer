@@ -1034,7 +1034,7 @@
     <value>Språk og tema</value>
   </data>
   <data name="ThemeHelp" xml:space="preserve">
-    <value>Temaet lagres i denne nettleseren.</value>
+    <value>Temaet lagres på kontoen din og i denne nettleseren.</value>
   </data>
   <data name="LinkedAccountsHelp" xml:space="preserve">
     <value>Logg inn på den samme VeloTime-kontoen med en annen leverandør.</value>

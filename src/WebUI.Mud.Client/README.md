@@ -41,6 +41,19 @@ reuse their exact canonical values. Preference changes do not navigate, reset
 paging, or change results. Durations/rolling observation windows are unchanged.
 Samples, public results, and best-results API speeds are **km/h**, not m/s.
 
+## Theme
+
+The System/Light/Dark choice lives in the `velotime-theme` cookie, with the
+resolved `velotime-dark` flag for the server's first paint (`wwwroot/theme.js`,
+`ThemeState`). Signed out, that is all. Signed in, the account's saved
+`themeMode` wins once display preferences load: `ThemeState.ApplySavedAsync`
+rewrites both cookies, so later first paints use it with no flash. A theme picked
+anywhere (top bar, side rail, Account) is saved to the account as well as the
+cookie. An account that never picked a theme (null) keeps the browser's cookie
+choice and is not overwritten by it, the same rule as language. A choice made in
+the current session beats a saved value that loads later; a failed save keeps
+the cookie choice.
+
 ## Implemented integration behavior
 
 `WebUI.Mud` registers scoped `DisplayPreferenceService` and
@@ -64,10 +77,11 @@ The preference BFF routes are in the cookie-authenticated `/api` group, return
 | --- | --- |
 | GET `/api/profile/preferences/display` | Return complete `DisplayPreferenceDTO`; an account without saved settings receives m/km/h/browser, null zone ID and null date/time override without an insert. |
 | PUT `/api/profile/preferences/display` | Accept complete `UpdateDisplayPreferenceRequest`, including nullable `dateTimeCulture`; return the successfully saved `DisplayPreferenceDTO` as 200 JSON. Browser/UTC mode clears the zone ID; named mode requires a supported IANA ID. |
+| PUT `/api/profile/preferences/display/theme` | Accept `UpdateThemePreferenceRequest` (`themeMode` exactly `system`, `light` or `dark`); save only the theme and return the whole saved `DisplayPreferenceDTO`. |
 | GET `/api/profile/preferences/time-zones` | Return the supported server catalogue as `TimeZoneOptionDTO` values (`id`, `displayName`). |
 
 The BFF proxies the additive Profiles API routes
-`GET/PUT /api/profiles/me/preferences/display` and
+`GET/PUT /api/profiles/me/preferences/display`, `PUT /api/profiles/me/preferences/display/theme` and
 `GET /api/profiles/me/preferences/time-zones`. Upstream validation and authorization
 errors (including 400/422 and 401/403), conflicts, and availability failures remain
 failures; a successful default is not substituted after an error. Backend

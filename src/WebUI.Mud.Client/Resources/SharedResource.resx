@@ -1034,7 +1034,7 @@
     <value>Language and theme</value>
   </data>
   <data name="ThemeHelp" xml:space="preserve">
-    <value>The theme is kept in this browser.</value>
+    <value>The theme is saved to your account and this browser.</value>
   </data>
   <data name="LinkedAccountsHelp" xml:space="preserve">
     <value>Sign in to the same VeloTime account with another provider.</value>

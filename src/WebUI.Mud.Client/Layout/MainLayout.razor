@@ -232,6 +232,23 @@
         }
     }
 
+    // Signed in: a theme picked anywhere in the UI is saved to the account as well as the cookie.
+    // A failed save keeps the cookie choice; the account value is only read again on the next load.
+    private async Task SaveThemeChoice(string mode)
+    {
+        try { await Preferences.SaveThemeModeAsync(mode, _lifetime.Token); }
+        catch (Exception) { }
+    }
+
+    // Signed in: once the account snapshot loads, its saved theme replaces the cookie choice.
+    private async Task ApplySavedTheme()
+    {
+        if (!Preferences.AccountLoaded) return;
+        try { await ThemeState.ApplySavedAsync(Preferences.Effective.Preference.ThemeMode); }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+    }
+
     private void ThemeChanged() { if (!_lifetime.IsCancellationRequested) _ = InvokeAsync(StateHasChanged); }
     private readonly CancellationTokenSource _lifetime = new();
     private string? _preferenceError;
@@ -250,6 +267,7 @@
         Authentication.AuthenticationStateChanged += AuthenticationChanged;
         ThemeState.Seed(InitialDarkMode);
         ThemeState.Changed += ThemeChanged;
+        ThemeState.Chosen += SaveThemeChoice;
         NavigationManager.LocationChanged += LocationChanged;
         _area = AppAreas.FromPath(NavigationManager.ToBaseRelativePath(NavigationManager.Uri));
         _drawerOpen = _area == AppArea.Admin;
@@ -321,6 +339,7 @@
             var signedIn = authState.User.Identity?.IsAuthenticated == true;
             if (retry) await Preferences.RetryAsync(signedIn, _lifetime.Token, _uiCulture);
             else await Preferences.InitializeAsync(signedIn, _lifetime.Token, _uiCulture);
+            await ApplySavedTheme();
         }
         catch (OperationCanceledException) { }
         catch (HttpRequestException exception) { _preferenceError = exception.StatusCode switch
@@ -353,6 +372,7 @@
         Preferences.Changed -= PreferencesChanged;
         Authentication.AuthenticationStateChanged -= AuthenticationChanged;
         ThemeState.Changed -= ThemeChanged;
+        ThemeState.Chosen -= SaveThemeChoice;
         NavigationManager.LocationChanged -= LocationChanged;
         _lifetime.Cancel();
         _lifetime.Dispose();

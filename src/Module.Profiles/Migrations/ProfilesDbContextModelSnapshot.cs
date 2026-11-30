@@ -52,6 +52,11 @@ namespace VeloTime.Module.Profiles.Migrations
                         .HasColumnName("speed_unit")
                         .UseCollation("C");
 
+                    b.Property<string>("ThemeMode")
+                        .HasColumnType("text")
+                        .HasColumnName("theme_mode")
+                        .UseCollation("C");
+
                     b.Property<string>("TimeMode")
                         .IsRequired()
                         .HasColumnType("text")
@@ -73,6 +78,8 @@ namespace VeloTime.Module.Profiles.Migrations
                             t.HasCheckConstraint("ck_display_preference_distance_unit", "distance_unit IN ('m', 'ft')");
 
                             t.HasCheckConstraint("ck_display_preference_speed_unit", "speed_unit IN ('km/h', 'mph', 'm/s')");
+
+                            t.HasCheckConstraint("ck_display_preference_theme_mode", "theme_mode IS NULL OR theme_mode IN ('system', 'light', 'dark')");
 
                             t.HasCheckConstraint("ck_display_preference_time_mode", "time_mode IN ('browser', 'utc', 'timeZone')");
 

@@ -8,6 +8,8 @@ public interface IDisplayPreferenceService
 {
     Task<DisplayPreferenceDTO> GetAsync(CancellationToken cancellationToken = default);
     Task<DisplayPreferenceDTO> SaveAsync(UpdateDisplayPreferenceRequest request, CancellationToken cancellationToken = default);
+    /// <summary>Saves only the theme mode (system, light or dark) and returns the whole saved snapshot.</summary>
+    Task<DisplayPreferenceDTO> SaveThemeModeAsync(string themeMode, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<TimeZoneOptionDTO>> GetTimeZonesAsync(CancellationToken cancellationToken = default);
 }
 
@@ -16,6 +18,7 @@ public sealed class DisplayPreferenceHttpService(HttpClient client) : IDisplayPr
 {
     public const string Route = "api/profile/preferences/display";
     public const string ZonesRoute = "api/profile/preferences/time-zones";
+    public const string ThemeRoute = "api/profile/preferences/display/theme";
     public async Task<DisplayPreferenceDTO> GetAsync(CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, Route);
@@ -28,6 +31,13 @@ public sealed class DisplayPreferenceHttpService(HttpClient client) : IDisplayPr
     public async Task<DisplayPreferenceDTO> SaveAsync(UpdateDisplayPreferenceRequest value, CancellationToken cancellationToken = default)
     {
         using var response = await client.PutAsJsonAsync(Route, value, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<DisplayPreferenceDTO>(cancellationToken)
+            ?? throw new HttpRequestException("Missing saved preference snapshot.");
+    }
+    public async Task<DisplayPreferenceDTO> SaveThemeModeAsync(string themeMode, CancellationToken cancellationToken = default)
+    {
+        using var response = await client.PutAsJsonAsync(ThemeRoute, new UpdateThemePreferenceRequest(themeMode), cancellationToken);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<DisplayPreferenceDTO>(cancellationToken)
             ?? throw new HttpRequestException("Missing saved preference snapshot.");
@@ -47,6 +57,8 @@ public sealed class DisplayPreferenceHttpService(HttpClient client) : IDisplayPr
 public sealed class DisplayPreferenceState(IDisplayPreferenceService service, IJSRuntime js)
 {
     public EffectiveDisplaySettings Effective { get; private set; } = EffectiveDisplaySettings.Unresolved;
+    /// <summary>True once a signed-in account snapshot has loaded, so choices such as the theme save to it.</summary>
+    public bool AccountLoaded { get; private set; }
     public event Action? Changed;
     private string? _browserZone;
     private string? _browserLocale;
@@ -91,6 +103,7 @@ public sealed class DisplayPreferenceState(IDisplayPreferenceService service, IJ
         _identityCancellation = null;
         CancelInitialization();
         _loaded = false;
+        AccountLoaded = false;
         _uiCulture = null;
         Effective = EffectiveDisplaySettings.Unresolved;
         Changed?.Invoke();
@@ -117,6 +130,7 @@ public sealed class DisplayPreferenceState(IDisplayPreferenceService service, IJ
             token.ThrowIfCancellationRequested();
             Apply(snapshot);
             _loaded = true;
+            AccountLoaded = signedIn;
         }
         catch (OperationCanceledException) when (identityVersion != _identityVersion ||
             !ReferenceEquals(_initializationCancellation, initializationCancellation))
@@ -144,6 +158,17 @@ public sealed class DisplayPreferenceState(IDisplayPreferenceService service, IJ
         _loaded = true;
         Apply(saved);
     }
+    /// <summary>Saves the theme mode to the signed-in account. Units and time settings are not touched.</summary>
+    public async Task SaveThemeModeAsync(string themeMode, CancellationToken token)
+    {
+        if (!AccountLoaded) return;
+        var identityVersion = _identityVersion;
+        var saved = await service.SaveThemeModeAsync(themeMode, token);
+        if (identityVersion != _identityVersion || !AccountLoaded) return;
+        // Only the theme field moves; editors holding captured settings are not disturbed.
+        Effective = Effective with { Preference = Effective.Preference with { ThemeMode = saved.ThemeMode } };
+    }
+
     private void Apply(DisplayPreferenceDTO value)
     {
         Effective = EffectiveDisplaySettings.Create(value, _browserZone!, _browserLocale!, _uiCulture!);
