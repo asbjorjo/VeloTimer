@@ -36,6 +36,7 @@ IResourceBuilder<ProjectResource> profilesmigrator;
 IResourceBuilder<ProjectResource> notificationsmigrator;
 IResourceBuilder<ProjectResource> displaysmigrator;
 IResourceBuilder<ProjectResource> accessmigrator;
+IResourceBuilder<ProjectResource> exportmigrator;
 IResourceBuilder<IResourceWithConnectionString> velotimedb;
 
 var k8s = builder.AddKubernetesEnvironment("k8s");
@@ -136,12 +137,25 @@ var displaysapi = builder.AddProject<Projects.VeloTime_Module_Displays_Api>("mod
     .WithReference(velotimedb)
     .WithReference(keycloak)
     .WaitFor(velotimedb);
+// Session export (docs/session-export-plan.md). Strava stays off unless the AppHost configuration has
+// Export:Strava:ClientId, ClientSecret and RedirectUri (https://<frontend>/export/strava/callback), e.g. in user secrets.
+var exportapi = builder.AddProject<Projects.VeloTime_Module_Export_Api>("module-export-api")
+    .WithHttpEndpoint(name: "http")
+    .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
+    .WithReference(velotimedb)
+    .WithReference(keycloak)
+    .WaitFor(velotimedb);
+foreach (var setting in new[] { "ClientId", "ClientSecret", "RedirectUri", "WebhookVerifyToken", "WebhookSubscriptionId" })
+{
+    if (builder.Configuration[$"Export:Strava:{setting}"] is { Length: > 0 } value)
+        exportapi.WithEnvironment($"Export__Strava__{setting}", value);
+}
 
 statisticsapi.WithReference(facilityapi);
 facilityapi.WithReference(timingapi).WithReference(statisticsapi).WithReference(displaysapi);
 displaysapi.WithReference(facilityapi).WithReference(statisticsapi);
 timingapi.WithReference(facilityapi).WithReference(statisticsapi);
-foreach (var moduleapi in new[] { facilityapi, statisticsapi, timingapi, profilesapi, notificationsapi, displaysapi })
+foreach (var moduleapi in new[] { facilityapi, statisticsapi, timingapi, profilesapi, notificationsapi, displaysapi, exportapi })
 {
     moduleapi.WithReference(accessapi);
 }
@@ -178,6 +192,7 @@ var frontend = builder.AddProject<Projects.VeloTime_WebUI_Mud>("frontend")
     .WithReference(profilesapi)
     .WithReference(notificationsapi)
     .WithReference(displaysapi)
+    .WithReference(exportapi)
     .WithReference(accessapi)
     .WithReference(timingapi)
     .WithEnvironment("USER_DIRECTORY_CLIENT_SECRET", userdirectorysecret);
@@ -251,6 +266,9 @@ if (migrate)
     accessmigrator = builder.AddProject<Projects.VeloTime_Module_Access_Migration>("module-access-migration")
         .WaitFor(velotimedb)
         .WithReference(velotimedb);
+    exportmigrator = builder.AddProject<Projects.VeloTime_Module_Export_Migration>("module-export-migration")
+        .WaitFor(velotimedb)
+        .WithReference(velotimedb);
 
     facilityapi.WaitForCompletion(facilitiesmigrator);
     statisticsapi.WaitForCompletion(statisticsmigrator);
@@ -259,6 +277,7 @@ if (migrate)
     notificationsapi.WaitForCompletion(notificationsmigrator);
     displaysapi.WaitForCompletion(displaysmigrator);
     accessapi.WaitForCompletion(accessmigrator);
+    exportapi.WaitForCompletion(exportmigrator);
     statsproc.WaitForCompletion(statisticsmigrator);
     timingproc.WaitForCompletion(timingmigrator);
 
