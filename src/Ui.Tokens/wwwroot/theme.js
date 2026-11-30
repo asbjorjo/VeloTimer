@@ -2,6 +2,9 @@
 // dark flag live in cookies so the server can render the right palette on first paint.
 // The mode is written only when the visitor picks one and lasts a year; the dark flag is
 // written on every visit, so it is a session cookie (see CookieRegister).
+// The resolved scheme is also mirrored to data-vt-theme on <html> for the design tokens
+// (velotime-tokens.css) whenever the app reads or changes it, so tokens and component
+// library palette switch together. The server renders the first value from the dark cookie.
 window.velotimeTheme = (() => {
     const modeCookie = "velotime-theme";
     const darkCookie = "velotime-dark";
@@ -18,18 +21,28 @@ window.velotimeTheme = (() => {
     };
     const resolve = value => value === "dark" || (value === "system" && !!media && media.matches);
     let listener = null;
+    const apply = dark => document.documentElement.setAttribute("data-vt-theme", dark ? "dark" : "light");
     const sync = () => write(darkCookie, resolve(mode()) ? "1" : "0", false);
     sync();
     if (media) media.addEventListener("change", () => {
         sync();
-        if (listener && mode() === "system") listener.invokeMethodAsync("SystemChanged", media.matches);
+        if (listener && mode() === "system") {
+            apply(media.matches);
+            listener.invokeMethodAsync("SystemChanged", media.matches);
+        }
     });
     return {
-        state: () => ({ mode: mode(), dark: resolve(mode()) }),
+        state: () => {
+            const dark = resolve(mode());
+            apply(dark);
+            return { mode: mode(), dark };
+        },
         set: value => {
             write(modeCookie, value === "light" || value === "dark" ? value : "system", true);
             sync();
-            return resolve(mode());
+            const dark = resolve(mode());
+            apply(dark);
+            return dark;
         },
         watch: reference => { listener = reference; }
     };

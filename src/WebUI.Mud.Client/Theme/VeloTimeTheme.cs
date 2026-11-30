@@ -1,67 +1,22 @@
 using MudBlazor;
+using VeloTime.Ui.Tokens;
 
 namespace VeloTime.WebUI.Mud.Client.Theme;
 
 /// <summary>
-/// "Track lines" theme: colours from velodrome markings (stayers' line blue, sprinter's line red,
-/// côte d'azur cyan, timber) with separate status colours. Fonts are self-hosted in WebUI.Mud/wwwroot/fonts.
+/// "Track lines" MudBlazor theme. Colours and font stacks come from <see cref="VeloTimePalette"/> in the design tokens
+/// library (src/Ui.Tokens), which also ships them as CSS custom properties, so Mud components and the --vt-* styled
+/// pages always agree.
 /// </summary>
 public static class VeloTimeTheme
 {
-    private static readonly string[] Body = ["Inter", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"];
-    private static readonly string[] Display = ["Barlow Semi Condensed", "Arial Narrow", "Roboto Condensed", "sans-serif"];
+    private static readonly string[] Body = [.. VeloTimePalette.BodyFont];
+    private static readonly string[] Display = [.. VeloTimePalette.DisplayFont];
 
     public static MudTheme Theme { get; } = new()
     {
-        PaletteLight = new PaletteLight
-        {
-            Primary = "#1F4FE0",
-            Secondary = "#E5322D",
-            Tertiary = "#12A5D6",
-            Info = "#12A5D6",
-            Success = "#16A34A",
-            Warning = "#D97706",
-            Error = "#DC2626",
-            Dark = "#111827",
-            AppbarBackground = "#111827",
-            AppbarText = "#FFFFFF",
-            Background = "#F6F7FB",
-            Surface = "#FFFFFF",
-            DrawerBackground = "#FFFFFF",
-            DrawerText = "#111827",
-            DrawerIcon = "#5B6475",
-            TextPrimary = "#111827",
-            TextSecondary = "#5B6475",
-            ActionDefault = "#5B6475",
-            LinesDefault = "#E3E6EF",
-            TableLines = "#E3E6EF",
-            Divider = "#E3E6EF",
-            TableHover = "#EEF2FD",
-        },
-        PaletteDark = new PaletteDark
-        {
-            Primary = "#6C8CFF",
-            Secondary = "#FF6A5C",
-            Tertiary = "#4CC9F0",
-            Info = "#4CC9F0",
-            Success = "#4ADE80",
-            Warning = "#FBBF24",
-            Error = "#F87171",
-            AppbarBackground = "#141A2E",
-            AppbarText = "#FFFFFF",
-            Background = "#0B1020",
-            Surface = "#141A2E",
-            DrawerBackground = "#141A2E",
-            DrawerText = "#E6E9F2",
-            DrawerIcon = "#9AA3B8",
-            TextPrimary = "#E6E9F2",
-            TextSecondary = "#9AA3B8",
-            ActionDefault = "#9AA3B8",
-            LinesDefault = "#252D45",
-            TableLines = "#252D45",
-            Divider = "#252D45",
-            TableHover = "#1B2340",
-        },
+        PaletteLight = Apply(new PaletteLight { Dark = VeloTimePalette.Ink }, VeloTimePalette.Light),
+        PaletteDark = Apply(new PaletteDark(), VeloTimePalette.Dark),
         Typography = new Typography
         {
             Default = new DefaultTypography { FontFamily = Body, FontSize = ".9375rem", LineHeight = "1.5" },
@@ -84,4 +39,33 @@ public static class VeloTimeTheme
             DrawerWidthLeft = "248px",
         },
     };
+
+    private static T Apply<T>(T palette, VeloTimeScheme scheme) where T : Palette
+    {
+        palette.Primary = scheme.Primary;
+        palette.PrimaryContrastText = scheme.OnPrimary;
+        palette.Secondary = scheme.Secondary;
+        palette.Tertiary = scheme.Tertiary;
+        palette.Info = scheme.Info;
+        palette.Success = scheme.Success;
+        palette.Warning = scheme.Warning;
+        palette.Error = scheme.Error;
+        palette.AppbarBackground = scheme.Appbar;
+        palette.AppbarText = scheme.OnAppbar;
+        palette.Background = scheme.Background;
+        palette.BackgroundGray = scheme.BackgroundGray;
+        palette.Surface = scheme.Surface;
+        palette.DrawerBackground = scheme.Surface;
+        palette.DrawerText = scheme.Text;
+        palette.DrawerIcon = scheme.Icon;
+        palette.TextPrimary = scheme.Text;
+        palette.TextSecondary = scheme.TextMuted;
+        palette.TextDisabled = scheme.TextDisabled;
+        palette.ActionDefault = scheme.Icon;
+        palette.LinesDefault = scheme.Line;
+        palette.TableLines = scheme.Line;
+        palette.Divider = scheme.Line;
+        palette.TableHover = scheme.RowHover;
+        return palette;
+    }
 }

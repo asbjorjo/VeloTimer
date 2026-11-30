@@ -17,6 +17,8 @@
         <meta http-equiv="refresh" content="@($"{basic.Seconds};url={basic.Url}")" />
     }
     <title>@Content.Name</title>
+    <link rel="stylesheet" href="/_content/VeloTime.Ui.Tokens/velotime-tokens.css" />
+    <link rel="stylesheet" href="/_content/VeloTime.Ui.Tokens/velotime-display.css" />
     <link rel="stylesheet" href="/css/velotime.css" />
     <link rel="icon" type="image/png" href="/favicon.png" />
 </head>
@@ -34,7 +36,7 @@
              data-pages="@Durations" data-frame-etag="@FrameETag">
             <DisplayFrame Content="Content" PageIndex="0" />
         </div>
-        <script type="module" src="/display.js"></script>
+        <script type="module" src="/_content/VeloTime.Ui.Tokens/display.js"></script>
     }
 </body>
 </html>

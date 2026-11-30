@@ -42,6 +42,7 @@
 	  <ProjectReference Include="..\Module.Profiles.Client\VeloTime.Module.Profiles.Client.csproj" />
 	  <ProjectReference Include="..\ServiceDefaults\VeloTime.ServiceDefaults.csproj" />
     <ProjectReference Include="..\WebUI.Mud.Client\VeloTime.WebUI.Mud.Client.csproj" />
+    <ProjectReference Include="..\Ui.Tokens\VeloTime.Ui.Tokens.csproj" />
   </ItemGroup>
   <ItemGroup>
     <ContainerPort Include="8081" />

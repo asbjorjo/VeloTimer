@@ -224,7 +224,7 @@ public sealed class DisplayScreenTests
         Assert.Contains("data-refresh-seconds=\"10\"", html);
         Assert.Contains("data-time-zone=\"Europe/Oslo\"", html);
         Assert.Contains("data-page=\"0\"", html);
-        Assert.Contains("<script type=\"module\" src=\"/display.js\"></script>", html);
+        Assert.Contains("<script type=\"module\" src=\"/_content/VeloTime.Ui.Tokens/display.js\"></script>", html);
         Assert.Contains("/css/velotime.css", html);
         foreach (var shell in new[] { "blazor.web.js", "MudBlazor", "theme.js", "language.js", "vt-appbar", "cookie" })
             Assert.DoesNotContain(shell, html, StringComparison.OrdinalIgnoreCase);
@@ -525,7 +525,7 @@ public sealed class DisplayScreenTests
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/display/sample/basic/x")).StatusCode);
 
         // The script screen is unchanged.
-        Assert.Contains("<script type=\"module\" src=\"/display.js\"></script>", await client.GetStringAsync("/display/sample"));
+        Assert.Contains("<script type=\"module\" src=\"/_content/VeloTime.Ui.Tokens/display.js\"></script>", await client.GetStringAsync("/display/sample"));
     }
 
     [Fact]
@@ -586,7 +586,7 @@ public sealed class DisplayScreenTests
     [Fact]
     public void ScreenCss_EveryContainerUnitHasAViewportFallbackAndPortraitStacksWithoutContainerQueries()
     {
-        var css = File.ReadAllText(Path.Combine(FindRepository(), "src", "WebUI.Mud", "wwwroot", "css", "velotime.css"));
+        var css = File.ReadAllText(Path.Combine(FindRepository(), "src", "Ui.Tokens", "wwwroot", "velotime-display.css"));
         var start = css.IndexOf(".vt-display {", StringComparison.Ordinal);
         Assert.True(start > 0);
         var block = System.Text.RegularExpressions.Regex.Replace(css[start..], @"/\*.*?\*/", "", System.Text.RegularExpressions.RegexOptions.Singleline);
