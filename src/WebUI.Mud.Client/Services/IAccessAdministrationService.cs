@@ -6,6 +6,14 @@ namespace VeloTime.WebUI.Mud.Client.Services;
 /// <summary>A grant with the holder's display name (their Statistics profile name, when one is visible).</summary>
 public sealed record AccessGrantView(AccessGrantDTO Grant, string? DisplayName);
 
+/// <summary>
+/// One access change on an object (api/access-contract.md "Audit") with display names for the people in it:
+/// <paramref name="ActorName"/> for <see cref="AccessAuditEventDTO.ActorId"/> and <paramref name="SubjectDisplayName"/> for
+/// <see cref="AccessAuditEventDTO.SubjectUserId"/>. Each is the person's Statistics profile name when the caller may
+/// resolve it, else a holder name recorded on a grant in the same history, else null. Never an email.
+/// </summary>
+public sealed record AccessAuditView(AccessAuditEventDTO Event, string? ActorName, string? SubjectDisplayName);
+
 /// <summary>Grants a role to the account with exactly this email (platform admins; docs/access-control-plan.md decision 3).</summary>
 public sealed record GrantAccessByEmailRequest(string Email, string Role, string ObjectType, Guid? ObjectId, DateTimeOffset? ExpiresAt = null);
 
@@ -22,6 +30,8 @@ public interface IAccessAdministrationService
     Task RevokeInviteAsync(Guid id, CancellationToken ct);
     Task<AccessGrantView> GrantByEmailAsync(GrantAccessByEmailRequest request, CancellationToken ct);
     Task RevokeGrantAsync(Guid id, CancellationToken ct);
+    /// <summary>The access changes on one object, newest first (at most 100); the caller must manage the object.</summary>
+    Task<IReadOnlyList<AccessAuditView>> ListAuditAsync(string objectType, Guid? objectId, CancellationToken ct);
     /// <summary>The caller's own live grants.</summary>
     Task<IReadOnlyList<AccessGrantDTO>> MyGrantsAsync(CancellationToken ct);
     Task<AccessInvitePreviewDTO> PreviewInviteAsync(string token, CancellationToken ct);
@@ -39,6 +49,8 @@ public interface IAccessAdministrationService
     Task RevokeCoachAsync(Guid grantId, CancellationToken ct);
     /// <summary>Withdraws one of the caller's open coach invites; 404 for any other invite.</summary>
     Task RevokeCoachInviteAsync(Guid inviteId, CancellationToken ct);
+    /// <summary>The access changes on the caller's own rider object (coach history), newest first (at most 100).</summary>
+    Task<IReadOnlyList<AccessAuditView>> MyCoachHistoryAsync(CancellationToken ct);
 }
 
 /// <summary>A coach invite on the caller's own rider object; <paramref name="GrantExpiresAt"/> optionally ends the coach access (decision 6).</summary>

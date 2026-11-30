@@ -2,7 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using VeloTime.Module.Common;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Timing.Interface.Data;
 using VeloTime.Module.Timing.Model;
 using VeloTime.Module.Timing.Service;
@@ -15,7 +15,7 @@ internal static class OwnershipEndpoints
     internal static void MapOwnershipEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/ownerships/{transponderId:guid}", GetTransponderOwnerships)
-            .RequireAuthorization(AdministrationAuthorization.OwnershipReadPolicy)
+            .RequireAuthorization(AccessPolicies.OwnershipRead)
             .WithName("GetTransponderOwnerships");
         var personal = endpoints.MapGroup("/my").RequireAuthorization();
         personal.MapGet("/transponders", ListPersonal).WithName("ListMyTransponders").Produces<TransponderPage>();
@@ -25,7 +25,7 @@ internal static class OwnershipEndpoints
         personal.MapPost("/transponders/register", RegisterPersonal).WithName("RegisterMyTransponder").Produces<RegisterTransponderResult>();
         personal.MapPost("/ownerships/{id:guid}/end", EndPersonal).WithName("EndMyTransponderOwnership").Produces(StatusCodes.Status204NoContent);
         personal.MapDelete("/ownerships/{id:guid}", DeletePersonal).WithName("DeleteMyTransponderOwnership").Produces(StatusCodes.Status204NoContent);
-        var admin = endpoints.MapGroup("/admin/ownerships").RequireAuthorization(AdministrationAuthorization.TimingPolicy);
+        var admin = endpoints.MapGroup("/admin/ownerships").RequireAuthorization(AccessPolicies.Timing);
         admin.MapPost("/register", RegisterAdministration).WithName("RegisterTransponderOwnership").Produces<RegisterTransponderResult>();
         admin.MapGet("", ListAll).WithName("ListTransponderOwnerships").Produces<List<TransponderOwnershipDTO>>();
         admin.MapPost("", async (SaveTransponderOwnershipRequest request, TransponderOwnershipService service, CancellationToken cancellationToken) =>
@@ -58,7 +58,7 @@ internal static class OwnershipEndpoints
     private static async Task<IResult> QueryPersonal(TransponderPageRequest request, ClaimsPrincipal user, IAuthorizationService authorization, TimingDbContext storage, CancellationToken cancellationToken)
     {
         if (Subject(user) is not { } ownerId) return Results.Forbid();
-        var statusAdministration = (await authorization.AuthorizeAsync(user, null, AdministrationAuthorization.TransponderStatusAdminPolicy)).Succeeded;
+        var statusAdministration = (await authorization.AuthorizeAsync(user, null, AccessPolicies.TransponderStatus)).Succeeded;
         return await Execute(async () => Results.Ok(await TransponderQuery.ListAsync(storage, request, ownerId, cancellationToken, statusAdministration)));
     }
 

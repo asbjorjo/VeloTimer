@@ -106,7 +106,7 @@ Date filters retain their selected zone and UTC interval if preferences later ch
 The public Statistics results view uses `/statistics/{facilityId}/{itemId}/{configurationId}`.
 The initial `/statistics` selection is the first alphabetical facility, item named
 `Lap`, and first eligible configuration (stable ID tie-breakers). The existing
-best-times homepage and raw samples page remain separate and unchanged.
+best-times homepage remains separate and unchanged.
 
 Each row is an individual recorded result with public profile name, elapsed duration
 and average speed in **km/h**. Private profiles and entries without a linked profile
@@ -353,7 +353,6 @@ Public reads:
 * `GET /api/facilities`
 * `GET /api/facilities/{facilityId}/layouts`
 * `GET /api/layouts/{layoutId}`
-* `GET /api/statistics/samples?cursor=...&isNextPage=false&pageSize=10`
 * `GET /api/statistics/best-results?facilityId=...&from=...&to=...`
 
 The front page shows one fastest public result per statistics item across all
@@ -516,9 +515,10 @@ profile name. The BFF routes behind this are `GET /api/admin/lookups/transponder
 `POST /api/admin/lookups/users/resolve`, open to every administrator role (the
 `Administration.References` policy). They use Timing `GET /api/timing/transponders/lookup`
 (repeatable `ownerId` matches) and `POST /api/timing/transponders/resolve`, and the
-Statistics owner-profile search and resolve routes, which now accept any
-administrator. Owner names come from Statistics only, so they need no Keycloak
-directory permissions.
+Statistics owner-profile search and resolve routes, which need the
+`Transponder.Status.Admin` policy (`transponders.view` on the platform); other
+administrators see users without names. Owner names come from Statistics only, so
+they need no Keycloak directory permissions.
 
 **Breaking API change:** the Timing `GET /api/timing/transponders` and
 `GET /api/timing/my/transponders` endpoints, and the corresponding WebUI BFF
@@ -637,7 +637,10 @@ facility admin can only be removed by a platform admin. Granting by email looks 
 the signed-in admin's delegated token, so it needs the read-only `query-users`/`view-users` client roles described
 below (the `velotime-admin` composite has them); admins without them use invite links. A grant by email records
 the account's first and last name (else its username) as the holder name, which `/admin/access` shows when the
-holder has no Statistics profile name.
+holder has no Statistics profile name. The audit of an object's grants and invites (granted, revoked, left, invite
+created, revoked or accepted; newest first) is served to the same managers by Access `GET /api/access/audit` and the
+BFF `GET /api/admin/access/audit` ([api/access-contract.md](api/access-contract.md#audit)), shown as "Access history" on
+`/admin/access`; a rider sees their own coach history under Account → Privacy through `GET /api/access/me/coach-history`.
 
 Phase 3 adds coaches ([api/access-contract.md](api/access-contract.md#coach-access-phase-3)). A rider manages them
 under Account → Privacy (`/profile?tab=privacy`): "Coaches" lists live coach grants by the name recorded when the
@@ -652,6 +655,14 @@ are shown read-only, without the session item selection. The pages read through 
 included (shown as "You do not have coach access to this rider"). An accepted coach invite continues to that
 rider's sessions.
 
+Phase 4 closes the remaining anonymous Timing reads ([api/access-contract.md](api/access-contract.md#timing-reads-and-removed-routes)).
+`GET /api/timing/installations`, `GET /api/timing/installations/{id}` and
+`GET /api/timing/installations/{id}/facility-assignments` need any authenticated caller (no policy): the WebUI calls
+them with the signed-in user's token behind its authenticated BFF routes, and the Statistics processor with its
+service-account token. The unused `GET /api/timing/agents` routes and the raw sample lists (Timing
+`GET /api/timing/sample`, Statistics `GET /api/statistics/sample`, the BFF `GET /api/statistics/samples` and the
+`/admin/timing/samples` page) are removed. Rider-session samples and entry contributions are separate and unchanged.
+
 The old human realm roles `facilities-admin`, `timing-admin`, `statistics-admin` and `displays-admin` no longer
 grant anything. After deploying, give existing administrators a `platform-admin` (or narrower) grant from
 `/admin/access` while signed in with `velotime-admin`, then remove the old roles from Keycloak.
@@ -659,7 +670,13 @@ grant anything. After deploying, give existing administrators a `platform-admin`
 Statistics profile mutations (`POST /api/statistics/profiles` and
 `PUT`/`DELETE /api/statistics/profiles/{userId}`) require the `Statistics.Admin`
 policy (`statistics.definitions.manage` on the platform). A `Statistics.Write` scope alone no longer grants write access.
-Profile list and detail reads remain available to authenticated callers.
+Profile reads keep private profile names private. `GET /api/statistics/profiles` returns public profiles plus the
+caller's own; platform holders of `statistics.definitions.manage` (including `velotime-admin` and the
+users-migration service role) and service accounts get every profile. `GET /api/statistics/profiles/{userId}` answers
+404 for a private profile unless the caller is its owner, a coach of that rider (`rider.view` on the rider), a
+platform `statistics.definitions.manage` holder or a service account. Any signed-in caller can resolve public names
+in bulk with `POST /api/statistics/profiles/public-names` (`ResolvePublicProfileNames`, body `{ userIds }`, at most
+200 ids): it returns `[{ userId, profileName }]` for public profiles only and leaves everyone else out.
 The users-migration service account must include the `velotime-users-migration` realm role
 in its access token's `realm_access.roles`; assigning a role
 in Keycloak is insufficient if client scope mappings exclude it from the token.
@@ -756,8 +773,9 @@ facility picker offers only facilities where the user holds `transponders.view`.
 route `GET /api/admin/timing/facilities/{facilityId}/transponders-seen?days=7` calls Timing
 `ListTranspondersSeenAtFacility` and composes owners on the server: the owner's Statistics profile name when the
 profile is public, otherwise "Private rider" (`ownerPrivate`). The owner's user id and email are never sent to the
-browser (docs/access-control-plan.md decision 4). Owner profiles are read per owner with the user's token
-(`GET /api/statistics/profiles/{userId}`); an owner whose profile cannot be read is shown as private.
+browser (docs/access-control-plan.md decision 4). Owner names are resolved with the user's token in batches of 200
+(`POST /api/statistics/profiles/public-names`, public profiles only); owners it does not return, and every owner of a
+batch that fails, are shown as private.
 
 ### Transponder Status
 

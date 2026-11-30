@@ -220,7 +220,8 @@ public sealed partial class WebUiBffTests
     };
 
     /// <summary>The BFF with the real session and Access adapters over fake Statistics and Access clients; the user is <see cref="CoachSelf"/>.</summary>
-    private static async Task<WebApplication> CreateCoachAppAsync(Wire.IStatisticsClient? statistics = null, IAccessClient? access = null)
+    private static async Task<WebApplication> CreateCoachAppAsync(Wire.IStatisticsClient? statistics = null, IAccessClient? access = null,
+        IEnumerable<Claim>? extraClaims = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -242,7 +243,8 @@ public sealed partial class WebUiBffTests
         {
             var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, CoachSelf.ToString()), new Claim(ClaimTypes.Name, "rider"),
                 new Claim("iss", "https://issuer.test"), new Claim("sub", CoachSelf.ToString()), new Claim("sid", "session"),
-                new Claim(AccessClaims.ClaimType, $"{AccessPermissions.RiderView}|{AccessObjectTypes.Rider}|{CoachRider:D}")], "Cookies");
+                new Claim(AccessClaims.ClaimType, $"{AccessPermissions.RiderView}|{AccessObjectTypes.Rider}|{CoachRider:D}"),
+                .. extraClaims ?? []], "Cookies");
             await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
             return Results.NoContent();
         });

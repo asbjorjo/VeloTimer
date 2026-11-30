@@ -67,7 +67,7 @@ public sealed class DisplayAdministrationTests
         Assert.Equal(allowed, (await authorization.AuthorizeAsync(user, AdministrationPolicies.Displays)).Succeeded);
         Assert.False((await authorization.AuthorizeAsync(new ClaimsPrincipal(new ClaimsIdentity()), AdministrationPolicies.Displays)).Succeeded);
         // The WebAssembly policy mirrors the API's, by name and permission.
-        Assert.Equal(AdministrationAuthorization.DisplaysPolicy, AdministrationPolicies.Displays);
+        Assert.Equal(AccessPolicies.Displays, AdministrationPolicies.Displays);
         Assert.Equal([AccessPermissions.DisplaysManage], AccessPolicies.Find(AdministrationPolicies.Displays)!.Permissions);
     }
 

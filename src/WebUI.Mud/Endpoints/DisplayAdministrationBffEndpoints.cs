@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
-using VeloTime.Module.Common;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
 using VeloTime.WebUI.Mud.Client.Services;
@@ -22,7 +22,7 @@ internal static class DisplayAdministrationBffEndpoints
         var admin = endpoints.MapGroup(Root).RequireAuthorization(new AuthorizeAttribute
         {
             AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme,
-            Policy = AdministrationAuthorization.DisplaysPolicy
+            Policy = AccessPolicies.Displays
         }).ExcludeFromDescription();
         admin.AddEndpointFilter(Guard);
         admin.MapGet("", (Guid? facilityId, IDisplaysAdministrationService displays, CancellationToken ct) =>

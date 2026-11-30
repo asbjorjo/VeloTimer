@@ -5,51 +5,6 @@
     "version": "1.0.0"
   },
   "paths": {
-    "/api/statistics/sample": {
-      "get": {
-        "tags": [
-          "Statistics"
-        ],
-        "parameters": [
-          {
-            "name": "Cursor",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            }
-          },
-          {
-            "name": "IsNextPage",
-            "in": "query",
-            "schema": {
-              "type": "boolean"
-            }
-          },
-          {
-            "name": "PageSize",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 10
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GetSamplesResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/statistics/best-results": {
       "get": {
         "tags": [
@@ -606,6 +561,7 @@
         "tags": [
           "StatsProfiles"
         ],
+        "summary": "List statistics profiles: public ones and the caller's own, or every profile for platform statistics administrators and service accounts",
         "operationId": "GetAllStatsProfiles",
         "responses": {
           "200": {
@@ -664,11 +620,59 @@
         }
       }
     },
+    "/api/statistics/profiles/public-names": {
+      "post": {
+        "tags": [
+          "StatsProfiles"
+        ],
+        "summary": "Resolve the profile names of up to 200 users whose statistics profile is public; other users are left out",
+        "operationId": "ResolvePublicProfileNames",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolvePublicProfileNamesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublicProfileNameDTO"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
     "/api/statistics/profiles/{userId}": {
       "get": {
         "tags": [
           "StatsProfiles"
         ],
+        "summary": "Get a statistics profile; a private profile is 404 unless the caller is its owner, their coach, a platform statistics administrator or a service account",
         "operationId": "GetStatsProfileById",
         "parameters": [
           {
@@ -2873,40 +2877,6 @@
           }
         }
       },
-      "GetSamplesResponse": {
-        "required": [
-          "samples",
-          "next",
-          "previous",
-          "isFirstPage"
-        ],
-        "type": "object",
-        "properties": {
-          "samples": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SampleDTO"
-            }
-          },
-          "next": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "previous": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "isFirstPage": {
-            "type": "boolean"
-          }
-        }
-      },
       "HallOfFameDTO": {
         "required": [
           "isAvailable",
@@ -3261,6 +3231,22 @@
           "timeEnd": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "PublicProfileNameDTO": {
+        "required": [
+          "userId",
+          "profileName"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profileName": {
+            "type": "string"
           }
         }
       },
@@ -3655,6 +3641,21 @@
         }
       },
       "ResolveOwnerProfilesRequest": {
+        "required": [
+          "userIds"
+        ],
+        "type": "object",
+        "properties": {
+          "userIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "ResolvePublicProfileNamesRequest": {
         "required": [
           "userIds"
         ],
@@ -4074,48 +4075,6 @@
             "items": {
               "$ref": "#/components/schemas/RiderSessionItemDTO"
             }
-          }
-        }
-      },
-      "SampleDTO": {
-        "required": [
-          "time",
-          "transponderId",
-          "coursePointStartId",
-          "coursePointEndId",
-          "distance",
-          "duration",
-          "speed"
-        ],
-        "type": "object",
-        "properties": {
-          "time": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "transponderId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "coursePointStartId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "coursePointEndId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "distance": {
-            "type": "number",
-            "format": "double"
-          },
-          "duration": {
-            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
-            "type": "string"
-          },
-          "speed": {
-            "type": "number",
-            "format": "double"
           }
         }
       },

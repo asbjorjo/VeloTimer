@@ -24,6 +24,9 @@ public static class AccessEndpoints
             .ProducesProblem(400).ProducesProblem(409);
         api.MapDelete(AccessRoutes.Grant, RevokeGrant).WithName("RevokeAccessGrant")
             .WithSummary("Revokes a grant; holders may drop their own").ProducesProblem(404).ProducesProblem(409);
+        api.MapGet(AccessRoutes.Audit, ListAudit).WithName("ListAccessAudit")
+            .WithSummary("Changes to the access on one object (objectType, objectId), newest first: grants made, revoked or left and invites created, revoked or accepted")
+            .ProducesProblem(400);
         api.MapGet(AccessRoutes.Invites, ListInvites).WithName("ListAccessInvites").ProducesProblem(400);
         api.MapPost(AccessRoutes.Invites, CreateInvite).WithName("CreateAccessInvite")
             .WithSummary("Creates a single-use invite valid for seven days; the token is returned only here").ProducesProblem(400);
@@ -70,6 +73,10 @@ public static class AccessEndpoints
     private static async Task<Ok<AccessGrantDTO>> RevokeGrant(Guid id, ClaimsPrincipal user, IAccessSnapshotResolver resolver,
         AccessService service, CancellationToken ct) =>
         TypedResults.Ok(await service.RevokeGrantAsync(await ActorAsync(user, resolver, ct), id, ct));
+
+    private static async Task<Ok<IReadOnlyList<AccessAuditEventDTO>>> ListAudit(ClaimsPrincipal user, IAccessSnapshotResolver resolver,
+        AccessService service, CancellationToken ct, string? objectType = null, Guid? objectId = null, int limit = AccessAuditLimits.DefaultLimit) =>
+        TypedResults.Ok(await service.ListAuditAsync(await ActorAsync(user, resolver, ct), objectType ?? AccessObjectTypes.Platform, objectId, limit, ct));
 
     private static async Task<Ok<IReadOnlyList<AccessInviteDTO>>> ListInvites(ClaimsPrincipal user, IAccessSnapshotResolver resolver,
         AccessService service, CancellationToken ct, string? objectType = null, Guid? objectId = null) =>

@@ -27,7 +27,7 @@ namespace VeloTime.Platform.Test;
 
 /// <summary>
 /// TEST-ONLY, opt-in interactive host for driving the real server-interactive Profile display settings,
-/// samples/statistics and transponder ownership editor in an external browser. All backend services are
+/// statistics and transponder ownership editor in an external browser. All backend services are
 /// in-memory fakes; display preferences persist per fake user across reloads and fresh browser sessions
 /// for the host lifetime. WebAssembly is NOT hosted: every page runs InteractiveServer.
 /// Bounded by POST /__test/shutdown or VELOTIMER_DISPLAY_SETTINGS_BROWSER_MINUTES (default and max 10).
@@ -382,8 +382,47 @@ public sealed class DisplaySettingsBrowserHostTests
                 "q9Xh2vR7LmP4tK8wZc3NbF6yJd1SgA5eUo0iTr"),
             nameof(IAccessAdministrationService.RevokeCoachAsync) or nameof(IAccessAdministrationService.RevokeCoachInviteAsync)
                 or nameof(IAccessAdministrationService.RevokeGrantAsync) => null,
+            // Admin → Access: a few grants and invites and the access history of the selected scope.
+            nameof(IAccessAdministrationService.ListGrantsAsync) => (IReadOnlyList<AccessGrantView>)
+            [
+                new(Grant(Guid.Parse("0000000c-0000-0000-0000-0000000000d1"), UserId, "Ada Admin", now.AddDays(-30)) with
+                    { Role = AccessRoles.FacilityAdmin, ObjectType = AccessObjectTypes.Facility, ObjectId = FacilityId }, "Ada Admin"),
+                new(Grant(Guid.Parse("0000000c-0000-0000-0000-0000000000d2"), UserId, "Hanne Holder", now.AddDays(-3)) with
+                    { Role = AccessRoles.FacilityDisplayAdmin, ObjectType = AccessObjectTypes.Facility, ObjectId = FacilityId }, null),
+            ],
+            nameof(IAccessAdministrationService.ListInvitesAsync) => (IReadOnlyList<VeloTime.Module.Access.Interface.Data.AccessInviteDTO>)
+                [Invite(null) with { Role = AccessRoles.FacilityTimingViewer, ObjectType = AccessObjectTypes.Facility, ObjectId = FacilityId }],
+            nameof(IAccessAdministrationService.ListAuditAsync) => HarnessAudit(now, AccessObjectTypes.Facility, FacilityId),
+            nameof(IAccessAdministrationService.MyCoachHistoryAsync) => HarnessAudit(now, AccessObjectTypes.Rider, UserId, coach: true),
             _ => throw new NotSupportedException(method.Name)
         });
+    }
+
+    /// <summary>An access history with every kind, a direct and an invited grant, and an unnamed person.</summary>
+    private static IReadOnlyList<AccessAuditView> HarnessAudit(DateTimeOffset now, string objectType, Guid objectId, bool coach = false)
+    {
+        Guid admin = Guid.Parse("0000000c-0000-0000-0000-0000000000e1"), holder = Guid.Parse("0000000c-0000-0000-0000-0000000000e2"),
+            unnamed = Guid.Parse("0000000c-0000-0000-0000-0000000000e3"), invite = Guid.Parse("0000000c-0000-0000-0000-0000000000e4");
+        AccessAuditView Row(int hours, string kind, string role, Guid actor, string? actorName, Guid? subject, string? subjectName, Guid? inviteId = null) =>
+            new(new(now.AddHours(-hours), kind, role, objectType, objectId, actor, subject, subjectName, Guid.NewGuid(), inviteId), actorName, subjectName);
+        if (coach)
+            return
+            [
+                Row(2, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.Left, AccessRoles.Coach, holder, "Ingrid Trener", holder, "Ingrid Trener", invite),
+                Row(30, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.Granted, AccessRoles.Coach, UserId, null, holder, "Ingrid Trener", invite),
+                Row(30, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.InviteAccepted, AccessRoles.Coach, holder, "Ingrid Trener", holder, "Ingrid Trener", invite),
+                Row(52, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.InviteCreated, AccessRoles.Coach, UserId, null, null, null, invite),
+            ];
+        return
+        [
+            Row(1, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.Revoked, AccessRoles.FacilityTimingViewer, admin, "Ada Admin", unnamed, null),
+            Row(5, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.InviteRevoked, AccessRoles.FacilityTimingViewer, admin, "Ada Admin", null, null, Guid.NewGuid()),
+            Row(26, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.Left, AccessRoles.FacilityAdmin, holder, "Hanne Holder", holder, "Hanne Holder"),
+            Row(72, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.Granted, AccessRoles.FacilityDisplayAdmin, admin, "Ada Admin", holder, "Hanne Holder"),
+            Row(96, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.Granted, AccessRoles.FacilityTimingViewer, unnamed, null, unnamed, null, invite),
+            Row(96, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.InviteAccepted, AccessRoles.FacilityTimingViewer, unnamed, null, unnamed, null, invite),
+            Row(120, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.InviteCreated, AccessRoles.FacilityTimingViewer, admin, "Ada Admin", null, null, invite),
+        ];
     }
 
     /// <summary>
@@ -601,13 +640,6 @@ public sealed class DisplaySettingsBrowserHostTests
                 new(Guid.NewGuid(), "200m", "Sprint rider", "Harness Arena", TimeSpan.FromSeconds(11.412), 63.09),
                 new(Guid.NewGuid(), "1000m", "Kilo rider", "Harness Arena", TimeSpan.FromSeconds(64.25), 56.03),
                 new(Guid.NewGuid(), "4000m", "Pursuit rider", "Harness Arena", TimeSpan.FromSeconds(272.8), 52.79)
-            ]);
-        // Repeated Oslo hour, base SI/API units: metres, km/h, UTC DateTime.
-        public Task<IEnumerable<SampleView>> GetSamplesAsync(DateTime? cursor, bool isNextPage, int pageSize, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IEnumerable<SampleView>>(
-            [
-                new() { Time = new DateTime(2026, 10, 25, 0, 30, 0, DateTimeKind.Utc), TransponderLabel = "Sample before fall-back", StartPoint = "Start", EndPoint = "Finish", Distance = 250, Duration = TimeSpan.FromSeconds(20), Speed = 45 },
-                new() { Time = new DateTime(2026, 10, 25, 1, 30, 0, DateTimeKind.Utc), TransponderLabel = "Sample after fall-back", StartPoint = "Start", EndPoint = "Finish", Distance = 1000, Duration = TimeSpan.FromSeconds(100), Speed = 36 }
             ]);
     }
 

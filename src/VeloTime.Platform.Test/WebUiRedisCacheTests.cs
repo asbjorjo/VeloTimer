@@ -238,18 +238,6 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
     }
 
     [WebUiRedisFact]
-    public async Task SamplesKeepUtcAndBaseSiThroughActualTypedClient()
-    {
-        var upstream = new Upstream();
-        using var host = new UiHost(upstream);
-        host.State.User = WebUiCacheTestHost.Principal($"https://units/{Guid.NewGuid():N}");
-        await using var scope = host.Services.CreateAsyncScope();
-        var sample = Assert.Single(await scope.ServiceProvider.GetRequiredService<IStatisticsService>().GetSamplesAsync(null, false, 10));
-        Assert.Equal(100, sample.Distance);
-        Assert.Equal(TimeSpan.FromSeconds(20), sample.Duration);
-    }
-
-    [WebUiRedisFact]
     public async Task ProductionBffAndServerAdapterShareCache_NoStoreAndWarmPolicyRevocationRemainEnforced()
     {
         var upstream = new Upstream();
@@ -336,8 +324,8 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         using var warm = new HttpRequestMessage(HttpMethod.Get, $"/api/facilities/coursepoint/{start}");
         warm.Headers.Add("X-Test-Anonymous", "true");
         Assert.Equal(HttpStatusCode.OK, (await rawB.SendAsync(warm)).StatusCode);
-        Assert.Equal("Before", await ReadSampleName(uiA, user));
-        Assert.Equal("Before", await ReadSampleName(uiB, user));
+        Assert.Equal("Before", await ReadCoursePointName(uiA, user, start));
+        Assert.Equal("Before", await ReadCoursePointName(uiB, user, start));
         using var updated = await writer.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}/layouts/{layout.Id}/revision", LayoutRequest("After"));
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
         var committed = Stopwatch.StartNew();
@@ -345,15 +333,15 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         // API output response is allowed to refill it with the old value.
         await Poll(async () =>
         {
-            await ReadSampleName(uiB, user);
+            await ReadCoursePointName(uiB, user, start);
             return upstreamB.Count($"/api/facilities/coursepoint/{start}", "GET") == 1;
         }, TimeSpan.FromSeconds(3));
-        Assert.Equal("Before", await ReadSampleName(uiB, user));
+        Assert.Equal("Before", await ReadCoursePointName(uiB, user, start));
         output.WriteLine($"Owner tag triggered remote UI factory in {committed.Elapsed.TotalMilliseconds:F1}ms; composed response still stale due to API B output.");
         await Task.Delay(TimeSpan.FromSeconds(31));
-        Assert.Equal("After", await ReadSampleName(uiB, user));
+        Assert.Equal("After", await ReadCoursePointName(uiB, user, start));
         using var restarted = new UiHost(upstreamB);
-        Assert.Equal("After", await ReadSampleName(restarted, user));
+        Assert.Equal("After", await ReadCoursePointName(restarted, user, start));
         output.WriteLine($"Composed output converged after {committed.Elapsed.TotalSeconds:F2}s in this schedule; this is not a universal 30s freshness SLA.");
     }
 
@@ -445,14 +433,13 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         return Assert.Single((await scope.ServiceProvider.GetRequiredService<IFacilityService>().GetCourseLayoutDetailAsync(id)).Segments).Distance;
     }
 
-    private static async Task<string> ReadSampleName(UiHost host, ClaimsPrincipal user)
+    private static async Task<string> ReadCoursePointName(UiHost host, ClaimsPrincipal user, Guid id)
     {
         host.State.User = user;
         await using var scope = host.Services.CreateAsyncScope();
-        var sample = Assert.Single(await scope.ServiceProvider.GetRequiredService<IStatisticsService>().GetSamplesAsync(null, false, 10));
-        Assert.Equal(100, sample.Distance);
-        Assert.Equal(TimeSpan.FromSeconds(20), sample.Duration);
-        return sample.StartPoint;
+        var names = await scope.ServiceProvider.GetRequiredService<IStatisticsAdministrationService>()
+            .GetCoursePointNamesAsync([id]);
+        return names[id];
     }
 
     private static async Task Poll(Func<Task<bool>> predicate, TimeSpan deadline)
@@ -601,10 +588,6 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
             }
             else if (kind == "language") response = new { language = (string?)null };
             else if (kind == "time-zones") response = new[] { new { id = "Europe/Oslo", displayName = "Oslo" } };
-            else if (path == "/api/statistics/sample")
-                response = new { next = (DateTimeOffset?)null, previous = (DateTimeOffset?)null, isFirstPage = true,
-                    samples = new[] { new { time = DateTimeOffset.UtcNow, transponderId = Guid.NewGuid(),
-                    coursePointStartId = CoursePointId, coursePointEndId = CoursePointId, distance = 100, duration = "00:00:20", speed = 18 } } };
             else if (path.Contains("installations"))
                 response = new[] { new { id = Guid.NewGuid(), facilityId = FacilityId, agentId = "agent", description = "Live", timingSystem = new { name = "X2" } } };
             else if (path.Contains("coursepoint"))

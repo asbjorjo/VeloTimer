@@ -17,7 +17,7 @@ internal static class PassingEndpoints
         endpoints.MapGet("/passings", List)
             // Any administrator reaches the handler, which then needs transponders.view or entries.moderate anywhere and
             // on the facility of every returned passing (api/statistics-entry-contributions-contract.md "Timing passings").
-            .RequireAuthorization(AdministrationAuthorization.ReferencePolicy)
+            .RequireAuthorization(AccessPolicies.References)
             .WithName("GetTransponderPassings")
             .WithSummary("Get up to 500 raw passings for a transponder in an inclusive UTC window")
             .WithDescription("Requires transponderId (nonempty UUID), from and to (ISO 8601 UTC timestamps with Z or +00:00). The inclusive window may be zero through seven days. Unknown, empty, malformed and duplicate query parameters return 400. Ordered by Time, then Id; Truncated indicates additional matches. Needs transponders.view or entries.moderate on the facility of every returned passing at its time (403 otherwise). Responses are no-store.")

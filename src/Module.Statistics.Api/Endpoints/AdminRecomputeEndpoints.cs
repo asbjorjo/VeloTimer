@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
-using VeloTime.Module.Common;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Service.Recompute;
 using VeloTime.Module.Statistics.Storage;
@@ -18,7 +18,7 @@ internal static class AdminRecomputeEndpoints
     internal static void MapAdminRecomputeEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var recompute = endpoints.MapGroup("/admin/recompute")
-            .RequireAuthorization(AdministrationAuthorization.StatisticsPolicy)
+            .RequireAuthorization(AccessPolicies.Statistics)
             .WithTags(["StatisticsRecompute"]);
 
         recompute.MapGet("", GetOverview)

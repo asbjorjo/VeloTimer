@@ -10,8 +10,8 @@ namespace VeloTime.WebUI.Mud.Endpoints;
 
 /// <summary>
 /// Access management for WebAssembly rendering (docs/access-control-plan.md): <c>/api/admin/access</c> needs the
-/// <c>Access.Admin</c> policy (the Access API checks each object); <c>/api/access</c> serves any signed-in user their
-/// snapshot, own grants, invites to accept, and their coaches and coach invites (<c>/me/coaches</c>, <c>/me/coach-invites</c>). Cookie-authenticated, antiforgery on writes, never cached.
+/// <c>Access.Admin</c> policy (the Access API checks each object) and serves grants, invites and the audit list; <c>/api/access</c> serves any signed-in user their
+/// snapshot, own grants, invites to accept, and their coaches, coach invites and coach history (<c>/me/coaches</c>, <c>/me/coach-invites</c>, <c>/me/coach-history</c>). Cookie-authenticated, antiforgery on writes, never cached.
 /// </summary>
 internal static class AccessBffEndpoints
 {
@@ -23,7 +23,7 @@ internal static class AccessBffEndpoints
         var admin = endpoints.MapGroup(AdminRoot).RequireAuthorization(new AuthorizeAttribute
         {
             AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme,
-            Policy = AdministrationAuthorization.AccessPolicy
+            Policy = AccessPolicies.Access
         }).ExcludeFromDescription();
         admin.AddEndpointFilter(Guard);
         admin.MapGet("/grants", (string? objectType, Guid? objectId, bool? includeRevoked, IAccessAdministrationService service, CancellationToken ct) =>
@@ -33,6 +33,8 @@ internal static class AccessBffEndpoints
             var created = await service.GrantByEmailAsync(body, ct);
             return Results.Created($"{AdminRoot}/grants/{created.Grant.Id}", created);
         });
+        admin.MapGet("/audit", (string? objectType, Guid? objectId, IAccessAdministrationService service, CancellationToken ct) =>
+            service.ListAuditAsync(objectType ?? AccessObjectTypes.Platform, objectId, ct));
         admin.MapGet("/invites", (string? objectType, Guid? objectId, IAccessAdministrationService service, CancellationToken ct) =>
             service.ListInvitesAsync(objectType ?? AccessObjectTypes.Platform, objectId, ct));
         admin.MapPost("/invites", async (CreateAccessInviteRequest body, IAccessAdministrationService service, CancellationToken ct) =>
@@ -78,6 +80,8 @@ internal static class AccessBffEndpoints
             await service.RevokeCoachInviteAsync(id, ct);
             return Results.NoContent();
         });
+        // The history of the caller's own rider object only; the object never comes from the request.
+        user.MapGet("/me/coach-history", (IAccessAdministrationService service, CancellationToken ct) => service.MyCoachHistoryAsync(ct));
         user.MapPost("/invites/preview", (AccessInviteTokenRequest body, IAccessAdministrationService service, CancellationToken ct) =>
             service.PreviewInviteAsync(body.Token, ct));
         user.MapPost("/invites/accept", (AccessInviteTokenRequest body, IAccessAdministrationService service, CancellationToken ct) =>

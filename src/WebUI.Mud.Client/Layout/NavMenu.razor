@@ -37,7 +37,6 @@
     </AuthorizeView>
     <AuthorizeView Policy="@AdministrationPolicies.Timing" Context="timingAccess">
         <MudNavLink Href="admin/timing/transponders" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Sensors">@L["Transponders"]</MudNavLink>
-        <MudNavLink Href="admin/timing/samples" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.List">@L["PassingSamples"]</MudNavLink>
     </AuthorizeView>
     <AuthorizeView Policy="@AdministrationPolicies.Facilities" Context="facilitiesAccess">
         <div class="vt-rail-heading">@L["AdminFacilitiesGroup"]</div>

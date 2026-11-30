@@ -16,7 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <OpenApiProjectReference Include="..\Module.Access.Api\VeloTime.Module.Access.Api.csproj" CodeGenerator="NSwagCSharp" Namespace="VeloTime.Module.Access.Client" ClassName="AccessClient">
-      <Options>/UseBaseUrl:false /GenerateClientInterfaces:true /JsonLibrary:SystemTextJson /DateTimeType:System.DateTimeOffset /GenerateNullableReferenceTypes:true /AdditionalNamespaceUsages:VeloTime.Module.Access.Interface,VeloTime.Module.Access.Interface.Data /ExcludedTypeNames:AccessPermissionEntry,AccessSnapshotDTO,AccessGrantDTO,CreateAccessGrantRequest,AccessInviteDTO,CreateAccessInviteRequest,AccessInviteCreatedDTO,AccessInvitePreviewDTO,AccessInviteTokenRequest</Options>
+      <Options>/UseBaseUrl:false /GenerateClientInterfaces:true /JsonLibrary:SystemTextJson /DateTimeType:System.DateTimeOffset /GenerateNullableReferenceTypes:true /AdditionalNamespaceUsages:VeloTime.Module.Access.Interface,VeloTime.Module.Access.Interface.Data /ExcludedTypeNames:AccessPermissionEntry,AccessSnapshotDTO,AccessGrantDTO,CreateAccessGrantRequest,AccessInviteDTO,CreateAccessInviteRequest,AccessInviteCreatedDTO,AccessInvitePreviewDTO,AccessInviteTokenRequest,AccessAuditEventDTO</Options>
     </OpenApiProjectReference>
   </ItemGroup>
 </Project>

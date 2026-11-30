@@ -66,6 +66,19 @@ public sealed class ServerAccessAdministrationService(
 
     public Task RevokeGrantAsync(Guid id, CancellationToken ct) => Call(() => access.RevokeAccessGrantAsync(id, ct));
 
+    public async Task<IReadOnlyList<AccessAuditView>> ListAuditAsync(string objectType, Guid? objectId, CancellationToken ct)
+    {
+        var events = (await Call(() => access.ListAccessAuditAsync(objectType, objectId, AccessAuditLimits.DefaultLimit, ct))).ToList();
+        var people = events.Select(e => e.ActorId).Concat(events.Where(e => e.SubjectUserId is not null).Select(e => e.SubjectUserId!.Value));
+        var names = await NamesAsync(people, ct);
+        // Holder names recorded on grants in this history also name the same people when they act (an admin who granted).
+        var recorded = events.Where(e => e.SubjectUserId is not null && !string.IsNullOrWhiteSpace(e.SubjectName))
+            .GroupBy(e => e.SubjectUserId!.Value).ToDictionary(g => g.Key, g => g.First().SubjectName!);
+        string? Name(Guid? id, string? own = null) => id is not { } user || user == Guid.Empty ? null
+            : names.GetValueOrDefault(user) ?? (string.IsNullOrWhiteSpace(own) ? null : own) ?? recorded.GetValueOrDefault(user);
+        return events.Select(e => new AccessAuditView(e, Name(e.ActorId), Name(e.SubjectUserId, e.SubjectName))).ToList();
+    }
+
     public async Task<IReadOnlyList<AccessGrantDTO>> MyGrantsAsync(CancellationToken ct) =>
         (await Call(() => access.ListAccessGrantsAsync(null, null, true, false, ct))).ToList();
 
@@ -113,6 +126,14 @@ public sealed class ServerAccessAdministrationService(
         await Call(() => access.RevokeAccessInviteAsync(inviteId, ct));
     }
 
+    public async Task<IReadOnlyList<AccessAuditView>> MyCoachHistoryAsync(CancellationToken ct)
+    {
+        // Always rider/{the caller}: Access lets the rider read their own object's history without Access.Admin.
+        var self = await SelfAsync();
+        return (await ListAuditAsync(AccessObjectTypes.Rider, self, ct))
+            .Where(view => view.Event.ObjectType == AccessObjectTypes.Rider && view.Event.ObjectId == self).ToList();
+    }
+
     /// <summary>The Keycloak account's display name for the grant: first and last name, else the username (at most 200 characters).</summary>
     internal static string? SubjectName(Directory.UserRepresentation account)
     {
@@ -134,19 +155,24 @@ public sealed class ServerAccessAdministrationService(
     /// <summary>Profile names for holders; empty when the caller may not resolve profiles or Statistics is unavailable.</summary>
     private async Task<Dictionary<Guid, string>> NamesAsync(IEnumerable<Guid> userIds, CancellationToken ct)
     {
-        var ids = userIds.Where(id => id != Guid.Empty).Distinct().Take(100).ToArray();
-        if (ids.Length == 0) return [];
-        try
+        var names = new Dictionary<Guid, string>();
+        // ResolveOwnerProfiles takes at most 100 ids per request.
+        foreach (var ids in userIds.Where(id => id != Guid.Empty).Distinct().Chunk(100))
         {
-            var profiles = await statistics.ResolveOwnerProfilesAsync(new ResolveOwnerProfilesRequest { UserIds = ids }, ct);
-            return profiles?.Where(p => ids.Contains(p.UserId)).GroupBy(p => p.UserId)
-                .ToDictionary(g => g.Key, g => g.First().ProfileName) ?? [];
+            try
+            {
+                var profiles = await statistics.ResolveOwnerProfilesAsync(new ResolveOwnerProfilesRequest { UserIds = ids }, ct);
+                foreach (var profile in profiles ?? [])
+                    if (profile is not null && ids.Contains(profile.UserId) && !string.IsNullOrWhiteSpace(profile.ProfileName))
+                        names.TryAdd(profile.UserId, profile.ProfileName);
+            }
+            catch (Exception exception) when (exception is VeloTime.Module.Statistics.Client.ApiException or HttpRequestException)
+            {
+                logger.LogDebug(exception, "Holder names unavailable.");
+                return names;
+            }
         }
-        catch (Exception exception) when (exception is VeloTime.Module.Statistics.Client.ApiException or HttpRequestException)
-        {
-            logger.LogDebug(exception, "Holder names unavailable.");
-            return [];
-        }
+        return names;
     }
 
     internal static async Task<T> Call<T>(Func<Task<T>> call)
