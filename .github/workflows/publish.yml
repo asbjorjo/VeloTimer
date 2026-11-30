@@ -39,10 +39,22 @@ jobs:
     env:
       OIDC_AUDIENCE: https://build.invalid
     steps:
+      # Release commits and tags are pushed with the release bot app's token when it is
+      # configured (docs/release-bot-setup.md), so they can bypass branch rulesets.
+      # Without it, the built-in GITHUB_TOKEN is used as before.
+      - name: Create release bot token
+        id: release-bot
+        if: vars.RELEASE_BOT_APP_ID != ''
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: '0'
           ref: ${{ github.ref }}
+          token: ${{ steps.release-bot.outputs.token || secrets.GITHUB_TOKEN }}
 
       - name: Setup .NET 10.0
         uses: actions/setup-dotnet@v4

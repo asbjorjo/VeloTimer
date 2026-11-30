@@ -318,9 +318,14 @@ the latest stable release. Failed publishes do not advance the rolling release.
 Helm chart packages are not published by this workflow.
 
 Development runs are serialized without cancelling active publishing; newer
-pushes may replace pending runs. Workflow-generated pushes use `GITHUB_TOKEN`
-and do not recursively trigger publishing. Repository policies must allow that
-token to write packages, push version commits/tags, and move the `alpha` tag.
+pushes may replace pending runs. Version commits, chart tag commits and version
+tags are pushed with the release bot GitHub App's token when the repository has
+it configured, so they can bypass branch rulesets; otherwise with `GITHUB_TOKEN`.
+See [release bot setup](docs/release-bot-setup.md). The Development Release
+workflow skips its own push-back (head commit `chore(charts): set image tag to
+...`), so publishing does not trigger itself. Packages, images and the `alpha`
+tag still use `GITHUB_TOKEN`, which must be allowed to write packages and move
+the `alpha` tag.
 
 Manual Publish runs remain available: leave `prerelease` empty for the existing
 stable publishing behavior or supply an identifier such as `alpha` or `beta`.

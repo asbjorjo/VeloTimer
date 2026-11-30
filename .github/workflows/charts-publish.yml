@@ -20,9 +20,19 @@ jobs:
     env:
       APP_CHARTS: velotime-migration velotime
     steps:
+      # See publish.yml: push with the release bot app's token when it is configured.
+      - name: Create release bot token
+        id: release-bot
+        if: vars.RELEASE_BOT_APP_ID != ''
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: '0'
+          token: ${{ steps.release-bot.outputs.token || secrets.GITHUB_TOKEN }}
 
       - name: Setup Helm
         uses: azure/setup-helm@v4
