@@ -178,12 +178,13 @@ public class StatisticsDbContext : BaseDbContext
                 .HasDatabaseName("ix_statistics_entry_time_end_id");
             // Hall of Fame: one short probe per public profile finds its best valid entry
             // (time categories by duration, all-facility lap by speed), and the lap totals
-            // aggregate streams per profile as an index-only scan. PostgreSQL-only: the
+            // aggregate streams per profile as an index-only scan, also when filtered to one facility
+            // (info-screen leaderboards and lap totals). PostgreSQL-only: the
             // partial-index filter uses the snake_case column name.
             if (Database.IsNpgsql())
             {
                 e.HasIndex(s => new { s.StatisticsItemId, s.StatsProfileUserId, s.Duration, s.TimeEnd, s.Id })
-                    .IncludeProperties(s => new { s.DistanceMetres })
+                    .IncludeProperties(s => new { s.DistanceMetres, s.FacilityId })
                     .HasFilter("is_valid")
                     .IsCreatedConcurrently()
                     .HasDatabaseName("ix_statistics_entry_hall_of_fame_duration");

@@ -38,7 +38,7 @@ are exposed.
 Missing item definitions return `IsAvailable=false`; existing definitions without
 eligible rows return `IsAvailable=true` with empty collections. An ambiguous or invalid Lap definition
 produces a logged 409 ProblemDetails. API and BFF responses are no-store. The Statistics API reuses a
-computed leaderboard (per category and facility selection) for `Statistics:HallOfFameCacheSeconds`
+computed leaderboard (per category and facility selection) for `Statistics:PublicLeaderboardCacheSeconds`
 (default 300; 0 disables) through the shared HybridCache, so new results can take up to that long to
 appear. Statistics definition edits and stats-profile updates or deletes (name, visibility) evict the
 cached leaderboards immediately.
@@ -95,7 +95,9 @@ entry's `TimeEnd`; an omitted bound is open. An unknown item at the facility ret
   earliest `TimeEnd`, then entry UUID, grouped by profile identity across configurations and transponders. Rows are
   ordered the same way and cut at the limit without expanding ties. `PublicLeaderboardRowDTO` has `Rank`
   (competition rank by duration: 1, 1, 3), `EntryId`, `ProfileName`, `Duration`, `SpeedMetresPerSecond` and
-  `TimeEnd`. Selection and the limit run in SQL (a per-profile `ROW_NUMBER()` window).
+  `TimeEnd`. Selection and the limit run in SQL. Without `from`, each public profile's best entry is a
+  correlated `LIMIT 1` probe on `ix_statistics_entry_hall_of_fame_duration` (which includes `facility_id`), as in the
+  Hall of Fame; with `from`, a per-profile `ROW_NUMBER()` window over the windowed rows.
 - `GET lap-totals?from&to&limit&measure` (operation `GetPublicFacilityLapTotals`, default limit 10, `measure` is
   `laps` (default) or `distance`) returns `PublicLapTotalsDTO(IsAvailable, StatisticsItemId, Rows)` for the default
   lap item. Until the multi-sport default-lap flag exists that is the single item named `Lap`, with the Hall of Fame
@@ -105,7 +107,13 @@ entry's `TimeEnd`; an omitted bound is open. An unknown item at the facility ret
   item's null snapshot counts the configured distance. `PublicLapTotalsRowDTO` has `Rank` (competition rank by the
   selected measure), `ProfileName`, `LapCount` (64-bit) and `TotalDistanceMetres`. `laps` orders by count
   descending, then distance descending; `distance` orders by distance descending, then count descending; both then
-  by profile name and internal profile UUID. Grouping, sums and the limit run in SQL.
+  by profile name and internal profile UUID. Counts, sums and the uncountable-snapshot check run as one grouped SQL
+  pass per profile; ranking and the limit run in memory over the per-profile totals.
+
+All-time requests (neither `from` nor `to`) for `leaderboard` and `lap-totals` reuse the computed result per
+facility, item or measure, and limit for `Statistics:PublicLeaderboardCacheSeconds` (default 300; 0 disables), the
+same setting and eviction tags as the Hall of Fame, so new results can take up to that long to appear there.
+Windowed requests and `latest` are always computed live.
 
 The endpoints add no WebUI BFF routes; the Displays module (phase 3) consumes them through the generated
 Statistics client.

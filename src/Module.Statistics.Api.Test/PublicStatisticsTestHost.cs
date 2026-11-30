@@ -62,7 +62,7 @@ internal sealed class PublicStatisticsTestHost : IAsyncDisposable
             host.Points.Facilities[End] = Facility;
             host.Points.Names[Start] = "Start";
             host.Points.Names[End] = "Finish";
-            host.root = new StatisticsApiFactory { PostgreSqlConnectionString = connection, HallOfFameCacheSeconds = hallOfFameCacheSeconds };
+            host.root = new StatisticsApiFactory { PostgreSqlConnectionString = connection, PublicLeaderboardCacheSeconds = hallOfFameCacheSeconds };
             host.App = host.root.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             {
                 foreach (var descriptor in services.Where(service =>

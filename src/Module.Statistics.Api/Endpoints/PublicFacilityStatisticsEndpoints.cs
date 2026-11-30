@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Storage;
@@ -55,7 +56,8 @@ internal static class PublicFacilityStatisticsEndpoints
     }
 
     private static async Task<Results<Ok<PublicLeaderboardDTO>, ValidationProblem>> GetLeaderboard(
-        HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
+        CancellationToken cancellationToken,
         string facilityId, string? itemId = null, string? from = null, string? to = null, string? limit = null)
     {
         http.Response.Headers.CacheControl = "no-store";
@@ -63,29 +65,66 @@ internal static class PublicFacilityStatisticsEndpoints
         if (!PublicFacilityStatisticsQuery.TryParseLeaderboard(facilityId, Query(http), out var request, out var errors))
             return TypedResults.ValidationProblem(errors);
 
-        var entries = Window(PublicEntries(storage, request!.FacilityId)
+        // All-time boards change slowly and are polled by every screen showing them; windowed boards
+        // (today, this season) stay live.
+        var rows = request!.From is null && request.To is null
+            ? await PublicLeaderboardCache.GetOrComputeAsync(cache, configuration,
+                $"facility-leaderboard:{request.FacilityId:N}:{request.StatisticsItemId:N}:{request.Limit}",
+                token => LeaderboardAsync(storage, request, token), cancellationToken)
+            : await LeaderboardAsync(storage, request, cancellationToken);
+        return TypedResults.Ok(new PublicLeaderboardDTO(rows.Select(row => new PublicLeaderboardRowDTO(
+            row.Rank, row.EntryId, row.ProfileName, row.Duration, FiniteSpeed(row.Speed), Utc(row.TimeEnd))).ToList()));
+    }
+
+    private static async Task<List<LeaderboardRow>> LeaderboardAsync(StatisticsDbContext storage,
+        PublicLeaderboardRequest request, CancellationToken cancellationToken)
+    {
+        var entries = Window(PublicEntries(storage, request.FacilityId)
             .Where(entry => entry.StatisticsItemId == request.StatisticsItemId), request.From, request.To);
-        // As in Hall of Fame, the correlated per-profile Take(1) translates to ROW_NUMBER() OVER
-        // (PARTITION BY profile ...) filtered to row 1, so only the top-N winners are materialized.
-        var winners = storage.Set<StatsProfile>().AsNoTracking()
-            .Where(profile => profile.IsPublic)
-            .SelectMany(profile => entries.Where(entry => entry.StatsProfileUserId == profile.UserId)
+        IQueryable<StatisticsEntry> winners;
+        if (request.From is null)
+        {
+            // Open start (all time): one correlated LIMIT 1 probe per public profile on
+            // ix_statistics_entry_hall_of_fame_duration, as in Hall of Fame, instead of a window over the
+            // item's whole history.
+            var bestIds = storage.Set<StatsProfile>().Where(profile => profile.IsPublic)
+                .Select(profile => entries.Where(entry => entry.StatsProfileUserId == profile.UserId)
                     .OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
-                    .Take(1),
-                (profile, entry) => new { profile.ProfileName, entry.Id, entry.Duration, entry.Speed, entry.TimeEnd });
-        var rows = await winners.OrderBy(winner => winner.Duration)
-            .ThenBy(winner => winner.TimeEnd).ThenBy(winner => winner.Id)
+                    .Select(entry => (Guid?)entry.Id)
+                    .FirstOrDefault());
+            winners = storage.Set<StatisticsEntry>().AsNoTracking().Where(entry => bestIds.Contains(entry.Id));
+        }
+        else
+        {
+            // A bounded start reads only the window (time_end range): the correlated per-profile Take(1)
+            // translates to ROW_NUMBER() OVER (PARTITION BY profile ...) over the window's entries.
+            winners = storage.Set<StatsProfile>().AsNoTracking()
+                .Where(profile => profile.IsPublic)
+                .SelectMany(profile => entries.Where(entry => entry.StatsProfileUserId == profile.UserId)
+                        .OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
+                        .Take(1),
+                    (profile, entry) => entry);
+        }
+
+        var rows = await winners.OrderBy(entry => entry.Duration)
+            .ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
             .Take(request.Limit)
+            .Select(entry => new LeaderboardRow
+            {
+                EntryId = entry.Id, ProfileName = entry.StatsProfile!.ProfileName, Duration = entry.Duration,
+                Speed = entry.Speed, TimeEnd = entry.TimeEnd
+            })
             .ToListAsync(cancellationToken);
         // Every row with a shorter duration precedes a row in this order, so ranks computed over the
         // returned prefix equal competition ranks over all winners.
         var ranks = CompetitionRanks(rows, (left, right) => left.Duration == right.Duration);
-        return TypedResults.Ok(new PublicLeaderboardDTO(rows.Select((row, index) => new PublicLeaderboardRowDTO(
-            ranks[index], row.Id, row.ProfileName, row.Duration, FiniteSpeed(row.Speed), Utc(row.TimeEnd))).ToList()));
+        for (var index = 0; index < rows.Count; index++) rows[index].Rank = ranks[index];
+        return rows;
     }
 
     private static async Task<Results<Ok<PublicLapTotalsDTO>, ValidationProblem, ProblemHttpResult>> GetLapTotals(
-        HttpContext http, StatisticsDbContext storage, ILoggerFactory loggerFactory, CancellationToken cancellationToken,
+        HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
+        ILoggerFactory loggerFactory, CancellationToken cancellationToken,
         string facilityId, string? from = null, string? to = null, string? limit = null, string? measure = null)
     {
         http.Response.Headers.CacheControl = "no-store";
@@ -93,43 +132,91 @@ internal static class PublicFacilityStatisticsEndpoints
         if (!PublicFacilityStatisticsQuery.TryParseLapTotals(facilityId, Query(http), out var request, out var errors))
             return TypedResults.ValidationProblem(errors);
 
-        var items = await LapDistance.FindByNameAsync(storage, LapDistance.DefaultItemName, cancellationToken);
-        if (items.Count == 0) return TypedResults.Ok(new PublicLapTotalsDTO(false, null, []));
         var logger = loggerFactory.CreateLogger("PublicFacilityStatistics");
+        var snapshot = request!.From is null && request.To is null
+            ? await PublicLeaderboardCache.GetOrComputeAsync(cache, configuration,
+                $"facility-lap-totals:{request.FacilityId:N}:{request.Measure}:{request.Limit}",
+                token => LapTotalsAsync(storage, request, logger, token), cancellationToken)
+            : await LapTotalsAsync(storage, request, logger, cancellationToken);
+        if (snapshot.Problem is { } problem) return TypedResults.Problem(problem, statusCode: 409);
+        return TypedResults.Ok(new PublicLapTotalsDTO(snapshot.IsAvailable, snapshot.StatisticsItemId,
+            snapshot.Rows.Select(row => new PublicLapTotalsRowDTO(row.Rank, row.ProfileName, row.LapCount, row.TotalDistanceMetres)).ToList()));
+    }
+
+    /// <summary>
+    /// One grouped pass over the window's valid public laps (<see cref="LapDistance.PerProfileAsync"/>), which
+    /// also detects uncountable snapshots; ranking happens in memory over one row per public profile.
+    /// </summary>
+    private static async Task<LapTotalsSnapshot> LapTotalsAsync(StatisticsDbContext storage, PublicLapTotalsRequest request,
+        ILogger logger, CancellationToken cancellationToken)
+    {
+        var items = await LapDistance.FindByNameAsync(storage, LapDistance.DefaultItemName, cancellationToken);
+        if (items.Count == 0) return new LapTotalsSnapshot { IsAvailable = false };
         if (items.Count != 1 || !LapDistance.HasCountableDefinition(items[0]))
         {
             logger.LogWarning("The default lap item has ambiguous definitions or an invalid lap distance.");
-            return TypedResults.Problem("The statistics definition must be corrected before lap totals can be loaded.", statusCode: 409);
+            return new LapTotalsSnapshot { Problem = "The statistics definition must be corrected before lap totals can be loaded." };
         }
 
         var item = items[0];
-        var entries = Window(PublicEntries(storage, request!.FacilityId)
+        var entries = Window(PublicEntries(storage, request.FacilityId)
             .Where(entry => entry.StatisticsItemId == item.Id), request.From, request.To);
-        if (await LapDistance.Uncountable(entries, item).AnyAsync(cancellationToken))
+        var totals = await LapDistance.PerProfileAsync(entries, item, cancellationToken);
+        if (totals.Any(row => row.Uncountable != 0))
         {
             logger.LogWarning("Lap entries at facility {FacilityId} have missing or invalid distance snapshots.", request.FacilityId);
-            return TypedResults.Problem("Lap distance snapshots require correction before lap totals can be loaded.", statusCode: 409);
+            return new LapTotalsSnapshot { Problem = "Lap distance snapshots require correction before lap totals can be loaded." };
         }
 
-        var fallback = LapDistance.Fallback(item);
-        var totals = LapDistance.Countable(entries, item)
-            .GroupBy(entry => new { entry.StatsProfileUserId, entry.StatsProfile!.ProfileName })
-            .Select(group => new
-            {
-                group.Key.StatsProfileUserId, group.Key.ProfileName, Count = group.LongCount(),
-                Distance = group.Sum(entry => entry.DistanceMetres ?? fallback)
-            });
+        var counted = totals.Where(row => row.Count > 0).ToList();
+        var names = await LapDistance.NamesAsync(storage, counted.Select(row => row.UserId).ToList(), cancellationToken);
+        var named = counted.Where(row => names.ContainsKey(row.UserId))
+            .Select(row => (Totals: row, Name: names[row.UserId]));
         var ordered = request.Measure == PublicLapTotalsMeasure.Distance
-            ? totals.OrderByDescending(row => row.Distance).ThenByDescending(row => row.Count)
-            : totals.OrderByDescending(row => row.Count).ThenByDescending(row => row.Distance);
-        var rows = await ordered.ThenBy(row => row.ProfileName).ThenBy(row => row.StatsProfileUserId)
-            .Take(request.Limit)
-            .ToListAsync(cancellationToken);
+            ? named.OrderByDescending(row => row.Totals.Distance).ThenByDescending(row => row.Totals.Count)
+            : named.OrderByDescending(row => row.Totals.Count).ThenByDescending(row => row.Totals.Distance);
+        var rows = ordered.ThenBy(row => row.Name, StringComparer.Ordinal).ThenBy(row => row.Totals.UserId)
+            .Take(request.Limit).ToList();
         var ranks = request.Measure == PublicLapTotalsMeasure.Distance
-            ? CompetitionRanks(rows, (left, right) => left.Distance == right.Distance)
-            : CompetitionRanks(rows, (left, right) => left.Count == right.Count);
-        return TypedResults.Ok(new PublicLapTotalsDTO(true, item.Id, rows.Select((row, index) =>
-            new PublicLapTotalsRowDTO(ranks[index], row.ProfileName, row.Count, row.Distance)).ToList()));
+            ? CompetitionRanks(rows, (left, right) => left.Totals.Distance == right.Totals.Distance)
+            : CompetitionRanks(rows, (left, right) => left.Totals.Count == right.Totals.Count);
+        return new LapTotalsSnapshot
+        {
+            IsAvailable = true,
+            StatisticsItemId = item.Id,
+            Rows = rows.Select((row, index) => new LapTotalsRow
+            {
+                Rank = ranks[index], ProfileName = row.Name, LapCount = row.Totals.Count, TotalDistanceMetres = row.Totals.Distance
+            }).ToList()
+        };
+    }
+
+    // Cached through HybridCache (System.Text.Json with reference preservation): plain classes with
+    // settable properties rather than positional records.
+    internal sealed class LeaderboardRow
+    {
+        public int Rank { get; set; }
+        public Guid EntryId { get; set; }
+        public string ProfileName { get; set; } = "";
+        public TimeSpan Duration { get; set; }
+        public double Speed { get; set; }
+        public DateTime TimeEnd { get; set; }
+    }
+
+    internal sealed class LapTotalsSnapshot
+    {
+        public bool IsAvailable { get; set; }
+        public Guid? StatisticsItemId { get; set; }
+        public string? Problem { get; set; }
+        public List<LapTotalsRow> Rows { get; set; } = [];
+    }
+
+    internal sealed class LapTotalsRow
+    {
+        public int Rank { get; set; }
+        public string ProfileName { get; set; } = "";
+        public long LapCount { get; set; }
+        public double TotalDistanceMetres { get; set; }
     }
 
     private static IQueryable<StatisticsEntry> PublicEntries(StatisticsDbContext storage, Guid facilityId) =>
