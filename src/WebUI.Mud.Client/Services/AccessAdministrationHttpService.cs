@@ -37,6 +37,19 @@ public sealed class AccessAdministrationHttpService(HttpClient http) : IAccessAd
     public Task<AccessGrantDTO> AcceptInviteAsync(string token, CancellationToken ct) =>
         Request<AccessGrantDTO>(HttpMethod.Post, $"{UserRoot}/invites/accept", new AccessInviteTokenRequest(token), ct);
 
+    public async Task<IReadOnlyList<AccessGrantDTO>> MyCoachesAsync(CancellationToken ct) =>
+        await Request<List<AccessGrantDTO>>(HttpMethod.Get, $"{UserRoot}/me/coaches", null, ct);
+
+    public async Task<IReadOnlyList<AccessInviteDTO>> MyCoachInvitesAsync(CancellationToken ct) =>
+        await Request<List<AccessInviteDTO>>(HttpMethod.Get, $"{UserRoot}/me/coach-invites", null, ct);
+
+    public Task<AccessInviteCreatedDTO> CreateCoachInviteAsync(CreateCoachInviteRequest request, CancellationToken ct) =>
+        Request<AccessInviteCreatedDTO>(HttpMethod.Post, $"{UserRoot}/me/coach-invites", request, ct);
+
+    public Task RevokeCoachAsync(Guid grantId, CancellationToken ct) => Send(HttpMethod.Delete, $"{UserRoot}/me/coaches/{grantId}", null, ct);
+
+    public Task RevokeCoachInviteAsync(Guid inviteId, CancellationToken ct) => Send(HttpMethod.Delete, $"{UserRoot}/me/coach-invites/{inviteId}", null, ct);
+
     private static string Query(string objectType, Guid? objectId) =>
         $"?objectType={Uri.EscapeDataString(objectType)}{(objectId is { } id ? $"&objectId={id}" : "")}";
 

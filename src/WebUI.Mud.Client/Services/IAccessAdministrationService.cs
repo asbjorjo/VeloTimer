@@ -1,3 +1,4 @@
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Access.Interface.Data;
 
 namespace VeloTime.WebUI.Mud.Client.Services;
@@ -25,6 +26,35 @@ public interface IAccessAdministrationService
     Task<IReadOnlyList<AccessGrantDTO>> MyGrantsAsync(CancellationToken ct);
     Task<AccessInvitePreviewDTO> PreviewInviteAsync(string token, CancellationToken ct);
     Task<AccessGrantDTO> AcceptInviteAsync(string token, CancellationToken ct);
+
+    // Coach access for the signed-in rider (api/access-contract.md "Coach access (phase 3)"): grants and invites of the
+    // coach role on rider/{the caller}. Leaving as a coach uses RevokeGrantAsync on one of MyGrantsAsync.
+
+    /// <summary>The caller's live coaches, newest first.</summary>
+    Task<IReadOnlyList<AccessGrantDTO>> MyCoachesAsync(CancellationToken ct);
+    /// <summary>The caller's open coach invites, newest first.</summary>
+    Task<IReadOnlyList<AccessInviteDTO>> MyCoachInvitesAsync(CancellationToken ct);
+    Task<AccessInviteCreatedDTO> CreateCoachInviteAsync(CreateCoachInviteRequest request, CancellationToken ct);
+    /// <summary>Removes one of the caller's coaches; 404 for any other grant.</summary>
+    Task RevokeCoachAsync(Guid grantId, CancellationToken ct);
+    /// <summary>Withdraws one of the caller's open coach invites; 404 for any other invite.</summary>
+    Task RevokeCoachInviteAsync(Guid inviteId, CancellationToken ct);
+}
+
+/// <summary>A coach invite on the caller's own rider object; <paramref name="GrantExpiresAt"/> optionally ends the coach access (decision 6).</summary>
+public sealed record CreateCoachInviteRequest(DateTimeOffset? GrantExpiresAt = null);
+
+/// <summary>Which grants and invites are coach access, shared by the BFF and the Account page.</summary>
+public static class CoachAccess
+{
+    public static bool IsLive(AccessGrantDTO grant, DateTimeOffset now) => grant.RevokedAt is null && (grant.ExpiresAt is not { } ends || ends > now);
+
+    public static bool IsOpen(AccessInviteDTO invite, DateTimeOffset now) => invite.AcceptedAt is null && invite.RevokedAt is null && invite.ExpiresAt > now;
+
+    /// <summary>A live coach grant the caller holds on a rider ("Riders I coach").</summary>
+    public static bool IsCoaching(AccessGrantDTO grant, DateTimeOffset now) =>
+        grant.Role == AccessRoles.Coach && grant.ObjectType == AccessObjectTypes.Rider &&
+        grant.ObjectId is not null && IsLive(grant, now);
 }
 
 /// <summary>Codes the WebUI adds to the Access API's <see cref="AccessProblemCodes"/>.</summary>

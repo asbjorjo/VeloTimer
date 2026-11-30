@@ -11,7 +11,7 @@ namespace VeloTime.WebUI.Mud.Endpoints;
 /// <summary>
 /// Access management for WebAssembly rendering (docs/access-control-plan.md): <c>/api/admin/access</c> needs the
 /// <c>Access.Admin</c> policy (the Access API checks each object); <c>/api/access</c> serves any signed-in user their
-/// snapshot, own grants and invites to accept. Cookie-authenticated, antiforgery on writes, never cached.
+/// snapshot, own grants, invites to accept, and their coaches and coach invites (<c>/me/coaches</c>, <c>/me/coach-invites</c>). Cookie-authenticated, antiforgery on writes, never cached.
 /// </summary>
 internal static class AccessBffEndpoints
 {
@@ -58,6 +58,24 @@ internal static class AccessBffEndpoints
         user.MapDelete("/grants/{id:guid}", async (Guid id, IAccessAdministrationService service, CancellationToken ct) =>
         {
             await service.RevokeGrantAsync(id, ct);
+            return Results.NoContent();
+        });
+        // Coach access on the caller's own rider object (phase 3). Access lets only the rider manage these.
+        user.MapGet("/me/coaches", (IAccessAdministrationService service, CancellationToken ct) => service.MyCoachesAsync(ct));
+        user.MapDelete("/me/coaches/{id:guid}", async (Guid id, IAccessAdministrationService service, CancellationToken ct) =>
+        {
+            await service.RevokeCoachAsync(id, ct);
+            return Results.NoContent();
+        });
+        user.MapGet("/me/coach-invites", (IAccessAdministrationService service, CancellationToken ct) => service.MyCoachInvitesAsync(ct));
+        user.MapPost("/me/coach-invites", async (CreateCoachInviteRequest? body, IAccessAdministrationService service, CancellationToken ct) =>
+        {
+            var created = await service.CreateCoachInviteAsync(body ?? new(), ct);
+            return Results.Created($"{UserRoot}/me/coach-invites/{created.Invite.Id}", created);
+        });
+        user.MapDelete("/me/coach-invites/{id:guid}", async (Guid id, IAccessAdministrationService service, CancellationToken ct) =>
+        {
+            await service.RevokeCoachInviteAsync(id, ct);
             return Results.NoContent();
         });
         user.MapPost("/invites/preview", (AccessInviteTokenRequest body, IAccessAdministrationService service, CancellationToken ct) =>

@@ -48,7 +48,7 @@
             </HeaderContent>
             <RowTemplate>
                 <MudTd DataLabel="@L["AccessHolder"]" Class="vt-wrap">
-                    <span class="font-weight-medium">@(context.DisplayName ?? L["AccessUnnamedUser"])</span>
+                    <span class="font-weight-medium">@HolderName(context)</span>
                     <div class="vt-muted"><code>@context.Grant.UserId.ToString("D")</code></div>
                 </MudTd>
                 <MudTd DataLabel="@L["AccessRole"]">@RoleName(context.Grant.Role)</MudTd>
@@ -177,6 +177,10 @@
     private string ScopeName(string? key) => key == PlatformKey ? L["AccessPlatform"]
         : key is not null && Guid.TryParse(key, out var id) ? _facilities.FirstOrDefault(f => f.Id == id)?.Name ?? L["DisplaysUnknownFacility"] : "";
 
+    /// <summary>The Statistics profile name, else the name recorded on the grant, else a placeholder.</summary>
+    private string HolderName(AccessGrantView grant) =>
+        grant.DisplayName ?? (string.IsNullOrWhiteSpace(grant.Grant.SubjectName) ? L["AccessUnnamedUser"] : grant.Grant.SubjectName);
+
     private string RoleName(string? role) => role is null ? "" : L[$"AccessRole_{role}"];
     private string ShortDate(DateTimeOffset value) => Display.ShortTimestamp(value);
     private string InviteLink(string token) => Navigation.ToAbsoluteUri($"invite/{Uri.EscapeDataString(token)}").ToString();
@@ -236,7 +240,7 @@
     {
         if (_busy) return;
         if (await Dialogs.ShowMessageBoxAsync(L["AccessRevokeQuestion"],
-                L["AccessRevokeConfirm", grant.DisplayName ?? grant.Grant.UserId.ToString("D"), RoleName(grant.Grant.Role)],
+                L["AccessRevokeConfirm", grant.DisplayName ?? grant.Grant.SubjectName ?? grant.Grant.UserId.ToString("D"), RoleName(grant.Grant.Role)],
                 yesText: L["AccessRevoke"], cancelText: L["Cancel"]) != true) return;
         _busy = true;
         try

@@ -1493,4 +1493,44 @@
   <data name="TranspondersSeenNoFacilities" xml:space="preserve"><value>You have no facility where you may view transponders.</value></data>
   <data name="TranspondersSeenLoadFailed" xml:space="preserve"><value>Transponders seen here could not be loaded.</value></data>
   <data name="PrivateRider" xml:space="preserve"><value>Private rider</value></data>
+  <data name="AccountTabPrivacy" xml:space="preserve"><value>Privacy</value></data>
+  <data name="CoachesTitle" xml:space="preserve"><value>Coaches</value></data>
+  <data name="CoachesHelp" xml:space="preserve"><value>Coaches see your sessions, results and charts, also when your profile is private. They cannot change anything. You can remove a coach at any time.</value></data>
+  <data name="CoachesEmpty" xml:space="preserve"><value>You have no coaches.</value></data>
+  <data name="CoachUnknown" xml:space="preserve"><value>Unknown coach</value></data>
+  <data name="CoachSince" xml:space="preserve"><value>Since {0}</value></data>
+  <data name="CoachSinceUntil" xml:space="preserve"><value>Since {0}, until {1}</value></data>
+  <data name="CoachRevoke" xml:space="preserve"><value>Remove</value></data>
+  <data name="CoachRevokeQuestion" xml:space="preserve"><value>Remove coach?</value></data>
+  <data name="CoachRevokeConfirm" xml:space="preserve"><value>{0} will no longer see your sessions.</value></data>
+  <data name="CoachRevokedNotice" xml:space="preserve"><value>Coach removed.</value></data>
+  <data name="CoachInvite" xml:space="preserve"><value>Invite a coach</value></data>
+  <data name="CoachInviteHelp" xml:space="preserve"><value>Create a link and send it to your coach. It can be used once within seven days. Choose an end date if the coach access should stop on its own.</value></data>
+  <data name="CoachInviteCreate" xml:space="preserve"><value>Create link</value></data>
+  <data name="CoachInviteCreated" xml:space="preserve"><value>Invite link created. It can be used once until {0}.</value></data>
+  <data name="CoachInviteCopy" xml:space="preserve"><value>Copy link</value></data>
+  <data name="CoachInviteCopied" xml:space="preserve"><value>Link copied.</value></data>
+  <data name="CoachInviteCopyFailed" xml:space="preserve"><value>The link could not be copied. Select it and copy it by hand.</value></data>
+  <data name="CoachInvitesTitle" xml:space="preserve"><value>Open invites</value></data>
+  <data name="CoachInviteRow" xml:space="preserve"><value>Created {0}, valid until {1}</value></data>
+  <data name="CoachInviteEnds" xml:space="preserve"><value>Coach access ends {0}</value></data>
+  <data name="CoachInviteRevoke" xml:space="preserve"><value>Withdraw</value></data>
+  <data name="CoachInviteRevokedNotice" xml:space="preserve"><value>Invite withdrawn.</value></data>
+  <data name="RidersICoachTitle" xml:space="preserve"><value>Riders I coach</value></data>
+  <data name="RidersICoachHelp" xml:space="preserve"><value>Riders who invited you as their coach. Their sessions are under My sessions.</value></data>
+  <data name="RidersICoachEmpty" xml:space="preserve"><value>You do not coach any riders.</value></data>
+  <data name="CoachViewSessions" xml:space="preserve"><value>View sessions</value></data>
+  <data name="CoachLeave" xml:space="preserve"><value>Stop coaching</value></data>
+  <data name="CoachLeaveQuestion" xml:space="preserve"><value>Stop coaching?</value></data>
+  <data name="CoachLeaveConfirm" xml:space="preserve"><value>You will no longer see the sessions of {0}. The rider has to invite you again to undo this.</value></data>
+  <data name="CoachLeftNotice" xml:space="preserve"><value>You no longer coach this rider.</value></data>
+  <data name="CoachViewing" xml:space="preserve"><value>Showing</value></data>
+  <data name="CoachMe" xml:space="preserve"><value>Me</value></data>
+  <data name="CoachRiderUnnamed" xml:space="preserve"><value>Rider</value></data>
+  <data name="CoachRiderSessions" xml:space="preserve"><value>Sessions of {0}</value></data>
+  <data name="CoachSessionsDescription" xml:space="preserve"><value>Sessions, results and charts of a rider you coach.</value></data>
+  <data name="CoachSessionsEmpty" xml:space="preserve"><value>This rider has no sessions yet.</value></data>
+  <data name="CoachReadOnlyNotice" xml:space="preserve"><value>You are viewing the sessions of {0} as their coach. This view is read-only.</value></data>
+  <data name="CoachNoAccess" xml:space="preserve"><value>You do not have coach access to this rider.</value></data>
+  <data name="CoachNoAccessHelp" xml:space="preserve"><value>The rider may have removed you as coach, or the access has ended.</value></data>
 </root>

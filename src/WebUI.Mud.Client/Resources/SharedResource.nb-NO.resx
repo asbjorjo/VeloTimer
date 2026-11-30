@@ -1493,4 +1493,44 @@
   <data name="TranspondersSeenNoFacilities" xml:space="preserve"><value>Du har ikke noe anlegg der du kan se transpondere.</value></data>
   <data name="TranspondersSeenLoadFailed" xml:space="preserve"><value>Transpondere sett her kunne ikke lastes.</value></data>
   <data name="PrivateRider" xml:space="preserve"><value>Privat rytter</value></data>
+  <data name="AccountTabPrivacy" xml:space="preserve"><value>Personvern</value></data>
+  <data name="CoachesTitle" xml:space="preserve"><value>Trenere</value></data>
+  <data name="CoachesHelp" xml:space="preserve"><value>Trenere ser øktene, resultatene og grafene dine, også når profilen din er privat. De kan ikke endre noe. Du kan fjerne en trener når som helst.</value></data>
+  <data name="CoachesEmpty" xml:space="preserve"><value>Du har ingen trenere.</value></data>
+  <data name="CoachUnknown" xml:space="preserve"><value>Ukjent trener</value></data>
+  <data name="CoachSince" xml:space="preserve"><value>Siden {0}</value></data>
+  <data name="CoachSinceUntil" xml:space="preserve"><value>Siden {0}, til {1}</value></data>
+  <data name="CoachRevoke" xml:space="preserve"><value>Fjern</value></data>
+  <data name="CoachRevokeQuestion" xml:space="preserve"><value>Fjerne treneren?</value></data>
+  <data name="CoachRevokeConfirm" xml:space="preserve"><value>{0} vil ikke lenger se øktene dine.</value></data>
+  <data name="CoachRevokedNotice" xml:space="preserve"><value>Treneren er fjernet.</value></data>
+  <data name="CoachInvite" xml:space="preserve"><value>Inviter en trener</value></data>
+  <data name="CoachInviteHelp" xml:space="preserve"><value>Lag en lenke og send den til treneren din. Den kan brukes én gang innen sju dager. Velg en sluttdato hvis trenertilgangen skal opphøre av seg selv.</value></data>
+  <data name="CoachInviteCreate" xml:space="preserve"><value>Lag lenke</value></data>
+  <data name="CoachInviteCreated" xml:space="preserve"><value>Invitasjonslenken er laget. Den kan brukes én gang til {0}.</value></data>
+  <data name="CoachInviteCopy" xml:space="preserve"><value>Kopier lenken</value></data>
+  <data name="CoachInviteCopied" xml:space="preserve"><value>Lenken er kopiert.</value></data>
+  <data name="CoachInviteCopyFailed" xml:space="preserve"><value>Lenken kunne ikke kopieres. Merk den og kopier den selv.</value></data>
+  <data name="CoachInvitesTitle" xml:space="preserve"><value>Åpne invitasjoner</value></data>
+  <data name="CoachInviteRow" xml:space="preserve"><value>Laget {0}, gyldig til {1}</value></data>
+  <data name="CoachInviteEnds" xml:space="preserve"><value>Trenertilgangen slutter {0}</value></data>
+  <data name="CoachInviteRevoke" xml:space="preserve"><value>Trekk tilbake</value></data>
+  <data name="CoachInviteRevokedNotice" xml:space="preserve"><value>Invitasjonen er trukket tilbake.</value></data>
+  <data name="RidersICoachTitle" xml:space="preserve"><value>Ryttere jeg er trener for</value></data>
+  <data name="RidersICoachHelp" xml:space="preserve"><value>Ryttere som har invitert deg som trener. Øktene deres finner du under Mine økter.</value></data>
+  <data name="RidersICoachEmpty" xml:space="preserve"><value>Du er ikke trener for noen ryttere.</value></data>
+  <data name="CoachViewSessions" xml:space="preserve"><value>Se økter</value></data>
+  <data name="CoachLeave" xml:space="preserve"><value>Slutt som trener</value></data>
+  <data name="CoachLeaveQuestion" xml:space="preserve"><value>Slutte som trener?</value></data>
+  <data name="CoachLeaveConfirm" xml:space="preserve"><value>Du vil ikke lenger se øktene til {0}. Rytteren må invitere deg på nytt for å angre dette.</value></data>
+  <data name="CoachLeftNotice" xml:space="preserve"><value>Du er ikke lenger trener for denne rytteren.</value></data>
+  <data name="CoachViewing" xml:space="preserve"><value>Viser</value></data>
+  <data name="CoachMe" xml:space="preserve"><value>Meg</value></data>
+  <data name="CoachRiderUnnamed" xml:space="preserve"><value>Rytter</value></data>
+  <data name="CoachRiderSessions" xml:space="preserve"><value>Øktene til {0}</value></data>
+  <data name="CoachSessionsDescription" xml:space="preserve"><value>Økter, resultater og grafer for en rytter du er trener for.</value></data>
+  <data name="CoachSessionsEmpty" xml:space="preserve"><value>Denne rytteren har ingen økter ennå.</value></data>
+  <data name="CoachReadOnlyNotice" xml:space="preserve"><value>Du ser øktene til {0} som trener. Visningen kan ikke endres.</value></data>
+  <data name="CoachNoAccess" xml:space="preserve"><value>Du har ikke trenertilgang til denne rytteren.</value></data>
+  <data name="CoachNoAccessHelp" xml:space="preserve"><value>Rytteren kan ha fjernet deg som trener, eller tilgangen kan ha utløpt.</value></data>
 </root>

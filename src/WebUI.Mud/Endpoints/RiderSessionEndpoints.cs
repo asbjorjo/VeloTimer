@@ -1,60 +1,84 @@
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.WebUI.Mud.Client.Services;
+using FromServices = Microsoft.AspNetCore.Mvc.FromServicesAttribute;
 
 namespace VeloTime.WebUI.Mud.Endpoints;
 
-/// <summary>BFF routes for the signed-in rider's own sessions; the Statistics API scopes every call to the token's user.</summary>
+/// <summary>
+/// BFF routes for riding sessions. <c>/me</c> is the signed-in rider's own; <c>/riders/{riderId}</c> mirrors its reads
+/// for coaches (api/access-contract.md "Coach access (phase 3)"). The Statistics API scopes every call to the token's
+/// user and answers 403 for a rider the caller may not read; the shared BFF filter forwards 403 and 404.
+/// </summary>
 internal static class RiderSessionEndpoints
 {
     internal static void MapRiderSessionEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var me = endpoints.MapGroup("/me").RequireAuthorization();
-        me.MapGet("/sessions", async (HttpContext http, [Microsoft.AspNetCore.Mvc.FromServices] IRiderSessionService sessions, CancellationToken cancellationToken,
+        MapReads(me);
+        me.MapPut("/session-items", async (RiderSessionItemsDTO request, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
+            Results.Ok(new RiderSessionItemsDTO(await sessions.SaveSelectedItemsAsync(request.StatisticsItemIds ?? [], cancellationToken))));
+
+        // Read only: there is no PUT for another rider's selection (decision 5).
+        var riders = endpoints.MapGroup("/riders/{riderId:guid}").RequireAuthorization();
+        MapReads(riders);
+        riders.MapGet("/profile", async (Guid riderId, HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return await sessions.GetRiderProfileAsync(riderId, cancellationToken) is { } profile ? Results.Ok(profile) : Results.NotFound();
+        });
+    }
+
+    /// <summary>The rider in the route, or null on the <c>/me</c> group.</summary>
+    private static Guid? Rider(HttpContext http) =>
+        http.GetRouteValue("riderId") is { } value && Guid.TryParse(value.ToString(), out var rider) ? rider : null;
+
+    private static void MapReads(RouteGroupBuilder group)
+    {
+        group.MapGet("/sessions", async (HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken,
             Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, int offset = 0, int pageSize = RiderSessionRoutes.PageSize) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             if (offset < 0 || pageSize is < 1 or > 100 || facilityId == Guid.Empty || (from.HasValue && to.HasValue && from >= to))
                 return Results.Problem(statusCode: 400, detail: "Use a nonnegative offset, a page size of 1-100, a nonempty facility ID and from before to.");
-            return Results.Ok(await sessions.ListAsync(facilityId, from, to, offset, pageSize, cancellationToken));
+            return Results.Ok(await sessions.ListAsync(Rider(http), facilityId, from, to, offset, pageSize, cancellationToken));
         });
-        me.MapGet("/sessions/{id:guid}", async (Guid id, HttpContext http, [Microsoft.AspNetCore.Mvc.FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
+        group.MapGet("/sessions/{id:guid}", async (Guid id, HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
         {
             http.Response.Headers.CacheControl = "no-store";
-            return await sessions.GetAsync(id, cancellationToken) is { } session ? Results.Ok(session) : Results.NotFound();
+            return await sessions.GetAsync(Rider(http), id, cancellationToken) is { } session ? Results.Ok(session) : Results.NotFound();
         });
-        me.MapGet("/sessions/{id:guid}/entries", async (Guid id, HttpContext http, [Microsoft.AspNetCore.Mvc.FromServices] IRiderSessionService sessions,
+        group.MapGet("/sessions/{id:guid}/entries", async (Guid id, HttpContext http, [FromServices] IRiderSessionService sessions,
             CancellationToken cancellationToken, Guid? statisticsItemId = null) =>
         {
             http.Response.Headers.CacheControl = "no-store";
-            return Results.Ok(await sessions.GetEntriesAsync(id, statisticsItemId, cancellationToken));
+            return Results.Ok(await sessions.GetEntriesAsync(Rider(http), id, statisticsItemId, cancellationToken));
         });
-        me.MapGet("/sessions/{id:guid}/entries.csv", async (Guid id, HttpContext http, [Microsoft.AspNetCore.Mvc.FromServices] IRiderSessionService sessions,
+        group.MapGet("/sessions/{id:guid}/entries.csv", async (Guid id, HttpContext http, [FromServices] IRiderSessionService sessions,
             CancellationToken cancellationToken) =>
         {
             http.Response.Headers.CacheControl = "no-store";
-            if (await sessions.GetAsync(id, cancellationToken) is not { } session) return Results.NotFound();
-            var entries = await sessions.GetEntriesAsync(id, null, cancellationToken);
+            var rider = Rider(http);
+            if (await sessions.GetAsync(rider, id, cancellationToken) is not { } session) return Results.NotFound();
+            var entries = await sessions.GetEntriesAsync(rider, id, null, cancellationToken);
             var name = $"session-{session.Session.TimeStart.UtcDateTime:yyyyMMdd-HHmm}.csv";
             return Results.File(System.Text.Encoding.UTF8.GetBytes(Services.RiderSessionCsv.Write(session, entries)), "text/csv; charset=utf-8", name);
         });
-        me.MapGet("/items/{statisticsItemId:guid}/session-bests", async (Guid statisticsItemId, HttpContext http,
-            [Microsoft.AspNetCore.Mvc.FromServices] IRiderSessionService sessions, CancellationToken cancellationToken, int limit = RiderSessionRoutes.TrendSessions) =>
+        group.MapGet("/items/{statisticsItemId:guid}/session-bests", async (Guid statisticsItemId, HttpContext http,
+            [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken, int limit = RiderSessionRoutes.TrendSessions) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             if (limit is < 1 or > 100) return Results.Problem(statusCode: 400, detail: "Use a limit of 1-100.");
-            return Results.Ok(await sessions.GetTrendAsync(statisticsItemId, limit, cancellationToken));
+            return Results.Ok(await sessions.GetTrendAsync(Rider(http), statisticsItemId, limit, cancellationToken));
         });
-        me.MapGet("/sessions/{id:guid}/samples", async (Guid id, HttpContext http, [Microsoft.AspNetCore.Mvc.FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
+        group.MapGet("/sessions/{id:guid}/samples", async (Guid id, HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
         {
             http.Response.Headers.CacheControl = "no-store";
-            return Results.Ok(await sessions.GetSamplesAsync(id, cancellationToken));
+            return Results.Ok(await sessions.GetSamplesAsync(Rider(http), id, cancellationToken));
         });
-        me.MapGet("/session-items", async (HttpContext http, [Microsoft.AspNetCore.Mvc.FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
+        group.MapGet("/session-items", async (HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
         {
             http.Response.Headers.CacheControl = "no-store";
-            return Results.Ok(new RiderSessionItemsDTO(await sessions.GetSelectedItemsAsync(cancellationToken)));
+            return Results.Ok(new RiderSessionItemsDTO(await sessions.GetSelectedItemsAsync(Rider(http), cancellationToken)));
         });
-        me.MapPut("/session-items", async (RiderSessionItemsDTO request, [Microsoft.AspNetCore.Mvc.FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
-            Results.Ok(new RiderSessionItemsDTO(await sessions.SaveSelectedItemsAsync(request.StatisticsItemIds ?? [], cancellationToken))));
     }
 }

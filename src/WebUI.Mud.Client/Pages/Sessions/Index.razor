@@ -8,9 +8,17 @@
 @inject NavigationManager Navigation
 @implements IDisposable
 
-<PageTitle>@L["MySessions"]</PageTitle>
+<PageTitle>@Title</PageTitle>
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
-    <PageHeader Title="@L["MySessions"]" Subtitle="@L["MySessionsDescription"]" />
+    <PageHeader Title="@Title" Subtitle="@(_rider is null ? L["MySessionsDescription"] : L["CoachSessionsDescription"])">
+        <Actions>
+            <CoachRiderSwitcher Riders="_coached" Selected="_rider" SelectedChanged="RiderChanged" />
+        </Actions>
+    </PageHeader>
+    @if (_rider is not null && !_forbidden)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4" data-testid="coach-read-only">@L["CoachReadOnlyNotice", RiderName]</MudAlert>
+    }
     <FilterBar Active="@ActiveFilters" OnClearAll="ClearFacilityAsync">
         <MudSelect T="string" Value="@(_facilityId?.ToString("D") ?? "")" ValueChanged="FacilityChanged" Label="@L["Facility"]"
                    Variant="Variant.Outlined" Dense="true">
@@ -21,7 +29,15 @@
             }
         </MudSelect>
     </FilterBar>
-    @if (_error is not null)
+    @if (_forbidden)
+    {
+        <div data-testid="coach-forbidden">
+            <EmptyState Title="@L["CoachNoAccess"]" Message="@L["CoachNoAccessHelp"]" Icon="@Icons.Material.Outlined.Lock">
+                <Action><MudButton Href="sessions" Variant="Variant.Outlined">@L["MySessions"]</MudButton></Action>
+            </EmptyState>
+        </div>
+    }
+    else if (_error is not null)
     {
         <ErrorState Message="@L[_error]" OnRetry="ReloadAsync" />
     }
@@ -31,7 +47,7 @@
     }
     else if (_sessions.Count == 0)
     {
-        <EmptyState Title="@L["MySessionsEmpty"]" Icon="@Icons.Material.Outlined.DirectionsBike" />
+        <EmptyState Title="@L[_rider is null ? "MySessionsEmpty" : "CoachSessionsEmpty"]" Icon="@Icons.Material.Outlined.DirectionsBike" />
     }
     else
     {
@@ -77,7 +93,7 @@
                     <MudTh>@L["SessionItems"]</MudTh>
                 </HeaderContent>
                 <RowTemplate>
-                    <MudTd DataLabel="@L["Date"]"><MudLink Href="@($"sessions/{context.Id:D}")">@RiderSessionFormat.Day(Display, context.TimeStart)</MudLink></MudTd>
+                    <MudTd DataLabel="@L["Date"]"><MudLink Href="@RiderSessionRoutes.DetailPage(context.Id, _rider)">@RiderSessionFormat.Day(Display, context.TimeStart)</MudLink></MudTd>
                     <MudTd DataLabel="@L["SessionStart"]">@RiderSessionFormat.Clock(Display, context.TimeStart)</MudTd>
                     <MudTd DataLabel="@L["Facility"]">@FacilityName(context.FacilityId)</MudTd>
                     <MudTd DataLabel="@L["SessionTimeOnTrack"]" Class="numeric">@RiderSessionFormat.Span(context.TimeOnTrack)</MudTd>
@@ -95,12 +111,17 @@
 </MudContainer>
 
 @code {
+    [Parameter, SupplyParameterFromQuery(Name = RiderSessionRoutes.RiderQuery)] public string? RiderQuery { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
     private readonly CancellationTokenSource _lifetime = new();
     private readonly List<RiderSessionSummaryDTO> _sessions = [];
     private IReadOnlyList<FacilityView> _facilities = [];
+    private IReadOnlyList<CoachedRider> _coached = [];
+    private Guid? _rider;
     private Guid? _facilityId;
     private int? _nextOffset;
-    private bool _loading;
+    private bool _loading, _loaded, _forbidden;
     private string? _error;
     private IReadOnlyList<Guid> _saved = [];
     private IReadOnlyList<RiderSessionItemDTO> _trendItems = [];
@@ -108,14 +129,38 @@
     private RiderItemTrendDTO? _trend;
     private bool _trendError;
 
-    protected override async Task OnInitializedAsync()
+    private string Title => _rider is null ? L["MySessions"] : L["CoachRiderSessions", RiderName];
+
+    private string RiderName => _coached.FirstOrDefault(r => r.Id == _rider)?.Name ?? L["CoachRiderUnnamed"];
+
+    /// <summary>Loads on first render and again when <c>?rider=</c> changes (the coach switcher navigates).</summary>
+    protected override async Task OnParametersSetAsync()
     {
-        try { _facilities = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).OrderBy(f => f.Name, StringComparer.CurrentCulture).ToList(); }
-        catch (HttpRequestException) { _facilities = []; } // Names are a convenience; the list still works.
-        try { _saved = await Sessions.GetSelectedItemsAsync(_lifetime.Token); }
-        catch (HttpRequestException) { _saved = []; }
+        var rider = RiderSessionRoutes.ParseRider(RiderQuery);
+        if (_loaded && rider == _rider) return;
+        _rider = rider;
+        if (!_loaded)
+        {
+            _loaded = true;
+            try { _facilities = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).OrderBy(f => f.Name, StringComparer.CurrentCulture).ToList(); }
+            catch (HttpRequestException) { _facilities = []; } // Names are a convenience; the list still works.
+            var coached = CoachedRiders.Ids(AuthenticationState is null ? null : (await AuthenticationState).User);
+            if (coached.Count > 0 || _rider is not null)
+                _coached = await CoachedRiders.LoadAsync(coached, _rider, Sessions, _lifetime.Token);
+        }
+        else if (_rider is { } selected && _coached.All(r => r.Id != selected))
+        {
+            _coached = await CoachedRiders.LoadAsync(_coached.Select(r => r.Id).ToList(), selected, Sessions, _lifetime.Token);
+        }
+        _trendItems = [];
+        _trendItem = default;
+        _trend = null;
+        try { _saved = await Sessions.GetSelectedItemsAsync(_rider, _lifetime.Token); }
+        catch (HttpRequestException) { _saved = []; } // A coach without access sees the forbidden state from the list below.
         await ReloadAsync();
     }
+
+    private void RiderChanged(Guid? rider) => Navigation.NavigateTo(RiderSessionRoutes.ListPage(rider));
 
     private async Task FacilityChanged(string value)
     {
@@ -135,14 +180,22 @@
         if (_nextOffset is not { } offset) return;
         _loading = true;
         _error = null;
+        _forbidden = false;
         try
         {
-            var page = await Sessions.ListAsync(_facilityId, null, null, offset, RiderSessionRoutes.PageSize, _lifetime.Token);
+            var page = await Sessions.ListAsync(_rider, _facilityId, null, null, offset, RiderSessionRoutes.PageSize, _lifetime.Token);
             _sessions.AddRange(page.Sessions);
             _nextOffset = page.NextOffset;
             _trendItems = RiderSessionExtras.TrendItems(_sessions, _saved);
             if (_trendItems.Count > 0 && !_trendItems.Any(i => i.StatisticsItemId == _trendItem))
                 await TrendItemChanged(_trendItems[0].StatisticsItemId);
+        }
+        catch (HttpRequestException exception) when (_rider is not null && exception.StatusCode == System.Net.HttpStatusCode.Forbidden)
+        {
+            // Not (or no longer) this rider's coach.
+            _forbidden = true;
+            _sessions.Clear();
+            _nextOffset = null;
         }
         catch (HttpRequestException exception)
         {
@@ -161,7 +214,7 @@
         _trendItem = item;
         _trend = null;
         _trendError = false;
-        try { _trend = await Sessions.GetTrendAsync(item, RiderSessionRoutes.TrendSessions, _lifetime.Token); }
+        try { _trend = await Sessions.GetTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, _lifetime.Token); }
         catch (HttpRequestException) { _trendError = true; }
     }
 
@@ -175,7 +228,7 @@
 
     private void Open(TableRowClickEventArgs<RiderSessionSummaryDTO> args)
     {
-        if (args.Item is { } session) Navigation.NavigateTo($"sessions/{session.Id:D}");
+        if (args.Item is { } session) Navigation.NavigateTo(RiderSessionRoutes.DetailPage(session.Id, _rider));
     }
 
     public void Dispose()
