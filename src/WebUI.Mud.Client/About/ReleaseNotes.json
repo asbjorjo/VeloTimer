@@ -30,8 +30,8 @@
         },
         {
           "audience": "everyone",
-          "en": "Today now ranks the riders with the most laps today. Switch to rank them by distance instead.",
-          "nb": "I dag rangerer nå rytterne med flest runder i dag. Bytt for å rangere dem etter distanse i stedet."
+          "en": "Today's best now shows the rider with the most laps today, and how far they have ridden.",
+          "nb": "Dagens beste viser nå rytteren med flest runder i dag, og hvor langt de har syklet."
         },
         {
           "audience": "everyone",
