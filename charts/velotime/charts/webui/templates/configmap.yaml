@@ -11,4 +11,5 @@ data:
   services__module-notifications-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "notifications")}}
   services__module-displays-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "displays")}}
   services__module-timing-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "timing")}}
+  services__module-access-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "access")}}
   {{- include "velotime.oidcConfig" . | nindent 2 }}

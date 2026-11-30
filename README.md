@@ -1115,15 +1115,15 @@ ownership conflict sequentially.
 ## Helm schema migrations
 
 Install or upgrade the **application `velotime` chart** to run Facilities,
-Statistics, Timing, Profiles, Notifications, and Displays schema migrations as release-scoped Kubernetes
+Statistics, Timing, Profiles, Notifications, Displays, and Access schema migrations as release-scoped Kubernetes
 Jobs. These Jobs have `pre-install,pre-upgrade` hooks in the same release as the
 application Deployments. Helm waits for each Job to complete before applying the
 ordinary release resources, even without `--wait`. A failed Job or hook timeout
 fails the operation before the Deployment updates. Application pods no longer
 run migration init containers on restart or scale-out.
 
-The six Jobs run sequentially in Facilities, Statistics, Timing, Profiles,
-Notifications, Displays order.
+The seven Jobs run sequentially in Facilities, Statistics, Timing, Profiles,
+Notifications, Displays, Access order.
 All currently use `ConnectionStrings__velotimedb` and their service-owned schemas.
 This hook ordering does not coordinate separate releases, external migration
 runners, or concurrent database clients. Module subcharts are implementation

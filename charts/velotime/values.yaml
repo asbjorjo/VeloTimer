@@ -31,6 +31,8 @@ module-profiles-api:
   cache: *sharedCache
 module-displays-api:
   cache: *sharedCache
+module-access-api:
+  cache: *sharedCache
 module-statistics-processor:
   cache: *sharedCache
 module-timing-processor:
@@ -117,3 +119,4 @@ migrationJobs:
     profiles: {}
     notifications: {}
     displays: {}
+    access: {}
