@@ -124,13 +124,13 @@
                                 @if (open)
                                 {
                                     <div class="vt-set-body" id="@panelId" role="region" aria-label="@L["SessionSetName", set.Number.ToString(Display.NumberCulture)]">
-                                        @{ var setSpeed = SetSpeed(set); }
-                                        <TrendChart Key="@($"speed-set-{set.Number}")" Title="@L["SessionSpeed"]" Note="@L["SessionSpeedChartNote", Display.SpeedUnit]"
-                                                    Height="220px" Series="@([setSpeed])" EmptyText="@L["SessionChartEmpty"]" Class="mb-4"
-                                                    Options="@RiderSessionChartView.Options(set.Duration, setSpeed.Data.Count <= 40, Display.DateTimeCulture)" />
-                                        @if (!_entriesError)
+                                        @if (_entriesError)
                                         {
-                                            @Entries(EntriesIn(set), $"set-{set.Number}")
+                                            @SetSpeedChart(set)
+                                        }
+                                        else
+                                        {
+                                            @Entries(EntriesIn(set), $"set-{set.Number}", set)
                                         }
                                     </div>
                                 }
@@ -235,18 +235,44 @@
         }
     </MudSelect>;
 
+    // The set's own speed line, without invalid efforts, like the session chart.
+    private RenderFragment SetSpeedChart(RiderSessionSet set)
+    {
+        var speed = SetSpeed(set);
+        return @<TrendChart Key="@($"speed-set-{set.Number}")" Title="@L["SessionSpeed"]" Note="@L["SessionSpeedChartNote", Display.SpeedUnit]"
+                            Height="220px" Series="@([speed])" EmptyText="@L["SessionChartEmpty"]"
+                            Options="@RiderSessionChartView.Options(set.Duration, speed.Data.Count <= 40, Display.DateTimeCulture)" />;
+    }
+
     private static RenderFragment SetStat(string label, string value) =>
         @<span class="vt-set-stat"><span class="vt-set-label">@label</span> <span class="vt-set-value">@value</span></span>;
 
-    // The time-per-attempt chart and the results for the chosen item, for the whole session or one set.
-    private RenderFragment Entries(IReadOnlyList<RiderSessionEntryDTO> entries, string key)
+    // The time-per-attempt chart and the results for the chosen item, for the whole session or one set. A set's chart
+    // switches between time per attempt (the default) and the set's own speed.
+    private RenderFragment Entries(IReadOnlyList<RiderSessionEntryDTO> entries, string key, RiderSessionSet? set = null)
     {
         var itemTimes = ItemTimes(entries);
-        var span = entries.Count > 0 ? entries.Max(e => e.TimeEnd) - entries.Min(e => e.TimeStart) : _detail!.Session.TimeOnTrack;
+        var span = set?.Duration ?? (entries.Count > 0 ? entries.Max(e => e.TimeEnd) - entries.Min(e => e.TimeStart) : _detail!.Session.TimeOnTrack);
+        var showSpeed = set is not null && _setSpeedCharts.Contains(set.Number);
         return @<div class="vt-session-entries" data-entries="@key">
-            <TrendChart Key="@($"item-times-{key}")" Title="@L["SessionItemTimesChart"]" Note="@L[key == "session" ? "SessionItemTimesChartNote" : "SessionItemTimesSetNote"]" Height="220px"
-                        Series="@([itemTimes])" EmptyText="@L["SessionChartEmpty"]"
-                        Options="@RiderSessionChartView.Options(span, itemTimes.Data.Count <= 40, Display.DateTimeCulture)" />
+            @if (set is not null)
+            {
+                <MudToggleGroup T="bool" Value="showSpeed" ValueChanged="speed => ShowSetSpeed(set.Number, speed)" SelectionMode="SelectionMode.SingleSelection"
+                                Size="Size.Small" Class="vt-set-chart-switch mb-2" aria-label="@L["SessionSetChart"]" data-chart-switch="@key">
+                    <MudToggleItem Value="false" Text="@L["SessionItemTimesChart"]" />
+                    <MudToggleItem Value="true" Text="@L["SessionSpeed"]" />
+                </MudToggleGroup>
+            }
+            @if (showSpeed)
+            {
+                @SetSpeedChart(set!)
+            }
+            else
+            {
+                <TrendChart Key="@($"item-times-{key}")" Title="@L["SessionItemTimesChart"]" Note="@L[set is null ? "SessionItemTimesChartNote" : "SessionItemTimesSetNote"]" Height="220px"
+                            Series="@([itemTimes])" EmptyText="@L["SessionChartEmpty"]"
+                            Options="@RiderSessionChartView.Options(span, itemTimes.Data.Count <= 40, Display.DateTimeCulture)" />
+            }
             <div class="table-scroll mt-4" tabindex="0" role="region" aria-label="@L["SessionEntries"]">
                 <table class="vt-results-table vt-session-table" data-table="entries">
                     <thead>
@@ -311,6 +337,8 @@
     private IReadOnlyList<RiderFlyingEffort> _flying = [];
     private IReadOnlyList<RiderSessionSet> _sets = [];
     private readonly HashSet<int> _expandedSets = [];
+    /// <summary>Open sets whose chart shows speed instead of time per attempt.</summary>
+    private readonly HashSet<int> _setSpeedCharts = [];
     private (IReadOnlyList<RiderSessionSet> Sets, IReadOnlyList<RiderSessionEntryDTO> Entries, EffectiveDisplaySettings Display,
         List<ChartSeries<double>> Series, IReadOnlySet<RiderSessionSampleDTO> Invalid)? _speedCache;
     private string? _error;
@@ -412,6 +440,7 @@
                 .OfType<RiderFlyingEffort>().ToList();
             _sets = RiderSessionSets.Split(_samples);
             _expandedSets.Clear();
+            _setSpeedCharts.Clear();
             if (_sets.Count == 1) _expandedSets.Add(1); // Nothing to choose between: show it.
         }
         catch (HttpRequestException)
@@ -437,7 +466,6 @@
         return cache.Series;
     }
 
-    // The open set's own speed line, without invalid efforts, like the session chart.
     private ChartSeries<double> SetSpeed(RiderSessionSet set) =>
         RiderSessionChartView.Speed(set.Samples, Display, L["SessionSetName", set.Number.ToString(Display.NumberCulture)], _speedCache?.Invalid);
 
@@ -455,6 +483,12 @@
         var names = _detail.Bests.ToDictionary(b => b.StatisticsItemId, b => b.Name);
         var bests = RiderSessionSets.Bests(set, _entries, _detail.Bests.Select(b => b.StatisticsItemId).Where(_shown.Contains).ToList());
         return bests.Count == 0 ? "-" : string.Join(" · ", bests.Select(e => $"{names[e.StatisticsItemId]} {RiderSessionFormat.Result(e.Duration)}"));
+    }
+
+    private void ShowSetSpeed(int number, bool speed)
+    {
+        if (speed) _setSpeedCharts.Add(number);
+        else _setSpeedCharts.Remove(number);
     }
 
     private void ToggleSet(int number)

@@ -10,8 +10,8 @@
       "items": [
         {
           "audience": "riders",
-          "en": "On a session page, open a set to see its own speed chart, its time-per-attempt chart and its results right beneath it, instead of one long list of every result at the bottom. A set's top speed now leaves out invalid efforts, just like the charts.",
-          "nb": "På en øktside åpner du et drag for å se fartsgrafen, grafen over tid per forsøk og resultatene for draget rett under det, i stedet for én lang liste med alle resultatene nederst. Toppfarten for et drag tar nå ikke med ugyldige forsøk, slik som grafene."
+          "en": "On a session page, open a set to see its time-per-attempt chart and its results right beneath it. Switch the chart to Speed to see the set's speed, instead of one long list of every result at the bottom. A set's top speed now leaves out invalid efforts, just like the charts.",
+          "nb": "På en øktside åpner du et drag for å se grafen over tid per forsøk og resultatene for draget rett under det. Bytt grafen til Fart for å se farten i draget, i stedet for én lang liste med alle resultatene nederst. Toppfarten for et drag tar nå ikke med ugyldige forsøk, slik som grafene."
         },
         {
           "audience": "everyone",

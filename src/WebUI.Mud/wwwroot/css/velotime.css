@@ -203,6 +203,7 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-set-bests { overflow-wrap: anywhere; }
 .vt-set-chevron { flex: none; color: var(--vt-text-muted); }
 .vt-set-body { padding: 4px 14px 16px; min-width: 0; }
+.vt-set-chart-switch { max-width: 24rem; }
 @media (max-width: 599.98px) {
     .vt-set-toggle { gap: 8px; padding: 10px 8px; align-items: flex-start; }
     .vt-set-toggle .vt-rank { min-width: 24px; height: 24px; }

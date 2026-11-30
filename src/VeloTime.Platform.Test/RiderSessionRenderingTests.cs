@@ -41,7 +41,8 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains("data-list=\"sets\"", html);
         Assert.Contains("aria-expanded=\"true\"", html); // a single set opens by itself
         Assert.Contains("data-entries=\"set-1\"", html);
-        Assert.Contains("data-chart=\"speed-set-1\"", html);
+        Assert.Contains("data-chart-switch=\"set-1\"", html);
+        Assert.DoesNotContain("data-chart=\"speed-set-1\"", html); // time per attempt is the default
         Assert.DoesNotContain("data-entries=\"session\"", html);
         Assert.Contains("Fastest flying 1,000 m", html);
         Assert.Contains($"href=\"api/me/sessions/{SessionId:D}/entries.csv\"", html);
