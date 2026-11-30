@@ -19,6 +19,11 @@ public class AccessGrant
     public Guid? RevokedBy { get; set; }
     /// <summary>The invite this grant came from, if any.</summary>
     public Guid? InviteId { get; init; }
+    /// <summary>
+    /// The holder's display name when the grant was made (the accepting token's <c>name</c> or <c>preferred_username</c>,
+    /// or the looked-up account for direct grants), so object owners see who holds it without a profile lookup.
+    /// </summary>
+    public string? SubjectName { get; init; }
 
     public bool IsLive(DateTime now) => RevokedAt is null && (ExpiresAt is not { } expires || now < expires);
 }

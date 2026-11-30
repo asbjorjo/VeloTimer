@@ -16,7 +16,7 @@ Access always sees the real user.
 | `GET /api/access/me/snapshot` | any user | `AccessSnapshotDTO` from the caller's live grants only (realm roles are merged by the calling service) |
 | `GET /api/access/grants?objectType=&objectId=&includeRevoked=` | managers of the object | `AccessGrantDTO[]` on one object, newest first (at most 200). `objectType` defaults to `platform`, which takes no `objectId` |
 | `GET /api/access/grants?mine=true` | any user | the caller's own live grants |
-| `POST /api/access/grants` | platform admins | 201 `AccessGrantDTO`; body `CreateAccessGrantRequest(userId, role, objectType, objectId?, expiresAt?)` |
+| `POST /api/access/grants` | platform admins | 201 `AccessGrantDTO`; body `CreateAccessGrantRequest(userId, role, objectType, objectId?, expiresAt?, subjectName?)` |
 | `DELETE /api/access/grants/{id}` | managers of the object, or the holder | `AccessGrantDTO` (revoked). Idempotent |
 | `GET /api/access/invites?objectType=&objectId=` | managers of the object | `AccessInviteDTO[]`, newest first (at most 200) |
 | `POST /api/access/invites` | managers of the object | 201 `AccessInviteCreatedDTO(invite, token)`; body `CreateAccessInviteRequest(role, objectType, objectId?, grantExpiresAt?)`. The token is returned only here |
@@ -40,6 +40,10 @@ invites for a rider.
   themself (400 `scope_mismatch`).
 - The last live `facility-admin` of a facility can only be revoked by a platform admin (409 `last_facility_admin`).
 - Grants may end (`expiresAt`, or `grantExpiresAt` on an invite); an ended grant drops out of the snapshot.
+- `AccessGrantDTO.subjectName` is the holder's display name when the grant was made (nullable, at most 200
+  characters). Accepting an invite records the token's `name` claim, else `preferred_username`, trimmed and cut to 200
+  characters; a direct grant records `CreateAccessGrantRequest.subjectName` (trimmed; longer than 200 returns 400
+  `scope_mismatch`). It is not updated later, and grants made before phase 3 have none.
 
 ## Errors
 

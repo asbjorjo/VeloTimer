@@ -718,6 +718,12 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "subjectName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -925,6 +931,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "subjectName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

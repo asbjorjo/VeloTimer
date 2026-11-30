@@ -103,7 +103,8 @@ facility admin. Only a platform admin can grant `platform-admin`, or `facility-a
 ### Data (schema `access`)
 
 - `grant`: id, subject_user_id, role, object_type (`platform` · `facility` · `rider`), object_id, granted_by,
-  granted_at, expires_at (optional), revoked_at, revoked_by. Revoked rows are kept as the audit trail.
+  granted_at, expires_at (optional), revoked_at, revoked_by, invite_id, subject_name (the holder's display name when
+  granted, phase 3). Revoked rows are kept as the audit trail.
 - `invite`: id, token hash, role, object, created_by, expires_at (7 days), max uses 1, accepted_by, accepted_at.
   Invites avoid a user search, so nobody can browse the user list.
 

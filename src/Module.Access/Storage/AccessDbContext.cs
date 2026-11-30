@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using VeloTime.Module.Access.Interface.Data;
 using VeloTime.Module.Access.Model;
 using VeloTime.Module.Common;
 
@@ -21,6 +22,7 @@ public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options) :
             entity.Property(g => g.Id).ValueGeneratedNever();
             entity.Property(g => g.Role).HasMaxLength(64).UseCollation("C");
             entity.Property(g => g.ObjectType).HasMaxLength(32).UseCollation("C");
+            entity.Property(g => g.SubjectName).HasMaxLength(AccessGrantLimits.SubjectNameMaxLength);
             // A user's snapshot reads their live grants; object pages list the grants on one object.
             entity.HasIndex(g => g.SubjectUserId).HasFilter("revoked_at IS NULL");
             entity.HasIndex(g => new { g.ObjectType, g.ObjectId }).HasFilter("revoked_at IS NULL");

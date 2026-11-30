@@ -1,6 +1,16 @@
 namespace VeloTime.Module.Access.Interface.Data;
 
-/// <summary>A live or revoked grant of one role to one user on one object.</summary>
+/// <summary>Field limits for grants.</summary>
+public static class AccessGrantLimits
+{
+    /// <summary>The longest stored holder display name; longer token names are cut to this length.</summary>
+    public const int SubjectNameMaxLength = 200;
+}
+
+/// <summary>
+/// A live or revoked grant of one role to one user on one object. <paramref name="SubjectName"/> is the holder's display
+/// name recorded when the grant was made (null for older grants or when none was known).
+/// </summary>
 public sealed record AccessGrantDTO(
     Guid Id,
     Guid UserId,
@@ -11,10 +21,15 @@ public sealed record AccessGrantDTO(
     DateTimeOffset GrantedAt,
     DateTimeOffset? ExpiresAt,
     DateTimeOffset? RevokedAt,
-    Guid? RevokedBy);
+    Guid? RevokedBy,
+    string? SubjectName = null);
 
-/// <summary>Grants a role directly to a known user id (platform admins; the WebUI resolves an exact email first).</summary>
-public sealed record CreateAccessGrantRequest(Guid UserId, string Role, string ObjectType, Guid? ObjectId, DateTimeOffset? ExpiresAt = null);
+/// <summary>
+/// Grants a role directly to a known user id (platform admins; the WebUI resolves an exact email first).
+/// <paramref name="SubjectName"/> is the account's display name to record on the grant (at most 200 characters).
+/// </summary>
+public sealed record CreateAccessGrantRequest(Guid UserId, string Role, string ObjectType, Guid? ObjectId, DateTimeOffset? ExpiresAt = null,
+    string? SubjectName = null);
 
 /// <summary>An invite as listed for the people who manage the object; the token itself is shown only once, on creation.</summary>
 public sealed record AccessInviteDTO(

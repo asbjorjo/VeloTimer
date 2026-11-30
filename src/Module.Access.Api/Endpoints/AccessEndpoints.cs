@@ -38,7 +38,10 @@ public static class AccessEndpoints
     {
         var id = AdministrationAuthorization.UserId(user)
                  ?? throw new AccessException(AccessProblemCodes.Forbidden, 403, "A user account is required.");
-        return new AccessActor(id, await resolver.GetAsync(user, ct));
+        // Access keeps the token's claim names (MapInboundClaims = false), so these are the raw OIDC claims.
+        var name = new[] { user.FindFirstValue("name"), user.FindFirstValue("preferred_username") }
+            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+        return new AccessActor(id, await resolver.GetAsync(user, ct), name);
     }
 
     private static async Task<Ok<AccessSnapshotDTO>> MySnapshot(ClaimsPrincipal user, AccessService service, CancellationToken ct)

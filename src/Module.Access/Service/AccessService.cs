@@ -10,8 +10,11 @@ using VeloTime.Module.Access.Storage;
 
 namespace VeloTime.Module.Access.Service;
 
-/// <summary>The caller of an Access operation: their user id and effective permissions (grants plus realm roles).</summary>
-public sealed record AccessActor(Guid UserId, AccessSnapshotDTO Snapshot)
+/// <summary>
+/// The caller of an Access operation: their user id, effective permissions (grants plus realm roles) and display name
+/// from the token (<c>name</c>, else <c>preferred_username</c>), recorded on grants they accept.
+/// </summary>
+public sealed record AccessActor(Guid UserId, AccessSnapshotDTO Snapshot, string? DisplayName = null)
 {
     public bool IsPlatformAdministrator => Snapshot.PlatformAdministrator;
 }
@@ -124,13 +127,17 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
             throw new AccessException(AccessProblemCodes.ScopeMismatch, 400, "Riders always see their own data.");
         var expires = request.ExpiresAt?.UtcDateTime;
         if (expires is { } end && end <= Now) throw new AccessException(AccessProblemCodes.ScopeMismatch, 400, "The end date is in the past.");
+        var name = string.IsNullOrWhiteSpace(request.SubjectName) ? null : request.SubjectName.Trim();
+        if (name?.Length > AccessGrantLimits.SubjectNameMaxLength)
+            throw new AccessException(AccessProblemCodes.ScopeMismatch, 400,
+                $"The subject name is longer than {AccessGrantLimits.SubjectNameMaxLength} characters.");
 
-        var grant = await AddGrantAsync(actor.UserId, request.UserId, role, request.ObjectId, expires, inviteId: null, cancellationToken);
+        var grant = await AddGrantAsync(actor.UserId, request.UserId, role, request.ObjectId, expires, inviteId: null, name, cancellationToken);
         return grant.ToDto();
     }
 
     private async Task<AccessGrant> AddGrantAsync(Guid grantedBy, Guid subject, AccessRoleDefinition role, Guid? objectId, DateTime? expires,
-        Guid? inviteId, CancellationToken cancellationToken)
+        Guid? inviteId, string? subjectName, CancellationToken cancellationToken)
     {
         var now = Now;
         var existing = await db.Grants.Where(g => g.SubjectUserId == subject && g.Role == role.Name && g.ObjectType == role.ObjectType &&
@@ -155,6 +162,7 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
             GrantedAt = now,
             ExpiresAt = expires,
             InviteId = inviteId,
+            SubjectName = subjectName,
         };
         db.Grants.Add(grant);
         await db.SaveChangesAsync(cancellationToken);
@@ -258,7 +266,8 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
 
         invite.AcceptedBy = actor.UserId;
         invite.AcceptedAt = now;
-        var grant = await AddGrantAsync(invite.CreatedBy, actor.UserId, role, invite.ObjectId, invite.GrantExpiresAt, invite.Id, cancellationToken);
+        var grant = await AddGrantAsync(invite.CreatedBy, actor.UserId, role, invite.ObjectId, invite.GrantExpiresAt, invite.Id,
+            DisplayName(actor.DisplayName), cancellationToken);
         return grant.ToDto();
     }
 
@@ -276,6 +285,14 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
         : invite.RevokedAt is not null ? AccessInviteStatuses.Revoked
         : now >= invite.ExpiresAt ? AccessInviteStatuses.Expired
         : AccessInviteStatuses.Open;
+
+    /// <summary>A token display name trimmed and cut to the stored length; blank names are not recorded.</summary>
+    private static string? DisplayName(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var name = value.Trim();
+        return name.Length <= AccessGrantLimits.SubjectNameMaxLength ? name : name[..AccessGrantLimits.SubjectNameMaxLength].TrimEnd();
+    }
 
     private Task EvictAsync(Guid userId, CancellationToken cancellationToken) =>
         cache.RemoveAsync(AccessCacheKeys.Snapshot(userId), cancellationToken).AsTask();
