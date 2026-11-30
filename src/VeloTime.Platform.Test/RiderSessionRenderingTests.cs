@@ -41,6 +41,8 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains("data-table=\"sets\"", html);
         Assert.Contains("Fastest flying 1,000 m", html);
         Assert.Contains($"href=\"api/me/sessions/{SessionId:D}/entries.csv\"", html);
+        Assert.Contains($"href=\"api/me/sessions/{SessionId:D}/activity.fit\"", html);
+        Assert.Contains($"href=\"api/me/sessions/{SessionId:D}/activity.tcx\"", html);
         Assert.Contains("download", html);
         Assert.Contains("<svg", html);
     }

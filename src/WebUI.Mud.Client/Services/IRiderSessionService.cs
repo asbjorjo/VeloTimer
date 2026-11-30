@@ -58,6 +58,11 @@ public static class RiderSessionRoutes
     /// <summary>The session's results as CSV, served by the BFF as a file download.</summary>
     public static string CsvUrl(Guid sessionId, Guid? riderId = null) => $"{SessionsUrl(riderId)}/{sessionId:D}/entries.csv";
 
+    /// <summary>The session as an activity file (<c>fit</c> or <c>tcx</c>) for Strava, Garmin and other training logs
+    /// (docs/session-export-plan.md), served by the BFF as a file download.</summary>
+    public static string ActivityUrl(Guid sessionId, string format, Guid? riderId = null) =>
+        $"{SessionsUrl(riderId)}/{sessionId:D}/activity.{format}";
+
     public static string ListUrl(Guid? facilityId, DateTimeOffset? from, DateTimeOffset? to, int offset, int pageSize, Guid? riderId = null)
     {
         var query = new List<string> { $"offset={offset}", $"pageSize={pageSize}" };

@@ -43,6 +43,10 @@
         <PageHeader Title="@day" Breadcrumbs="@Crumbs(day)"
                     Subtitle="@($"{_facilityName} · {RiderSessionFormat.Clock(Display, session.TimeStart)} – {RiderSessionFormat.Clock(Display, session.TimeEnd)}".TrimStart(' ', '·'))">
             <Actions>
+                <MudButton Href="@RiderSessionRoutes.ActivityUrl(session.Id, "fit", _rider)" StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Text"
+                           UserAttributes="@(new Dictionary<string, object> { ["download"] = "", ["title"] = L["SessionExportFitHint"].Value })">@L["SessionExportFit"]</MudButton>
+                <MudButton Href="@RiderSessionRoutes.ActivityUrl(session.Id, "tcx", _rider)" StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Text"
+                           UserAttributes="@(new Dictionary<string, object> { ["download"] = "", ["title"] = L["SessionExportTcxHint"].Value })">@L["SessionExportTcx"]</MudButton>
                 <MudButton Href="@RiderSessionRoutes.CsvUrl(session.Id, _rider)" StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Text"
                            UserAttributes="@(new Dictionary<string, object> { ["download"] = "" })">@L["SessionExportCsv"]</MudButton>
             </Actions>

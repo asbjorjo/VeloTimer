@@ -78,6 +78,20 @@ public sealed partial class WebUiBffTests
             Assert.Equal(HttpStatusCode.OK, csv.StatusCode);
             Assert.Equal("text/csv", csv.Content.Headers.ContentType!.MediaType);
         }
+        // Coaches download activity files of a coached rider's session (docs/session-export-plan.md).
+        using (var fit = await client.GetAsync(RiderSessionRoutes.ActivityUrl(CoachSession, "fit", CoachRider)))
+        {
+            Assert.Equal(HttpStatusCode.OK, fit.StatusCode);
+            Assert.Equal("application/vnd.ant.fit", fit.Content.Headers.ContentType!.MediaType);
+            Assert.Equal((byte)'.', (await fit.Content.ReadAsByteArrayAsync())[8]); // ".FIT" signature
+        }
+        using (var tcx = await client.GetAsync(RiderSessionRoutes.ActivityUrl(CoachSession, "tcx", CoachRider)))
+        {
+            Assert.Equal(HttpStatusCode.OK, tcx.StatusCode);
+            Assert.Contains("TrainingCenterDatabase", await tcx.Content.ReadAsStringAsync());
+        }
+        using (var gpx = await client.GetAsync(RiderSessionRoutes.ActivityUrl(CoachSession, "gpx", CoachRider)))
+            Assert.Equal(HttpStatusCode.NotFound, gpx.StatusCode);
 
         var calls = ((PlatformServiceTests.TestProxy)(object)statistics).Calls;
         Assert.Equal(
@@ -86,7 +100,9 @@ public sealed partial class WebUiBffTests
             nameof(Wire.IStatisticsClient.ListRiderRidingSessionEntriesAsync), nameof(Wire.IStatisticsClient.ListRiderRidingSessionSamplesAsync),
             nameof(Wire.IStatisticsClient.GetRiderItemSessionTrendAsync), nameof(Wire.IStatisticsClient.GetRiderSessionItemsAsync),
             nameof(Wire.IStatisticsClient.GetRiderProfileAsync), nameof(Wire.IStatisticsClient.GetRiderProfileAsync),
-            nameof(Wire.IStatisticsClient.GetRiderRidingSessionAsync), nameof(Wire.IStatisticsClient.ListRiderRidingSessionEntriesAsync)
+            nameof(Wire.IStatisticsClient.GetRiderRidingSessionAsync), nameof(Wire.IStatisticsClient.ListRiderRidingSessionEntriesAsync),
+            nameof(Wire.IStatisticsClient.GetRiderRidingSessionAsync), nameof(Wire.IStatisticsClient.ListRiderRidingSessionSamplesAsync),
+            nameof(Wire.IStatisticsClient.GetRiderRidingSessionAsync), nameof(Wire.IStatisticsClient.ListRiderRidingSessionSamplesAsync)
         ], calls.Select(call => call.Method.Name));
         Assert.All(calls.Take(7).Concat(calls.Skip(8)), call => Assert.Equal(CoachRider, call.Arguments[0]));
         Assert.Equal(CoachSession, calls[1].Arguments[1]);

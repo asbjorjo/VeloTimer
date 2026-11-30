@@ -41,7 +41,9 @@ The rider's entries in the session, valid or not, ordered by end time, optionall
 
 `GET /api/statistics/me/sessions/{id}/samples` (`ListOwnRidingSessionSamples`)
 
-The session's samples in start-time order, at most 5000; `Truncated` is true when there were more.
+The session's samples in start-time order, at most 5000; `Truncated` is true when there were more. Each sample
+carries `ClosedLoopDistanceMetres`, the full lap length of the layout ridden, or null when Facilities has no
+closed-loop evidence; session exports use it to split laps (docs/session-export-plan.md).
 
 ## Trend
 

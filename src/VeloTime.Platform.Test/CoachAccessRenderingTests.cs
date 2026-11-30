@@ -102,6 +102,8 @@ public sealed class CoachAccessRenderingTests
         Assert.Contains("Kari Rider", html);
         Assert.Contains("0:17.500", html); // the same results as the rider sees
         Assert.Contains($"href=\"api/riders/{Coached:D}/sessions/{SessionId:D}/entries.csv\"", html);
+        Assert.Contains($"href=\"api/riders/{Coached:D}/sessions/{SessionId:D}/activity.fit\"", html);
+        Assert.Contains($"href=\"api/riders/{Coached:D}/sessions/{SessionId:D}/activity.tcx\"", html);
         Assert.Contains($"href=\"sessions?rider={Coached:D}\"", html); // breadcrumb back to the rider's list
         Assert.All(sessions.Calls, call => Assert.Equal(Coached, call.Rider));
         Assert.DoesNotContain(sessions.Calls, call => call.Method == nameof(IRiderSessionService.SaveSelectedItemsAsync));
