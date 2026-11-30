@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
-using VeloTime.Module.Common;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Timing.Interface.Data;
 using VeloTime.Module.Timing.Model;
 using VeloTime.Module.Timing.Service;
@@ -11,7 +11,7 @@ internal static class RejectedPassingEndpoints
 {
     internal static void MapRejectedPassingEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var rejected = endpoints.MapGroup("/rejected-passings").RequireAuthorization(AdministrationAuthorization.TimingPolicy)
+        var rejected = endpoints.MapGroup("/rejected-passings").RequireAuthorization(AccessPolicies.Timing)
             .WithTags(["RejectedPassings"]);
         rejected.MapGet("", List).WithName("GetRejectedPassings")
             .WithSummary("List agent passings Timing could not resolve, most recently seen first");

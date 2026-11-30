@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using VeloTime.Module.Common;
+using VeloTime.Module.Access.Interface;
 using VeloTime.WebUI.Mud.Client.Services;
 
 namespace VeloTime.WebUI.Mud.Endpoints;
@@ -8,7 +8,7 @@ internal static class LoopHealthEndpoints
 {
     internal static void MapLoopHealthEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var health = endpoints.MapGroup("/admin/timing").RequireAuthorization(AdministrationAuthorization.TimingViewPolicy);
+        var health = endpoints.MapGroup("/admin/timing").RequireAuthorization(AccessPolicies.TimingView);
         health.MapGet("/loop-health", async ([FromServices] ILoopHealthAdministrationService service, HttpContext http, CancellationToken cancellationToken) =>
         {
             http.Response.Headers.CacheControl = "no-store";

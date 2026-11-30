@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using VeloTime.Module.Common;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Storage;
@@ -15,9 +15,9 @@ internal static class OwnerProfileEndpoints
         endpoints.MapGet("/owner-profiles/me", GetOwnProfile).RequireAuthorization()
             .WithName("GetOwnOwnerProfile").WithSummary("Get the authenticated user's Statistics display name");
         var admin = endpoints.MapGroup("/admin/owner-profiles");
-        admin.MapGet("/search", Search).RequireAuthorization(AdministrationAuthorization.TransponderStatusAdminPolicy).WithName("SearchOwnerProfiles")
+        admin.MapGet("/search", Search).RequireAuthorization(AccessPolicies.TransponderStatus).WithName("SearchOwnerProfiles")
             .WithSummary("Search owner profile names for transponder administration");
-        admin.MapPost("/resolve", Resolve).RequireAuthorization(AdministrationAuthorization.TransponderStatusAdminPolicy).WithName("ResolveOwnerProfiles")
+        admin.MapPost("/resolve", Resolve).RequireAuthorization(AccessPolicies.TransponderStatus).WithName("ResolveOwnerProfiles")
             .WithSummary("Resolve a bounded batch of owner profile names for transponder administration");
     }
 

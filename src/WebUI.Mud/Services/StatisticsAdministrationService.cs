@@ -1,8 +1,8 @@
 using System.Net;
 using System.Globalization;
 using System.Text.Json;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Statistics.Client;
-using VeloTime.Module.Common;
 using VeloTime.WebUI.Mud.Client.Services;
 using Contracts = VeloTime.Module.Statistics.Interface.Data;
 using TimingContracts = VeloTime.Module.Timing.Interface.Data;
@@ -14,7 +14,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 {
     public Task<StatisticsEntryContributionsDTO> GetEntryContributionsAsync(Guid entryId, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.EntriesModeratePolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.EntriesModerate, cancellationToken);
         AdminStatisticsEntrySamplesDTO response;
         Contracts.AdminStatisticsSampleDTO[] samples;
         try
@@ -87,7 +87,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
     public async Task<IReadOnlyDictionary<Guid, string>> GetCoursePointNamesAsync(IReadOnlyList<Guid> coursePointIds,
         CancellationToken cancellationToken = default)
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.ReferencePolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.References, cancellationToken);
         if (coursePointIds is null || coursePointIds.Count > 1000 || coursePointIds.Contains(Guid.Empty))
             throw new HttpRequestException("Supply at most 1000 nonempty course-point IDs.", null, HttpStatusCode.BadRequest);
         try
@@ -124,7 +124,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 
     public Task<Contracts.AdminStatisticsEntriesPageDTO> ListEntriesAsync(Contracts.GetAdminStatisticsEntriesRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.EntriesModeratePolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.EntriesModerate, cancellationToken);
         var page = await client.ListAdminStatisticsEntriesAsync(request.FacilityId, request.StatisticsItemId,
             request.StatisticsItemConfigId, request.TransponderId, request.IsValid,
             request.Cursor is { } cursor ? StatisticsEntriesQuery.EncodeCursor(cursor) : null,
@@ -138,7 +138,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 
     public Task<Contracts.AdminStatisticsEntryDTO> SetManualInvalidationAsync(Guid id, Contracts.StatisticsEntryManualInvalidationRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.EntriesModeratePolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.EntriesModerate, cancellationToken);
         var entry = await client.SetStatisticsEntryManualInvalidationAsync(id, new StatisticsEntryManualInvalidationRequest
         {
             IsManuallyInvalidated = request.IsManuallyInvalidated, Note = request.Note
@@ -191,7 +191,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
     private async Task<IReadOnlyList<Contracts.StatisticsItemDTO>> GetItemsCoreAsync(CancellationToken cancellationToken)
     {
         var snapshots = await cache.GetAdminAsync(
-            AdministrationAuthorization.StatisticsPolicy, "statistics-admin-items", "statistics-item-distance-mode-v2",
+            AccessPolicies.Statistics, "statistics-admin-items", "statistics-item-distance-mode-v2",
             (IStatisticsClient factoryClient, CancellationToken token) => Execute(async () =>
                 (await factoryClient.ListStatisticsItemsAsync(token)
                     ?? throw new InvalidDataException("The statistics item list is missing."))
@@ -203,7 +203,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
     private async Task<IReadOnlyList<Contracts.StatisticsConfigurationDTO>> GetConfigurationsCoreAsync(CancellationToken cancellationToken)
     {
         var snapshots = await cache.GetAdminAsync(
-            AdministrationAuthorization.StatisticsPolicy, "statistics-admin-configurations", "all-configurations-required-points-v3",
+            AccessPolicies.Statistics, "statistics-admin-configurations", "all-configurations-required-points-v3",
             (IStatisticsClient factoryClient, CancellationToken token) => Execute(async () =>
                 (await factoryClient.ListStatisticsConfigurationsAsync(null, token)
                     ?? throw new InvalidDataException("The statistics configuration list is missing."))
@@ -215,7 +215,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 
     public Task SaveItemAsync(Guid? id, Contracts.SaveStatisticsItemRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
         var body = new SaveStatisticsItemRequest
         {
             Name = request.Name, Description = request.Description, Distance = request.Distance,
@@ -232,7 +232,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 
     public Task DeleteItemAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
         await AdministrationClientCall.ExecuteNoContent(() => client.DeleteStatisticsItemAsync(id, cancellationToken));
         await cache.InvalidateTagAsync(DefinitionsTag, "deleting a statistics item");
         return true;
@@ -240,7 +240,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 
     public Task SaveConfigurationAsync(Guid? id, Contracts.SaveStatisticsConfigurationRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
         var body = new SaveStatisticsConfigurationRequest
         {
             StatisticsItemId = request.StatisticsItemId, Type = (int)request.Type, CoursePointStart = request.CoursePointStart,
@@ -264,7 +264,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 
     public Task DeleteConfigurationAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
         await AdministrationClientCall.ExecuteNoContent(() => client.DeleteStatisticsConfigurationAsync(id, cancellationToken));
         await cache.InvalidateTagAsync(DefinitionsTag, "deleting a statistics configuration");
         return true;
@@ -304,7 +304,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 
     public Task<Contracts.RecomputeOverviewDTO> GetRecomputeOverviewAsync(CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
         var overview = await client.GetStatisticsRecomputeOverviewAsync(cancellationToken)
             ?? throw new InvalidDataException("The statistics recompute overview is missing.");
         var backlog = overview.Backlog ?? throw new InvalidDataException("The statistics recompute backlog is missing.");
@@ -318,7 +318,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 
     public Task<Contracts.RecomputeJobDTO> CreateRecomputeJobAsync(Contracts.CreateRecomputeJobRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
         try
         {
             return MapJob(await client.CreateStatisticsRecomputeJobAsync(new CreateRecomputeJobRequest

@@ -23,7 +23,7 @@ internal static class AccessBffEndpoints
         var admin = endpoints.MapGroup(AdminRoot).RequireAuthorization(new AuthorizeAttribute
         {
             AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme,
-            Policy = AdministrationAuthorization.AccessPolicy
+            Policy = AccessPolicies.Access
         }).ExcludeFromDescription();
         admin.AddEndpointFilter(Guard);
         admin.MapGet("/grants", (string? objectType, Guid? objectId, bool? includeRevoked, IAccessAdministrationService service, CancellationToken ct) =>

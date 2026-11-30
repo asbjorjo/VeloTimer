@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using VeloTime.Module.Common;
+using VeloTime.Module.Access.Interface;
 using VeloTime.WebUI.Mud.Client.Services;
 
 namespace VeloTime.WebUI.Mud.Endpoints;
@@ -17,5 +17,5 @@ internal static class TranspondersSeenEndpoints
         {
             http.Response.Headers.CacheControl = "no-store";
             return Results.Ok(await service.ListAsync(facilityId, days, cancellationToken));
-        }).RequireAuthorization(AdministrationAuthorization.TranspondersSeenPolicy);
+        }).RequireAuthorization(AccessPolicies.TranspondersSeen);
 }

@@ -25,12 +25,12 @@ internal static class InstallationEndpoints
         installations.MapGet("{id}", GetInstallationById);
         installations.MapGet("{id}/facility-assignments", GetFacilityAssignments).WithName("GetInstallationFacilityAssignments");
         // Facility-scoped like /admin/installations: creating needs the platform, edits need the current and new facility.
-        installations.MapPost("", CreateInstallation).RequireAuthorization(AdministrationAuthorization.InstallationsPolicy).AddEndpointFilter<AdministrationDependencyFilter>()
+        installations.MapPost("", CreateInstallation).RequireAuthorization(AccessPolicies.Installations).AddEndpointFilter<AdministrationDependencyFilter>()
             .Produces(StatusCodes.Status403Forbidden);
-        installations.MapPut("{id}", UpdateInstallation).RequireAuthorization(AdministrationAuthorization.InstallationsPolicy).AddEndpointFilter<AdministrationDependencyFilter>()
+        installations.MapPut("{id}", UpdateInstallation).RequireAuthorization(AccessPolicies.Installations).AddEndpointFilter<AdministrationDependencyFilter>()
             .Produces(StatusCodes.Status403Forbidden);
 
-        installations.MapDelete("{id}", DeleteInstallation).RequireAuthorization(AdministrationAuthorization.InstallationsPolicy).AddEndpointFilter<AdministrationDependencyFilter>()
+        installations.MapDelete("{id}", DeleteInstallation).RequireAuthorization(AccessPolicies.Installations).AddEndpointFilter<AdministrationDependencyFilter>()
             .RequireInstallationManage();
     }
     static async Task<Ok<IEnumerable<InstallationDTO>>> ListInstallations(TimingDbContext storage, [FromQuery] Guid? FacilityId)

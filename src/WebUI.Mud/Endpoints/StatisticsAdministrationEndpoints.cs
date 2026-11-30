@@ -1,4 +1,4 @@
-using VeloTime.Module.Common;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.WebUI.Mud.Client.Services;
 
@@ -8,15 +8,15 @@ internal static class StatisticsAdministrationEndpoints
 {
     internal static void MapStatisticsAdministrationEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var statistics = endpoints.MapGroup("/admin/statistics").RequireAuthorization(AdministrationAuthorization.StatisticsPolicy);
+        var statistics = endpoints.MapGroup("/admin/statistics").RequireAuthorization(AccessPolicies.Statistics);
         // Entry moderation is an entry gate of its own: Statistics checks entries.moderate on each entry's facility,
         // and Statistics.Admin (definitions) no longer opens it.
-        var entries = endpoints.MapGroup("/admin/statistics").RequireAuthorization(AdministrationAuthorization.EntriesModeratePolicy);
+        var entries = endpoints.MapGroup("/admin/statistics").RequireAuthorization(AccessPolicies.EntriesModerate);
         entries.MapGet("/entries/{id:guid}/contributions", async (Guid id,
             IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
             TypedResults.Ok(await service.GetEntryContributionsAsync(id, cancellationToken)));
         // Course-point names are public; any administrator may resolve them (entry and definition pages alike).
-        endpoints.MapGroup("/admin/statistics").RequireAuthorization(AdministrationAuthorization.ReferencePolicy).MapPost("/course-point-names/resolve", async (Guid[] coursePointIds,
+        endpoints.MapGroup("/admin/statistics").RequireAuthorization(AccessPolicies.References).MapPost("/course-point-names/resolve", async (Guid[] coursePointIds,
             IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
             TypedResults.Ok(await service.GetCoursePointNamesAsync(coursePointIds, cancellationToken)));
         entries.MapGet("/entries", async (HttpContext http, IStatisticsAdministrationService service, CancellationToken cancellationToken) =>

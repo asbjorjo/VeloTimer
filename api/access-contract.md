@@ -198,3 +198,15 @@ audit of the selected scope under "Access history" (loaded when opened and again
 shows the rider's own as a collapsible "Coach history" through `GET /api/access/me/coach-history` (any signed-in rider,
 only their own object). Both show the time in the browser's zone, the localized kind (a grant says "via invite" when it
 has an `inviteId`, else "directly"), the role and the names, "Unknown user" for an unnamed person, and never ids.
+
+### Requirement tests
+
+The permission matrix (`src/Module.Access.Api.Test/AccessPermissionMatrixTests.cs`) writes out, for every catalogue
+role on its scope, `velotime-admin`, the two service realm roles, a plain user and an anonymous caller, which named
+policies pass and what `Has` answers on facility F, another facility, the platform, rider R and another rider, plus
+`HasGrantOn("rider.view", Rider(R))`. It runs through Access's grant expansion and the server authorization pipeline,
+and its expectations are literal, so a change to the role catalogue or the policy table fails it until this contract
+and the matrix are updated together. Each API test project and `VeloTime.Platform.Test` (the WebUI host) also has an
+endpoint inventory (`EndpointAuthorizationTests`, `src/TestSupport/EndpointAuthorizationInventory.cs`): every route
+must carry authorization metadata unless it is in that host's explicit list of public routes, and a route with an
+`admin` segment can never be public.

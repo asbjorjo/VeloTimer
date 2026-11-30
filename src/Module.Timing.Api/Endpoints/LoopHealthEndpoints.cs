@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Common;
 using VeloTime.Module.Timing.Interface.Data;
 using VeloTime.Module.Timing.Service;
@@ -16,7 +17,7 @@ internal static class LoopHealthEndpoints
 
     internal static void MapLoopHealthEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var admin = endpoints.MapGroup("/admin").RequireAuthorization(AdministrationAuthorization.TimingViewPolicy)
+        var admin = endpoints.MapGroup("/admin").RequireAuthorization(AccessPolicies.TimingView)
             .WithTags(["LoopHealth"]);
         admin.MapGet("/loop-health", GetOverview).WithName("GetLoopHealthOverview")
             .WithSummary("Current state of every loop: latest status sample and the last hour's passings");

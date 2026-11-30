@@ -31,7 +31,7 @@ public static class DisplayEndpoints
             .Produces(StatusCodes.Status304NotModified).ProducesProblem(404);
 
         var admin = app.MapGroup("").WithTags("DisplaysAdministration").AddEndpointFilter(Problems)
-            .RequireAuthorization(AdministrationAuthorization.DisplaysPolicy)
+            .RequireAuthorization(AccessPolicies.Displays)
             .ProducesProblem(401).ProducesProblem(403);
         admin.MapGet(DisplayRoutes.Administration, List).WithName("ListDisplays");
         admin.MapPost(DisplayRoutes.Administration, Create).WithName("CreateDisplay")
@@ -54,7 +54,7 @@ public static class DisplayEndpoints
             .ProducesProblem(404).ProducesProblem(409);
 
         var references = app.MapGroup("/api/displays/references").WithTags("DisplaysReferences")
-            .RequireAuthorization(AdministrationAuthorization.ReferencePolicy).ProducesProblem(401).ProducesProblem(403);
+            .RequireAuthorization(AccessPolicies.References).ProducesProblem(401).ProducesProblem(403);
         references.MapGet("/facilities/{id:guid}/dependencies", FacilityDependencies).WithName("GetDisplayFacilityDependencies");
     }
 

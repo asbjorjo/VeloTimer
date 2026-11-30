@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Data;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Common;
 using VeloTime.Module.Facilities.Interface.Data;
 using VeloTime.Module.Facilities.Api;
@@ -22,7 +23,7 @@ internal static class FacilityAdministrationEndpoints
         // Facilities.Admin and CoursePointTimingLink.Write are entry gates (held on any facility); the filters check
         // the facility in the route, or the coursepoint's facility, and answer 403 otherwise.
         var layouts = endpoints.MapGroup("/facility/{facilityId:guid}/layouts")
-            .RequireAuthorization(AdministrationAuthorization.FacilitiesPolicy).AddEndpointFilter<AdministrationDependencyFilter>()
+            .RequireAuthorization(AccessPolicies.Facilities).AddEndpointFilter<AdministrationDependencyFilter>()
             .AddEndpointFilter(FacilityAccess.RequireFacilityManage).ProducesProblem(StatusCodes.Status403Forbidden);
         layouts.MapPost("", CreateLayout).WithName("CreateCourseLayout");
         layouts.MapDelete("/{id:guid}", DeleteLayout).WithName("DeleteCourseLayout");
@@ -40,13 +41,13 @@ internal static class FacilityAdministrationEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithDescription("Sets whether the facility runs the layout over [ValidFromUtc, ValidToUtc). Statistics recompute results in the interval.");
         endpoints.MapPut("/coursepoint/{id:guid}/timing-link", SetTimingLink)
-            .RequireAuthorization(AdministrationAuthorization.TimingLinkPolicy).AddEndpointFilter<AdministrationDependencyFilter>()
+            .RequireAuthorization(AccessPolicies.TimingLink).AddEndpointFilter<AdministrationDependencyFilter>()
             .AddEndpointFilter(FacilityAccess.RequireCoursePointTimingLink).ProducesProblem(StatusCodes.Status403Forbidden)
             .WithName("SetCoursePointTimingLink")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
         endpoints.MapPut("/coursepoint/{id:guid}/timing-association", SetTimingAssociation)
-            .RequireAuthorization(AdministrationAuthorization.TimingLinkPolicy).AddEndpointFilter<AdministrationDependencyFilter>()
+            .RequireAuthorization(AccessPolicies.TimingLink).AddEndpointFilter<AdministrationDependencyFilter>()
             .AddEndpointFilter(FacilityAccess.RequireCoursePointTimingLink).ProducesProblem(StatusCodes.Status403Forbidden)
             .WithName("SetCoursePointTimingAssociation")
             .Produces<SetCoursePointTimingAssociationResponse>()
@@ -54,14 +55,14 @@ internal static class FacilityAdministrationEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound);
         endpoints.MapGet("/coursepoint/{id:guid}/timing-associations", GetTimingAssociations)
-            .RequireAuthorization(AdministrationAuthorization.TimingLinkPolicy)
+            .RequireAuthorization(AccessPolicies.TimingLink)
             .AddEndpointFilter(FacilityAccess.RequireCoursePointTimingLink).ProducesProblem(StatusCodes.Status403Forbidden)
             .WithName("GetCoursePointTimingAssociations")
             .Produces<IReadOnlyList<CoursePointTimingAssociationSnapshot>>()
             .Produces(StatusCodes.Status404NotFound)
             .WithDescription("Returns effective association history/schedule, not actor audit history. Backdated corrections publish a change event, and Statistics recompute results in the affected interval.");
 
-        var references = endpoints.MapGroup("/references").RequireAuthorization(AdministrationAuthorization.ReferencePolicy);
+        var references = endpoints.MapGroup("/references").RequireAuthorization(AccessPolicies.References);
         references.MapGet("/facilities/{id:guid}", async (Guid id, FacilityDbContext storage, CancellationToken cancellationToken) =>
             await storage.Set<Facility>().AnyAsync(facility => facility.Id == id, cancellationToken)
                 ? Results.Ok(new EntityReference(id, id)) : Results.NotFound()).Produces<EntityReference>();

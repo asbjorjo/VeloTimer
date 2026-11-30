@@ -1,6 +1,6 @@
 # Fine-grained access control
 
-Status: approved plan; phases 1–3 implemented (see [api/access-contract.md](../api/access-contract.md)); phase 4 in progress. Decisions confirmed by the owner on 2026-11-30. Surveyed `v2` at
+Status: approved plan; phases 1–4 implemented (see [api/access-contract.md](../api/access-contract.md)). Decisions confirmed by the owner on 2026-11-30. Surveyed `v2` at
 2.1.0-alpha.92 on 2026-11-29.
 
 ## Summary
