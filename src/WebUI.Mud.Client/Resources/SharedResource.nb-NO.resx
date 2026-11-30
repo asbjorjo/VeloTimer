@@ -1084,7 +1084,7 @@
     <value>Diagram over banelayout</value>
   </data>
   <data name="CourseLayoutDiagramHelp" xml:space="preserve">
-    <value>Segmentene tegnet i skala rundt én runde, i kjørerekkefølge. Fylte punkter har en tidtakersløyfe.</value>
+    <value>Segmentene tegnet i skala rundt én runde, i kjørerekkefølge. To punkter en halv runde fra hverandre, som forfølgelseslinjene, plasseres midt på langsidene. Fylte punkter har en tidtakersløyfe.</value>
   </data>
   <data name="NotificationsEdit" xml:space="preserve"><value>Rediger varsel</value></data>
   <data name="NotificationsNoneMatch" xml:space="preserve"><value>Ingen varsler passer med filtrene.</value></data>

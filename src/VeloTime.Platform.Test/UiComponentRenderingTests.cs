@@ -223,6 +223,31 @@ public sealed class UiComponentRenderingTests
     }
 
     [Fact]
+    public void TrackGeometry_TurnsPursuitLinesToTheMiddleOfTheStraights()
+    {
+        // A 250 m track: finish, 200 m line after 50 m, green after 110 m, 100 m line after 150 m, red 15 m before the finish.
+        double[] points = [0, 50 / 250.0, 110 / 250.0, 150 / 250.0, 235 / 250.0];
+        var rotation = TrackGeometry.Rotation(points);
+        Assert.Equal(235 / 250.0, rotation, 6);
+        var (redX, redY) = TrackGeometry.At(235 / 250.0 - rotation);
+        var (greenX, greenY) = TrackGeometry.At(110 / 250.0 - rotation);
+        Assert.Equal(TrackGeometry.Width / 2, redX, 3);
+        Assert.Equal(TrackGeometry.Height - TrackGeometry.Inset, redY, 3);
+        Assert.Equal(TrackGeometry.Width / 2, greenX, 3);
+        Assert.Equal(TrackGeometry.Inset, greenY, 3);
+        var (finishX, finishY) = TrackGeometry.At(0 - rotation);
+        Assert.True(finishX > TrackGeometry.Width / 2);
+        Assert.Equal(TrackGeometry.Height - TrackGeometry.Inset, finishY, 3);
+    }
+
+    [Fact]
+    public void TrackGeometry_KeepsTheCourseStartWithoutPursuitLines()
+    {
+        Assert.Equal(0, TrackGeometry.Rotation([0, 0.2]));
+        Assert.Equal(0, TrackGeometry.Rotation([0, 0.5]));
+    }
+
+    [Fact]
     public async Task TrackDiagram_DrawsOneArcPerSegmentAndMarksTimedPoints()
     {
         var html = await Render<TrackDiagram>(new()
