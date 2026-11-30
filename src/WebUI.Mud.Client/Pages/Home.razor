@@ -85,13 +85,6 @@
             </div>
         }
     </PageSection>
-
-    <PageSection Title="@L["BestTimesLast30Days"]">
-        @if (Display.IsReady)
-        {
-            <StatisticsTable FacilityId="_facilityId" From="@_periodEnd.AddDays(-30)" To="@_periodEnd" />
-        }
-    </PageSection>
 </MudContainer>
 
 @code {
@@ -104,7 +97,6 @@
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private readonly CancellationTokenSource _lifetime = new();
-    private readonly DateTimeOffset _periodEnd = DateTimeOffset.UtcNow;
     private IReadOnlyList<FacilityView> _facilities = [];
     private IReadOnlyList<BestStatisticsResultView>? _best;
     private ActivitySummaryDTO? _activity;
