@@ -109,10 +109,10 @@ Statistics adds rider-scoped reads with the same shapes as the `/me` routes:
 
 | Route | Same as |
 | --- | --- |
-| `GET /api/statistics/riders/{riderId}/profile` | the rider's profile name (private or not) for the coach switcher |
+| `GET /api/statistics/riders/{riderId}/profile` | the rider's profile name and public flag (private or not) as `RiderProfileDTO`, for the coach switcher; 404 without a profile |
 | `GET /api/statistics/riders/{riderId}/session-items` | `GET /me/session-items` (read only; no PUT) |
 | `GET /api/statistics/riders/{riderId}/items/{statisticsItemId}/session-bests` | `GET /me/items/{id}/session-bests` |
-| `GET /api/statistics/riders/{riderId}/riding-sessions` | `GET /me/riding-sessions` |
+| `GET /api/statistics/riders/{riderId}/riding-sessions` | `GET /me/sessions` |
 | `GET /api/statistics/riders/{riderId}/riding-sessions/{id}` (+ `/entries`, `/samples`) | the `/me` session routes |
 
 Anyone else gets 403. Access records a display name for each grant's holder (`subjectName`, from the `name` or
