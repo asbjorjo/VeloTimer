@@ -409,7 +409,7 @@ container units only under `@supports (width: 1cqmin)`, and portrait screens sta
 The editor's General tab shows the basic address with a copy button and an "Open basic screen" link, and the list's
 row actions can open it.
 
-Admins with the `Displays.Admin` policy (realm role `displays-admin` or `velotime-admin`) manage screens under
+Admins with the `Displays.Admin` policy (`displays.manage` on the platform, see [Access control](#access-control)) manage screens under
 **Info screens** in the admin rail. `/admin/displays` lists every screen with its address, facility, page count,
 on/off state and last seen time (browser-local; "Online" within two minutes), filtered by facility and text, with
 actions to edit, open the screen, duplicate (the copy starts turned off) and delete. `/admin/displays/{id}` edits
@@ -601,21 +601,43 @@ create a new layout instead. Relationship cache entries are invalidated after ed
 Layout or timing-point saves that succeed before a separate link operation fails
 report the partial save explicitly and retain the saved ID for retry.
 
-Keycloak realm roles are mapped at authentication into explicit `velotime_permission`
-claims. The `velotime-admin` permission grants all modules; `facilities-admin`,
-`timing-admin`, and `statistics-admin` grant their respective modules. Timing admins
-also receive the scoped coursepoint/timing-point linking permission, without broader
-Facilities write access. APIs, BFF routes, pages, and navigation all use named
-permission policies; they do not authorize with role checks. Ordinary accounts do not
-receive administrator permissions automatically.
+#### Access control
+
+Keycloak handles sign-in only. Who may do what comes from the Access module (`Module.Access`, schema `access`;
+see [docs/access-control-plan.md](docs/access-control-plan.md) and [api/access-contract.md](api/access-contract.md)).
+A grant gives one user one role on one object: the platform, a facility or a rider. The fixed role catalogue is
+`platform-admin`, `statistics-definitions-admin` (platform), `facility-admin`, `facility-display-admin`,
+`facility-timing-viewer` (facility) and `coach` (rider). Roles expand to permissions such as `displays.manage` or
+`transponders.view`; services check permissions, never role names.
+
+Every API, BFF route, page and navigation entry uses the named policies in `AccessPolicies`
+(`Module.Access.Interface`), shared by the servers and the WebAssembly client. A service builds the caller's
+snapshot from two parts: the realm roles in the token (`velotime-admin` is the break-glass platform admin;
+the service roles `statistics-processor` and `velotime-users-migration` map to platform permissions) and the
+caller's grants, fetched from Access `GET /api/access/me/snapshot` with the caller's own token. The grant part is
+cached for 30 seconds in the shared module cache (key `velotime:access:snapshot:v1:{userId}`); Access removes the
+key when a user's grants change and the Redis backplane evicts it on every replica. If Access is unreachable and
+nothing is cached, protected routes fail closed with 503. The WebUI adds the snapshot to the signed-in user as
+`velotime_access` claims so the browser shows the same navigation; servers always re-check.
+
+In phase 1 every administration policy needs its permission on the platform, so facility and rider grants are
+recorded and shown but do not yet open facility pages (phase 2) or rider data (phase 3). `/admin/access` lists
+and revokes grants, grants a role to an exact email address (platform admins only) and creates single-use invite
+links (`/invite/{token}`, valid for seven days). A facility admin manages access on their own facility; the last
+facility admin can only be removed by a platform admin. Granting by email looks the account up in Keycloak with
+the signed-in admin's delegated token, so it needs the read-only `query-users`/`view-users` client roles described
+below (the `velotime-admin` composite has them); admins without them use invite links.
+
+The old human realm roles `facilities-admin`, `timing-admin`, `statistics-admin` and `displays-admin` no longer
+grant anything. After deploying, give existing administrators a `platform-admin` (or narrower) grant from
+`/admin/access` while signed in with `velotime-admin`, then remove the old roles from Keycloak.
 
 Statistics profile mutations (`POST /api/statistics/profiles` and
-`PUT`/`DELETE /api/statistics/profiles/{userId}`) require the `statistics-admin`
-or `velotime-admin` realm role through the Statistics administrator permission
-policy. A `Statistics.Write` scope alone no longer grants write access.
+`PUT`/`DELETE /api/statistics/profiles/{userId}`) require the `Statistics.Admin`
+policy (`statistics.definitions.manage` on the platform). A `Statistics.Write` scope alone no longer grants write access.
 Profile list and detail reads remain available to authenticated callers.
-The users-migration service account must include `statistics-admin` (or
-`velotime-admin`) in its access token's `realm_access.roles`; assigning a role
+The users-migration service account must include the `velotime-users-migration` realm role
+in its access token's `realm_access.roles`; assigning a role
 in Keycloak is insufficient if client scope mappings exclude it from the token.
 Obtain a fresh service-account token after changing role or scope mappings.
 
@@ -631,9 +653,9 @@ Creation and ensure reject an empty user ID or blank profile name.
 
 #### Legacy ownership migration
 
-The users-migration service account also needs `timing-admin` (or `velotime-admin`)
-in its access token. The checked-in `velotime-users-migration` composite role grants
-both Timing and Statistics administration; existing realms must be updated separately.
+The users-migration service account needs the `velotime-users-migration` realm role in its
+access token, which Access maps to `timing.manage` and `statistics.definitions.manage` on the
+platform; existing realms must be updated separately.
 
 Before any ownership writes, the worker validates legacy periods and groups them by
 rider and canonical X2 transponder ID. It merges duplicates, overlaps, touching
@@ -687,8 +709,7 @@ credentials are sent to the browser.
 
 Transponder owner search additionally uses the signed-in administrator's delegated
 access token against the Keycloak Admin API; no service-account secret is needed.
-The development realm makes `timing-admin`, `facilities-admin`, `statistics-admin`,
-and `velotime-admin` composite roles
+The development realm makes `velotime-admin` a composite role
 with the **realm-management** client roles `query-users` and `view-users` only.
 For existing/production realms, add those same read-only composite roles. Do not
 grant `manage-users` or broader realm administration for this feature.

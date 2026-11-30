@@ -1,6 +1,6 @@
 # Fine-grained access control
 
-Status: approved plan, not yet implemented. Decisions confirmed by the owner on 2026-11-30. Surveyed `v2` at
+Status: approved plan; phase 1 implemented (see [api/access-contract.md](../api/access-contract.md)). Decisions confirmed by the owner on 2026-11-30. Surveyed `v2` at
 2.1.0-alpha.92 on 2026-11-29.
 
 ## Summary
@@ -122,6 +122,10 @@ facility admin. Only a platform admin can grant `platform-admin`, or `facility-a
    map is deleted.
 
 Service clients keep Keycloak realm roles mapped to permissions as today; that is the part Keycloak does well.
+
+As built in phase 1: services load the snapshot with the caller's own token rather than a service token, cache it for
+30 seconds, and rely on Access removing the cache key (the shared cache's Redis backplane evicts every replica)
+instead of an `AccessGrantsChangedV1` message, so there is no Access topic. The BFF route is `/api/access/me`.
 
 ## Phases
 

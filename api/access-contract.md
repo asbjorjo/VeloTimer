@@ -1,0 +1,69 @@
+# Access API contract
+
+Phase 1 of [docs/access-control-plan.md](../docs/access-control-plan.md): grants, invites and the per-user snapshot
+that every service checks. The OpenAPI document is [VeloTime.Module.Access.Api.json](VeloTime.Module.Access.Api.json);
+the NSwag client is `Module.Access.Client` (`AddAccessClient()`, service `module-access-api`). DTOs, the role
+catalogue (`AccessRoles`, `AccessPermissions`, `AccessObjectTypes`) and the named policies (`AccessPolicies`) live in
+`Module.Access.Interface`.
+
+## Routes
+
+Every route needs a bearer token with a `sub`. Services and the WebUI call Access with the caller's own token, so
+Access always sees the real user.
+
+| Route | Who | Result |
+| --- | --- | --- |
+| `GET /api/access/me/snapshot` | any user | `AccessSnapshotDTO` from the caller's live grants only (realm roles are merged by the calling service) |
+| `GET /api/access/grants?objectType=&objectId=&includeRevoked=` | managers of the object | `AccessGrantDTO[]` on one object, newest first (at most 200). `objectType` defaults to `platform`, which takes no `objectId` |
+| `GET /api/access/grants?mine=true` | any user | the caller's own live grants |
+| `POST /api/access/grants` | platform admins | 201 `AccessGrantDTO`; body `CreateAccessGrantRequest(userId, role, objectType, objectId?, expiresAt?)` |
+| `DELETE /api/access/grants/{id}` | managers of the object, or the holder | `AccessGrantDTO` (revoked). Idempotent |
+| `GET /api/access/invites?objectType=&objectId=` | managers of the object | `AccessInviteDTO[]`, newest first (at most 200) |
+| `POST /api/access/invites` | managers of the object | 201 `AccessInviteCreatedDTO(invite, token)`; body `CreateAccessInviteRequest(role, objectType, objectId?, grantExpiresAt?)`. The token is returned only here |
+| `DELETE /api/access/invites/{id}` | managers of the object | `AccessInviteDTO`; revokes an open invite, leaves an accepted one as is |
+| `POST /api/access/invites/preview` | any user | `AccessInvitePreviewDTO(role, objectType, objectId, expiresAt, status)`; body `AccessInviteTokenRequest(token)` |
+| `POST /api/access/invites/accept` | any user | `AccessGrantDTO` for the caller; body `AccessInviteTokenRequest(token)` |
+
+"Managers of the object" means `access.manage` on it: platform admins for the platform, `facility-admin` (or a
+platform admin) for a facility, and only the rider themself for a rider. Platform admins cannot create coach
+invites for a rider.
+
+## Rules
+
+- A role must match its object type (`platform-admin` on the platform, `facility-admin` on a facility, `coach` on a
+  rider). A platform object has no id; facility and rider objects need one. Access does not check that the facility
+  exists (alpha; the WebUI only offers known facilities).
+- One live grant per (user, role, object). An expired one is closed and replaced; a live one returns 409
+  `already_granted`.
+- Invites last seven days and are single use. Only the SHA-256 hash of the 256-bit token is stored. Accepting an
+  expired, revoked or used invite returns 409 `invite_unavailable`; a rider cannot accept a coach invite for
+  themself (400 `scope_mismatch`).
+- The last live `facility-admin` of a facility can only be revoked by a platform admin (409 `last_facility_admin`).
+- Grants may end (`expiresAt`, or `grantExpiresAt` on an invite); an ended grant drops out of the snapshot.
+
+## Errors
+
+Failures are ProblemDetails with a `code` extension from `AccessProblemCodes`: `unknown_role` (400),
+`scope_mismatch` (400), `forbidden` (403), `already_granted` (409), `last_facility_admin` (409),
+`grant_not_found` (404), `invite_not_found` (404), `invite_unavailable` (409).
+
+## Snapshots and caching
+
+`AccessSnapshotDTO(userId, platformAdministrator, permissions[])` lists `(permission, objectType, objectId)` entries;
+a platform entry has no id and covers every object. `Module.Common` (`AddAdministrationAuthorization`) loads it per
+request for users without `velotime-admin`, caches the grant part for 30 seconds in the shared module HybridCache under
+`AccessCacheKeys.Snapshot(userId)`, and merges the token's realm roles (`AccessRealmRoles`). Access removes that key
+after every grant change, and the Redis backplane evicts it on every replica, so changes apply within a request or
+two. Service accounts and `velotime-admin` tokens never call Access. When Access is unavailable and nothing is
+cached, checks fail closed with 503.
+
+The plan's `AccessGrantsChangedV1` message was not built: the shared cache's backplane already evicts every replica,
+so there is no topic or subscription for Access.
+
+## WebUI
+
+The BFF exposes `GET /api/access/me` (snapshot), `GET /api/access/me/grants`, `DELETE /api/access/grants/{id}`,
+`POST /api/access/invites/preview` and `POST /api/access/invites/accept` to signed-in users, and
+`/api/admin/access/grants` (list, grant by exact email), `/api/admin/access/invites` (list, create, revoke) behind
+`Access.Admin`. The server adds the snapshot to the signed-in user as `velotime_access` claims (`AccessClaims`), so
+the WebAssembly client evaluates the same `AccessPolicies`.

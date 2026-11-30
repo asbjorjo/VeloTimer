@@ -27,10 +27,10 @@ document is [VeloTime.Module.Displays.Api.json](VeloTime.Module.Displays.Api.jso
 | `DELETE /api/admin/displays/assets/{id}` | `Displays.Admin` | 204, or 409 `displays.asset_in_use` with a `displays` extension listing `DisplayReferenceDTO(id, slug, name)` |
 | `GET /api/displays/references/facilities/{id}/dependencies` | `Administration.References` | `DependencySummary(count, description)`: displays bound to the facility, for the facility deletion check |
 
-`Displays.Admin` is granted by the `displays.admin` permission (realm role `displays-admin`) or `velotime.admin`
-(realm role `velotime-admin`). The `displays-admin` role also grants `administration.references.read`, which the
-facility lookup on save and the WebUI facility pickers need. Policies live in Module.Common
-`AdministrationAuthorization`.
+`Displays.Admin` needs `displays.manage` on the platform (the `platform-admin` grant or the `velotime-admin` realm
+role); see [access-contract.md](access-contract.md). Any Access grant opens `Administration.References`, which the
+facility lookup on save and the WebUI facility pickers need. Policies live in `AccessPolicies`
+(`Module.Access.Interface`) and are registered by Module.Common `AdministrationAuthorization`.
 
 ## Errors
 
