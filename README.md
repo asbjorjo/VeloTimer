@@ -628,6 +628,11 @@ key when a user's grants change and the Redis backplane evicts it on every repli
 nothing is cached, protected routes fail closed with 503. The WebUI adds the snapshot to the signed-in user as
 `velotime_access` claims so the browser shows the same navigation; servers always re-check.
 
+The WebUI reads Keycloak's user directory (owner names, grant by email) with its own service account, client
+`velotime.webui.directory` with realm role `velotime-user-directory` (realm-management `view-users` and
+`query-users`). Set its secret as `USER_DIRECTORY_CLIENT_SECRET` on the WebUI; the BFF checks `AccessPolicies`
+before every lookup, so administrators need no Keycloak roles.
+
 Phase 2 opens the facility pages ([api/access-contract.md](api/access-contract.md#facility-scope-phase-2)). The
 *Anywhere* policies (`Facilities.Admin`, `Displays.Admin`, `CoursePointTimingLink.Write`, `Access.Admin`,
 `Timing.Installations.Admin`, `Timing.View`, `Transponders.Seen`, `Statistics.Entries.Moderate`) are entry gates:
@@ -1149,8 +1154,8 @@ The checked-in realm import uses the development URL; update its audience mapper
 when configuring a different environment.
 
 The local Aspire realm import uses the `StatisticsProcessorSecret`,
-`TimingProcessorSecret`, and `UserMigrationSecret` AppHost parameters for both
-Keycloak's service-account clients and the matching worker processes. Configure
+`TimingProcessorSecret`, `UserMigrationSecret`, and `UserDirectorySecret` AppHost parameters for both
+Keycloak's service-account clients and the matching worker processes (the frontend for `UserDirectorySecret`). Configure
 these secret parameters to the same values when running AppHost.
 
 Existing realms are not updated by editing the import or restarting Keycloak.

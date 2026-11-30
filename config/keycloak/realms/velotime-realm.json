@@ -47,6 +47,16 @@
         }
       },
       {
+        "name": "velotime-user-directory",
+        "description": "Read the user directory for the frontend's owner names and grant by email",
+        "composite": true,
+        "composites": {
+          "client": {
+            "realm-management": ["view-users", "query-users"]
+          }
+        }
+      },
+      {
         "name": "velotime-users-migration",
         "description": "Import users and their timing and statistics records",
         "composite": true,
@@ -74,6 +84,19 @@
       "fullScopeAllowed": true,
       "redirectUris": ["*"],
       "webOrigins": ["*"]
+    },
+    {
+      "clientId": "velotime.webui.directory",
+      "name": "VeloTime Web UI user directory",
+      "enabled": true,
+      "secret": "${USER_DIRECTORY_SECRET}",
+      "clientAuthenticatorType": "client-secret",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
     },
     {
       "clientId": "velotime.users.migration",
@@ -270,6 +293,12 @@
         "default-roles-velotime",
         "velotime-admin"
       ]
+    },
+    {
+      "username": "service-account-velotime.webui.directory",
+      "enabled": true,
+      "serviceAccountClientId": "velotime.webui.directory",
+      "realmRoles": ["velotime-user-directory"]
     },
     {
       "username": "service-account-velotime.users.migration",
