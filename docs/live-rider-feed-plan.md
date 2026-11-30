@@ -28,8 +28,9 @@ app can consume, and let third-party apps sign in on the rider's behalf.
   worker is signal driven, so derivation is near real time.
 - Reads: `/me/sessions/{id}/samples` and `/entries`, and the same under `/riders/{riderId}` for holders of the
   `RiderView` grant (Module.Access).
-- The Statistics API is routed publicly at `/api/statistics` and validates Keycloak JWTs, so a token for the API
-  audience is all a third party needs.
+- The Statistics API validates Keycloak JWTs and its chart has an HTTPRoute for `/api/statistics`, but in the dev
+  cluster only WebUI is attached to the shared gateway (`gateway-system`), so today third parties cannot reach it.
+  Phase 4 attaches the route and sets stream timeouts.
 - Valkey is deployed (distributed cache) and reachable from every module.
 
 ## Design
@@ -102,8 +103,8 @@ the stream with cookie auth.
    contract in `api/rider-sessions-contract.md`, tests.
 2. **Live page.** WebUI Live page with callouts, BFF stream proxy, localization.
 3. **Coach live.** `/riders/{riderId}/live`, squad stream, coach view in WebUI.
-4. **Third-party access.** Keycloak `velotime-apps` client (velotime-infra), Gateway stream timeouts, app developer
-   guide. When it lands, reply on issue #101 with the guide.
+4. **Third-party access.** Keycloak `velotime-apps` client and the Statistics API route on the shared gateway with
+   stream timeouts (velotime-infra and the chart's HTTPRoute), app developer guide. When it lands, reply on issue #101 with the guide.
 5. **Personal access tokens.** Module.Access tokens, Account UI, `PersonalToken` scheme in Statistics API, audit.
 
 ## Out of scope
