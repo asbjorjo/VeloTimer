@@ -21,6 +21,17 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.105"></a>
+## [2.1.0-alpha.105](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.105) (2026-11-30)
+
+### Features
+
+* **webui:** download riding sessions as FIT and TCX files ([#240](https://www.github.com/asbjorjo/VeloTimer/issues/240)) ([4e4081e](https://www.github.com/asbjorjo/VeloTimer/commit/4e4081e0a85097e8e5a903bbd80f1e08ba534cdb))
+
+### Bug Fixes
+
+* **platform:** align the Export library version with the release ([#241](https://www.github.com/asbjorjo/VeloTimer/issues/241)) ([cb85178](https://www.github.com/asbjorjo/VeloTimer/commit/cb8517883309e6f602ebd3a5e624b690884d6d3f))
+
 <a name="2.1.0-alpha.104"></a>
 ## [2.1.0-alpha.104](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.104) (2026-11-30)
 
