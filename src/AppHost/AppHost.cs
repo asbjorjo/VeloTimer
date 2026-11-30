@@ -35,6 +35,7 @@ IResourceBuilder<ProjectResource> timingmigrator;
 IResourceBuilder<ProjectResource> profilesmigrator;
 IResourceBuilder<ProjectResource> notificationsmigrator;
 IResourceBuilder<ProjectResource> displaysmigrator;
+IResourceBuilder<ProjectResource> accessmigrator;
 IResourceBuilder<IResourceWithConnectionString> velotimedb;
 
 var k8s = builder.AddKubernetesEnvironment("k8s");
@@ -80,6 +81,16 @@ if (builder.Environment.IsDevelopment())
     postgres.WithDbGate();
 }
 
+// App-owned authorization (docs/access-control-plan.md). Every module API and the frontend load the caller's
+// permission snapshot from it; the shared cache holds those snapshots. No Service Bus and no client secret.
+var accessapi = builder.AddProject<Projects.VeloTime_Module_Access_Api>("module-access-api")
+    .WithHttpEndpoint(name: "http")
+    .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
+    .WithReference(cache)
+    .WithReference(velotimedb)
+    .WithReference(keycloak)
+    .WaitFor(velotimedb);
+
 var facilityapi = builder.AddProject<Projects.VeloTime_Module_Facilities_Api>("module-facilities-api")
     .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
     .WithReference(servicebusconnection)
@@ -104,6 +115,7 @@ var timingapi = builder.AddProject<Projects.VeloTime_Module_Timing_Api>("module-
 var profilesapi = builder.AddProject<Projects.VeloTime_Module_Profiles_Api>("module-profiles-api")
     .WithHttpEndpoint(name: "http")
     .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
+    .WithReference(cache)
     .WithReference(velotimedb)
     .WithReference(keycloak)
     .WaitFor(velotimedb);
@@ -127,6 +139,10 @@ statisticsapi.WithReference(facilityapi);
 facilityapi.WithReference(timingapi).WithReference(statisticsapi).WithReference(displaysapi);
 displaysapi.WithReference(facilityapi).WithReference(statisticsapi);
 timingapi.WithReference(facilityapi).WithReference(statisticsapi);
+foreach (var moduleapi in new[] { facilityapi, statisticsapi, timingapi, profilesapi, notificationsapi, displaysapi })
+{
+    moduleapi.WithReference(accessapi);
+}
 
 var users = builder.AddProject<Projects.VeloTime_Users_Migration>("users-migration")
     .WithReference(velotimerdb)
@@ -160,6 +176,7 @@ var frontend = builder.AddProject<Projects.VeloTime_WebUI_Mud>("frontend")
     .WithReference(profilesapi)
     .WithReference(notificationsapi)
     .WithReference(displaysapi)
+    .WithReference(accessapi)
     .WithReference(timingapi);
 
 var statsproc = builder.AddProject<Projects.VeloTime_Module_Statistics_Processor>("module-statistics-processor")
@@ -228,6 +245,9 @@ if (migrate)
     displaysmigrator = builder.AddProject<Projects.VeloTime_Module_Displays_Migration>("module-displays-migration")
         .WaitFor(velotimedb)
         .WithReference(velotimedb);
+    accessmigrator = builder.AddProject<Projects.VeloTime_Module_Access_Migration>("module-access-migration")
+        .WaitFor(velotimedb)
+        .WithReference(velotimedb);
 
     facilityapi.WaitForCompletion(facilitiesmigrator);
     statisticsapi.WaitForCompletion(statisticsmigrator);
@@ -235,6 +255,7 @@ if (migrate)
     profilesapi.WaitForCompletion(profilesmigrator);
     notificationsapi.WaitForCompletion(notificationsmigrator);
     displaysapi.WaitForCompletion(displaysmigrator);
+    accessapi.WaitForCompletion(accessmigrator);
     statsproc.WaitForCompletion(statisticsmigrator);
     timingproc.WaitForCompletion(timingmigrator);
 

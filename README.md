@@ -709,7 +709,8 @@ credentials are sent to the browser.
 
 Transponder owner search additionally uses the signed-in administrator's delegated
 access token against the Keycloak Admin API; no service-account secret is needed.
-The development realm makes `velotime-admin` a composite role
+The development realm makes `velotime-admin` (the only human realm role besides
+`velotime-user`; per-module administration is granted on the Access page) a composite role
 with the **realm-management** client roles `query-users` and `view-users` only.
 For existing/production realms, add those same read-only composite roles. Do not
 grant `manage-users` or broader realm administration for this feature.
@@ -731,7 +732,7 @@ history, and the last recorded sighting. Locations identify the facility,
 installation, and timing point; timestamps are UTC. An installation without a
 linked facility is explicitly marked **Unassigned facility**.
 
-All four administrator roles can inspect any transponder and its complete ownership
+Holders of `Transponder.Status.Admin` (`transponders.view` on the platform) can inspect any transponder and its complete ownership
 history, including Statistics profile and Keycloak owner names. Other signed-in users
 must currently own the transponder. They see only their own ownership periods and
 sightings within those periods, including previous periods when they owned it.
@@ -1136,15 +1137,15 @@ ownership conflict sequentially.
 ## Helm schema migrations
 
 Install or upgrade the **application `velotime` chart** to run Facilities,
-Statistics, Timing, Profiles, Notifications, and Displays schema migrations as release-scoped Kubernetes
+Statistics, Timing, Profiles, Notifications, Displays, and Access schema migrations as release-scoped Kubernetes
 Jobs. These Jobs have `pre-install,pre-upgrade` hooks in the same release as the
 application Deployments. Helm waits for each Job to complete before applying the
 ordinary release resources, even without `--wait`. A failed Job or hook timeout
 fails the operation before the Deployment updates. Application pods no longer
 run migration init containers on restart or scale-out.
 
-The six Jobs run sequentially in Facilities, Statistics, Timing, Profiles,
-Notifications, Displays order.
+The seven Jobs run sequentially in Facilities, Statistics, Timing, Profiles,
+Notifications, Displays, Access order.
 All currently use `ConnectionStrings__velotimedb` and their service-owned schemas.
 This hook ordering does not coordinate separate releases, external migration
 runners, or concurrent database clients. Module subcharts are implementation
