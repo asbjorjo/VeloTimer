@@ -606,6 +606,7 @@
         "tags": [
           "StatsProfiles"
         ],
+        "summary": "List statistics profiles: public ones and the caller's own, or every profile for platform statistics administrators and service accounts",
         "operationId": "GetAllStatsProfiles",
         "responses": {
           "200": {
@@ -664,11 +665,59 @@
         }
       }
     },
+    "/api/statistics/profiles/public-names": {
+      "post": {
+        "tags": [
+          "StatsProfiles"
+        ],
+        "summary": "Resolve the profile names of up to 200 users whose statistics profile is public; other users are left out",
+        "operationId": "ResolvePublicProfileNames",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolvePublicProfileNamesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublicProfileNameDTO"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
     "/api/statistics/profiles/{userId}": {
       "get": {
         "tags": [
           "StatsProfiles"
         ],
+        "summary": "Get a statistics profile; a private profile is 404 unless the caller is its owner, their coach, a platform statistics administrator or a service account",
         "operationId": "GetStatsProfileById",
         "parameters": [
           {
@@ -3264,6 +3313,22 @@
           }
         }
       },
+      "PublicProfileNameDTO": {
+        "required": [
+          "userId",
+          "profileName"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profileName": {
+            "type": "string"
+          }
+        }
+      },
       "PublicStatisticsConfigurationDTO": {
         "required": [
           "id",
@@ -3655,6 +3720,21 @@
         }
       },
       "ResolveOwnerProfilesRequest": {
+        "required": [
+          "userIds"
+        ],
+        "type": "object",
+        "properties": {
+          "userIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "ResolvePublicProfileNamesRequest": {
         "required": [
           "userIds"
         ],

@@ -9,13 +9,15 @@ namespace VeloTime.WebUI.Mud.Services;
 /// <summary>
 /// "Transponders seen here": Timing's sightings at one facility, with owners composed here so the browser never
 /// receives an owner's user id or email (docs/access-control-plan.md decision 4). An owner whose Statistics profile is
-/// public is shown by profile name; any other owner (private profile, no profile, or a lookup that failed) is shown as
-/// "Private rider". Both calls carry the user's token; responses are live and never cached.
+/// public is shown by profile name (Statistics <c>ResolvePublicProfileNames</c>, which returns public profiles only);
+/// any other owner (private profile, no profile, or a lookup that failed) is shown as "Private rider". Both calls carry
+/// the user's token; responses are live and never cached.
 /// </summary>
 public sealed class TranspondersSeenService(ITimingClient timing, IStatisticsClient statistics, WebUiCache cache,
     ILogger<TranspondersSeenService> logger) : ITranspondersSeenService
 {
-    private const int ProfileLookupConcurrency = 8;
+    /// <summary>The most user ids Statistics <c>ResolvePublicProfileNames</c> accepts per request.</summary>
+    internal const int PublicNameBatchSize = 200;
 
     public Task<IReadOnlyList<TransponderSeenView>> ListAsync(Guid facilityId, int days, CancellationToken cancellationToken = default) =>
         AdministrationClientCall.Execute(async () =>
@@ -40,42 +42,30 @@ public sealed class TranspondersSeenService(ITimingClient timing, IStatisticsCli
             }).ToList();
         });
 
-    /// <summary>Profile names of the owners whose Statistics profile is public; everyone else is left out.</summary>
+    /// <summary>
+    /// Profile names of the owners whose Statistics profile is public, in batches of
+    /// <see cref="PublicNameBatchSize"/>; Statistics leaves everyone else out.
+    /// </summary>
     private async Task<Dictionary<Guid, string>> PublicNamesAsync(IReadOnlyList<Guid> owners, CancellationToken cancellationToken)
     {
         var names = new Dictionary<Guid, string>();
-        if (owners.Count == 0) return names;
-        using var gate = new SemaphoreSlim(ProfileLookupConcurrency);
-        var lookups = owners.Select(async owner =>
+        foreach (var batch in owners.Chunk(PublicNameBatchSize))
         {
-            await gate.WaitAsync(cancellationToken);
-            try { return (owner, Name: await PublicNameAsync(owner, cancellationToken)); }
-            finally { gate.Release(); }
-        });
-        foreach (var (owner, name) in await Task.WhenAll(lookups))
-            if (name is not null) names[owner] = name;
+            try
+            {
+                var resolved = await statistics.ResolvePublicProfileNamesAsync(new ResolvePublicProfileNamesRequest { UserIds = batch }, cancellationToken);
+                foreach (var profile in resolved ?? [])
+                    if (profile is not null && batch.Contains(profile.UserId) && !string.IsNullOrWhiteSpace(profile.ProfileName))
+                        names[profile.UserId] = profile.ProfileName;
+            }
+            catch (Exception exception) when (exception is VeloTime.Module.Statistics.Client.ApiException or HttpRequestException
+                or Newtonsoft.Json.JsonException or Polly.Timeout.TimeoutRejectedException or Polly.CircuitBreaker.BrokenCircuitException)
+            {
+                // Fail closed: owners whose names cannot be resolved are shown as private riders.
+                logger.LogWarning(exception, "Owner profile names could not be resolved for transponders seen; the owners are shown as private.");
+            }
+        }
         return names;
-    }
-
-    private async Task<string?> PublicNameAsync(Guid owner, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var profile = await statistics.GetStatsProfileByIdAsync(owner, cancellationToken);
-            return profile is { IsPublic: true } && profile.UserId == owner && !string.IsNullOrWhiteSpace(profile.ProfileName)
-                ? profile.ProfileName : null;
-        }
-        catch (VeloTime.Module.Statistics.Client.ApiException exception) when (exception.StatusCode == 404)
-        {
-            return null;
-        }
-        catch (Exception exception) when (exception is VeloTime.Module.Statistics.Client.ApiException or HttpRequestException
-            or Newtonsoft.Json.JsonException or Polly.Timeout.TimeoutRejectedException or Polly.CircuitBreaker.BrokenCircuitException)
-        {
-            // Fail closed: an owner whose profile cannot be read is shown as a private rider.
-            logger.LogWarning(exception, "An owner profile could not be read for transponders seen; the owner is shown as private.");
-            return null;
-        }
     }
 
     private static double? Finite(double? value) => value is { } number && double.IsFinite(number) ? number : null;

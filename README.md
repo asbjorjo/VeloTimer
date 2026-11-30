@@ -516,9 +516,10 @@ profile name. The BFF routes behind this are `GET /api/admin/lookups/transponder
 `POST /api/admin/lookups/users/resolve`, open to every administrator role (the
 `Administration.References` policy). They use Timing `GET /api/timing/transponders/lookup`
 (repeatable `ownerId` matches) and `POST /api/timing/transponders/resolve`, and the
-Statistics owner-profile search and resolve routes, which now accept any
-administrator. Owner names come from Statistics only, so they need no Keycloak
-directory permissions.
+Statistics owner-profile search and resolve routes, which need the
+`Transponder.Status.Admin` policy (`transponders.view` on the platform); other
+administrators see users without names. Owner names come from Statistics only, so
+they need no Keycloak directory permissions.
 
 **Breaking API change:** the Timing `GET /api/timing/transponders` and
 `GET /api/timing/my/transponders` endpoints, and the corresponding WebUI BFF
@@ -659,7 +660,13 @@ grant anything. After deploying, give existing administrators a `platform-admin`
 Statistics profile mutations (`POST /api/statistics/profiles` and
 `PUT`/`DELETE /api/statistics/profiles/{userId}`) require the `Statistics.Admin`
 policy (`statistics.definitions.manage` on the platform). A `Statistics.Write` scope alone no longer grants write access.
-Profile list and detail reads remain available to authenticated callers.
+Profile reads keep private profile names private. `GET /api/statistics/profiles` returns public profiles plus the
+caller's own; platform holders of `statistics.definitions.manage` (including `velotime-admin` and the
+users-migration service role) and service accounts get every profile. `GET /api/statistics/profiles/{userId}` answers
+404 for a private profile unless the caller is its owner, a coach of that rider (`rider.view` on the rider), a
+platform `statistics.definitions.manage` holder or a service account. Any signed-in caller can resolve public names
+in bulk with `POST /api/statistics/profiles/public-names` (`ResolvePublicProfileNames`, body `{ userIds }`, at most
+200 ids): it returns `[{ userId, profileName }]` for public profiles only and leaves everyone else out.
 The users-migration service account must include the `velotime-users-migration` realm role
 in its access token's `realm_access.roles`; assigning a role
 in Keycloak is insufficient if client scope mappings exclude it from the token.
@@ -756,8 +763,9 @@ facility picker offers only facilities where the user holds `transponders.view`.
 route `GET /api/admin/timing/facilities/{facilityId}/transponders-seen?days=7` calls Timing
 `ListTranspondersSeenAtFacility` and composes owners on the server: the owner's Statistics profile name when the
 profile is public, otherwise "Private rider" (`ownerPrivate`). The owner's user id and email are never sent to the
-browser (docs/access-control-plan.md decision 4). Owner profiles are read per owner with the user's token
-(`GET /api/statistics/profiles/{userId}`); an owner whose profile cannot be read is shown as private.
+browser (docs/access-control-plan.md decision 4). Owner names are resolved with the user's token in batches of 200
+(`POST /api/statistics/profiles/public-names`, public profiles only); owners it does not return, and every owner of a
+batch that fails, are shown as private.
 
 ### Transponder Status
 

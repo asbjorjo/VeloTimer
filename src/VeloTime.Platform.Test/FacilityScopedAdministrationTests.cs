@@ -57,11 +57,15 @@ public sealed class FacilityScopedAdministrationTests
         });
         var statistics = PlatformServiceTests.TestProxy.Create<IStatisticsClient>((method, args) =>
         {
-            Assert.Equal(nameof(IStatisticsClient.GetStatsProfileByIdAsync), method.Name);
-            var id = (Guid)args[0]!;
-            if (id == PublicOwner) return new StatsProfileResponse { UserId = id, ProfileName = "Kari Rider", IsPublic = true };
-            if (id == PrivateOwner) return new StatsProfileResponse { UserId = id, ProfileName = "Hidden Name", IsPublic = false };
-            throw new VeloTime.Module.Statistics.Client.ApiException("failed", id == ProfilelessOwner ? 404 : 500, "", new Dictionary<string, IEnumerable<string>>(), null);
+            // One batch with every distinct owner; Statistics returns public profiles only (and an id never asked for is ignored).
+            Assert.Equal(nameof(IStatisticsClient.ResolvePublicProfileNamesAsync), method.Name);
+            var request = (ResolvePublicProfileNamesRequest)args[0]!;
+            Assert.Equal(new[] { PublicOwner, PrivateOwner, ProfilelessOwner, FailingOwner }.Order(), request.UserIds.Order());
+            return (ICollection<PublicProfileNameDTO>)
+            [
+                new PublicProfileNameDTO { UserId = PublicOwner, ProfileName = "Kari Rider" },
+                new PublicProfileNameDTO { UserId = Guid.NewGuid(), ProfileName = "Hidden Name" },
+            ];
         });
         using var host = new WebUiCacheTestHost(timing, statistics);
         host.Authentication.User = FacilityPrincipal((AccessPermissions.TranspondersView, FacilityA));
@@ -70,8 +74,7 @@ public sealed class FacilityScopedAdministrationTests
 
         Assert.Equal([("Kari Rider", false), (null, true), (null, true), (null, true), (null, false), ("Kari Rider", false)],
             seen.Select(row => (row.OwnerName, row.OwnerPrivate)));
-        // Each owner is looked up once.
-        Assert.Equal(4, ((PlatformServiceTests.TestProxy)(object)statistics).Calls.Count);
+        Assert.Single(((PlatformServiceTests.TestProxy)(object)statistics).Calls);
         var first = seen[0];
         Assert.Equal(("HT-1", "Chip 1", "MylapsProChip", 4, 1, 2), (first.DisplayCode, first.Label, first.TransponderType, first.Passings, first.LowStrengthPassings, first.LowHitsPassings));
         Assert.Equal(TimeSpan.Zero, first.LastSeenUtc.Offset);
@@ -87,6 +90,36 @@ public sealed class FacilityScopedAdministrationTests
         }
         Assert.DoesNotContain("Hidden Name", json);
         Assert.DoesNotContain("ownerUserId", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task TranspondersSeen_BatchesOwnersAndShowsAFailedBatchAsPrivate()
+    {
+        TransponderSeenDTO Row(Guid owner) => new()
+        {
+            TransponderId = Guid.NewGuid(), TransponderType = "MylapsProChip", SystemId = "1", DisplayCode = "HT", Label = "",
+            LastSeenUtc = DateTimeOffset.UtcNow, Passings = 1, OwnerUserId = owner
+        };
+        // 250 distinct owners: two batches (200 + 50); the first fails, so only the second batch's names show.
+        var owners = Enumerable.Range(1, 250).Select(i => new Guid(i, 0, 0, new byte[8])).ToList();
+        var timing = PlatformServiceTests.TestProxy.Create<ITimingClient>((_, _) => owners.Select(Row).ToList());
+        var batches = new List<int>();
+        var statistics = PlatformServiceTests.TestProxy.Create<IStatisticsClient>((_, args) =>
+        {
+            var ids = ((ResolvePublicProfileNamesRequest)args[0]!).UserIds.ToList();
+            batches.Add(ids.Count);
+            if (batches.Count == 1)
+                throw new VeloTime.Module.Statistics.Client.ApiException("failed", 500, "", new Dictionary<string, IEnumerable<string>>(), null);
+            return (ICollection<PublicProfileNameDTO>)ids.Select(id => new PublicProfileNameDTO { UserId = id, ProfileName = "Rider" }).ToList();
+        });
+        using var host = new WebUiCacheTestHost(timing, statistics);
+        host.Authentication.User = FacilityPrincipal((AccessPermissions.TranspondersView, FacilityA));
+
+        var seen = await Service(host, timing, statistics).ListAsync(FacilityA, 7);
+
+        Assert.Equal([200, 50], batches);
+        Assert.All(seen.Take(200), row => Assert.Equal((null, true), (row.OwnerName, row.OwnerPrivate)));
+        Assert.All(seen.Skip(200), row => Assert.Equal(("Rider", false), (row.OwnerName, row.OwnerPrivate)));
     }
 
     [Fact]
