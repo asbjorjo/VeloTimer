@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.110"></a>
+## [2.1.0-alpha.110](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.110) (2026-11-30)
+
+### Bug Fixes
+
+* **webui:** stop editor drawers getting stuck after clicking outside ([#248](https://www.github.com/asbjorjo/VeloTimer/issues/248)) ([5f9a351](https://www.github.com/asbjorjo/VeloTimer/commit/5f9a351ade8979c1c24f5a7b9a2d90744147c6bc))
+
 <a name="2.1.0-alpha.109"></a>
 ## [2.1.0-alpha.109](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.109) (2026-11-30)
 
