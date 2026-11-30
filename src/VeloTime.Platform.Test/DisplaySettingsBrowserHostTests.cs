@@ -70,6 +70,7 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddScoped<IProfileService, FakeProfileService>();
         builder.Services.AddScoped<IStatisticsService, FakeStatisticsService>();
         builder.Services.AddScoped<IFacilityService, FakeFacilityService>();
+        builder.Services.AddSingleton<IRiderSessionService, FakeRiderSessionService>();
         builder.Services.AddScoped<ITransponderManagementService, FakeTransponderManagementService>();
         builder.Services.AddScoped<ITransponderStatusService, FakeTransponderStatusService>();
         builder.Services.AddScoped<IAdminLookupService, FakeAdminLookupService>();
@@ -157,7 +158,6 @@ public sealed class DisplaySettingsBrowserHostTests
         ]));
 
         // Coach access (phase 3): My sessions for the user and one coached rider, and Account → Privacy coaches.
-        builder.Services.AddSingleton(HarnessCoachSessions());
         builder.Services.AddSingleton(HarnessCoachAccess());
 
         // Info screens over a fake Displays API: /display/sample (light, English), /display/sample-dark (dark, Norwegian).
@@ -227,7 +227,13 @@ public sealed class DisplaySettingsBrowserHostTests
         MapPackageAsset(app, "MudBlazor", "MudBlazor.min.js");
         MapPackageAsset(app, "MudBlazor", "MudBlazor.min.css");
         MapPackageAsset(app, "Microsoft.AspNetCore.App.Internal.Assets", "blazor.web.js", "/_framework/blazor.web.js");
-        // Theme stylesheet, self-hosted fonts and theme.js from the WebUI host.
+        // Design tokens, self-hosted fonts, theme.js and the info-screen assets from the tokens library.
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            RequestPath = "/_content/VeloTime.Ui.Tokens",
+            FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(Path.Combine(repository, "src", "Ui.Tokens", "wwwroot"))
+        });
+        // The WebUI stylesheet.
         app.UseStaticFiles(new StaticFileOptions
         {
             FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(Path.Combine(repository, "src", "WebUI.Mud", "wwwroot"))
@@ -250,7 +256,7 @@ public sealed class DisplaySettingsBrowserHostTests
                 // A coach (VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE=coach) holds no admin permission: probe My sessions instead.
                 var adminProbe = AccessRoles.Find(Environment.GetEnvironmentVariable("VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE")) is { ObjectType: AccessObjectTypes.Rider }
                     ? "/sessions" : "/admin/displays";
-                foreach (var route in new[] { "/__test/ready", "/profile", "/registrationDates.js", "/_framework/blazor.web.js", "/display/sample", "/display.js", adminProbe })
+                foreach (var route in new[] { "/__test/ready", "/profile", "/registrationDates.js", "/_framework/blazor.web.js", "/display/sample", "/_content/VeloTime.Ui.Tokens/display.js", adminProbe })
                 {
                     using var response = await client.GetAsync(address + route);
                     Assert.True(response.IsSuccessStatusCode, $"{route} returned {(int)response.StatusCode}.");
@@ -298,9 +304,11 @@ public sealed class DisplaySettingsBrowserHostTests
             builder.AddMarkupContent(3, """
                 <meta charset="utf-8"><base href="/"><title>VeloTime display settings harness (TEST ONLY)</title>
                 <link rel="stylesheet" href="/_content/MudBlazor/MudBlazor.min.css">
+                <link rel="stylesheet" href="/_content/VeloTime.Ui.Tokens/velotime-tokens.css">
+                <link rel="stylesheet" href="/_content/VeloTime.Ui.Tokens/velotime-display.css">
                 <link rel="stylesheet" href="/css/velotime.css">
                 <link rel="stylesheet" href="/VeloTime.WebUI.Mud.Client.styles.css">
-                <script src="/theme.js"></script>
+                <script src="/_content/VeloTime.Ui.Tokens/theme.js"></script>
                 """);
             builder.CloseElement();
             builder.OpenElement(4, "body");
@@ -329,39 +337,6 @@ public sealed class DisplaySettingsBrowserHostTests
 
     /// <summary>The rider the harness user coaches with VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE=coach.</summary>
     public static readonly Guid CoachedRiderId = Guid.Parse("0000000c-0000-0000-0000-00000000000c");
-
-    /// <summary>One session with samples and laps, the same for the user and the coached rider ("Kari Rider").</summary>
-    private static IRiderSessionService HarnessCoachSessions()
-    {
-        var start = DateTimeOffset.UtcNow.Date.AddHours(17);
-        var lap = Guid.Parse("0000000c-0000-0000-0000-0000000000a1");
-        var flying = Guid.Parse("0000000c-0000-0000-0000-0000000000a2");
-        var session = new Stats.RiderSessionDetailDTO(
-            new(Guid.Parse("0000000c-0000-0000-0000-0000000000b1"), FacilityId, start, start.AddMinutes(42), TimeSpan.FromMinutes(42),
-                TimeSpan.FromMinutes(36), 14250, 6.6, 16.1, 9, [new(lap, "Lap"), new(flying, "Flying 200 m")]),
-            [
-                new(flying, "Flying 200 m", 200, Guid.NewGuid(), TimeSpan.FromSeconds(12.41), 200 / 12.41, start.AddMinutes(30), 3, 4, true, null, null, null),
-                new(lap, "Lap", 250, Guid.NewGuid(), TimeSpan.FromSeconds(17.52), 250 / 17.52, start.AddMinutes(12), 6, 7, false, Guid.NewGuid(), start.AddDays(-7), TimeSpan.FromSeconds(17.9))
-            ]);
-        var entries = Enumerable.Range(0, 7).Select(i => new Stats.RiderSessionEntryDTO(Guid.NewGuid(), lap, start.AddMinutes(5 + i * 3),
-            start.AddMinutes(5 + i * 3).AddSeconds(18 - i * 0.07), TimeSpan.FromSeconds(18 - i * 0.07), 250 / (18 - i * 0.07), 250, i != 3,
-            i == 3 ? Stats.StatisticsEntryInvalidReason.BelowMinimumDuration : null)).ToList();
-        var samples = Enumerable.Range(0, 120).Select(i => new Stats.RiderSessionSampleDTO(start.AddSeconds(18 * i), start.AddSeconds(18 * (i + 1)),
-            TimeSpan.FromSeconds(18), 250, 250 / (18 + Math.Sin(i / 6.0) * 2))).ToList();
-        return PlatformServiceTests.TestProxy.Create<IRiderSessionService>((method, args) => method.Name switch
-        {
-            nameof(IRiderSessionService.ListAsync) => new Stats.RiderSessionsPageDTO([session.Session], null),
-            nameof(IRiderSessionService.GetAsync) => session,
-            nameof(IRiderSessionService.GetEntriesAsync) => (IReadOnlyList<Stats.RiderSessionEntryDTO>)entries,
-            nameof(IRiderSessionService.GetSamplesAsync) => new Stats.RiderSessionSamplesDTO(samples, false),
-            nameof(IRiderSessionService.GetTrendAsync) => new Stats.RiderItemTrendDTO((Guid)args[1]!,
-                [new(Guid.NewGuid(), start.AddDays(-14), TimeSpan.FromSeconds(18.3), 250 / 18.3), new(Guid.NewGuid(), start.AddDays(-7), TimeSpan.FromSeconds(17.9), 250 / 17.9),
-                 new(session.Session.Id, start, TimeSpan.FromSeconds(17.52), 250 / 17.52)]),
-            nameof(IRiderSessionService.GetSelectedItemsAsync) or nameof(IRiderSessionService.SaveSelectedItemsAsync) => (IReadOnlyList<Guid>)[],
-            nameof(IRiderSessionService.GetRiderProfileAsync) => (Guid)args[0]! == CoachedRiderId ? new Stats.RiderProfileDTO(CoachedRiderId, "Kari Rider", false) : null,
-            _ => throw new NotSupportedException(method.Name)
-        });
-    }
 
     /// <summary>Account → Privacy: two coaches (one unnamed, one ending), an open invite, and the coached rider.</summary>
     private static IAccessAdministrationService HarnessCoachAccess()
@@ -523,6 +498,14 @@ public sealed class DisplaySettingsBrowserHostTests
                 return Current;
             }
         }
+        public DisplayPreferenceDTO SaveTheme(string themeMode)
+        {
+            lock (_gate)
+            {
+                Current = Current with { ThemeMode = themeMode };
+                return Current;
+            }
+        }
         public DisplayPreferenceDTO Save(UpdateDisplayPreferenceRequest request)
         {
             lock (_gate)
@@ -532,7 +515,7 @@ public sealed class DisplaySettingsBrowserHostTests
                     (request.TimeMode is "browser" or "utc" ? request.TimeZoneId is null
                         : request.TimeMode == "timeZone" && Zones.Any(zone => zone.Id == request.TimeZoneId));
                 if (!valid) { _submitted.Add(new(DateTimeOffset.UtcNow, request, "rejected-400", null)); throw new HttpRequestException("Invalid", null, System.Net.HttpStatusCode.BadRequest); }
-                Current = new(request.DistanceUnit, request.SpeedUnit, request.TimeMode, request.TimeZoneId, request.DateTimeCulture);
+                Current = new(request.DistanceUnit, request.SpeedUnit, request.TimeMode, request.TimeZoneId, request.DateTimeCulture, Current.ThemeMode);
                 _submitted.Add(new(DateTimeOffset.UtcNow, request, "persisted", Current));
                 return Current;
             }
@@ -567,6 +550,8 @@ public sealed class DisplaySettingsBrowserHostTests
         public Task<DisplayPreferenceDTO> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(store.Read());
         public Task<DisplayPreferenceDTO> SaveAsync(UpdateDisplayPreferenceRequest request, CancellationToken cancellationToken = default) =>
             Task.FromResult(store.Save(request));
+        public Task<DisplayPreferenceDTO> SaveThemeModeAsync(string themeMode, CancellationToken cancellationToken = default) =>
+            Task.FromResult(store.SaveTheme(themeMode));
         public Task<IReadOnlyList<TimeZoneOptionDTO>> GetTimeZonesAsync(CancellationToken cancellationToken = default) => Task.FromResult(store.ReadZones());
     }
 
@@ -600,10 +585,111 @@ public sealed class DisplaySettingsBrowserHostTests
         }
     }
 
+    /// <summary>One sample session at /sessions/{SampleSessionId}: two sets with a long break, four items, one invalid result.</summary>
+    public sealed class FakeRiderSessionService : IRiderSessionService
+    {
+        public static readonly Guid SampleSessionId = Guid.Parse("5e550000-0000-0000-0000-000000000001");
+        private static readonly (Guid Id, string Name, double Metres, double Lap)[] Items =
+        [
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000a1"), "Lap 250 m", 250, 1),
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000a2"), "Flying 200 m", 200, 0.8),
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000a3"), "Flying 500 m", 500, 2),
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000a4"), "Standing start kilometre", 1000, 4),
+        ];
+        private readonly DateTimeOffset _start = new(DateTimeOffset.UtcNow.Date.AddHours(-6), TimeSpan.Zero);
+        private readonly List<Guid> _selected = [];
+
+        private IReadOnlyList<Stats.RiderSessionSampleDTO> Samples()
+        {
+            var samples = new List<Stats.RiderSessionSampleDTO>();
+            var time = _start;
+            for (var set = 0; set < 2; set++)
+            {
+                for (var lap = 0; lap < 24; lap++)
+                {
+                    var speed = 11.5 + set * 0.6 + Math.Sin(lap / 3.0) * 1.4;
+                    var duration = TimeSpan.FromSeconds(250 / speed);
+                    samples.Add(new(time, time + duration, duration, 250, speed));
+                    time += duration;
+                }
+                time += TimeSpan.FromMinutes(7);
+            }
+            return samples;
+        }
+
+        private IReadOnlyList<Stats.RiderSessionEntryDTO> Entries()
+        {
+            var samples = Samples();
+            var entries = new List<Stats.RiderSessionEntryDTO>();
+            foreach (var item in Items)
+            {
+                var step = Math.Max(1, (int)Math.Ceiling(item.Lap));
+                for (var i = 0; i + step <= samples.Count; i += step + 1)
+                {
+                    var end = samples[i + step - 1].TimeEnd;
+                    var duration = TimeSpan.FromSeconds(item.Metres / samples[i].Speed);
+                    var valid = i != 3;
+                    entries.Add(new(Guid.NewGuid(), item.Id, end - duration, end, duration, samples[i].Speed, item.Metres, valid,
+                        valid ? null : Stats.StatisticsEntryInvalidReason.RequiredCoursePointsNotSatisfied));
+                }
+            }
+            return entries;
+        }
+
+        private Stats.RiderSessionSummaryDTO Summary()
+        {
+            var samples = Samples();
+            var moving = TimeSpan.FromTicks(samples.Sum(s => s.Duration.Ticks));
+            var distance = samples.Sum(s => s.DistanceMetres);
+            return new(SampleSessionId, FacilityId, samples[0].TimeStart, samples[^1].TimeEnd, samples[^1].TimeEnd - samples[0].TimeStart, moving,
+                distance, distance / moving.TotalSeconds, samples.Max(s => s.Speed), 40, Items.Select(i => new Stats.RiderSessionItemDTO(i.Id, i.Name)).ToList());
+        }
+
+        public Task<Stats.RiderSessionsPageDTO> ListAsync(Guid? riderId, Guid? facilityId, DateTimeOffset? from, DateTimeOffset? to, int offset, int pageSize,
+            CancellationToken cancellationToken = default) => Task.FromResult(new Stats.RiderSessionsPageDTO([Summary()], null));
+
+        public Task<Stats.RiderSessionDetailDTO?> GetAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default)
+        {
+            if (id != SampleSessionId) return Task.FromResult<Stats.RiderSessionDetailDTO?>(null);
+            var entries = Entries();
+            var bests = Items.Select((item, index) =>
+            {
+                var mine = entries.Where(e => e.StatisticsItemId == item.Id).ToList();
+                var best = mine.Where(e => e.IsValid).OrderBy(e => e.Duration).First();
+                return new Stats.RiderSessionItemBestDTO(item.Id, item.Name, item.Metres, best.Id, best.Duration, best.Speed, best.TimeEnd,
+                    mine.Count(e => e.IsValid), mine.Count, index == 1, Guid.NewGuid(), _start.AddDays(-7),
+                    best.Duration + TimeSpan.FromSeconds(index % 2 == 0 ? 0.412 : -0.137));
+            }).ToList();
+            return Task.FromResult<Stats.RiderSessionDetailDTO?>(new(Summary(), bests));
+        }
+
+        public Task<IReadOnlyList<Stats.RiderSessionEntryDTO>> GetEntriesAsync(Guid? riderId, Guid id, Guid? statisticsItemId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Entries());
+
+        public Task<Stats.RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new Stats.RiderSessionSamplesDTO(Samples(), false));
+
+        public Task<Stats.RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new Stats.RiderItemTrendDTO(statisticsItemId, []));
+
+        public Task<IReadOnlyList<Guid>> GetSelectedItemsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Guid>>(_selected.ToList());
+
+        public Task<IReadOnlyList<Guid>> SaveSelectedItemsAsync(IReadOnlyList<Guid> statisticsItemIds, CancellationToken cancellationToken = default)
+        {
+            _selected.Clear();
+            _selected.AddRange(statisticsItemIds);
+            return Task.FromResult<IReadOnlyList<Guid>>(_selected.ToList());
+        }
+
+        public Task<Stats.RiderProfileDTO?> GetRiderProfileAsync(Guid riderId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(riderId == CoachedRiderId ? new Stats.RiderProfileDTO(CoachedRiderId, "Kari Rider", false) : null);
+    }
+
     public sealed class FakeFacilityService : IFacilityService
     {
         public Task<IEnumerable<FacilityView>> GetFacilitiesAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<IEnumerable<FacilityView>>([new FacilityView { Id = FacilityId, Name = "Harness Arena" }]);
+            Task.FromResult<IEnumerable<FacilityView>>([new FacilityView { Id = FacilityId, Name = "Harness Arena", TimeZone = "Europe/Oslo" }]);
         public Task<IEnumerable<CourseLayoutView>> GetFacilityLayoutsAsync(Guid facilityId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<IEnumerable<InstallationView>> GetInstallationsAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<CourseLayoutDetailView> GetCourseLayoutDetailAsync(Guid layoutId, CancellationToken cancellationToken = default) => throw new NotSupportedException();

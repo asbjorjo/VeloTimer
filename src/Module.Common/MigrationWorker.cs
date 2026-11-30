@@ -36,8 +36,15 @@ public class MigrationWorker<T>(
         hostApplicationLifetime.StopApplication();
     }
 
+    /// <summary>
+    /// Migrations build indexes on large tables; the default 30 second command timeout cancels such
+    /// a build halfway and the retrying execution strategy then re-runs a partly applied migration.
+    /// </summary>
+    internal static readonly TimeSpan CommandTimeout = TimeSpan.FromHours(2);
+
     private static async Task ApplyMigrationsAsync(T dbContext, CancellationToken cancellationToken)
     {
+        dbContext.Database.SetCommandTimeout(CommandTimeout);
         var strategy = dbContext.Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async () =>
         {

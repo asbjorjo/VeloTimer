@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Facilities.Interface;
 using Microsoft.EntityFrameworkCore.Design;
 using VeloTime.Module.Common;
 using VeloTime.Module.Facilities.Model;
@@ -15,7 +16,7 @@ public class FacilityDbContext : BaseDbContext
     {
         modelBuilder.HasDefaultSchema("facility");
 
-        modelBuilder.Entity<Facility>();
+        modelBuilder.Entity<Facility>().Property(facility => facility.TimeZone).HasMaxLength(FacilityTimeZone.MaximumLength);
 
         modelBuilder.Entity<CourseLayout>()
             .HasOne(l => l.Facility).WithMany(f => f.Layouts)

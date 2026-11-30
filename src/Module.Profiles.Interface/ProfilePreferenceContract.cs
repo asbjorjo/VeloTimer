@@ -8,6 +8,7 @@ public static class ProfilePreferenceRoutes
     public const string UpdateDisplayPreference = "/api/profiles/me/preferences/display";
     public const string SupportedTimeZoneCatalogue = "/api/profiles/me/preferences/time-zones";
     public const string HomeFacility = "/api/profiles/me/preferences/home-facility";
+    public const string UpdateThemeMode = "/api/profiles/me/preferences/display/theme";
 }
 
 public static class ProfileLanguageCodes
@@ -48,6 +49,19 @@ public static class ProfileDateTimeCultureCodes
         culture is null or Browser or English or NorwegianBokmal;
 }
 
+/// <summary>Light/dark theme override. Null (never chosen) keeps whatever the browser already uses.</summary>
+public static class ProfileThemeModeCodes
+{
+    public const string System = "system";
+    public const string Light = "light";
+    public const string Dark = "dark";
+
+    public static bool IsSupportedMode(string? mode) => mode is System or Light or Dark;
+
+    /// <summary>Null means the account has no saved theme; otherwise one of the three modes.</summary>
+    public static bool IsSupportedPreference(string? mode) => mode is null || IsSupportedMode(mode);
+}
+
 public static class ProfilePreferenceErrorCodes
 {
     public const string InvalidLanguage = "profiles.invalid_language";
@@ -60,4 +74,5 @@ public static class ProfilePreferenceErrorCodes
     public const string TimeZoneRequired = "profiles.time_zone_required";
     public const string TimeZoneNotAllowed = "profiles.time_zone_not_allowed";
     public const string InvalidFacility = "profiles.invalid_facility";
+    public const string InvalidThemeMode = "profiles.invalid_theme_mode";
 }

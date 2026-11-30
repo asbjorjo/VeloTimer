@@ -15,7 +15,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     public async Task<IReadOnlyList<Facilities.FacilityDTO>> GetFacilitiesAsync(CancellationToken cancellationToken = default)
     {
         var snapshots = await cache.GetAdminAsync(
-            AccessPolicies.References, "admin-facility-list", "facility-snapshot-v1",
+            AccessPolicies.References, "admin-facility-list", "facility-snapshot-v2",
             async (IFacilitiesClient factoryClient, CancellationToken token) => await Execute(async () =>
                 FacilityLookupSnapshots.Facilities(await factoryClient.FacilityAllAsync(token))),
             [FacilitiesCacheTags.Relationships], cancellationToken);
@@ -34,7 +34,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     public Task<Facilities.FacilityDTO> SaveFacilityAsync(Guid? id, Facilities.SaveFacilityRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
-        var body = new SaveFacilityRequest { Name = request.Name };
+        var body = new SaveFacilityRequest { Name = request.Name, TimeZone = request.TimeZone };
         var response = await cache.WriteAndInvalidateAsync(
             () => id.HasValue ? facilities.UpdateFacilityAsync(id.Value, body, cancellationToken) : facilities.CreateFacilityAsync(body, cancellationToken),
             FacilitiesCacheTags.Relationships, "saving a facility");
@@ -318,7 +318,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     });
     public Task DeleteTimingPointAsync(Guid installationId, Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken); await ExecuteNoContent(() => timing.DeleteTimingPointAsync(installationId, id, cancellationToken)); return true; });
 
-    private static Facilities.FacilityDTO ToDto(VeloTime.Module.Facilities.Client.FacilityDTO facility) => new() { Id = facility.Id, Name = facility.Name, Layouts = facility.Layouts.ToList() };
+    private static Facilities.FacilityDTO ToDto(VeloTime.Module.Facilities.Client.FacilityDTO facility) => new() { Id = facility.Id, Name = facility.Name, TimeZone = facility.TimeZone, Layouts = facility.Layouts.ToList() };
     private static Facilities.CoursePointDTO ToDto(VeloTime.Module.Facilities.Client.CoursePointDTO point) => new() { Id = point.Id, Name = point.Name, TimingPointId = point.TimingPointId };
     private static Facilities.CourseLayoutDTO ToDto(VeloTime.Module.Facilities.Client.CourseLayoutDTO layout) =>
         FacilityLookupSnapshots.ToContract(FacilityLookupSnapshots.From(layout));

@@ -87,6 +87,42 @@ public sealed class MainLayoutCacheIdentityTests
         Assert.Single(notifications.ETags);
     }
 
+    [Fact]
+    public async Task AppBarAreaLinks_AreAnchorsSoResultsNavigatesFromOtherAreas()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddRazorComponents();
+        builder.Services.AddLogging();
+        builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
+        builder.Services.AddMudServices();
+        builder.Services.AddAuthorization(AdministrationPolicies.Configure);
+        builder.Services.AddCascadingAuthenticationState();
+        builder.Services.AddSingleton<AuthenticationStateProvider>(new WebUiCacheTestHost.MutableAuthenticationState
+        { User = WebUiCacheTestHost.Principal(subject: "alice") });
+        builder.Services.AddSingleton<NavigationManager, Navigation>();
+        builder.Services.AddSingleton<IJSRuntime, Browser>();
+        builder.Services.AddSingleton<IDisplayPreferenceService>(new PendingPreferences());
+        builder.Services.AddScoped<DisplayPreferenceState>();
+        builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
+        builder.Services.AddScoped<UnsavedChangesTracker>();
+        EmptyNotifications.Add(builder.Services);
+        await using var provider = builder.Services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        await using var renderer = new HtmlRenderer(scope.ServiceProvider, provider.GetRequiredService<ILoggerFactory>());
+        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+            (await renderer.RenderComponentAsync<LayoutHost>()).ToHtmlString());
+
+        // An empty Href makes MudButton render a <button>, which never navigates (the Results link was dead off the home page).
+        var areaLinks = System.Text.RegularExpressions.Regex.Matches(html, "<(\\w+)[^>]*class=\"[^\"]*vt-area-link[^>]*>");
+        Assert.NotEmpty(areaLinks);
+        Assert.All(areaLinks, link =>
+        {
+            Assert.Equal("a", link.Groups[1].Value);
+            Assert.Matches("href=\"[^\"]+\"", link.Value);
+        });
+        Assert.Contains(areaLinks, link => link.Value.Contains("href=\"./\""));
+    }
+
     private static Task Invoke(MainLayout layout, string method, object argument) =>
         (Task)typeof(MainLayout).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(layout, [argument])!;
 
@@ -115,6 +151,7 @@ public sealed class MainLayoutCacheIdentityTests
             return completion.Task;
         }
         public Task<DisplayPreferenceDTO> SaveAsync(UpdateDisplayPreferenceRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<DisplayPreferenceDTO> SaveThemeModeAsync(string themeMode, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<TimeZoneOptionDTO>> GetTimeZonesAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
     private sealed class Navigation : NavigationManager

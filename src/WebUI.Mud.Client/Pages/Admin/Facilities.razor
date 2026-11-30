@@ -1,5 +1,6 @@
 @page "/admin/facilities"
 @attribute [Authorize(Policy = AdministrationPolicies.Facilities)]
+@using VeloTime.Module.Facilities.Interface
 @using VeloTime.Module.Facilities.Interface.Data
 @using VeloTime.Module.Access.Interface
 @inject IInfrastructureAdministrationService Service
@@ -29,9 +30,10 @@
     </FilterBar>
     <AdminTable T="FacilityDTO" Items="@_facilities.Where(facility => facility.Name.Contains(_search, StringComparison.OrdinalIgnoreCase))" Loading="_loading"
                 OnRowClick="Open" EmptyTitle="@L["NoFacilities"]" EmptyIcon="@Icons.Material.Outlined.Stadium">
-        <HeaderContent><MudTh>@L["Name"]</MudTh><MudTh>@L["CourseLayouts"]</MudTh></HeaderContent>
+        <HeaderContent><MudTh>@L["Name"]</MudTh><MudTh>@L["FacilityTimeZone"]</MudTh><MudTh>@L["CourseLayouts"]</MudTh></HeaderContent>
         <RowTemplate>
             <MudTd DataLabel="@L["Name"]"><MudLink Href="@($"/admin/facilities/{context.Id}/layouts")" Typo="Typo.body2" Class="font-weight-medium">@context.Name</MudLink></MudTd>
+            <MudTd DataLabel="@L["FacilityTimeZone"]">@context.TimeZone</MudTd>
             <MudTd DataLabel="@L["CourseLayouts"]" Class="vt-num">@context.Layouts.Count</MudTd>
         </RowTemplate>
         <RowActions>
@@ -49,6 +51,9 @@
             {
                 <MudForm @ref="_form">
                     <MudTextField @bind-Value="_name" Label="@L["FacilityName"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="_busy" Variant="Variant.Outlined" />
+                    <MudAutocomplete T="string" @bind-Value="_timeZone" SearchFunc="IanaTimeZones.Search" CoerceValue="true" MaxItems="30" Class="mt-4"
+                                     Label="@L["FacilityTimeZone"]" HelperText="@L["FacilityTimeZoneHelp"]" Required="true" RequiredError="@L["RequiredError"]"
+                                     Validation="@(new Func<string?, string?>(ValidateZone))" Disabled="_busy" Variant="Variant.Outlined" data-testid="facility-time-zone" />
                 </MudForm>
             }
         </ChildContent>
@@ -68,6 +73,7 @@
     private bool _loading = true, _busy, _editing;
     private Guid? _id;
     private string _name = "", _search = "";
+    private string? _timeZone = FacilityTimeZone.Default;
     private string? _error;
     private IDisposable? _unsavedRegistration;
     protected override async Task OnInitializedAsync()
@@ -88,13 +94,14 @@
         finally { _loading = false; }
     }
     private void Open(TableRowClickEventArgs<FacilityDTO> args) { if (args.Item is { } item) Navigation.NavigateTo($"/admin/facilities/{item.Id}/layouts"); }
-    private void Edit(FacilityDTO? facility) { _id = facility?.Id; _name = facility?.Name ?? ""; _editing = true; _error = null; }
+    private void Edit(FacilityDTO? facility) { _id = facility?.Id; _name = facility?.Name ?? ""; _timeZone = facility?.TimeZone ?? FacilityTimeZone.Default; _editing = true; _error = null; }
     private async Task Save()
     {
         await _form!.ValidateAsync();
         if (!_form.IsValid || _busy) return;
-        await Mutate(async () => { await Service.SaveFacilityAsync(_id, new(_name), _lifetime.Token); _editing = false; });
+        await Mutate(async () => { await Service.SaveFacilityAsync(_id, new(_name, _timeZone!.Trim()), _lifetime.Token); _editing = false; });
     }
+    private string? ValidateZone(string? zone) => string.IsNullOrWhiteSpace(zone) || FacilityTimeZone.IsValid(zone.Trim()) ? null : L["FacilityTimeZoneInvalid"];
     private async Task Delete(FacilityDTO facility)
     {
         if (await Dialogs.ShowMessageBoxAsync(L["DeleteFacilityQuestion"], L["DeleteFacilityConfirm", facility.Name], yesText: L["Delete"], cancelText: L["Cancel"]) == true)

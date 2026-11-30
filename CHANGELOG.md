@@ -21,6 +21,40 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.98"></a>
+## [2.1.0-alpha.98](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.98) (2026-11-30)
+
+### Bug Fixes
+
+* **statistics:** make the Hall of Fame index migration re-runnable ([#229](https://www.github.com/asbjorjo/VeloTimer/issues/229)) ([fd0c5d1](https://www.github.com/asbjorjo/VeloTimer/commit/fd0c5d1d6d330e4570c6f75592b9e1a7f027714c))
+
+<a name="2.1.0-alpha.97"></a>
+## [2.1.0-alpha.97](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.97) (2026-11-30)
+
+### Features
+
+* **facilities:** give each facility its own time zone ([#226](https://www.github.com/asbjorjo/VeloTimer/issues/226)) ([77cf455](https://www.github.com/asbjorjo/VeloTimer/commit/77cf455371c06cb23e5b0f58a1b0ffc28c992701))
+
+### Bug Fixes
+
+* **build:** align Ui.Tokens version with the other projects ([#228](https://www.github.com/asbjorjo/VeloTimer/issues/228)) ([0b97aff](https://www.github.com/asbjorjo/VeloTimer/commit/0b97aff8140ebd803b4bf9f5b4ef78d3f5a40d1d))
+* **statistics:** scope course config recomputes to the changed facility ([#223](https://www.github.com/asbjorjo/VeloTimer/issues/223)) ([bed9949](https://www.github.com/asbjorjo/VeloTimer/commit/bed9949d666278c183e52a58b761fa266ccd1cda))
+* **statistics:** tolerate a missing time_end index in the Hall of Fame migration ([#227](https://www.github.com/asbjorjo/VeloTimer/issues/227)) ([e97f232](https://www.github.com/asbjorjo/VeloTimer/commit/e97f23218a7efa96cd7e412c03197640f13bad82))
+
+<a name="2.1.0-alpha.96"></a>
+## [2.1.0-alpha.96](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.96) (2026-11-30)
+
+### Features
+
+* **profiles:** save the theme mode to the signed-in account ([#225](https://www.github.com/asbjorjo/VeloTimer/issues/225)) ([ef6a8af](https://www.github.com/asbjorjo/VeloTimer/commit/ef6a8af23c1c4c1d58ce4c6d5fcc63b7a21a8488))
+
+<a name="2.1.0-alpha.95"></a>
+## [2.1.0-alpha.95](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.95) (2026-11-30)
+
+### Bug Fixes
+
+* **webui:** keep rider session tables inside the viewport ([#222](https://www.github.com/asbjorjo/VeloTimer/issues/222)) ([9d51e26](https://www.github.com/asbjorjo/VeloTimer/commit/9d51e26e46eb59fba67cc72ef3c9d3b0fd9ea3b3))
+
 <a name="2.1.0-alpha.94"></a>
 ## [2.1.0-alpha.94](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.94) (2026-11-29)
 

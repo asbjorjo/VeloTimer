@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Statistics.Api.Endpoints;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 
@@ -61,7 +62,9 @@ public sealed class HallOfFameTests
         if (postgres)
         {
             var sql = string.Join("\n", host.Sql.Commands.Select(command => command.Text));
-            Assert.Contains("ROW_NUMBER() OVER(PARTITION BY", sql, StringComparison.OrdinalIgnoreCase);
+            // One indexed LIMIT 1 probe per public profile, never a window over the item's history.
+            Assert.DoesNotContain("ROW_NUMBER()", sql, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("LIMIT 1", sql, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("NOT EXISTS", sql, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("LIMIT", sql, StringComparison.OrdinalIgnoreCase);
         }
@@ -101,7 +104,8 @@ public sealed class HallOfFameTests
         Assert.DoesNotContain("userId", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("transponder", json, StringComparison.OrdinalIgnoreCase);
         if (postgres)
-            Assert.Contains(host.Sql.Commands, command => command.Text.Contains("GROUP BY") && command.Text.Contains("LIMIT"));
+            Assert.Contains(host.Sql.Commands, command => command.Text.Contains("GROUP BY s.stats_profile_user_id")
+                && !command.Text.Contains("profile_name", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -208,8 +212,7 @@ public sealed class HallOfFameTests
         if (postgres)
             Assert.Contains(host.Sql.Commands, command => command.Text.Contains("GROUP BY", StringComparison.OrdinalIgnoreCase)
                 && command.Text.Contains("SUM(", StringComparison.OrdinalIgnoreCase)
-                && command.Text.Contains("COUNT(", StringComparison.OrdinalIgnoreCase)
-                && command.Text.Contains("LIMIT", StringComparison.OrdinalIgnoreCase));
+                && command.Text.Contains("COUNT(", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -253,6 +256,39 @@ public sealed class HallOfFameTests
         await host.SeedAsync(new StatisticsItem { Id = Guid.NewGuid(), Name = "Lap", Distance = 400 });
         using var response = await client.GetAsync(HallOfFameQuery.Path);
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Leaderboards_AreReusedWithinTheCacheWindowPerCategoryAndFacility()
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(hallOfFameCacheSeconds: 300);
+        var lap = Config("Lap");
+        var profile = Profile("Rider");
+        await host.SeedAsync(Entry(lap, profile, 20));
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single((await Get(client, "category=lap")).Times).Duration);
+        Assert.Equal(1, Assert.Single((await Get(client, "category=laps")).Laps).LapCount);
+
+        await host.MutateAsync(storage =>
+        {
+            storage.Attach(lap);
+            storage.Attach(profile);
+            storage.Add(Entry(lap, profile, 15));
+            return Task.CompletedTask;
+        });
+        Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single((await Get(client, "category=lap")).Times).Duration);
+        Assert.Equal(1, Assert.Single((await Get(client, "category=laps")).Laps).LapCount);
+        // A different facility selection is its own leaderboard.
+        Assert.Equal(2, Assert.Single((await Get(client, $"category=laps&facilityId={PublicStatisticsTestHost.Facility}")).Laps).LapCount);
+
+        // A profile visibility change evicts cached leaderboards at once.
+        using var admin = host.App.CreateClient();
+        admin.DefaultRequestHeaders.Add("X-Test-Role", "statistics-admin");
+        using var hide = await admin.PutAsJsonAsync($"/api/statistics/profiles/{profile.UserId}",
+            new UpdateStatsProfileRequest("Rider", false));
+        Assert.Equal(HttpStatusCode.OK, hide.StatusCode);
+        Assert.Empty((await Get(client, "category=lap")).Times);
+        Assert.Empty((await Get(client, "category=laps")).Laps);
     }
 
     private static async Task<HallOfFameDTO> Get(HttpClient client, string query)

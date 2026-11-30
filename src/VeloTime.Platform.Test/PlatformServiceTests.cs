@@ -606,12 +606,12 @@ public sealed class PlatformServiceTests
     public async Task FacilityService_MapsAndOrdersFacilitiesLayoutsAndInstallations()
     {
         var facilityId = Guid.NewGuid();
-        var facility = new FacilityDTO { Id = facilityId, Name = "North track", Layouts = [Guid.NewGuid()] };
+        var facility = new FacilityDTO { Id = facilityId, Name = "North track", TimeZone = "Europe/Oslo", Layouts = [Guid.NewGuid()] };
         var facilities = TestProxy.Create<IFacilitiesClient>((method, _) => method.Name switch
         {
             nameof(IFacilitiesClient.FacilityAllAsync) => new List<FacilityDTO>
             {
-                new() { Id = Guid.NewGuid(), Name = "Zulu", Layouts = [] },
+                new() { Id = Guid.NewGuid(), Name = "Zulu", TimeZone = "Pacific/Auckland", Layouts = [] },
                 facility
             },
             nameof(IFacilitiesClient.Facility2Async) => facility,
@@ -634,6 +634,7 @@ public sealed class PlatformServiceTests
         var installations = (await service.GetInstallationsAsync(facilityId, CancellationToken.None)).ToList();
 
         Assert.Equal("North track", allFacilities[0].Name);
+        Assert.Equal(["Europe/Oslo", "Pacific/Auckland"], allFacilities.Select(f => f.TimeZone));
         Assert.Equal(1, layoutDetail.Segments.First().Order);
         Assert.Equal(Guid.Empty, layoutDetail.Segments.Single(segment => segment.Order == 2).StartPoint.TimingPoint);
         Assert.Equal("Start - Finish", layouts.Single().Segments.First().Name);
@@ -650,7 +651,7 @@ public sealed class PlatformServiceTests
         var facilities = TestProxy.Create<IFacilitiesClient>((method, _) => method.Name switch
         {
             nameof(IFacilitiesClient.Facility2Async) => new FacilityDTO { Id = facilityId, Name = "Arena", Layouts = [] },
-            nameof(IFacilitiesClient.FacilityAllAsync) => new List<FacilityDTO> { new() { Id = facilityId, Name = "Arena", Layouts = [] } },
+            nameof(IFacilitiesClient.FacilityAllAsync) => new List<FacilityDTO> { new() { Id = facilityId, Name = "Arena", TimeZone = "Europe/Oslo", Layouts = [] } },
             _ => throw new NotSupportedException(method.Name)
         });
         var apiInstallation = CreateInstallation(facilityId);

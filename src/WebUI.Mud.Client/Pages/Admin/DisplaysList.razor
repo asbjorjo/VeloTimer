@@ -227,7 +227,8 @@
         {
             var saved = _duplicating is { } source
                 ? await Displays.DuplicateAsync(source.Id, new(_slug.Trim(), _name.Trim()), _lifetime.Token)
-                : await Displays.CreateAsync(DisplayEditorDraft.New(_formFacility!.Value, _name, _slug), _lifetime.Token);
+                : await Displays.CreateAsync(DisplayEditorDraft.New(_formFacility!.Value, _name, _slug,
+                    _facilities.FirstOrDefault(f => f.Id == _formFacility)?.TimeZone), _lifetime.Token);
             Snackbar.Add(L[_duplicating is null ? "DisplaysCreated" : "DisplaysDuplicated"], Severity.Success);
             _formOpen = false;
             Navigation.NavigateTo($"/admin/displays/{saved.Id}");

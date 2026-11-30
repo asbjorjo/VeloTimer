@@ -372,11 +372,19 @@ results are omitted. The Statistics API exposes the same best-results route and
 filters; the WebUI BFF resolves facility names without exposing backend services
 to the browser. The table distinguishes loading, empty data, and retryable errors.
 
+### Design tokens
+
+Colours, fonts and the theme switcher live in the framework-free `VeloTime.Ui.Tokens` library
+([src/Ui.Tokens](src/Ui.Tokens/README.md)), so a future display host or a Tizen screen app can share them without
+MudBlazor. WebUI's `velotime.css` styles pages and the Components/Ui set with its `--vt-*` custom properties only
+(never `--mud-palette-*`), and `VeloTimeTheme` builds the MudBlazor palette from `VeloTimePalette`, which a test keeps
+identical to `velotime-tokens.css`. The library is packed and published with the other packages on each release.
+
 ### Info screens
 
 `/display/{slug}` renders a facility info screen as one static HTML document (no Blazor circuit, app shell,
 cookie banner or cookies), in the display's language and theme, with page 0 inline so it shows without script.
-`wwwroot/display.js` polls `GET /bff/displays/{slug}/frame?page={n}` every `refreshSeconds` with `If-None-Match`
+`display.js` (in the design tokens library, served at `/_content/VeloTime.Ui.Tokens/display.js`) polls `GET /bff/displays/{slug}/frame?page={n}` every `refreshSeconds` with `If-None-Match`
 and swaps the frame only on 200, rotates pages on their durations, keeps the last content with an "offline since"
 marker during outages (retrying with backoff up to 60 s; while offline it rotates only through frames it has
 cached), and reloads after a save (`X-Display-Version`), when the frame answers VeloTime's own 404
@@ -401,7 +409,7 @@ page reloads itself after `refreshSeconds`; every reload fetches fresh data. The
 it does not tick) and "Updated" the composition time. Headers, CSP, `no-cache`, the `X-VeloTime-Display` marker and
 the absence of cookies match the script screen; the 404 and 503 pages of a basic URL refresh back to
 `/display/{slug}/basic`. There is no offline marker: a failed reload shows whatever the browser shows, as v1 did. For
-engines without container queries, every container-unit size in `velotime.css` is preceded by the same value in
+engines without container queries, every container-unit size in `velotime-display.css` (src/Ui.Tokens) is preceded by the same value in
 viewport units (the screen document's frame is the viewport), custom properties and `var()` declarations take
 container units only under `@supports (width: 1cqmin)`, and portrait screens stack columns with a
 `@media (max-aspect-ratio: 999/1000)` rule scoped to `.vt-display-screen`; the admin preview keeps container units.

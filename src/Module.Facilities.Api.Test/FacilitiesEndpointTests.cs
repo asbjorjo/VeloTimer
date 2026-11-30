@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,8 +21,8 @@ public sealed class FacilitiesEndpointTests(FacilitiesApiFactory factory) : ICla
     public async Task LayoutCommands_RejectDisconnectedAndCrossFacilityGraphsAndRetainSharedPoints()
     {
         using var client = factory.CreateClient();
-        var facility = (await (await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("First track"))).Content.ReadFromJsonAsync<FacilityDTO>())!;
-        var secondFacility = (await (await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("Second track"))).Content.ReadFromJsonAsync<FacilityDTO>())!;
+        var facility = (await (await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("First track", "Europe/Oslo"))).Content.ReadFromJsonAsync<FacilityDTO>())!;
+        var secondFacility = (await (await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("Second track", "Europe/Oslo"))).Content.ReadFromJsonAsync<FacilityDTO>())!;
         var start = new SaveCoursePointRequest(Guid.NewGuid(), "Start");
         var middle = new SaveCoursePointRequest(Guid.NewGuid(), "Middle");
         var finish = new SaveCoursePointRequest(Guid.NewGuid(), "Finish");
@@ -59,7 +59,7 @@ public sealed class FacilitiesEndpointTests(FacilitiesApiFactory factory) : ICla
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/facilities/timingpoint/{oldId}")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/facilities/timingpoint/{newId}")).StatusCode);
         Assert.Equal(newId, (await client.GetFromJsonAsync<CoursePointDTO>($"/api/facilities/coursepoint/{graph.Start.Id}"))!.TimingPointId);
-        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/facilities/facility/{graph.Facility.Id}", new SaveFacilityRequest("Renamed facility"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/facilities/facility/{graph.Facility.Id}", new SaveFacilityRequest("Renamed facility", "Europe/Oslo"))).StatusCode);
         Assert.Equal("Renamed facility", (await client.GetFromJsonAsync<FacilityDTO>($"/api/facilities/coursepoint/{graph.Start.Id}/facility"))!.Name);
         Assert.True(factory.OutputCache.EvictionCalls >= 2);
     }
@@ -130,7 +130,7 @@ public sealed class FacilitiesEndpointTests(FacilitiesApiFactory factory) : ICla
         Assert.Equal(countBeforeMiss, factory.OutputCache.Stored.Count);
 
         Assert.Equal(HttpStatusCode.Created,
-            (await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("Not output cached"))).StatusCode);
+            (await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("Not output cached", "Europe/Oslo"))).StatusCode);
         Assert.Equal(countBeforeMiss, factory.OutputCache.Stored.Count);
     }
 
@@ -138,7 +138,7 @@ public sealed class FacilitiesEndpointTests(FacilitiesApiFactory factory) : ICla
     public async Task LayoutCommands_PreserveIdsAndValidateTopologyAndLinks()
     {
         using var client = factory.CreateClient();
-        var facilityResponse = await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("Track"));
+        var facilityResponse = await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("Track", "Europe/Oslo"));
         var facility = (await facilityResponse.Content.ReadFromJsonAsync<FacilityDTO>())!;
         var start = new SaveCoursePointRequest(Guid.NewGuid(), "Start");
         var finish = new SaveCoursePointRequest(Guid.NewGuid(), "Finish");
@@ -206,7 +206,7 @@ public sealed class FacilitiesEndpointTests(FacilitiesApiFactory factory) : ICla
     public async Task LayoutRevisionsAndAssignments_AreDatedAndPublishCourseConfigChanges()
     {
         using var client = factory.CreateClient();
-        var facility = (await (await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("Dated track"))).Content.ReadFromJsonAsync<FacilityDTO>())!;
+        var facility = (await (await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("Dated track", "Europe/Oslo"))).Content.ReadFromJsonAsync<FacilityDTO>())!;
         var start = new SaveCoursePointRequest(Guid.NewGuid(), "Start");
         var finish = new SaveCoursePointRequest(Guid.NewGuid(), "Finish");
         var request = new SaveCourseLayoutRequest([start, finish], [new(Guid.NewGuid(), start.Id, finish.Id, 250)]);
@@ -263,16 +263,45 @@ public sealed class FacilitiesEndpointTests(FacilitiesApiFactory factory) : ICla
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/facilities/facility/{facility.Id}/layouts/{Guid.NewGuid()}/history")).StatusCode);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("Oslo")]
+    [InlineData("W. Europe Standard Time")]
+    [InlineData("Not/AZone")]
+    public async Task FacilityCommands_RejectMissingOrNonIanaTimeZones(string timeZone)
+    {
+        using var client = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("Zoned track", timeZone))).StatusCode);
+        var facility = (await (await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("Zoned track", "Europe/Oslo"))).Content.ReadFromJsonAsync<FacilityDTO>())!;
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}", new SaveFacilityRequest("Zoned track", timeZone))).StatusCode);
+        Assert.Equal("Europe/Oslo", (await client.GetFromJsonAsync<FacilityDTO>($"/api/facilities/facility/{facility.Id}"))!.TimeZone);
+    }
+
+    [Fact]
+    public async Task FacilityCommands_StoreAndReturnTheTimeZone()
+    {
+        using var client = factory.CreateClient();
+        var created = (await (await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("Rink", " America/New_York "))).Content.ReadFromJsonAsync<FacilityDTO>())!;
+        Assert.Equal("America/New_York", created.TimeZone);
+        var updated = (await (await client.PutAsJsonAsync($"/api/facilities/facility/{created.Id}", new SaveFacilityRequest("Rink", "Asia/Tokyo"))).Content.ReadFromJsonAsync<FacilityDTO>())!;
+        Assert.Equal("Asia/Tokyo", updated.TimeZone);
+        Assert.Equal("Asia/Tokyo", (await client.GetFromJsonAsync<FacilityDTO>($"/api/facilities/facility/{created.Id}"))!.TimeZone);
+        Assert.Equal("Asia/Tokyo", Assert.Single((await client.GetFromJsonAsync<List<FacilityDTO>>("/api/facilities/facility"))!, f => f.Id == created.Id).TimeZone);
+    }
+
     [Fact]
     public async Task FacilityCommands_ManageEmptyFacilityAndBlockDependencies()
     {
         using var client = factory.CreateClient();
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest(" "))).StatusCode);
-        var created = await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("New track"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest(" ", "Europe/Oslo"))).StatusCode);
+        var created = await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("New track", "Europe/Oslo"));
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var facility = (await created.Content.ReadFromJsonAsync<FacilityDTO>())!;
         Assert.Empty((await client.GetFromJsonAsync<List<CourseLayoutDTO>>($"/api/facilities/facility/{facility.Id}/layouts"))!);
-        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}", new SaveFacilityRequest("Renamed track"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}", new SaveFacilityRequest("Renamed track", "Europe/Oslo"))).StatusCode);
         factory.References.Dependencies = 1;
         Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"/api/facilities/facility/{facility.Id}")).StatusCode);
         // Info screens bound to the facility block deletion too.
@@ -297,7 +326,7 @@ public sealed class FacilitiesEndpointTests(FacilitiesApiFactory factory) : ICla
     {
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Test-Role", role);
-        Assert.Equal(status, (await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("Track"))).StatusCode);
+        Assert.Equal(status, (await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("Track", "Europe/Oslo"))).StatusCode);
     }
 
     [TimingAssociationPostgresFact]

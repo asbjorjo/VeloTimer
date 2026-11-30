@@ -363,7 +363,7 @@
                         }
                         @if (panel.HasColumns)
                         {
-                            <fieldset class="vt-display-columns">
+                            <fieldset class="vt-display-columns-fieldset">
                                 <legend>@L["DisplaysColumns"]</legend>
                                 @foreach (var column in panel.ColumnChoices)
                                 {
@@ -507,6 +507,7 @@
     {
         _saved = saved;
         _draft = DisplayEditorDraft.From(saved.Display);
+        _zoneFacilityId = _draft.FacilityId;
         _original = _draft.Signature;
         _attempted = _conflict = false; _formError = null;
         _fieldErrors = new Dictionary<string, string[]>();
@@ -527,7 +528,22 @@
     }
 
     private void Set(Action change) { change(); Changed(); }
-    private void FacilityChanged() { UpdateItems(); Changed(); }
+    private Guid _zoneFacilityId;
+
+    /// <summary>
+    /// The screen's zone follows its facility's zone unless someone chose another one: a blank zone, the previous
+    /// facility's zone, or the default zone on a screen that had no facility, is replaced with the new facility's zone.
+    /// </summary>
+    private void FacilityChanged()
+    {
+        var previous = _facilities.FirstOrDefault(f => f.Id == _zoneFacilityId)?.TimeZone;
+        var follows = string.IsNullOrWhiteSpace(_draft.TimeZone) || _draft.TimeZone == previous
+            || (previous is null && _draft.TimeZone == DisplayLimits.DefaultTimeZone);
+        if (follows && _facilities.FirstOrDefault(f => f.Id == _draft.FacilityId)?.TimeZone is { Length: > 0 } zone) _draft.TimeZone = zone;
+        _zoneFacilityId = _draft.FacilityId;
+        UpdateItems();
+        Changed();
+    }
 
     private void AddSponsor(Guid? id)
     {
@@ -578,14 +594,7 @@
         DisplayContentTypes.Png => "PNG", DisplayContentTypes.Jpeg => "JPEG", DisplayContentTypes.WebP => "WebP", DisplayContentTypes.Svg => "SVG", _ => contentType
     };
 
-    private static readonly string[] Zones = TimeZoneInfo.GetSystemTimeZones()
-        .Select(zone => zone.HasIanaId ? zone.Id : TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var iana) ? iana : null)
-        .Where(id => id is not null && DisplayRules.IsIanaTimeZone(id)).Select(id => id!)
-        .Append("UTC").Append(DisplayLimits.DefaultTimeZone).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-
-    private Task<IEnumerable<string>> SearchZones(string? text, CancellationToken _) => Task.FromResult(string.IsNullOrWhiteSpace(text)
-        ? Zones.AsEnumerable()
-        : Zones.Where(zone => zone.Contains(text.Trim().Replace(' ', '_'), StringComparison.OrdinalIgnoreCase)));
+    private Task<IEnumerable<string>> SearchZones(string? text, CancellationToken token) => IanaTimeZones.Search(text, token);
 
     // Pages
 

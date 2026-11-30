@@ -1,7 +1,8 @@
-using Microsoft.AspNetCore.Http.HttpResults;
+﻿using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using VeloTime.Module.Access.Interface;
+using VeloTime.Module.Facilities.Interface;
 using VeloTime.Module.Facilities.Interface.Data;
 using VeloTime.Module.Facilities.Model;
 using VeloTime.Module.Facilities.Storage;
@@ -61,6 +62,7 @@ internal static class FacilityEndpoints
                         .Select(f => new FacilityDTO {
                             Id = f.Id,
                             Name = f.Name,
+                            TimeZone = f.TimeZone,
                             Layouts = f.Layouts.Select(l => l.Id).ToList()
                         }).ToListAsync());
     }
@@ -78,6 +80,7 @@ internal static class FacilityEndpoints
         {
             Id = facility.Id,
             Name = facility.Name,
+            TimeZone = facility.TimeZone,
             Layouts = facility.Layouts.Select(l => l.Id).ToList()
         });
     }
@@ -87,11 +90,11 @@ internal static class FacilityEndpoints
     {
         if (!await FacilityAccess.ManagesAsync(user, access, null, cancellationToken))
             return FacilityAccess.Forbidden("Creating a facility needs facility.manage on the platform.");
-        if (string.IsNullOrWhiteSpace(request.Name)) return TypedResults.Problem(detail: "Facility name is required.", statusCode: 400);
-        var facility = new Facility { Id = Guid.NewGuid(), Name = request.Name.Trim() };
+        if (Invalid(request) is { } problem) return problem;
+        var facility = new Facility { Id = Guid.NewGuid(), Name = request.Name.Trim(), TimeZone = request.TimeZone.Trim() };
         storage.Add(facility);
         await storage.SaveChangesAsync(cancellationToken);
-        return TypedResults.Created($"/api/facilities/facility/{facility.Id}", new FacilityDTO { Id = facility.Id, Name = facility.Name, Layouts = [] });
+        return TypedResults.Created($"/api/facilities/facility/{facility.Id}", new FacilityDTO { Id = facility.Id, Name = facility.Name, TimeZone = facility.TimeZone, Layouts = [] });
     }
 
     private static async Task<Results<Ok<FacilityDTO>, NotFound, ProblemHttpResult>> UpdateFacility(Guid id, SaveFacilityRequest request,
@@ -102,12 +105,19 @@ internal static class FacilityEndpoints
             return FacilityAccess.Forbidden("Updating a facility needs facility.manage on it.");
         var facility = await storage.Set<Facility>().Include(facility => facility.Layouts).SingleOrDefaultAsync(facility => facility.Id == id, cancellationToken);
         if (facility is null) return TypedResults.NotFound();
-        if (string.IsNullOrWhiteSpace(request.Name)) return TypedResults.Problem(detail: "Facility name is required.", statusCode: 400);
+        if (Invalid(request) is { } problem) return problem;
         facility.Name = request.Name.Trim();
+        facility.TimeZone = request.TimeZone.Trim();
         await storage.SaveChangesAsync(cancellationToken);
         await FacilitiesOutputCache.InvalidateRelationshipsWithOperationsAsync(cache, output, logger, invalidation);
-        return TypedResults.Ok(new FacilityDTO { Id = facility.Id, Name = facility.Name, Layouts = facility.Layouts.Select(layout => layout.Id).ToList() });
+        return TypedResults.Ok(new FacilityDTO { Id = facility.Id, Name = facility.Name, TimeZone = facility.TimeZone, Layouts = facility.Layouts.Select(layout => layout.Id).ToList() });
     }
+
+    private static ProblemHttpResult? Invalid(SaveFacilityRequest request) =>
+        string.IsNullOrWhiteSpace(request.Name) ? TypedResults.Problem(detail: "Facility name is required.", statusCode: 400)
+        : string.IsNullOrWhiteSpace(request.TimeZone) ? TypedResults.Problem(detail: "Facility time zone is required.", statusCode: 400)
+        : !FacilityTimeZone.IsValid(request.TimeZone.Trim()) ? TypedResults.Problem(detail: "Facility time zone must be an IANA time zone id, for example Europe/Oslo.", statusCode: 400)
+        : null;
 
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteFacility(Guid id, FacilityDbContext storage, IAdministrationReferences references,
         ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken cancellationToken)

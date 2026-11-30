@@ -124,6 +124,13 @@ internal static class BffEndpoints
             CancellationToken cancellationToken) =>
             Results.Ok(await preferences.SaveAsync(new VeloTime.Module.Profiles.Interface.Data.UpdateDisplayPreferenceRequest(
                 request.DistanceUnit, request.SpeedUnit, request.TimeMode, request.TimeZoneId, request.DateTimeCulture), cancellationToken)));
+        api.MapPut("/profile/preferences/display/theme", async (
+            VeloTime.Module.Profiles.Interface.Data.UpdateThemePreferenceRequest? request,
+            IDisplayPreferenceService preferences,
+            CancellationToken cancellationToken) =>
+            !VeloTime.Module.Profiles.Interface.ProfileThemeModeCodes.IsSupportedMode(request?.ThemeMode)
+                ? Results.BadRequest()
+                : Results.Ok(await preferences.SaveThemeModeAsync(request!.ThemeMode!, cancellationToken)));
         api.MapGet("/profile/preferences/time-zones", async (IDisplayPreferenceService preferences, CancellationToken cancellationToken) =>
         {
             return Results.Ok(await preferences.GetTimeZonesAsync(cancellationToken));

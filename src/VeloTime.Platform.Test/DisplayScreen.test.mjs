@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 // Pure parts of the info-screen driver: backoff, rotation timing, nightly reload and clock formatting.
-const source = await readFile(new URL("../WebUI.Mud/wwwroot/display.js", import.meta.url), "utf8");
+const source = await readFile(new URL("../Ui.Tokens/wwwroot/display.js", import.meta.url), "utf8");
 const display = await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
 
 test("backoff starts at the refresh interval, doubles per failure and caps at 60 s", () => {

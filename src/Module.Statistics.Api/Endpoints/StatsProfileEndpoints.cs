@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using VeloTime.Module.Access.Interface;
+using Microsoft.Extensions.Caching.Hybrid;
 using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
@@ -220,7 +221,10 @@ internal static class StatsProfileEndpoints
     private static async Task<Results<Ok<StatsProfileResponse>, NotFound, BadRequest<string>>> UpdateStatsProfile(
         Guid userId,
         UpdateStatsProfileRequest request,
-        StatisticsDbContext storage)
+        StatisticsDbContext storage,
+        HybridCache cache,
+        ICacheInvalidationOperations invalidation,
+        ILoggerFactory loggerFactory)
     {
         if (string.IsNullOrWhiteSpace(request.ProfileName))
         {
@@ -240,6 +244,7 @@ internal static class StatsProfileEndpoints
         profile.IsPublic = request.IsPublic;
 
         await storage.SaveChangesAsync();
+        await EvictPublicLeaderboardsAsync(cache, invalidation, loggerFactory);
 
         return TypedResults.Ok(new StatsProfileResponse(
             profile.UserId,
@@ -252,7 +257,10 @@ internal static class StatsProfileEndpoints
     /// </summary>
     private static async Task<Results<NoContent, NotFound>> DeleteStatsProfile(
         Guid userId,
-        StatisticsDbContext storage)
+        StatisticsDbContext storage,
+        HybridCache cache,
+        ICacheInvalidationOperations invalidation,
+        ILoggerFactory loggerFactory)
     {
         var profile = await storage.Set<StatsProfile>()
             .FirstOrDefaultAsync(p => p.UserId == userId);
@@ -264,8 +272,32 @@ internal static class StatsProfileEndpoints
 
         storage.Set<StatsProfile>().Remove(profile);
         await storage.SaveChangesAsync();
+        await EvictPublicLeaderboardsAsync(cache, invalidation, loggerFactory);
 
         return TypedResults.NoContent();
+    }
+
+    /// <summary>
+    /// Cached leaderboards carry profile names and visibility, so evict them after a committed change.
+    /// The change itself is durable; an eviction failure is logged and the leaderboards catch up when
+    /// their entries expire.
+    /// </summary>
+    private static async Task EvictPublicLeaderboardsAsync(HybridCache cache, ICacheInvalidationOperations invalidation,
+        ILoggerFactory loggerFactory)
+    {
+        var logger = loggerFactory.CreateLogger("StatsProfiles");
+        try
+        {
+            await StatisticsCacheInvalidation.InvalidateAsync(cache, logger, [], [StatisticsCacheTags.PublicLeaderboards], invalidation);
+        }
+        catch (AggregateException)
+        {
+            // InvalidateAsync already logged the failed eviction.
+        }
+        catch (InvalidOperationException exception)
+        {
+            logger.LogError(exception, "Public leaderboard cache eviction could not run after a profile change.");
+        }
     }
 }
 

@@ -52,7 +52,7 @@ public sealed class FacilitiesOutputCacheReplicaTests
 
             var update = await clientA.PutAsJsonAsync(
                 $"/api/facilities/facility/{facility.Id}",
-                new SaveFacilityRequest("After"));
+                new SaveFacilityRequest("After", "Europe/Oslo"));
             Assert.Equal(HttpStatusCode.OK, update.StatusCode);
             Assert.True(hostA.OutputCache.EvictionCalls > 0);
 
@@ -84,7 +84,7 @@ public sealed class FacilitiesOutputCacheReplicaTests
             await hostB.DisposeAsync();
             var secondUpdate = await clientA.PutAsJsonAsync(
                 $"/api/facilities/facility/{facility.Id}",
-                new SaveFacilityRequest("After restart"));
+                new SaveFacilityRequest("After restart", "Europe/Oslo"));
             Assert.Equal(HttpStatusCode.OK, secondUpdate.StatusCode);
 
             await using var restartedB = CreateHost(dbPath, isolatedRedis);

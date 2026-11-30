@@ -21,7 +21,7 @@ public sealed class FacilityScopeTests(FacilitiesApiFactory factory) : IClassFix
     }
 
     private static async Task<FacilityDTO> CreateFacility(HttpClient client, string name) =>
-        (await (await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest(name))).Content.ReadFromJsonAsync<FacilityDTO>())!;
+        (await (await client.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest(name, "Europe/Oslo"))).Content.ReadFromJsonAsync<FacilityDTO>())!;
 
     private static SaveCourseLayoutRequest Layout(out SaveCoursePointRequest start)
     {
@@ -41,11 +41,11 @@ public sealed class FacilityScopeTests(FacilitiesApiFactory factory) : IClassFix
 
         using var admin = Granted(AccessPermissions.FacilityManage, own.Id);
         // Creating and deleting facilities stay platform-only.
-        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("New"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PostAsJsonAsync("/api/facilities/facility", new SaveFacilityRequest("New", "Europe/Oslo"))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await admin.DeleteAsync($"/api/facilities/facility/{own.Id}")).StatusCode);
 
-        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/facilities/facility/{own.Id}", new SaveFacilityRequest("Renamed"))).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PutAsJsonAsync($"/api/facilities/facility/{other.Id}", new SaveFacilityRequest("Taken"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/facilities/facility/{own.Id}", new SaveFacilityRequest("Renamed", "Europe/Oslo"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PutAsJsonAsync($"/api/facilities/facility/{other.Id}", new SaveFacilityRequest("Taken", "Europe/Oslo"))).StatusCode);
         Assert.Equal("Other track", (await platform.GetFromJsonAsync<FacilityDTO>($"/api/facilities/facility/{other.Id}"))!.Name);
 
         var ownLayout = Layout(out var ownStart);
@@ -90,7 +90,7 @@ public sealed class FacilityScopeTests(FacilitiesApiFactory factory) : IClassFix
         Assert.Equal(HttpStatusCode.Forbidden, (await timing.PutAsJsonAsync($"/api/facilities/coursepoint/{otherStart.Id}/timing-link",
             new SetCoursePointTimingLinkRequest(Guid.NewGuid()))).StatusCode);
         // timing.manage does not open Facilities.Admin.
-        Assert.Equal(HttpStatusCode.Forbidden, (await timing.PutAsJsonAsync($"/api/facilities/facility/{own.Id}", new SaveFacilityRequest("Renamed"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await timing.PutAsJsonAsync($"/api/facilities/facility/{own.Id}", new SaveFacilityRequest("Renamed", "Europe/Oslo"))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await timing.PostAsJsonAsync($"/api/facilities/facility/{own.Id}/layouts", Layout(out _))).StatusCode);
     }
 }

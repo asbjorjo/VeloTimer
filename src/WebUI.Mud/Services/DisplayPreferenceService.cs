@@ -35,6 +35,15 @@ public sealed class DisplayPreferenceService(
         return Map(response);
     }
 
+    public async Task<DisplayPreferenceDTO> SaveThemeModeAsync(string themeMode, CancellationToken cancellationToken = default)
+    {
+        var preferenceTag = await cache.PreferenceTagAsync("display", cancellationToken);
+        var response = await cache.WriteAndInvalidateAsync(() => profiles.UpdateThemePreferenceAsync(
+            new Generated.UpdateThemePreferenceRequest { ThemeMode = themeMode }, cancellationToken),
+            preferenceTag, "saving the theme mode");
+        return Map(response);
+    }
+
     public async Task<IReadOnlyList<TimeZoneOptionDTO>> GetTimeZonesAsync(CancellationToken cancellationToken = default)
     {
         var representation = System.Globalization.CultureInfo.CurrentUICulture.Name;
@@ -64,12 +73,14 @@ public sealed class DisplayPreferenceService(
             preference.DistanceUnit is not ("m" or "ft") ||
             preference.SpeedUnit is not ("km/h" or "mph" or "m/s") ||
             !ProfileDateTimeCultureCodes.IsSupportedPreference(preference.DateTimeCulture) ||
+            !ProfileThemeModeCodes.IsSupportedPreference(preference.ThemeMode) ||
             preference.TimeMode is not ("browser" or "utc" or "timeZone") ||
             (preference.TimeMode != "timeZone" && preference.TimeZoneId is not null))
             throw new InvalidDataException("The persisted display preference is invalid.");
         if (preference.TimeMode == "timeZone")
             ValidateZone(preference.TimeZoneId);
-        return new(preference.DistanceUnit, preference.SpeedUnit, preference.TimeMode, preference.TimeZoneId, preference.DateTimeCulture);
+        return new(preference.DistanceUnit, preference.SpeedUnit, preference.TimeMode, preference.TimeZoneId,
+            preference.DateTimeCulture, preference.ThemeMode);
     }
 
     private static void ValidateZone(string? id)

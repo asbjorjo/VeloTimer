@@ -12,7 +12,7 @@
 
 <PageTitle>@L["Today"]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
-    <PageHeader Title="@L["Today"]" Subtitle="@(Display.IsReady ? Display.Local(DateTimeOffset.UtcNow).ToString("D", Display.DateTimeCulture) : null)">
+    <PageHeader Title="@L["Today"]" Subtitle="@DayLabel">
         <Actions>
             <MudSelect T="string" InputId="today-facility" Value="@(_facilityId?.ToString("D") ?? "")" ValueChanged="FacilityChanged"
                        Label="@L["Facility"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="vt-select-facility" Disabled="@(_facilities.Count == 0)">
@@ -141,8 +141,25 @@
         }
     }
 
-    /// <summary>Start of today in the display time zone, as a UTC instant.</summary>
-    private DateTimeOffset DayStart(DateTimeOffset now) => now - Display.Local(now).TimeOfDay;
+    /// <summary>
+    /// The zone "today" is counted in: the selected facility's zone, so a facility's day starts at its local
+    /// midnight wherever the visitor is; with all facilities, the visitor's display zone.
+    /// </summary>
+    private TimeZoneInfo? DayZone => (_facilityId is { } id ? IanaTimeZones.Find(_facilities.FirstOrDefault(f => f.Id == id)?.TimeZone) : null) ?? Display.Zone;
+
+    /// <summary>Start of today in <see cref="DayZone"/>, as a UTC instant.</summary>
+    private DateTimeOffset DayStart(DateTimeOffset now) => IanaTimeZones.StartOfDay(now, DayZone!);
+
+    /// <summary>Today's date where it is counted; the facility's zone is named when it is not the visitor's.</summary>
+    private string? DayLabel
+    {
+        get
+        {
+            if (!Display.IsReady || DayZone is not { } zone) return null;
+            var date = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).ToString("D", Display.DateTimeCulture);
+            return zone.Id == Display.Zone!.Id ? date : $"{date} · {zone.Id}";
+        }
+    }
 
     private async Task LoadAsync()
     {

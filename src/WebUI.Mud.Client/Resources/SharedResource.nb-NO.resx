@@ -115,6 +115,9 @@
   <data name="NewFacility" xml:space="preserve"><value>Nytt anlegg</value></data>
   <data name="EditFacility" xml:space="preserve"><value>Rediger anlegg</value></data>
   <data name="FacilityName" xml:space="preserve"><value>Anleggsnavn</value></data>
+  <data name="FacilityTimeZone" xml:space="preserve"><value>Tidssone</value></data>
+  <data name="FacilityTimeZoneHelp" xml:space="preserve"><value>Anleggets døgn begynner ved midnatt i denne sonen. I dag-siden og nye infoskjermer bruker den.</value></data>
+  <data name="FacilityTimeZoneInvalid" xml:space="preserve"><value>Velg en tidssone, for eksempel Europe/Oslo.</value></data>
   <data name="CourseLayouts" xml:space="preserve"><value>Baneløp</value></data>
   <data name="Name" xml:space="preserve"><value>Navn</value></data><data name="Actions" xml:space="preserve"><value>Handlinger</value></data>
   <data name="EditFacilityAction" xml:space="preserve"><value>Rediger anlegg</value></data>
@@ -1031,7 +1034,7 @@
     <value>Språk og tema</value>
   </data>
   <data name="ThemeHelp" xml:space="preserve">
-    <value>Temaet lagres i denne nettleseren.</value>
+    <value>Temaet lagres på kontoen din og i denne nettleseren.</value>
   </data>
   <data name="LinkedAccountsHelp" xml:space="preserve">
     <value>Logg inn på den samme VeloTime-kontoen med en annen leverandør.</value>

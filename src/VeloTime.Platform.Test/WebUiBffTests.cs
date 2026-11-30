@@ -36,7 +36,7 @@ public sealed partial class WebUiBffTests
         using var client = CreateClient(app);
         await client.GetAsync($"signin?role={role}");
         Assert.Equal(facilities ? HttpStatusCode.OK : HttpStatusCode.Forbidden,
-            (await client.PostAsJsonAsync("api/admin/facilities", new FacilitiesContracts.SaveFacilityRequest("Track"))).StatusCode);
+            (await client.PostAsJsonAsync("api/admin/facilities", new FacilitiesContracts.SaveFacilityRequest("Track", "Europe/Oslo"))).StatusCode);
         Assert.Equal(timing ? HttpStatusCode.OK : HttpStatusCode.Forbidden,
             (await client.PostAsJsonAsync("api/admin/timing/installations", new TimingContracts.SaveInstallationRequest(ResourceId, "agent", "Unknown", ""))).StatusCode);
         Assert.Equal(linking ? HttpStatusCode.NoContent : HttpStatusCode.Forbidden,
@@ -53,8 +53,8 @@ public sealed partial class WebUiBffTests
         Assert.Empty(await service.GetFacilitiesAsync());
         Assert.Empty(await service.GetLayoutsAsync(ResourceId));
         Assert.Empty(await service.GetInstallationsAsync());
-        Assert.Equal(ResourceId, (await service.SaveFacilityAsync(null, new("Track"))).Id);
-        Assert.Equal("Renamed", (await service.SaveFacilityAsync(ResourceId, new("Renamed"))).Name);
+        Assert.Equal(ResourceId, (await service.SaveFacilityAsync(null, new("Track", "Europe/Oslo"))).Id);
+        Assert.Equal("Renamed", (await service.SaveFacilityAsync(ResourceId, new("Renamed", "Europe/Oslo"))).Name);
         var startId = Guid.NewGuid(); var endId = Guid.NewGuid();
         var layout = new FacilitiesContracts.SaveCourseLayoutRequest([new(startId, "Start"), new(endId, "End")], [new(Guid.NewGuid(), startId, endId, 250)]);
         Assert.Equal(ResourceId, (await service.CreateLayoutAsync(ResourceId, layout)).Id);
@@ -88,7 +88,7 @@ public sealed partial class WebUiBffTests
         await using var app = await CreateAppAsync();
         using var client = CreateClient(app, antiforgery: false);
         await client.GetAsync("signin?role=velotime-admin");
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("api/admin/facilities", new FacilitiesContracts.SaveFacilityRequest("Track"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("api/admin/facilities", new FacilitiesContracts.SaveFacilityRequest("Track", "Europe/Oslo"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"api/admin/coursepoints/{ResourceId}/timing-link", new FacilitiesContracts.SetCoursePointTimingLinkRequest(null))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"api/admin/timing/installations/{ResourceId}/points", new TimingContracts.SaveTimingPointRequest("loop", "Finish"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.DeleteAsync($"api/admin/facilities/{ResourceId}")).StatusCode);

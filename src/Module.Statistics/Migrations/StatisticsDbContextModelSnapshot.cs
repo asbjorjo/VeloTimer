@@ -227,6 +227,10 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
 
+                    b.Property<Guid?>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
                     b.Property<DateTime?>("FromUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("from_utc");
@@ -658,12 +662,27 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasDatabaseName("ix_statistics_entry_time_end_id")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("TimeEnd", "Id"), new[] { "IsValid", "StatisticsItemId", "StatsProfileUserId", "Duration", "Speed", "FacilityId" });
+
                     b.HasIndex("StatisticsItemId", "TransponderId", "TimeStart", "TimeEnd")
                         .HasDatabaseName("ix_statistics_entry_statistics_item_id_transponder_id_time_sta");
 
                     b.HasIndex("FacilityId", "StatisticsItemId", "StatisticsItemConfigId", "TimeEnd", "Id")
                         .IsDescending(false, false, false, true, true)
                         .HasDatabaseName("ix_statistics_entry_facility_item_config_time_end_id")
+                        .HasAnnotation("Npgsql:CreatedConcurrently", true);
+
+                    b.HasIndex("StatisticsItemId", "StatsProfileUserId", "Duration", "TimeEnd", "Id")
+                        .HasDatabaseName("ix_statistics_entry_hall_of_fame_duration")
+                        .HasFilter("is_valid")
+                        .HasAnnotation("Npgsql:CreatedConcurrently", true);
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("StatisticsItemId", "StatsProfileUserId", "Duration", "TimeEnd", "Id"), new[] { "DistanceMetres" });
+
+                    b.HasIndex("StatisticsItemId", "StatsProfileUserId", "Speed", "TimeEnd", "Id")
+                        .IsDescending(false, false, true, false, false)
+                        .HasDatabaseName("ix_statistics_entry_hall_of_fame_speed")
+                        .HasFilter("is_valid")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
                     b.ToTable("statistics_entry", "statistics", t =>
