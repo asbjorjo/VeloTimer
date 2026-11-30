@@ -1,0 +1,76 @@
+{{- if .Values.bootstrap.enabled -}}
+{{- $root := . -}}
+{{- $settings := .Values.bootstrap -}}
+{{- $prefix := .Release.Name -}}
+{{- if gt (len $prefix) 38 -}}
+  {{- $prefix = printf "%s-%s" ($prefix | trunc 29 | trimSuffix "-") ($prefix | sha256sum | trunc 8) -}}
+{{- end -}}
+{{- $name := printf "%s-bootstrap" $prefix -}}
+{{- $secret := $settings.existingSecret -}}
+{{- if not $secret -}}
+{{- $api := index .Subcharts "module-facilities-api" -}}
+{{- $database := mergeOverwrite (deepCopy $api.Values.database) ($settings.database | default dict) -}}
+{{- $_ := required "bootstrap.database.host is required" $database.host -}}
+{{- $_ := required "bootstrap.database.port is required" $database.port -}}
+{{- $_ := required "bootstrap.database.user is required" $database.user }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "velotime.labels" $root | nindent 4 }}
+    velotime.io/bootstrap: "true"
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-20"
+    helm.sh/hook-delete-policy: before-hook-creation
+type: Opaque
+stringData:
+  ConnectionStrings__velotimedb: {{ include "velotime.connectionStringPostgres" $database | quote }}
+{{- $secret = $name -}}
+{{- end }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "velotime.labels" $root | nindent 4 }}
+    velotime.io/bootstrap: "true"
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    # After the schema migration Jobs (weights 0..5): seeds need the migrated schemas.
+    helm.sh/hook-weight: "10"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: {{ $settings.backoffLimit }}
+  activeDeadlineSeconds: {{ $settings.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "velotime.selectorLabels" $root | nindent 8 }}
+        velotime.io/bootstrap: "true"
+      {{- with $settings.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      restartPolicy: Never
+      {{- with $root.Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: bootstrap
+          image: "{{ $root.Values.global.image.repository }}velotime-bootstrap:{{ $root.Values.global.image.tag }}"
+          imagePullPolicy: {{ $settings.image.pullPolicy }}
+          envFrom:
+            - secretRef:
+                name: {{ $secret | quote }}
+          resources:
+            requests:
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+{{- end -}}

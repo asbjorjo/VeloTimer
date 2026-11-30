@@ -121,7 +121,7 @@ jobs:
           APP_VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -e
-          for chart in velotime velotime-bootstrap velotime-migration; do
+          for chart in velotime velotime-migration; do
             yq -i '.global.image.tag = strenv(APP_VERSION)' "charts/$chart/values.yaml"
             yq -i '.appVersion = strenv(APP_VERSION)' "charts/$chart/Chart.yaml"
             git add "charts/$chart/values.yaml" "charts/$chart/Chart.yaml"

@@ -3,7 +3,8 @@
   "type": "object",
   "required": [
     "migrationJobs",
-    "messageBusTopology"
+    "messageBusTopology",
+    "bootstrap"
   ],
   "properties": {
     "migrationJobs": {
@@ -105,6 +106,43 @@
           "type": "array",
           "items": {
             "$ref": "#/definitions/messageBusTopic"
+          }
+        }
+      }
+    },
+    "bootstrap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "backoffLimit",
+        "activeDeadlineSeconds"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "backoffLimit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "activeDeadlineSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "existingSecret": {
+          "type": "string"
+        },
+        "database": {
+          "$ref": "#/definitions/domain/properties/database"
+        },
+        "image": {
+          "$ref": "#/definitions/domain/properties/image"
+        },
+        "podAnnotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
           }
         }
       }

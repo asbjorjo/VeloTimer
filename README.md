@@ -434,8 +434,8 @@ itself always renders on the server. WebAssembly reaches the Displays admin API 
 BFF routes under `/api/admin/displays` (same paths and bodies as the API, antiforgery on writes, `no-store`, problem
 `code`, `errors` and `displays` passed through); server rendering calls the API directly with the user's token.
 
-**Dev seeds.** Bootstrap (AppHost `seed`, or the `velotime-bootstrap` chart, which now also runs the Displays
-migration first) adds three enabled Norwegian screens for Sola Arena in `Europe/Oslo` that recreate the v1 screens,
+**Dev seeds.** Bootstrap (AppHost `seed`, or the `velotime` chart with `bootstrap.enabled`, which runs it as a hook after all
+schema migrations) adds three enabled Norwegian screens for Sola Arena in `Europe/Oslo` that recreate the v1 screens,
 each only when its slug is absent, so admin edits survive later runs:
 `/display/sola-laps` shows the 35 latest Lap results (time and speed);
 `/display/sola-records` rotates five pages every 12 s (all time, today, this month, season and previous season), each
@@ -1220,12 +1220,19 @@ Secrets. Account for this retained credential material in operational procedures
 
 ### Bootstrap, upgrades, and rollback
 
-The separate bootstrap and legacy users-migration releases retain their existing
-behavior and do not automatically gate an application upgrade. Bootstrap still
-runs its configured migration init-container chain before seeding. Operators can
-set the bootstrap chart's existing `migrations: []` option only when schemas are
-guaranteed to exist before its seed step. Do not run independent migration
-releases concurrently and assume application hook weights will coordinate them.
+Bootstrap (dev seed data) is part of the application chart and off by default.
+With `bootstrap.enabled: true` it runs as a `pre-install,pre-upgrade` hook Job
+(weight `10`) after all schema migration Jobs (weights `0`..`5`), so it needs no
+migration init containers. It uses `bootstrap.existingSecret` (a Secret with
+`ConnectionStrings__velotimedb` for a user that can write the Facilities,
+Statistics, Timing and Displays schemas), or with an empty value a hook Secret
+rendered from `bootstrap.database` merged over `module-facilities-api.database`.
+`bootstrap.backoffLimit` and `bootstrap.activeDeadlineSeconds` default to `1` and
+`600`. A failed bootstrap Job fails the operation like a failed migration.
+
+The separate legacy users-migration release retains its existing behavior and
+does not gate an application upgrade. Do not run independent migration releases
+concurrently and assume application hook weights will coordinate them.
 
 Old application pods remain active during pre-upgrade migrations. Use
 backward-compatible expand/contract schema changes and test the previous
