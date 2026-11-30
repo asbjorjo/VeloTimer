@@ -71,6 +71,25 @@ choice and is not overwritten by it, the same rule as language. A choice made in
 the current session beats a saved value that loads later; a failed save keeps
 the cookie choice.
 
+## What's new (release notes)
+
+**About → VeloTime** (`/about/velotime`) lists a hand-written "What's new" for
+riders, coaches and facility admins. It is not the Versionize `CHANGELOG.md`,
+which stays the developer record of commit subjects.
+
+The source is [About/ReleaseNotes.json](About/ReleaseNotes.json), embedded in the
+client assembly and read by `About/ReleaseNotes`. Each release is one day
+(`date`, newest first) with a short `title` and a list of `items`. Every title and
+item has `en` and `nb` text, and each item has an `audience`: `everyone`, `riders`,
+`coaches` or `admins`. Everyone sees every item; items for a group get a label.
+
+When a feature or fix that users will notice merges into `v2`, add an item to
+today's release (or a new release at the top) in the same pull request. Write one
+or two plain sentences that say what the user can do and where, in the app's own
+words (Today, My riding, Account), and leave out internal names, issue numbers and
+backend-only changes. `ReleaseNotesTests` checks both languages, the audiences and
+the date order.
+
 ## Implemented integration behavior
 
 `WebUI.Mud` registers scoped `DisplayPreferenceService` and
