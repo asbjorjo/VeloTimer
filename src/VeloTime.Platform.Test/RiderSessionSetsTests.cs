@@ -57,6 +57,23 @@ public sealed class RiderSessionSetsTests
     }
 
     [Fact]
+    public void EntriesBySet_PutsEveryResultInTheSetItFinishedIn()
+    {
+        // Set 1: 0-60 s, break 60-360 s, set 2: 360-420 s.
+        var sets = RiderSessionSets.Split(new Ride().Laps(3, 20).Off(300).Laps(3, 20).Samples);
+        var first = Entry(Lap, 0, 20, true);
+        var invalid = Entry(Lap, 40, 15, false);
+        var spanning = Entry(Lap, 50, 320, true); // started before the break, finished in set 2
+        var second = Entry(Lap, 380, 20, true);
+
+        var bySet = RiderSessionSets.EntriesBySet(sets, [second, spanning, invalid, first]);
+
+        Assert.Equal([first, invalid], bySet[0]);
+        Assert.Equal([spanning, second], bySet[1]);
+        Assert.Empty(RiderSessionSets.EntriesBySet([], [first]));
+    }
+
+    [Fact]
     public void SpeedBySet_GivesEachSetItsOwnSeriesUpToTheLimit()
     {
         var display = EffectiveDisplaySettings.Create(new("m", "km/h", "utc", null), "UTC", "en-GB", CultureInfo.GetCultureInfo("en"));

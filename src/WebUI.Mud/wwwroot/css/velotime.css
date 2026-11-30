@@ -188,6 +188,27 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
     .vt-session-table th, .vt-session-table td { padding: 6px 6px; }
     .vt-session-table td.primary { font-size: 0.9375rem; }
 }
+/* Session sets: one expandable row per set; the body holds that set's time-per-attempt chart and results. */
+.vt-set-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--vt-line); border-radius: var(--vt-radius-card); overflow: hidden; }
+.vt-set + .vt-set { border-top: 1px solid var(--vt-line); }
+.vt-set-toggle { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.vt-set-toggle:hover { background: var(--vt-hover); }
+.vt-set-toggle:focus-visible { outline: 2px solid var(--vt-primary); outline-offset: -2px; }
+.vt-set.open > .vt-set-toggle { background: color-mix(in srgb, var(--vt-track-blue) 8%, transparent); box-shadow: inset 4px 0 0 var(--vt-track-blue); }
+.vt-set-summary { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.vt-set-title { font-weight: 700; }
+.vt-set-stats { display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 2px; font-variant-numeric: tabular-nums; }
+.vt-set-stat { white-space: nowrap; }
+.vt-set-label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--vt-text-muted); }
+.vt-set-bests { overflow-wrap: anywhere; }
+.vt-set-chevron { flex: none; color: var(--vt-text-muted); }
+.vt-set-body { padding: 4px 14px 16px; min-width: 0; }
+@media (max-width: 599.98px) {
+    .vt-set-toggle { gap: 8px; padding: 10px 8px; align-items: flex-start; }
+    .vt-set-toggle .vt-rank { min-width: 24px; height: 24px; }
+    .vt-set-stats { column-gap: 12px; font-size: 0.875rem; }
+    .vt-set-body { padding: 4px 6px 12px; }
+}
 .vt-rank { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; border-radius: 50%; font-family: var(--vt-font-display); font-weight: 700; color: var(--vt-text-muted); }
 .podium-1 .vt-rank { background: var(--vt-gold); color: #3B2A00; }
 .podium-2 .vt-rank { background: var(--vt-silver); color: #1F2937; }

@@ -1004,6 +1004,7 @@
   <data name="SessionSetName" xml:space="preserve"><value>Drag {0}</value></data>
   <data name="SessionBreakBefore" xml:space="preserve"><value>Pause før</value></data>
   <data name="SessionSetBests" xml:space="preserve"><value>Beste resultater</value></data>
+  <data name="SessionSetNoEntries" xml:space="preserve"><value>Ingen resultater for dette elementet i dette draget.</value></data>
   <data name="HomeFacilityMarker" xml:space="preserve">
     <value>hjemme</value>
   </data>
