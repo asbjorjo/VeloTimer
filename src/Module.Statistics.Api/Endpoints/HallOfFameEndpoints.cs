@@ -10,16 +10,6 @@ namespace VeloTime.Module.Statistics.Api.Endpoints;
 
 internal static class HallOfFameEndpoints
 {
-    /// <summary>
-    /// Seconds a computed leaderboard is reused. All-time leaderboards change slowly, and the lap
-    /// totals aggregate reads every valid lap, so a short reuse window keeps the page fast. New results
-    /// appear when it expires; definition edits and profile name or visibility changes evict it at once
-    /// (<see cref="StatisticsCacheTags.ConfigurationDefinitions"/>, <see cref="StatisticsCacheTags.PublicLeaderboards"/>).
-    /// 0 disables it.
-    /// </summary>
-    internal const string CacheSecondsSetting = "Statistics:HallOfFameCacheSeconds";
-    private const int DefaultCacheSeconds = 300;
-
     internal static void MapHallOfFameEndpoints(this IEndpointRouteBuilder endpoints) =>
         endpoints.MapGet("/hall-of-fame", Get)
             .AllowAnonymous()
@@ -41,19 +31,9 @@ internal static class HallOfFameEndpoints
             return TypedResults.ValidationProblem(errors);
 
         var logger = loggerFactory.CreateLogger("HallOfFame");
-        var seconds = configuration.GetValue(CacheSecondsSetting, DefaultCacheSeconds);
-        var snapshot = seconds <= 0
-            ? await ComputeAsync(storage, request, logger, cancellationToken)
-            : await cache.GetOrCreateAsync(
-                $"velotime:statistics:hall-of-fame:v1:{request.Category}:{request.FacilityId?.ToString("N") ?? "all"}",
-                token => new ValueTask<HallOfFameSnapshot>(ComputeAsync(storage, request, logger, token)),
-                new HybridCacheEntryOptions
-                {
-                    Expiration = TimeSpan.FromSeconds(seconds),
-                    LocalCacheExpiration = TimeSpan.FromSeconds(Math.Min(seconds, 60))
-                },
-                [StatisticsCacheTags.ConfigurationDefinitions, StatisticsCacheTags.PublicLeaderboards],
-                cancellationToken);
+        var snapshot = await PublicLeaderboardCache.GetOrComputeAsync(cache, configuration,
+            $"hall-of-fame:{request.Category}:{request.FacilityId?.ToString("N") ?? "all"}",
+            token => ComputeAsync(storage, request, logger, token), cancellationToken);
 
         if (snapshot.Problem is { } problem)
             return TypedResults.Problem(problem, statusCode: 409);
@@ -128,49 +108,29 @@ internal static class HallOfFameEndpoints
     }
 
     /// <summary>
-    /// One pass over the item's valid public laps, grouped by profile key alone so PostgreSQL streams
-    /// the per-profile index without sorting every lap by name. The same pass counts entries with an
-    /// uncountable distance, so the snapshot check costs no second scan. One row per public profile
-    /// comes back; ranking and the top-ten cut happen in memory.
+    /// One grouped pass over the item's valid public laps (<see cref="LapDistance.PerProfileAsync"/>);
+    /// ranking and the top-ten cut happen in memory over one row per public profile.
     /// </summary>
     private static async Task<HallOfFameSnapshot> ComputeLapsAsync(StatisticsDbContext storage,
         IQueryable<StatisticsEntry> entries, StatisticsItem item, ILogger logger, CancellationToken cancellationToken)
     {
-        var fixedMode = item.DistanceMode == StatisticsDistanceMode.Fixed;
-        var distance = LapDistance.Fallback(item);
-        var totals = await entries.GroupBy(entry => entry.StatsProfileUserId)
-            .Select(group => new
-            {
-                UserId = group.Key,
-                Count = group.LongCount(entry => entry.DistanceMetres == null && fixedMode ||
-                    entry.DistanceMetres > 0 && entry.DistanceMetres <= double.MaxValue),
-                Distance = group.Sum(entry => entry.DistanceMetres == null
-                    ? (fixedMode ? distance : 0)
-                    : entry.DistanceMetres > 0 && entry.DistanceMetres <= double.MaxValue ? entry.DistanceMetres.Value : 0),
-                Uncountable = group.LongCount(entry => entry.DistanceMetres == null && !fixedMode ||
-                    entry.DistanceMetres != null && (entry.DistanceMetres <= 0 || entry.DistanceMetres > double.MaxValue))
-            })
-            .ToListAsync(cancellationToken);
-
+        var totals = await LapDistance.PerProfileAsync(entries, item, cancellationToken);
         if (totals.Any(row => row.Uncountable != 0))
         {
             logger.LogWarning("Lap entries have missing or invalid distance snapshots.");
             return new HallOfFameSnapshot { Problem = "Lap distance snapshots require correction before this leaderboard can be loaded." };
         }
 
-        var top = totals.Where(row => row.Count > 0 && row.UserId.HasValue)
-            .OrderByDescending(row => row.Count).ThenBy(row => row.UserId!.Value)
+        var top = totals.Where(row => row.Count > 0)
+            .OrderByDescending(row => row.Count).ThenBy(row => row.UserId)
             .Take(HallOfFameQuery.Limit).ToList();
-        var ids = top.Select(row => row.UserId!.Value).ToList();
-        var names = await storage.Set<StatsProfile>().AsNoTracking()
-            .Where(profile => ids.Contains(profile.UserId))
-            .ToDictionaryAsync(profile => profile.UserId, profile => profile.ProfileName, cancellationToken);
+        var names = await LapDistance.NamesAsync(storage, top.Select(row => row.UserId).ToList(), cancellationToken);
         return new HallOfFameSnapshot
         {
             IsAvailable = true,
-            Laps = top.Where(row => names.ContainsKey(row.UserId!.Value)).Select(row => new HallOfFameLapsRow
+            Laps = top.Where(row => names.ContainsKey(row.UserId)).Select(row => new HallOfFameLapsRow
             {
-                ProfileName = names[row.UserId!.Value],
+                ProfileName = names[row.UserId],
                 LapCount = row.Count,
                 TotalDistanceMetres = row.Distance
             }).ToList()

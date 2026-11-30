@@ -23,7 +23,7 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
     private readonly SqliteConnection connection = new("Data Source=:memory:");
     public Action<IServiceCollection>? ConfigureAdditionalServices { get; init; }
     public string? PostgreSqlConnectionString { get; init; }
-    public int HallOfFameCacheSeconds { get; init; }
+    public int PublicLeaderboardCacheSeconds { get; init; }
     private string? postgresAdminConnectionString;
     private string? ownedPostgresConnectionString;
     private string? ownedPostgresDatabase;
@@ -42,7 +42,7 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
             ["ConnectionStrings:velotimedb"] = "Host=localhost;Database=statistics-tests;Username=test;Password=test",
             ["ConnectionStrings:cache"] = "localhost:6379",
             // Tests seed and re-query within one host; leaderboard reuse is covered separately.
-            ["Statistics:HallOfFameCacheSeconds"] = HallOfFameCacheSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            ["Statistics:PublicLeaderboardCacheSeconds"] = PublicLeaderboardCacheSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
         }));
         builder.ConfigureServices(services =>
         {

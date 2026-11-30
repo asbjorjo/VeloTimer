@@ -685,7 +685,7 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasFilter("is_valid")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
-                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("StatisticsItemId", "StatsProfileUserId", "Duration", "TimeEnd", "Id"), new[] { "DistanceMetres" });
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("StatisticsItemId", "StatsProfileUserId", "Duration", "TimeEnd", "Id"), new[] { "DistanceMetres", "FacilityId" });
 
                     b.HasIndex("StatisticsItemId", "StatsProfileUserId", "Speed", "TimeEnd", "Id")
                         .IsDescending(false, false, true, false, false)

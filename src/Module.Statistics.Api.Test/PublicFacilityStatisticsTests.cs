@@ -206,9 +206,37 @@ public sealed class PublicFacilityStatisticsTests
         if (postgres)
         {
             var sql = string.Join("\n", host.Sql.Commands.Select(command => command.Text));
+            // A bounded window ranks within the window; an open start probes each profile's best.
             Assert.Contains("ROW_NUMBER() OVER(PARTITION BY", sql, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("LIMIT", sql, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("LIMIT 1", sql, StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    [Fact]
+    public async Task AllTimeListsAreReusedWhileWindowedListsStayLive()
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(hallOfFameCacheSeconds: 300);
+        var lap = Config("Lap");
+        var rider = Profile("Rider");
+        await host.SeedAsync(Entry(lap, rider, 20, T0, distance: 250));
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        var window = $"from={Format(T0.AddHours(-1))}";
+        Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single((await Get<PublicLeaderboardDTO>(client, Leaderboard(lap.StatisticsItemId, ""))).Rows).Duration);
+        Assert.Equal(1, Assert.Single((await Get<PublicLapTotalsDTO>(client, LapTotals(""))).Rows).LapCount);
+        Assert.Equal(1, Assert.Single((await Get<PublicLapTotalsDTO>(client, LapTotals(window))).Rows).LapCount);
+
+        await host.MutateAsync(storage =>
+        {
+            storage.Attach(lap);
+            storage.Attach(rider);
+            storage.Add(Entry(lap, rider, 15, T0.AddMinutes(1), distance: 250));
+            return Task.CompletedTask;
+        });
+        Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single((await Get<PublicLeaderboardDTO>(client, Leaderboard(lap.StatisticsItemId, ""))).Rows).Duration);
+        Assert.Equal(1, Assert.Single((await Get<PublicLapTotalsDTO>(client, LapTotals(""))).Rows).LapCount);
+        Assert.Equal(2, Assert.Single((await Get<PublicLapTotalsDTO>(client, LapTotals(window))).Rows).LapCount);
+        Assert.Equal(TimeSpan.FromSeconds(15), Assert.Single((await Get<PublicLeaderboardDTO>(client,
+            Leaderboard(lap.StatisticsItemId, "&" + window))).Rows).Duration);
     }
 
     // ---- lap totals ----
@@ -283,7 +311,7 @@ public sealed class PublicFacilityStatisticsTests
         if (postgres)
             Assert.Contains(host.Sql.Commands, command => command.Text.Contains("GROUP BY", StringComparison.OrdinalIgnoreCase)
                 && command.Text.Contains("SUM(", StringComparison.OrdinalIgnoreCase)
-                && command.Text.Contains("LIMIT", StringComparison.OrdinalIgnoreCase));
+                && !command.Text.Contains("profile_name", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
