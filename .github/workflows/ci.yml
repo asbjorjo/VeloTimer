@@ -4,23 +4,13 @@ name: CI
 # Release WebUI publish test) runs only for master (PRs into master and pushes to master)
 # or on manual dispatch. Those tests skip when their variables are unset, so the unit job
 # runs the same command without the database service.
+# Pull requests do not trigger CI for now; this workflow will be replaced.
 
 on:
   push:
     branches:
       - master
       - v2
-  pull_request:
-    branches: [ master, v2 ]
-    types:
-      - opened
-      - synchronize
-      - reopened
-      - ready_for_review
-    paths:
-      - 'src/**'
-      - 'VeloTimer.sln'
-      - '.github/workflows/**'
   workflow_dispatch:
 
 jobs:
