@@ -1,6 +1,6 @@
 # Live rider lap times
 
-Status: approved plan; phases 1 and 2 implemented (contract in
+Status: approved plan; phases 1 to 3 implemented (contract in
 [api/rider-sessions-contract.md](../api/rider-sessions-contract.md#live)). Answers to issue
 [#101](https://github.com/asbjorjo/VeloTimer/issues/101) (live passings for one rider, plus an API third parties can
 use for pacing apps). Decisions confirmed by the owner on 2026-11-30. Surveyed `v2` at 2.1.0-alpha.111.
@@ -76,6 +76,10 @@ passing within the session gap) with its samples and entries ending after `since
 
 ### Squad stream (coach)
 
+WebUI page `/live/squad` (Squad live): one card per coached rider (latest time, best, time since the last passing,
+count), riders on track first, then by name so cards stay put; `?riders=` picks up to 20. A card opens that rider's
+Live page.
+
 `GET /api/statistics/coach/live?riders=<id>,<id>`: one stream over several riders, each event tagged with `riderId`.
 It reuses the per-owner filter of the single-rider stream, so it is built in phase 3 with it. Capped at 20 riders;
 each must pass the `RiderView` check.
@@ -92,7 +96,7 @@ each must pass the `RiderView` check.
 
 ### WebUI Live page
 
-`/live` under My riding (the coach's rider view follows in phase 3): the live session's last time in large type,
+`/live` under My riding; a coach picks a coached rider with the same switcher as My sessions (`/live?rider=`): the live session's last time in large type,
 best of session, time since the last passing, time on track, distance, and the latest 30 times of the chosen source
 (every split, or one statistics item ridden in the session) with the best highlighted. The page shows Reconnecting and
 retries every 3 s when the stream drops; a reconnect replaces the state with the server's snapshot.

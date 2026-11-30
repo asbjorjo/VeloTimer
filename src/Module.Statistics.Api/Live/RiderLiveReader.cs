@@ -38,12 +38,12 @@ internal static class RiderLiveReader
         var items = await RiderSessionEndpoints.ItemsAsync(storage, rider, [session.Id], cancellationToken);
 
         var sampleDtos = sampleRows.OrderBy(s => s.TimeEnd).ThenBy(s => s.Id)
-            .Select(s => new RiderLiveSampleDTO(s.Id, s.SessionId, s.CoursePointStartId, s.CoursePointEndId,
+            .Select(s => new RiderLiveSampleDTO(s.Id, rider, s.SessionId, s.CoursePointStartId, s.CoursePointEndId,
                 RiderSessionEndpoints.Utc(s.TimeStart), RiderSessionEndpoints.Utc(s.TimeEnd), s.Duration, s.Distance, s.Speed,
                 s.ClosedLoopDistanceMetres))
             .ToList();
         var entryDtos = entryRows.OrderBy(e => e.TimeEnd).ThenBy(e => e.TimeStart).ThenBy(e => e.Id)
-            .Select(e => new RiderLiveEntryDTO(e.Id, e.SessionId, e.StatisticsItemId, e.Name, e.ItemDistance,
+            .Select(e => new RiderLiveEntryDTO(e.Id, rider, e.SessionId, e.StatisticsItemId, e.Name, e.ItemDistance,
                 RiderSessionEndpoints.Utc(e.TimeStart), RiderSessionEndpoints.Utc(e.TimeEnd), e.Duration, e.Speed, e.DistanceMetres,
                 e.IsValid, e.InvalidReason))
             .ToList();

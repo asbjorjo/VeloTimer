@@ -487,3 +487,14 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-live-tiles .vt-live-last .vt-stat-value { font-size: clamp(3rem, 14vw, 6rem); line-height: 1.05; }
 .vt-live-callouts { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .vt-live-callouts .mud-input-control { flex: 0 1 320px; margin-top: 0; }
+.vt-live-squad-controls { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
+.vt-live-squad-controls .mud-input-control { flex: 0 1 320px; margin-top: 0; }
+.vt-live-squad { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.vt-live-rider { display: block; color: inherit; text-decoration: none; }
+.vt-live-rider:hover, .vt-live-rider:focus-visible { border-color: var(--vt-tone); }
+.vt-live-rider-idle { --vt-tone: var(--vt-line); }
+.vt-live-rider-idle .vt-stat-value { color: var(--vt-text-muted); }
+.vt-live-rider-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vt-live-rider-head .vt-overline { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vt-live-rider .vt-stat-value { font-size: 2.75rem; }
+.vt-live-rider-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: .875rem; font-variant-numeric: tabular-nums; color: var(--vt-text-muted); }

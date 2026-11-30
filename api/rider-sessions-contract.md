@@ -84,7 +84,7 @@ caller without access gets 403 whether or not the session exists.
 
 ## Live
 
-Phase 1 of [docs/live-rider-feed-plan.md](../docs/live-rider-feed-plan.md). The **live session** is the rider's
+Phases 1 and 3 of [docs/live-rider-feed-plan.md](../docs/live-rider-feed-plan.md). The **live session** is the rider's
 latest owned session whose last passing is less than `Statistics:Live:SessionGap` (30 min) ago. Unlike the list, it
 does not need a valid result: a warm-up is live too.
 
@@ -92,20 +92,29 @@ does not need a valid result: a warm-up is live too.
 | --- | --- | --- |
 | `GET /me/live/session?since` | `GetOwnLiveSession` | `RiderLiveSessionDTO`: summary, samples and own results ordered by end time, `Latest` end time. 204 when no session is live. With `since`, only rows ending after it. ETag; `If-None-Match` gives 304 |
 | `GET /me/live` | `StreamOwnLiveSession` | `text/event-stream` (below); 429 when the user already has `Statistics:Live:MaxStreamsPerUser` (3) streams open on the replica |
+| `GET /riders/{riderId}/live/session?since` | `GetRiderLiveSession` | As `GetOwnLiveSession`, for the rider themself or a holder of `rider.view` on them; 403 otherwise |
+| `GET /riders/{riderId}/live` | `StreamRiderLiveSession` | As `StreamOwnLiveSession`, same access rule. A coach's stream counts against `MaxCoachStreamsPerUser` (10) |
+| `GET /coach/live?riders=<id>,<id>` | `StreamSquadLiveSessions` | One stream over 1-20 riders (400 otherwise); 403 unless the caller may read every one. Counts as one coach stream |
+
+Coach streams (another rider's, and squad streams) re-check the caller's grants every `GrantRecheckInterval` (5 min)
+and end when one is gone. The check uses the caller's token, so it also ends the stream once that token has expired:
+reconnect with a fresh token and `Last-Event-ID`.
 
 Stream events (`event:` type, `data:` one JSON object, camelCase like the REST reads):
 
 | Event | Data | When |
 | --- | --- | --- |
-| `session` | `RiderLiveSessionStateDTO` (`session` null when none is live) | First, then whenever the summary changes. A different session id means start over: drop rows held for the old one |
+| `session` | `RiderLiveSessionStateDTO` (`riderId`, `session` null when none is live) | First (once per rider on a squad stream), then whenever the summary changes. A different session id means start over for that rider: drop rows held for the old one |
 | `sample` | `RiderLiveSampleDTO` (id, course points, times, duration, metres, m/s) | A sample is new or changed; changed rows reuse their id |
 | `entry` | `RiderLiveEntryDTO` (id, item id, name and distance, times, duration, m/s, validity) | A result is new or changed |
-| `revised` | `RiderLiveRevisedDTO` (`removedSampleIds`, `removedEntryIds`) | Rows sent earlier no longer exist (a late passing or replay rebuilt them) |
+| `revised` | `RiderLiveRevisedDTO` (`riderId`, `removedSampleIds`, `removedEntryIds`) | Rows sent earlier no longer exist (a late passing or replay rebuilt them) |
 | `heartbeat` | `{}` | Every `HeartbeatInterval` (15 s) without other events |
 
+- Every event but `heartbeat` carries `riderId`, so a squad stream's events can be told apart.
 - `sample` and `entry` events carry the row's end time (ISO 8601 UTC) as the event `id` and go out in end-time
-  order. Reconnecting with `Last-Event-ID` skips rows of the same live session that ended at or before it.
-- The stream re-reads on a live hint from the recompute worker (Valkey channel `velotime:statistics:live`, sent for
+  order (across all riders of a squad stream). Reconnecting with `Last-Event-ID` skips rows of the same live sessions
+  that ended at or before it.
+- The stream re-reads a rider on a live hint for them from the recompute worker (Valkey channel `velotime:statistics:live`, sent for
   sessions that ended within `Statistics:Live:HintWindow`, 6 h) and at least every `RefreshInterval` (60 s), so a
   lost hint delays an update but never drops it. It ends after `MaxStreamDuration` (4 h); clients reconnect.
 - With two transponders ridden at once, only the session with the latest passing is live.

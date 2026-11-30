@@ -7,21 +7,34 @@
 @using VeloTime.Module.Statistics.Interface.Data
 @using VeloTime.WebUI.Mud.Client.ViewModel
 @inject IRiderLiveService LiveService
+@inject IRiderSessionService Sessions
 @inject IFacilityService Facilities
+@inject NavigationManager Navigation
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
-@* Live lap times for pacing (docs/live-rider-feed-plan.md phase 2): the rider's live session from the stream, the
-   running lap, the latest times of the chosen source and optional spoken callouts, set per device. *@
-<PageTitle>@L["LiveTitle"]</PageTitle>
+@* Live lap times for pacing (docs/live-rider-feed-plan.md phases 2 and 3): the rider's live session from the stream, the
+   running lap, the latest times of the chosen source and optional spoken callouts, set per device. A coach picks a
+   coached rider with ?rider= (the same switcher as My sessions) or opens the squad page. *@
+<PageTitle>@Title</PageTitle>
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
-    <PageHeader Title="@L["LiveTitle"]" Subtitle="@Subtitle">
+    <PageHeader Title="@Title" Subtitle="@Subtitle">
         <Actions>
+            <CoachRiderSwitcher Riders="_coached" Selected="_rider" SelectedChanged="RiderChanged" />
+            @if (_coached.Count > 0)
+            {
+                <MudButton Variant="Variant.Outlined" Href="@RiderLiveRoutes.SquadPage" StartIcon="@Icons.Material.Outlined.Groups"
+                           data-testid="live-squad-link">@L["LiveSquad"]</MudButton>
+            }
             <StatusChip Tone="@ConnectionTone" Text="@L[ConnectionKey]" State="@ConnectionKey" Class="vt-live-connection" />
         </Actions>
     </PageHeader>
 
-    @if (_refused is not null)
+    @if (_forbidden)
+    {
+        <EmptyState Title="@L["CoachNoAccess"]" Message="@L["CoachNoAccessHelp"]" Icon="@Icons.Material.Outlined.Lock" />
+    }
+    else if (_refused is not null)
     {
         <ErrorState Message="@L[_refused]" OnRetry="Restart" />
     }
@@ -85,6 +98,9 @@
 </MudContainer>
 
 @code {
+    [Parameter, SupplyParameterFromQuery(Name = RiderSessionRoutes.RiderQuery)] public string? RiderQuery { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
     public const string ModulePath = "./live.js";
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(3);
     private static readonly JsonSerializerOptions SettingsJson = new(JsonSerializerDefaults.Web);
@@ -98,11 +114,20 @@
     private bool _speech;
     private bool _connected;
     private string? _refused;
+    private bool _forbidden;
+    private bool _started;
+    private bool _coachLoaded;
+    private Guid? _rider;
+    private IReadOnlyList<CoachedRider> _coached = [];
     private string _facilityName = "";
     private Guid? _facilityId;
 
     /// <summary>Per-device callout settings (browser storage), off until the rider turns them on.</summary>
     private sealed record CalloutSettings(bool Enabled = false, RiderLiveCalloutFormat Format = RiderLiveCalloutFormat.Short, Guid? Source = null);
+
+    private string Title => _rider is null ? L["LiveTitle"] : L["LiveCoachTitle", RiderName];
+
+    private string RiderName => _coached.FirstOrDefault(r => r.Id == _rider)?.Name ?? L["CoachRiderUnnamed"];
 
     private string Subtitle => _view.Session is { } session
         ? $"{_facilityName} · {L["LiveSince", RiderSessionFormat.Clock(Display, session.TimeStart)]}".TrimStart(' ', '·')
@@ -114,6 +139,24 @@
     private string SinceLastPassing => _view.LastPassing is { } last
         ? RiderSessionFormat.Span(TimeSpan.FromSeconds(Math.Max(0, Math.Floor((DateTimeOffset.UtcNow - last).TotalSeconds))))
         : "-";
+
+    /// <summary>Picks up <c>?rider=</c> (the coach switcher navigates) and restarts the stream when it changes.</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        var rider = RiderSessionRoutes.ParseRider(RiderQuery);
+        var changed = rider != _rider;
+        _rider = rider;
+        if (!_coachLoaded || (rider is { } selected && _coached.All(r => r.Id != selected)))
+        {
+            _coachLoaded = true;
+            var coached = CoachedRiders.Ids(AuthenticationState is null ? null : (await AuthenticationState).User);
+            if (coached.Count > 0 || rider is not null)
+                _coached = await CoachedRiders.LoadAsync(coached, rider, Sessions, _lifetime.Token);
+        }
+        if (changed && _started) Restart();
+    }
+
+    private void RiderChanged(Guid? rider) => Navigation.NavigateTo(RiderLiveRoutes.Page(rider));
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -130,6 +173,7 @@
         {
             _speech = false;
         }
+        _started = true;
         _ = RunAsync(_lifetime.Token);
         _ = TickAsync(_lifetime.Token);
         StateHasChanged();
@@ -142,10 +186,11 @@
         {
             try
             {
-                var messages = await LiveService.OpenAsync(null, cancellationToken);
+                var messages = await LiveService.OpenAsync(_rider, cancellationToken);
                 _view.Reset();
                 _connected = true;
                 _refused = null;
+                _forbidden = false;
                 await InvokeAsync(StateHasChanged);
                 await foreach (var message in messages.WithCancellation(cancellationToken))
                 {
@@ -159,6 +204,14 @@
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
+                return;
+            }
+            catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.Forbidden)
+            {
+                // Not (or no longer) this rider's coach.
+                _forbidden = true;
+                _connected = false;
+                await InvokeAsync(StateHasChanged);
                 return;
             }
             catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.TooManyRequests)
@@ -238,6 +291,10 @@
     private void Restart()
     {
         _refused = null;
+        _forbidden = false;
+        _connected = false;
+        _facilityId = null;
+        _facilityName = "";
         _lifetime.Cancel();
         _lifetime.Dispose();
         _lifetime = new();

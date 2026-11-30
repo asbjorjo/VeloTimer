@@ -1,7 +1,8 @@
 namespace VeloTime.Module.Statistics.Interface.Data;
 
 /// <summary>
-/// Event types of the live rider stream (<c>GET /me/live</c>, docs/live-rider-feed-plan.md). Each event's data is
+/// Event types of the live rider streams (<c>GET /me/live</c>, <c>/riders/{riderId}/live</c> and the squad stream
+/// <c>/coach/live</c>, docs/live-rider-feed-plan.md). Each event's data is
 /// one JSON object: <see cref="Session"/> a <see cref="RiderLiveSessionStateDTO"/>, <see cref="Sample"/> a
 /// <see cref="RiderLiveSampleDTO"/>, <see cref="Entry"/> a <see cref="RiderLiveEntryDTO"/>, <see cref="Revised"/> a
 /// <see cref="RiderLiveRevisedDTO"/> and <see cref="Heartbeat"/> an empty object.
@@ -20,8 +21,12 @@ public static class RiderLiveEvents
     public const string Heartbeat = "heartbeat";
 }
 
-/// <summary>The rider's live session, or none. Sent first on every stream and whenever the session changes.</summary>
-public sealed record RiderLiveSessionStateDTO(RiderSessionSummaryDTO? Session);
+/// <summary>
+/// The rider's live session, or none. Sent first on every stream (once per rider on a squad stream) and whenever the
+/// session changes.
+/// </summary>
+/// <param name="RiderId">The rider the event is about; every event carries it so squad streams can tell riders apart.</param>
+public sealed record RiderLiveSessionStateDTO(Guid RiderId, RiderSessionSummaryDTO? Session);
 
 /// <summary>
 /// The rider's live riding session (its last passing less than the session gap ago) with its samples and the rider's
@@ -42,9 +47,11 @@ public sealed record RiderLiveSessionDTO(
 /// point). Distance is metres; speed is metres per second.
 /// </summary>
 /// <param name="Id">Stable while the passings are unchanged; a revision may replace it.</param>
+/// <param name="RiderId">The rider who rode it.</param>
 /// <param name="ClosedLoopDistanceMetres">The full lap length of the track layout ridden, when known.</param>
 public sealed record RiderLiveSampleDTO(
     Guid Id,
+    Guid RiderId,
     Guid SessionId,
     Guid CoursePointStartId,
     Guid CoursePointEndId,
@@ -57,8 +64,10 @@ public sealed record RiderLiveSampleDTO(
 
 /// <summary>One result of the rider for a statistics item. Speed is metres per second; distances are metres.</summary>
 /// <param name="Id">Stable while the measurement is unchanged; a revision may replace it.</param>
+/// <param name="RiderId">The rider the result belongs to.</param>
 public sealed record RiderLiveEntryDTO(
     Guid Id,
+    Guid RiderId,
     Guid SessionId,
     Guid StatisticsItemId,
     string ItemName,
@@ -71,5 +80,5 @@ public sealed record RiderLiveEntryDTO(
     bool IsValid,
     StatisticsEntryInvalidReason? InvalidReason);
 
-/// <summary>Ids of samples and results sent earlier on this stream that no longer exist.</summary>
-public sealed record RiderLiveRevisedDTO(IReadOnlyList<Guid> RemovedSampleIds, IReadOnlyList<Guid> RemovedEntryIds);
+/// <summary>Ids of the rider's samples and results sent earlier on this stream that no longer exist.</summary>
+public sealed record RiderLiveRevisedDTO(Guid RiderId, IReadOnlyList<Guid> RemovedSampleIds, IReadOnlyList<Guid> RemovedEntryIds);
