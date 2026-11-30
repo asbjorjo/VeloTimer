@@ -582,7 +582,7 @@ public sealed class DisplaySettingsBrowserHostTests
     public sealed class FakeFacilityService : IFacilityService
     {
         public Task<IEnumerable<FacilityView>> GetFacilitiesAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<IEnumerable<FacilityView>>([new FacilityView { Id = FacilityId, Name = "Harness Arena" }]);
+            Task.FromResult<IEnumerable<FacilityView>>([new FacilityView { Id = FacilityId, Name = "Harness Arena", TimeZone = "Europe/Oslo" }]);
         public Task<IEnumerable<CourseLayoutView>> GetFacilityLayoutsAsync(Guid facilityId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<IEnumerable<InstallationView>> GetInstallationsAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<CourseLayoutDetailView> GetCourseLayoutDetailAsync(Guid layoutId, CancellationToken cancellationToken = default) => throw new NotSupportedException();

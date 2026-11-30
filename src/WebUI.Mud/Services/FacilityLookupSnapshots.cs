@@ -11,10 +11,11 @@ internal sealed record FacilityLookupSnapshot
 {
     public Guid Id { get; init; }
     public string Name { get; init; } = "";
+    public string TimeZone { get; init; } = "";
     public Guid[] LayoutIds { get; init; } = [];
     public FacilityLookupSnapshot() { }
-    public FacilityLookupSnapshot(Guid id, string name, Guid[] layoutIds) =>
-        (Id, Name, LayoutIds) = (id, name, layoutIds);
+    public FacilityLookupSnapshot(Guid id, string name, string timeZone, Guid[] layoutIds) =>
+        (Id, Name, TimeZone, LayoutIds) = (id, name, timeZone, layoutIds);
 }
 
 internal sealed record CoursePointLookupSnapshot
@@ -74,9 +75,10 @@ internal static class FacilityLookupSnapshots
     public static FacilityLookupSnapshot From(FacilitiesClient.FacilityDTO facility)
     {
         if (facility is null || facility.Id == Guid.Empty || string.IsNullOrWhiteSpace(facility.Name) ||
+            !VeloTime.Module.Facilities.Interface.FacilityTimeZone.IsValid(facility.TimeZone) ||
             facility.Layouts is null || facility.Layouts.Any(id => id == Guid.Empty))
             throw new InvalidDataException("The facility response is invalid.");
-        return new(facility.Id, facility.Name, facility.Layouts.ToArray());
+        return new(facility.Id, facility.Name, facility.TimeZone, facility.Layouts.ToArray());
     }
 
     public static LayoutLookupSnapshot From(FacilitiesClient.CourseLayoutDTO layout) => From(layout, null, null);
@@ -111,7 +113,7 @@ internal static class FacilityLookupSnapshots
     }
 
     public static FacilitiesContract.FacilityDTO ToContract(FacilityLookupSnapshot facility) =>
-        new() { Id = facility.Id, Name = facility.Name, Layouts = facility.LayoutIds.ToList() };
+        new() { Id = facility.Id, Name = facility.Name, TimeZone = facility.TimeZone, Layouts = facility.LayoutIds.ToList() };
 
     public static FacilitiesContract.CourseLayoutDTO ToContract(LayoutLookupSnapshot layout) =>
         new()

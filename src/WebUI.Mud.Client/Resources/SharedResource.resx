@@ -115,6 +115,9 @@
   <data name="NewFacility" xml:space="preserve"><value>New facility</value></data>
   <data name="EditFacility" xml:space="preserve"><value>Edit facility</value></data>
   <data name="FacilityName" xml:space="preserve"><value>Facility name</value></data>
+  <data name="FacilityTimeZone" xml:space="preserve"><value>Time zone</value></data>
+  <data name="FacilityTimeZoneHelp" xml:space="preserve"><value>The facility's local day starts at midnight in this zone. Today and new info screens use it.</value></data>
+  <data name="FacilityTimeZoneInvalid" xml:space="preserve"><value>Choose a time zone such as Europe/Oslo.</value></data>
   <data name="CourseLayouts" xml:space="preserve"><value>Course layouts</value></data>
   <data name="Name" xml:space="preserve"><value>Name</value></data><data name="Actions" xml:space="preserve"><value>Actions</value></data>
   <data name="EditFacilityAction" xml:space="preserve"><value>Edit facility</value></data>
