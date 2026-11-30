@@ -183,6 +183,55 @@ public sealed class FacilityScopeTests(TimingApiFactory factory) : IClassFixture
     }
 
     [Fact]
+    public async Task EntryPassings_NeedTheFacilityOfEveryPassingAtItsTime()
+    {
+        var (installation, point) = await SeedInstallationAsync("agent-passings", FacilityA);
+        var moved = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+        var transponder = new MylapsProChipTransponder { Id = Guid.NewGuid(), SystemId = "106187730" };
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            // History: B until `moved`, then A.
+            var storage = scope.ServiceProvider.GetRequiredService<TimingDbContext>();
+            var assignment = storage.Set<InstallationFacilityAssignment>().Single(a => a.InstallationId == installation);
+            storage.Remove(assignment);
+            storage.AddRange(
+                new InstallationFacilityAssignment { Id = Guid.NewGuid(), InstallationId = installation, FacilityId = FacilityB, ValidToUtc = moved },
+                new InstallationFacilityAssignment { Id = Guid.NewGuid(), InstallationId = installation, FacilityId = FacilityA, ValidFromUtc = moved });
+            storage.Add(transponder);
+            foreach (var time in new[] { moved.AddHours(-1), moved.AddHours(1) })
+                storage.Add(new Passing
+                {
+                    SourcePassingId = Guid.NewGuid(), InstallationId = installation, TimingPointId = point, TransponderId = transponder.Id, Time = time
+                });
+            await storage.SaveChangesAsync();
+        }
+        string Url(DateTime from, DateTime to) =>
+            $"/api/timing/passings?transponderId={transponder.Id:D}&from={from:yyyy-MM-dd'T'HH:mm:ss'Z'}&to={to:yyyy-MM-dd'T'HH:mm:ss'Z'}";
+        var afterMove = Url(moved, moved.AddHours(2));
+        var acrossMove = Url(moved.AddHours(-2), moved.AddHours(2));
+
+        using var moderatorA = Client((AccessPermissions.EntriesModerate, FacilityA));
+        var passings = await moderatorA.GetFromJsonAsync<TransponderPassingsDTO>(afterMove);
+        Assert.Equal(FacilityA, Assert.Single(passings!.Passings).FacilityId);
+        // The earlier passing was B's at its time.
+        Assert.Equal(HttpStatusCode.Forbidden, (await moderatorA.GetAsync(acrossMove)).StatusCode);
+
+        using var viewerA = Client((AccessPermissions.TranspondersView, FacilityA));
+        Assert.Equal(HttpStatusCode.OK, (await viewerA.GetAsync(afterMove)).StatusCode);
+        using var both = Client((AccessPermissions.EntriesModerate, FacilityA), (AccessPermissions.TranspondersView, FacilityB));
+        Assert.Equal(2, (await both.GetFromJsonAsync<TransponderPassingsDTO>(acrossMove))!.Passings.Count);
+
+        using var moderatorB = Client((AccessPermissions.EntriesModerate, FacilityB));
+        Assert.Equal(HttpStatusCode.Forbidden, (await moderatorB.GetAsync(afterMove)).StatusCode);
+        // Other facility grants do not open passings.
+        using var timingManager = Client((AccessPermissions.TimingManage, FacilityA));
+        Assert.Equal(HttpStatusCode.Forbidden, (await timingManager.GetAsync(afterMove)).StatusCode);
+
+        using var platform = factory.CreateClient(); // timing-admin: transponders.view on the platform
+        Assert.Equal(2, (await platform.GetFromJsonAsync<TransponderPassingsDTO>(acrossMove))!.Passings.Count);
+    }
+
+    [Fact]
     public async Task TranspondersSeen_ChecksTheFacilityAndTheDays()
     {
         using var other = Client((AccessPermissions.TranspondersView, FacilityB));

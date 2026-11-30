@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Common;
 using VeloTime.Module.Timing.Interface.Data;
 using VeloTime.Module.Timing.Model;
@@ -13,10 +15,12 @@ internal static class PassingEndpoints
 {
     internal static void MapPassingEndpoints(this IEndpointRouteBuilder endpoints) =>
         endpoints.MapGet("/passings", List)
-            .RequireAuthorization(AdministrationAuthorization.TransponderStatusAdminPolicy)
+            // Any administrator reaches the handler, which then needs transponders.view or entries.moderate anywhere and
+            // on the facility of every returned passing (api/statistics-entry-contributions-contract.md "Timing passings").
+            .RequireAuthorization(AdministrationAuthorization.ReferencePolicy)
             .WithName("GetTransponderPassings")
             .WithSummary("Get up to 500 raw passings for a transponder in an inclusive UTC window")
-            .WithDescription("Requires transponderId (nonempty UUID), from and to (ISO 8601 UTC timestamps with Z or +00:00). The inclusive window may be zero through seven days. Unknown, empty, malformed and duplicate query parameters return 400. Ordered by Time, then Id; Truncated indicates additional matches. Responses are no-store.")
+            .WithDescription("Requires transponderId (nonempty UUID), from and to (ISO 8601 UTC timestamps with Z or +00:00). The inclusive window may be zero through seven days. Unknown, empty, malformed and duplicate query parameters return 400. Ordered by Time, then Id; Truncated indicates additional matches. Needs transponders.view or entries.moderate on the facility of every returned passing at its time (403 otherwise). Responses are no-store.")
             .Produces<TransponderPassingsDTO>(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
@@ -44,11 +48,15 @@ internal static class PassingEndpoints
 
     // String parameters avoid framework binding short-circuiting the explicit ValidationProblem.
     // Raw single-valued parsing also catches duplicate and unsupported parameters.
-    private static async Task<Results<Ok<TransponderPassingsDTO>, ValidationProblem>> List(
-        HttpContext http, TimingDbContext storage, CancellationToken cancellationToken,
+    private static readonly string[] ReadPermissions = [AccessPermissions.TranspondersView, AccessPermissions.EntriesModerate];
+
+    private static async Task<Results<Ok<TransponderPassingsDTO>, ValidationProblem, ForbidHttpResult>> List(
+        HttpContext http, ClaimsPrincipal user, IAccessSnapshotResolver access, TimingDbContext storage, CancellationToken cancellationToken,
         string? transponderId = null, string? from = null, string? to = null)
     {
         http.Response.Headers.CacheControl = "no-store";
+        var snapshot = await access.GetAsync(user, cancellationToken);
+        if (!ReadPermissions.Any(snapshot.HasAnywhere)) return TypedResults.Forbid();
         var errors = new Dictionary<string, string[]>();
         foreach (var pair in http.Request.Query)
         {
@@ -97,6 +105,11 @@ internal static class PassingEndpoints
             .ToListAsync(cancellationToken);
         var truncated = rows.Count > limit;
         if (truncated) rows.RemoveAt(limit);
+        // Each passing is checked at the facility its installation served at the passing's time; an unassigned
+        // installation (Guid.Empty) is the platform's. Ids are not secret, so a failed check is 403, not a filtered list.
+        if (TimingAccess.FacilitiesWithAny(snapshot, ReadPermissions) is { } facilities &&
+            rows.Any(row => row.FacilityId == Guid.Empty || !facilities.Contains(row.FacilityId)))
+            return TypedResults.Forbid();
         return TypedResults.Ok(new TransponderPassingsDTO(id, start, end, rows, truncated));
     }
 

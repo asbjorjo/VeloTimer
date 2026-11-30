@@ -66,9 +66,12 @@ stored `FacilityId`:
 
 `GET /api/timing/passings?transponderId={uuid}&from={utc}&to={utc}`
 
-Operation ID: `GetTransponderPassings`. Requires the existing global, Facilities,
-Timing, or Statistics administration policy. Transponder ownership alone does not grant
-access.
+Operation ID: `GetTransponderPassings`. Requires `transponders.view` or
+`entries.moderate` on any facility (or the platform), and then one of them on the
+facility of **every** returned passing, taken at the passing's time (an unassigned
+installation is the platform's); otherwise 403. A facility
+moderator therefore loads the entry dialog's passings for entries at their facility.
+Transponder ownership alone does not grant access.
 
 All three query parameters are mandatory, single-valued, and case-sensitive.
 `transponderId` is a nonempty D-format UUID. Bounds use

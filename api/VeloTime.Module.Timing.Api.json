@@ -312,7 +312,7 @@
           "Timing"
         ],
         "summary": "Get up to 500 raw passings for a transponder in an inclusive UTC window",
-        "description": "Requires transponderId (nonempty UUID), from and to (ISO 8601 UTC timestamps with Z or +00:00). The inclusive window may be zero through seven days. Unknown, empty, malformed and duplicate query parameters return 400. Ordered by Time, then Id; Truncated indicates additional matches. Responses are no-store.",
+        "description": "Requires transponderId (nonempty UUID), from and to (ISO 8601 UTC timestamps with Z or +00:00). The inclusive window may be zero through seven days. Unknown, empty, malformed and duplicate query parameters return 400. Ordered by Time, then Id; Truncated indicates additional matches. Needs transponders.view or entries.moderate on the facility of every returned passing at its time (403 otherwise). Responses are no-store.",
         "operationId": "GetTransponderPassings",
         "parameters": [
           {
