@@ -10,10 +10,12 @@ namespace VeloTime.Module.Statistics.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropIndex(
-                name: "ix_statistics_entry_time_end_id",
-                schema: "statistics",
-                table: "statistics_entry");
+            // Some databases lack the old index (a failed concurrent build from
+            // statistics_entry_admin_paging_index was dropped by hand), so the drop must
+            // tolerate its absence.
+            migrationBuilder.Sql(
+                "DROP INDEX CONCURRENTLY IF EXISTS statistics.ix_statistics_entry_time_end_id;",
+                suppressTransaction: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_statistics_entry_hall_of_fame_duration",
