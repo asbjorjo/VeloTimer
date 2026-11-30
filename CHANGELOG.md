@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.104"></a>
+## [2.1.0-alpha.104](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.104) (2026-11-30)
+
+### Features
+
+* **displays:** add start and end times to custom display periods ([#239](https://www.github.com/asbjorjo/VeloTimer/issues/239)) ([07980d4](https://www.github.com/asbjorjo/VeloTimer/commit/07980d44832659f817e98b4054e531570cfc7545))
+* **profiles:** let users choose a numeric date format ([#238](https://www.github.com/asbjorjo/VeloTimer/issues/238)) ([de33e14](https://www.github.com/asbjorjo/VeloTimer/commit/de33e1417016fe2b3818cd4b3ecdddea6493cff4))
+
 <a name="2.1.0-alpha.103"></a>
 ## [2.1.0-alpha.103](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.103) (2026-11-30)
 
