@@ -1,0 +1,141 @@
+namespace VeloTime.Module.Access.Interface;
+
+/// <summary>One permission a user holds on one object. A platform entry has no object id and covers every object.</summary>
+public sealed class AccessPermissionEntry
+{
+    public string Permission { get; set; } = "";
+    public string ObjectType { get; set; } = AccessObjectTypes.Platform;
+    public Guid? ObjectId { get; set; }
+
+    public AccessPermissionEntry() { }
+
+    public AccessPermissionEntry(string permission, string objectType, Guid? objectId)
+    {
+        Permission = permission;
+        ObjectType = objectType;
+        ObjectId = objectType == AccessObjectTypes.Platform ? null : objectId;
+    }
+}
+
+/// <summary>An object a permission is checked against: the platform, a facility or a rider.</summary>
+public readonly record struct AccessScope(string ObjectType, Guid? ObjectId)
+{
+    public static AccessScope Platform { get; } = new(AccessObjectTypes.Platform, null);
+    public static AccessScope Facility(Guid id) => new(AccessObjectTypes.Facility, id);
+    public static AccessScope Rider(Guid id) => new(AccessObjectTypes.Rider, id);
+}
+
+/// <summary>
+/// A user's effective permissions (docs/access-control-plan.md "How a check runs"): built by Access from the user's
+/// grants and the break-glass realm role, cached by every module, and evaluated locally. Kept as a flat class with
+/// settable properties so the module cache serializer can round-trip it.
+/// </summary>
+public sealed class AccessSnapshotDTO
+{
+    public Guid UserId { get; set; }
+    public bool PlatformAdministrator { get; set; }
+    public List<AccessPermissionEntry> Permissions { get; set; } = [];
+
+    /// <summary>Whether the user holds <paramref name="permission"/> on <paramref name="scope"/> (a platform entry covers every object).</summary>
+    public bool Has(string permission, AccessScope scope) =>
+        PlatformAdministrator || Permissions.Any(entry => entry.Permission == permission &&
+            (entry.ObjectType == AccessObjectTypes.Platform ||
+             (entry.ObjectType == scope.ObjectType && entry.ObjectId == scope.ObjectId)));
+
+    /// <summary>Whether the user holds <paramref name="permission"/> on any object at all.</summary>
+    public bool HasAnywhere(string permission) =>
+        PlatformAdministrator || Permissions.Any(entry => entry.Permission == permission);
+
+    /// <summary>Whether the user holds any permission anywhere (any administrator, for reference lookups).</summary>
+    public bool HasAny => PlatformAdministrator || Permissions.Count > 0;
+
+    /// <summary>
+    /// The objects of <paramref name="objectType"/> the user holds <paramref name="permission"/> on, or null when a platform
+    /// entry covers them all. Lists filter with it in SQL.
+    /// </summary>
+    public IReadOnlyList<Guid>? ObjectsWith(string permission, string objectType)
+    {
+        if (PlatformAdministrator || Permissions.Any(entry => entry.Permission == permission && entry.ObjectType == AccessObjectTypes.Platform))
+            return null;
+        return Permissions.Where(entry => entry.Permission == permission && entry.ObjectType == objectType && entry.ObjectId is not null)
+            .Select(entry => entry.ObjectId!.Value).Distinct().ToList();
+    }
+
+    public static AccessSnapshotDTO Empty(Guid userId) => new() { UserId = userId };
+
+    /// <summary>Adds the permissions of <paramref name="other"/> to this snapshot.</summary>
+    public AccessSnapshotDTO Merge(AccessSnapshotDTO other)
+    {
+        PlatformAdministrator |= other.PlatformAdministrator;
+        foreach (var entry in other.Permissions)
+            if (!Permissions.Any(existing => existing.Permission == entry.Permission && existing.ObjectType == entry.ObjectType &&
+                                             existing.ObjectId == entry.ObjectId))
+                Permissions.Add(new AccessPermissionEntry(entry.Permission, entry.ObjectType, entry.ObjectId));
+        return this;
+    }
+}
+
+/// <summary>How a named policy is satisfied: any of its permissions on the platform, or anywhere.</summary>
+public enum AccessPolicyScope
+{
+    /// <summary>Held on the platform (a platform grant or the platform admin).</summary>
+    Platform = 1,
+    /// <summary>Held on any object.</summary>
+    Anywhere = 2,
+    /// <summary>Any permission on any object (every administrator).</summary>
+    AnyPermission = 3,
+}
+
+public sealed record AccessPolicyDefinition(string Name, AccessPolicyScope Scope, IReadOnlyList<string> Permissions)
+{
+    public bool IsSatisfiedBy(AccessSnapshotDTO snapshot) => Scope switch
+    {
+        AccessPolicyScope.Platform => Permissions.Any(permission => snapshot.Has(permission, AccessScope.Platform)),
+        AccessPolicyScope.Anywhere => Permissions.Any(snapshot.HasAnywhere),
+        AccessPolicyScope.AnyPermission => snapshot.HasAny,
+        _ => false
+    };
+}
+
+/// <summary>
+/// The named policies APIs, BFF routes and pages use, shared by the servers and the WebAssembly client so they cannot
+/// drift. Resource checks on one facility or rider use <see cref="AccessSnapshotDTO.Has"/> with an <see cref="AccessScope"/>.
+/// </summary>
+public static class AccessPolicies
+{
+    public const string Facilities = "Facilities.Admin";
+    public const string Timing = "Timing.Admin";
+    public const string Statistics = "Statistics.Admin";
+    public const string Displays = "Displays.Admin";
+    public const string TimingLink = "CoursePointTimingLink.Write";
+    public const string References = "Administration.References";
+    public const string OwnershipRead = "Timing.Ownership.Read";
+    public const string TransponderStatus = "Transponder.Status.Admin";
+    public const string Notifications = "Notifications.Admin";
+    public const string Access = "Access.Admin";
+
+    public static readonly IReadOnlyList<AccessPolicyDefinition> All =
+    [
+        new(Facilities, AccessPolicyScope.Platform, [AccessPermissions.FacilityManage]),
+        new(Timing, AccessPolicyScope.Platform, [AccessPermissions.TimingManage]),
+        new(Statistics, AccessPolicyScope.Platform, [AccessPermissions.StatisticsDefinitionsManage]),
+        new(Displays, AccessPolicyScope.Platform, [AccessPermissions.DisplaysManage]),
+        new(TimingLink, AccessPolicyScope.Platform, [AccessPermissions.FacilityManage, AccessPermissions.TimingManage]),
+        new(References, AccessPolicyScope.AnyPermission, []),
+        new(OwnershipRead, AccessPolicyScope.Platform, [AccessPermissions.TimingManage, AccessPermissions.TimingOwnershipRead]),
+        new(TransponderStatus, AccessPolicyScope.Platform, [AccessPermissions.TranspondersView]),
+        new(Notifications, AccessPolicyScope.Platform, [AccessPermissions.NotificationsManage]),
+        new(Access, AccessPolicyScope.Anywhere, [AccessPermissions.AccessManage]),
+    ];
+
+    private static readonly Dictionary<string, AccessPolicyDefinition> ByName = All.ToDictionary(policy => policy.Name, StringComparer.Ordinal);
+
+    public static AccessPolicyDefinition? Find(string name) => ByName.TryGetValue(name, out var policy) ? policy : null;
+}
+
+/// <summary>Shared cache keys. Access removes a user's key when their grants change; the backplane evicts every replica.</summary>
+public static class AccessCacheKeys
+{
+    public static string Snapshot(Guid userId) => $"velotime:access:snapshot:v1:{userId:N}";
+    public const string SnapshotTag = "velotime:access:snapshot";
+}

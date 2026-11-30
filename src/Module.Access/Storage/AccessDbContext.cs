@@ -1,0 +1,58 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+using VeloTime.Module.Access.Model;
+using VeloTime.Module.Common;
+
+namespace VeloTime.Module.Access.Storage;
+
+public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options) : BaseDbContext(options)
+{
+    public DbSet<AccessGrant> Grants => Set<AccessGrant>();
+    public DbSet<AccessInvite> Invites => Set<AccessInvite>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema("access");
+
+        modelBuilder.Entity<AccessGrant>(entity =>
+        {
+            entity.ToTable("grant");
+            entity.HasKey(g => g.Id);
+            entity.Property(g => g.Id).ValueGeneratedNever();
+            entity.Property(g => g.Role).HasMaxLength(64).UseCollation("C");
+            entity.Property(g => g.ObjectType).HasMaxLength(32).UseCollation("C");
+            // A user's snapshot reads their live grants; object pages list the grants on one object.
+            entity.HasIndex(g => g.SubjectUserId).HasFilter("revoked_at IS NULL");
+            entity.HasIndex(g => new { g.ObjectType, g.ObjectId }).HasFilter("revoked_at IS NULL");
+            // At most one live grant of a role to a user on an object (platform grants have a null object id).
+            entity.HasIndex(g => new { g.SubjectUserId, g.Role, g.ObjectType, g.ObjectId }).IsUnique()
+                .HasFilter("revoked_at IS NULL").AreNullsDistinct(false);
+        });
+
+        modelBuilder.Entity<AccessInvite>(entity =>
+        {
+            entity.ToTable("invite");
+            entity.HasKey(i => i.Id);
+            entity.Property(i => i.Id).ValueGeneratedNever();
+            entity.Property(i => i.TokenHash).HasMaxLength(32);
+            entity.HasIndex(i => i.TokenHash).IsUnique();
+            entity.Property(i => i.Role).HasMaxLength(64).UseCollation("C");
+            entity.Property(i => i.ObjectType).HasMaxLength(32).UseCollation("C");
+            entity.HasIndex(i => new { i.ObjectType, i.ObjectId });
+        });
+    }
+}
+
+public sealed class AccessDbContextFactory : IDesignTimeDbContextFactory<AccessDbContext>
+{
+    public AccessDbContext CreateDbContext(string[] args)
+    {
+        var options = new DbContextOptionsBuilder<AccessDbContext>();
+        options.UseNpgsql(
+            Environment.GetEnvironmentVariable("ConnectionStrings__velotimedb")
+                ?? "Host=localhost;Port=25432;Database=velotimedb;Username=velotime",
+            postgres => postgres.MigrationsHistoryTable("__ef_migrations_history", "ef"));
+        options.UseSnakeCaseNamingConvention();
+        return new AccessDbContext(options.Options);
+    }
+}
