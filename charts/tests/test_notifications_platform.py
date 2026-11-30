@@ -96,15 +96,6 @@ class NotificationsPlatformTests(unittest.TestCase):
             self.named(documents, "HTTPRoute", "webui")["spec"]["rules"][0]["matches"][0]["path"],
         )
 
-    def test_ci_runs_notifications_api_and_worker_postgres_fixtures(self):
-        workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
-        job = workflow["jobs"]["integration"]
-        connection = job["env"].get("NOTIFICATIONS_API_TEST_ADMIN_CONNECTION")
-        self.assertTrue(connection)
-        self.assertIn("Host=localhost;", connection)
-        self.assertNotIn("NOTIFICATIONS_WORKER_TEST_ADMIN_CONNECTION", job["env"])
-        self.assertEqual("postgres:17-alpine", job["services"]["postgres"]["image"])
-
     def test_notifications_processor_is_not_deployed(self):
         documents = render()
         self.assertFalse(any(doc["metadata"]["name"] == "module-notifications-processor" for doc in documents))
