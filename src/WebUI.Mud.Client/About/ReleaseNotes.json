@@ -9,6 +9,11 @@
       },
       "items": [
         {
+          "audience": "riders",
+          "en": "On a session page, open a set to see its time-per-attempt chart and results right beneath it, instead of one long list of every result at the bottom. A set's top speed now leaves out invalid efforts, just like the charts.",
+          "nb": "På en øktside åpner du et drag for å se grafen over tid per forsøk og resultatene rett under det, i stedet for én lang liste med alle resultatene nederst. Toppfarten for et drag tar nå ikke med ugyldige forsøk, slik som grafene."
+        },
+        {
           "audience": "everyone",
           "en": "Edit panels no longer get stuck. Click outside a panel to close it: it closes right away when you have not changed anything, and asks before throwing away changes you have made. You can open the next one straight after, without reloading the page.",
           "nb": "Redigeringspanelene henger seg ikke lenger opp. Klikk utenfor et panel for å lukke det: det lukkes med en gang hvis du ikke har endret noe, og spør før endringer du har gjort, blir forkastet. Du kan åpne det neste med en gang, uten å laste inn siden på nytt."

@@ -115,7 +115,7 @@
                                             }
                                             @SetStat(L["Distance"], RiderSessionFormat.Distance(Display, set.DistanceMetres))
                                             @SetStat(L["SessionAverageSpeed"], RiderSessionFormat.Speed(Display, set.AverageSpeed))
-                                            @SetStat(L["SessionTopSpeed"], RiderSessionFormat.Speed(Display, set.MaxSpeed))
+                                            @SetStat(L["SessionTopSpeed"], RiderSessionFormat.Speed(Display, SetTopSpeed(set)))
                                         </span>
                                         <span class="vt-set-bests"><span class="vt-set-label">@L["SessionSetBests"]</span> @SetBests(set)</span>
                                     </span>
@@ -240,7 +240,7 @@
         var itemTimes = ItemTimes(entries);
         var span = entries.Count > 0 ? entries.Max(e => e.TimeEnd) - entries.Min(e => e.TimeStart) : _detail!.Session.TimeOnTrack;
         return @<div class="vt-session-entries" data-entries="@key">
-            <TrendChart Key="@($"item-times-{key}")" Title="@L["SessionItemTimesChart"]" Note="@L["SessionItemTimesChartNote"]" Height="220px"
+            <TrendChart Key="@($"item-times-{key}")" Title="@L["SessionItemTimesChart"]" Note="@L[key == "session" ? "SessionItemTimesChartNote" : "SessionItemTimesSetNote"]" Height="220px"
                         Series="@([itemTimes])" EmptyText="@L["SessionChartEmpty"]"
                         Options="@RiderSessionChartView.Options(span, itemTimes.Data.Count <= 40, Display.DateTimeCulture)" />
             <div class="table-scroll mt-4" tabindex="0" role="region" aria-label="@L["SessionEntries"]">
@@ -308,7 +308,7 @@
     private IReadOnlyList<RiderSessionSet> _sets = [];
     private readonly HashSet<int> _expandedSets = [];
     private (IReadOnlyList<RiderSessionSet> Sets, IReadOnlyList<RiderSessionEntryDTO> Entries, EffectiveDisplaySettings Display,
-        List<ChartSeries<double>> Series)? _speedCache;
+        List<ChartSeries<double>> Series, IReadOnlySet<RiderSessionSampleDTO> Invalid)? _speedCache;
     private string? _error;
     private bool _notFound, _entriesError, _saveFailed, _samplesError, _samplesTruncated;
 
@@ -425,9 +425,20 @@
     {
         if (_speedCache is not { } cache || !ReferenceEquals(cache.Sets, _sets) || !ReferenceEquals(cache.Entries, _entries)
             || !ReferenceEquals(cache.Display, Display))
+        {
+            var invalid = RiderSessionChartView.InvalidSamples(_samples, _entries);
             _speedCache = cache = (_sets, _entries, Display, RiderSessionChartView.SpeedBySet(_sets, Display, L["SessionSpeed"],
-                number => L["SessionSetName", number], RiderSessionChartView.InvalidSamples(_samples, _entries)));
+                number => L["SessionSetName", number], invalid), invalid);
+        }
         return cache.Series;
+    }
+
+    // The set's top speed leaves out invalid efforts, like the chart, so a double read does not show as 200+ km/h.
+    private double? SetTopSpeed(RiderSessionSet set)
+    {
+        var invalid = _speedCache?.Invalid;
+        var speeds = set.Samples.Where(s => invalid is null || !invalid.Contains(s)).Select(s => s.Speed).Where(double.IsFinite).ToList();
+        return speeds.Count > 0 ? speeds.Max() : null;
     }
 
     private string SetBests(RiderSessionSet set)
