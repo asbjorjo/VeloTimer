@@ -192,13 +192,15 @@ public sealed class PlatformServiceTests
 
     private const string AllPolicies = AccessPolicies.Facilities + "," + AccessPolicies.Timing + "," + AccessPolicies.Statistics + "," +
         AccessPolicies.Displays + "," + AccessPolicies.TimingLink + "," + AccessPolicies.References + "," + AccessPolicies.OwnershipRead + "," +
-        AccessPolicies.TransponderStatus + "," + AccessPolicies.Notifications + "," + AccessPolicies.Access;
+        AccessPolicies.TransponderStatus + "," + AccessPolicies.Notifications + "," + AccessPolicies.Access + "," +
+        AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate;
 
     [Theory]
     [InlineData("velotime-admin", true, "", AllPolicies)]
     [InlineData("statistics-processor", false, AccessPermissions.TimingOwnershipRead, AccessPolicies.OwnershipRead + "," + AccessPolicies.References)]
     [InlineData("velotime-users-migration", false, AccessPermissions.TimingManage + "," + AccessPermissions.StatisticsDefinitionsManage,
-        AccessPolicies.Timing + "," + AccessPolicies.Statistics + "," + AccessPolicies.TimingLink + "," + AccessPolicies.OwnershipRead + "," + AccessPolicies.References)]
+        AccessPolicies.Timing + "," + AccessPolicies.Statistics + "," + AccessPolicies.TimingLink + "," + AccessPolicies.OwnershipRead + "," + AccessPolicies.References + "," +
+        AccessPolicies.Installations + "," + AccessPolicies.TimingView)]
     [InlineData("facilities-admin", false, "", "")]
     [InlineData("timing-admin", false, "", "")]
     [InlineData("statistics-admin", false, "", "")]
@@ -222,10 +224,13 @@ public sealed class PlatformServiceTests
     [Theory]
     [InlineData(AccessRoles.PlatformAdmin, AccessObjectTypes.Platform, AllPolicies)]
     [InlineData(AccessRoles.StatisticsDefinitionsAdmin, AccessObjectTypes.Platform, AccessPolicies.Statistics + "," + AccessPolicies.References)]
-    // Grants on one object satisfy the any-object policies only; the platform policies need a platform grant.
-    [InlineData(AccessRoles.FacilityAdmin, AccessObjectTypes.Facility, AccessPolicies.Access + "," + AccessPolicies.References)]
-    [InlineData(AccessRoles.FacilityDisplayAdmin, AccessObjectTypes.Facility, AccessPolicies.References)]
-    [InlineData(AccessRoles.FacilityTimingViewer, AccessObjectTypes.Facility, AccessPolicies.References)]
+    // Grants on one object satisfy the entry gates (Anywhere policies) only; the platform policies need a platform grant.
+    [InlineData(AccessRoles.FacilityAdmin, AccessObjectTypes.Facility, AccessPolicies.Facilities + "," + AccessPolicies.Displays + "," +
+        AccessPolicies.TimingLink + "," + AccessPolicies.Access + "," + AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," +
+        AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate + "," + AccessPolicies.References)]
+    [InlineData(AccessRoles.FacilityDisplayAdmin, AccessObjectTypes.Facility, AccessPolicies.Displays + "," + AccessPolicies.References)]
+    [InlineData(AccessRoles.FacilityTimingViewer, AccessObjectTypes.Facility,
+        AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.References)]
     [InlineData(AccessRoles.Coach, AccessObjectTypes.Rider, AccessPolicies.References)]
     public async Task AdministrationPolicies_FollowGrantsOnServerAndClientAlike(string role, string objectType, string allowed)
     {

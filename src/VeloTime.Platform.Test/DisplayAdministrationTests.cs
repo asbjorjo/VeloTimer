@@ -49,9 +49,10 @@ public sealed class DisplayAdministrationTests
     [InlineData(AccessClaims.PlatformAdministratorValue, AccessObjectTypes.Platform, true)]
     [InlineData(AccessPermissions.StatisticsDefinitionsManage, AccessObjectTypes.Platform, false)]
     [InlineData(AccessPermissions.NotificationsManage, AccessObjectTypes.Platform, false)]
-    // A facility display admin manages that facility's displays through resource checks, not the platform policy.
-    [InlineData(AccessPermissions.DisplaysManage, AccessObjectTypes.Facility, false)]
-    public async Task DisplaysPolicyNeedsThePlatformDisplaysPermissionOrPlatformAdmin(string permission, string objectType, bool allowed)
+    // Displays.Admin is an entry gate: a facility display admin opens it, and each display is then checked by facility.
+    [InlineData(AccessPermissions.DisplaysManage, AccessObjectTypes.Facility, true)]
+    [InlineData(AccessPermissions.TimingView, AccessObjectTypes.Facility, false)]
+    public async Task DisplaysPolicyOpensForTheDisplaysPermissionAnywhereOrPlatformAdmin(string permission, string objectType, bool allowed)
     {
         var services = new ServiceCollection();
         services.AddLogging();
