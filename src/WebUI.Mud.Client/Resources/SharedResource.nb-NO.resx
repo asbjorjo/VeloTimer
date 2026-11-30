@@ -1533,4 +1533,28 @@
   <data name="CoachReadOnlyNotice" xml:space="preserve"><value>Du ser øktene til {0} som trener. Visningen kan ikke endres.</value></data>
   <data name="CoachNoAccess" xml:space="preserve"><value>Du har ikke trenertilgang til denne rytteren.</value></data>
   <data name="CoachNoAccessHelp" xml:space="preserve"><value>Rytteren kan ha fjernet deg som trener, eller tilgangen kan ha utløpt.</value></data>
+  <data name="AccessAuditTitle" xml:space="preserve"><value>Tilgangshistorikk</value></data>
+  <data name="AccessAuditSubtitle" xml:space="preserve"><value>Endringer i rollene her, nyeste først (de siste 100).</value></data>
+  <data name="AccessAuditShow" xml:space="preserve"><value>Vis historikk</value></data>
+  <data name="AccessAuditHide" xml:space="preserve"><value>Skjul historikk</value></data>
+  <data name="AccessAuditEmpty" xml:space="preserve"><value>Ingen tilgangsendringer ennå</value></data>
+  <data name="AccessAuditWhen" xml:space="preserve"><value>Når</value></data>
+  <data name="AccessAuditWhat" xml:space="preserve"><value>Hva</value></data>
+  <data name="AccessAuditBy" xml:space="preserve"><value>Av</value></data>
+  <data name="AccessAuditFor" xml:space="preserve"><value>For</value></data>
+  <data name="AccessAuditByFor" xml:space="preserve"><value>Av {0}, for {1}</value></data>
+  <data name="AccessAuditByOnly" xml:space="preserve"><value>Av {0}</value></data>
+  <data name="AccessAuditUnknownUser" xml:space="preserve"><value>Ukjent bruker</value></data>
+  <data name="AccessAuditUnknownRole" xml:space="preserve"><value>Ukjent rolle</value></data>
+  <data name="AccessAuditYou" xml:space="preserve"><value>Deg</value></data>
+  <data name="AccessAuditKind_granted_direct" xml:space="preserve"><value>Tildelt direkte</value></data>
+  <data name="AccessAuditKind_granted_invite" xml:space="preserve"><value>Tildelt via invitasjon</value></data>
+  <data name="AccessAuditKind_revoked" xml:space="preserve"><value>Fjernet</value></data>
+  <data name="AccessAuditKind_left" xml:space="preserve"><value>Forlot rollen</value></data>
+  <data name="AccessAuditKind_invite_created" xml:space="preserve"><value>Invitasjon opprettet</value></data>
+  <data name="AccessAuditKind_invite_revoked" xml:space="preserve"><value>Invitasjon trukket tilbake</value></data>
+  <data name="AccessAuditKind_invite_accepted" xml:space="preserve"><value>Invitasjon akseptert</value></data>
+  <data name="AccessAuditKind_other" xml:space="preserve"><value>Tilgang endret</value></data>
+  <data name="CoachHistoryTitle" xml:space="preserve"><value>Trenerhistorikk</value></data>
+  <data name="CoachHistoryEmpty" xml:space="preserve"><value>Ingen trenerendringer ennå</value></data>
 </root>

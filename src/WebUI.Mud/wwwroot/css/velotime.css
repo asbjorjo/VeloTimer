@@ -289,6 +289,10 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-coach-invite-form { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; padding: 12px 16px; border: 1px dashed var(--mud-palette-lines-default); border-radius: var(--vt-radius-card); }
 .vt-coach-invite-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .vt-coach-invite-date { flex: 0 1 260px; }
+/* Access history: the coach history on Account → Privacy and the audit table on Admin → Access. */
+.vt-coach-history { display: grid; gap: 8px; margin-top: 16px; justify-items: start; }
+.vt-coach-history > div { width: 100%; }
+.vt-audit-list .vt-coach-row { padding: 8px 12px; }
 /* A one-time invite link with its copy button (Account → Privacy and Admin → Access). */
 .vt-invite-link, .vt-access-link { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0; }
 .vt-invite-link code, .vt-access-link code { overflow-wrap: anywhere; }
