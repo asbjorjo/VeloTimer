@@ -45,7 +45,7 @@ public sealed class MainLayoutCacheIdentityTests
         builder.Services.AddAuthorization(AdministrationPolicies.Configure);
         builder.Services.AddCascadingAuthenticationState();
         var authentication = new WebUiCacheTestHost.MutableAuthenticationState
-        { User = WebUiCacheTestHost.Principal(subject: "alice") };
+        { User = WebUiCacheTestHost.ClientPrincipal(subject: "alice") };
         builder.Services.AddSingleton<AuthenticationStateProvider>(authentication);
         builder.Services.AddSingleton<NavigationManager, Navigation>();
         builder.Services.AddSingleton<IJSRuntime, Browser>();
@@ -66,7 +66,7 @@ public sealed class MainLayoutCacheIdentityTests
         await renderer.Dispatcher.InvokeAsync(() => { initial = Invoke(layout!, "LoadPreferences", false); });
         var old = await preferences.ReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         preferences.ReadStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        authentication.User = WebUiCacheTestHost.Principal(subject: "bob");
+        authentication.User = WebUiCacheTestHost.ClientPrincipal(subject: "bob");
         await renderer.Dispatcher.InvokeAsync(() => Invoke(layout!, "HandleAuthenticationChange",
             Task.FromResult(new AuthenticationState(authentication.User))));
         var state = scope.ServiceProvider.GetRequiredService<DisplayPreferenceState>();

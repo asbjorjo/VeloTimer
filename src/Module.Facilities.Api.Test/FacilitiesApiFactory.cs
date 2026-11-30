@@ -20,6 +20,7 @@ using VeloTime.Module.Facilities.Storage;
 using VeloTime.Module.Common;
 using ZiggyCreatures.Caching.Fusion;
 using ZiggyCreatures.Caching.Fusion.Serialization.SystemTextJson;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Facilities.Api.Test;
 
@@ -61,6 +62,8 @@ public sealed class FacilitiesApiFactory : WebApplicationFactory<Program>
         }));
         builder.ConfigureServices(services =>
         {
+            // Access snapshots from the test principal (former realm roles and permission claims).
+            services.UseLegacyTestAccess();
             foreach (var descriptor in services.Where(descriptor => descriptor.ServiceType == typeof(IHostedService)
                 && (descriptor.ImplementationType?.Namespace?.StartsWith("SlimMessageBus", StringComparison.Ordinal) == true
                     || descriptor.ImplementationType?.Name == "TimingAssociationOutboxStartup")).ToList())

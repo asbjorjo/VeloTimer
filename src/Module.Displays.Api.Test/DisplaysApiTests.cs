@@ -3,7 +3,9 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Common;
+using VeloTime.TestSupport;
 using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
 using static VeloTime.Module.Displays.Api.Test.DisplayRulesTests;
@@ -14,7 +16,7 @@ namespace VeloTime.Module.Displays.Api.Test;
 public sealed class DisplaysApiTests(PostgresFixture database) : IClassFixture<PostgresFixture>
 {
     private static readonly Claim[] Admin =
-        [new("sub", "admin-1"), new("preferred_username", "admin"), new(AdministrationAuthorization.PermissionClaimType, AdministrationAuthorization.GlobalPermission)];
+        [new("sub", "admin-1"), new("preferred_username", "admin"), new(LegacyTestAccess.PermissionClaimType, LegacyTestAccess.GlobalPermission)];
     private static readonly Claim[] DisplaysAdmin =
         [new("sub", "displays-1"), new("realm_access", "{\"roles\":[\"displays-admin\"]}")];
 
@@ -396,5 +398,90 @@ public sealed class DisplaysApiTests(PostgresFixture database) : IClassFixture<P
         await using var db = database.CreateContext();
         Assert.Empty(await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetPendingMigrationsAsync(db.Database));
         Assert.False(Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.HasPendingModelChanges(db.Database));
+    }
+
+    private static readonly Guid Sola = Draft().FacilityId;
+    private static readonly Guid Other = Guid.Parse("8b7c1d8e-0000-4000-8000-000000000002");
+
+    private static Claim[] FacilityDisplaysAdmin(Guid facility, string sub = "sola-displays") =>
+        [new("sub", sub), new("preferred_username", sub), LegacyTestAccess.FacilityGrant(AccessPermissions.DisplaysManage, facility)];
+
+    private static async Task<string?> Code(HttpResponseMessage response, HttpStatusCode expected) =>
+        (await Problem(response, expected)).GetProperty("code").GetString();
+
+    [PostgresFact]
+    public async Task FacilityGrantManagesOnlyItsFacilityDisplays()
+    {
+        await database.ResetAsync();
+        using var factory = new DisplaysApiFactory(database);
+        using var admin = Client(factory, Admin);
+        using var sola = Client(factory, FacilityDisplaysAdmin(Sola));
+        var other = await Create(admin, Draft() with { FacilityId = Other, Slug = "other-arena" });
+
+        var own = await Create(sola, Draft());
+        Assert.Equal(Sola, own.Display.FacilityId);
+        Assert.Equal(DisplayErrorCodes.Forbidden, await Code(await sola.PostAsJsonAsync(DisplayRoutes.Administration,
+            Draft() with { FacilityId = Other, Slug = "sneaky" }), HttpStatusCode.Forbidden));
+
+        // Lists are filtered to granted facilities, also when asking for another facility explicitly.
+        var listed = await Read<List<DisplaySummaryDTO>>(await sola.GetAsync(DisplayRoutes.Administration), HttpStatusCode.OK);
+        Assert.Equal([own.Id], listed.Select(d => d.Id));
+        Assert.Empty(await Read<List<DisplaySummaryDTO>>(await sola.GetAsync($"{DisplayRoutes.Administration}?facilityId={Other}"), HttpStatusCode.OK));
+        Assert.Equal(2, (await Read<List<DisplaySummaryDTO>>(await admin.GetAsync(DisplayRoutes.Administration), HttpStatusCode.OK)).Count);
+
+        Assert.Equal(HttpStatusCode.OK, (await sola.GetAsync(DisplayRoutes.DisplayPath(own.Id))).StatusCode);
+        Assert.Equal(DisplayErrorCodes.Forbidden, await Code(await sola.GetAsync(DisplayRoutes.DisplayPath(other.Id)), HttpStatusCode.Forbidden));
+        Assert.Equal(HttpStatusCode.Forbidden, (await sola.PutAsJsonAsync(DisplayRoutes.DisplayPath(other.Id),
+            new UpdateDisplayRequest(other.Version, other.Display with { FacilityId = Sola }))).StatusCode);
+        // Moving an own display to a facility without the grant is refused, and nothing changes.
+        Assert.Equal(HttpStatusCode.Forbidden, (await sola.PutAsJsonAsync(DisplayRoutes.DisplayPath(own.Id),
+            new UpdateDisplayRequest(own.Version, own.Display with { FacilityId = Other }))).StatusCode);
+        var updated = await Read<DisplayAdministrationDTO>(await sola.PutAsJsonAsync(DisplayRoutes.DisplayPath(own.Id),
+            new UpdateDisplayRequest(own.Version, own.Display with { Name = "Mine" })), HttpStatusCode.OK);
+        Assert.Equal((Sola, 2L), (updated.Display.FacilityId, updated.Version));
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await sola.PostAsJsonAsync($"{DisplayRoutes.DisplayPath(other.Id)}/duplicate",
+            new DuplicateDisplayRequest("other-copy"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await sola.PostAsJsonAsync($"{DisplayRoutes.DisplayPath(own.Id)}/duplicate",
+            new DuplicateDisplayRequest("mine-copy"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await sola.PostAsJsonAsync(DisplayRoutes.Preview, Draft())).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await sola.PostAsJsonAsync(DisplayRoutes.Preview, Draft() with { FacilityId = Other })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await sola.DeleteAsync(DisplayRoutes.DisplayPath(other.Id))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync(DisplayRoutes.DisplayPath(other.Id))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await sola.DeleteAsync(DisplayRoutes.DisplayPath(own.Id))).StatusCode);
+        // Unknown ids: the facility check needs the display, so a missing one is still 404.
+        Assert.Equal(HttpStatusCode.NotFound, (await sola.GetAsync(DisplayRoutes.DisplayPath(Guid.NewGuid()))).StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task SharedImagesAreRenamedOrDeletedOnlyWhenEveryUserIsManaged()
+    {
+        await database.ResetAsync();
+        using var factory = new DisplaysApiFactory(database);
+        using var admin = Client(factory, Admin);
+        using var sola = Client(factory, FacilityDisplaysAdmin(Sola));
+
+        // Any display admin may upload and list the shared images.
+        var mine = await Upload(sola, TestImages.Png(4, 4), "Sola sponsor");
+        var shared = await Upload(admin, TestImages.Png(5, 5), "Shared sponsor");
+        Assert.Equal(2, (await Read<List<DisplayAssetDTO>>(await sola.GetAsync(DisplayRoutes.Assets), HttpStatusCode.OK)).Count);
+
+        await Create(sola, Records(Guid.NewGuid(), mine.Asset.Id));
+        await Create(admin, Records(Guid.NewGuid(), shared.Asset.Id) with { FacilityId = Other, Slug = "other-arena" });
+
+        // Used only by own displays: rename works, delete reports the (own) users.
+        Assert.Equal(HttpStatusCode.OK, (await sola.PutAsJsonAsync(DisplayRoutes.AssetPath(mine.Asset.Id), new RenameDisplayAssetRequest("Ours"))).StatusCode);
+        Assert.Equal(DisplayErrorCodes.AssetInUse, await Code(await sola.DeleteAsync(DisplayRoutes.AssetPath(mine.Asset.Id)), HttpStatusCode.Conflict));
+        // Used by another facility's display: 403, without naming that display.
+        Assert.Equal(DisplayErrorCodes.Forbidden, await Code(await sola.PutAsJsonAsync(DisplayRoutes.AssetPath(shared.Asset.Id),
+            new RenameDisplayAssetRequest("Taken over")), HttpStatusCode.Forbidden));
+        var refused = await Problem(await sola.DeleteAsync(DisplayRoutes.AssetPath(shared.Asset.Id)), HttpStatusCode.Forbidden);
+        Assert.False(refused.TryGetProperty("displays", out _));
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync(DisplayRoutes.AssetPath(shared.Asset.Id), new RenameDisplayAssetRequest("Renamed"))).StatusCode);
+
+        // An unused image may be removed by any display admin.
+        var unused = await Upload(admin, TestImages.Png(6, 6), "Unused");
+        Assert.Equal(HttpStatusCode.NoContent, (await sola.DeleteAsync(DisplayRoutes.AssetPath(unused.Asset.Id))).StatusCode);
     }
 }

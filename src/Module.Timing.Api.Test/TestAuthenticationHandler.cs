@@ -15,13 +15,21 @@ public sealed class TestAuthenticationHandler(IOptionsMonitor<AuthenticationSche
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (Request.Headers.ContainsKey("X-Test-Anonymous")) return Task.FromResult(AuthenticateResult.NoResult());
-        var principal = new ClaimsPrincipal(new ClaimsIdentity([
+        List<Claim> claims = [
             new Claim("sub", Request.Headers["X-Test-Subject"].FirstOrDefault() ?? DefaultOwnerId.ToString()),
             new Claim("realm_access", System.Text.Json.JsonSerializer.Serialize(new
             {
                 roles = new[] { Request.Headers["X-Test-Role"].FirstOrDefault() ?? "timing-admin" }
             }))
-        ], SchemeName));
+        ];
+        // Facility-scoped grants: X-Test-Grant: "timing.view|{facilityId}" (repeatable).
+        foreach (var grant in Request.Headers["X-Test-Grant"])
+        {
+            var parts = grant?.Split('|');
+            if (parts is [var permission, var facility] && Guid.TryParse(facility, out var facilityId))
+                claims.Add(VeloTime.TestSupport.LegacyTestAccess.FacilityGrant(permission, facilityId));
+        }
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, SchemeName));
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, SchemeName)));
     }
 }

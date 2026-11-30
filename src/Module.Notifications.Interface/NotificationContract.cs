@@ -79,12 +79,10 @@ public static class NotificationRoutes
     public const string End = "/api/admin/notifications/{id:guid}/end";
 }
 
-/// <summary>Use the existing permission transformation; no new Administrator role.</summary>
+/// <summary>The shared Access policy for notification administration (notifications.manage on the platform).</summary>
 public static class NotificationAuthorization
 {
     public const string AdministrationPolicy = "Notifications.Admin";
-    public const string GlobalAdministrationPermission = "velotime.admin";
-    public const string PermissionClaimType = "velotime_permission";
 }
 
 public static class NotificationLimits

@@ -21,6 +21,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using MudBlazor.Services;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Common;
 using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
@@ -28,6 +29,7 @@ using VeloTime.WebUI.Mud.Client;
 using VeloTime.WebUI.Mud.Client.Components.Displays;
 using VeloTime.WebUI.Mud.Client.Pages.Admin;
 using VeloTime.WebUI.Mud.Client.Services;
+using VeloTime.TestSupport;
 using VeloTime.WebUI.Mud.Displays;
 using VeloTime.WebUI.Mud.Endpoints;
 using Stats = VeloTime.Module.Statistics.Interface.Data;
@@ -43,24 +45,30 @@ public sealed class DisplayAdministrationTests
     // Policy gating
 
     [Theory]
-    [InlineData("displays.admin", true)]
-    [InlineData("velotime.admin", true)]
-    [InlineData("statistics.admin", false)]
-    [InlineData("notifications.admin", false)]
-    public async Task DisplaysPolicyNeedsTheDisplaysOrGlobalPermission(string permission, bool allowed)
+    [InlineData(AccessPermissions.DisplaysManage, AccessObjectTypes.Platform, true)]
+    [InlineData(AccessClaims.PlatformAdministratorValue, AccessObjectTypes.Platform, true)]
+    [InlineData(AccessPermissions.StatisticsDefinitionsManage, AccessObjectTypes.Platform, false)]
+    [InlineData(AccessPermissions.NotificationsManage, AccessObjectTypes.Platform, false)]
+    // Displays.Admin is an entry gate: a facility display admin opens it, and each display is then checked by facility.
+    [InlineData(AccessPermissions.DisplaysManage, AccessObjectTypes.Facility, true)]
+    [InlineData(AccessPermissions.TimingView, AccessObjectTypes.Facility, false)]
+    public async Task DisplaysPolicyOpensForTheDisplaysPermissionAnywhereOrPlatformAdmin(string permission, string objectType, bool allowed)
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddAuthorizationCore(AdministrationPolicies.Configure);
         await using var provider = services.BuildServiceProvider();
         var authorization = provider.GetRequiredService<IAuthorizationService>();
-        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim(AdministrationPolicies.PermissionClaimType, permission)], "test"));
+        var snapshot = permission == AccessClaims.PlatformAdministratorValue
+            ? new AccessSnapshotDTO { PlatformAdministrator = true }
+            : new AccessSnapshotDTO { Permissions = [new AccessPermissionEntry(permission, objectType, objectType == AccessObjectTypes.Platform ? null : Guid.NewGuid())] };
+        var user = new ClaimsPrincipal(new ClaimsIdentity(AccessClaims.ToClaims(snapshot), "test"));
 
         Assert.Equal(allowed, (await authorization.AuthorizeAsync(user, AdministrationPolicies.Displays)).Succeeded);
         Assert.False((await authorization.AuthorizeAsync(new ClaimsPrincipal(new ClaimsIdentity()), AdministrationPolicies.Displays)).Succeeded);
         // The WebAssembly policy mirrors the API's, by name and permission.
-        Assert.Equal(AdministrationAuthorization.DisplaysPolicy, AdministrationPolicies.Displays);
-        Assert.Equal(AdministrationAuthorization.DisplaysPermission, AdministrationPolicies.DisplaysPermission);
+        Assert.Equal(AccessPolicies.Displays, AdministrationPolicies.Displays);
+        Assert.Equal([AccessPermissions.DisplaysManage], AccessPolicies.Find(AdministrationPolicies.Displays)!.Permissions);
     }
 
     [Fact]
@@ -641,13 +649,14 @@ public sealed class DisplayAdministrationTests
             options.Events.OnRedirectToAccessDenied = context => { context.Response.StatusCode = 403; return Task.CompletedTask; };
         });
         builder.Services.AddAdministrationAuthorization();
+        builder.Services.UseLegacyTestAccess();
         builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
         var app = builder.Build();
         app.UseAuthentication(); app.UseAuthorization(); app.UseAntiforgery();
         app.MapGet("/signin", async (HttpContext http, string permission) =>
         {
             await http.SignInAsync(new ClaimsPrincipal(new ClaimsIdentity(
-                [new Claim("sub", "admin"), new Claim(AdministrationAuthorization.PermissionClaimType, permission)], "Cookies")));
+                [new Claim("sub", "admin"), new Claim(LegacyTestAccess.PermissionClaimType, permission)], "Cookies")));
             return Results.NoContent();
         });
         app.MapGet("/csrf", (HttpContext http, IAntiforgery csrf) => Results.Ok(csrf.GetAndStoreTokens(http).RequestToken));
@@ -700,10 +709,12 @@ public sealed class DisplayAdministrationTests
         private HtmlRootComponent _root;
         private T _component = default!;
 
-        public PageHarness(FakeDisplaysAdministration api, Dictionary<string, object?>? parameters = null)
+        public PageHarness(FakeDisplaysAdministration api, Dictionary<string, object?>? parameters = null,
+            System.Security.Claims.ClaimsPrincipal? user = null)
         {
             _parameters = parameters ?? [];
             var services = new ServiceCollection();
+            services.AddTestAuthenticationState(user ?? TestAccessRendering.PlatformAdministrator());
             services.AddLogging();
             services.AddLocalization(options => options.ResourcesPath = "Resources");
             services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);

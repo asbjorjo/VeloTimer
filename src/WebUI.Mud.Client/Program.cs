@@ -39,6 +39,7 @@ builder.Services.AddScoped<ITransponderOwnerService, TransponderOwnerHttpService
 builder.Services.AddScoped<ITransponderStatusService, TransponderStatusHttpService>();
 builder.Services.AddScoped<IInfrastructureAdministrationService, InfrastructureAdministrationHttpService>();
 builder.Services.AddScoped<ILoopHealthAdministrationService, LoopHealthAdministrationHttpService>();
+builder.Services.AddScoped<ITranspondersSeenService, TranspondersSeenHttpService>();
 builder.Services.AddScoped<IAdminLookupService, AdminLookupHttpService>();
 builder.Services.AddScoped<IProfileService, ProfileHttpService>();
 builder.Services.AddScoped<IAuthDebugService, AuthDebugHttpService>();
@@ -46,5 +47,6 @@ builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddScoped<INotificationsService, NotificationsHttpService>();
 builder.Services.AddScoped<NotificationsState>();
 builder.Services.AddScoped<IDisplaysAdministrationService, DisplaysAdministrationHttpService>();
+builder.Services.AddScoped<IAccessAdministrationService, AccessAdministrationHttpService>();
 
 await builder.Build().RunAsync();

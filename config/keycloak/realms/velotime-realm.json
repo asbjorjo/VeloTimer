@@ -47,48 +47,10 @@
         }
       },
       {
-        "name": "facilities-admin",
-        "description": "Facilities administrator",
-        "composite": true,
-        "composites": {
-          "client": {
-            "realm-management": ["query-users", "view-users"]
-          }
-        }
-      },
-      {
-        "name": "timing-admin",
-        "description": "Timing and transponder ownership administrator",
-        "composite": true,
-        "composites": {
-          "client": {
-            "realm-management": ["query-users", "view-users"]
-          }
-        }
-      },
-      {
-        "name": "statistics-admin",
-        "description": "Statistics definitions administrator",
-        "composite": true,
-        "composites": {
-          "client": {
-            "realm-management": ["query-users", "view-users"]
-          }
-        }
-      },
-      {
-        "name": "displays-admin",
-        "description": "Info screens (displays) administrator"
-      },
-      {
         "name": "velotime-users-migration",
         "description": "Import users and their timing and statistics records",
         "composite": true,
         "composites": {
-          "realm": [
-            "timing-admin",
-            "statistics-admin"
-          ],
           "client": {
             "realm-management": [
               "query-users",

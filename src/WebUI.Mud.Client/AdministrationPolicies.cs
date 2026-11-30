@@ -1,40 +1,32 @@
 using Microsoft.AspNetCore.Authorization;
+using VeloTime.Module.Access.Interface;
 
 namespace VeloTime.WebUI.Mud.Client;
 
+/// <summary>
+/// The shared Access policies (<see cref="AccessPolicies"/>) evaluated in the browser over the server's serialized
+/// <see cref="AccessClaims"/>. They only decide what the UI shows; every server route checks a fresh snapshot.
+/// </summary>
 public static class AdministrationPolicies
 {
-    public const string PermissionClaimType = "velotime_permission";
-    public const string GlobalPermission = "velotime.admin";
-    public const string FacilitiesPermission = "facilities.admin";
-    public const string TimingPermission = "timing.admin";
-    public const string StatisticsPermission = "statistics.admin";
-    public const string TimingLinkPermission = "coursepoint-timing-link.write";
-    public const string ReferencesPermission = "administration.references.read";
-    public const string DisplaysPermission = "displays.admin";
-
-    public const string Facilities = "Facilities.Admin";
-    public const string Timing = "Timing.Admin";
-    public const string Statistics = "Statistics.Admin";
-    public const string TimingLink = "CoursePointTimingLink.Write";
-    public const string References = "Administration.References";
-    public const string TransponderStatusAdmin = "Transponder.Status.Admin";
-    /// <summary>Info screens; realm role <c>displays-admin</c> or <c>velotime-admin</c>, as in Module.Common AdministrationAuthorization.</summary>
-    public const string Displays = "Displays.Admin";
+    public const string Facilities = AccessPolicies.Facilities;
+    public const string Timing = AccessPolicies.Timing;
+    public const string Statistics = AccessPolicies.Statistics;
+    public const string TimingLink = AccessPolicies.TimingLink;
+    public const string References = AccessPolicies.References;
+    public const string TransponderStatusAdmin = AccessPolicies.TransponderStatus;
+    public const string Displays = AccessPolicies.Displays;
+    public const string Notifications = AccessPolicies.Notifications;
+    public const string Access = AccessPolicies.Access;
+    public const string Installations = AccessPolicies.Installations;
+    public const string TimingView = AccessPolicies.TimingView;
+    public const string TranspondersSeen = AccessPolicies.TranspondersSeen;
+    public const string EntriesModerate = AccessPolicies.EntriesModerate;
 
     public static void Configure(AuthorizationOptions options)
     {
-        Add(options, "Notifications.Admin", GlobalPermission);
-        Add(options, Facilities, GlobalPermission, FacilitiesPermission);
-        Add(options, Timing, GlobalPermission, TimingPermission);
-        Add(options, Statistics, GlobalPermission, StatisticsPermission);
-        Add(options, Displays, GlobalPermission, DisplaysPermission);
-        Add(options, TimingLink, GlobalPermission, FacilitiesPermission, TimingPermission);
-        Add(options, References, GlobalPermission, FacilitiesPermission, TimingPermission, StatisticsPermission);
-        Add(options, TransponderStatusAdmin, GlobalPermission, FacilitiesPermission, TimingPermission, StatisticsPermission);
+        foreach (var policy in AccessPolicies.All)
+            options.AddPolicy(policy.Name, builder => builder.RequireAuthenticatedUser().RequireAssertion(context =>
+                policy.IsSatisfiedBy(AccessClaims.FromClaims(context.User))));
     }
-
-    private static void Add(AuthorizationOptions options, string policy, params string[] permissions) =>
-        options.AddPolicy(policy, builder => builder.RequireAuthenticatedUser().RequireAssertion(context =>
-            permissions.Any(permission => context.User.HasClaim(PermissionClaimType, permission))));
 }

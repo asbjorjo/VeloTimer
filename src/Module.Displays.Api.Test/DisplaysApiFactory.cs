@@ -13,6 +13,7 @@ using Microsoft.IdentityModel.Tokens;
 using VeloTime.Module.Displays.Storage;
 using System.IdentityModel.Tokens.Jwt;
 using VeloTime.Module.Common;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Displays.Api.Test;
 
@@ -53,6 +54,8 @@ public sealed class DisplaysApiFactory(PostgresFixture database) : WebApplicatio
             }));
         builder.ConfigureTestServices(services =>
         {
+            // Access snapshots from the test principal (former realm roles and permission claims).
+            services.UseLegacyTestAccess();
             RemoveAll<IAdministrationReferences>(services);
             services.AddSingleton<IAdministrationReferences>(References);
             RemoveAll<HybridCache>(services);

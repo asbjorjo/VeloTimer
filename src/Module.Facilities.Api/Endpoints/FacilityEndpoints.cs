@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Facilities.Interface;
 using VeloTime.Module.Facilities.Interface.Data;
 using VeloTime.Module.Facilities.Model;
@@ -10,6 +11,7 @@ using VeloTime.Module.Facilities.Service;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.Extensions.Logging;
+using System.Security.Claims;
 
 namespace VeloTime.Module.Facilities.Api.Endpoints;
 
@@ -25,9 +27,11 @@ internal static class FacilityEndpoints
         // Effective-time consumers resolve each instant locally from this whole history, so it is never
         // output-cached; consumers cache it per facility and evict on change events.
         facilities.MapGet("{id:guid}/course-history", GetFacilityCourseHistory).WithName("GetFacilityCourseHistory");
-        facilities.MapPost("", CreateFacility).WithName("CreateFacility").RequireAuthorization(AdministrationAuthorization.FacilitiesPolicy);
-        facilities.MapPut("{id:guid}", UpdateFacility).WithName("UpdateFacility").RequireAuthorization(AdministrationAuthorization.FacilitiesPolicy);
-        facilities.MapDelete("{id:guid}", DeleteFacility).WithName("DeleteFacility").RequireAuthorization(AdministrationAuthorization.FacilitiesPolicy)
+        // Facilities.Admin opens these for facility.manage anywhere; creating and deleting need it on the platform,
+        // updating on the facility itself.
+        facilities.MapPost("", CreateFacility).WithName("CreateFacility").RequireAuthorization(AccessPolicies.Facilities);
+        facilities.MapPut("{id:guid}", UpdateFacility).WithName("UpdateFacility").RequireAuthorization(AccessPolicies.Facilities);
+        facilities.MapDelete("{id:guid}", DeleteFacility).WithName("DeleteFacility").RequireAuthorization(AccessPolicies.Facilities)
             .AddEndpointFilter<AdministrationDependencyFilter>();
     }
 
@@ -81,8 +85,11 @@ internal static class FacilityEndpoints
         });
     }
 
-    private static async Task<Results<Created<FacilityDTO>, ProblemHttpResult>> CreateFacility(SaveFacilityRequest request, FacilityDbContext storage, CancellationToken cancellationToken)
+    private static async Task<Results<Created<FacilityDTO>, ProblemHttpResult>> CreateFacility(SaveFacilityRequest request, FacilityDbContext storage,
+        ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken cancellationToken)
     {
+        if (!await FacilityAccess.ManagesAsync(user, access, null, cancellationToken))
+            return FacilityAccess.Forbidden("Creating a facility needs facility.manage on the platform.");
         if (Invalid(request) is { } problem) return problem;
         var facility = new Facility { Id = Guid.NewGuid(), Name = request.Name.Trim(), TimeZone = request.TimeZone.Trim() };
         storage.Add(facility);
@@ -92,8 +99,10 @@ internal static class FacilityEndpoints
 
     private static async Task<Results<Ok<FacilityDTO>, NotFound, ProblemHttpResult>> UpdateFacility(Guid id, SaveFacilityRequest request,
         FacilityDbContext storage, HybridCache cache, IOutputCacheStore output, ICacheInvalidationOperations invalidation,
-        ILogger<FacilityDbContext> logger, CancellationToken cancellationToken)
+        ILogger<FacilityDbContext> logger, ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken cancellationToken)
     {
+        if (!await FacilityAccess.ManagesAsync(user, access, id, cancellationToken))
+            return FacilityAccess.Forbidden("Updating a facility needs facility.manage on it.");
         var facility = await storage.Set<Facility>().Include(facility => facility.Layouts).SingleOrDefaultAsync(facility => facility.Id == id, cancellationToken);
         if (facility is null) return TypedResults.NotFound();
         if (Invalid(request) is { } problem) return problem;
@@ -110,8 +119,11 @@ internal static class FacilityEndpoints
         : !FacilityTimeZone.IsValid(request.TimeZone.Trim()) ? TypedResults.Problem(detail: "Facility time zone must be an IANA time zone id, for example Europe/Oslo.", statusCode: 400)
         : null;
 
-    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteFacility(Guid id, FacilityDbContext storage, IAdministrationReferences references, CancellationToken cancellationToken)
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteFacility(Guid id, FacilityDbContext storage, IAdministrationReferences references,
+        ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken cancellationToken)
     {
+        if (!await FacilityAccess.ManagesAsync(user, access, null, cancellationToken))
+            return FacilityAccess.Forbidden("Deleting a facility needs facility.manage on the platform.");
         var facility = await storage.Set<Facility>().FindAsync([id], cancellationToken);
         if (facility is null) return TypedResults.NotFound();
         var layouts = await storage.Set<CourseLayout>().CountAsync(layout => layout.FacilityId == id, cancellationToken);

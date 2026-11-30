@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
-using VeloTime.Module.Common;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Timing.Interface.Data;
 using VeloTime.Module.Timing.Service;
 using VeloTime.Module.Timing.Storage;
@@ -20,7 +20,7 @@ internal static class TransponderStatusEndpoints
         int ownershipPage = 0, int warningPage = 0, int pageSize = 10)
     {
         http.Response.Headers.CacheControl = "no-store";
-        var administration = (await authorization.AuthorizeAsync(user, null, AdministrationAuthorization.TransponderStatusAdminPolicy)).Succeeded;
+        var administration = (await authorization.AuthorizeAsync(user, null, AccessPolicies.TransponderStatus)).Succeeded;
         Guid? ownerId = null;
         if (!administration)
         {

@@ -83,7 +83,28 @@ public sealed class LoopHealthRenderingTests
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "<polyline"));
         Assert.Matches(@"11/28/2026 11:59:50\sAM \+00:00 \[UTC\]", html);
         Assert.Equal("/admin/timing/loop-health", Assert.Single(typeof(OverviewPage).GetCustomAttributes(typeof(RouteAttribute), true).Cast<RouteAttribute>()).Template);
-        Assert.Equal("Timing.Admin", Assert.Single(typeof(OverviewPage).GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>()).Policy);
+        // Timing.View is the entry gate: timing.view or timing.manage on any facility (access-control phase 2).
+        Assert.Equal("Timing.View", Assert.Single(typeof(OverviewPage).GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>()).Policy);
+        Assert.Equal("Timing.View", Assert.Single(typeof(InstallationPage).GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>()).Policy);
+    }
+
+    [Fact]
+    public async Task Installation_ForAFacilityTimingViewer_IsReadOnly()
+    {
+        var facility = Guid.NewGuid();
+        var viewer = TestAccessRendering.FacilityUser(
+            (VeloTime.Module.Access.Interface.AccessPermissions.TimingView, facility),
+            (VeloTime.Module.Access.Interface.AccessPermissions.TranspondersView, facility));
+        var parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(InstallationPage.Id)] = InstallationId });
+
+        var html = System.Net.WebUtility.HtmlDecode(await Render<InstallationPage>(parameters, Series(), user: viewer));
+        Assert.Contains("HT-24422 (Club chip)", html);
+        // No installation editor and no link into the platform-only transponder status page.
+        Assert.DoesNotContain($"href=\"/admin/timing/installations/{InstallationId}\"", html);
+        Assert.DoesNotContain($"/transponders/{TransponderId}", html);
+
+        var platform = System.Net.WebUtility.HtmlDecode(await Render<InstallationPage>(parameters, Series()));
+        Assert.Contains($"href=\"/admin/timing/installations/{InstallationId}\"", platform);
     }
 
     [Fact]
@@ -130,10 +151,11 @@ public sealed class LoopHealthRenderingTests
     }
 
     private static async Task<string> Render<TPage>(ParameterView parameters, LoopHealthSeries series,
-        IReadOnlyList<LoopHealthTransponder>? transponders = null) where TPage : IComponent
+        IReadOnlyList<LoopHealthTransponder>? transponders = null, System.Security.Claims.ClaimsPrincipal? user = null) where TPage : IComponent
     {
         transponders ??= [new LoopHealthTransponder(TransponderId, "MylapsProChip", "106187718", "HT-24422", "Club chip", 4, 3, 1, 0, 0.75, 3, 2)];
         var services = new ServiceCollection();
+        services.AddTestAuthenticationState(user ?? TestAccessRendering.PlatformAdministrator());
         services.AddLogging();
         services.AddLocalization(options => options.ResourcesPath = "Resources");
         services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);

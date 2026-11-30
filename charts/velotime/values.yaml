@@ -31,6 +31,8 @@ module-profiles-api:
   cache: *sharedCache
 module-displays-api:
   cache: *sharedCache
+module-access-api:
+  cache: *sharedCache
 module-statistics-processor:
   cache: *sharedCache
 module-timing-processor:
@@ -117,6 +119,7 @@ migrationJobs:
     profiles: {}
     notifications: {}
     displays: {}
+    access: {}
 # Dev seed data (Sola Arena facility, timing installation, statistics items and info screens).
 # Runs as a hook after the schema migration Jobs, so it needs no migrations of its own.
 # Off by default; enable only in environments that should get the seed data.

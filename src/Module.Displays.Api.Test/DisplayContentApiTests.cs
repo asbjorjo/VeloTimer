@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using VeloTime.Module.Common;
+using VeloTime.TestSupport;
 using VeloTime.Module.Displays.Content;
 using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
@@ -14,7 +15,7 @@ namespace VeloTime.Module.Displays.Api.Test;
 public sealed class DisplayContentApiTests(PostgresFixture database) : IClassFixture<PostgresFixture>
 {
     private static readonly Claim[] Admin =
-        [new("sub", "admin-1"), new("preferred_username", "admin"), new(AdministrationAuthorization.PermissionClaimType, AdministrationAuthorization.GlobalPermission)];
+        [new("sub", "admin-1"), new("preferred_username", "admin"), new(LegacyTestAccess.PermissionClaimType, LegacyTestAccess.GlobalPermission)];
 
     private static HttpClient Client(DisplaysApiFactory factory, params Claim[] claims)
     {

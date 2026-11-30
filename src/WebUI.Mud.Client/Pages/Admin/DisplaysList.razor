@@ -27,7 +27,7 @@
                       Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@L["DisplaysSearch"]" />
         <MudSelect T="Guid?" @bind-Value="_facility" Label="@L["Facility"]" Variant="Variant.Outlined" Margin="Margin.Dense" ToStringFunc="FacilityFilterName">
             <MudSelectItem T="Guid?" Value="null">@L["All"]</MudSelectItem>
-            @foreach (var facility in _facilities) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
+            @foreach (var facility in FacilityOptions) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
         </MudSelect>
     </FilterBar>
     <AdminTable T="DisplaySummaryDTO" Items="@Visible" Loading="_loading" OnRowClick="Open"
@@ -89,7 +89,7 @@
                     {
                         <MudSelect T="Guid?" @bind-Value="_formFacility" Label="@L["Facility"]" Variant="Variant.Outlined" Disabled="_busy" ToStringFunc="FacilityFilterName"
                                    Error="@Has("facilityId")" ErrorText="@Err("facilityId")">
-                            @foreach (var facility in _facilities) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
+                            @foreach (var facility in FacilityOptions) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
                         </MudSelect>
                     }
                 </div>
@@ -105,6 +105,11 @@
 
 @code {
     private static readonly TimeSpan OnlineWindow = TimeSpan.FromMinutes(2);
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+    private FacilityAccess _access = FacilityAccess.For(null);
+    /// <summary>The facilities the user manages displays at (every facility for a platform grant).</summary>
+    private IReadOnlyList<FacilityView> FacilityOptions =>
+        _access.Filter(_facilities, facility => facility.Id, VeloTime.Module.Access.Interface.AccessPermissions.DisplaysManage);
     private readonly CancellationTokenSource _lifetime = new();
     private IReadOnlyList<DisplaySummaryDTO> _items = [];
     private IReadOnlyList<FacilityView> _facilities = [];
@@ -126,6 +131,7 @@
     protected override async Task OnInitializedAsync()
     {
         _dirtyRegistration = Unsaved.Register(() => Dirty);
+        _access = await FacilityAccess.ForAsync(AuthenticationState);
         await Load();
     }
 
@@ -177,7 +183,7 @@
         if (args.Item is { } item) Navigation.NavigateTo($"/admin/displays/{item.Id}");
     }
 
-    private void New() => Begin(null, "", "", _facility ?? (_facilities.Count == 1 ? _facilities[0].Id : null));
+    private void New() => Begin(null, "", "", _facility ?? (FacilityOptions.Count == 1 ? FacilityOptions[0].Id : null));
 
     private void StartDuplicate(DisplaySummaryDTO display)
     {

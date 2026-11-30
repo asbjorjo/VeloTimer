@@ -176,11 +176,17 @@
     ];
     private static readonly (string Policy, string Home)[] AdminHomes =
     [
-        (AdministrationPolicies.Timing, "admin/timing/installations"),
+        // The first page the user may open: facility grants open the entry gates, platform grants everything.
+        (AdministrationPolicies.Installations, "admin/timing/installations"),
+        (AdministrationPolicies.TimingView, "admin/timing/loop-health"),
+        (AdministrationPolicies.TranspondersSeen, "admin/timing/transponders-seen"),
+        (AdministrationPolicies.Timing, "admin/timing/transponders"),
         (AdministrationPolicies.Facilities, "admin/facilities"),
-        (AdministrationPolicies.Statistics, "admin/statistics/entries"),
+        (AdministrationPolicies.EntriesModerate, "admin/statistics/entries"),
+        (AdministrationPolicies.Statistics, "admin/statistics/items"),
         ("Notifications.Admin", "admin/notifications"),
         (AdministrationPolicies.Displays, "admin/displays"),
+        (AdministrationPolicies.Access, "admin/access"),
     ];
 
     private bool _drawerOpen;

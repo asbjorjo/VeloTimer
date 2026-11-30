@@ -348,8 +348,6 @@ public sealed class StatisticsTableRenderingTests
             DateTimeOffset? to = null, CancellationToken cancellationToken = default) => get(facilityId, from, to, cancellationToken);
         public Task<VeloTime.Module.Statistics.Interface.Data.ActivitySummaryDTO> GetActivityAsync(DateTimeOffset from, DateTimeOffset? to = null,
             Guid? facilityId = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<IEnumerable<SampleView>> GetSamplesAsync(DateTime? cursor, bool isNextPage, int pageSize, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
     }
 
     public sealed class TableHost : ComponentBase

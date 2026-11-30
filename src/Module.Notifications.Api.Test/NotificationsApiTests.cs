@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using VeloTime.Module.Notifications.Interface;
 using VeloTime.Module.Notifications.Interface.Data;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Notifications.Api.Test;
 
@@ -11,7 +12,7 @@ namespace VeloTime.Module.Notifications.Api.Test;
 public sealed class NotificationsApiTests(PostgresFixture database) : IClassFixture<PostgresFixture>
 {
     private static readonly Claim[] Admin =
-        [new("sub", "admin"), new(NotificationAuthorization.PermissionClaimType, NotificationAuthorization.GlobalAdministrationPermission)];
+        [new("sub", "admin"), new(LegacyTestAccess.PermissionClaimType, LegacyTestAccess.GlobalPermission)];
 
     private static CreateNotificationRequest Notice(NotificationAudienceKind audience = NotificationAudienceKind.Everyone,
         NotificationSeverity severity = NotificationSeverity.Info) =>

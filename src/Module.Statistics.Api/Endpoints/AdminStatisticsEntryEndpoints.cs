@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
@@ -15,8 +16,10 @@ internal static class AdminStatisticsEntryEndpoints
 {
     internal static void MapAdminStatisticsEntryEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        // Statistics.Entries.Moderate is an entry gate (entries.moderate on any facility); each handler checks the
+        // entry's facility, and the list is filtered to the facilities the caller moderates.
         var entries = endpoints.MapGroup("/admin/entries")
-            .RequireAuthorization(AdministrationAuthorization.StatisticsPolicy)
+            .RequireAuthorization(AccessPolicies.EntriesModerate)
             .WithTags(["StatisticsEntries"]);
 
         entries.MapGet("", List)
@@ -46,16 +49,26 @@ internal static class AdminStatisticsEntryEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
-    private static async Task<Results<Ok<AdminStatisticsEntrySamplesDTO>, NotFound, ProblemHttpResult>> GetSamples(
-        Guid id, HttpContext http, StatisticsDbContext storage, ILoggerFactory loggerFactory,
-        CancellationToken cancellationToken)
+    /// <summary>The facilities the caller moderates entries at; null means every facility (the platform).</summary>
+    private static async Task<IReadOnlyList<Guid>?> ModeratedFacilities(ClaimsPrincipal user, IAccessSnapshotResolver access,
+        CancellationToken cancellationToken) =>
+        (await access.GetAsync(user, cancellationToken)).ObjectsWith(AccessPermissions.EntriesModerate, AccessObjectTypes.Facility);
+
+    private static bool Moderates(IReadOnlyList<Guid>? facilities, Guid facilityId) => facilities is null || facilities.Contains(facilityId);
+
+    private static ForbidHttpResult NotModerated() => TypedResults.Forbid();
+
+    private static async Task<Results<Ok<AdminStatisticsEntrySamplesDTO>, NotFound, ForbidHttpResult, ProblemHttpResult>> GetSamples(
+        Guid id, HttpContext http, StatisticsDbContext storage, ILoggerFactory loggerFactory, ClaimsPrincipal user,
+        IAccessSnapshotResolver access, CancellationToken cancellationToken)
     {
         http.Response.Headers.CacheControl = "no-store";
         var entry = await storage.Set<StatisticsEntry>().AsNoTracking()
             .Where(value => value.Id == id)
-            .Select(value => new { value.Id, value.TransponderId, value.TimeStart, value.TimeEnd })
+            .Select(value => new { value.Id, value.TransponderId, value.TimeStart, value.TimeEnd, value.FacilityId })
             .SingleOrDefaultAsync(cancellationToken);
         if (entry is null) return TypedResults.NotFound();
+        if (!Moderates(await ModeratedFacilities(user, access, cancellationToken), entry.FacilityId)) return NotModerated();
 
         const int limit = 500;
         var samples = await storage.Set<Sample>().AsNoTracking()
@@ -84,7 +97,8 @@ internal static class AdminStatisticsEntryEndpoints
     // Raw single-valued query parsing ensures API and BFF reject the same malformed values.
     // Named parameters preserve OpenAPI/NSwag query discovery; the shared parser is authoritative.
     private static async Task<Results<Ok<AdminStatisticsEntriesPageDTO>, ValidationProblem>> List(
-        HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        HttpContext http, StatisticsDbContext storage, ClaimsPrincipal user, IAccessSnapshotResolver access,
+        CancellationToken cancellationToken,
         Guid? facilityId = null, Guid? statisticsItemId = null, Guid? statisticsItemConfigId = null,
         Guid? transponderId = null, bool? isValid = null, string? cursor = null,
         string? direction = null, int pageSize = 50,
@@ -98,13 +112,20 @@ internal static class AdminStatisticsEntryEndpoints
         var values = http.Request.Query.ToDictionary(pair => pair.Key, pair => (string?)pair.Value[0]);
         if (!AdminStatisticsEntriesQuery.TryParse(values, out var request, out var errors))
             return TypedResults.ValidationProblem(errors);
-        return TypedResults.Ok(await QueryPage(storage, request, cancellationToken));
+        return TypedResults.Ok(await QueryPage(storage, request, await ModeratedFacilities(user, access, cancellationToken),
+            cancellationToken));
     }
 
+    /// <summary>
+    /// <paramref name="moderated"/> limits the page to those facilities (null: every facility). Such callers do not
+    /// see who rode private riders' entries (decision 2 in docs/access-control-plan.md): only platform moderators do.
+    /// </summary>
     private static async Task<AdminStatisticsEntriesPageDTO> QueryPage(
-        StatisticsDbContext storage, GetAdminStatisticsEntriesRequest request, CancellationToken cancellationToken)
+        StatisticsDbContext storage, GetAdminStatisticsEntriesRequest request, IReadOnlyList<Guid>? moderated,
+        CancellationToken cancellationToken)
     {
         var filtered = storage.Set<StatisticsEntry>().AsNoTracking().AsQueryable();
+        if (moderated is not null) filtered = filtered.Where(entry => moderated.Contains(entry.FacilityId));
         if (request.FacilityId is { } facilityId) filtered = filtered.Where(entry => entry.FacilityId == facilityId);
         if (request.StatisticsItemId is { } itemId) filtered = filtered.Where(entry => entry.StatisticsItemId == itemId);
         if (request.StatisticsItemConfigId is { } configId) filtered = filtered.Where(entry => entry.StatisticsItemConfigId == configId);
@@ -133,7 +154,7 @@ internal static class AdminStatisticsEntryEndpoints
                 entry.Duration, entry.Speed, entry.IsValid, entry.InvalidReason,
                 entry.InvalidReason == StatisticsEntryInvalidReason.ManuallyInvalidated,
                 entry.ManualInvalidationChangedByUserId, entry.ManualInvalidationChangedAtUtc,
-                entry.ManualInvalidationNote))
+                entry.ManualInvalidationNote, entry.StatsProfile != null && !entry.StatsProfile.IsPublic))
             .ToListAsync(cancellationToken);
         var lookahead = rows.Count > request.PageSize;
         if (lookahead) rows.RemoveAt(request.PageSize);
@@ -142,7 +163,7 @@ internal static class AdminStatisticsEntryEndpoints
         if (rows.Count == 0)
         {
             if (request.Cursor is not null)
-                return await QueryPage(storage, request with { Cursor = null, Direction = null }, cancellationToken);
+                return await QueryPage(storage, request with { Cursor = null, Direction = null }, moderated, cancellationToken);
             return new([], null, null);
         }
 
@@ -150,7 +171,8 @@ internal static class AdminStatisticsEntryEndpoints
         var last = Cursor(rows[^1], request);
         var previous = previousDirection && lookahead || await Boundary(filtered, first, descending).AnyAsync(cancellationToken);
         var next = !previousDirection && lookahead || await Boundary(filtered, last, !descending).AnyAsync(cancellationToken);
-        return new(rows.Select(ToDto).ToList(), previous ? first : null, next ? last : null);
+        return new(rows.Select(row => ToDto(row, hidePrivateRiders: moderated is not null)).ToList(),
+            previous ? first : null, next ? last : null);
     }
 
     private static IQueryable<StatisticsEntry> DurationBound(IQueryable<StatisticsEntry> query, TimeSpan bound, bool minimum)
@@ -210,21 +232,25 @@ internal static class AdminStatisticsEntryEndpoints
             request.Sort == AdminStatisticsEntriesSort.Duration ? row.Duration : null,
             request.Sort == AdminStatisticsEntriesSort.Speed ? row.Speed.ToString("R", CultureInfo.InvariantCulture) : null);
 
-    private static AdminStatisticsEntryDTO ToDto(EntryPageRow row) => new(
-        row.Id, Utc(row.TimeStart), Utc(row.TimeEnd), row.StatisticsItemId, row.StatisticsItemName,
-        row.StatisticsItemConfigId,
-        row.IsMulti ? StatisticsConfigurationType.Multi : StatisticsConfigurationType.Simple,
-        row.FacilityId, row.TransponderId, row.StatsProfileUserId, row.ProfileName, row.Duration,
-        double.IsFinite(row.Speed) ? row.Speed : null, row.IsValid, row.InvalidReason,
-        row.IsManuallyInvalidated, row.ManualInvalidationChangedByUserId,
-        row.ManualInvalidationChangedAtUtc, row.ManualInvalidationNote);
+    private static AdminStatisticsEntryDTO ToDto(EntryPageRow row, bool hidePrivateRiders)
+    {
+        var hidden = hidePrivateRiders && row.RiderPrivate;
+        return new(
+            row.Id, Utc(row.TimeStart), Utc(row.TimeEnd), row.StatisticsItemId, row.StatisticsItemName,
+            row.StatisticsItemConfigId,
+            row.IsMulti ? StatisticsConfigurationType.Multi : StatisticsConfigurationType.Simple,
+            row.FacilityId, row.TransponderId, hidden ? null : row.StatsProfileUserId, hidden ? null : row.ProfileName, row.Duration,
+            double.IsFinite(row.Speed) ? row.Speed : null, row.IsValid, row.InvalidReason,
+            row.IsManuallyInvalidated, row.ManualInvalidationChangedByUserId,
+            row.ManualInvalidationChangedAtUtc, row.ManualInvalidationNote, hidden);
+    }
 
     private static DateTimeOffset Utc(DateTime value) =>
         new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
 
     private static async Task<Results<Ok<AdminStatisticsEntryDTO>, NotFound, ValidationProblem, ForbidHttpResult, ProblemHttpResult>> SetManualInvalidation(
         Guid id, StatisticsEntryManualInvalidationRequest request, ClaimsPrincipal user, HttpContext http,
-        StatisticsDbContext storage, CancellationToken cancellationToken)
+        StatisticsDbContext storage, IAccessSnapshotResolver access, CancellationToken cancellationToken)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (request is null)
@@ -236,15 +262,17 @@ internal static class AdminStatisticsEntryEndpoints
             });
         if (!Guid.TryParse(user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier), out var actorId) || actorId == Guid.Empty)
             return TypedResults.Forbid();
+        var moderated = await ModeratedFacilities(user, access, cancellationToken);
 
         return await StatisticsDefinitionTransaction.RunAsync<Results<Ok<AdminStatisticsEntryDTO>, NotFound, ValidationProblem, ForbidHttpResult, ProblemHttpResult>>(
             storage, async () =>
             {
                 var target = await storage.Set<StatisticsEntry>().AsNoTracking()
                     .Where(entry => entry.Id == id)
-                    .Select(entry => new { entry.StatisticsItemId, entry.StatisticsItemConfigId, entry.TransponderId })
+                    .Select(entry => new { entry.StatisticsItemId, entry.StatisticsItemConfigId, entry.TransponderId, entry.FacilityId })
                     .SingleOrDefaultAsync(cancellationToken);
                 if (target is null) return TypedResults.NotFound();
+                if (!Moderates(moderated, target.FacilityId)) return NotModerated();
 
                 // The recompute worker is the other writer of this transponder's entries; serialize with it.
                 await StatisticsLocks.LockTransponderAsync(storage, target.TransponderId, cancellationToken);
@@ -255,7 +283,8 @@ internal static class AdminStatisticsEntryEndpoints
                     .Include(value => value.StatsProfile)
                     .SingleOrDefaultAsync(value => value.Id == id, cancellationToken);
                 if (entry is null) return TypedResults.NotFound();
-                if (entry.StatisticsItemId != target.StatisticsItemId || entry.StatisticsItemConfigId != target.StatisticsItemConfigId)
+                if (entry.StatisticsItemId != target.StatisticsItemId || entry.StatisticsItemConfigId != target.StatisticsItemConfigId ||
+                    entry.FacilityId != target.FacilityId)
                     throw new InvalidOperationException($"Statistics entry {id} changed identity while acquiring its transponder lock.");
 
                 if (!request.IsManuallyInvalidated &&
@@ -298,18 +327,22 @@ internal static class AdminStatisticsEntryEndpoints
                 await storage.SaveChangesAsync(cancellationToken);
 
                 await storage.Database.CurrentTransaction!.CommitAsync(cancellationToken);
-                return TypedResults.Ok(ToDto(entry));
+                return TypedResults.Ok(ToDto(entry, hidePrivateRiders: moderated is not null));
             }, cancellationToken);
     }
 
-    private static AdminStatisticsEntryDTO ToDto(StatisticsEntry entry) => new(
-        entry.Id, Utc(entry.TimeStart), Utc(entry.TimeEnd), entry.StatisticsItemId, entry.StatisticsItem.Name,
-        entry.StatisticsItemConfigId,
-        entry.StatisticsItemConfig is MultiStatisticsItemConfig ? StatisticsConfigurationType.Multi : StatisticsConfigurationType.Simple,
-        entry.FacilityId, entry.TransponderId, entry.StatsProfileUserId, entry.StatsProfile?.ProfileName,
-        entry.Duration, double.IsFinite(entry.Speed) ? entry.Speed : null, entry.IsValid, entry.InvalidReason,
-        entry.InvalidReason == StatisticsEntryInvalidReason.ManuallyInvalidated,
-        entry.ManualInvalidationChangedByUserId, entry.ManualInvalidationChangedAtUtc, entry.ManualInvalidationNote);
+    private static AdminStatisticsEntryDTO ToDto(StatisticsEntry entry, bool hidePrivateRiders)
+    {
+        var hidden = hidePrivateRiders && entry.StatsProfile is { IsPublic: false };
+        return new(
+            entry.Id, Utc(entry.TimeStart), Utc(entry.TimeEnd), entry.StatisticsItemId, entry.StatisticsItem.Name,
+            entry.StatisticsItemConfigId,
+            entry.StatisticsItemConfig is MultiStatisticsItemConfig ? StatisticsConfigurationType.Multi : StatisticsConfigurationType.Simple,
+            entry.FacilityId, entry.TransponderId, hidden ? null : entry.StatsProfileUserId, hidden ? null : entry.StatsProfile?.ProfileName,
+            entry.Duration, double.IsFinite(entry.Speed) ? entry.Speed : null, entry.IsValid, entry.InvalidReason,
+            entry.InvalidReason == StatisticsEntryInvalidReason.ManuallyInvalidated,
+            entry.ManualInvalidationChangedByUserId, entry.ManualInvalidationChangedAtUtc, entry.ManualInvalidationNote, hidden);
+    }
 
     private sealed record EntryPageRow(
         Guid Id, DateTime TimeStart, DateTime TimeEnd, Guid StatisticsItemId, string StatisticsItemName,
@@ -317,5 +350,5 @@ internal static class AdminStatisticsEntryEndpoints
         Guid? StatsProfileUserId, string? ProfileName, TimeSpan Duration, double Speed, bool IsValid,
         StatisticsEntryInvalidReason? InvalidReason, bool IsManuallyInvalidated,
         Guid? ManualInvalidationChangedByUserId, DateTimeOffset? ManualInvalidationChangedAtUtc,
-        string? ManualInvalidationNote);
+        string? ManualInvalidationNote, bool RiderPrivate);
 }

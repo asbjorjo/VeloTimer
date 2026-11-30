@@ -106,7 +106,7 @@ Date filters retain their selected zone and UTC interval if preferences later ch
 The public Statistics results view uses `/statistics/{facilityId}/{itemId}/{configurationId}`.
 The initial `/statistics` selection is the first alphabetical facility, item named
 `Lap`, and first eligible configuration (stable ID tie-breakers). The existing
-best-times homepage and raw samples page remain separate and unchanged.
+best-times homepage remains separate and unchanged.
 
 Each row is an individual recorded result with public profile name, elapsed duration
 and average speed in **km/h**. Private profiles and entries without a linked profile
@@ -353,7 +353,6 @@ Public reads:
 * `GET /api/facilities`
 * `GET /api/facilities/{facilityId}/layouts`
 * `GET /api/layouts/{layoutId}`
-* `GET /api/statistics/samples?cursor=...&isNextPage=false&pageSize=10`
 * `GET /api/statistics/best-results?facilityId=...&from=...&to=...`
 
 The front page shows one fastest public result per statistics item across all
@@ -417,7 +416,7 @@ container units only under `@supports (width: 1cqmin)`, and portrait screens sta
 The editor's General tab shows the basic address with a copy button and an "Open basic screen" link, and the list's
 row actions can open it.
 
-Admins with the `Displays.Admin` policy (realm role `displays-admin` or `velotime-admin`) manage screens under
+Admins with the `Displays.Admin` policy (`displays.manage` on the platform, see [Access control](#access-control)) manage screens under
 **Info screens** in the admin rail. `/admin/displays` lists every screen with its address, facility, page count,
 on/off state and last seen time (browser-local; "Online" within two minutes), filtered by facility and text, with
 actions to edit, open the screen, duplicate (the copy starts turned off) and delete. `/admin/displays/{id}` edits
@@ -524,9 +523,10 @@ profile name. The BFF routes behind this are `GET /api/admin/lookups/transponder
 `POST /api/admin/lookups/users/resolve`, open to every administrator role (the
 `Administration.References` policy). They use Timing `GET /api/timing/transponders/lookup`
 (repeatable `ownerId` matches) and `POST /api/timing/transponders/resolve`, and the
-Statistics owner-profile search and resolve routes, which now accept any
-administrator. Owner names come from Statistics only, so they need no Keycloak
-directory permissions.
+Statistics owner-profile search and resolve routes, which need the
+`Transponder.Status.Admin` policy (`transponders.view` on the platform); other
+administrators see users without names. Owner names come from Statistics only, so
+they need no Keycloak directory permissions.
 
 **Breaking API change:** the Timing `GET /api/timing/transponders` and
 `GET /api/timing/my/transponders` endpoints, and the corresponding WebUI BFF
@@ -609,21 +609,84 @@ create a new layout instead. Relationship cache entries are invalidated after ed
 Layout or timing-point saves that succeed before a separate link operation fails
 report the partial save explicitly and retain the saved ID for retry.
 
-Keycloak realm roles are mapped at authentication into explicit `velotime_permission`
-claims. The `velotime-admin` permission grants all modules; `facilities-admin`,
-`timing-admin`, and `statistics-admin` grant their respective modules. Timing admins
-also receive the scoped coursepoint/timing-point linking permission, without broader
-Facilities write access. APIs, BFF routes, pages, and navigation all use named
-permission policies; they do not authorize with role checks. Ordinary accounts do not
-receive administrator permissions automatically.
+#### Access control
+
+Keycloak handles sign-in only. Who may do what comes from the Access module (`Module.Access`, schema `access`;
+see [docs/access-control-plan.md](docs/access-control-plan.md) and [api/access-contract.md](api/access-contract.md)).
+A grant gives one user one role on one object: the platform, a facility or a rider. The fixed role catalogue is
+`platform-admin`, `statistics-definitions-admin` (platform), `facility-admin`, `facility-display-admin`,
+`facility-timing-viewer` (facility) and `coach` (rider). Roles expand to permissions such as `displays.manage` or
+`transponders.view`; services check permissions, never role names.
+
+Every API, BFF route, page and navigation entry uses the named policies in `AccessPolicies`
+(`Module.Access.Interface`), shared by the servers and the WebAssembly client. A service builds the caller's
+snapshot from two parts: the realm roles in the token (`velotime-admin` is the break-glass platform admin;
+the service roles `statistics-processor` and `velotime-users-migration` map to platform permissions) and the
+caller's grants, fetched from Access `GET /api/access/me/snapshot` with the caller's own token. The grant part is
+cached for 30 seconds in the shared module cache (key `velotime:access:snapshot:v1:{userId}`); Access removes the
+key when a user's grants change and the Redis backplane evicts it on every replica. If Access is unreachable and
+nothing is cached, protected routes fail closed with 503. The WebUI adds the snapshot to the signed-in user as
+`velotime_access` claims so the browser shows the same navigation; servers always re-check.
+
+Phase 2 opens the facility pages ([api/access-contract.md](api/access-contract.md#facility-scope-phase-2)). The
+*Anywhere* policies (`Facilities.Admin`, `Displays.Admin`, `CoursePointTimingLink.Write`, `Access.Admin`,
+`Timing.Installations.Admin`, `Timing.View`, `Transponders.Seen`, `Statistics.Entries.Moderate`) are entry gates:
+a grant on any facility opens the page, and every API then checks the facility of the object and filters lists to
+permitted facilities. The admin rail, the admin home and every facility picker show only what the user may use:
+a `facility-admin` sees their facility's installations, loop health, transponders seen, layouts, displays, entry
+moderation and access; a `facility-display-admin` sees displays; a `facility-timing-viewer` sees loop health and
+transponders seen (read-only). Creating or deleting a facility or an installation, unassigned installations, the
+transponder register, ownerships, statistics definitions, recompute and notices stay platform-only. A refused
+object check is shown as "You do not have permission". Facility moderators see private riders' entries as
+"Private rider". `/admin/access` lists
+and revokes grants, grants a role to an exact email address (platform admins only) and creates single-use invite
+links (`/invite/{token}`, valid for seven days). A facility admin manages access on their own facility; the last
+facility admin can only be removed by a platform admin. Granting by email looks the account up in Keycloak with
+the signed-in admin's delegated token, so it needs the read-only `query-users`/`view-users` client roles described
+below (the `velotime-admin` composite has them); admins without them use invite links. A grant by email records
+the account's first and last name (else its username) as the holder name, which `/admin/access` shows when the
+holder has no Statistics profile name. The audit of an object's grants and invites (granted, revoked, left, invite
+created, revoked or accepted; newest first) is served to the same managers by Access `GET /api/access/audit` and the
+BFF `GET /api/admin/access/audit` ([api/access-contract.md](api/access-contract.md#audit)), shown as "Access history" on
+`/admin/access`; a rider sees their own coach history under Account → Privacy through `GET /api/access/me/coach-history`.
+
+Phase 3 adds coaches ([api/access-contract.md](api/access-contract.md#coach-access-phase-3)). A rider manages them
+under Account → Privacy (`/profile?tab=privacy`): "Coaches" lists live coach grants by the name recorded when the
+coach accepted ("Unknown coach" for older grants) with their start and optional end date, removes a coach after a
+confirmation, and "Invite a coach" creates a single-use `/invite/{token}` link (seven days, optional end date for
+the access) shown once with a copy button; open invites can be withdrawn. "Riders I coach" on the same tab lists the
+riders the user coaches, links to their sessions and offers "Stop coaching". On My sessions, a user who coaches at
+least one rider gets a "Showing" switcher (Me or a coached rider, by Statistics profile name, else "Rider"); the
+rider is kept in the URL (`/sessions?rider={id}`, `/sessions/{id}?rider={id}`) and the same list, detail and charts
+are shown read-only, without the session item selection. The pages read through the BFF routes
+`/api/riders/{riderId}/…`, and Statistics refuses anyone who is not the rider or their coach, platform admins
+included (shown as "You do not have coach access to this rider"). An accepted coach invite continues to that
+rider's sessions.
+
+Phase 4 closes the remaining anonymous Timing reads ([api/access-contract.md](api/access-contract.md#timing-reads-and-removed-routes)).
+`GET /api/timing/installations`, `GET /api/timing/installations/{id}` and
+`GET /api/timing/installations/{id}/facility-assignments` need any authenticated caller (no policy): the WebUI calls
+them with the signed-in user's token behind its authenticated BFF routes, and the Statistics processor with its
+service-account token. The unused `GET /api/timing/agents` routes and the raw sample lists (Timing
+`GET /api/timing/sample`, Statistics `GET /api/statistics/sample`, the BFF `GET /api/statistics/samples` and the
+`/admin/timing/samples` page) are removed. Rider-session samples and entry contributions are separate and unchanged.
+
+The old human realm roles `facilities-admin`, `timing-admin`, `statistics-admin` and `displays-admin` no longer
+grant anything. After deploying, give existing administrators a `platform-admin` (or narrower) grant from
+`/admin/access` while signed in with `velotime-admin`, then remove the old roles from Keycloak.
 
 Statistics profile mutations (`POST /api/statistics/profiles` and
-`PUT`/`DELETE /api/statistics/profiles/{userId}`) require the `statistics-admin`
-or `velotime-admin` realm role through the Statistics administrator permission
-policy. A `Statistics.Write` scope alone no longer grants write access.
-Profile list and detail reads remain available to authenticated callers.
-The users-migration service account must include `statistics-admin` (or
-`velotime-admin`) in its access token's `realm_access.roles`; assigning a role
+`PUT`/`DELETE /api/statistics/profiles/{userId}`) require the `Statistics.Admin`
+policy (`statistics.definitions.manage` on the platform). A `Statistics.Write` scope alone no longer grants write access.
+Profile reads keep private profile names private. `GET /api/statistics/profiles` returns public profiles plus the
+caller's own; platform holders of `statistics.definitions.manage` (including `velotime-admin` and the
+users-migration service role) and service accounts get every profile. `GET /api/statistics/profiles/{userId}` answers
+404 for a private profile unless the caller is its owner, a coach of that rider (`rider.view` on the rider), a
+platform `statistics.definitions.manage` holder or a service account. Any signed-in caller can resolve public names
+in bulk with `POST /api/statistics/profiles/public-names` (`ResolvePublicProfileNames`, body `{ userIds }`, at most
+200 ids): it returns `[{ userId, profileName }]` for public profiles only and leaves everyone else out.
+The users-migration service account must include the `velotime-users-migration` realm role
+in its access token's `realm_access.roles`; assigning a role
 in Keycloak is insufficient if client scope mappings exclude it from the token.
 Obtain a fresh service-account token after changing role or scope mappings.
 
@@ -639,9 +702,9 @@ Creation and ensure reject an empty user ID or blank profile name.
 
 #### Legacy ownership migration
 
-The users-migration service account also needs `timing-admin` (or `velotime-admin`)
-in its access token. The checked-in `velotime-users-migration` composite role grants
-both Timing and Statistics administration; existing realms must be updated separately.
+The users-migration service account needs the `velotime-users-migration` realm role in its
+access token, which Access maps to `timing.manage` and `statistics.definitions.manage` on the
+platform; existing realms must be updated separately.
 
 Before any ownership writes, the worker validates legacy periods and groups them by
 rider and canonical X2 transponder ID. It merges duplicates, overlaps, touching
@@ -695,8 +758,8 @@ credentials are sent to the browser.
 
 Transponder owner search additionally uses the signed-in administrator's delegated
 access token against the Keycloak Admin API; no service-account secret is needed.
-The development realm makes `timing-admin`, `facilities-admin`, `statistics-admin`,
-and `velotime-admin` composite roles
+The development realm makes `velotime-admin` (the only human realm role besides
+`velotime-user`; per-module administration is granted on the Access page) a composite role
 with the **realm-management** client roles `query-users` and `view-users` only.
 For existing/production realms, add those same read-only composite roles. Do not
 grant `manage-users` or broader realm administration for this feature.
@@ -709,6 +772,19 @@ role/scope assignments. Name lookup failures with 403 indicate that these
 permissions or token scope need checking; the application does not silently
 fall back to raw UUIDs.
 
+### Transponders seen here
+
+`/admin/timing/transponders-seen` (policy `Transponders.Seen`, `transponders.view` on a facility) lists the
+transponders read at a facility's timing loops in the last 24 hours, 7 or 30 days: printed code and label, type,
+last seen (browser-local time), passings, low-strength and low-hits counts, and last/mean strength and hits. The
+facility picker offers only facilities where the user holds `transponders.view`. The page is read-only. The BFF
+route `GET /api/admin/timing/facilities/{facilityId}/transponders-seen?days=7` calls Timing
+`ListTranspondersSeenAtFacility` and composes owners on the server: the owner's Statistics profile name when the
+profile is public, otherwise "Private rider" (`ownerPrivate`). The owner's user id and email are never sent to the
+browser (docs/access-control-plan.md decision 4). Owner names are resolved with the user's token in batches of 200
+(`POST /api/statistics/profiles/public-names`, public profiles only); owners it does not return, and every owner of a
+batch that fails, are shown as private.
+
 ### Transponder Status
 
 Click a transponder label in the personal or administrative list, or a transponder
@@ -718,7 +794,7 @@ history, and the last recorded sighting. Locations identify the facility,
 installation, and timing point; timestamps are UTC. An installation without a
 linked facility is explicitly marked **Unassigned facility**.
 
-All four administrator roles can inspect any transponder and its complete ownership
+Holders of `Transponder.Status.Admin` (`transponders.view` on the platform) can inspect any transponder and its complete ownership
 history, including Statistics profile and Keycloak owner names. Other signed-in users
 must currently own the transponder. They see only their own ownership periods and
 sightings within those periods, including previous periods when they owned it.
@@ -1123,15 +1199,15 @@ ownership conflict sequentially.
 ## Helm schema migrations
 
 Install or upgrade the **application `velotime` chart** to run Facilities,
-Statistics, Timing, Profiles, Notifications, and Displays schema migrations as release-scoped Kubernetes
+Statistics, Timing, Profiles, Notifications, Displays, and Access schema migrations as release-scoped Kubernetes
 Jobs. These Jobs have `pre-install,pre-upgrade` hooks in the same release as the
 application Deployments. Helm waits for each Job to complete before applying the
 ordinary release resources, even without `--wait`. A failed Job or hook timeout
 fails the operation before the Deployment updates. Application pods no longer
 run migration init containers on restart or scale-out.
 
-The six Jobs run sequentially in Facilities, Statistics, Timing, Profiles,
-Notifications, Displays order.
+The seven Jobs run sequentially in Facilities, Statistics, Timing, Profiles,
+Notifications, Displays, Access order.
 All currently use `ConnectionStrings__velotimedb` and their service-owned schemas.
 This hook ordering does not coordinate separate releases, external migration
 runners, or concurrent database clients. Module subcharts are implementation

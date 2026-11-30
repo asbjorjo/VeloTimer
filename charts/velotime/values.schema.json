@@ -45,6 +45,9 @@
             },
             "displays": {
               "$ref": "#/definitions/domain"
+            },
+            "access": {
+              "$ref": "#/definitions/domain"
             }
           }
         }

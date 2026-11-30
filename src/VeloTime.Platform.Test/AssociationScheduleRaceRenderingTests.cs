@@ -302,6 +302,7 @@ public sealed class AssociationScheduleRaceRenderingTests
         services.AddSingleton<NavigationManager, TestNavigation>();
         services.AddSingleton<UnsavedChangesTracker>();
         services.AddSingleton<IInfrastructureAdministrationService>(CreateAdministrationService(getSchedule));
+        services.AddTestAuthenticationState(TestAccessRendering.PlatformAdministrator());
         return services.BuildServiceProvider();
     }
 
@@ -313,7 +314,7 @@ public sealed class AssociationScheduleRaceRenderingTests
         {
             nameof(IInfrastructureAdministrationService.GetFacilitiesAsync) =>
                 Task.FromResult<IReadOnlyList<FacilityDTO>>([]),
-            nameof(IInfrastructureAdministrationService.GetInstallationsAsync) =>
+            nameof(IInfrastructureAdministrationService.GetInstallationsAsync) or nameof(IInfrastructureAdministrationService.GetManagedInstallationsAsync) =>
                 Task.FromResult<IReadOnlyList<VeloTime.Module.Timing.Interface.Data.InstallationDTO>>([]),
             nameof(IInfrastructureAdministrationService.GetLayoutsAsync) =>
                 Task.FromResult<IReadOnlyList<CourseLayoutDTO>>([]),
@@ -363,7 +364,7 @@ public sealed class AssociationScheduleRaceRenderingTests
                         ]
                     }
                 ]),
-            nameof(IInfrastructureAdministrationService.GetInstallationsAsync) =>
+            nameof(IInfrastructureAdministrationService.GetInstallationsAsync) or nameof(IInfrastructureAdministrationService.GetManagedInstallationsAsync) =>
                 Task.FromResult<IReadOnlyList<VeloTime.Module.Timing.Interface.Data.InstallationDTO>>([]),
             nameof(IInfrastructureAdministrationService.GetCoursePointTimingAssociationsAsync) =>
                 getSchedule((Guid)args[0]!, (CancellationToken)args[1]!),

@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Timing.Model;
 using VeloTime.Module.Timing.Storage;
 using VeloTime.Module.Timing.Interface.Data;
@@ -15,7 +16,7 @@ internal static class TransponderEndpoints
 {
     internal static void MapTransponderEdnpoints(this IEndpointRouteBuilder builder)
     {
-        var installations = builder.MapGroup("/transponders").RequireAuthorization(AdministrationAuthorization.TimingPolicy)
+        var installations = builder.MapGroup("/transponders").RequireAuthorization(AccessPolicies.Timing)
             .AddEndpointFilter<AdministrationDependencyFilter>();
 
         installations.MapGet("", ListTransponders);
@@ -27,7 +28,7 @@ internal static class TransponderEndpoints
         installations.MapDelete("{id:guid}", DeleteTransponder).WithName("DeleteTransponder");
 
         // Name lookups for any administrator's pickers; they expose only labels, codes and owner IDs.
-        var lookups = builder.MapGroup("/transponders").RequireAuthorization(AdministrationAuthorization.ReferencePolicy)
+        var lookups = builder.MapGroup("/transponders").RequireAuthorization(AccessPolicies.References)
             .AddEndpointFilter<AdministrationDependencyFilter>();
         lookups.MapGet("/lookup", LookupTransponders).WithName("LookupTransponders");
         lookups.MapPost("/resolve", ResolveTransponders).WithName("ResolveTransponders");

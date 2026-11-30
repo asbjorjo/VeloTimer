@@ -40,6 +40,9 @@
                 }
             </PageSection>
         </MudTabPanel>
+        <MudTabPanel Text="@L["AccountTabPrivacy"]" ID="@("privacy")">
+            <CoachAccessSettings />
+        </MudTabPanel>
         <MudTabPanel Text="@L["AccountTabSecurity"]" ID="@("security")">
             <PageSection Title="@L["ChangePassword"]" Subtitle="@L["SecurityPasswordHelp"]" TestId="security">
                 <MudButton Href="/authentication/changepass" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Key">@L["ChangePassword"]</MudButton>
@@ -49,7 +52,7 @@
 </MudContainer>
 
 @code {
-    private static readonly string[] Tabs = ["display", "linked", "security"];
+    private static readonly string[] Tabs = ["display", "linked", "privacy", "security"];
 
     [Parameter, SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
 

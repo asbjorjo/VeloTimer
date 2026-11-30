@@ -4,5 +4,7 @@ metadata:
   name: {{ .Release.Name }}-{{ .Chart.Name }}
 data:
   services__module-facilities-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "facilities")}}
+  # Permission snapshots (Module.Common AdministrationAuthorization) resolve https+http://module-access-api.
+  services__module-access-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "access")}}
   OIDC_AUDIENCE: {{ .Values.oidcAudience | default .Values.global.oidcAudience | quote }}
   {{- include "velotime.oidcConfig" . | nindent 2 }}

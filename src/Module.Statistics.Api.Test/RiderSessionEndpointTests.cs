@@ -172,6 +172,91 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         Assert.Equal([flying.Id], (await client.GetFromJsonAsync<RiderSessionItemsDTO>(items))!.StatisticsItemIds);
     }
 
+    [Fact]
+    public async Task RiderRoutes_ReturnTheSameDataAsMeForTheRiderThemselfAndTheirCoach()
+    {
+        await SeedAsync();
+        using var own = RiderClient();
+        await own.PutAsJsonAsync("/api/statistics/me/session-items", new RiderSessionItemsDTO([lap.Id]));
+        using var coach = CoachClient(Rider);
+        var riderRoot = $"/api/statistics/riders/{Rider}";
+
+        foreach (var client in new[] { own, coach })
+        {
+            var profile = (await client.GetFromJsonAsync<RiderProfileDTO>($"{riderRoot}/profile"))!;
+            Assert.Equal(new RiderProfileDTO(Rider, "Me", false), profile);
+            foreach (var (me, rider) in new[]
+                     {
+                         ("/api/statistics/me/session-items", $"{riderRoot}/session-items"),
+                         ($"/api/statistics/me/items/{lap.Id}/session-bests?limit=1", $"{riderRoot}/items/{lap.Id}/session-bests?limit=1"),
+                         ($"{Root}?pageSize=1", $"{riderRoot}/riding-sessions?pageSize=1"),
+                         ($"{Root}?facilityId={Facility}", $"{riderRoot}/riding-sessions?facilityId={Facility}"),
+                         ($"{Root}/{today.Id}", $"{riderRoot}/riding-sessions/{today.Id}"),
+                         ($"{Root}/{today.Id}/entries?statisticsItemId={lap.Id}", $"{riderRoot}/riding-sessions/{today.Id}/entries?statisticsItemId={lap.Id}"),
+                         ($"{Root}/{today.Id}/samples", $"{riderRoot}/riding-sessions/{today.Id}/samples"),
+                     })
+            {
+                var expected = await own.GetAsync(me);
+                var actual = await client.GetAsync(rider);
+                Assert.Equal(HttpStatusCode.OK, actual.StatusCode);
+                Assert.Equal("no-store", actual.Headers.CacheControl?.ToString());
+                Assert.Equal(await expected.Content.ReadAsStringAsync(), await actual.Content.ReadAsStringAsync());
+            }
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{riderRoot}/riding-sessions/{someoneElse.Id}")).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"{riderRoot}/riding-sessions?pageSize=0")).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"{riderRoot}/items/{lap.Id}/session-bests?limit=0")).StatusCode);
+        }
+
+        // A coach of another rider has no profile there to read.
+        using var unknownCoach = CoachClient(Guid.Parse("7dac5020-3e4f-4071-8bcd-2e3f4a5b6c7d"));
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await unknownCoach.GetAsync("/api/statistics/riders/7dac5020-3e4f-4071-8bcd-2e3f4a5b6c7d/profile")).StatusCode);
+    }
+
+    [Fact]
+    public async Task RiderRoutes_ForbidOtherUsersPlatformAdminsAndCoachesOfAnotherRider()
+    {
+        await SeedAsync();
+        var riderRoot = $"/api/statistics/riders/{Rider}";
+        var routes = new[]
+        {
+            $"{riderRoot}/profile", $"{riderRoot}/session-items", $"{riderRoot}/items/{lap.Id}/session-bests",
+            $"{riderRoot}/riding-sessions", $"{riderRoot}/riding-sessions/{today.Id}",
+            $"{riderRoot}/riding-sessions/{today.Id}/entries", $"{riderRoot}/riding-sessions/{today.Id}/samples"
+        };
+
+        using var other = factory.CreateClient();
+        other.DefaultRequestHeaders.Add("X-Test-Subject", Other.ToString());
+        using var admin = factory.CreateClient();
+        admin.DefaultRequestHeaders.Add("X-Test-Subject", Other.ToString());
+        admin.DefaultRequestHeaders.Add("X-Test-Role", "velotime-admin");
+        using var platformGrant = factory.CreateClient();
+        platformGrant.DefaultRequestHeaders.Add("X-Test-Subject", Other.ToString());
+        platformGrant.DefaultRequestHeaders.Add("X-Test-Grant", "rider.view|platform|");
+        using var coachOfOther = CoachClient(Other);
+        using var noSubject = factory.CreateClient();
+        using var anonymous = factory.CreateClient();
+        anonymous.DefaultRequestHeaders.Add("X-Test-Anonymous", "true");
+
+        foreach (var route in routes)
+        {
+            foreach (var client in new[] { other, admin, platformGrant, coachOfOther, noSubject })
+                Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(route)).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(route)).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.MethodNotAllowed,
+            (await CoachClient(Rider).PutAsJsonAsync($"{riderRoot}/session-items", new RiderSessionItemsDTO([lap.Id]))).StatusCode);
+    }
+
+    /// <summary>A user other than the rider holding a coach grant (rider.view) on <paramref name="rider"/>.</summary>
+    private HttpClient CoachClient(Guid rider)
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Subject", "8ebd6131-4f50-4182-9cde-3f4a5b6c7d8e");
+        client.DefaultRequestHeaders.Add("X-Test-Grant", $"rider.view|rider|{rider:D}");
+        return client;
+    }
+
     private HttpClient RiderClient()
     {
         var client = factory.CreateClient();

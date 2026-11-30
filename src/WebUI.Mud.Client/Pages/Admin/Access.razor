@@ -1,0 +1,318 @@
+@page "/admin/access"
+@attribute [Authorize(Policy = AdministrationPolicies.Access)]
+@using VeloTime.Module.Access.Interface
+@using VeloTime.Module.Access.Interface.Data
+@inherits PresentationComponentBase
+@inject IAccessAdministrationService AccessService
+@inject IFacilityService Facilities
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<PageTitle>@L["AccessTitle"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <PageHeader Title="@L["AccessTitle"]" Subtitle="@L["AccessSubtitle"]">
+        <Actions>
+            <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_loading" aria-label="@L["Refresh"]" /></MudTooltip>
+            @if (_snapshot.PlatformAdministrator)
+            {
+                <MudButton StartIcon="@Icons.Material.Filled.PersonAdd" Variant="Variant.Outlined" OnClick="BeginGrant" Disabled="_loading" data-testid="access-grant">@L["AccessGrantByEmail"]</MudButton>
+            }
+            <MudButton StartIcon="@Icons.Material.Filled.Link" Color="Color.Primary" Variant="Variant.Filled" OnClick="BeginInvite" Disabled="@(_loading || Roles.Count == 0)" data-testid="access-invite">@L["AccessInvite"]</MudButton>
+        </Actions>
+    </PageHeader>
+
+    <FilterBar>
+        <MudSelect T="string" Value="_scopeKey" ValueChanged="ScopeChanged" Label="@L["AccessScope"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                   ToStringFunc="ScopeName" data-testid="access-scope">
+            @foreach (var key in ScopeKeys) { <MudSelectItem T="string" Value="@key">@ScopeName(key)</MudSelectItem> }
+        </MudSelect>
+        <MudSwitch T="bool" Value="_includeRevoked" ValueChanged="RevokedChanged" Color="Color.Primary" Label="@L["AccessShowRevoked"]" />
+    </FilterBar>
+
+    @if (_created is { } created)
+    {
+        <MudAlert Severity="Severity.Success" Class="mb-4" ShowCloseIcon="true" CloseIconClicked="() => _created = null" data-testid="access-invite-link">
+            <div>@L["AccessInviteCreated", RoleName(created.Invite.Role), ShortDate(created.Invite.ExpiresAt)]</div>
+            <div class="vt-access-link"><code>@InviteLink(created.Token)</code></div>
+            <div class="vt-muted">@L["AccessInviteLinkOnce"]</div>
+        </MudAlert>
+    }
+    @if (_error is not null) { <ErrorState Message="@L[_error]" OnRetry="Load" Retrying="_loading" /> }
+
+    <PageSection Title="@L["AccessGrants"]">
+        <AdminTable T="AccessGrantView" Items="@_grants" Loading="_loading" EmptyTitle="@L["AccessNoGrants"]" EmptyIcon="@Icons.Material.Outlined.AdminPanelSettings">
+            <HeaderContent>
+                <MudTh>@L["AccessHolder"]</MudTh><MudTh>@L["AccessRole"]</MudTh><MudTh>@L["AccessGrantedAt"]</MudTh><MudTh>@L["AccessEnds"]</MudTh><MudTh>@L["Status"]</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="@L["AccessHolder"]" Class="vt-wrap">
+                    <span class="font-weight-medium">@HolderName(context)</span>
+                    <div class="vt-muted"><code>@context.Grant.UserId.ToString("D")</code></div>
+                </MudTd>
+                <MudTd DataLabel="@L["AccessRole"]">@RoleName(context.Grant.Role)</MudTd>
+                <MudTd DataLabel="@L["AccessGrantedAt"]">@ShortDate(context.Grant.GrantedAt)</MudTd>
+                <MudTd DataLabel="@L["AccessEnds"]">@(context.Grant.ExpiresAt is { } ends ? ShortDate(ends) : L["AccessNoEnd"])</MudTd>
+                <MudTd DataLabel="@L["Status"]">
+                    @if (context.Grant.RevokedAt is { } revoked)
+                    {
+                        <StatusChip Tone="StatusTone.Neutral" Text="@L["AccessRevoked"]" State="revoked" Title="@ShortDate(revoked)" />
+                    }
+                    else
+                    {
+                        <StatusChip Tone="StatusTone.Success" Text="@L["AccessActive"]" State="active" />
+                    }
+                </MudTd>
+            </RowTemplate>
+            <RowActions>
+                <MudMenuItem OnClick="() => RevokeGrant(context)" Disabled="@(_busy || context.Grant.RevokedAt is not null)" Icon="@Icons.Material.Filled.PersonRemove" IconColor="Color.Error">@L["AccessRevoke"]</MudMenuItem>
+            </RowActions>
+        </AdminTable>
+    </PageSection>
+
+    <PageSection Title="@L["AccessInvites"]">
+        <AdminTable T="AccessInviteDTO" Items="@_invites" Loading="_loading" EmptyTitle="@L["AccessNoInvites"]" EmptyIcon="@Icons.Material.Outlined.Link">
+            <HeaderContent>
+                <MudTh>@L["AccessRole"]</MudTh><MudTh>@L["AccessCreatedAt"]</MudTh><MudTh>@L["AccessInviteExpires"]</MudTh><MudTh>@L["Status"]</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="@L["AccessRole"]">@RoleName(context.Role)</MudTd>
+                <MudTd DataLabel="@L["AccessCreatedAt"]">@ShortDate(context.CreatedAt)</MudTd>
+                <MudTd DataLabel="@L["AccessInviteExpires"]">@ShortDate(context.ExpiresAt)</MudTd>
+                <MudTd DataLabel="@L["Status"]"><StatusChip Tone="@InviteTone(context)" Text="@L[InviteStatusKey(context)]" State="@InviteStatus(context)" /></MudTd>
+            </RowTemplate>
+            <RowActions>
+                <MudMenuItem OnClick="() => RevokeInvite(context)" Disabled="@(_busy || InviteStatus(context) != AccessInviteStatuses.Open)" Icon="@Icons.Material.Filled.LinkOff" IconColor="Color.Error">@L["AccessRevoke"]</MudMenuItem>
+            </RowActions>
+        </AdminTable>
+    </PageSection>
+
+    <PageSection Title="@L["AccessAuditTitle"]" Subtitle="@L["AccessAuditSubtitle"]" TestId="access-audit">
+        <Actions>
+            <MudButton StartIcon="@(_auditOpen ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.History)" Variant="Variant.Outlined"
+                       OnClick="ToggleAudit" Disabled="@(_loading || _auditLoading)" aria-expanded="@(_auditOpen ? "true" : "false")"
+                       data-testid="access-audit-toggle">@L[_auditOpen ? "AccessAuditHide" : "AccessAuditShow"]</MudButton>
+        </Actions>
+        <ChildContent>
+            @if (_auditOpen)
+            {
+                <AccessAuditList Items="_audit" Loading="_auditLoading" Error="@_auditError" OnRetry="LoadAudit" Label="@L["AccessAuditTitle"]" />
+            }
+        </ChildContent>
+    </PageSection>
+
+    <EditorDrawer Open="_formOpen" Title="@L[_grantByEmail ? "AccessGrantByEmail" : "AccessInvite"]" Busy="_busy" OnClose="() => _formOpen = false">
+        <ChildContent>
+            @if (_formOpen)
+            {
+                @if (_formError is not null) { <MudAlert Severity="Severity.Error" Class="mb-4" role="alert">@L[_formError]</MudAlert> }
+                <div class="vt-editor-group">
+                    <MudText Typo="Typo.body2">@L["AccessFormScope", ScopeName(_scopeKey)]</MudText>
+                    @if (_grantByEmail)
+                    {
+                        <MudTextField T="string" @bind-Value="_email" Label="@L["Email"]" InputType="InputType.Email" Variant="Variant.Outlined" Disabled="_busy"
+                                      HelperText="@L["AccessEmailHelp"]" data-testid="access-form-email" />
+                    }
+                    <MudSelect T="string" @bind-Value="_role" Label="@L["AccessRole"]" Variant="Variant.Outlined" Disabled="_busy" ToStringFunc="RoleName" data-testid="access-form-role">
+                        @foreach (var role in Roles) { <MudSelectItem T="string" Value="@role.Name">@RoleName(role.Name)</MudSelectItem> }
+                    </MudSelect>
+                    @if (_role is { } selected)
+                    {
+                        <MudText Typo="Typo.caption" Class="vt-muted">@L[$"AccessRoleHelp_{selected}"]</MudText>
+                    }
+                    <MudDatePicker @bind-Date="_ends" Label="@L["AccessEndsOptional"]" Variant="Variant.Outlined" Disabled="_busy" Clearable="true" MinDate="DateTime.Today.AddDays(1)" />
+                </div>
+            }
+        </ChildContent>
+        <Actions>
+            <MudButton OnClick="() => _formOpen = false" Disabled="_busy">@L["Cancel"]</MudButton>
+            <MudButton StartIcon="@(_grantByEmail ? Icons.Material.Filled.PersonAdd : Icons.Material.Filled.Link)" Color="Color.Primary" Variant="Variant.Filled"
+                       OnClick="Submit" Disabled="@(_busy || _role is null)" data-testid="access-form-submit">@L[_grantByEmail ? "AccessGrant" : "AccessCreateInvite"]</MudButton>
+        </Actions>
+    </EditorDrawer>
+</MudContainer>
+
+@code {
+    private const string PlatformKey = "platform";
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private AccessSnapshotDTO _snapshot = new();
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private IReadOnlyList<AccessGrantView> _grants = [];
+    private IReadOnlyList<AccessInviteDTO> _invites = [];
+    private string _scopeKey = PlatformKey;
+    private bool _loading = true, _busy, _formOpen, _grantByEmail, _includeRevoked;
+    private string? _error, _formError, _role, _email;
+    private DateTime? _ends;
+    private AccessInviteCreatedDTO? _created;
+    // The audit loads on demand (the Show history button) and again for each scope while it is open.
+    private IReadOnlyList<AccessAuditView> _audit = [];
+    private bool _auditOpen, _auditLoading;
+    private string? _auditError;
+    private int _auditVersion;
+
+    /// <summary>The platform (platform admins) and every facility the user may manage access on.</summary>
+    private IReadOnlyList<string> ScopeKeys => (_snapshot.Has(AccessPermissions.AccessManage, AccessScope.Platform) ? new[] { PlatformKey } : [])
+        .Concat(_facilities.Where(f => _snapshot.Has(AccessPermissions.AccessManage, AccessScope.Facility(f.Id))).Select(f => f.Id.ToString("D")))
+        .ToList();
+
+    private (string Type, Guid? Id) Scope => _scopeKey == PlatformKey ? (AccessObjectTypes.Platform, null) : (AccessObjectTypes.Facility, Guid.Parse(_scopeKey));
+
+    /// <summary>Roles that attach to the selected scope; only platform admins hand out platform roles.</summary>
+    private IReadOnlyList<AccessRoleDefinition> Roles => AccessRoles.All.Where(r => r.ObjectType == Scope.Type).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthenticationState is not null) _snapshot = AccessClaims.FromClaims((await AuthenticationState).User);
+        try { _facilities = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase).ToList(); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+        catch (Exception) { _facilities = []; }
+        if (ScopeKeys.Count > 0 && !ScopeKeys.Contains(_scopeKey)) _scopeKey = ScopeKeys[0];
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        _loading = true; _error = null;
+        try
+        {
+            var (type, id) = Scope;
+            var grants = AccessService.ListGrantsAsync(type, id, _includeRevoked, _lifetime.Token);
+            var invites = AccessService.ListInvitesAsync(type, id, _lifetime.Token);
+            _grants = (await grants).OrderBy(g => g.Grant.RevokedAt is not null).ThenBy(g => g.DisplayName ?? "~", StringComparer.CurrentCultureIgnoreCase).ToList();
+            _invites = await invites;
+        }
+        catch (AccessUiException e) { _error = e.ResourceKey; _grants = []; _invites = []; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = "AccessRequestFailed"; }
+        finally { _loading = false; }
+        if (_auditOpen) await LoadAudit();
+    }
+
+    private async Task ToggleAudit()
+    {
+        _auditOpen = !_auditOpen;
+        if (_auditOpen) await LoadAudit();
+    }
+
+    private async Task LoadAudit()
+    {
+        // A newer load (another scope) wins; a slower earlier response never overwrites it.
+        var version = ++_auditVersion;
+        var (type, id) = Scope;
+        _auditLoading = true; _auditError = null;
+        try
+        {
+            var audit = await AccessService.ListAuditAsync(type, id, _lifetime.Token);
+            if (version == _auditVersion) _audit = audit;
+        }
+        catch (AccessUiException e) { if (version == _auditVersion) { _auditError = e.ResourceKey; _audit = []; } }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { if (version == _auditVersion) { _auditError = "AccessRequestFailed"; _audit = []; } }
+        finally { if (version == _auditVersion) _auditLoading = false; }
+    }
+
+    private async Task ScopeChanged(string key) { _scopeKey = key; _created = null; _audit = []; await Load(); }
+    private async Task RevokedChanged(bool value) { _includeRevoked = value; await Load(); }
+
+    private string ScopeName(string? key) => key == PlatformKey ? L["AccessPlatform"]
+        : key is not null && Guid.TryParse(key, out var id) ? _facilities.FirstOrDefault(f => f.Id == id)?.Name ?? L["DisplaysUnknownFacility"] : "";
+
+    /// <summary>The Statistics profile name, else the name recorded on the grant, else a placeholder.</summary>
+    private string HolderName(AccessGrantView grant) =>
+        grant.DisplayName ?? (string.IsNullOrWhiteSpace(grant.Grant.SubjectName) ? L["AccessUnnamedUser"] : grant.Grant.SubjectName);
+
+    private string RoleName(string? role) => role is null ? "" : L[$"AccessRole_{role}"];
+    private string ShortDate(DateTimeOffset value) => Display.ShortTimestamp(value);
+    private string InviteLink(string token) => Navigation.ToAbsoluteUri($"invite/{Uri.EscapeDataString(token)}").ToString();
+
+    private static string InviteStatus(AccessInviteDTO invite) =>
+        invite.AcceptedAt is not null ? AccessInviteStatuses.Accepted
+        : invite.RevokedAt is not null ? AccessInviteStatuses.Revoked
+        : invite.ExpiresAt <= DateTimeOffset.UtcNow ? AccessInviteStatuses.Expired
+        : AccessInviteStatuses.Open;
+    private static string InviteStatusKey(AccessInviteDTO invite) => $"AccessInvite_{InviteStatus(invite)}";
+    private static StatusTone InviteTone(AccessInviteDTO invite) => InviteStatus(invite) switch
+    {
+        AccessInviteStatuses.Open => StatusTone.Live,
+        AccessInviteStatuses.Accepted => StatusTone.Success,
+        _ => StatusTone.Neutral
+    };
+
+    private void BeginInvite() => Begin(false);
+    private void BeginGrant() => Begin(true);
+
+    private void Begin(bool byEmail)
+    {
+        _grantByEmail = byEmail; _role = Roles.Count == 1 ? Roles[0].Name : null; _email = ""; _ends = null; _formError = null; _formOpen = true;
+    }
+
+    /// <summary>The grant ends at the start of the chosen day, UTC.</summary>
+    private DateTimeOffset? EndsUtc => _ends is { } date ? new DateTimeOffset(date.Date, TimeSpan.Zero) : null;
+
+    private async Task Submit()
+    {
+        if (_busy || _role is null) return;
+        _formError = null;
+        var (type, id) = Scope;
+        if (_grantByEmail && string.IsNullOrWhiteSpace(_email)) { _formError = "AccessUserNotFound"; return; }
+        _busy = true;
+        try
+        {
+            if (_grantByEmail)
+            {
+                await AccessService.GrantByEmailAsync(new GrantAccessByEmailRequest(_email!.Trim(), _role, type, id, EndsUtc), _lifetime.Token);
+                Snackbar.Add(L["AccessGranted"], Severity.Success);
+            }
+            else
+            {
+                _created = await AccessService.CreateInviteAsync(new CreateAccessInviteRequest(_role, type, id, EndsUtc), _lifetime.Token);
+            }
+            _formOpen = false;
+            await Load();
+        }
+        catch (AccessUiException e) { _formError = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _formError = "AccessRequestFailed"; }
+        finally { _busy = false; }
+    }
+
+    private async Task RevokeGrant(AccessGrantView grant)
+    {
+        if (_busy) return;
+        if (await Dialogs.ShowMessageBoxAsync(L["AccessRevokeQuestion"],
+                L["AccessRevokeConfirm", grant.DisplayName ?? grant.Grant.SubjectName ?? grant.Grant.UserId.ToString("D"), RoleName(grant.Grant.Role)],
+                yesText: L["AccessRevoke"], cancelText: L["Cancel"]) != true) return;
+        _busy = true;
+        try
+        {
+            await AccessService.RevokeGrantAsync(grant.Grant.Id, _lifetime.Token);
+            Snackbar.Add(L["AccessRevokedNotice"], Severity.Success);
+            await Load();
+        }
+        catch (AccessUiException e) { Snackbar.Add(L[e.ResourceKey], Severity.Error); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { Snackbar.Add(L["AccessRequestFailed"], Severity.Error); }
+        finally { _busy = false; }
+    }
+
+    private async Task RevokeInvite(AccessInviteDTO invite)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await AccessService.RevokeInviteAsync(invite.Id, _lifetime.Token);
+            if (_created?.Invite.Id == invite.Id) _created = null;
+            await Load();
+        }
+        catch (AccessUiException e) { Snackbar.Add(L[e.ResourceKey], Severity.Error); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { Snackbar.Add(L["AccessRequestFailed"], Severity.Error); }
+        finally { _busy = false; }
+    }
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

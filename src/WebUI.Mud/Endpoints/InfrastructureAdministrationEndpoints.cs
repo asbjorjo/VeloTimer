@@ -1,4 +1,4 @@
-using VeloTime.Module.Common;
+using VeloTime.Module.Access.Interface;
 using VeloTime.WebUI.Mud.Client.Services;
 using Facilities = VeloTime.Module.Facilities.Interface.Data;
 using Timing = VeloTime.Module.Timing.Interface.Data;
@@ -9,12 +9,12 @@ internal static class InfrastructureAdministrationEndpoints
 {
     internal static void MapInfrastructureAdministrationEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var lookups = endpoints.MapGroup("/admin/lookups").RequireAuthorization(AdministrationAuthorization.ReferencePolicy);
+        var lookups = endpoints.MapGroup("/admin/lookups").RequireAuthorization(AccessPolicies.References);
         lookups.MapGet("/facilities", async (IInfrastructureAdministrationService service, CancellationToken cancellationToken) => Results.Ok(await service.GetFacilitiesAsync(cancellationToken)));
         lookups.MapGet("/facilities/{facilityId:guid}/layouts", async (Guid facilityId, IInfrastructureAdministrationService service, CancellationToken cancellationToken) => Results.Ok(await service.GetLayoutsAsync(facilityId, cancellationToken)));
         lookups.MapGet("/installations", async (IInfrastructureAdministrationService service, CancellationToken cancellationToken) => Results.Ok(await service.GetInstallationsAsync(cancellationToken)));
 
-        var facilities = endpoints.MapGroup("/admin/facilities").RequireAuthorization(AdministrationAuthorization.FacilitiesPolicy);
+        var facilities = endpoints.MapGroup("/admin/facilities").RequireAuthorization(AccessPolicies.Facilities);
         facilities.MapPost("", async (Facilities.SaveFacilityRequest request, IInfrastructureAdministrationService service, CancellationToken cancellationToken) => Results.Ok(await service.SaveFacilityAsync(null, request, cancellationToken)));
         facilities.MapPut("/{id:guid}", async (Guid id, Facilities.SaveFacilityRequest request, IInfrastructureAdministrationService service, CancellationToken cancellationToken) => Results.Ok(await service.SaveFacilityAsync(id, request, cancellationToken)));
         facilities.MapDelete("/{id:guid}", async (Guid id, IInfrastructureAdministrationService service, CancellationToken cancellationToken) => { await service.DeleteFacilityAsync(id, cancellationToken); return Results.NoContent(); });
@@ -24,17 +24,22 @@ internal static class InfrastructureAdministrationEndpoints
         facilities.MapPut("/{facilityId:guid}/layouts/{id:guid}/assignment", async (Guid facilityId, Guid id, Facilities.SetFacilityLayoutAssignmentRequest request, IInfrastructureAdministrationService service, CancellationToken cancellationToken) => Results.Ok(await service.SetLayoutAssignmentAsync(facilityId, id, request, cancellationToken)));
         facilities.MapDelete("/{facilityId:guid}/layouts/{id:guid}", async (Guid facilityId, Guid id, IInfrastructureAdministrationService service, CancellationToken cancellationToken) => { await service.DeleteLayoutAsync(facilityId, id, cancellationToken); return Results.NoContent(); });
         endpoints.MapPut("/admin/coursepoints/{id:guid}/timing-link", async (Guid id, Facilities.SetCoursePointTimingLinkRequest request, IInfrastructureAdministrationService service, CancellationToken cancellationToken) =>
-        { await service.SetTimingLinkAsync(id, request.TimingPointId, cancellationToken); return Results.NoContent(); }).RequireAuthorization(AdministrationAuthorization.TimingLinkPolicy);
+        { await service.SetTimingLinkAsync(id, request.TimingPointId, cancellationToken); return Results.NoContent(); }).RequireAuthorization(AccessPolicies.TimingLink);
         endpoints.MapGet("/admin/coursepoints/{id:guid}/timing-associations", async (Guid id, IInfrastructureAdministrationService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.GetCoursePointTimingAssociationsAsync(id, cancellationToken)))
-            .RequireAuthorization(AdministrationAuthorization.TimingLinkPolicy);
+            .RequireAuthorization(AccessPolicies.TimingLink);
         endpoints.MapPut("/admin/coursepoints/{id:guid}/timing-association", async (Guid id, Facilities.SetCoursePointTimingAssociationRequest request, IInfrastructureAdministrationService service, CancellationToken cancellationToken) =>
         {
             await service.SetCoursePointTimingAssociationAsync(id, request, cancellationToken);
             return Results.NoContent();
-        }).RequireAuthorization(AdministrationAuthorization.TimingLinkPolicy);
+        }).RequireAuthorization(AccessPolicies.TimingLink);
 
-        var installations = endpoints.MapGroup("/admin/timing/installations").RequireAuthorization(AdministrationAuthorization.TimingPolicy);
+        // The admin installation list: installations at facilities where the caller views or manages timing.
+        endpoints.MapGet("/admin/timing/installations", async (Guid? facilityId, IInfrastructureAdministrationService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.GetManagedInstallationsAsync(facilityId, cancellationToken)))
+            .RequireAuthorization(AccessPolicies.TimingView);
+        // Entry gate: Timing checks timing.manage on each installation's facility (creating one needs the platform).
+        var installations = endpoints.MapGroup("/admin/timing/installations").RequireAuthorization(AccessPolicies.Installations);
         installations.MapPost("", async (Timing.SaveInstallationRequest request, IInfrastructureAdministrationService service, CancellationToken cancellationToken) => Results.Ok(await service.SaveInstallationAsync(null, request, cancellationToken)));
         installations.MapPut("/{id:guid}", async (Guid id, Timing.SaveInstallationRequest request, IInfrastructureAdministrationService service, CancellationToken cancellationToken) => Results.Ok(await service.SaveInstallationAsync(id, request, cancellationToken)));
         installations.MapDelete("/{id:guid}", async (Guid id, IInfrastructureAdministrationService service, CancellationToken cancellationToken) => { await service.DeleteInstallationAsync(id, cancellationToken); return Results.NoContent(); });

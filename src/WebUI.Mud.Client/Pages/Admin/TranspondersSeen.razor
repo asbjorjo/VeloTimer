@@ -1,0 +1,127 @@
+@inherits PresentationComponentBase
+@page "/admin/timing/transponders-seen"
+@attribute [Authorize(Policy = AdministrationPolicies.TranspondersSeen)]
+@using VeloTime.Module.Access.Interface
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inject ITranspondersSeenService Service
+@inject IFacilityService Facilities
+@implements IDisposable
+@* Read-only: which transponders the facility's loops read recently and how well (api/timing-loop-health-contract.md
+   "Transponders seen here"). Owners are a public profile name or "Private rider" (docs/access-control-plan.md decision 4). *@
+
+<PageTitle>@L["TranspondersSeenTitle"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <PageHeader Title="@L["TranspondersSeenTitle"]" Subtitle="@L["TranspondersSeenSubtitle"]">
+        <Actions>
+            <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="@(_loading || _facilityId is null)" aria-label="@L["Refresh"]" /></MudTooltip>
+        </Actions>
+    </PageHeader>
+    <FilterBar>
+        <MudSelect T="Guid?" Value="_facilityId" ValueChanged="FacilityChanged" Label="@L["Facility"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                   Class="vt-filter-field" Disabled="_loading" data-testid="transponders-seen-facility">
+            @foreach (var facility in _facilities) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
+        </MudSelect>
+        <MudSelect T="int" Value="_days" ValueChanged="DaysChanged" Label="@L["TranspondersSeenPeriod"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                   Class="vt-filter-field" Disabled="_loading" data-testid="transponders-seen-days">
+            @foreach (var days in TranspondersSeenDays.Options) { <MudSelectItem T="int" Value="days">@DaysLabel(days)</MudSelectItem> }
+        </MudSelect>
+    </FilterBar>
+    @if (_error is not null) { <ErrorState Message="@_error" OnRetry="Load" Retrying="_loading" /> }
+    @if (_facilitiesLoaded && _facilities.Count == 0 && _error is null)
+    {
+        <EmptyState Title="@L["TranspondersSeenNoFacilities"]" Icon="@Icons.Material.Outlined.Stadium" />
+    }
+    else if (_facilityId is not null)
+    {
+        <AdminTable T="TransponderSeenView" Items="_rows" Loading="_loading" EmptyTitle="@L["TranspondersSeenNone"]"
+                    EmptyIcon="@Icons.Material.Outlined.SettingsInputAntenna">
+            <HeaderContent>
+                <MudTh>@L["Transponder"]</MudTh><MudTh>@L["TransponderType"]</MudTh><MudTh>@L["LastSeen"]</MudTh>
+                <MudTh Class="vt-num">@L["LoopHealthPassings"]</MudTh><MudTh Class="vt-num">@L["LoopHealthLowStrength"]</MudTh>
+                <MudTh Class="vt-num">@L["LoopHealthLowHits"]</MudTh><MudTh Class="vt-num">@L["TranspondersSeenStrength"]</MudTh>
+                <MudTh Class="vt-num">@L["TranspondersSeenHits"]</MudTh><MudTh>@L["Owner"]</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="@L["Transponder"]" Class="vt-wrap">
+                    <MudText Typo="Typo.body2" Class="font-weight-medium">@Code(context)</MudText>
+                    @if (!string.IsNullOrWhiteSpace(context.Label)) { <MudText Typo="Typo.caption">@context.Label</MudText> }
+                </MudTd>
+                <MudTd DataLabel="@L["TransponderType"]">@TransponderTypeNames.Display(context.TransponderType)</MudTd>
+                <MudTd DataLabel="@L["LastSeen"]">@Display.Timestamp(context.LastSeenUtc)</MudTd>
+                <MudTd DataLabel="@L["LoopHealthPassings"]" Class="vt-num">@context.Passings.ToString("N0", Display.NumberCulture)</MudTd>
+                <MudTd DataLabel="@L["LoopHealthLowStrength"]" Class="vt-num">@context.LowStrengthPassings.ToString("N0", Display.NumberCulture)</MudTd>
+                <MudTd DataLabel="@L["LoopHealthLowHits"]" Class="vt-num">@context.LowHitsPassings.ToString("N0", Display.NumberCulture)</MudTd>
+                <MudTd DataLabel="@L["TranspondersSeenStrength"]" Class="vt-num">@Pair(context.LastStrength, context.AverageStrength)</MudTd>
+                <MudTd DataLabel="@L["TranspondersSeenHits"]" Class="vt-num">@Pair(context.LastHits, context.AverageHits)</MudTd>
+                <MudTd DataLabel="@L["Owner"]" Class="vt-wrap">
+                    @if (context.OwnerName is { } owner) { @owner }
+                    else if (context.OwnerPrivate) { <span class="vt-muted">@L["PrivateRider"]</span> }
+                    else { <span class="vt-muted">-</span> }
+                </MudTd>
+            </RowTemplate>
+        </AdminTable>
+    }
+</MudContainer>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+    private readonly CancellationTokenSource _lifetime = new();
+    private CancellationTokenSource? _activeLoad;
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private IReadOnlyList<TransponderSeenView> _rows = [];
+    private Guid? _facilityId;
+    private int _days = TranspondersSeenDays.Default;
+    private bool _loading, _facilitiesLoaded;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var access = await FacilityAccess.ForAsync(AuthenticationState);
+        try
+        {
+            // Only facilities where the user may view transponders (every facility for a platform grant).
+            _facilities = access.Filter(await Facilities.GetFacilitiesAsync(_lifetime.Token), facility => facility.Id, AccessPermissions.TranspondersView)
+                .OrderBy(facility => facility.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+        catch (Exception) { _error = L["TranspondersSeenLoadFailed"]; }
+        _facilitiesLoaded = true;
+        if (_facilities.Count > 0)
+        {
+            _facilityId = _facilities[0].Id;
+            await Load();
+        }
+    }
+
+    private Task FacilityChanged(Guid? facilityId) { _facilityId = facilityId; return Load(); }
+    private Task DaysChanged(int days) { _days = days; return Load(); }
+
+    private async Task Load()
+    {
+        if (_facilityId is not { } facility) return;
+        _activeLoad?.Cancel();
+        _activeLoad?.Dispose();
+        var load = _activeLoad = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _loading = true; _error = null;
+        try { _rows = await Service.ListAsync(facility, _days, load.Token); }
+        catch (OperationCanceledException) when (load.IsCancellationRequested) { return; }
+        catch (HttpRequestException exception) when (exception.StatusCode is System.Net.HttpStatusCode.Forbidden) { _rows = []; _error = L["NoPermission"]; }
+        catch (Exception) { _rows = []; _error = L["TranspondersSeenLoadFailed"]; }
+        if (ReferenceEquals(load, _activeLoad)) _loading = false;
+    }
+
+    private string DaysLabel(int days) => days == 1 ? L["TranspondersSeenLastDay"] : L["TranspondersSeenLastDays", days];
+    private static string Code(TransponderSeenView row) => string.IsNullOrWhiteSpace(row.DisplayCode) ? row.SystemId : row.DisplayCode;
+
+    /// <summary>"last / mean"; strength and hits are decoder values without a unit.</summary>
+    private string Pair(double? last, double? mean) => last is null && mean is null ? "-"
+        : $"{last?.ToString("N0", Display.NumberCulture) ?? "-"} / {mean?.ToString("N1", Display.NumberCulture) ?? "-"}";
+
+    public void Dispose()
+    {
+        _activeLoad?.Cancel();
+        _activeLoad?.Dispose();
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

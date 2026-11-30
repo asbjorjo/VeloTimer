@@ -1,0 +1,101 @@
+using VeloTime.Module.Access.Interface;
+using VeloTime.Module.Access.Interface.Data;
+
+namespace VeloTime.WebUI.Mud.Client.Services;
+
+/// <summary>A grant with the holder's display name (their Statistics profile name, when one is visible).</summary>
+public sealed record AccessGrantView(AccessGrantDTO Grant, string? DisplayName);
+
+/// <summary>
+/// One access change on an object (api/access-contract.md "Audit") with display names for the people in it:
+/// <paramref name="ActorName"/> for <see cref="AccessAuditEventDTO.ActorId"/> and <paramref name="SubjectDisplayName"/> for
+/// <see cref="AccessAuditEventDTO.SubjectUserId"/>. Each is the person's Statistics profile name when the caller may
+/// resolve it, else a holder name recorded on a grant in the same history, else null. Never an email.
+/// </summary>
+public sealed record AccessAuditView(AccessAuditEventDTO Event, string? ActorName, string? SubjectDisplayName);
+
+/// <summary>Grants a role to the account with exactly this email (platform admins; docs/access-control-plan.md decision 3).</summary>
+public sealed record GrantAccessByEmailRequest(string Email, string Role, string ObjectType, Guid? ObjectId, DateTimeOffset? ExpiresAt = null);
+
+/// <summary>
+/// Access management (docs/access-control-plan.md). Server rendering calls the Access API directly; WebAssembly goes
+/// through the WebUI BFF routes under <c>/api/admin/access</c> and <c>/api/access</c>. Failures throw
+/// <see cref="AccessUiException"/>.
+/// </summary>
+public interface IAccessAdministrationService
+{
+    Task<IReadOnlyList<AccessGrantView>> ListGrantsAsync(string objectType, Guid? objectId, bool includeRevoked, CancellationToken ct);
+    Task<IReadOnlyList<AccessInviteDTO>> ListInvitesAsync(string objectType, Guid? objectId, CancellationToken ct);
+    Task<AccessInviteCreatedDTO> CreateInviteAsync(CreateAccessInviteRequest request, CancellationToken ct);
+    Task RevokeInviteAsync(Guid id, CancellationToken ct);
+    Task<AccessGrantView> GrantByEmailAsync(GrantAccessByEmailRequest request, CancellationToken ct);
+    Task RevokeGrantAsync(Guid id, CancellationToken ct);
+    /// <summary>The access changes on one object, newest first (at most 100); the caller must manage the object.</summary>
+    Task<IReadOnlyList<AccessAuditView>> ListAuditAsync(string objectType, Guid? objectId, CancellationToken ct);
+    /// <summary>The caller's own live grants.</summary>
+    Task<IReadOnlyList<AccessGrantDTO>> MyGrantsAsync(CancellationToken ct);
+    Task<AccessInvitePreviewDTO> PreviewInviteAsync(string token, CancellationToken ct);
+    Task<AccessGrantDTO> AcceptInviteAsync(string token, CancellationToken ct);
+
+    // Coach access for the signed-in rider (api/access-contract.md "Coach access (phase 3)"): grants and invites of the
+    // coach role on rider/{the caller}. Leaving as a coach uses RevokeGrantAsync on one of MyGrantsAsync.
+
+    /// <summary>The caller's live coaches, newest first.</summary>
+    Task<IReadOnlyList<AccessGrantDTO>> MyCoachesAsync(CancellationToken ct);
+    /// <summary>The caller's open coach invites, newest first.</summary>
+    Task<IReadOnlyList<AccessInviteDTO>> MyCoachInvitesAsync(CancellationToken ct);
+    Task<AccessInviteCreatedDTO> CreateCoachInviteAsync(CreateCoachInviteRequest request, CancellationToken ct);
+    /// <summary>Removes one of the caller's coaches; 404 for any other grant.</summary>
+    Task RevokeCoachAsync(Guid grantId, CancellationToken ct);
+    /// <summary>Withdraws one of the caller's open coach invites; 404 for any other invite.</summary>
+    Task RevokeCoachInviteAsync(Guid inviteId, CancellationToken ct);
+    /// <summary>The access changes on the caller's own rider object (coach history), newest first (at most 100).</summary>
+    Task<IReadOnlyList<AccessAuditView>> MyCoachHistoryAsync(CancellationToken ct);
+}
+
+/// <summary>A coach invite on the caller's own rider object; <paramref name="GrantExpiresAt"/> optionally ends the coach access (decision 6).</summary>
+public sealed record CreateCoachInviteRequest(DateTimeOffset? GrantExpiresAt = null);
+
+/// <summary>Which grants and invites are coach access, shared by the BFF and the Account page.</summary>
+public static class CoachAccess
+{
+    public static bool IsLive(AccessGrantDTO grant, DateTimeOffset now) => grant.RevokedAt is null && (grant.ExpiresAt is not { } ends || ends > now);
+
+    public static bool IsOpen(AccessInviteDTO invite, DateTimeOffset now) => invite.AcceptedAt is null && invite.RevokedAt is null && invite.ExpiresAt > now;
+
+    /// <summary>A live coach grant the caller holds on a rider ("Riders I coach").</summary>
+    public static bool IsCoaching(AccessGrantDTO grant, DateTimeOffset now) =>
+        grant.Role == AccessRoles.Coach && grant.ObjectType == AccessObjectTypes.Rider &&
+        grant.ObjectId is not null && IsLive(grant, now);
+}
+
+/// <summary>Codes the WebUI adds to the Access API's <see cref="AccessProblemCodes"/>.</summary>
+public static class AccessUiCodes
+{
+    public const string RequestFailed = "access.request_failed";
+    public const string AuthenticationRequired = "access.authentication_required";
+    public const string UserNotFound = "access.user_not_found";
+}
+
+public sealed class AccessUiException(int status, string code) : Exception(code)
+{
+    public int Status { get; } = status;
+    public string Code { get; } = code;
+
+    /// <summary>A resource key for a message about this failure.</summary>
+    public string ResourceKey => Code switch
+    {
+        AccessProblemCodes.LastFacilityAdmin => "AccessLastFacilityAdmin",
+        AccessProblemCodes.AlreadyGranted => "AccessAlreadyGranted",
+        AccessProblemCodes.InviteNotFound => "AccessInviteNotFound",
+        AccessProblemCodes.InviteUnavailable => "AccessInviteUnavailable",
+        AccessUiCodes.UserNotFound => "AccessUserNotFound",
+        _ => Status switch
+        {
+            401 => "SignInRequired",
+            403 => "NoPermission",
+            400 => "AccessInvalidRequest",
+            _ => "AccessRequestFailed"
+        }
+    };
+}

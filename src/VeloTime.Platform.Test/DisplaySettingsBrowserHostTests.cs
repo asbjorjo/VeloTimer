@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MudBlazor;
 using MudBlazor.Services;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Profiles.Interface.Data;
 using VeloTime.Module.Timing.Interface.Data;
 using VeloTime.WebUI.Mud.Client;
@@ -26,7 +27,7 @@ namespace VeloTime.Platform.Test;
 
 /// <summary>
 /// TEST-ONLY, opt-in interactive host for driving the real server-interactive Profile display settings,
-/// samples/statistics and transponder ownership editor in an external browser. All backend services are
+/// statistics and transponder ownership editor in an external browser. All backend services are
 /// in-memory fakes; display preferences persist per fake user across reloads and fresh browser sessions
 /// for the host lifetime. WebAssembly is NOT hosted: every page runs InteractiveServer.
 /// Bounded by POST /__test/shutdown or VELOTIMER_DISPLAY_SETTINGS_BROWSER_MINUTES (default and max 10).
@@ -126,7 +127,7 @@ public sealed class DisplaySettingsBrowserHostTests
         {
             nameof(IInfrastructureAdministrationService.GetFacilitiesAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilityDTO>)
                 [new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = FacilityId, Name = "Harness Arena" }],
-            nameof(IInfrastructureAdministrationService.GetInstallationsAsync) => (IReadOnlyList<InstallationDTO>)
+            nameof(IInfrastructureAdministrationService.GetInstallationsAsync) or nameof(IInfrastructureAdministrationService.GetManagedInstallationsAsync) => (IReadOnlyList<InstallationDTO>)
             [
                 new InstallationDTO { AgentId = "x2-finish", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddSeconds(-20), TimingSystem = new() { Name = "MyLaps_X2" } },
                 new InstallationDTO { AgentId = "p3-backstretch", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddMinutes(-25), TimingSystem = new() { Name = "MyLaps_P3" } },
@@ -147,6 +148,17 @@ public sealed class DisplaySettingsBrowserHostTests
                 ]),
             _ => throw new NotSupportedException(method.Name)
         }));
+
+        // "Transponders seen here" (/admin/timing/transponders-seen): one public owner, one private rider, one unowned chip.
+        builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<ITranspondersSeenService>((_, args) => (IReadOnlyList<TransponderSeenView>)
+        [
+            new(Guid.NewGuid(), "MylapsProChip", "106187718", "HT-24422", "Red bike", DateTimeOffset.UtcNow.AddMinutes(-4), 38, 2, 5, 118, 104.6, 41, 36.2, "Harness Rider", false),
+            new(Guid.NewGuid(), "MylapsProChip", "106187719", "HT-24423", "", DateTimeOffset.UtcNow.AddHours(-3), 12, 7, 9, 61, 70.4, 12, 15.8, null, true),
+            new(Guid.NewGuid(), "MylapsProChip", "106187720", "", "Club spare", DateTimeOffset.UtcNow.AddDays(-2), 4, 0, 0, null, null, null, null, null, false),
+        ]));
+
+        // Coach access (phase 3): My sessions for the user and one coached rider, and Account → Privacy coaches.
+        builder.Services.AddSingleton(HarnessCoachAccess());
 
         // Info screens over a fake Displays API: /display/sample (light, English), /display/sample-dark (dark, Norwegian).
         var displayStart = DateTimeOffset.UtcNow;
@@ -241,7 +253,10 @@ public sealed class DisplaySettingsBrowserHostTests
             var address = $"http://127.0.0.1:{port}";
             using (var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) })
             {
-                foreach (var route in new[] { "/__test/ready", "/profile", "/registrationDates.js", "/_framework/blazor.web.js", "/display/sample", "/_content/VeloTime.Ui.Tokens/display.js", "/admin/displays" })
+                // A coach (VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE=coach) holds no admin permission: probe My sessions instead.
+                var adminProbe = AccessRoles.Find(Environment.GetEnvironmentVariable("VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE")) is { ObjectType: AccessObjectTypes.Rider }
+                    ? "/sessions" : "/admin/displays";
+                foreach (var route in new[] { "/__test/ready", "/profile", "/registrationDates.js", "/_framework/blazor.web.js", "/display/sample", "/_content/VeloTime.Ui.Tokens/display.js", adminProbe })
                 {
                     using var response = await client.GetAsync(address + route);
                     Assert.True(response.IsSuccessStatusCode, $"{route} returned {(int)response.StatusCode}.");
@@ -320,12 +335,93 @@ public sealed class DisplaySettingsBrowserHostTests
         }
     }
 
-    public static ClaimsPrincipal User() => new(new ClaimsIdentity(
-    [
-        new Claim("sub", UserId.ToString()), new Claim(ClaimTypes.NameIdentifier, UserId.ToString()),
-        new Claim(ClaimTypes.Name, "Harness Rider"), new Claim("name", "Harness Rider"),
-        new Claim(AdministrationPolicies.PermissionClaimType, AdministrationPolicies.GlobalPermission)
-    ], AuthenticationScheme, ClaimTypes.Name, ClaimTypes.Role));
+    /// <summary>The rider the harness user coaches with VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE=coach.</summary>
+    public static readonly Guid CoachedRiderId = Guid.Parse("0000000c-0000-0000-0000-00000000000c");
+
+    /// <summary>Account → Privacy: two coaches (one unnamed, one ending), an open invite, and the coached rider.</summary>
+    private static IAccessAdministrationService HarnessCoachAccess()
+    {
+        var now = DateTimeOffset.UtcNow;
+        VeloTime.Module.Access.Interface.Data.AccessGrantDTO Grant(Guid user, Guid rider, string? name, DateTimeOffset since, DateTimeOffset? ends = null) =>
+            new(Guid.NewGuid(), user, AccessRoles.Coach, AccessObjectTypes.Rider, rider, rider, since, ends, null, null, name);
+        VeloTime.Module.Access.Interface.Data.AccessInviteDTO Invite(DateTimeOffset? ends) =>
+            new(Guid.NewGuid(), AccessRoles.Coach, AccessObjectTypes.Rider, UserId, UserId, now.AddHours(-2), now.AddDays(7).AddHours(-2), ends, null, null, null);
+        return PlatformServiceTests.TestProxy.Create<IAccessAdministrationService>((method, _) => method.Name switch
+        {
+            nameof(IAccessAdministrationService.MyCoachesAsync) => (IReadOnlyList<VeloTime.Module.Access.Interface.Data.AccessGrantDTO>)
+                [Grant(Guid.NewGuid(), UserId, "Ingrid Trener", now.AddDays(-40)), Grant(Guid.NewGuid(), UserId, null, now.AddDays(-12), now.AddDays(80))],
+            nameof(IAccessAdministrationService.MyCoachInvitesAsync) => (IReadOnlyList<VeloTime.Module.Access.Interface.Data.AccessInviteDTO>)[Invite(now.AddDays(120))],
+            nameof(IAccessAdministrationService.MyGrantsAsync) => (IReadOnlyList<VeloTime.Module.Access.Interface.Data.AccessGrantDTO>)
+                [Grant(UserId, CoachedRiderId, "Harness Rider", now.AddDays(-20))],
+            nameof(IAccessAdministrationService.CreateCoachInviteAsync) => new VeloTime.Module.Access.Interface.Data.AccessInviteCreatedDTO(Invite(null),
+                "q9Xh2vR7LmP4tK8wZc3NbF6yJd1SgA5eUo0iTr"),
+            nameof(IAccessAdministrationService.RevokeCoachAsync) or nameof(IAccessAdministrationService.RevokeCoachInviteAsync)
+                or nameof(IAccessAdministrationService.RevokeGrantAsync) => null,
+            // Admin → Access: a few grants and invites and the access history of the selected scope.
+            nameof(IAccessAdministrationService.ListGrantsAsync) => (IReadOnlyList<AccessGrantView>)
+            [
+                new(Grant(Guid.Parse("0000000c-0000-0000-0000-0000000000d1"), UserId, "Ada Admin", now.AddDays(-30)) with
+                    { Role = AccessRoles.FacilityAdmin, ObjectType = AccessObjectTypes.Facility, ObjectId = FacilityId }, "Ada Admin"),
+                new(Grant(Guid.Parse("0000000c-0000-0000-0000-0000000000d2"), UserId, "Hanne Holder", now.AddDays(-3)) with
+                    { Role = AccessRoles.FacilityDisplayAdmin, ObjectType = AccessObjectTypes.Facility, ObjectId = FacilityId }, null),
+            ],
+            nameof(IAccessAdministrationService.ListInvitesAsync) => (IReadOnlyList<VeloTime.Module.Access.Interface.Data.AccessInviteDTO>)
+                [Invite(null) with { Role = AccessRoles.FacilityTimingViewer, ObjectType = AccessObjectTypes.Facility, ObjectId = FacilityId }],
+            nameof(IAccessAdministrationService.ListAuditAsync) => HarnessAudit(now, AccessObjectTypes.Facility, FacilityId),
+            nameof(IAccessAdministrationService.MyCoachHistoryAsync) => HarnessAudit(now, AccessObjectTypes.Rider, UserId, coach: true),
+            _ => throw new NotSupportedException(method.Name)
+        });
+    }
+
+    /// <summary>An access history with every kind, a direct and an invited grant, and an unnamed person.</summary>
+    private static IReadOnlyList<AccessAuditView> HarnessAudit(DateTimeOffset now, string objectType, Guid objectId, bool coach = false)
+    {
+        Guid admin = Guid.Parse("0000000c-0000-0000-0000-0000000000e1"), holder = Guid.Parse("0000000c-0000-0000-0000-0000000000e2"),
+            unnamed = Guid.Parse("0000000c-0000-0000-0000-0000000000e3"), invite = Guid.Parse("0000000c-0000-0000-0000-0000000000e4");
+        AccessAuditView Row(int hours, string kind, string role, Guid actor, string? actorName, Guid? subject, string? subjectName, Guid? inviteId = null) =>
+            new(new(now.AddHours(-hours), kind, role, objectType, objectId, actor, subject, subjectName, Guid.NewGuid(), inviteId), actorName, subjectName);
+        if (coach)
+            return
+            [
+                Row(2, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.Left, AccessRoles.Coach, holder, "Ingrid Trener", holder, "Ingrid Trener", invite),
+                Row(30, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.Granted, AccessRoles.Coach, UserId, null, holder, "Ingrid Trener", invite),
+                Row(30, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.InviteAccepted, AccessRoles.Coach, holder, "Ingrid Trener", holder, "Ingrid Trener", invite),
+                Row(52, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.InviteCreated, AccessRoles.Coach, UserId, null, null, null, invite),
+            ];
+        return
+        [
+            Row(1, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.Revoked, AccessRoles.FacilityTimingViewer, admin, "Ada Admin", unnamed, null),
+            Row(5, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.InviteRevoked, AccessRoles.FacilityTimingViewer, admin, "Ada Admin", null, null, Guid.NewGuid()),
+            Row(26, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.Left, AccessRoles.FacilityAdmin, holder, "Hanne Holder", holder, "Hanne Holder"),
+            Row(72, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.Granted, AccessRoles.FacilityDisplayAdmin, admin, "Ada Admin", holder, "Hanne Holder"),
+            Row(96, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.Granted, AccessRoles.FacilityTimingViewer, unnamed, null, unnamed, null, invite),
+            Row(96, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.InviteAccepted, AccessRoles.FacilityTimingViewer, unnamed, null, unnamed, null, invite),
+            Row(120, VeloTime.Module.Access.Interface.Data.AccessAuditKinds.InviteCreated, AccessRoles.FacilityTimingViewer, admin, "Ada Admin", null, null, invite),
+        ];
+    }
+
+    /// <summary>
+    /// The harness user: a platform admin, or with VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE set to a facility role
+    /// (for example <c>facility-admin</c>), that role on the harness facility only; <c>coach</c> coaches
+    /// <see cref="CoachedRiderId"/> and nothing else.
+    /// </summary>
+    public static ClaimsPrincipal User()
+    {
+        var role = AccessRoles.Find(Environment.GetEnvironmentVariable("VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE"));
+        var snapshot = role is { ObjectType: AccessObjectTypes.Rider }
+            ? new AccessSnapshotDTO { UserId = UserId, Permissions = role.Permissions.Select(permission =>
+                new AccessPermissionEntry(permission, AccessObjectTypes.Rider, CoachedRiderId)).ToList() }
+            : role is { ObjectType: AccessObjectTypes.Facility }
+            ? new AccessSnapshotDTO { UserId = UserId, Permissions = role.Permissions.Select(permission =>
+                new AccessPermissionEntry(permission, AccessObjectTypes.Facility, FacilityId)).ToList() }
+            : new AccessSnapshotDTO { UserId = UserId, PlatformAdministrator = true };
+        return new(new ClaimsIdentity(
+        [
+            new Claim("sub", UserId.ToString()), new Claim(ClaimTypes.NameIdentifier, UserId.ToString()),
+            new Claim(ClaimTypes.Name, "Harness Rider"), new Claim("name", "Harness Rider"),
+            .. AccessClaims.ToClaims(snapshot)
+        ], AuthenticationScheme, ClaimTypes.Name, ClaimTypes.Role));
+    }
 
     public sealed class HarnessAuthenticationHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
         : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
@@ -549,10 +645,10 @@ public sealed class DisplaySettingsBrowserHostTests
                 distance, distance / moving.TotalSeconds, samples.Max(s => s.Speed), 40, Items.Select(i => new Stats.RiderSessionItemDTO(i.Id, i.Name)).ToList());
         }
 
-        public Task<Stats.RiderSessionsPageDTO> ListAsync(Guid? facilityId, DateTimeOffset? from, DateTimeOffset? to, int offset, int pageSize,
+        public Task<Stats.RiderSessionsPageDTO> ListAsync(Guid? riderId, Guid? facilityId, DateTimeOffset? from, DateTimeOffset? to, int offset, int pageSize,
             CancellationToken cancellationToken = default) => Task.FromResult(new Stats.RiderSessionsPageDTO([Summary()], null));
 
-        public Task<Stats.RiderSessionDetailDTO?> GetAsync(Guid id, CancellationToken cancellationToken = default)
+        public Task<Stats.RiderSessionDetailDTO?> GetAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default)
         {
             if (id != SampleSessionId) return Task.FromResult<Stats.RiderSessionDetailDTO?>(null);
             var entries = Entries();
@@ -567,16 +663,16 @@ public sealed class DisplaySettingsBrowserHostTests
             return Task.FromResult<Stats.RiderSessionDetailDTO?>(new(Summary(), bests));
         }
 
-        public Task<IReadOnlyList<Stats.RiderSessionEntryDTO>> GetEntriesAsync(Guid id, Guid? statisticsItemId, CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyList<Stats.RiderSessionEntryDTO>> GetEntriesAsync(Guid? riderId, Guid id, Guid? statisticsItemId, CancellationToken cancellationToken = default) =>
             Task.FromResult(Entries());
 
-        public Task<Stats.RiderSessionSamplesDTO> GetSamplesAsync(Guid id, CancellationToken cancellationToken = default) =>
+        public Task<Stats.RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult(new Stats.RiderSessionSamplesDTO(Samples(), false));
 
-        public Task<Stats.RiderItemTrendDTO> GetTrendAsync(Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
+        public Task<Stats.RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
             Task.FromResult(new Stats.RiderItemTrendDTO(statisticsItemId, []));
 
-        public Task<IReadOnlyList<Guid>> GetSelectedItemsAsync(CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyList<Guid>> GetSelectedItemsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<Guid>>(_selected.ToList());
 
         public Task<IReadOnlyList<Guid>> SaveSelectedItemsAsync(IReadOnlyList<Guid> statisticsItemIds, CancellationToken cancellationToken = default)
@@ -585,6 +681,9 @@ public sealed class DisplaySettingsBrowserHostTests
             _selected.AddRange(statisticsItemIds);
             return Task.FromResult<IReadOnlyList<Guid>>(_selected.ToList());
         }
+
+        public Task<Stats.RiderProfileDTO?> GetRiderProfileAsync(Guid riderId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(riderId == CoachedRiderId ? new Stats.RiderProfileDTO(CoachedRiderId, "Kari Rider", false) : null);
     }
 
     public sealed class FakeFacilityService : IFacilityService
@@ -627,13 +726,6 @@ public sealed class DisplaySettingsBrowserHostTests
                 new(Guid.NewGuid(), "200m", "Sprint rider", "Harness Arena", TimeSpan.FromSeconds(11.412), 63.09),
                 new(Guid.NewGuid(), "1000m", "Kilo rider", "Harness Arena", TimeSpan.FromSeconds(64.25), 56.03),
                 new(Guid.NewGuid(), "4000m", "Pursuit rider", "Harness Arena", TimeSpan.FromSeconds(272.8), 52.79)
-            ]);
-        // Repeated Oslo hour, base SI/API units: metres, km/h, UTC DateTime.
-        public Task<IEnumerable<SampleView>> GetSamplesAsync(DateTime? cursor, bool isNextPage, int pageSize, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IEnumerable<SampleView>>(
-            [
-                new() { Time = new DateTime(2026, 10, 25, 0, 30, 0, DateTimeKind.Utc), TransponderLabel = "Sample before fall-back", StartPoint = "Start", EndPoint = "Finish", Distance = 250, Duration = TimeSpan.FromSeconds(20), Speed = 45 },
-                new() { Time = new DateTime(2026, 10, 25, 1, 30, 0, DateTimeKind.Utc), TransponderLabel = "Sample after fall-back", StartPoint = "Start", EndPoint = "Finish", Distance = 1000, Duration = TimeSpan.FromSeconds(100), Speed = 36 }
             ]);
     }
 

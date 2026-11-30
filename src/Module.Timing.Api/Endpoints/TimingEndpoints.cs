@@ -8,8 +8,6 @@ internal static class TimingEndpoints
             .WithTags(["Timing"]);
 
         timing.MapInstallationEndpoints();
-        timing.MapAgentEdnpoints();
-        timing.MapSampleEndpoints();
         timing.MapPassingEndpoints();
         timing.MapTransponderEdnpoints();
         timing.MapTransponderStatusEndpoints();
@@ -17,5 +15,6 @@ internal static class TimingEndpoints
         timing.MapTimingAdministrationEndpoints();
         timing.MapRejectedPassingEndpoints();
         timing.MapLoopHealthEndpoints();
+        timing.MapTranspondersSeenEndpoints();
     }
 }

@@ -32,7 +32,7 @@ public sealed class RiderSessionServiceTests
             };
         });
 
-        var page = await new RiderSessionService(statistics).ListAsync(facility, null, null, 20, 20);
+        var page = await new RiderSessionService(statistics).ListAsync(null, facility, null, null, 20, 20);
 
         var session = Assert.Single(page.Sessions);
         Assert.Equal(TimeSpan.FromMinutes(40), session.TimeOnTrack);
@@ -55,8 +55,8 @@ public sealed class RiderSessionServiceTests
             : throw new ApiException("Not found", 404, "", new Dictionary<string, IEnumerable<string>>(), null));
         var service = new RiderSessionService(statistics);
 
-        Assert.Null(await service.GetAsync(Guid.NewGuid()));
-        var detail = (await service.GetAsync(mine))!;
+        Assert.Null(await service.GetAsync(null, Guid.NewGuid()));
+        var detail = (await service.GetAsync(null, mine))!;
         Assert.Equal(TimeSpan.Zero, detail.Session.TimeOnTrack);
         Assert.Equal([TimeSpan.FromSeconds(18.2), null], detail.Bests.Select(b => b.BestDuration));
     }

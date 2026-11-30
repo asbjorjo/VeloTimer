@@ -15,6 +15,7 @@ using VeloTime.Module.Statistics.Storage;
 using VeloTime.Module.Statistics.Api.Endpoints;
 using ZiggyCreatures.Caching.Fusion;
 using ZiggyCreatures.Caching.Fusion.Serialization.SystemTextJson;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Statistics.Api.Test;
 
@@ -46,6 +47,8 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
         }));
         builder.ConfigureServices(services =>
         {
+            // Access snapshots from the test principal (former realm roles and permission claims).
+            services.UseLegacyTestAccess();
             // Endpoint tests use SQLite/in-memory services, not the PostgreSQL
             // outbox. Real transactional messaging tests must keep these services.
             foreach (var descriptor in services.Where(descriptor => descriptor.ServiceType == typeof(IHostedService)
