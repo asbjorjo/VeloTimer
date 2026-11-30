@@ -480,6 +480,12 @@ Facility is optional. The new API uses metres and metres per second; the UI
 formats values using locale and display preferences. Existing statistics endpoints
 retain their contracts. See the [public API contract](api/statistics-public-contract.md).
 
+The Today page ranks today's public riders by lap count or distance through the anonymous BFF route
+`GET /api/statistics/lap-totals?from=...&facilityId=...&measure=laps|distance&limit=...`
+(facility optional), which forwards to the Statistics lap-totals query for that facility or
+`/api/statistics/public/lap-totals` across all facilities. Windows running up to now are reused for
+`Statistics:PublicLiveTotalsCacheSeconds` (default 15).
+
 Cookie-authenticated operations:
 
 * `GET /api/facilities/{facilityId}/installations`

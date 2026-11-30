@@ -213,7 +213,7 @@ public sealed class PublicFacilityStatisticsTests
     }
 
     [Fact]
-    public async Task AllTimeListsAreReusedWhileWindowedListsStayLive()
+    public async Task AllTimeAndRunningListsAreReusedWhileClosedWindowsStayLive()
     {
         await using var host = await PublicStatisticsTestHost.CreateAsync(hallOfFameCacheSeconds: 300);
         var lap = Config("Lap");
@@ -221,9 +221,12 @@ public sealed class PublicFacilityStatisticsTests
         await host.SeedAsync(Entry(lap, rider, 20, T0, distance: 250));
         using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
         var window = $"from={Format(T0.AddHours(-1))}";
+        var closed = window + $"&to={Format(T0.AddHours(1))}";
         Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single((await Get<PublicLeaderboardDTO>(client, Leaderboard(lap.StatisticsItemId, ""))).Rows).Duration);
         Assert.Equal(1, Assert.Single((await Get<PublicLapTotalsDTO>(client, LapTotals(""))).Rows).LapCount);
         Assert.Equal(1, Assert.Single((await Get<PublicLapTotalsDTO>(client, LapTotals(window))).Rows).LapCount);
+        Assert.Equal(1, Assert.Single((await Get<PublicLapTotalsDTO>(client, AllLapTotals(window))).Rows).LapCount);
+        Assert.Equal(1, Assert.Single((await Get<PublicLapTotalsDTO>(client, LapTotals(closed))).Rows).LapCount);
 
         await host.MutateAsync(storage =>
         {
@@ -234,7 +237,11 @@ public sealed class PublicFacilityStatisticsTests
         });
         Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single((await Get<PublicLeaderboardDTO>(client, Leaderboard(lap.StatisticsItemId, ""))).Rows).Duration);
         Assert.Equal(1, Assert.Single((await Get<PublicLapTotalsDTO>(client, LapTotals(""))).Rows).LapCount);
-        Assert.Equal(2, Assert.Single((await Get<PublicLapTotalsDTO>(client, LapTotals(window))).Rows).LapCount);
+        // A window running up to now (Today) is reused for Statistics:PublicLiveTotalsCacheSeconds; a closed one is live.
+        Assert.Equal(1, Assert.Single((await Get<PublicLapTotalsDTO>(client, LapTotals(window))).Rows).LapCount);
+        Assert.Equal(1, Assert.Single((await Get<PublicLapTotalsDTO>(client, AllLapTotals(window))).Rows).LapCount);
+        Assert.Equal(2, Assert.Single((await Get<PublicLapTotalsDTO>(client, LapTotals(closed))).Rows).LapCount);
+        Assert.Equal(2, Assert.Single((await Get<PublicLapTotalsDTO>(client, AllLapTotals(closed))).Rows).LapCount);
         Assert.Equal(TimeSpan.FromSeconds(15), Assert.Single((await Get<PublicLeaderboardDTO>(client,
             Leaderboard(lap.StatisticsItemId, "&" + window))).Rows).Duration);
     }
@@ -297,6 +304,12 @@ public sealed class PublicFacilityStatisticsTests
         Assert.Equal(new[] { 1, 2, 3, 3 }, distance.Rows.Select(row => row.Rank));
         Assert.Equal(laps.Rows.Take(2).Select(row => row.ProfileName),
             (await Get<PublicLapTotalsDTO>(client, LapTotals(window + "&limit=2&measure=laps"))).Rows.Select(row => row.ProfileName));
+
+        // Every facility: the same rules without the facility filter, so Elsewhere's lap counts too.
+        var everywhere = await Get<PublicLapTotalsDTO>(client, AllLapTotals(window));
+        Assert.Equal(new[] { "Many short", "Few long", "Tie A", "Tie B", "Elsewhere" }, everywhere.Rows.Select(row => row.ProfileName));
+        Assert.Equal(new long[] { 4, 2, 2, 2, 1 }, everywhere.Rows.Select(row => row.LapCount));
+        Assert.Equal(new[] { 1, 2, 2, 2, 5 }, everywhere.Rows.Select(row => row.Rank));
 
         // Open window: Few long gains the two outside entries (4 laps, 2400 m) and wins the count tie on distance.
         var all = await Get<PublicLapTotalsDTO>(client, LapTotals(""));
@@ -402,6 +415,9 @@ public sealed class PublicFacilityStatisticsTests
             Totals("from=2026-01-01T01:00:00Z&to=2026-01-01T00:00:00Z"),
             Totals("from=2026-01-01"),
             Totals("itemId=" + item),
+            PublicFacilityStatisticsQuery.AllFacilitiesLapTotalsPath + "?facilityId=" + facility,
+            PublicFacilityStatisticsQuery.AllFacilitiesLapTotalsPath + "?measure=count",
+            PublicFacilityStatisticsQuery.AllFacilitiesLapTotalsPath + "?from=2026-01-01",
         };
     }
 
@@ -431,6 +447,12 @@ public sealed class PublicFacilityStatisticsTests
         Assert.Null(parsed.To);
         Assert.Equal("distance", PublicFacilityStatisticsQuery.ToQuery(
             new PublicLapTotalsRequest(Facility, null, null, 10, PublicLapTotalsMeasure.Distance))["measure"]);
+        var everywhere = PublicFacilityStatisticsQuery.ToQuery(new PublicLapTotalsRequest(null, from, null, 10, PublicLapTotalsMeasure.Laps));
+        Assert.True(PublicFacilityStatisticsQuery.TryParseAllFacilityLapTotals(
+            everywhere.ToDictionary(pair => pair.Key, pair => (string?)pair.Value), out var totals, out _));
+        Assert.Null(totals!.FacilityId);
+        Assert.Equal(from, totals.From);
+        Assert.False(PublicFacilityStatisticsQuery.TryParseLapTotals(null, everywhere.ToDictionary(pair => pair.Key, pair => (string?)pair.Value), out _, out _));
         Assert.Throws<ArgumentException>(() => PublicFacilityStatisticsQuery.ToQuery(
             new PublicLatestRequest(Facility, Guid.NewGuid(), 0)));
         Assert.Throws<ArgumentException>(() => PublicFacilityStatisticsQuery.ToQuery(
@@ -447,6 +469,9 @@ public sealed class PublicFacilityStatisticsTests
 
     private static string LapTotals(string query) =>
         PublicFacilityStatisticsQuery.LapTotalsPath(Facility) + "?" + query;
+
+    private static string AllLapTotals(string query) =>
+        PublicFacilityStatisticsQuery.AllFacilitiesLapTotalsPath + "?" + query;
 
     private static string Format(DateTime utc) => Uri.EscapeDataString(new DateTimeOffset(utc).ToString("O"));
 

@@ -30,6 +30,11 @@
         },
         {
           "audience": "everyone",
+          "en": "Today now ranks the riders with the most laps today. Switch to rank them by distance instead.",
+          "nb": "I dag rangerer nå rytterne med flest runder i dag. Bytt for å rangere dem etter distanse i stedet."
+        },
+        {
+          "audience": "everyone",
           "en": "Each facility has its own time zone, so Today counts the day the way the facility does.",
           "nb": "Hvert anlegg har sin egen tidssone, så I dag teller døgnet slik anlegget gjør."
         },

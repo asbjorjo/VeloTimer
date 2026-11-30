@@ -1578,4 +1578,13 @@
   <data name="ReleaseAudienceRiders" xml:space="preserve"><value>For riders</value></data>
   <data name="ReleaseAudienceCoaches" xml:space="preserve"><value>For coaches</value></data>
   <data name="ReleaseAudienceAdmins" xml:space="preserve"><value>For facility admins</value></data>
+  <data name="TodayLaps" xml:space="preserve"><value>Laps today</value></data>
+  <data name="TodayLapsHelp" xml:space="preserve"><value>Public riders with the most laps or the longest distance today.</value></data>
+  <data name="TodayLapsRankBy" xml:space="preserve"><value>Rank by</value></data>
+  <data name="TodayLapsByLaps" xml:space="preserve"><value>Laps</value></data>
+  <data name="TodayLapsByDistance" xml:space="preserve"><value>Distance</value></data>
+  <data name="TodayLapsLoading" xml:space="preserve"><value>Loading today’s laps</value></data>
+  <data name="TodayLapsEmpty" xml:space="preserve"><value>No laps yet today.</value></data>
+  <data name="TodayLapsUnavailable" xml:space="preserve"><value>Lap counts are not available yet.</value></data>
+  <data name="TodayLapsLoadFailed" xml:space="preserve"><value>Today’s laps could not be loaded.</value></data>
 </root>

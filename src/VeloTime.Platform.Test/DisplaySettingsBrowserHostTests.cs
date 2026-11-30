@@ -737,6 +737,26 @@ public sealed class DisplaySettingsBrowserHostTests
                 new(Guid.NewGuid(), "1000m", "Kilo rider", "Harness Arena", TimeSpan.FromSeconds(64.25), 56.03),
                 new(Guid.NewGuid(), "4000m", "Pursuit rider", "Harness Arena", TimeSpan.FromSeconds(272.8), 52.79)
             ]);
+        public Task<Stats.PublicLapTotalsDTO> GetLapTotalsAsync(Stats.PublicLapTotalsRequest request, CancellationToken cancellationToken = default)
+        {
+            Stats.PublicLapTotalsRowDTO[] rows =
+            [
+                new(0, "Harness rider", 112, 28_000), new(0, "Second rider", 96, 24_000), new(0, "Third rider", 96, 24_250),
+                new(0, "Kilo rider", 71, 17_750), new(0, "Sprint rider", 40, 10_000), new(0, "Pursuit rider", 38, 12_160)
+            ];
+            var ordered = request.Measure == Stats.PublicLapTotalsMeasure.Distance
+                ? rows.OrderByDescending(row => row.TotalDistanceMetres).ThenByDescending(row => row.LapCount).ToArray()
+                : rows.OrderByDescending(row => row.LapCount).ThenByDescending(row => row.TotalDistanceMetres).ToArray();
+            var ranked = new List<Stats.PublicLapTotalsRowDTO>();
+            for (var index = 0; index < ordered.Length && index < request.Limit; index++)
+            {
+                var tied = index > 0 && (request.Measure == Stats.PublicLapTotalsMeasure.Distance
+                    ? ordered[index].TotalDistanceMetres == ordered[index - 1].TotalDistanceMetres
+                    : ordered[index].LapCount == ordered[index - 1].LapCount);
+                ranked.Add(ordered[index] with { Rank = tied ? ranked[index - 1].Rank : index + 1 });
+            }
+            return Task.FromResult(new Stats.PublicLapTotalsDTO(true, ItemId, ranked));
+        }
     }
 
     public sealed class FakeTransponderOwnerService : ITransponderOwnerService

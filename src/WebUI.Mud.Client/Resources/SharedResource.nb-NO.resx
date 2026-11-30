@@ -1578,4 +1578,13 @@
   <data name="ReleaseAudienceRiders" xml:space="preserve"><value>For ryttere</value></data>
   <data name="ReleaseAudienceCoaches" xml:space="preserve"><value>For trenere</value></data>
   <data name="ReleaseAudienceAdmins" xml:space="preserve"><value>For anleggsadministratorer</value></data>
+  <data name="TodayLaps" xml:space="preserve"><value>Dagens runder</value></data>
+  <data name="TodayLapsHelp" xml:space="preserve"><value>Offentlige ryttere med flest runder eller lengst distanse i dag.</value></data>
+  <data name="TodayLapsRankBy" xml:space="preserve"><value>Ranger etter</value></data>
+  <data name="TodayLapsByLaps" xml:space="preserve"><value>Runder</value></data>
+  <data name="TodayLapsByDistance" xml:space="preserve"><value>Distanse</value></data>
+  <data name="TodayLapsLoading" xml:space="preserve"><value>Laster inn dagens runder</value></data>
+  <data name="TodayLapsEmpty" xml:space="preserve"><value>Ingen runder ennå i dag.</value></data>
+  <data name="TodayLapsUnavailable" xml:space="preserve"><value>Rundetelling er ikke tilgjengelig ennå.</value></data>
+  <data name="TodayLapsLoadFailed" xml:space="preserve"><value>Dagens runder kunne ikke lastes inn.</value></data>
 </root>

@@ -87,6 +87,26 @@ public class StatisticsService(
         }, cancellationToken);
     }
 
+    public Task<Contracts.PublicLapTotalsDTO> GetLapTotalsAsync(Contracts.PublicLapTotalsRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var query = Contracts.PublicFacilityStatisticsQuery.ToQuery(request);
+        string? Value(string key) => query.TryGetValue(key, out var value) ? value : null;
+        return PublicCall(async () =>
+        {
+            var response = request.FacilityId is { } facility
+                ? await statistics.GetPublicFacilityLapTotalsAsync(facility.ToString("D"), Value("from"), Value("to"),
+                    Value("limit"), Value("measure"), cancellationToken)
+                : await statistics.GetPublicLapTotalsAsync(Value("from"), Value("to"), Value("limit"), Value("measure"),
+                    cancellationToken);
+            if (response.Rows.Count > request.Limit)
+                throw new HttpRequestException("The lap totals response exceeded its row limit.", null, HttpStatusCode.BadGateway);
+            return new Contracts.PublicLapTotalsDTO(response.IsAvailable, response.StatisticsItemId,
+                response.Rows.Select(row => new Contracts.PublicLapTotalsRowDTO(row.Rank, row.ProfileName, row.LapCount,
+                    row.TotalDistanceMetres)).ToList());
+        }, cancellationToken);
+    }
+
     private static Contracts.PublicStatisticsCursorDTO? MapCursor(PublicStatisticsCursorDTO? cursor)
     {
         if (cursor is null) return null;

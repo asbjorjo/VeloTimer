@@ -44,6 +44,7 @@ public sealed class WebUiEndpointAuthorizationTests
         "GET /api/statistics/activity",
         "GET /api/statistics/best-results",
         "GET /api/statistics/hall-of-fame",
+        "GET /api/statistics/lap-totals",
         "GET /api/statistics/public/discovery",
         "GET /api/statistics/public/results",
         // Notices: anyone reads the banner and hides a notice (a cookie when signed out, the API when signed in).

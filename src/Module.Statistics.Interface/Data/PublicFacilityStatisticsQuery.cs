@@ -17,6 +17,8 @@ public static class PublicFacilityStatisticsQuery
     public static string LatestPath(Guid facilityId) => $"/api/statistics/public/facilities/{facilityId:D}/latest";
     public static string LeaderboardPath(Guid facilityId) => $"/api/statistics/public/facilities/{facilityId:D}/leaderboard";
     public static string LapTotalsPath(Guid facilityId) => $"/api/statistics/public/facilities/{facilityId:D}/lap-totals";
+    /// <summary>Lap totals over every facility (the Today page with all facilities selected).</summary>
+    public const string AllFacilitiesLapTotalsPath = "/api/statistics/public/lap-totals";
 
     public static bool TryParseLatest(string? facilityId, IReadOnlyDictionary<string, string?> query,
         out PublicLatestRequest? request, out Dictionary<string, string[]> errors)
@@ -42,10 +44,19 @@ public static class PublicFacilityStatisticsQuery
     }
 
     public static bool TryParseLapTotals(string? facilityId, IReadOnlyDictionary<string, string?> query,
+        out PublicLapTotalsRequest? request, out Dictionary<string, string[]> errors) =>
+        TryParseLapTotals(facilityId, true, query, out request, out errors);
+
+    /// <summary>Lap totals across every facility: the same query without a facility.</summary>
+    public static bool TryParseAllFacilityLapTotals(IReadOnlyDictionary<string, string?> query,
+        out PublicLapTotalsRequest? request, out Dictionary<string, string[]> errors) =>
+        TryParseLapTotals(null, false, query, out request, out errors);
+
+    private static bool TryParseLapTotals(string? facilityId, bool facilityRequired, IReadOnlyDictionary<string, string?> query,
         out PublicLapTotalsRequest? request, out Dictionary<string, string[]> errors)
     {
         errors = Unsupported(query, "from", "to", "limit", "measure");
-        var facility = Facility(facilityId, errors);
+        Guid? facility = facilityRequired ? Facility(facilityId, errors) : null;
         var (from, to) = Window(query, errors);
         var limit = Limit(query, DefaultLapTotalsLimit, errors);
         var measure = PublicLapTotalsMeasure.Laps;
@@ -85,7 +96,9 @@ public static class PublicFacilityStatisticsQuery
             ["measure"] = request.Measure == PublicLapTotalsMeasure.Distance ? "distance" : "laps"
         };
         AddWindow(values, request.From, request.To);
-        return Checked(values, query => TryParseLapTotals(request.FacilityId.ToString("D"), query, out _, out _));
+        return Checked(values, query => request.FacilityId is { } facility
+            ? TryParseLapTotals(facility.ToString("D"), query, out _, out _)
+            : TryParseAllFacilityLapTotals(query, out _, out _));
     }
 
     /// <summary>Accepts only timestamps with an explicit offset or Z; returns the UTC instant.</summary>

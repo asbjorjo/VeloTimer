@@ -113,10 +113,17 @@ entry's `TimeEnd`; an omitted bound is open. An unknown item at the facility ret
 All-time requests (neither `from` nor `to`) for `leaderboard` and `lap-totals` reuse the computed result per
 facility, item or measure, and limit for `Statistics:PublicLeaderboardCacheSeconds` (default 300; 0 disables), the
 same setting and eviction tags as the Hall of Fame, so new results can take up to that long to appear there.
-Windowed requests and `latest` are always computed live.
+`lap-totals` with `from` and no `to` (a window running up to now, such as today) reuses its result per start,
+facility selection, measure and limit for `Statistics:PublicLiveTotalsCacheSeconds` (default 15; 0 disables), so
+pages polled by many viewers cost one grouped pass per interval. Other windowed requests and `latest` are always
+computed live.
 
-The endpoints add no WebUI BFF routes; the Displays module (phase 3) consumes them through the generated
-Statistics client.
+`GET /public/lap-totals?from&to&limit&measure` (operation `GetPublicLapTotals`) is the same lap-totals query over
+every facility: same validation, rules, ordering and caching, without the facility filter. The WebUI Today page
+reads it (or the facility route) through the BFF `GET /api/statistics/lap-totals?from&facilityId&measure&limit`
+for today's lap count and distance ranking.
+
+The Displays module (phase 3) consumes the facility endpoints through the generated Statistics client.
 
 ## Facility-specific Lap distance and Statistics definition contract
 

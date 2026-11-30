@@ -10,6 +10,7 @@ internal static class StatisticsEndpoints
         endpoints.MapGet("/statistics/public/discovery", GetPublicDiscovery).AllowAnonymous();
         endpoints.MapGet("/statistics/public/results", GetPublicResults).AllowAnonymous();
         endpoints.MapGet("/statistics/hall-of-fame", GetHallOfFame).AllowAnonymous();
+        endpoints.MapGet("/statistics/lap-totals", GetLapTotals).AllowAnonymous();
 
         endpoints.MapGet("/statistics/best-results", async (IStatisticsService statistics, CancellationToken cancellationToken,
             Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null) =>
@@ -43,6 +44,25 @@ internal static class StatisticsEndpoints
             return Results.ValidationProblem(errors);
         return await PublicResponse(http, async () =>
             Results.Ok(await statistics.GetHallOfFameAsync(request, cancellationToken)));
+    }
+
+    /// <summary>Today's lap count and distance ranking: the Statistics lap-totals query, optionally at one facility.</summary>
+    private static async Task<IResult> GetLapTotals(HttpContext http, IStatisticsService statistics,
+        CancellationToken cancellationToken)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        var duplicates = http.Request.Query.Where(pair => pair.Value.Count != 1)
+            .ToDictionary(pair => pair.Key, _ => new[] { "Supply each parameter exactly once." });
+        if (duplicates.Count != 0) return Results.ValidationProblem(duplicates);
+        var values = http.Request.Query.ToDictionary(pair => pair.Key, pair => (string?)pair.Value[0]);
+        PublicLapTotalsRequest? request;
+        Dictionary<string, string[]> errors;
+        var valid = values.Remove("facilityId", out var facilityId)
+            ? PublicFacilityStatisticsQuery.TryParseLapTotals(facilityId, values, out request, out errors)
+            : PublicFacilityStatisticsQuery.TryParseAllFacilityLapTotals(values, out request, out errors);
+        if (!valid) return Results.ValidationProblem(errors);
+        return await PublicResponse(http, async () =>
+            Results.Ok(await statistics.GetLapTotalsAsync(request!, cancellationToken)));
     }
 
     private static async Task<IResult> GetPublicDiscovery(HttpContext http, IStatisticsService statistics,
