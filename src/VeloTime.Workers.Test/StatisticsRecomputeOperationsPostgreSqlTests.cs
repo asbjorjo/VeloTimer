@@ -9,6 +9,7 @@ using VeloTime.Module.Statistics.Handlers;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service;
+using VeloTime.Module.Statistics.Service.Live;
 using VeloTime.Module.Statistics.Service.Recompute;
 using VeloTime.Module.Statistics.Storage;
 using VeloTime.Module.Timing.Interface.Messages;
@@ -258,6 +259,7 @@ public sealed class StatisticsRecomputeOperationsPostgreSqlTests : IAsyncLifetim
         await history.EvictAsync([Installation], [Facility]);
         return await new StatisticsRecomputeService(db, history, new StatisticsOwnershipService(db, new NoOwners()),
             Microsoft.Extensions.Options.Options.Create(new StatisticsRecomputeOptions()),
+            Microsoft.Extensions.Options.Options.Create(new RiderLiveOptions()), new RecordingRiderLiveHints(),
             Metrics(), NullLogger<StatisticsRecomputeService>.Instance, time).ProcessNextAsync(CancellationToken.None);
     }
 

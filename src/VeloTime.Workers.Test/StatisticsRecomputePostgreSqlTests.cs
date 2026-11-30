@@ -8,6 +8,7 @@ using VeloTime.Module.Facilities.Interface.Messages;
 using VeloTime.Module.Statistics.Handlers;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service;
+using VeloTime.Module.Statistics.Service.Live;
 using VeloTime.Module.Statistics.Service.Recompute;
 using VeloTime.Module.Statistics.Storage;
 using VeloTime.Module.Timing.Interface.Messages;
@@ -30,6 +31,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     private readonly ServiceProvider services;
     private readonly Source source = new();
     private readonly Owners owners = new();
+    private readonly RecordingRiderLiveHints hints = new();
     private readonly ManualTime time = new(new DateTimeOffset(2026, 11, 21, 0, 0, 0, TimeSpan.Zero));
     private string admin = "";
     private string connection = "";
@@ -179,6 +181,33 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     }
 
     [PostgreSqlStatisticsFact]
+    public async Task ACommittedRecomputeHintsTheOwnerOfARecentSessionOnly()
+    {
+        var rider = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        owners.Periods.Add(new(Guid.NewGuid(), rider, owner, new DateTimeOffset(T0.AddMinutes(-1)), null));
+        var unowned = Guid.NewGuid();
+        await DefineLapAsync();
+        await RecordAsync(rider, 0, 20, 41);
+        await RecordAsync(unowned, 0, 20);
+
+        await StepAsync();
+        await StepAsync();
+        var hint = Assert.Single(hints.Published);
+        Assert.Equal(owner, hint.RiderId);
+        Assert.Equal(DateTimeKind.Utc, hint.LatestPassingUtc.Kind);
+        await using (var db = Db())
+            Assert.Equal((await db.Set<PassingFact>().Where(f => f.TransponderId == rider).MaxAsync(f => f.Time)), hint.LatestPassingUtc);
+
+        // A recompute of a session that ended before the window sends nothing.
+        hints.Published.Clear();
+        time.Advance(TimeSpan.FromDays(1));
+        await RecordAsync(rider, 60);
+        await StepAsync();
+        Assert.Empty(hints.Published);
+    }
+
+    [PostgreSqlStatisticsFact]
     public async Task CourseConfigChangeRecomputesOnlyTranspondersAtThatFacility()
     {
         var other = Guid.NewGuid();
@@ -311,6 +340,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         await history.EvictAsync([Installation, .. source.Assignments.Keys], [Facility]);
         return await new StatisticsRecomputeService(db, history, new StatisticsOwnershipService(db, owners),
             Microsoft.Extensions.Options.Options.Create(new StatisticsRecomputeOptions()),
+            Microsoft.Extensions.Options.Options.Create(new RiderLiveOptions()), hints,
             Metrics(), NullLogger<StatisticsRecomputeService>.Instance, time).ProcessNextAsync(CancellationToken.None);
     }
 

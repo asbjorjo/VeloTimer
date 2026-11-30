@@ -3,6 +3,7 @@ using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Service.Live;
 using VeloTime.Module.Statistics.Service.Recompute;
 using VeloTime.Module.Statistics.Storage;
 
@@ -54,6 +55,8 @@ public sealed class StatisticsRecomputeService(
     StatisticsConfigurationHistory configuration,
     StatisticsOwnershipService ownership,
     IOptions<StatisticsRecomputeOptions> options,
+    IOptions<RiderLiveOptions> liveOptions,
+    IRiderLiveHints liveHints,
     Metrics metrics,
     ILogger<StatisticsRecomputeService> logger,
     TimeProvider? timeProvider = null)
@@ -100,13 +103,15 @@ public sealed class StatisticsRecomputeService(
             await transaction.CreateSavepointAsync("statistics_recompute", cancellationToken);
             var from = requests.Any(r => r.FromUtc is null) ? null : requests.Min(r => r.FromUtc);
             var to = requests.Any(r => r.ToUtc is null) ? null : requests.Max(r => r.ToUtc);
-            await RecomputeAsync(transponder, from, to, cancellationToken);
+            var hints = await RecomputeAsync(transponder, from, to, cancellationToken);
             var ids = requests.Select(r => r.Id).ToArray();
             await storage.Set<RecomputeRequest>().Where(r => ids.Contains(r.Id)).ExecuteDeleteAsync(cancellationToken);
             await StatisticsOperations.MarkJobsCompletedAsync(storage, requests
                 .Where(r => r.Reason == RecomputeReason.Manual && r.CausationId is not null)
                 .Select(r => r.CausationId!.Value).Distinct().ToList(), time.GetUtcNow().UtcDateTime, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            // After the commit, so a stream that re-reads on the hint sees the new rows.
+            await liveHints.PublishAsync(hints, CancellationToken.None);
             return new(RecomputeStepOutcome.Recomputed, transponder);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
@@ -210,9 +215,11 @@ public sealed class StatisticsRecomputeService(
 
     /// <summary>
     /// Recomputes every riding session of the transponder that overlaps [from, to] (null bounds are
-    /// unbounded). Must run in the caller's transaction, holding the transponder lock.
+    /// unbounded). Must run in the caller's transaction, holding the transponder lock. Returns the live hints to
+    /// publish once the transaction commits: one per rider owning a changed session that ended within
+    /// <see cref="RiderLiveOptions.HintWindow"/>.
     /// </summary>
-    public async Task RecomputeAsync(Guid transponderId, DateTime? from, DateTime? to, CancellationToken cancellationToken)
+    public async Task<IReadOnlyCollection<RiderLiveHint>> RecomputeAsync(Guid transponderId, DateTime? from, DateTime? to, CancellationToken cancellationToken)
     {
         using var activity = Instrumentation.Source.StartActivity("Recompute");
         activity?.SetTag("TransponderId", transponderId);
@@ -220,7 +227,7 @@ public sealed class StatisticsRecomputeService(
         var facts = storage.Set<PassingFact>().AsNoTracking().Where(f => f.TransponderId == transponderId);
         var start = from ?? await facts.MinAsync(f => (DateTime?)f.Time, cancellationToken);
         var end = to ?? await facts.MaxAsync(f => (DateTime?)f.Time, cancellationToken);
-        if (start is null || end is null) return; // No facts, so nothing can be derived.
+        if (start is null || end is null) return []; // No facts, so nothing can be derived.
 
         // Expand to whole clusters of the transponder's passings (all facilities). Every facility session
         // lies inside one cluster, and clusters only grow, so every stored row lies inside one too.
@@ -335,6 +342,7 @@ public sealed class StatisticsRecomputeService(
         storage.ChangeTracker.Clear();
 
         var changed = sessionPlan.Changed + samplePlan.Changed + entryPlan.Changed;
+        var hints = changed == 0 ? [] : LiveHints(sessions.Concat(sessionPlan.Deletes), now);
         metrics.RecomputeCommitted(stopwatch.Elapsed.TotalMilliseconds, unresolved, rejections.Count, changed, reviews.Count);
         activity?.SetTag("Passings", loaded.Count);
         activity?.SetTag("Unresolved", unresolved);
@@ -345,6 +353,22 @@ public sealed class StatisticsRecomputeService(
         logger.LogDebug("Recomputed transponder {TransponderId} over {Start:o}..{End:o}: {Passings} passings ({Unresolved} unresolved), " +
             "{Sessions} sessions, {Samples} samples, {Entries} entries, {Changed} rows changed, {Rejected} rejected candidates",
             transponderId, clusterStart, clusterEnd, loaded.Count, unresolved, sessions.Count, samples.Count, entries.Count, changed, rejections.Count);
+        return hints;
+    }
+
+    /// <summary>
+    /// One hint per owner of the recomputed sessions that ended within the hint window. Entries carry the owner at
+    /// their own time, but an ownership change inside a live session is rare enough that session owners suffice;
+    /// the stream re-reads by owner anyway.
+    /// </summary>
+    private IReadOnlyCollection<RiderLiveHint> LiveHints(IEnumerable<RidingSession> sessions, DateTime now)
+    {
+        var since = now - liveOptions.Value.HintWindow;
+        return sessions
+            .Where(s => s.StatsProfileUserId is not null && s.TimeEnd >= since)
+            .GroupBy(s => s.StatsProfileUserId!.Value)
+            .Select(g => new RiderLiveHint(g.Key, DateTime.SpecifyKind(g.Max(s => s.TimeEnd), DateTimeKind.Utc)))
+            .ToList();
     }
 
     /// <summary>
