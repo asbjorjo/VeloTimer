@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.98"></a>
+## [2.1.0-alpha.98](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.98) (2026-11-30)
+
+### Bug Fixes
+
+* **statistics:** make the Hall of Fame index migration re-runnable ([#229](https://www.github.com/asbjorjo/VeloTimer/issues/229)) ([fd0c5d1](https://www.github.com/asbjorjo/VeloTimer/commit/fd0c5d1d6d330e4570c6f75592b9e1a7f027714c))
+
 <a name="2.1.0-alpha.97"></a>
 ## [2.1.0-alpha.97](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.97) (2026-11-30)
 
