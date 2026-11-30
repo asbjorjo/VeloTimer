@@ -200,6 +200,15 @@ public class StatisticsDbContext : BaseDbContext
             e.HasIndex(s => new { s.Speed, s.Id })
                 .IsCreatedConcurrently()
                 .HasDatabaseName("ix_statistics_entry_speed_id");
+            // Admin entries filtered by statistics item and sorted by duration or speed: keyset
+            // pages scan only that item's entries in order, instead of walking the global sort
+            // index and fetching rows from every other item to discard them.
+            e.HasIndex(s => new { s.StatisticsItemId, s.Duration, s.Id })
+                .IsCreatedConcurrently()
+                .HasDatabaseName("ix_statistics_entry_item_duration_id");
+            e.HasIndex(s => new { s.StatisticsItemId, s.Speed, s.Id })
+                .IsCreatedConcurrently()
+                .HasDatabaseName("ix_statistics_entry_item_speed_id");
             // A rider's results in one riding session.
             e.HasIndex(s => new { s.SessionId, s.StatsProfileUserId })
                 .HasDatabaseName("ix_statistics_entry_session");
