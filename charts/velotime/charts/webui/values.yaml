@@ -19,6 +19,20 @@ httpRoute:
     - path:
         type: PathPrefix
         value: /
+  # Live streams (Server-Sent Events) stay open for hours: no request timeout on their routes. They send a
+  # heartbeat every 15 s, which keeps idle timeouts away.
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /api/me/live
+    - path:
+        type: PathPrefix
+        value: /api/coach/live
+    - path:
+        type: PathPrefix
+        value: /api/riders
+    timeouts:
+      request: 0s
 migration:
   enabled: false
 service:
