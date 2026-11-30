@@ -41,7 +41,7 @@ public sealed class FacilitiesEvictionProviderFailureTests
         var callsBeforeWriter = failing.Calls;
         host.OutputCache.Reset();
 
-        var response = await client.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}", new SaveFacilityRequest("Committed"));
+        var response = await client.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}", new SaveFacilityRequest("Committed", "Europe/Oslo"));
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Contains("injected distributed-cache outage", await response.Content.ReadAsStringAsync());
@@ -71,7 +71,7 @@ public sealed class FacilitiesEvictionProviderFailureTests
         var callsBeforeWriter = failing.Calls;
         host.OutputCache.Reset();
 
-        var response = await client.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}", new SaveFacilityRequest("Committed"));
+        var response = await client.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}", new SaveFacilityRequest("Committed", "Europe/Oslo"));
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Contains("circuit breaker is open", await response.Content.ReadAsStringAsync());
@@ -123,7 +123,7 @@ public sealed class FacilitiesEvictionProviderFailureTests
             var callsBeforeWriter = failing.Calls;
             host.OutputCache.Reset();
 
-            var response = await client.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}", new SaveFacilityRequest("Committed"));
+            var response = await client.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}", new SaveFacilityRequest("Committed", "Europe/Oslo"));
             var body = await response.Content.ReadAsStringAsync();
 
             Assert.Equal(1, gate.OpenEvents);
@@ -161,7 +161,7 @@ public sealed class FacilitiesEvictionProviderFailureTests
         await host.Services.GetRequiredService<HybridCache>().RemoveByTagAsync(Tag);
         host.OutputCache.Reset();
 
-        var response = await client.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}", new SaveFacilityRequest("Committed"));
+        var response = await client.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}", new SaveFacilityRequest("Committed", "Europe/Oslo"));
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();

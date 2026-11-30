@@ -30,8 +30,10 @@ public sealed class DisplayEditorDraft
     public string Signature => JsonSerializer.Serialize(ToDto(), Json);
 
     /// <summary>A new display: disabled, defaults from the contract, the name as header title, no pages.</summary>
-    public static DisplayDraftDTO New(Guid facilityId, string name, string slug) => new(
-        facilityId, slug.Trim(), name.Trim(), false, DisplayTheme.Light, DisplayLanguage.English, DisplayLimits.DefaultTimeZone,
+    /// <param name="timeZone">The facility's time zone; a new screen starts in it.</param>
+    public static DisplayDraftDTO New(Guid facilityId, string name, string slug, string? timeZone = null) => new(
+        facilityId, slug.Trim(), name.Trim(), false, DisplayTheme.Light, DisplayLanguage.English,
+        string.IsNullOrWhiteSpace(timeZone) ? DisplayLimits.DefaultTimeZone : timeZone,
         DisplayLimits.DefaultSeasonStartMonth, DisplayLimits.DefaultSeasonEndMonth, DisplayLimits.DefaultRefreshSeconds,
         new(Title: name.Trim()), new(SponsorAssetIds: []), []);
 

@@ -246,7 +246,7 @@ public sealed class WebUiCacheRegressionTests
         var id = Guid.NewGuid();
         var facilities = PlatformServiceTests.TestProxy.Create<Facilities.IFacilitiesClient>((method, _) =>
             method.Name == nameof(Facilities.IFacilitiesClient.FacilityAllAsync)
-                ? new List<Facilities.FacilityDTO> { new() { Id = id, Name = "Track", Layouts = [] } }
+                ? new List<Facilities.FacilityDTO> { new() { Id = id, Name = "Track", TimeZone = "Europe/Oslo", Layouts = [] } }
                 : throw new NotSupportedException(method.Name));
         var timing = PlatformServiceTests.TestProxy.Create<Timing.ITimingClient>((_, _) => throw new NotSupportedException());
         using var host = new WebUiCacheTestHost(facilities);

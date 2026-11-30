@@ -180,6 +180,59 @@ public sealed class StatisticsTableRenderingTests
     }
 
     [Fact]
+    public async Task Home_CountsTodayFromTheSelectedFacilitysLocalMidnight()
+    {
+        var rink = Guid.NewGuid();
+        DateTimeOffset? activityFrom = null;
+        var service = PlatformServiceTests.TestProxy.Create<IStatisticsService>((method, args) =>
+        {
+            if (method.Name == nameof(IStatisticsService.GetActivityAsync))
+            {
+                activityFrom = Assert.IsType<DateTimeOffset>(args[0]);
+                Assert.Equal(rink, (Guid?)args[2]);
+                return new VeloTime.Module.Statistics.Interface.Data.ActivitySummaryDTO(0, 0, 0, 0, TimeSpan.FromMinutes(2), DateTimeOffset.UtcNow);
+            }
+            return (IReadOnlyList<BestStatisticsResultView>)[];
+        });
+        // The visitor shows times in UTC; the facility is in Auckland, never on the same day boundary as UTC.
+        var facilities = PlatformServiceTests.TestProxy.Create<IFacilityService>((_, _) =>
+            (IEnumerable<FacilityView>)[new FacilityView { Id = rink, Name = "Rink", TimeZone = "Pacific/Auckland" }]);
+        var home = new DisplaySettingsBrowserHostTests.FakeHomeFacilityService();
+        await home.SaveAsync(rink);
+        var services = Services(service).AddSingleton(facilities);
+        services.AddSingleton<IHomeFacilityService>(home);
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        var user = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim("sub", "rider")], "Test"));
+        var display = EffectiveDisplaySettings.Create(new("m", "km/h", "utc", null), "Europe/Oslo", "en-US");
+        RenderFragment page = b =>
+        {
+            b.OpenComponent<CascadingValue<Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>>>(0);
+            b.AddComponentParameter(1, "Value", Task.FromResult(new Microsoft.AspNetCore.Components.Authorization.AuthenticationState(user)));
+            b.AddComponentParameter(2, "ChildContent", (RenderFragment)(c => { c.OpenComponent<Home>(0); c.CloseComponent(); }));
+            b.CloseComponent();
+        };
+        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<CascadingValue<EffectiveDisplaySettings>>(ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                [nameof(CascadingValue<EffectiveDisplaySettings>.Value)] = display,
+                [nameof(CascadingValue<EffectiveDisplaySettings>.ChildContent)] = page
+            }));
+            await root.QuiescenceTask;
+            return root.ToHtmlString();
+        });
+
+        var auckland = TimeZoneInfo.FindSystemTimeZoneById("Pacific/Auckland");
+        var expected = IanaTimeZones.StartOfDay(DateTimeOffset.UtcNow, auckland);
+        Assert.Equal(expected, activityFrom);
+        Assert.Equal(TimeSpan.Zero, TimeZoneInfo.ConvertTime(activityFrom!.Value, auckland).TimeOfDay);
+        // The subtitle names the facility's zone because it is not the visitor's.
+        var subtitle = System.Net.WebUtility.HtmlDecode(html);
+        Assert.Contains(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, auckland).ToString("D", display.DateTimeCulture) + " · Pacific/Auckland", subtitle);
+    }
+
+    [Fact]
     public async Task Table_CancelsSupersededRequestsAndIgnoresStaleResults()
     {
         var first = new TaskCompletionSource<IReadOnlyList<BestStatisticsResultView>>();

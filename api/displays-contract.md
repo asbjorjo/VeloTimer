@@ -60,7 +60,7 @@ update:
 | `facilityId` | required; must exist in Facilities when the display is created or moved |
 | `slug` | 1–64 characters, lowercase letters and digits in hyphen-separated groups (`^[a-z0-9]+(-[a-z0-9]+)*$`), unique |
 | `name` | 1–100 characters, trimmed |
-| `timeZone` | IANA id (default `Europe/Oslo`); Windows ids are refused |
+| `timeZone` | IANA id; Windows ids are refused. The admin UI starts a new screen in its facility's time zone (`Europe/Oslo` when unknown) and follows the facility when it changes, unless the zone was changed by hand |
 | `seasonStartMonth`, `seasonEndMonth` | 1–12 (defaults 9 and 3) |
 | `refreshSeconds` | 5–120 (default 10) |
 | `header` | `enabled`, `leftAssetId?`, `title?` (≤100), `titleAssetId?`, `subtitle?` (≤200), `rightAssetId?`, `showClock` |

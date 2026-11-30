@@ -55,7 +55,7 @@ namespace VeloTime.WebUI.Mud.Services
         private async Task<IEnumerable<FacilityView>> GetFacilityListAsync(CancellationToken token)
         {
             var f = await cache.GetPublicAsync(
-                "facility-list", "facility-view-v1", "all",
+                "facility-list", "facility-view-v2", "all",
                 async (IFacilitiesClient factoryClient, CancellationToken factoryToken) =>
                     FacilityLookupSnapshots.Facilities(await factoryClient.FacilityAllAsync(cancellationToken: factoryToken)),
                 [FacilitiesCacheTags.Relationships], token);
@@ -64,6 +64,7 @@ namespace VeloTime.WebUI.Mud.Services
             {
                 Id = facility.Id,
                 Name = facility.Name,
+                TimeZone = facility.TimeZone,
                 LayoutId = facility.LayoutIds.ToArray(),
             }).OrderBy(facility => facility.Name).ToArray();
         }

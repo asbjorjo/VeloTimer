@@ -2,5 +2,5 @@
 
 public class FacilitiesData
 {
-    public static Facility Sola = new Facility { Name = "Sola Arena" };
+    public static Facility Sola = new Facility { Name = "Sola Arena", TimeZone = "Europe/Oslo" };
 }
