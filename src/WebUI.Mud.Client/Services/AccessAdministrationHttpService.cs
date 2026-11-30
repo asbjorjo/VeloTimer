@@ -26,6 +26,9 @@ public sealed class AccessAdministrationHttpService(HttpClient http) : IAccessAd
     public Task<AccessGrantView> GrantByEmailAsync(GrantAccessByEmailRequest request, CancellationToken ct) =>
         Request<AccessGrantView>(HttpMethod.Post, $"{AdminRoot}/grants", request, ct);
 
+    public async Task<IReadOnlyList<AccessAuditView>> ListAuditAsync(string objectType, Guid? objectId, CancellationToken ct) =>
+        await Request<List<AccessAuditView>>(HttpMethod.Get, $"{AdminRoot}/audit{Query(objectType, objectId)}", null, ct);
+
     public Task RevokeGrantAsync(Guid id, CancellationToken ct) => Send(HttpMethod.Delete, $"{UserRoot}/grants/{id}", null, ct);
 
     public async Task<IReadOnlyList<AccessGrantDTO>> MyGrantsAsync(CancellationToken ct) =>

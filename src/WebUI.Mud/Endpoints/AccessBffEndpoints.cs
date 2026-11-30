@@ -10,7 +10,7 @@ namespace VeloTime.WebUI.Mud.Endpoints;
 
 /// <summary>
 /// Access management for WebAssembly rendering (docs/access-control-plan.md): <c>/api/admin/access</c> needs the
-/// <c>Access.Admin</c> policy (the Access API checks each object); <c>/api/access</c> serves any signed-in user their
+/// <c>Access.Admin</c> policy (the Access API checks each object) and serves grants, invites and the audit list; <c>/api/access</c> serves any signed-in user their
 /// snapshot, own grants, invites to accept, and their coaches and coach invites (<c>/me/coaches</c>, <c>/me/coach-invites</c>). Cookie-authenticated, antiforgery on writes, never cached.
 /// </summary>
 internal static class AccessBffEndpoints
@@ -33,6 +33,8 @@ internal static class AccessBffEndpoints
             var created = await service.GrantByEmailAsync(body, ct);
             return Results.Created($"{AdminRoot}/grants/{created.Grant.Id}", created);
         });
+        admin.MapGet("/audit", (string? objectType, Guid? objectId, IAccessAdministrationService service, CancellationToken ct) =>
+            service.ListAuditAsync(objectType ?? AccessObjectTypes.Platform, objectId, ct));
         admin.MapGet("/invites", (string? objectType, Guid? objectId, IAccessAdministrationService service, CancellationToken ct) =>
             service.ListInvitesAsync(objectType ?? AccessObjectTypes.Platform, objectId, ct));
         admin.MapPost("/invites", async (CreateAccessInviteRequest body, IAccessAdministrationService service, CancellationToken ct) =>

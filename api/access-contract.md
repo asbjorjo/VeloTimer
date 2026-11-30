@@ -69,8 +69,8 @@ so there is no topic or subscription for Access.
 
 The BFF exposes `GET /api/access/me` (snapshot), `GET /api/access/me/grants`, `DELETE /api/access/grants/{id}`,
 `POST /api/access/invites/preview` and `POST /api/access/invites/accept` to signed-in users, and
-`/api/admin/access/grants` (list, grant by exact email), `/api/admin/access/invites` (list, create, revoke) behind
-`Access.Admin`. The server adds the snapshot to the signed-in user as `velotime_access` claims (`AccessClaims`), so
+`/api/admin/access/grants` (list, grant by exact email), `/api/admin/access/invites` (list, create, revoke) and
+`GET /api/admin/access/audit?objectType=&objectId=` (the [audit](#audit)) behind `Access.Admin`. The server adds the snapshot to the signed-in user as `velotime_access` claims (`AccessClaims`), so
 the WebAssembly client evaluates the same `AccessPolicies`. The coach routes and pages are described under
 [Coach access (phase 3)](#coach-access-phase-3).
 
@@ -187,3 +187,9 @@ with `kind` from `AccessAuditKinds`:
 Events are ordered by `at`, newest first; at the same instant the later step comes first (an end, then `granted`, then
 the invite step). Expiry is not an event (an ended grant simply drops out of the snapshot). Names are only the
 recorded `subjectName`; the API never returns emails.
+
+The BFF route `GET /api/admin/access/audit?objectType=&objectId=` (`Access.Admin`, `no-store`) forwards with the user's
+token (the newest 100 events; Access's 400 and 403 pass through with their `code`) and returns `AccessAuditView(event,
+actorName, subjectDisplayName)` rows (`IAccessAdministrationService.ListAuditAsync`). Each name is the person's
+Statistics profile name when the caller may resolve owner profiles (`Transponder.Status.Admin`, as for the grant list),
+else a `subjectName` recorded for that person in the same history, else null; never an email.

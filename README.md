@@ -638,7 +638,9 @@ facility admin can only be removed by a platform admin. Granting by email looks 
 the signed-in admin's delegated token, so it needs the read-only `query-users`/`view-users` client roles described
 below (the `velotime-admin` composite has them); admins without them use invite links. A grant by email records
 the account's first and last name (else its username) as the holder name, which `/admin/access` shows when the
-holder has no Statistics profile name.
+holder has no Statistics profile name. The audit of an object's grants and invites (granted, revoked, left, invite
+created, revoked or accepted; newest first) is served to the same managers by Access `GET /api/access/audit` and the
+BFF `GET /api/admin/access/audit` ([api/access-contract.md](api/access-contract.md#audit)).
 
 Phase 3 adds coaches ([api/access-contract.md](api/access-contract.md#coach-access-phase-3)). A rider manages them
 under Account → Privacy (`/profile?tab=privacy`): "Coaches" lists live coach grants by the name recorded when the
