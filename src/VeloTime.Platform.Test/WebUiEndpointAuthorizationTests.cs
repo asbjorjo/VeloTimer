@@ -46,9 +46,6 @@ public sealed class WebUiEndpointAuthorizationTests
         "GET /api/statistics/hall-of-fame",
         "GET /api/statistics/public/discovery",
         "GET /api/statistics/public/results",
-        // Pre-existing anonymous read, not decided by the access-control plan: raw samples with transponder ids
-        // (reported in phase 4 for an owner decision). Remove from this list when it gets a policy.
-        "GET /api/statistics/samples",
         // Notices: anyone reads the banner and hides a notice (a cookie when signed out, the API when signed in).
         "GET /api/notifications/active",
         "PUT /api/notifications/{id:guid}/hide",

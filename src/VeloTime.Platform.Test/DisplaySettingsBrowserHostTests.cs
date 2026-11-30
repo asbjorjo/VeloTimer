@@ -27,7 +27,7 @@ namespace VeloTime.Platform.Test;
 
 /// <summary>
 /// TEST-ONLY, opt-in interactive host for driving the real server-interactive Profile display settings,
-/// samples/statistics and transponder ownership editor in an external browser. All backend services are
+/// statistics and transponder ownership editor in an external browser. All backend services are
 /// in-memory fakes; display preferences persist per fake user across reloads and fresh browser sessions
 /// for the host lifetime. WebAssembly is NOT hosted: every page runs InteractiveServer.
 /// Bounded by POST /__test/shutdown or VELOTIMER_DISPLAY_SETTINGS_BROWSER_MINUTES (default and max 10).
@@ -640,13 +640,6 @@ public sealed class DisplaySettingsBrowserHostTests
                 new(Guid.NewGuid(), "200m", "Sprint rider", "Harness Arena", TimeSpan.FromSeconds(11.412), 63.09),
                 new(Guid.NewGuid(), "1000m", "Kilo rider", "Harness Arena", TimeSpan.FromSeconds(64.25), 56.03),
                 new(Guid.NewGuid(), "4000m", "Pursuit rider", "Harness Arena", TimeSpan.FromSeconds(272.8), 52.79)
-            ]);
-        // Repeated Oslo hour, base SI/API units: metres, km/h, UTC DateTime.
-        public Task<IEnumerable<SampleView>> GetSamplesAsync(DateTime? cursor, bool isNextPage, int pageSize, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IEnumerable<SampleView>>(
-            [
-                new() { Time = new DateTime(2026, 10, 25, 0, 30, 0, DateTimeKind.Utc), TransponderLabel = "Sample before fall-back", StartPoint = "Start", EndPoint = "Finish", Distance = 250, Duration = TimeSpan.FromSeconds(20), Speed = 45 },
-                new() { Time = new DateTime(2026, 10, 25, 1, 30, 0, DateTimeKind.Utc), TransponderLabel = "Sample after fall-back", StartPoint = "Start", EndPoint = "Finish", Distance = 1000, Duration = TimeSpan.FromSeconds(100), Speed = 36 }
             ]);
     }
 

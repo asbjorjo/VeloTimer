@@ -106,7 +106,7 @@ Date filters retain their selected zone and UTC interval if preferences later ch
 The public Statistics results view uses `/statistics/{facilityId}/{itemId}/{configurationId}`.
 The initial `/statistics` selection is the first alphabetical facility, item named
 `Lap`, and first eligible configuration (stable ID tie-breakers). The existing
-best-times homepage and raw samples page remain separate and unchanged.
+best-times homepage remains separate and unchanged.
 
 Each row is an individual recorded result with public profile name, elapsed duration
 and average speed in **km/h**. Private profiles and entries without a linked profile
@@ -353,7 +353,6 @@ Public reads:
 * `GET /api/facilities`
 * `GET /api/facilities/{facilityId}/layouts`
 * `GET /api/layouts/{layoutId}`
-* `GET /api/statistics/samples?cursor=...&isNextPage=false&pageSize=10`
 * `GET /api/statistics/best-results?facilityId=...&from=...&to=...`
 
 The front page shows one fastest public result per statistics item across all

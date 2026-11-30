@@ -686,60 +686,6 @@ public sealed class PlatformServiceTests
     }
 
     [Fact]
-    public async Task StatisticsService_MapsSamplesAndCachesCoursePointNames()
-    {
-        var startId = Guid.NewGuid();
-        var endId = Guid.NewGuid();
-        var statistics = TestProxy.Create<IStatisticsClient>((method, _) => method.Name == nameof(IStatisticsClient.SampleAsync)
-            ? new GetSamplesResponse
-            {
-                Samples = [
-                    new Module.Statistics.Client.SampleDTO
-                    {
-                        Time = DateTimeOffset.UtcNow,
-                        TransponderId = Guid.NewGuid(),
-                        CoursePointStartId = startId,
-                        CoursePointEndId = endId,
-                        Distance = 600,
-                        Duration = "00:00:30",
-                        Speed = 72
-                    },
-                    new Module.Statistics.Client.SampleDTO
-                    {
-                        Time = DateTimeOffset.UtcNow,
-                        TransponderId = Guid.NewGuid(),
-                        CoursePointStartId = startId,
-                        CoursePointEndId = endId,
-                        Distance = 500,
-                        Duration = "00:00:25",
-                        Speed = 72
-                    }
-                ]
-            }
-            : throw new NotSupportedException(method.Name));
-        var facility = TestProxy.Create<IFacilitiesClient>((method, args) =>
-        {
-            if (method.Name != nameof(IFacilitiesClient.CoursepointAsync))
-            {
-                throw new NotSupportedException(method.Name);
-            }
-
-            var coursePointId = args[0] is Guid id ? id : throw new InvalidOperationException("Missing course point ID.");
-            return new CoursePointDTO { Id = coursePointId, Name = coursePointId == startId ? "Start" : "Finish" };
-        });
-        using var cache = new WebUiCacheTestHost(facility);
-        var service = new StatisticsService(statistics, cache.Cache);
-
-        var result = (await service.GetSamplesAsync(null, true, 10)).ToList();
-
-        Assert.Equal(2, result.Count);
-        Assert.Equal("Start", result[0].StartPoint);
-        Assert.Equal("Finish", result[0].EndPoint);
-        Assert.Equal(TimeSpan.FromSeconds(30), result[0].Duration);
-        Assert.Equal(2, ((TestProxy)(object)facility).Calls.Count);
-    }
-
-    [Fact]
     public async Task ProfileService_MapsLinkedAccountsAndDelegatesLinkActions()
     {
         var keycloak = TestProxy.Create<IKeycloakClient>((method, _) => method.Name switch
