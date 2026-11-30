@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.95"></a>
+## [2.1.0-alpha.95](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.95) (2026-11-30)
+
+### Bug Fixes
+
+* **webui:** keep rider session tables inside the viewport ([#222](https://www.github.com/asbjorjo/VeloTimer/issues/222)) ([9d51e26](https://www.github.com/asbjorjo/VeloTimer/commit/9d51e26e46eb59fba67cc72ef3c9d3b0fd9ea3b3))
+
 <a name="2.1.0-alpha.94"></a>
 ## [2.1.0-alpha.94](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.94) (2026-11-29)
 
