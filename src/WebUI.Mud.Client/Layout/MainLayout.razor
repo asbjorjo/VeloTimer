@@ -15,7 +15,15 @@
 <MudLayout>
     <MudAppBar Elevation="0" Class="vt-appbar">
         <span class="@(_area == AppArea.Admin ? null : "d-md-none")">
-            <MudStaticNavDrawerToggle DrawerId="nav-drawer" Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" aria-label="@L["ToggleNavigation"]" />
+            @if (RendererInfo.IsInteractive)
+            {
+                @* Interactive pages toggle the bound state, so MudDrawer keeps the layout margin, overlay and outside-click close in step. *@
+                <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" aria-label="@L["ToggleNavigation"]" OnClick="ToggleDrawer" />
+            }
+            else
+            {
+                <MudStaticNavDrawerToggle DrawerId="nav-drawer" Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" aria-label="@L["ToggleNavigation"]" />
+            }
         </span>
         <a href="" class="vt-brand ml-1 ml-sm-2 mr-2 mr-md-6" aria-label="@L["HomeLink"]">
             <svg class="vt-brand-mark" width="34" height="22" viewBox="0 0 34 22" aria-hidden="true">
@@ -25,7 +33,7 @@
             <span>VeloTime</span>
         </a>
         <nav class="d-none d-md-flex gap-1" aria-label="@L["MainNavigation"]">
-            <MudButton Href="" Class="@AreaClass(AppArea.Results)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.Results)">@L["AreaResults"]</MudButton>
+            <MudButton Href="./" Class="@AreaClass(AppArea.Results)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.Results)">@L["AreaResults"]</MudButton>
             <AuthorizeView>
                 <MudButton Href="sessions" Class="@AreaClass(AppArea.MyRiding)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.MyRiding)">@L["AreaMyRiding"]</MudButton>
             </AuthorizeView>
@@ -81,7 +89,8 @@
             </NotAuthorized>
         </AuthorizeView>
     </MudAppBar>
-    <MudDrawer id="nav-drawer" @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="0"
+    @* Keyed by area: MudLayout only reserves room for a drawer whose variant was set when it was created, so a drawer switched to Responsive in place overlays the page. *@
+    <MudDrawer @key="_area == AppArea.Admin" id="nav-drawer" @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="0"
                Variant="@(_area == AppArea.Admin ? DrawerVariant.Responsive : DrawerVariant.Temporary)" Breakpoint="Breakpoint.Md">
         @if (_area != AppArea.Admin)
         {
@@ -206,6 +215,8 @@
         var initials = string.Concat(parts.Take(2).Select(part => char.ToUpperInvariant(part[0])));
         return initials.Length > 0 ? initials : "?";
     }
+
+    private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
 
     private void LocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
     {
