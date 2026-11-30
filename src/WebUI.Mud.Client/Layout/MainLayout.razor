@@ -72,6 +72,7 @@
                         </div>
                         <MudDivider />
                         <MudMenuItem Href="profile" Icon="@Icons.Material.Filled.AccountCircle">@L["AccountTitle"]</MudMenuItem>
+                        <MudMenuItem Href="live" Icon="@Icons.Material.Filled.Timer">@L["LiveTitle"]</MudMenuItem>
                         <MudMenuItem Href="sessions" Icon="@Icons.Material.Filled.DirectionsBike">@L["MySessions"]</MudMenuItem>
                         <MudMenuItem Href="transponders" Icon="@Icons.Material.Filled.Sensors">@L["MyTransponders"]</MudMenuItem>
                         <MudDivider />
@@ -171,6 +172,7 @@
     ];
     private static readonly IReadOnlyList<SectionLink> MyRidingLinks =
     [
+        new("live", "LiveTitle", NavLinkMatch.Prefix),
         new("sessions", "MySessions", NavLinkMatch.Prefix),
         new("transponders", "MyTransponders", NavLinkMatch.Prefix),
     ];

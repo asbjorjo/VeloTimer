@@ -1586,4 +1586,29 @@
   <data name="TodayMostLaps" xml:space="preserve"><value>Flest runder</value></data>
   <data name="TodayMostLapsUnit" xml:space="preserve"><value>runder</value></data>
   <data name="TodayMostLapsTied" xml:space="preserve"><value>{0} +{1}</value></data>
+  <data name="LiveTitle" xml:space="preserve"><value>Direkte</value></data>
+  <data name="LiveDescription" xml:space="preserve"><value>Rundetidene dine mens du sykler. Åpne siden på mobilen, eller la en trener holde den ved banen.</value></data>
+  <data name="LiveSince" xml:space="preserve"><value>sykler siden {0}</value></data>
+  <data name="LiveConnected" xml:space="preserve"><value>Direkte</value></data>
+  <data name="LiveReconnecting" xml:space="preserve"><value>Kobler til igjen</value></data>
+  <data name="LiveIdle" xml:space="preserve"><value>Du er ikke på banen akkurat nå</value></data>
+  <data name="LiveIdleHelp" xml:space="preserve"><value>Sykle med transponderen din, så dukker rundene opp her i løpet av sekunder. Siden holder seg åpen og fanger opp neste økt.</value></data>
+  <data name="LiveLast" xml:space="preserve"><value>Siste</value></data>
+  <data name="LiveBest" xml:space="preserve"><value>Beste i økta</value></data>
+  <data name="LiveSinceLastPassing" xml:space="preserve"><value>Siden siste passering</value></data>
+  <data name="LiveTimes" xml:space="preserve"><value>Tider</value></data>
+  <data name="LiveTimesNote" xml:space="preserve"><value>Nyeste først. Mellomtider går fra ett tidtakingspunkt til det neste; på en bane med én tidtakingssløyfe er de runder.</value></data>
+  <data name="LiveSource" xml:space="preserve"><value>Vis</value></data>
+  <data name="LiveSourceSamples" xml:space="preserve"><value>Alle mellomtider</value></data>
+  <data name="LiveClock" xml:space="preserve"><value>Kl.</value></data>
+  <data name="LiveNoTimes" xml:space="preserve"><value>Ingen tider ennå i denne økta.</value></data>
+  <data name="LiveCallouts" xml:space="preserve"><value>Opplesning</value></data>
+  <data name="LiveCalloutsNote" xml:space="preserve"><value>Mobilen leser opp hver nye tid. Valget lagres bare på denne enheten.</value></data>
+  <data name="LiveCalloutsUnsupported" xml:space="preserve"><value>Denne nettleseren kan ikke lese opp, så opplesning er ikke tilgjengelig her.</value></data>
+  <data name="LiveCalloutsEnabled" xml:space="preserve"><value>Les opp nye tider</value></data>
+  <data name="LiveCalloutFormat" xml:space="preserve"><value>Opplesning</value></data>
+  <data name="LiveCalloutShort" xml:space="preserve"><value>Tempokall (22,2 s er «to to»)</value></data>
+  <data name="LiveCalloutFull" xml:space="preserve"><value>Hele tiden (22,2 s er «22,2»)</value></data>
+  <data name="LiveCalloutTest" xml:space="preserve"><value>Test</value></data>
+  <data name="LiveTooManyStreams" xml:space="preserve"><value>Direkte er allerede åpen på for mange steder for kontoen din. Lukk den et annet sted og prøv igjen.</value></data>
 </root>

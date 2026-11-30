@@ -174,6 +174,19 @@ builder.Services.AddScoped<IAuthDebugService, AuthDebugService>();
 builder.Services.AddScoped<IFacilityService, FacilityService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<IRiderSessionService, RiderSessionService>();
+// The live stream stays open for hours: no resilience handler (its total timeout would end it) and no client timeout.
+// RemoveAllResilienceHandlers is experimental, but the only way to drop the default handler from one client.
+#pragma warning disable EXTEXP0001
+builder.Services
+    .AddHttpClient(RiderLiveService.HttpClientName, client =>
+    {
+        client.BaseAddress = new("https+http://module-statistics-api");
+        client.Timeout = Timeout.InfiniteTimeSpan;
+    })
+    .RemoveAllResilienceHandlers()
+    .AddUserAccessTokenHandler();
+#pragma warning restore EXTEXP0001
+builder.Services.AddScoped<IRiderLiveService, RiderLiveService>();
 builder.Services.AddScoped<IStatisticsAdministrationService, StatisticsAdministrationService>();
 builder.Services.AddScoped<ITransponderManagementService, TransponderManagementService>();
 builder.Services.AddScoped<ITransponderOwnerService, TransponderOwnerService>();

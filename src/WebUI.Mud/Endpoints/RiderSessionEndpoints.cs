@@ -16,6 +16,19 @@ internal static class RiderSessionEndpoints
     {
         var me = endpoints.MapGroup("/me").RequireAuthorization();
         MapReads(me);
+        // The live stream (docs/live-rider-feed-plan.md phase 2): relays the Statistics API's events to the browser.
+        me.MapGet("/live", async (HttpContext http, [FromServices] IRiderLiveService live, CancellationToken cancellationToken) =>
+        {
+            IAsyncEnumerable<RiderLiveMessage> messages;
+            try { messages = await live.OpenAsync(null, cancellationToken); }
+            catch (HttpRequestException exception) when (exception.StatusCode is { } status)
+            {
+                return Results.StatusCode((int)status);
+            }
+            http.Response.Headers.CacheControl = "no-store";
+            http.Response.Headers["X-Accel-Buffering"] = "no";
+            return TypedResults.ServerSentEvents(Relay(messages, cancellationToken));
+        });
         me.MapPut("/session-items", async (RiderSessionItemsDTO request, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
             Results.Ok(new RiderSessionItemsDTO(await sessions.SaveSelectedItemsAsync(request.StatisticsItemIds ?? [], cancellationToken))));
 
@@ -27,6 +40,13 @@ internal static class RiderSessionEndpoints
             http.Response.Headers.CacheControl = "no-store";
             return await sessions.GetRiderProfileAsync(riderId, cancellationToken) is { } profile ? Results.Ok(profile) : Results.NotFound();
         });
+    }
+
+    private static async IAsyncEnumerable<System.Net.ServerSentEvents.SseItem<string>> Relay(IAsyncEnumerable<RiderLiveMessage> messages,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await foreach (var message in messages.WithCancellation(cancellationToken))
+            yield return new(message.Data, message.EventType);
     }
 
     /// <summary>The rider in the route, or null on the <c>/me</c> group.</summary>

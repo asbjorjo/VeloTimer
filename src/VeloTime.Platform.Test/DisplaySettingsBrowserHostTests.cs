@@ -72,6 +72,7 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddScoped<IStatisticsService, FakeStatisticsService>();
         builder.Services.AddScoped<IFacilityService, FakeFacilityService>();
         builder.Services.AddSingleton<IRiderSessionService, FakeRiderSessionService>();
+        builder.Services.AddSingleton<IRiderLiveService, FakeRiderLiveService>();
         builder.Services.AddScoped<ITransponderManagementService, FakeTransponderManagementService>();
         builder.Services.AddScoped<ITransponderStatusService, FakeTransponderStatusService>();
         builder.Services.AddScoped<IAdminLookupService, FakeAdminLookupService>();
@@ -701,6 +702,68 @@ public sealed class DisplaySettingsBrowserHostTests
 
         public Task<Stats.RiderProfileDTO?> GetRiderProfileAsync(Guid riderId, CancellationToken cancellationToken = default) =>
             Task.FromResult(riderId == CoachedRiderId ? new Stats.RiderProfileDTO(CoachedRiderId, "Kari Rider", false) : null);
+    }
+
+    /// <summary>
+    /// A rider on track (VELOTIMER_HARNESS_LIVE=idle shows no session): eight laps around 22-23 s, a 250 m lap result
+    /// for each, then a new lap every few seconds while the page is open.
+    /// </summary>
+    public sealed class FakeRiderLiveService : IRiderLiveService
+    {
+        private static readonly System.Text.Json.JsonSerializerOptions Json = new(System.Text.Json.JsonSerializerDefaults.Web);
+        private static readonly Guid LapItem = Guid.Parse("0000000c-0000-0000-0000-00000000000c");
+        private static readonly Guid Loop = Guid.Parse("0000000d-0000-0000-0000-00000000000d");
+
+        public Task<IAsyncEnumerable<RiderLiveMessage>> OpenAsync(Guid? riderId, CancellationToken cancellationToken) =>
+            Task.FromResult(StreamAsync(cancellationToken));
+
+        private static async IAsyncEnumerable<RiderLiveMessage> StreamAsync(
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            if (Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_LIVE") == "idle")
+            {
+                yield return Message(Stats.RiderLiveEvents.Session, new Stats.RiderLiveSessionStateDTO(null));
+                yield break;
+            }
+            var laps = new[] { 23.41, 22.87, 22.63, 22.18, 22.35, 21.96, 22.04, 22.21 };
+            var now = DateTimeOffset.UtcNow.AddSeconds(-4);
+            var start = now.AddSeconds(-laps.Sum() - 300);
+            var end = start.AddSeconds(300);
+            var session = Guid.NewGuid();
+            yield return Message(Stats.RiderLiveEvents.Session, State(session, start, now, laps.Length));
+            foreach (var seconds in laps)
+            {
+                foreach (var message in LapMessages(session, end, seconds)) yield return message;
+                end = end.AddSeconds(seconds);
+            }
+            var random = new Random(7);
+            var count = laps.Length;
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                try { await Task.Delay(TimeSpan.FromSeconds(6), cancellationToken); }
+                catch (OperationCanceledException) { yield break; }
+                var seconds = Math.Round(21.8 + random.NextDouble() * 1.2, 2);
+                end = DateTimeOffset.UtcNow;
+                foreach (var message in LapMessages(session, end.AddSeconds(-seconds), seconds)) yield return message;
+                yield return Message(Stats.RiderLiveEvents.Session, State(session, start, end, ++count));
+            }
+        }
+
+        private static IEnumerable<RiderLiveMessage> LapMessages(Guid session, DateTimeOffset start, double seconds)
+        {
+            var end = start.AddSeconds(seconds);
+            var duration = TimeSpan.FromSeconds(seconds);
+            yield return Message(Stats.RiderLiveEvents.Sample, new Stats.RiderLiveSampleDTO(Guid.NewGuid(), session, Loop, Loop, start, end,
+                duration, 250, 250 / seconds, 250));
+            yield return Message(Stats.RiderLiveEvents.Entry, new Stats.RiderLiveEntryDTO(Guid.NewGuid(), session, LapItem, "Lap 250 m", 250,
+                start, end, duration, 250 / seconds, 250, true, null));
+        }
+
+        private static Stats.RiderLiveSessionStateDTO State(Guid session, DateTimeOffset start, DateTimeOffset end, int laps) =>
+            new(new Stats.RiderSessionSummaryDTO(session, FacilityId, start, end, end - start, end - start - TimeSpan.FromMinutes(5),
+                laps * 250, 250 / 22.4, 250 / 21.96, laps, [new Stats.RiderSessionItemDTO(LapItem, "Lap 250 m")]));
+
+        private static RiderLiveMessage Message<T>(string type, T value) => new(type, System.Text.Json.JsonSerializer.Serialize(value, Json));
     }
 
     public sealed class FakeFacilityService : IFacilityService
