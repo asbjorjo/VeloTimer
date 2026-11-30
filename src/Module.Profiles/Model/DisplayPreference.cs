@@ -11,4 +11,5 @@ public sealed class DisplayPreference
     public string? DateTimeCulture { get; set; }
     public string? ThemeMode { get; set; }
     public string? HourCycle { get; set; }
+    public string? DateFormat { get; set; }
 }

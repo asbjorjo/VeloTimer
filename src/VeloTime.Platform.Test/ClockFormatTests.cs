@@ -78,4 +78,44 @@ public sealed class ClockFormatTests
     public void EffectiveSettings_RejectUnknownHourCycle() =>
         Assert.Throws<PresentationValidationException>(() => EffectiveDisplaySettings.Create(
             new DisplayPreferenceDTO("m", "km/h", "utc", null, HourCycle: "h24"), "Europe/Oslo", "en-US", CultureInfo.GetCultureInfo("en")));
+
+    [Theory]
+    [InlineData("en-US", "yyyy-MM-dd", "2026-03-07")]
+    [InlineData("nb-NO", "yyyy-MM-dd", "2026-03-07")]
+    [InlineData("en-US", "dd.MM.yyyy", "07.03.2026")]
+    [InlineData("nb-NO", "dd/MM/yyyy", "07/03/2026")]
+    [InlineData("nb-NO", "MM/dd/yyyy", "03/07/2026")]
+    [InlineData("de-DE", "dd/MM/yyyy", "07/03/2026")]
+    public void WithDateFormat_ChangesShortDatesOnly(string name, string dateFormat, string expected)
+    {
+        var original = CultureInfo.GetCultureInfo(name);
+        var culture = ClockFormat.WithDateFormat(original, dateFormat);
+        var instant = new DateTime(2026, 3, 7, 15, 30, 45);
+        Assert.Equal(expected, instant.ToString("d", culture));
+        Assert.Equal(instant.ToString("D", original), instant.ToString("D", culture));
+        Assert.Equal(instant.ToString("T", original), instant.ToString("T", culture));
+        Assert.Equal($"{expected} {instant.ToString("T", original)}", instant.ToString("G", culture));
+        Assert.Equal(instant.Date, DateTime.ParseExact(expected, culture.DateTimeFormat.ShortDatePattern, culture));
+        Assert.True(culture.IsReadOnly);
+        Assert.Same(original, ClockFormat.WithDateFormat(original, null));
+    }
+
+    [Theory]
+    [InlineData(null, "nb-NO", null, null, "07.03.2026 15:30")]
+    [InlineData(null, "en", null, null, "3/7/2026 3:30")]
+    [InlineData(null, "en", "yyyy-MM-dd", "h23", "2026-03-07 15:30")]
+    [InlineData("nb-NO", "en", "MM/dd/yyyy", "h12", "03/07/2026 3:30")]
+    [InlineData("en", "nb-NO", "dd.MM.yyyy", null, "07.03.2026 3:30")]
+    public void EffectiveSettings_ApplyDateFormatAndClockTogether(string? dateCulture, string ui, string? dateFormat, string? hourCycle, string expected)
+    {
+        var settings = EffectiveDisplaySettings.Create(
+            new DisplayPreferenceDTO("m", "km/h", "utc", null, dateCulture, HourCycle: hourCycle, DateFormat: dateFormat),
+            "Europe/Oslo", "en-US", CultureInfo.GetCultureInfo(ui));
+        Assert.StartsWith(expected, settings.ShortTimestamp(new DateTimeOffset(2026, 3, 7, 15, 30, 0, TimeSpan.Zero)));
+    }
+
+    [Fact]
+    public void EffectiveSettings_RejectUnknownDateFormat() =>
+        Assert.Throws<PresentationValidationException>(() => EffectiveDisplaySettings.Create(
+            new DisplayPreferenceDTO("m", "km/h", "utc", null, DateFormat: "d/M/yyyy"), "Europe/Oslo", "en-US", CultureInfo.GetCultureInfo("en")));
 }

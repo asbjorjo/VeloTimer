@@ -41,6 +41,16 @@
             </MudSelect>
         </MudItem>
         <MudItem xs="12" sm="6">
+            <MudSelect T="string" @bind-Value="_dateFormat" @bind-Value:after="Changed" Label="@L["DateFormat"]" Disabled="_busy"
+                       HelperText="@L["ClockExample", DateExample]">
+                <MudSelectItem Value="@("")">@L["DateFormatFollow"]</MudSelectItem>
+                <MudSelectItem Value="@ProfileDateFormatCodes.Iso">2026-11-30 (ISO 8601)</MudSelectItem>
+                <MudSelectItem Value="@ProfileDateFormatCodes.DayMonthYearDots">30.11.2026</MudSelectItem>
+                <MudSelectItem Value="@ProfileDateFormatCodes.DayMonthYearSlashes">30/11/2026</MudSelectItem>
+                <MudSelectItem Value="@ProfileDateFormatCodes.MonthDayYearSlashes">11/30/2026</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6">
             <MudSelect T="string" @bind-Value="_hourCycle" @bind-Value:after="Changed" Label="@L["Clock"]" Disabled="_busy"
                        HelperText="@L["ClockExample", ClockExample]">
                 <MudSelectItem Value="@("")">@L["ClockFollowFormat"]</MudSelectItem>
@@ -79,6 +89,7 @@
     // Empty is a UI-only sentinel; the persisted follow-language preference is null.
     private string _dateTimeCulture = "";
     private string _hourCycle = "";
+    private string _dateFormat = "";
     private TimeZoneOptionDTO? _zone;
     private string? _error;
     private bool _dirty, _busy, _saved, _pending, _saveFailed;
@@ -94,6 +105,7 @@
         _distance = snapshot.DistanceUnit; _speed = snapshot.SpeedUnit; _mode = snapshot.TimeMode;
         _dateTimeCulture = snapshot.DateTimeCulture ?? "";
         _hourCycle = snapshot.HourCycle ?? "";
+        _dateFormat = snapshot.DateFormat ?? "";
         _zone = snapshot.TimeZoneId is { } id ? _zones?.FirstOrDefault(zone => zone.Id == id) ?? new(id, id) : null;
         _dirty = _pending = _saved = _saveFailed = false; _error = null;
     }
@@ -107,16 +119,17 @@
         catch (Exception) { _error = "TimeZonesLoadFailed"; }
         finally { _busy = false; if (!_lifetime.IsCancellationRequested) StateHasChanged(); }
     }
-    /// <summary>A sample afternoon time in the draft's clock, so the choice is visible before saving.</summary>
-    private string ClockExample
+    // Same base cultures as EffectiveDisplaySettings: UI language, browser locale, or an explicit culture.
+    private System.Globalization.CultureInfo DraftCulture => _dateTimeCulture switch
     {
-        get
-        {
-            // Same base cultures as EffectiveDisplaySettings: UI language, browser locale, or an explicit culture.
-            var culture = _dateTimeCulture switch { "" => System.Globalization.CultureInfo.CurrentUICulture, "browser" => Display.NumberCulture, _ => System.Globalization.CultureInfo.GetCultureInfo(_dateTimeCulture) };
-            return new DateTime(2026, 1, 1, 15, 30, 0).ToString("t", ClockFormat.WithHourCycle(culture, _hourCycle == "" ? null : _hourCycle));
-        }
-    }
+        "" => System.Globalization.CultureInfo.CurrentUICulture,
+        "browser" => Display.NumberCulture,
+        _ => System.Globalization.CultureInfo.GetCultureInfo(_dateTimeCulture)
+    };
+    /// <summary>A sample afternoon time in the draft's clock, so the choice is visible before saving.</summary>
+    private string ClockExample => new DateTime(2026, 1, 1, 15, 30, 0).ToString("t", ClockFormat.WithHourCycle(DraftCulture, _hourCycle == "" ? null : _hourCycle));
+    /// <summary>A sample date in the draft's date format; the default shows what the selected culture uses.</summary>
+    private string DateExample => new DateTime(2026, 11, 30).ToString("d", ClockFormat.WithDateFormat(DraftCulture, _dateFormat == "" ? null : _dateFormat));
     private string ZoneLabel(TimeZoneOptionDTO? zone) => zone is null ? "" : $"{zone.Id} — {zone.DisplayName}";
     private Task<IEnumerable<TimeZoneOptionDTO>> SearchZones(string text, CancellationToken token) =>
         Task.FromResult((_zones ?? []).Where(zone => string.IsNullOrWhiteSpace(text) || ZoneLabel(zone).Contains(text, StringComparison.CurrentCultureIgnoreCase)));
@@ -131,7 +144,8 @@
         try
         {
             await Preferences.SaveAsync(new(_distance, _speed, _mode, _mode == "timeZone" ? _zone!.Id : null,
-                _dateTimeCulture == "" ? null : _dateTimeCulture, _hourCycle == "" ? null : _hourCycle), _lifetime.Token);
+                _dateTimeCulture == "" ? null : _dateTimeCulture, _hourCycle == "" ? null : _hourCycle,
+                _dateFormat == "" ? null : _dateFormat), _lifetime.Token);
             _dirty = _saveFailed = false; _saved = true;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }

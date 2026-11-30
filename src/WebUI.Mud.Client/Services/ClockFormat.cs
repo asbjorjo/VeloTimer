@@ -5,10 +5,10 @@ using VeloTime.Module.Profiles.Interface;
 namespace VeloTime.WebUI.Mud.Client.Services;
 
 /// <summary>
-/// Forces a 12- or 24-hour clock onto a date/time culture without changing anything else about it
-/// (date order, month names, separators). Every shown time formats through
+/// Forces a 12- or 24-hour clock, or a numeric date format, onto a date/time culture without changing anything
+/// else about it (month names, separators of the other part). Every shown time and date formats through
 /// <see cref="EffectiveDisplaySettings.DateTimeCulture"/> with the standard "t", "T", "g" and "G"
-/// specifiers, so rewriting the culture's time patterns applies the choice everywhere.
+/// and "d" specifiers, so rewriting the culture's patterns applies the choice everywhere.
 /// </summary>
 public static class ClockFormat
 {
@@ -31,6 +31,23 @@ public static class ClockFormat
         }
         return CultureInfo.ReadOnly(copy);
     }
+
+    /// <summary>
+    /// Returns <paramref name="culture"/> itself for null (follow the culture), otherwise a read-only copy whose short
+    /// date pattern is the chosen numeric format. Month names, long dates and the clock are untouched.
+    /// </summary>
+    public static CultureInfo WithDateFormat(CultureInfo culture, string? dateFormat)
+    {
+        if (dateFormat is null) return culture;
+        if (!ProfileDateFormatCodes.IsSupportedPreference(dateFormat))
+            throw new ArgumentOutOfRangeException(nameof(dateFormat), dateFormat, "Unsupported date format.");
+        var copy = (CultureInfo)culture.Clone();
+        copy.DateTimeFormat.ShortDatePattern = ShortDatePattern(dateFormat);
+        return CultureInfo.ReadOnly(copy);
+    }
+
+    /// <summary>The .NET pattern for a date-format code. "/" is quoted, since unquoted it means the culture's separator.</summary>
+    public static string ShortDatePattern(string dateFormat) => dateFormat.Replace("/", "'/'", StringComparison.Ordinal);
 
     /// <summary>Rewrites hour specifiers in a time pattern, leaving quoted literals untouched.</summary>
     public static string Rewrite(string pattern, bool twelveHour)

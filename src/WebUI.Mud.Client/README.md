@@ -23,7 +23,15 @@ date/time format: **Follow date and time format (default)**, **24-hour** or
 snapshot. `ClockFormat.WithHourCycle` rewrites the short and long time patterns
 of the effective date/time culture (dates untouched), so every "t", "T", "g" and
 "G" format, the time pickers and the session and loop-health chart axes follow
-it. Signed out, the clock follows the culture. Info screens (`/display/{slug}`)
+it.
+
+**Date format** likewise overrides only the numeric short date: **Follow date and
+time format (default)**, `2026-11-30` (ISO 8601), `30.11.2026`, `30/11/2026` or
+`11/30/2026`, persisted as `dateFormat` null, `yyyy-MM-dd`, `dd.MM.yyyy`,
+`dd/MM/yyyy` or `MM/dd/yyyy`. `ClockFormat.WithDateFormat` sets the culture's short
+date pattern (quoting `/`), so "d", "g", "G", date pickers and chart date labels
+follow it; written dates with month names ("D") keep the culture's wording.
+Signed out, the clock and date format follow the culture. Info screens (`/display/{slug}`)
 are facility-wide and keep their own fixed 24-hour clock.
 
 Named zones are searchable by IANA ID and catalogue label. Failed saves retain
