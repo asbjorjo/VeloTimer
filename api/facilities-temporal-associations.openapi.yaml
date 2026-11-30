@@ -223,7 +223,7 @@ paths:
       security:
         - bearerAuth: []
       description: |
-        Requires the existing AdministrationAuthorization.TimingLinkPolicy
+        Requires the existing AccessPolicies.TimingLink
         (CoursePointTimingLink.Write): an authenticated caller with velotime.admin or
         coursepoint-timing-link.write permission. Authorize before checking resource existence.
 

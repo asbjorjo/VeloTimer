@@ -18,7 +18,7 @@ internal static class TimingAdministrationEndpoints
     {
         // Installation administration is facility-scoped (api/access-contract.md "Facility scope (phase 2)"): the group
         // opens for timing.manage on any facility and each route checks the installation's current facility.
-        var admin = endpoints.MapGroup("/admin/installations").RequireAuthorization(AdministrationAuthorization.InstallationsPolicy)
+        var admin = endpoints.MapGroup("/admin/installations").RequireAuthorization(AccessPolicies.Installations)
             .AddEndpointFilter<AdministrationDependencyFilter>();
         admin.MapPost("", CreateInstallation).WithName("CreateManagedInstallation").Produces<InstallationDTO>(201)
             .Produces(StatusCodes.Status403Forbidden);
@@ -58,11 +58,11 @@ internal static class TimingAdministrationEndpoints
 
         // The admin pages' installation list, limited to facilities where the caller may view or manage timing.
         endpoints.MapGet("/admin/installations", ListManagedInstallations)
-            .RequireAuthorization(AdministrationAuthorization.TimingViewPolicy)
+            .RequireAuthorization(AccessPolicies.TimingView)
             .WithName("ListManagedInstallations")
             .WithSummary("Installations at facilities where the caller holds timing.view or timing.manage; unassigned ones need the platform");
 
-        var references = endpoints.MapGroup("/references").RequireAuthorization(AdministrationAuthorization.ReferencePolicy);
+        var references = endpoints.MapGroup("/references").RequireAuthorization(AccessPolicies.References);
         references.MapGet("/timingpoints/{id:guid}", async (Guid id, TimingDbContext storage, CancellationToken cancellationToken) =>
         {
             var point = await storage.Set<TimingPoint>().Where(point => point.Id == id).Select(point => new EntityReference(point.Id, point.Installation.Facility)).SingleOrDefaultAsync(cancellationToken);

@@ -19,7 +19,7 @@ internal static class AdminStatisticsEntryEndpoints
         // Statistics.Entries.Moderate is an entry gate (entries.moderate on any facility); each handler checks the
         // entry's facility, and the list is filtered to the facilities the caller moderates.
         var entries = endpoints.MapGroup("/admin/entries")
-            .RequireAuthorization(AdministrationAuthorization.EntriesModeratePolicy)
+            .RequireAuthorization(AccessPolicies.EntriesModerate)
             .WithTags(["StatisticsEntries"]);
 
         entries.MapGet("", List)

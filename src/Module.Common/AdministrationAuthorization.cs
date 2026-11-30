@@ -21,21 +21,6 @@ namespace VeloTime.Module.Common;
 /// </summary>
 public static class AdministrationAuthorization
 {
-    public const string FacilitiesPolicy = AccessPolicies.Facilities;
-    public const string TimingPolicy = AccessPolicies.Timing;
-    public const string StatisticsPolicy = AccessPolicies.Statistics;
-    public const string DisplaysPolicy = AccessPolicies.Displays;
-    public const string TimingLinkPolicy = AccessPolicies.TimingLink;
-    public const string ReferencePolicy = AccessPolicies.References;
-    public const string OwnershipReadPolicy = AccessPolicies.OwnershipRead;
-    public const string TransponderStatusAdminPolicy = AccessPolicies.TransponderStatus;
-    public const string NotificationsPolicy = AccessPolicies.Notifications;
-    public const string AccessPolicy = AccessPolicies.Access;
-    public const string InstallationsPolicy = AccessPolicies.Installations;
-    public const string TimingViewPolicy = AccessPolicies.TimingView;
-    public const string TranspondersSeenPolicy = AccessPolicies.TranspondersSeen;
-    public const string EntriesModeratePolicy = AccessPolicies.EntriesModerate;
-
     /// <summary>
     /// Registers the shared policies and the snapshot resolver. Hosts without a bearer token to forward (the WebUI)
     /// replace <see cref="IAccessSnapshotSource"/>; tests replace it with a fake.

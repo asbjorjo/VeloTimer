@@ -1,5 +1,5 @@
 using System.Net;
-using VeloTime.Module.Common;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Statistics.Client;
 using VeloTime.Module.Timing.Client;
 using VeloTime.WebUI.Mud.Client.Services;
@@ -22,7 +22,7 @@ public sealed class TranspondersSeenService(ITimingClient timing, IStatisticsCli
     public Task<IReadOnlyList<TransponderSeenView>> ListAsync(Guid facilityId, int days, CancellationToken cancellationToken = default) =>
         AdministrationClientCall.Execute(async () =>
         {
-            await cache.RequirePolicyAsync(AdministrationAuthorization.TranspondersSeenPolicy, cancellationToken);
+            await cache.RequirePolicyAsync(AccessPolicies.TranspondersSeen, cancellationToken);
             if (facilityId == Guid.Empty || !TranspondersSeenDays.Options.Contains(days))
                 throw new HttpRequestException("Choose a facility and 1, 7 or 30 days.", null, HttpStatusCode.BadRequest);
             var seen = (await timing.ListTranspondersSeenAtFacilityAsync(facilityId, days, cancellationToken)

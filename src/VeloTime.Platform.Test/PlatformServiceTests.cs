@@ -129,7 +129,7 @@ public sealed class PlatformServiceTests
         app.UseAuthorization();
         app.MapGet("/snapshot", (ClaimsPrincipal user, IAccessSnapshotResolver resolver, CancellationToken ct) => resolver.GetAsync(user, ct))
             .RequireAuthorization();
-        app.MapGet("/timing", () => "allowed").RequireAuthorization(AdministrationAuthorization.TimingPolicy);
+        app.MapGet("/timing", () => "allowed").RequireAuthorization(AccessPolicies.Timing);
         await app.StartAsync();
         using var client = app.GetTestClient();
         var descriptor = new Microsoft.IdentityModel.Tokens.SecurityTokenDescriptor
@@ -278,7 +278,8 @@ public sealed class PlatformServiceTests
         var names = AccessPolicies.All.Select(policy => policy.Name).ToArray();
         Assert.Equal(names.Length, names.Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(names.Order(), AllPolicies.Split(',').Order());
-        Assert.Equal(names.Order(), Constants(typeof(AdministrationAuthorization)).Order());
+        // Servers use AccessPolicies directly; the former AdministrationAuthorization aliases are gone (phase 4).
+        Assert.Empty(Constants(typeof(AdministrationAuthorization)));
         Assert.Subset(names.ToHashSet(), Constants(typeof(VeloTime.WebUI.Mud.Client.AdministrationPolicies)).ToHashSet());
 
         var client = new AuthorizationOptions();
@@ -318,7 +319,7 @@ public sealed class PlatformServiceTests
         ]));
         Assert.Empty(AdministrationAuthorization.RealmRoles(principal));
         Assert.False((await provider.GetRequiredService<IAuthorizationService>()
-            .AuthorizeAsync(principal, AdministrationAuthorization.TimingPolicy)).Succeeded);
+            .AuthorizeAsync(principal, AccessPolicies.Timing)).Succeeded);
         Assert.False((await ClientAuthorization().AuthorizeAsync(principal, AccessPolicies.Timing)).Succeeded);
         Assert.Equal(0, source.Calls);
     }
