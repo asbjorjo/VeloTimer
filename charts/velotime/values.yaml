@@ -117,3 +117,19 @@ migrationJobs:
     profiles: {}
     notifications: {}
     displays: {}
+# Dev seed data (Sola Arena facility, timing installation, statistics items and info screens).
+# Runs as a hook after the schema migration Jobs, so it needs no migrations of its own.
+# Off by default; enable only in environments that should get the seed data.
+bootstrap:
+  enabled: false
+  backoffLimit: 1
+  activeDeadlineSeconds: 600
+  # Secret with ConnectionStrings__velotimedb for a user that can write the Facilities,
+  # Statistics, Timing and Displays schemas. Leave empty to render a chart-managed Secret
+  # from database (defaults to module-facilities-api.database).
+  existingSecret: ""
+  database: {}
+  image:
+    pullPolicy: Always
+  podAnnotations:
+    instrumentation.opentelemetry.io/inject-dotnet: "true"
