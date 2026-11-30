@@ -4,6 +4,7 @@ using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
+using VeloTime.Module.Facilities.Interface.Messages;
 using VeloTime.Module.Statistics.Handlers;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service;
@@ -178,6 +179,71 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     }
 
     [PostgreSqlStatisticsFact]
+    public async Task CourseConfigChangeRecomputesOnlyTranspondersAtThatFacility()
+    {
+        var other = Guid.NewGuid();
+        var otherFacility = Guid.NewGuid();
+        var moved = Guid.NewGuid();
+        source.Assignments[other] = [new() { FacilityId = otherFacility }];
+        // Served this facility until T0 + 60 s, then the other facility.
+        source.Assignments[moved] =
+        [
+            new() { FacilityId = Facility, ValidToUtc = T0.AddSeconds(60) },
+            new() { FacilityId = otherFacility, ValidFromUtc = T0.AddSeconds(60) }
+        ];
+        var here = Guid.NewGuid();
+        var elsewhere = Guid.NewGuid();
+        var beforeMove = Guid.NewGuid();
+        var afterMove = Guid.NewGuid();
+        await DefineLapAsync();
+        await RecordAsync(here, 0, 20);
+        await RecordAtAsync(other, elsewhere, 0, 20);
+        await RecordAtAsync(moved, beforeMove, 0, 20);
+        await RecordAtAsync(moved, afterMove, 100, 120);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+
+        await ChangeCourseConfigAsync(Facility, null, null);
+        Assert.Equal(RecomputeStepOutcome.Expanded, (await StepAsync()).Outcome);
+
+        Assert.Equal(new[] { here, beforeMove }.Order(), await DirtyTranspondersAsync());
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task CourseConfigChangeKeepsInstallationsInScopeWhenTheirHistoryCannotBeRead()
+    {
+        var other = Guid.NewGuid();
+        source.Assignments[other] = [new() { FacilityId = Guid.NewGuid() }];
+        var here = Guid.NewGuid();
+        var elsewhere = Guid.NewGuid();
+        await DefineLapAsync();
+        await RecordAsync(here, 0, 20);
+        await RecordAtAsync(other, elsewhere, 0, 20);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+
+        await ChangeCourseConfigAsync(Facility, null, null);
+        source.Failure = new HttpRequestException("Timing unavailable");
+        Assert.Equal(RecomputeStepOutcome.Expanded, (await StepAsync()).Outcome);
+
+        Assert.Equal(new[] { here, elsewhere }.Order(), await DirtyTranspondersAsync());
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task CourseConfigChangeOnlyMarksTranspondersWithFactsInTheAffectedRange()
+    {
+        var early = Guid.NewGuid();
+        var late = Guid.NewGuid();
+        await DefineLapAsync();
+        await RecordAsync(early, 0, 20);
+        await RecordAsync(late, 3600, 3620);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+
+        await ChangeCourseConfigAsync(Facility, T0.AddSeconds(1800), null);
+        Assert.Equal(RecomputeStepOutcome.Expanded, (await StepAsync()).Outcome);
+
+        Assert.Equal([late], await DirtyTranspondersAsync());
+    }
+
+    [PostgreSqlStatisticsFact]
     public async Task FailureRollsBackAndBacksOffUntilDue()
     {
         var rider = Guid.NewGuid();
@@ -225,13 +291,15 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         return config;
     }
 
-    private async Task RecordAsync(Guid rider, params int[] seconds)
+    private Task RecordAsync(Guid rider, params int[] seconds) => RecordAtAsync(Installation, rider, seconds);
+
+    private async Task RecordAtAsync(Guid installation, Guid rider, params int[] seconds)
     {
         foreach (var second in seconds)
         {
             await using var db = Db();
             await new PassingRecordedHandler(db, new StatisticsRecomputeSignal(), Metrics(), NullLogger<PassingRecordedHandler>.Instance, time)
-                .OnHandle(new PassingRecordedV1(Guid.NewGuid(), Installation, FinishLoop, rider,
+                .OnHandle(new PassingRecordedV1(Guid.NewGuid(), installation, FinishLoop, rider,
                     T0.AddSeconds(second), false, false, false), CancellationToken.None);
         }
     }
@@ -240,10 +308,27 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     {
         await using var db = Db();
         var history = new StatisticsConfigurationHistory(services.GetRequiredService<HybridCache>(), source);
-        await history.EvictAsync([Installation], [Facility]);
+        await history.EvictAsync([Installation, .. source.Assignments.Keys], [Facility]);
         return await new StatisticsRecomputeService(db, history, new StatisticsOwnershipService(db, owners),
             Microsoft.Extensions.Options.Options.Create(new StatisticsRecomputeOptions()),
             Metrics(), NullLogger<StatisticsRecomputeService>.Instance, time).ProcessNextAsync(CancellationToken.None);
+    }
+
+    private async Task ChangeCourseConfigAsync(Guid facility, DateTime? from, DateTime? to)
+    {
+        await using var db = Db();
+        var history = new StatisticsConfigurationHistory(services.GetRequiredService<HybridCache>(), source);
+        await new CourseConfigChangedHandler(db, history, new StatisticsRecomputeSignal(), NullLogger<CourseConfigChangedHandler>.Instance)
+            .OnHandle(new CourseConfigChangedV1(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, facility,
+                CourseConfigChangeKind.LayoutRevision, from, to, null, []), CancellationToken.None);
+    }
+
+    private async Task<List<Guid>> DirtyTranspondersAsync()
+    {
+        await using var db = Db();
+        var requests = await db.Set<RecomputeRequest>().ToListAsync();
+        Assert.All(requests, r => Assert.NotNull(r.TransponderId));
+        return requests.Select(r => r.TransponderId!.Value).Distinct().Order().ToList();
     }
 
     private async Task<string> SnapshotAsync()
@@ -275,10 +360,15 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     private sealed class Source : IStatisticsConfigurationSource
     {
         public Exception? Failure { get; set; }
+        public Dictionary<Guid, List<InstallationFacilityVersion>> Assignments { get; } = [];
 
         public Task<InstallationFacilityHistory> GetInstallationAsync(Guid installationId, CancellationToken cancellationToken) =>
             Failure is { } failure ? Task.FromException<InstallationFacilityHistory>(failure)
-                : Task.FromResult(new InstallationFacilityHistory { InstallationId = installationId, Assignments = [new() { FacilityId = Facility }] });
+                : Task.FromResult(new InstallationFacilityHistory
+                {
+                    InstallationId = installationId,
+                    Assignments = Assignments.TryGetValue(installationId, out var assignments) ? assignments : [new() { FacilityId = Facility }]
+                });
 
         public Task<FacilityCourseHistory> GetFacilityCourseAsync(Guid facilityId, CancellationToken cancellationToken) =>
             Task.FromResult(new FacilityCourseHistory

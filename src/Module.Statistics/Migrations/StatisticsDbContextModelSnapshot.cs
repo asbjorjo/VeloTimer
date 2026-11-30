@@ -227,6 +227,10 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
 
+                    b.Property<Guid?>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
                     b.Property<DateTime?>("FromUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("from_utc");

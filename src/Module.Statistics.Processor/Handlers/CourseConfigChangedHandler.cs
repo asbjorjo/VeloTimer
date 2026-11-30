@@ -30,11 +30,11 @@ public sealed class CourseConfigChangedHandler(
 
         await configuration.EvictAsync([], [message.FacilityId]);
 
-        // Facts carry their installation, not their facility, so the range is marked dirty for every transponder;
-        // transponders whose results do not change are left untouched by the diff.
+        // Facts carry their installation, not their facility, so the worker resolves the facility's installations
+        // when it splits the request and marks only their transponders dirty.
         var from = message.AffectedFromUtc?.UtcDateTime;
         var to = message.AffectedToUtc?.UtcDateTime;
-        StatisticsRecomputeScheduler.All(storage, RecomputeReason.Configuration, message.ChangeId, from, to);
+        StatisticsRecomputeScheduler.Facility(storage, message.FacilityId, RecomputeReason.Configuration, message.ChangeId, from, to);
         await storage.SaveChangesAsync(cancellationToken);
         storage.ChangeTracker.Clear();
         signal.Notify();
