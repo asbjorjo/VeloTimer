@@ -1,7 +1,7 @@
 # Timing loop health API contract
 
-Reads for the loop health pages ([docs/loop-health-plan.md](../docs/loop-health-plan.md) §4). Every route responds with
-`Cache-Control: no-store`; access is facility-scoped (see [Access](#access) and
+Reads for the loop health pages ([docs/loop-health-plan.md](../docs/loop-health-plan.md) §4) and "Transponders seen
+here". Every route responds with `Cache-Control: no-store`; access is facility-scoped (see [Access](#access) and
 [api/access-contract.md](access-contract.md#facility-scope-phase-2)).
 Times are UTC. Noise and strength are in the decoder's own units; temperature is in kelvin and voltage in volt.
 "Low" counts are the decoder's own flags; Timing applies no thresholds.
@@ -11,6 +11,7 @@ Times are UTC. Noise and strength are in the decoder's own units; temperature is
 | `GET /api/timing/admin/loop-health` | `GET /api/admin/timing/loop-health` | `GetLoopHealthOverview` |
 | `GET /api/timing/admin/installations/{id}/loop-health` | `GET /api/admin/timing/installations/{id}/loop-health` | `GetLoopHealthSeries` |
 | `GET /api/timing/admin/installations/{id}/loop-health/transponders` | `GET /api/admin/timing/installations/{id}/loop-health/transponders` | `GetLoopHealthTransponders` |
+| `GET /api/timing/facilities/{facilityId}/transponders-seen` | not yet routed | `ListTranspondersSeenAtFacility` |
 | `GET /api/timing/admin/installations` | not yet routed | `ListManagedInstallations` |
 
 ## Access
@@ -57,3 +58,24 @@ low-hits passing at the installation in the range, by `lowRatio` (share of passi
 `loops` counts the loops the transponder was read at and `weakLoops` those where it was flagged. A transponder weak
 on most loops points at the chip; many transponders weak on one loop point at the loop.
 
+## Transponders seen here
+
+`GET /api/timing/facilities/{facilityId}/transponders-seen?days=7` needs `Transponders.Seen` (`transponders.view` on any
+facility) and then `transponders.view` on `facilityId` (403 otherwise). `days` is 1 to 30 (default 7; anything else is
+400); the window is the last `days` × 24 hours up to now.
+
+It lists up to 500 transponders read at any timing point of an installation that was assigned to the facility **at the
+passing's time**, newest `lastSeenUtc` first. `TransponderSeenDTO`:
+
+| Field | Meaning |
+|---|---|
+| `transponderId`, `transponderType`, `systemId`, `displayCode`, `label` | the transponder; `displayCode` is the printed code |
+| `lastSeenUtc` | the latest passing in the window |
+| `passings`, `lowStrengthPassings`, `lowHitsPassings` | passings in the window and the decoder-flagged ones |
+| `lastStrength`, `averageStrength` | strength of the latest passing and the window mean; null when not reported |
+| `lastHits`, `averageHits` | hits of the latest passing and the window mean; null when not reported |
+| `ownerUserId` | the owner at `lastSeenUtc`, or null |
+
+`ownerUserId` is for the WebUI BFF only: it shows the owner's public profile name, or "Private rider", and never the id
+or email to a timing viewer (docs/access-control-plan.md decision 4). The query is one grouped PostgreSQL statement
+driven by the passing time index.

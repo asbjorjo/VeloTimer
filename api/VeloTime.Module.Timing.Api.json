@@ -546,6 +546,67 @@
         }
       }
     },
+    "/api/timing/facilities/{facilityId}/transponders-seen": {
+      "get": {
+        "tags": [
+          "LoopHealth"
+        ],
+        "summary": "Transponders read at the facility's timing points in the last days (1 to 30, default 7), newest first, at most 500",
+        "operationId": "ListTranspondersSeenAtFacility",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 7
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TransponderSeenDTO"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
     "/api/timing/transponders": {
       "get": {
         "tags": [
@@ -3958,6 +4019,114 @@
           }
         }
       },
+      "TransponderSeenDTO": {
+        "required": [
+          "transponderId",
+          "transponderType",
+          "systemId",
+          "displayCode",
+          "label",
+          "lastSeenUtc",
+          "passings",
+          "lowStrengthPassings",
+          "lowHitsPassings",
+          "lastStrength",
+          "averageStrength",
+          "lastHits",
+          "averageHits",
+          "ownerUserId"
+        ],
+        "type": "object",
+        "properties": {
+          "transponderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "transponderType": {
+            "type": "string"
+          },
+          "systemId": {
+            "type": "string"
+          },
+          "displayCode": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "lastSeenUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "passings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lowStrengthPassings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lowHitsPassings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lastStrength": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "averageStrength": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "lastHits": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "averageHits": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "ownerUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "TransponderSighting": {
         "required": [
           "id",
@@ -4131,10 +4300,10 @@
       "name": "Timing"
     },
     {
-      "name": "RejectedPassings"
+      "name": "LoopHealth"
     },
     {
-      "name": "LoopHealth"
+      "name": "RejectedPassings"
     }
   ]
 }

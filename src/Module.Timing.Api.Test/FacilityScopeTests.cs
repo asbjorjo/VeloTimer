@@ -9,6 +9,12 @@ using Assert = Xunit.Assert;
 
 namespace VeloTime.Module.Timing.Api.Test;
 
+/// <summary>A Timing API host on a disposable PostgreSQL database (the CI outbox server), for raw-SQL reads.</summary>
+public sealed class PostgreSqlTimingApiFactory : TimingApiFactory
+{
+    protected override string? PostgresAdminConnectionString => Environment.GetEnvironmentVariable("VELOTIME_TEST_OUTBOX_POSTGRES");
+}
+
 internal static class FacilityScopeFixtures
 {
     public static readonly Guid FacilityA = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
@@ -174,5 +180,107 @@ public sealed class FacilityScopeTests(TimingApiFactory factory) : IClassFixture
         Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync("/api/timing/transponders")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync("/api/timing/rejected-passings")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync($"/api/timing/ownerships/{Guid.NewGuid()}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task TranspondersSeen_ChecksTheFacilityAndTheDays()
+    {
+        using var other = Client((AccessPermissions.TranspondersView, FacilityB));
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.GetAsync($"/api/timing/facilities/{FacilityA}/transponders-seen")).StatusCode);
+        using var timingOnly = Client((AccessPermissions.TimingManage, FacilityA));
+        Assert.Equal(HttpStatusCode.Forbidden, (await timingOnly.GetAsync($"/api/timing/facilities/{FacilityA}/transponders-seen")).StatusCode);
+        using var viewer = Client((AccessPermissions.TranspondersView, FacilityA));
+        Assert.Equal(HttpStatusCode.BadRequest, (await viewer.GetAsync($"/api/timing/facilities/{FacilityA}/transponders-seen?days=0")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await viewer.GetAsync($"/api/timing/facilities/{FacilityA}/transponders-seen?days=31")).StatusCode);
+    }
+}
+
+/// <summary>"Transponders seen here" runs one grouped PostgreSQL query, so these tests need the real server.</summary>
+public sealed class TranspondersSeenPostgreSqlTests(PostgreSqlTimingApiFactory factory) : IClassFixture<PostgreSqlTimingApiFactory>, IAsyncLifetime
+{
+    private static readonly Guid FacilityA = FacilityScopeFixtures.FacilityA;
+    private static readonly Guid FacilityB = FacilityScopeFixtures.FacilityB;
+
+    public Task InitializeAsync() =>
+        string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOTIME_TEST_OUTBOX_POSTGRES")) ? Task.CompletedTask : factory.InitializeDatabaseAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    private HttpClient Client(params (string Permission, Guid Facility)[] grants) => FacilityScopeFixtures.Client(factory, grants);
+
+    private Task<(Guid Installation, Guid Point)> SeedInstallationAsync(string agentId, Guid? facility) =>
+        FacilityScopeFixtures.SeedInstallationAsync(factory, agentId, facility);
+
+    [PostgreSqlOutboxFact]
+    public async Task TranspondersSeen_ListsPassingsAtTheFacilityInTheWindow()
+    {
+        var now = new DateTime(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
+        factory.Clock.UtcNow = now;
+        var moved = now.AddDays(-3);
+        var (installation, point) = await SeedInstallationAsync("agent-seen", FacilityA);
+        var (atB, pointB) = await SeedInstallationAsync("agent-elsewhere", FacilityB);
+        var owner = Guid.NewGuid();
+        var recent = new MylapsProChipTransponder { Id = Guid.NewGuid(), SystemId = "106187718" };
+        var older = new MylapsProChipTransponder { Id = Guid.NewGuid(), SystemId = "106187719" };
+        var outside = new MylapsProChipTransponder { Id = Guid.NewGuid(), SystemId = "106187720" };
+        var elsewhere = new MylapsProChipTransponder { Id = Guid.NewGuid(), SystemId = "106187721" };
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<TimingDbContext>();
+            // The installation served B before `moved`, so its earlier passings are not A's.
+            var assignment = storage.Set<InstallationFacilityAssignment>().Single(a => a.InstallationId == installation);
+            storage.Remove(assignment);
+            storage.AddRange(
+                new InstallationFacilityAssignment { Id = Guid.NewGuid(), InstallationId = installation, FacilityId = FacilityB, ValidToUtc = moved },
+                new InstallationFacilityAssignment { Id = Guid.NewGuid(), InstallationId = installation, FacilityId = FacilityA, ValidFromUtc = moved });
+            storage.AddRange(recent, older, outside, elsewhere);
+            recent.Owners.Add(new TransponderOwner { TransponderId = recent.Id, OwnerId = owner, OwnedFrom = now.AddDays(-2) });
+            Passing At(Transponder t, DateTime time, Guid installationId, Guid pointId, double? strength = null, int? hits = null, bool lowHits = false) => new()
+            {
+                SourcePassingId = Guid.NewGuid(), InstallationId = installationId, TimingPointId = pointId, TransponderId = t.Id, Time = time,
+                Strength = strength, Hits = hits, LowHits = lowHits
+            };
+            storage.AddRange(
+                At(recent, now.AddHours(-1), installation, point, 120, 40),
+                At(recent, now.AddHours(-30), installation, point, 80, 20, lowHits: true),
+                At(older, now.AddDays(-2), installation, point),
+                At(outside, now.AddDays(-4), installation, point, 100, 30), // before the move: B's
+                At(recent, now.AddDays(-5), installation, point, 100, 30),  // before the move: B's
+                At(elsewhere, now.AddHours(-2), atB, pointB, 90, 25));
+            await storage.SaveChangesAsync();
+        }
+
+        using var viewer = Client((AccessPermissions.TranspondersView, FacilityA));
+        using var response = await viewer.GetAsync($"/api/timing/facilities/{FacilityA}/transponders-seen");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+        var seen = (await response.Content.ReadFromJsonAsync<List<TransponderSeenDTO>>())!;
+        Assert.Equal([recent.Id, older.Id], seen.Select(s => s.TransponderId));
+        var first = seen[0];
+        Assert.Equal("MylapsProChip", first.TransponderType);
+        Assert.Equal("106187718", first.SystemId);
+        Assert.Equal(recent.DisplayCode, first.DisplayCode);
+        Assert.Equal(new DateTimeOffset(now.AddHours(-1)), first.LastSeenUtc);
+        Assert.Equal(2, first.Passings);
+        Assert.Equal(1, first.LowHitsPassings);
+        Assert.Equal(0, first.LowStrengthPassings);
+        Assert.Equal(120, first.LastStrength);
+        Assert.Equal(100, first.AverageStrength);
+        Assert.Equal(40, first.LastHits);
+        Assert.Equal(30, first.AverageHits);
+        Assert.Equal(owner, first.OwnerUserId);
+        Assert.Null(seen[1].OwnerUserId);
+        Assert.Null(seen[1].LastStrength);
+        Assert.Null(seen[1].AverageHits);
+
+        // A one-day window keeps only the last day's passings.
+        var lastDay = (await viewer.GetFromJsonAsync<List<TransponderSeenDTO>>($"/api/timing/facilities/{FacilityA}/transponders-seen?days=1"))!;
+        Assert.Equal(1, Assert.Single(lastDay).Passings);
+
+        // B sees its own installation and A's pre-move history, not A's.
+        using var atBViewer = Client((AccessPermissions.TranspondersView, FacilityB));
+        var bSeen = (await atBViewer.GetFromJsonAsync<List<TransponderSeenDTO>>($"/api/timing/facilities/{FacilityB}/transponders-seen"))!;
+        Assert.Equal([elsewhere.Id, outside.Id, recent.Id], bSeen.Select(s => s.TransponderId));
+        Assert.Equal(1, bSeen.Single(s => s.TransponderId == recent.Id).Passings);
     }
 }
