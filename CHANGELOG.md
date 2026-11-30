@@ -21,6 +21,17 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.108"></a>
+## [2.1.0-alpha.108](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.108) (2026-11-30)
+
+### Features
+
+* **webui:** show today's most laps as a tile in Today's best ([#245](https://www.github.com/asbjorjo/VeloTimer/issues/245)) ([cd1b0f1](https://www.github.com/asbjorjo/VeloTimer/commit/cd1b0f1f4a768685a48af2db83e97b6745f4aa49))
+
+### Bug Fixes
+
+* **webui:** place pursuit lines mid-straight in the course layout drawing ([#246](https://www.github.com/asbjorjo/VeloTimer/issues/246)) ([33a94fb](https://www.github.com/asbjorjo/VeloTimer/commit/33a94fb9de069e83f1f62cceef3618e46f563db8))
+
 <a name="2.1.0-alpha.107"></a>
 ## [2.1.0-alpha.107](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.107) (2026-11-30)
 
