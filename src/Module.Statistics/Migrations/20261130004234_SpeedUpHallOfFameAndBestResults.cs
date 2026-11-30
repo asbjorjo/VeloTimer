@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -7,67 +7,45 @@ namespace VeloTime.Module.Statistics.Migrations
     /// <inheritdoc />
     public partial class SpeedUpHallOfFameAndBestResults : Migration
     {
+        // Concurrent index builds run outside a transaction, so an interrupted run (for example a
+        // command timeout on a large statistics_entry table) can leave any of these indexes built,
+        // half-built (INVALID) or missing without recording the migration. Every step therefore
+        // drops the index if it exists and builds it again, so a re-run converges from any state.
+        private const string HallOfFameDuration =
+            "CREATE INDEX CONCURRENTLY ix_statistics_entry_hall_of_fame_duration ON statistics.statistics_entry " +
+            "(statistics_item_id, stats_profile_user_id, duration, time_end, id) INCLUDE (distance_metres) WHERE is_valid;";
+        private const string HallOfFameSpeed =
+            "CREATE INDEX CONCURRENTLY ix_statistics_entry_hall_of_fame_speed ON statistics.statistics_entry " +
+            "(statistics_item_id, stats_profile_user_id, speed DESC, time_end, id) WHERE is_valid;";
+        private const string TimeEndCovering =
+            "CREATE INDEX CONCURRENTLY ix_statistics_entry_time_end_id ON statistics.statistics_entry " +
+            "(time_end, id) INCLUDE (is_valid, statistics_item_id, stats_profile_user_id, duration, speed, facility_id);";
+        private const string TimeEndPlain =
+            "CREATE INDEX CONCURRENTLY ix_statistics_entry_time_end_id ON statistics.statistics_entry (time_end, id);";
+
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // Some databases lack the old index (a failed concurrent build from
-            // statistics_entry_admin_paging_index was dropped by hand), so the drop must
-            // tolerate its absence.
-            migrationBuilder.Sql(
-                "DROP INDEX CONCURRENTLY IF EXISTS statistics.ix_statistics_entry_time_end_id;",
-                suppressTransaction: true);
-
-            migrationBuilder.CreateIndex(
-                name: "ix_statistics_entry_hall_of_fame_duration",
-                schema: "statistics",
-                table: "statistics_entry",
-                columns: new[] { "statistics_item_id", "stats_profile_user_id", "duration", "time_end", "id" },
-                filter: "is_valid")
-                .Annotation("Npgsql:CreatedConcurrently", true)
-                .Annotation("Npgsql:IndexInclude", new[] { "distance_metres" });
-
-            migrationBuilder.CreateIndex(
-                name: "ix_statistics_entry_hall_of_fame_speed",
-                schema: "statistics",
-                table: "statistics_entry",
-                columns: new[] { "statistics_item_id", "stats_profile_user_id", "speed", "time_end", "id" },
-                descending: new[] { false, false, true, false, false },
-                filter: "is_valid")
-                .Annotation("Npgsql:CreatedConcurrently", true);
-
-            migrationBuilder.CreateIndex(
-                name: "ix_statistics_entry_time_end_id",
-                schema: "statistics",
-                table: "statistics_entry",
-                columns: new[] { "time_end", "id" })
-                .Annotation("Npgsql:CreatedConcurrently", true)
-                .Annotation("Npgsql:IndexInclude", new[] { "is_valid", "statistics_item_id", "stats_profile_user_id", "duration", "speed", "facility_id" });
+            Rebuild(migrationBuilder, "ix_statistics_entry_hall_of_fame_duration", HallOfFameDuration);
+            Rebuild(migrationBuilder, "ix_statistics_entry_hall_of_fame_speed", HallOfFameSpeed);
+            Rebuild(migrationBuilder, "ix_statistics_entry_time_end_id", TimeEndCovering);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropIndex(
-                name: "ix_statistics_entry_hall_of_fame_duration",
-                schema: "statistics",
-                table: "statistics_entry");
-
-            migrationBuilder.DropIndex(
-                name: "ix_statistics_entry_hall_of_fame_speed",
-                schema: "statistics",
-                table: "statistics_entry");
-
-            migrationBuilder.DropIndex(
-                name: "ix_statistics_entry_time_end_id",
-                schema: "statistics",
-                table: "statistics_entry");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_statistics_entry_time_end_id",
-                schema: "statistics",
-                table: "statistics_entry",
-                columns: new[] { "time_end", "id" })
-                .Annotation("Npgsql:CreatedConcurrently", true);
+            Drop(migrationBuilder, "ix_statistics_entry_hall_of_fame_duration");
+            Drop(migrationBuilder, "ix_statistics_entry_hall_of_fame_speed");
+            Rebuild(migrationBuilder, "ix_statistics_entry_time_end_id", TimeEndPlain);
         }
+
+        private static void Rebuild(MigrationBuilder migrationBuilder, string name, string create)
+        {
+            Drop(migrationBuilder, name);
+            migrationBuilder.Sql(create, suppressTransaction: true);
+        }
+
+        private static void Drop(MigrationBuilder migrationBuilder, string name) =>
+            migrationBuilder.Sql($"DROP INDEX CONCURRENTLY IF EXISTS statistics.{name};", suppressTransaction: true);
     }
 }
