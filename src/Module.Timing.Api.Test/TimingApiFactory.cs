@@ -18,6 +18,7 @@ using VeloTime.Module.Timing.Storage;
 using VeloTime.Module.Common;
 using ZiggyCreatures.Caching.Fusion;
 using ZiggyCreatures.Caching.Fusion.Serialization.SystemTextJson;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Timing.Api.Test;
 
@@ -44,6 +45,8 @@ public sealed class TimingApiFactory : WebApplicationFactory<Program>
         }));
         builder.ConfigureServices(services =>
         {
+            // Access snapshots from the test principal (former realm roles and permission claims).
+            services.UseLegacyTestAccess();
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
             services.RemoveAll<TimingDbContext>();

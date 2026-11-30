@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using VeloTime.Module.Notifications.Storage;
 using System.IdentityModel.Tokens.Jwt;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Notifications.Api.Test;
 
@@ -46,6 +47,8 @@ public sealed class NotificationsApiFactory(PostgresFixture database) : WebAppli
             }));
         builder.ConfigureTestServices(services =>
         {
+            // Access snapshots from the test principal (former realm roles and permission claims).
+            services.UseLegacyTestAccess();
             var contextRegistrations = new[]
             {
                 typeof(NotificationsDbContext), typeof(DbContextOptions<NotificationsDbContext>),

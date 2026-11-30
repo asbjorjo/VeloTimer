@@ -21,4 +21,9 @@
     <ProjectReference Include="..\Module.Displays\VeloTime.Module.Displays.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\TestSupport\LegacyTestAccess.cs" Link="TestSupport\LegacyTestAccess.cs" />
+  </ItemGroup>
+
 </Project>

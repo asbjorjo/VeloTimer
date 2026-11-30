@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using VeloTime.Module.Common;
+using VeloTime.TestSupport;
 using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
 using static VeloTime.Module.Displays.Api.Test.DisplayRulesTests;
@@ -14,7 +15,7 @@ namespace VeloTime.Module.Displays.Api.Test;
 public sealed class DisplaysApiTests(PostgresFixture database) : IClassFixture<PostgresFixture>
 {
     private static readonly Claim[] Admin =
-        [new("sub", "admin-1"), new("preferred_username", "admin"), new(AdministrationAuthorization.PermissionClaimType, AdministrationAuthorization.GlobalPermission)];
+        [new("sub", "admin-1"), new("preferred_username", "admin"), new(LegacyTestAccess.PermissionClaimType, LegacyTestAccess.GlobalPermission)];
     private static readonly Claim[] DisplaysAdmin =
         [new("sub", "displays-1"), new("realm_access", "{\"roles\":[\"displays-admin\"]}")];
 
