@@ -442,6 +442,8 @@ public sealed class LocalizationContractTests
         public Task<DisplayPreferenceDTO> GetCurrentDisplayPreferenceAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<DisplayPreferenceDTO> UpdateDisplayPreferenceAsync(UpdateDisplayPreferenceRequest body) => throw new NotSupportedException();
         public Task<DisplayPreferenceDTO> UpdateDisplayPreferenceAsync(UpdateDisplayPreferenceRequest body, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<DisplayPreferenceDTO> UpdateThemePreferenceAsync(UpdateThemePreferenceRequest body) => throw new NotSupportedException();
+        public Task<DisplayPreferenceDTO> UpdateThemePreferenceAsync(UpdateThemePreferenceRequest body, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HomeFacilityPreferenceDTO> GetHomeFacilityPreferenceAsync() => throw new NotSupportedException();
         public Task<HomeFacilityPreferenceDTO> GetHomeFacilityPreferenceAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HomeFacilityPreferenceDTO> UpdateHomeFacilityPreferenceAsync(UpdateHomeFacilityPreferenceRequest body) => throw new NotSupportedException();

@@ -43,6 +43,13 @@ internal static class ProfilePreferenceEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
+        endpoints.MapPut(ProfilePreferenceRoutes.UpdateThemeMode, UpdateThemeMode)
+            .RequireAuthorization()
+            .WithName("UpdateThemePreference")
+            .WithSummary("Set the authenticated user's theme mode without changing other display preferences")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
         endpoints.MapGet(ProfilePreferenceRoutes.HomeFacility, GetHomeFacility)
             .RequireAuthorization()
             .WithName("GetHomeFacilityPreference")
@@ -162,6 +169,33 @@ internal static class ProfilePreferenceEndpoints
         await ProfilePreferenceCache.InvalidateAsync(
             cache, invalidation, logger, ProfilePreferenceCache.DisplayPreferenceKey(issuer, subject),
             nameof(UpdateDisplayPreference));
+        return TypedResults.Ok(preference);
+    }
+
+    private static async Task<Results<Ok<DisplayPreferenceDTO>, ProblemHttpResult>> UpdateThemeMode(
+        ClaimsPrincipal user,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] UpdateThemePreferenceRequest? request,
+        DisplayPreferenceService preferences,
+        HybridCache cache,
+        ICacheInvalidationOperations invalidation,
+        ILogger<Program> logger,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetIdentity(user, out var issuer, out var subject))
+        {
+            return InvalidIdentity<DisplayPreferenceDTO>();
+        }
+
+        if (!ProfileThemeModeCodes.IsSupportedMode(request?.ThemeMode))
+        {
+            return PreferenceProblem("Invalid theme mode", "Theme mode must be exactly 'system', 'light', or 'dark'.",
+                ProfilePreferenceErrorCodes.InvalidThemeMode);
+        }
+
+        var preference = await preferences.SetThemeModeAsync(issuer, subject, request!.ThemeMode, cancellationToken);
+        await ProfilePreferenceCache.InvalidateAsync(
+            cache, invalidation, logger, ProfilePreferenceCache.DisplayPreferenceKey(issuer, subject),
+            nameof(UpdateThemeMode));
         return TypedResults.Ok(preference);
     }
 

@@ -394,6 +394,14 @@ public sealed class DisplaySettingsBrowserHostTests
                 return Current;
             }
         }
+        public DisplayPreferenceDTO SaveTheme(string themeMode)
+        {
+            lock (_gate)
+            {
+                Current = Current with { ThemeMode = themeMode };
+                return Current;
+            }
+        }
         public DisplayPreferenceDTO Save(UpdateDisplayPreferenceRequest request)
         {
             lock (_gate)
@@ -403,7 +411,7 @@ public sealed class DisplaySettingsBrowserHostTests
                     (request.TimeMode is "browser" or "utc" ? request.TimeZoneId is null
                         : request.TimeMode == "timeZone" && Zones.Any(zone => zone.Id == request.TimeZoneId));
                 if (!valid) { _submitted.Add(new(DateTimeOffset.UtcNow, request, "rejected-400", null)); throw new HttpRequestException("Invalid", null, System.Net.HttpStatusCode.BadRequest); }
-                Current = new(request.DistanceUnit, request.SpeedUnit, request.TimeMode, request.TimeZoneId, request.DateTimeCulture);
+                Current = new(request.DistanceUnit, request.SpeedUnit, request.TimeMode, request.TimeZoneId, request.DateTimeCulture, Current.ThemeMode);
                 _submitted.Add(new(DateTimeOffset.UtcNow, request, "persisted", Current));
                 return Current;
             }
@@ -438,6 +446,8 @@ public sealed class DisplaySettingsBrowserHostTests
         public Task<DisplayPreferenceDTO> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(store.Read());
         public Task<DisplayPreferenceDTO> SaveAsync(UpdateDisplayPreferenceRequest request, CancellationToken cancellationToken = default) =>
             Task.FromResult(store.Save(request));
+        public Task<DisplayPreferenceDTO> SaveThemeModeAsync(string themeMode, CancellationToken cancellationToken = default) =>
+            Task.FromResult(store.SaveTheme(themeMode));
         public Task<IReadOnlyList<TimeZoneOptionDTO>> GetTimeZonesAsync(CancellationToken cancellationToken = default) => Task.FromResult(store.ReadZones());
     }
 

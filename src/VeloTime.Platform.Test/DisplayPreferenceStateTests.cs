@@ -170,6 +170,8 @@ public sealed class DisplayPreferenceStateTests
         }
         public Task<DisplayPreferenceDTO> SaveAsync(UpdateDisplayPreferenceRequest request, CancellationToken cancellationToken = default) =>
             SaveCompletion.Task;
+        public Task<DisplayPreferenceDTO> SaveThemeModeAsync(string themeMode, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
         public Task<IReadOnlyList<TimeZoneOptionDTO>> GetTimeZonesAsync(CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
     }
@@ -177,8 +179,10 @@ public sealed class DisplayPreferenceStateTests
     private sealed class Preferences : IDisplayPreferenceService
     {
         public UpdateDisplayPreferenceRequest? LastRequest;
+        public string? LastThemeMode; public int ThemeSaves;
         public int Reads; public bool Failure; public DisplayPreferenceDTO Saved = new("ft", "mph", "utc", null);
         public Task<DisplayPreferenceDTO> GetAsync(CancellationToken cancellationToken = default) { Reads++; return Failure ? Task.FromException<DisplayPreferenceDTO>(new HttpRequestException()) : Task.FromResult(new DisplayPreferenceDTO("m", "km/h", "browser", null)); }
+        public Task<DisplayPreferenceDTO> SaveThemeModeAsync(string themeMode, CancellationToken cancellationToken = default) { ThemeSaves++; LastThemeMode = themeMode; return Task.FromResult(new DisplayPreferenceDTO("m", "km/h", "browser", null, null, themeMode)); }
         public Task<DisplayPreferenceDTO> SaveAsync(UpdateDisplayPreferenceRequest request, CancellationToken cancellationToken = default) { LastRequest = request; return Failure ? Task.FromException<DisplayPreferenceDTO>(new HttpRequestException()) : Task.FromResult(Saved); }
         public Task<IReadOnlyList<TimeZoneOptionDTO>> GetTimeZonesAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
