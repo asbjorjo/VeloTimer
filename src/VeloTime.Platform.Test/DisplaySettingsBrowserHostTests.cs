@@ -156,6 +156,10 @@ public sealed class DisplaySettingsBrowserHostTests
             new(Guid.NewGuid(), "MylapsProChip", "106187720", "", "Club spare", DateTimeOffset.UtcNow.AddDays(-2), 4, 0, 0, null, null, null, null, null, false),
         ]));
 
+        // Coach access (phase 3): My sessions for the user and one coached rider, and Account → Privacy coaches.
+        builder.Services.AddSingleton(HarnessCoachSessions());
+        builder.Services.AddSingleton(HarnessCoachAccess());
+
         // Info screens over a fake Displays API: /display/sample (light, English), /display/sample-dark (dark, Norwegian).
         var displayStart = DateTimeOffset.UtcNow;
         var displays = new DisplaySamples.FakeDisplaysApi(slug => slug switch
@@ -243,7 +247,10 @@ public sealed class DisplaySettingsBrowserHostTests
             var address = $"http://127.0.0.1:{port}";
             using (var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) })
             {
-                foreach (var route in new[] { "/__test/ready", "/profile", "/registrationDates.js", "/_framework/blazor.web.js", "/display/sample", "/display.js", "/admin/displays" })
+                // A coach (VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE=coach) holds no admin permission: probe My sessions instead.
+                var adminProbe = AccessRoles.Find(Environment.GetEnvironmentVariable("VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE")) is { ObjectType: AccessObjectTypes.Rider }
+                    ? "/sessions" : "/admin/displays";
+                foreach (var route in new[] { "/__test/ready", "/profile", "/registrationDates.js", "/_framework/blazor.web.js", "/display/sample", "/display.js", adminProbe })
                 {
                     using var response = await client.GetAsync(address + route);
                     Assert.True(response.IsSuccessStatusCode, $"{route} returned {(int)response.StatusCode}.");
@@ -320,14 +327,77 @@ public sealed class DisplaySettingsBrowserHostTests
         }
     }
 
+    /// <summary>The rider the harness user coaches with VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE=coach.</summary>
+    public static readonly Guid CoachedRiderId = Guid.Parse("0000000c-0000-0000-0000-00000000000c");
+
+    /// <summary>One session with samples and laps, the same for the user and the coached rider ("Kari Rider").</summary>
+    private static IRiderSessionService HarnessCoachSessions()
+    {
+        var start = DateTimeOffset.UtcNow.Date.AddHours(17);
+        var lap = Guid.Parse("0000000c-0000-0000-0000-0000000000a1");
+        var flying = Guid.Parse("0000000c-0000-0000-0000-0000000000a2");
+        var session = new Stats.RiderSessionDetailDTO(
+            new(Guid.Parse("0000000c-0000-0000-0000-0000000000b1"), FacilityId, start, start.AddMinutes(42), TimeSpan.FromMinutes(42),
+                TimeSpan.FromMinutes(36), 14250, 6.6, 16.1, 9, [new(lap, "Lap"), new(flying, "Flying 200 m")]),
+            [
+                new(flying, "Flying 200 m", 200, Guid.NewGuid(), TimeSpan.FromSeconds(12.41), 200 / 12.41, start.AddMinutes(30), 3, 4, true, null, null, null),
+                new(lap, "Lap", 250, Guid.NewGuid(), TimeSpan.FromSeconds(17.52), 250 / 17.52, start.AddMinutes(12), 6, 7, false, Guid.NewGuid(), start.AddDays(-7), TimeSpan.FromSeconds(17.9))
+            ]);
+        var entries = Enumerable.Range(0, 7).Select(i => new Stats.RiderSessionEntryDTO(Guid.NewGuid(), lap, start.AddMinutes(5 + i * 3),
+            start.AddMinutes(5 + i * 3).AddSeconds(18 - i * 0.07), TimeSpan.FromSeconds(18 - i * 0.07), 250 / (18 - i * 0.07), 250, i != 3,
+            i == 3 ? Stats.StatisticsEntryInvalidReason.BelowMinimumDuration : null)).ToList();
+        var samples = Enumerable.Range(0, 120).Select(i => new Stats.RiderSessionSampleDTO(start.AddSeconds(18 * i), start.AddSeconds(18 * (i + 1)),
+            TimeSpan.FromSeconds(18), 250, 250 / (18 + Math.Sin(i / 6.0) * 2))).ToList();
+        return PlatformServiceTests.TestProxy.Create<IRiderSessionService>((method, args) => method.Name switch
+        {
+            nameof(IRiderSessionService.ListAsync) => new Stats.RiderSessionsPageDTO([session.Session], null),
+            nameof(IRiderSessionService.GetAsync) => session,
+            nameof(IRiderSessionService.GetEntriesAsync) => (IReadOnlyList<Stats.RiderSessionEntryDTO>)entries,
+            nameof(IRiderSessionService.GetSamplesAsync) => new Stats.RiderSessionSamplesDTO(samples, false),
+            nameof(IRiderSessionService.GetTrendAsync) => new Stats.RiderItemTrendDTO((Guid)args[1]!,
+                [new(Guid.NewGuid(), start.AddDays(-14), TimeSpan.FromSeconds(18.3), 250 / 18.3), new(Guid.NewGuid(), start.AddDays(-7), TimeSpan.FromSeconds(17.9), 250 / 17.9),
+                 new(session.Session.Id, start, TimeSpan.FromSeconds(17.52), 250 / 17.52)]),
+            nameof(IRiderSessionService.GetSelectedItemsAsync) or nameof(IRiderSessionService.SaveSelectedItemsAsync) => (IReadOnlyList<Guid>)[],
+            nameof(IRiderSessionService.GetRiderProfileAsync) => (Guid)args[0]! == CoachedRiderId ? new Stats.RiderProfileDTO(CoachedRiderId, "Kari Rider", false) : null,
+            _ => throw new NotSupportedException(method.Name)
+        });
+    }
+
+    /// <summary>Account → Privacy: two coaches (one unnamed, one ending), an open invite, and the coached rider.</summary>
+    private static IAccessAdministrationService HarnessCoachAccess()
+    {
+        var now = DateTimeOffset.UtcNow;
+        VeloTime.Module.Access.Interface.Data.AccessGrantDTO Grant(Guid user, Guid rider, string? name, DateTimeOffset since, DateTimeOffset? ends = null) =>
+            new(Guid.NewGuid(), user, AccessRoles.Coach, AccessObjectTypes.Rider, rider, rider, since, ends, null, null, name);
+        VeloTime.Module.Access.Interface.Data.AccessInviteDTO Invite(DateTimeOffset? ends) =>
+            new(Guid.NewGuid(), AccessRoles.Coach, AccessObjectTypes.Rider, UserId, UserId, now.AddHours(-2), now.AddDays(7).AddHours(-2), ends, null, null, null);
+        return PlatformServiceTests.TestProxy.Create<IAccessAdministrationService>((method, _) => method.Name switch
+        {
+            nameof(IAccessAdministrationService.MyCoachesAsync) => (IReadOnlyList<VeloTime.Module.Access.Interface.Data.AccessGrantDTO>)
+                [Grant(Guid.NewGuid(), UserId, "Ingrid Trener", now.AddDays(-40)), Grant(Guid.NewGuid(), UserId, null, now.AddDays(-12), now.AddDays(80))],
+            nameof(IAccessAdministrationService.MyCoachInvitesAsync) => (IReadOnlyList<VeloTime.Module.Access.Interface.Data.AccessInviteDTO>)[Invite(now.AddDays(120))],
+            nameof(IAccessAdministrationService.MyGrantsAsync) => (IReadOnlyList<VeloTime.Module.Access.Interface.Data.AccessGrantDTO>)
+                [Grant(UserId, CoachedRiderId, "Harness Rider", now.AddDays(-20))],
+            nameof(IAccessAdministrationService.CreateCoachInviteAsync) => new VeloTime.Module.Access.Interface.Data.AccessInviteCreatedDTO(Invite(null),
+                "q9Xh2vR7LmP4tK8wZc3NbF6yJd1SgA5eUo0iTr"),
+            nameof(IAccessAdministrationService.RevokeCoachAsync) or nameof(IAccessAdministrationService.RevokeCoachInviteAsync)
+                or nameof(IAccessAdministrationService.RevokeGrantAsync) => null,
+            _ => throw new NotSupportedException(method.Name)
+        });
+    }
+
     /// <summary>
     /// The harness user: a platform admin, or with VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE set to a facility role
-    /// (for example <c>facility-admin</c>), that role on the harness facility only.
+    /// (for example <c>facility-admin</c>), that role on the harness facility only; <c>coach</c> coaches
+    /// <see cref="CoachedRiderId"/> and nothing else.
     /// </summary>
     public static ClaimsPrincipal User()
     {
         var role = AccessRoles.Find(Environment.GetEnvironmentVariable("VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE"));
-        var snapshot = role is { ObjectType: AccessObjectTypes.Facility }
+        var snapshot = role is { ObjectType: AccessObjectTypes.Rider }
+            ? new AccessSnapshotDTO { UserId = UserId, Permissions = role.Permissions.Select(permission =>
+                new AccessPermissionEntry(permission, AccessObjectTypes.Rider, CoachedRiderId)).ToList() }
+            : role is { ObjectType: AccessObjectTypes.Facility }
             ? new AccessSnapshotDTO { UserId = UserId, Permissions = role.Permissions.Select(permission =>
                 new AccessPermissionEntry(permission, AccessObjectTypes.Facility, FacilityId)).ToList() }
             : new AccessSnapshotDTO { UserId = UserId, PlatformAdministrator = true };
