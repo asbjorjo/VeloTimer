@@ -164,10 +164,14 @@ public sealed class DisplayPanelDraft
     public Guid? ItemId { get; set; }
     public DisplayPeriodKind PeriodKind { get; set; } = DisplayPeriodKind.Today;
     public int? Days { get; set; } = 7;
-    /// <summary>First local date of a fixed window.</summary>
+    /// <summary>First local date of a custom period.</summary>
     public DateTime? FromDate { get; set; }
-    /// <summary>Last local date of a fixed window, inclusive.</summary>
+    /// <summary>Local start time on <see cref="FromDate"/>; empty starts at midnight.</summary>
+    public TimeSpan? FromTime { get; set; }
+    /// <summary>Last local date of a custom period.</summary>
     public DateTime? ToDate { get; set; }
+    /// <summary>Local end time on <see cref="ToDate"/> (exclusive); empty or midnight includes the whole day.</summary>
+    public TimeSpan? ToTime { get; set; }
     public int? Rows { get; set; }
     public List<DisplayResultColumn> Columns { get; set; } = [DisplayResultColumn.Time, DisplayResultColumn.Speed];
     public DisplayLapMeasure Measure { get; set; } = DisplayLapMeasure.Laps;
@@ -177,13 +181,15 @@ public sealed class DisplayPanelDraft
     public DisplayImageFit Fit { get; set; } = DisplayImageFit.Fit;
     public int? HighlightSeconds { get; set; }
 
-    // A loaded fixed window's UTC bounds and the dates shown for them. A bound whose date field is unchanged is sent
-    // back as loaded, so a window that does not start or end at a local midnight (set through the API, or under
-    // another zone) survives unrelated saves instead of moving to the shown date's midnight.
+    // A loaded custom period's UTC bounds and the dates and times shown for them. A bound whose date and time fields
+    // are unchanged is sent back as loaded, so a bound off the minute (set through the API), or one that lands in a
+    // DST gap, survives unrelated saves instead of moving to the shown wall clock.
     private DateTimeOffset? _loadedFromUtc;
     private DateTimeOffset? _loadedToUtc;
     private DateTime? _loadedFromDate;
     private DateTime? _loadedToDate;
+    private TimeSpan? _loadedFromTime;
+    private TimeSpan? _loadedToTime;
 
     public bool HasItem => Kind is DisplayPanelKind.LatestResults or DisplayPanelKind.Leaderboard;
     public bool HasPeriod => Kind is DisplayPanelKind.Leaderboard or DisplayPanelKind.LapTotals or DisplayPanelKind.Activity;
@@ -222,12 +228,18 @@ public sealed class DisplayPanelDraft
             if (period.Days is { } days) draft.Days = days;
             if (period.FromUtc is { } from)
             {
-                draft.FromDate = draft._loadedFromDate = TimeZoneInfo.ConvertTime(from, zone).Date;
+                var local = TimeZoneInfo.ConvertTime(from, zone).DateTime;
+                draft.FromDate = draft._loadedFromDate = local.Date;
+                draft.FromTime = draft._loadedFromTime = Minutes(local.TimeOfDay);
                 draft._loadedFromUtc = from;
             }
             if (period.ToUtc is { } to)
             {
-                draft.ToDate = draft._loadedToDate = TimeZoneInfo.ConvertTime(to.AddTicks(-1), zone).Date;
+                // An end at local midnight shows as the whole previous day; any other end shows its date and time.
+                var local = TimeZoneInfo.ConvertTime(to, zone).DateTime;
+                var midnight = local.TimeOfDay == TimeSpan.Zero;
+                draft.ToDate = draft._loadedToDate = midnight ? local.Date.AddDays(-1) : local.Date;
+                draft.ToTime = draft._loadedToTime = midnight ? null : Minutes(local.TimeOfDay);
                 draft._loadedToUtc = to;
             }
         }
@@ -254,16 +266,31 @@ public sealed class DisplayPanelDraft
     {
         DisplayPeriodKind.LastNDays => new(PeriodKind, Days: Days),
         DisplayPeriodKind.FixedWindow => new(PeriodKind,
-            FromUtc: _loadedFromUtc is { } from && FromDate == _loadedFromDate ? from : Midnight(FromDate, zone),
-            ToUtc: _loadedToUtc is { } to && ToDate == _loadedToDate ? to : Midnight(ToDate?.AddDays(1), zone)),
+            FromUtc: _loadedFromUtc is { } from && FromDate == _loadedFromDate && FromTime == _loadedFromTime
+                ? from : Wall(FromDate, FromTime, zone),
+            ToUtc: _loadedToUtc is { } to && ToDate == _loadedToDate && ToTime == _loadedToTime
+                ? to : ToTime is { } end && end != TimeSpan.Zero ? Wall(ToDate, end, zone) : Wall(ToDate?.AddDays(1), null, zone)),
         _ => new(PeriodKind)
     };
 
+    /// <summary>Whole minutes of a time of day, or null at midnight (an empty time picker).</summary>
+    private static TimeSpan? Minutes(TimeSpan time)
+    {
+        var minutes = TimeSpan.FromMinutes(Math.Floor(time.TotalMinutes));
+        return minutes == TimeSpan.Zero ? null : minutes;
+    }
+
     /// <summary>The local midnight of a date in the zone as a UTC instant; a midnight in a DST gap moves an hour on.</summary>
-    internal static DateTimeOffset? Midnight(DateTime? date, TimeZoneInfo zone)
+    public static DateTimeOffset? Midnight(DateTime? date, TimeZoneInfo zone) => Wall(date, null, zone);
+
+    /// <summary>
+    /// A local date and time of day (midnight when empty) in the zone as a UTC instant. A wall clock in a DST gap moves
+    /// on past the gap in 30-minute steps; a repeated one takes its first (earlier) occurrence.
+    /// </summary>
+    public static DateTimeOffset? Wall(DateTime? date, TimeSpan? time, TimeZoneInfo zone)
     {
         if (date is not { } value) return null;
-        var local = DateTime.SpecifyKind(value.Date, DateTimeKind.Unspecified);
+        var local = DateTime.SpecifyKind(value.Date + (time ?? TimeSpan.Zero), DateTimeKind.Unspecified);
         while (zone.IsInvalidTime(local)) local = local.AddMinutes(30);
         var offset = zone.IsAmbiguousTime(local) ? zone.GetAmbiguousTimeOffsets(local).Max() : zone.GetUtcOffset(local);
         return new DateTimeOffset(local, offset).ToUniversalTime();

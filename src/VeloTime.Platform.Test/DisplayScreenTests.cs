@@ -173,6 +173,18 @@ public sealed class DisplayScreenTests
             .Period(new(kind, null, null, days, startYear, endYear)));
 
     [Fact]
+    public void Format_ShowsTheWallClockOfCustomPeriodBoundsOffMidnight()
+    {
+        var en = DisplayFormat.For(DisplayLanguage.English, "Europe/Oslo");
+        // 24 Dec 18:00 to 26 Dec 12:00 Oslo: times shown, the end as the exclusive end time.
+        Assert.Equal("24 Dec 2026 18:00 – 26 Dec 2026 12:00", en.Period(new(DisplayPeriodKind.FixedWindow,
+            new DateTimeOffset(2026, 12, 24, 17, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, 26, 11, 0, 0, TimeSpan.Zero))));
+        // A midnight start with an end time: only the end shows a time.
+        Assert.Equal("24 Dec 2026 – 31 Dec 2026 20:00", en.Period(new(DisplayPeriodKind.FixedWindow,
+            new DateTimeOffset(2026, 12, 23, 23, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, 31, 19, 0, 0, TimeSpan.Zero))));
+    }
+
+    [Fact]
     public void Format_ConvertsSiValuesForDisplay()
     {
         var en = DisplayFormat.For(DisplayLanguage.English, "Europe/Oslo");

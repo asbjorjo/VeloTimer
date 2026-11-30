@@ -349,8 +349,14 @@
                                 <div class="vt-display-form-grid">
                                     <MudDatePicker @bind-Date="panel.FromDate" Label="@L["DisplaysFromDate"]" Variant="Variant.Outlined" Culture="Display.DateTimeCulture"
                                                    Error="@PanelHas("settings.period.fromUtc")" ErrorText="@PanelErr("settings.period.fromUtc")" />
+                                    <MudTimePicker @bind-Time="panel.FromTime" Label="@L["DisplaysFromTime"]" Variant="Variant.Outlined" Culture="Display.DateTimeCulture"
+                                                   TimeFormat="@Display.DateTimeCulture.DateTimeFormat.ShortTimePattern" AmPm="@TwelveHour" Clearable="true"
+                                                   Placeholder="@L["DisplaysFromTimePlaceholder"]" data-testid="display-period-from-time" />
                                     <MudDatePicker @bind-Date="panel.ToDate" Label="@L["DisplaysToDate"]" Variant="Variant.Outlined" Culture="Display.DateTimeCulture"
                                                    Error="@PanelHas("settings.period.toUtc")" ErrorText="@PanelErr("settings.period.toUtc")" />
+                                    <MudTimePicker @bind-Time="panel.ToTime" Label="@L["DisplaysToTime"]" Variant="Variant.Outlined" Culture="Display.DateTimeCulture"
+                                                   TimeFormat="@Display.DateTimeCulture.DateTimeFormat.ShortTimePattern" AmPm="@TwelveHour" Clearable="true"
+                                                   Placeholder="@L["DisplaysToTimePlaceholder"]" data-testid="display-period-to-time" />
                                 </div>
                                 <MudText Typo="Typo.caption" Class="vt-muted">@L["DisplaysFixedWindowHelp", _draft.TimeZone]</MudText>
                             }
@@ -442,6 +448,7 @@
     private IReadOnlyDictionary<string, string[]> _panelErrors = new Dictionary<string, string[]>();
     private IDisposable? _dirtyRegistration;
 
+    private bool TwelveHour => Display.DateTimeCulture.DateTimeFormat.ShortTimePattern.Contains('h');
     private bool Changes => _saved is not null && _signature != _original;
     /// <summary>Unsaved draft changes, or a panel drawer with edits not applied yet.</summary>
     private bool Dirty => Changes || _panel is not null;

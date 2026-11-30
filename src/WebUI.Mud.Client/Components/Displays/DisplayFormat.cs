@@ -73,7 +73,7 @@ public sealed class DisplayFormat
             DisplayPeriodKind.PreviousSeason => Text("ScreenPeriodPreviousSeason", Season(period)),
             DisplayPeriodKind.AllTime => this["ScreenPeriodAllTime"],
             DisplayPeriodKind.LastNDays => period.Days == 1 ? this["ScreenPeriodToday"] : Text("ScreenPeriodLastNDays", period.Days ?? 0),
-            DisplayPeriodKind.FixedWindow => Text("ScreenPeriodFixedWindow", Date(period.FromUtc), Date(period.ToUtc?.AddTicks(-1))),
+            DisplayPeriodKind.FixedWindow => Text("ScreenPeriodFixedWindow", Start(period.FromUtc), End(period.ToUtc)),
             _ => ""
         };
     }
@@ -88,6 +88,18 @@ public sealed class DisplayFormat
     private string Date(DateTimeOffset? instant) => instant is { } value
         ? Local(value).ToString(LanguageTag == "nb-NO" ? "d. MMM yyyy" : "d MMM yyyy", Culture)
         : "";
+
+    // A custom period shows whole days as dates ("24 Dec 2026 – 31 Dec 2026", end day included) and adds the 24-hour
+    // wall clock to a bound that is not a local midnight ("24 Dec 2026 18:00 – 26 Dec 2026 12:00", end exclusive).
+    private string Start(DateTimeOffset? from) => from is { } value && !IsMidnight(value)
+        ? $"{Date(value)} {Clock(value)}"
+        : Date(from);
+
+    private string End(DateTimeOffset? to) => to is { } value && !IsMidnight(value)
+        ? $"{Date(value)} {Clock(value)}"
+        : Date(to?.AddTicks(-1));
+
+    private bool IsMidnight(DateTimeOffset instant) => Local(instant).TimeOfDay == TimeSpan.Zero;
 
     /// <summary>The muted message for a panel that has no data to show.</summary>
     public string Status(DisplayPanelStatus status, DisplayPanelStatusReason? reason) => (status, reason) switch
