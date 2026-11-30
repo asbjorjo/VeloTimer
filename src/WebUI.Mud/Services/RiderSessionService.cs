@@ -60,7 +60,8 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
                 ? await statistics.ListRiderRidingSessionSamplesAsync(rider, id, cancellationToken)
                 : await statistics.ListOwnRidingSessionSamplesAsync(id, cancellationToken);
             return new Contracts.RiderSessionSamplesDTO(samples.Samples.Select(sample => new Contracts.RiderSessionSampleDTO(
-                sample.TimeStart, sample.TimeEnd, Duration(sample.Duration), sample.DistanceMetres, sample.Speed)).ToList(), samples.Truncated);
+                sample.TimeStart, sample.TimeEnd, Duration(sample.Duration), sample.DistanceMetres, sample.Speed,
+                sample.ClosedLoopDistanceMetres)).ToList(), samples.Truncated);
         });
 
     public Task<Contracts.RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>

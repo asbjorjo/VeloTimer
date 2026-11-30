@@ -129,6 +129,7 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         var samples = (await client.GetFromJsonAsync<RiderSessionSamplesDTO>($"{Root}/{today.Id}/samples"))!;
         Assert.False(samples.Truncated);
         Assert.Equal([12.5, 16.5], samples.Samples.Select(s => s.Speed), (a, b) => Math.Abs(a - b) < 1e-9);
+        Assert.All(samples.Samples, s => Assert.Equal(250, s.ClosedLoopDistanceMetres));
     }
 
     [Fact]
@@ -316,6 +317,6 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         Id = Guid.NewGuid(), StartPassingId = Guid.NewGuid(), EndPassingId = Guid.NewGuid(), SessionId = session.Id,
         TransponderId = session.TransponderId, FacilityId = session.FacilityId, CoursePointStartId = Guid.NewGuid(),
         CoursePointEndId = Guid.NewGuid(), TimeStart = start, TimeEnd = start.AddSeconds(seconds),
-        Duration = TimeSpan.FromSeconds(seconds), Distance = metres, Speed = metres / seconds
+        Duration = TimeSpan.FromSeconds(seconds), Distance = metres, Speed = metres / seconds, ClosedLoopDistanceMetres = 250
     };
 }

@@ -3965,6 +3965,13 @@
           "speed": {
             "type": "number",
             "format": "double"
+          },
+          "closedLoopDistanceMetres": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
