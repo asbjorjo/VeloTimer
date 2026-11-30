@@ -37,8 +37,16 @@ are exposed.
 
 Missing item definitions return `IsAvailable=false`; existing definitions without
 eligible rows return `IsAvailable=true` with empty collections. An ambiguous or invalid Lap definition
-produces a logged 409 ProblemDetails. API and BFF responses are no-store; public-profile results are
-queried on every request.
+produces a logged 409 ProblemDetails. API and BFF responses are no-store. The Statistics API reuses a
+computed leaderboard (per category and facility selection) for `Statistics:HallOfFameCacheSeconds`
+(default 300; 0 disables) through the shared HybridCache, so new results can take up to that long to
+appear. Statistics definition edits and stats-profile updates or deletes (name, visibility) evict the
+cached leaderboards immediately.
+
+Each timed leaderboard selects every public profile's best entry with a correlated `LIMIT 1` probe on
+the partial per-profile indexes `ix_statistics_entry_hall_of_fame_duration` and
+`ix_statistics_entry_hall_of_fame_speed`, never a window over the item's whole history. Lap totals
+are one grouped index-only pass that also counts uncountable distance snapshots.
 
 The WebUI server maps generated NSwag types to `HallOfFameView`, resolving each
 distinct timed-row facility through the existing Facilities client/cache and
