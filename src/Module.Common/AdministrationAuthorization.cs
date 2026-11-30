@@ -31,6 +31,10 @@ public static class AdministrationAuthorization
     public const string TransponderStatusAdminPolicy = AccessPolicies.TransponderStatus;
     public const string NotificationsPolicy = AccessPolicies.Notifications;
     public const string AccessPolicy = AccessPolicies.Access;
+    public const string InstallationsPolicy = AccessPolicies.Installations;
+    public const string TimingViewPolicy = AccessPolicies.TimingView;
+    public const string TranspondersSeenPolicy = AccessPolicies.TranspondersSeen;
+    public const string EntriesModeratePolicy = AccessPolicies.EntriesModerate;
 
     /// <summary>
     /// Registers the shared policies and the snapshot resolver. Hosts without a bearer token to forward (the WebUI)

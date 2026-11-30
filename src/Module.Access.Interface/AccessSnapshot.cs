@@ -42,6 +42,9 @@ public sealed class AccessSnapshotDTO
             (entry.ObjectType == AccessObjectTypes.Platform ||
              (entry.ObjectType == scope.ObjectType && entry.ObjectId == scope.ObjectId)));
 
+    /// <summary>Whether the user holds any of <paramref name="permissions"/> on <paramref name="scope"/>.</summary>
+    public bool HasAnyOf(AccessScope scope, params string[] permissions) => permissions.Any(permission => Has(permission, scope));
+
     /// <summary>Whether the user holds <paramref name="permission"/> on any object at all.</summary>
     public bool HasAnywhere(string permission) =>
         PlatformAdministrator || Permissions.Any(entry => entry.Permission == permission);
@@ -113,19 +116,33 @@ public static class AccessPolicies
     public const string TransponderStatus = "Transponder.Status.Admin";
     public const string Notifications = "Notifications.Admin";
     public const string Access = "Access.Admin";
+    public const string Installations = "Timing.Installations.Admin";
+    public const string TimingView = "Timing.View";
+    public const string TranspondersSeen = "Transponders.Seen";
+    public const string EntriesModerate = "Statistics.Entries.Moderate";
 
+    /// <summary>
+    /// Anywhere policies are entry gates (a page or route group opens when the permission is held on any facility);
+    /// the handler then checks the object with <see cref="AccessSnapshotDTO.Has"/> and filters lists with
+    /// <see cref="AccessSnapshotDTO.ObjectsWith"/>. Platform policies cover cross-facility data (transponder register,
+    /// ownerships, statistics definitions, notifications).
+    /// </summary>
     public static readonly IReadOnlyList<AccessPolicyDefinition> All =
     [
-        new(Facilities, AccessPolicyScope.Platform, [AccessPermissions.FacilityManage]),
+        new(Facilities, AccessPolicyScope.Anywhere, [AccessPermissions.FacilityManage]),
         new(Timing, AccessPolicyScope.Platform, [AccessPermissions.TimingManage]),
         new(Statistics, AccessPolicyScope.Platform, [AccessPermissions.StatisticsDefinitionsManage]),
-        new(Displays, AccessPolicyScope.Platform, [AccessPermissions.DisplaysManage]),
-        new(TimingLink, AccessPolicyScope.Platform, [AccessPermissions.FacilityManage, AccessPermissions.TimingManage]),
+        new(Displays, AccessPolicyScope.Anywhere, [AccessPermissions.DisplaysManage]),
+        new(TimingLink, AccessPolicyScope.Anywhere, [AccessPermissions.FacilityManage, AccessPermissions.TimingManage]),
         new(References, AccessPolicyScope.AnyPermission, []),
         new(OwnershipRead, AccessPolicyScope.Platform, [AccessPermissions.TimingManage, AccessPermissions.TimingOwnershipRead]),
         new(TransponderStatus, AccessPolicyScope.Platform, [AccessPermissions.TranspondersView]),
         new(Notifications, AccessPolicyScope.Platform, [AccessPermissions.NotificationsManage]),
         new(Access, AccessPolicyScope.Anywhere, [AccessPermissions.AccessManage]),
+        new(Installations, AccessPolicyScope.Anywhere, [AccessPermissions.TimingManage]),
+        new(TimingView, AccessPolicyScope.Anywhere, [AccessPermissions.TimingView, AccessPermissions.TimingManage]),
+        new(TranspondersSeen, AccessPolicyScope.Anywhere, [AccessPermissions.TranspondersView]),
+        new(EntriesModerate, AccessPolicyScope.Anywhere, [AccessPermissions.EntriesModerate]),
     ];
 
     private static readonly Dictionary<string, AccessPolicyDefinition> ByName = All.ToDictionary(policy => policy.Name, StringComparer.Ordinal);

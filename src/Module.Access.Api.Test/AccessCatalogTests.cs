@@ -31,8 +31,10 @@ public sealed class AccessCatalogTests
         Assert.False(snapshot.Has(AccessPermissions.DisplaysManage, AccessScope.Facility(OtherFacility)));
         Assert.False(snapshot.Has(AccessPermissions.FacilityManage, AccessScope.Facility(Facility)));
         Assert.Equal([Facility], snapshot.ObjectsWith(AccessPermissions.DisplaysManage, AccessObjectTypes.Facility));
-        // Phase 1 policies are platform-scoped, so a facility grant does not open the platform admin pages yet.
-        Assert.False(AccessPolicies.Find(AccessPolicies.Displays)!.IsSatisfiedBy(snapshot));
+        // The Displays policy is an entry gate; the facility is checked per display.
+        Assert.True(AccessPolicies.Find(AccessPolicies.Displays)!.IsSatisfiedBy(snapshot));
+        Assert.False(AccessPolicies.Find(AccessPolicies.Facilities)!.IsSatisfiedBy(snapshot));
+        Assert.False(AccessPolicies.Find(AccessPolicies.Timing)!.IsSatisfiedBy(snapshot));
         Assert.True(AccessPolicies.Find(AccessPolicies.References)!.IsSatisfiedBy(snapshot));
     }
 
@@ -44,6 +46,10 @@ public sealed class AccessCatalogTests
         Assert.True(snapshot.Has(AccessPermissions.TranspondersView, AccessScope.Facility(Facility)));
         Assert.True(snapshot.Has(AccessPermissions.TimingView, AccessScope.Facility(Facility)));
         Assert.False(snapshot.HasAnywhere(AccessPermissions.TimingManage));
+        Assert.True(AccessPolicies.Find(AccessPolicies.TimingView)!.IsSatisfiedBy(snapshot));
+        Assert.True(AccessPolicies.Find(AccessPolicies.TranspondersSeen)!.IsSatisfiedBy(snapshot));
+        Assert.False(AccessPolicies.Find(AccessPolicies.TransponderStatus)!.IsSatisfiedBy(snapshot));
+        Assert.False(AccessPolicies.Find(AccessPolicies.Installations)!.IsSatisfiedBy(snapshot));
     }
 
     [Fact]

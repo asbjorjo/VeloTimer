@@ -18,6 +18,10 @@ public static class AdministrationPolicies
     public const string Displays = AccessPolicies.Displays;
     public const string Notifications = AccessPolicies.Notifications;
     public const string Access = AccessPolicies.Access;
+    public const string Installations = AccessPolicies.Installations;
+    public const string TimingView = AccessPolicies.TimingView;
+    public const string TranspondersSeen = AccessPolicies.TranspondersSeen;
+    public const string EntriesModerate = AccessPolicies.EntriesModerate;
 
     public static void Configure(AuthorizationOptions options)
     {

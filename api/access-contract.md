@@ -67,3 +67,23 @@ The BFF exposes `GET /api/access/me` (snapshot), `GET /api/access/me/grants`, `D
 `/api/admin/access/grants` (list, grant by exact email), `/api/admin/access/invites` (list, create, revoke) behind
 `Access.Admin`. The server adds the snapshot to the signed-in user as `velotime_access` claims (`AccessClaims`), so
 the WebAssembly client evaluates the same `AccessPolicies`.
+
+## Facility scope (phase 2)
+
+Phase 2 turns the facility grants on. Policies marked *Anywhere* in `AccessPolicies` are entry gates: they open a
+route group or page when the permission is held on any facility, and the handler then checks the object.
+
+| Policy | Scope | Permissions | Object check |
+| --- | --- | --- | --- |
+| `Facilities.Admin` | Anywhere | `facility.manage` | the facility; creating and deleting a facility needs it on the platform |
+| `CoursePointTimingLink.Write` | Anywhere | `facility.manage`, `timing.manage` | the facility of the coursepoint |
+| `Displays.Admin` | Anywhere | `displays.manage` | the display's facility; displays without a facility and shared images need it on the platform |
+| `Timing.Installations.Admin` | Anywhere | `timing.manage` | the installation's current facility; unassigned installations and creating one need the platform |
+| `Timing.View` | Anywhere | `timing.view`, `timing.manage` | loop health and installation reads for the installation's current facility |
+| `Transponders.Seen` | Anywhere | `transponders.view` | "Transponders seen here" for one facility |
+| `Statistics.Entries.Moderate` | Anywhere | `entries.moderate` | the entry's facility |
+| `Timing.Admin`, `Transponder.Status.Admin`, `Statistics.Admin`, `Notifications.Admin` | Platform | unchanged | transponder register, ownerships, rejected passings, definitions, recompute and notices stay platform-wide |
+
+A failed object check returns 403 (object ids are not secret, so there is no 404 masking). Lists are filtered with
+`AccessSnapshotDTO.ObjectsWith(permission, "facility")` (null means every facility). Facility pickers in the WebUI
+offer only facilities the caller holds the permission on.
