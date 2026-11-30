@@ -655,6 +655,14 @@ are shown read-only, without the session item selection. The pages read through 
 included (shown as "You do not have coach access to this rider"). An accepted coach invite continues to that
 rider's sessions.
 
+Phase 4 closes the remaining anonymous Timing reads ([api/access-contract.md](api/access-contract.md#timing-reads-and-removed-routes)).
+`GET /api/timing/installations`, `GET /api/timing/installations/{id}` and
+`GET /api/timing/installations/{id}/facility-assignments` need any authenticated caller (no policy): the WebUI calls
+them with the signed-in user's token behind its authenticated BFF routes, and the Statistics processor with its
+service-account token. The unused `GET /api/timing/agents` routes and the raw sample lists (Timing
+`GET /api/timing/sample`, Statistics `GET /api/statistics/sample`, the BFF `GET /api/statistics/samples` and the
+`/admin/timing/samples` page) are removed. Rider-session samples and entry contributions are separate and unchanged.
+
 The old human realm roles `facilities-admin`, `timing-admin`, `statistics-admin` and `displays-admin` no longer
 grant anything. After deploying, give existing administrators a `platform-admin` (or narrower) grant from
 `/admin/access` while signed in with `velotime-admin`, then remove the old roles from Keycloak.

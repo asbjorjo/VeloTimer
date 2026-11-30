@@ -150,7 +150,8 @@ admins are re-granted by hand after phase 1.
    "Riders I coach" switcher; coaches can leave.
 4. **Cleanup and tests.** Delete `AdministrationAuthorization` constants and the human mappings in
    `RealmPermissionClaimsTransformation`; a permission matrix test per role and endpoint (requirement tests); an
-   audit list of grant changes in the Access page.
+   audit list of grant changes in the Access page. The remaining anonymous Timing installation reads require sign-in,
+   and the unused agent routes and raw sample lists are removed.
 
 ## Decisions
 

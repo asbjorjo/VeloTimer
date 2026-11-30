@@ -15,15 +15,6 @@ public sealed class EndpointAuthorizationTests
         "* /health",
         // The build-time OpenAPI document, mapped in Development only.
         "GET /openapi/{documentName}.json",
-        // Pre-existing anonymous reads, not decided by the access-control plan: installation and agent lists and
-        // details, facility assignment history and raw samples with transponder ids (reported in phase 4 for an
-        // owner decision). Remove from this list when they get a policy.
-        "GET /api/timing/agents/",
-        "GET /api/timing/agents/{id}",
-        "GET /api/timing/installations/",
-        "GET /api/timing/installations/{id}",
-        "GET /api/timing/installations/{id}/facility-assignments",
-        "GET /api/timing/sample/",
     ];
 
     [Fact]

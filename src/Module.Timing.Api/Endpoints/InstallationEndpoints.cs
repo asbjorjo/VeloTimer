@@ -21,9 +21,11 @@ internal static class InstallationEndpoints
     {
         var installations = builder.MapGroup("/installations");
 
-        installations.MapGet("", ListInstallations);
-        installations.MapGet("{id}", GetInstallationById);
-        installations.MapGet("{id}/facility-assignments", GetFacilityAssignments).WithName("GetInstallationFacilityAssignments");
+        // Reads need any authenticated caller (users through the WebUI BFF, the Statistics processor's service account).
+        installations.MapGet("", ListInstallations).RequireAuthorization();
+        installations.MapGet("{id}", GetInstallationById).RequireAuthorization();
+        installations.MapGet("{id}/facility-assignments", GetFacilityAssignments).WithName("GetInstallationFacilityAssignments")
+            .RequireAuthorization();
         // Facility-scoped like /admin/installations: creating needs the platform, edits need the current and new facility.
         installations.MapPost("", CreateInstallation).RequireAuthorization(AccessPolicies.Installations).AddEndpointFilter<AdministrationDependencyFilter>()
             .Produces(StatusCodes.Status403Forbidden);

@@ -199,6 +199,24 @@ shows the rider's own as a collapsible "Coach history" through `GET /api/access/
 only their own object). Both show the time in the browser's zone, the localized kind (a grant says "via invite" when it
 has an `inviteId`, else "directly"), the role and the names, "Unknown user" for an unnamed person, and never ids.
 
+### Timing reads and removed routes
+
+The last anonymous Timing reads now need any authenticated caller, users and service accounts alike, with no named
+policy (`.RequireAuthorization()`); anonymous callers get 401:
+
+| Route | Callers |
+| --- | --- |
+| `GET /api/timing/installations` (`?facilityId=`) | WebUI BFF `GET /api/facilities/{id}/installations`, `GET /api/timing/installations`, `GET /api/admin/lookups/installations`, all signed-in routes, with the user's token |
+| `GET /api/timing/installations/{id}` | WebUI BFF `GET /api/timing/installations/{id}` (signed in), with the user's token |
+| `GET /api/timing/installations/{id}/facility-assignments` (`GetInstallationFacilityAssignments`) | the Statistics processor, with its `velotime.statistics.processor` client-credentials token |
+
+Removed, with no remaining caller: `GET /api/timing/agents` and `GET /api/timing/agents/{id}` (duplicates of the
+installation reads), and the raw sample lists that exposed transponder ids to anyone: Timing `GET /api/timing/sample`,
+Statistics `GET /api/statistics/sample` (with `GetSamplesRequest`, `GetSamplesResponse` and its `SampleDTO`), the BFF
+`GET /api/statistics/samples` and the `/admin/timing/samples` page. Rider-session samples
+(`/me/sessions/{id}/samples`, `/riders/{riderId}/riding-sessions/{id}/samples`) and the entry contributions used for
+moderation are separate features and stay.
+
 ### Requirement tests
 
 The permission matrix (`src/Module.Access.Api.Test/AccessPermissionMatrixTests.cs`) writes out, for every catalogue
@@ -209,4 +227,6 @@ and its expectations are literal, so a change to the role catalogue or the polic
 and the matrix are updated together. Each API test project and `VeloTime.Platform.Test` (the WebUI host) also has an
 endpoint inventory (`EndpointAuthorizationTests`, `src/TestSupport/EndpointAuthorizationInventory.cs`): every route
 must carry authorization metadata unless it is in that host's explicit list of public routes, and a route with an
-`admin` segment can never be public.
+`admin` segment can never be public. The lists hold only the health probes, the development OpenAPI document and the
+intentionally public reads (public statistics, notices, info screens and the BFF's public facility and layout
+reads); the Timing API has no public route beyond the probes and the OpenAPI document.
