@@ -15,7 +15,7 @@ public sealed class StatisticsEntrySamplesTests
     [InlineData("user", HttpStatusCode.Forbidden)]
     [InlineData("timing-admin", HttpStatusCode.Forbidden)]
     [InlineData("facilities-admin", HttpStatusCode.Forbidden)]
-    [InlineData("statistics-admin", HttpStatusCode.NotFound)]
+    [InlineData("statistics-admin", HttpStatusCode.Forbidden)]
     [InlineData("velotime-admin", HttpStatusCode.NotFound)]
     public async Task SamplesEndpointEnforcesStatisticsPolicyAndReturns404ForUnknownEntry(string? role, HttpStatusCode status)
     {
@@ -42,7 +42,7 @@ public sealed class StatisticsEntrySamplesTests
             Sample(Guid.NewGuid(), entry.TransponderId, End.AddSeconds(-1), End.AddMilliseconds(1)),
             Sample(Guid.NewGuid(), Guid.NewGuid(), Start, End));
 
-        using var client = Client(host, "statistics-admin");
+        using var client = Client(host, "velotime-admin");
         using var response = await client.GetAsync(Url(entry.Id));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore);
@@ -75,7 +75,7 @@ public sealed class StatisticsEntrySamplesTests
         await using var host = await PublicStatisticsTestHost.CreateAsync(postgres: true);
         var entry = Entry(Guid.NewGuid(), Guid.NewGuid(), Start, End);
         await host.SeedAsync(entry, Sample(Guid.NewGuid(), entry.TransponderId, Start, End, distance: double.NaN));
-        using var client = Client(host, "statistics-admin");
+        using var client = Client(host, "velotime-admin");
         using var response = await client.GetAsync(Url(entry.Id));
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore);
@@ -95,7 +95,7 @@ public sealed class StatisticsEntrySamplesTests
             Guid.Parse($"f0000000-0000-0000-0000-{index + 1:D12}"), exactly500.TransponderId,
             sample.TimeStart, sample.TimeEnd)).ToArray();
         await host.SeedAsync(new object[] { full, exactly500 }.Concat(samples).Concat(otherSamples).ToArray());
-        using var client = Client(host, "statistics-admin");
+        using var client = Client(host, "velotime-admin");
         var first = await Samples(client, full.Id);
         Assert.Equal(500, first.Samples.Count);
         Assert.True(first.Truncated);

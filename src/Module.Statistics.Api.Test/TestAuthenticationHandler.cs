@@ -38,6 +38,11 @@ public sealed class TestAuthenticationHandler(
             })));
         }
 
+        // X-Test-Grant: "{permission}|facility|{id}" adds a facility-scoped Access grant (LegacyTestAccess claim format).
+        foreach (var grant in Request.Headers["X-Test-Grant"])
+            if (!string.IsNullOrEmpty(grant))
+                claims.Add(new Claim(VeloTime.Module.Access.Interface.AccessClaims.ClaimType, grant));
+
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, AuthenticationSchemeName));
         var ticket = new AuthenticationTicket(principal, AuthenticationSchemeName);
         return Task.FromResult(AuthenticateResult.Success(ticket));

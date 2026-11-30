@@ -20,6 +20,8 @@ public sealed partial class StatisticsManualInvalidationTests
     [InlineData("user", HttpStatusCode.Forbidden)]
     [InlineData("timing-admin", HttpStatusCode.Forbidden)]
     [InlineData("facilities-admin", HttpStatusCode.Forbidden)]
+    // Entry moderation is entries.moderate (facility-admin or platform-admin), not statistics definitions.
+    [InlineData("statistics-admin", HttpStatusCode.Forbidden)]
     public async Task ListAndMutationRequireStatisticsAdministration(string? role, HttpStatusCode expected)
     {
         await using var host = await PublicStatisticsTestHost.CreateAsync();
@@ -314,7 +316,7 @@ public sealed partial class StatisticsManualInvalidationTests
     private static HttpClient Admin(PublicStatisticsTestHost host)
     {
         var client = host.App.CreateClient();
-        client.DefaultRequestHeaders.Add("X-Test-Role", "statistics-admin");
+        client.DefaultRequestHeaders.Add("X-Test-Role", "velotime-admin");
         client.DefaultRequestHeaders.Add("X-Test-Subject", Actor.ToString());
         return client;
     }
