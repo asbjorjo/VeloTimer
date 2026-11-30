@@ -1482,4 +1482,15 @@
   <data name="AccessInviteStatus_expired" xml:space="preserve"><value>Denne invitasjonen har utløpt. Be om en ny.</value></data>
   <data name="AccessInviteStatus_revoked" xml:space="preserve"><value>Denne invitasjonen er trukket tilbake.</value></data>
   <data name="AccessInviteRider" xml:space="preserve"><value>en rytter</value></data>
+  <data name="TranspondersSeenTitle" xml:space="preserve"><value>Transpondere sett her</value></data>
+  <data name="TranspondersSeenSubtitle" xml:space="preserve"><value>Transpondere lest av tidtakingssløyfene på dette anlegget, nyeste først.</value></data>
+  <data name="TranspondersSeenPeriod" xml:space="preserve"><value>Periode</value></data>
+  <data name="TranspondersSeenLastDay" xml:space="preserve"><value>Siste 24 timer</value></data>
+  <data name="TranspondersSeenLastDays" xml:space="preserve"><value>Siste {0} dager</value></data>
+  <data name="TranspondersSeenStrength" xml:space="preserve"><value>Styrke (siste / snitt)</value></data>
+  <data name="TranspondersSeenHits" xml:space="preserve"><value>Treff (siste / snitt)</value></data>
+  <data name="TranspondersSeenNone" xml:space="preserve"><value>Ingen transpondere ble lest i denne perioden.</value></data>
+  <data name="TranspondersSeenNoFacilities" xml:space="preserve"><value>Du har ikke noe anlegg der du kan se transpondere.</value></data>
+  <data name="TranspondersSeenLoadFailed" xml:space="preserve"><value>Transpondere sett her kunne ikke lastes.</value></data>
+  <data name="PrivateRider" xml:space="preserve"><value>Privat rytter</value></data>
 </root>

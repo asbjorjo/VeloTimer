@@ -8,7 +8,7 @@ internal static class LoopHealthEndpoints
 {
     internal static void MapLoopHealthEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var health = endpoints.MapGroup("/admin/timing").RequireAuthorization(AdministrationAuthorization.TimingPolicy);
+        var health = endpoints.MapGroup("/admin/timing").RequireAuthorization(AdministrationAuthorization.TimingViewPolicy);
         health.MapGet("/loop-health", async ([FromServices] ILoopHealthAdministrationService service, HttpContext http, CancellationToken cancellationToken) =>
         {
             http.Response.Headers.CacheControl = "no-store";

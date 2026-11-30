@@ -36,7 +36,7 @@ public sealed partial class WebUiBffTests
         });
         await using var app = await CreateAppAsync(administration: administration);
         using var client = CreateClient(app);
-        await client.GetAsync("signin?role=statistics-admin");
+        await client.GetAsync(FacilityModeratorSignIn);
         var browser = new StatisticsAdministrationHttpService(client);
         var result = await browser.ListEntriesAsync(request);
         Assert.Equal(page.Items, result.Items);
@@ -81,7 +81,7 @@ public sealed partial class WebUiBffTests
         var administration = PlatformServiceTests.TestProxy.Create<IStatisticsAdministrationService>((_, _) => throw new InvalidOperationException("must not call"));
         await using var app = await CreateAppAsync(administration: administration);
         using var client = CreateClient(app);
-        await client.GetAsync("signin?role=statistics-admin");
+        await client.GetAsync(FacilityModeratorSignIn);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("api/admin/statistics/entries?" + query)).StatusCode);
         Assert.Empty(((PlatformServiceTests.TestProxy)(object)administration).Calls);
     }
@@ -93,12 +93,12 @@ public sealed partial class WebUiBffTests
             throw new Api.ApiException("secret backend detail", 409, "secret backend payload", null!, null!));
         await using var app = await CreateAppAsync(administration: administration);
         using var unprotected = CreateClient(app, antiforgery: false);
-        await unprotected.GetAsync("signin?role=statistics-admin");
+        await unprotected.GetAsync(FacilityModeratorSignIn);
         var url = $"api/admin/statistics/entries/{Guid.NewGuid()}/manual-invalidation";
         Assert.Equal(HttpStatusCode.BadRequest, (await unprotected.PutAsJsonAsync(url, new StatisticsEntryManualInvalidationRequest(false))).StatusCode);
         Assert.Empty(((PlatformServiceTests.TestProxy)(object)administration).Calls);
         using var client = CreateClient(app);
-        await client.GetAsync("signin?role=statistics-admin");
+        await client.GetAsync(FacilityModeratorSignIn);
         var response = await client.PutAsJsonAsync(url, new StatisticsEntryManualInvalidationRequest(false));
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.DoesNotContain("secret", await response.Content.ReadAsStringAsync());

@@ -126,7 +126,7 @@ public sealed class DisplaySettingsBrowserHostTests
         {
             nameof(IInfrastructureAdministrationService.GetFacilitiesAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilityDTO>)
                 [new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = FacilityId, Name = "Harness Arena" }],
-            nameof(IInfrastructureAdministrationService.GetInstallationsAsync) => (IReadOnlyList<InstallationDTO>)
+            nameof(IInfrastructureAdministrationService.GetInstallationsAsync) or nameof(IInfrastructureAdministrationService.GetManagedInstallationsAsync) => (IReadOnlyList<InstallationDTO>)
             [
                 new InstallationDTO { AgentId = "x2-finish", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddSeconds(-20), TimingSystem = new() { Name = "MyLaps_X2" } },
                 new InstallationDTO { AgentId = "p3-backstretch", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddMinutes(-25), TimingSystem = new() { Name = "MyLaps_P3" } },
@@ -147,6 +147,14 @@ public sealed class DisplaySettingsBrowserHostTests
                 ]),
             _ => throw new NotSupportedException(method.Name)
         }));
+
+        // "Transponders seen here" (/admin/timing/transponders-seen): one public owner, one private rider, one unowned chip.
+        builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<ITranspondersSeenService>((_, args) => (IReadOnlyList<TransponderSeenView>)
+        [
+            new(Guid.NewGuid(), "MylapsProChip", "106187718", "HT-24422", "Red bike", DateTimeOffset.UtcNow.AddMinutes(-4), 38, 2, 5, 118, 104.6, 41, 36.2, "Harness Rider", false),
+            new(Guid.NewGuid(), "MylapsProChip", "106187719", "HT-24423", "", DateTimeOffset.UtcNow.AddHours(-3), 12, 7, 9, 61, 70.4, 12, 15.8, null, true),
+            new(Guid.NewGuid(), "MylapsProChip", "106187720", "", "Club spare", DateTimeOffset.UtcNow.AddDays(-2), 4, 0, 0, null, null, null, null, null, false),
+        ]));
 
         // Info screens over a fake Displays API: /display/sample (light, English), /display/sample-dark (dark, Norwegian).
         var displayStart = DateTimeOffset.UtcNow;
@@ -312,12 +320,24 @@ public sealed class DisplaySettingsBrowserHostTests
         }
     }
 
-    public static ClaimsPrincipal User() => new(new ClaimsIdentity(
-    [
-        new Claim("sub", UserId.ToString()), new Claim(ClaimTypes.NameIdentifier, UserId.ToString()),
-        new Claim(ClaimTypes.Name, "Harness Rider"), new Claim("name", "Harness Rider"),
-        .. AccessClaims.ToClaims(new AccessSnapshotDTO { UserId = UserId, PlatformAdministrator = true })
-    ], AuthenticationScheme, ClaimTypes.Name, ClaimTypes.Role));
+    /// <summary>
+    /// The harness user: a platform admin, or with VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE set to a facility role
+    /// (for example <c>facility-admin</c>), that role on the harness facility only.
+    /// </summary>
+    public static ClaimsPrincipal User()
+    {
+        var role = AccessRoles.Find(Environment.GetEnvironmentVariable("VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE"));
+        var snapshot = role is { ObjectType: AccessObjectTypes.Facility }
+            ? new AccessSnapshotDTO { UserId = UserId, Permissions = role.Permissions.Select(permission =>
+                new AccessPermissionEntry(permission, AccessObjectTypes.Facility, FacilityId)).ToList() }
+            : new AccessSnapshotDTO { UserId = UserId, PlatformAdministrator = true };
+        return new(new ClaimsIdentity(
+        [
+            new Claim("sub", UserId.ToString()), new Claim(ClaimTypes.NameIdentifier, UserId.ToString()),
+            new Claim(ClaimTypes.Name, "Harness Rider"), new Claim("name", "Harness Rider"),
+            .. AccessClaims.ToClaims(snapshot)
+        ], AuthenticationScheme, ClaimTypes.Name, ClaimTypes.Role));
+    }
 
     public sealed class HarnessAuthenticationHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
         : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)

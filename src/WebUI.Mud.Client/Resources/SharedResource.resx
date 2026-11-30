@@ -1482,4 +1482,15 @@
   <data name="AccessInviteStatus_expired" xml:space="preserve"><value>This invite has expired. Ask for a new one.</value></data>
   <data name="AccessInviteStatus_revoked" xml:space="preserve"><value>This invite was withdrawn.</value></data>
   <data name="AccessInviteRider" xml:space="preserve"><value>a rider</value></data>
+  <data name="TranspondersSeenTitle" xml:space="preserve"><value>Transponders seen here</value></data>
+  <data name="TranspondersSeenSubtitle" xml:space="preserve"><value>Transponders read at this facility's timing loops, newest first.</value></data>
+  <data name="TranspondersSeenPeriod" xml:space="preserve"><value>Period</value></data>
+  <data name="TranspondersSeenLastDay" xml:space="preserve"><value>Last 24 hours</value></data>
+  <data name="TranspondersSeenLastDays" xml:space="preserve"><value>Last {0} days</value></data>
+  <data name="TranspondersSeenStrength" xml:space="preserve"><value>Strength (last / mean)</value></data>
+  <data name="TranspondersSeenHits" xml:space="preserve"><value>Hits (last / mean)</value></data>
+  <data name="TranspondersSeenNone" xml:space="preserve"><value>No transponders were read in this period.</value></data>
+  <data name="TranspondersSeenNoFacilities" xml:space="preserve"><value>You have no facility where you may view transponders.</value></data>
+  <data name="TranspondersSeenLoadFailed" xml:space="preserve"><value>Transponders seen here could not be loaded.</value></data>
+  <data name="PrivateRider" xml:space="preserve"><value>Private rider</value></data>
 </root>

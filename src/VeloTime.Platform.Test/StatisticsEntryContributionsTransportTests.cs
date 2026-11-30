@@ -352,7 +352,7 @@ public sealed class StatisticsEntryContributionsTransportTests
 public sealed partial class WebUiBffTests
 {
     [Fact]
-    public async Task EntryContributionsBffRequiresStatisticsAdminAndForwardsTheContributionRoute()
+    public async Task EntryContributionsBffRequiresEntryModerationAndForwardsTheContributionRoute()
     {
         var backend = PlatformServiceTests.TestProxy.Create<IStatisticsAdministrationService>((method, args) =>
         {
@@ -363,7 +363,10 @@ public sealed partial class WebUiBffTests
         await using var app = await CreateAppAsync(administration: backend);
         using var client = CreateClient(app);
         var id = Guid.NewGuid();
+        // Statistics.Admin (definitions) no longer opens entry moderation; a facility moderator does.
         await client.GetAsync("signin?role=statistics-admin");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"api/admin/statistics/entries/{id:D}/contributions")).StatusCode);
+        await client.GetAsync(FacilityModeratorSignIn);
         using var response = await client.GetAsync($"api/admin/statistics/entries/{id:D}/contributions");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore);

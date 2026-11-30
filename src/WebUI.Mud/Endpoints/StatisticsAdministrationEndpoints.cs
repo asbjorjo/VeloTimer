@@ -9,13 +9,17 @@ internal static class StatisticsAdministrationEndpoints
     internal static void MapStatisticsAdministrationEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var statistics = endpoints.MapGroup("/admin/statistics").RequireAuthorization(AdministrationAuthorization.StatisticsPolicy);
-        statistics.MapGet("/entries/{id:guid}/contributions", async (Guid id,
+        // Entry moderation is an entry gate of its own: Statistics checks entries.moderate on each entry's facility,
+        // and Statistics.Admin (definitions) no longer opens it.
+        var entries = endpoints.MapGroup("/admin/statistics").RequireAuthorization(AdministrationAuthorization.EntriesModeratePolicy);
+        entries.MapGet("/entries/{id:guid}/contributions", async (Guid id,
             IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
             TypedResults.Ok(await service.GetEntryContributionsAsync(id, cancellationToken)));
-        statistics.MapPost("/course-point-names/resolve", async (Guid[] coursePointIds,
+        // Course-point names are public; any administrator may resolve them (entry and definition pages alike).
+        endpoints.MapGroup("/admin/statistics").RequireAuthorization(AdministrationAuthorization.ReferencePolicy).MapPost("/course-point-names/resolve", async (Guid[] coursePointIds,
             IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
             TypedResults.Ok(await service.GetCoursePointNamesAsync(coursePointIds, cancellationToken)));
-        statistics.MapGet("/entries", async (HttpContext http, IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
+        entries.MapGet("/entries", async (HttpContext http, IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
         {
             var duplicates = http.Request.Query.Where(pair => pair.Value.Count != 1)
                 .ToDictionary(pair => pair.Key, _ => new[] { "Supply each parameter exactly once." });
@@ -24,7 +28,7 @@ internal static class StatisticsAdministrationEndpoints
             if (!StatisticsEntriesQuery.TryParse(values, out var request, out var errors)) return Results.ValidationProblem(errors);
             return Results.Ok(await service.ListEntriesAsync(request, cancellationToken));
         });
-        statistics.MapPut("/entries/{id:guid}/manual-invalidation", async (Guid id, StatisticsEntryManualInvalidationRequest request,
+        entries.MapPut("/entries/{id:guid}/manual-invalidation", async (Guid id, StatisticsEntryManualInvalidationRequest request,
             IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.SetManualInvalidationAsync(id, request, cancellationToken)));
         statistics.MapGet("/recompute", async (HttpContext http, IStatisticsAdministrationService service, CancellationToken cancellationToken) =>

@@ -20,10 +20,22 @@
         </AuthorizeView>
     }
     <AuthorizeView Context="signedIn"><Authorized>
-    <AuthorizeView Policy="@AdministrationPolicies.Timing" Context="timingAccess">
+    @* Phase 2 entry gates: a facility grant opens its pages; the platform-only pages need a platform grant. *@
+    @{ var access = FacilityAccess.For(signedIn.User); }
+    @if (TimingPolicies.Any(access.Satisfies))
+    {
         <div class="vt-rail-heading">@L["AdminTimingGroup"]</div>
+    }
+    <AuthorizeView Policy="@AdministrationPolicies.Installations" Context="installationsAccess">
         <MudNavLink Href="admin/timing/installations" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Router">@L["Installations"]</MudNavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AdministrationPolicies.TimingView" Context="timingViewAccess">
         <MudNavLink Href="admin/timing/loop-health" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.MonitorHeart">@L["LoopHealthTitle"]</MudNavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AdministrationPolicies.TranspondersSeen" Context="transpondersSeenAccess">
+        <MudNavLink Href="admin/timing/transponders-seen" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.SettingsInputAntenna">@L["TranspondersSeenTitle"]</MudNavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AdministrationPolicies.Timing" Context="timingAccess">
         <MudNavLink Href="admin/timing/transponders" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Sensors">@L["Transponders"]</MudNavLink>
         <MudNavLink Href="admin/timing/samples" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.List">@L["PassingSamples"]</MudNavLink>
     </AuthorizeView>
@@ -31,9 +43,14 @@
         <div class="vt-rail-heading">@L["AdminFacilitiesGroup"]</div>
         <MudNavLink Href="admin/facilities" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Stadium">@L["Facilities"]</MudNavLink>
     </AuthorizeView>
-    <AuthorizeView Policy="@AdministrationPolicies.Statistics" Context="statisticsAccess">
+    @if (StatisticsPolicies.Any(access.Satisfies))
+    {
         <div class="vt-rail-heading">@L["AdminStatisticsGroup"]</div>
+    }
+    <AuthorizeView Policy="@AdministrationPolicies.EntriesModerate" Context="entriesAccess">
         <MudNavLink Href="admin/statistics/entries" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.FactCheck">@L["StatisticsEntries"]</MudNavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AdministrationPolicies.Statistics" Context="statisticsAccess">
         <MudNavLink Href="admin/statistics/items" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Straighten">@L["Items"]</MudNavLink>
         <MudNavLink Href="admin/statistics/configurations" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Tune">@L["Configurations"]</MudNavLink>
         <MudNavLink Href="admin/statistics/recompute" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Autorenew">@L["StatisticsRecompute"]</MudNavLink>
@@ -77,6 +94,10 @@
 </MudNavMenu>
 
 @code {
+    private static readonly string[] TimingPolicies =
+        [AdministrationPolicies.Installations, AdministrationPolicies.TimingView, AdministrationPolicies.TranspondersSeen, AdministrationPolicies.Timing];
+    private static readonly string[] StatisticsPolicies = [AdministrationPolicies.EntriesModerate, AdministrationPolicies.Statistics];
+
     /// <summary>True in the small-screen drawer, which also carries the public and rider links.</summary>
     [Parameter] public bool ShowAll { get; set; }
 

@@ -1,6 +1,6 @@
 @inherits PresentationComponentBase
 @page "/admin/timing/loop-health"
-@attribute [Authorize(Policy = AdministrationPolicies.Timing)]
+@attribute [Authorize(Policy = AdministrationPolicies.TimingView)]
 @using VeloTime.Module.Timing.Interface.Data
 @using VeloTime.WebUI.Mud.Client.ViewModel
 @inject ILoopHealthAdministrationService Service
@@ -101,6 +101,7 @@
         _loading = true; _error = null;
         try { _overview = await Service.GetOverviewAsync(_lifetime.Token); }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.Forbidden) { _error = L["NoPermission"]; }
         catch (Exception) { _error = L["LoopHealthLoadFailed"]; }
         finally { _loading = false; }
     }

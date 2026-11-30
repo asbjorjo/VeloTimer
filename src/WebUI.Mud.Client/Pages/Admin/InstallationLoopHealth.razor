@@ -1,6 +1,6 @@
 @inherits PresentationComponentBase
 @page "/admin/timing/installations/{Id:guid}/loop-health"
-@attribute [Authorize(Policy = AdministrationPolicies.Timing)]
+@attribute [Authorize(Policy = AdministrationPolicies.TimingView)]
 @using MudBlazor.Charts
 @using VeloTime.Module.Timing.Interface.Data
 @using VeloTime.WebUI.Mud.Client.ViewModel
@@ -13,7 +13,11 @@
                 Subtitle="@(_preset != Custom ? L["LoopHealthAutoRefresh"].Value : null)">
         <Actions>
             <MudButton Href="/admin/timing/loop-health" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack">@L["LoopHealthTitle"]</MudButton>
-            <MudButton Href="@($"/admin/timing/installations/{Id}")" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Edit">@L["InstallationEditor"]</MudButton>
+            @* Timing viewers read loop health only; the editor needs Timing.Installations.Admin. *@
+            @if (_access.Satisfies(AdministrationPolicies.Installations))
+            {
+                <MudButton Href="@($"/admin/timing/installations/{Id}")" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Edit">@L["InstallationEditor"]</MudButton>
+            }
             <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_loading" aria-label="@L["Refresh"]" /></MudTooltip>
         </Actions>
     </PageHeader>
@@ -83,7 +87,17 @@
             <MudTh>@L["LoopHealthLowBattery"]</MudTh><MudTh>@L["LoopHealthWeakShare"]</MudTh><MudTh>@L["LoopHealthWeakLoops"]</MudTh>
         </HeaderContent>
         <RowTemplate>
-            <MudTd DataLabel="@L["Transponder"]"><MudLink Href="@($"/transponders/{context.TransponderId}")">@TransponderName(context)</MudLink></MudTd>
+            <MudTd DataLabel="@L["Transponder"]">
+                @* The transponder status page is platform data (Transponder.Status.Admin). *@
+                @if (_access.Satisfies(AdministrationPolicies.TransponderStatusAdmin))
+                {
+                    <MudLink Href="@($"/transponders/{context.TransponderId}")">@TransponderName(context)</MudLink>
+                }
+                else
+                {
+                    @TransponderName(context)
+                }
+            </MudTd>
             <MudTd DataLabel="@L["LoopHealthPassings"]">@context.Passings</MudTd>
             <MudTd DataLabel="@L["LoopHealthLowStrength"]">@context.LowStrengthPassings</MudTd>
             <MudTd DataLabel="@L["LoopHealthLowHits"]">@context.LowHitsPassings</MudTd>
@@ -105,6 +119,8 @@
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(30);
 
     [Parameter] public Guid Id { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+    private FacilityAccess _access = FacilityAccess.For(null);
 
     private readonly CancellationTokenSource _lifetime = new();
     private TimeSeriesChartOptions _options = LoopHealthView.ChartOptions(TimeSpan.FromHours(24), TimeSpan.FromMinutes(5));
@@ -125,6 +141,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _access = await FacilityAccess.ForAsync(AuthenticationState);
         try
         {
             var overview = await Service.GetOverviewAsync(_lifetime.Token);
@@ -135,6 +152,7 @@
             }
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.Forbidden) { _error = L["NoPermission"]; }
         catch (Exception) { _error = L["LoopHealthLoadFailed"]; }
         await Load();
         _timer = new Timer(_ => InvokeAsync(async () => { if (_preset != Custom && !_loading) { await Load(); StateHasChanged(); } }),
@@ -170,6 +188,7 @@
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.BadRequest) { _error = L["LoopHealthRangeInvalid"]; }
+        catch (HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.Forbidden) { _error = L["NoPermission"]; }
         catch (Exception) { _error = L["LoopHealthLoadFailed"]; }
         finally { if (version == _version) _loading = false; }
     }

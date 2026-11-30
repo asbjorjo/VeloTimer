@@ -34,7 +34,12 @@ internal static class InfrastructureAdministrationEndpoints
             return Results.NoContent();
         }).RequireAuthorization(AdministrationAuthorization.TimingLinkPolicy);
 
-        var installations = endpoints.MapGroup("/admin/timing/installations").RequireAuthorization(AdministrationAuthorization.TimingPolicy);
+        // The admin installation list: installations at facilities where the caller views or manages timing.
+        endpoints.MapGet("/admin/timing/installations", async (Guid? facilityId, IInfrastructureAdministrationService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.GetManagedInstallationsAsync(facilityId, cancellationToken)))
+            .RequireAuthorization(AdministrationAuthorization.TimingViewPolicy);
+        // Entry gate: Timing checks timing.manage on each installation's facility (creating one needs the platform).
+        var installations = endpoints.MapGroup("/admin/timing/installations").RequireAuthorization(AdministrationAuthorization.InstallationsPolicy);
         installations.MapPost("", async (Timing.SaveInstallationRequest request, IInfrastructureAdministrationService service, CancellationToken cancellationToken) => Results.Ok(await service.SaveInstallationAsync(null, request, cancellationToken)));
         installations.MapPut("/{id:guid}", async (Guid id, Timing.SaveInstallationRequest request, IInfrastructureAdministrationService service, CancellationToken cancellationToken) => Results.Ok(await service.SaveInstallationAsync(id, request, cancellationToken)));
         installations.MapDelete("/{id:guid}", async (Guid id, IInfrastructureAdministrationService service, CancellationToken cancellationToken) => { await service.DeleteInstallationAsync(id, cancellationToken); return Results.NoContent(); });

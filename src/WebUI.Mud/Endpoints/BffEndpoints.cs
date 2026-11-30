@@ -97,7 +97,7 @@ internal static class BffEndpoints
 
             await service.UpdateInstallationAsync(installation, cancellationToken);
             return Results.NoContent();
-        }).RequireAuthorization(VeloTime.Module.Common.AdministrationAuthorization.TimingPolicy);
+        }).RequireAuthorization(VeloTime.Module.Common.AdministrationAuthorization.InstallationsPolicy);
 
         api.MapStatisticsEndpoints();
         api.MapRiderSessionEndpoints();
@@ -107,6 +107,7 @@ internal static class BffEndpoints
         api.MapTransponderOwnerEndpoints();
         api.MapInfrastructureAdministrationEndpoints();
         api.MapLoopHealthEndpoints();
+        api.MapTranspondersSeenEndpoints();
         api.MapAdminLookupEndpoints();
 
         api.MapGet("/debug/auth/token", async (IAuthDebugService service, CancellationToken cancellationToken) =>

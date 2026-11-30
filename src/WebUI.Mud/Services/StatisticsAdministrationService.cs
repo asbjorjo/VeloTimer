@@ -14,7 +14,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 {
     public Task<StatisticsEntryContributionsDTO> GetEntryContributionsAsync(Guid entryId, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AdministrationAuthorization.EntriesModeratePolicy, cancellationToken);
         AdminStatisticsEntrySamplesDTO response;
         Contracts.AdminStatisticsSampleDTO[] samples;
         try
@@ -87,7 +87,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
     public async Task<IReadOnlyDictionary<Guid, string>> GetCoursePointNamesAsync(IReadOnlyList<Guid> coursePointIds,
         CancellationToken cancellationToken = default)
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AdministrationAuthorization.ReferencePolicy, cancellationToken);
         if (coursePointIds is null || coursePointIds.Count > 1000 || coursePointIds.Contains(Guid.Empty))
             throw new HttpRequestException("Supply at most 1000 nonempty course-point IDs.", null, HttpStatusCode.BadRequest);
         try
@@ -124,7 +124,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 
     public Task<Contracts.AdminStatisticsEntriesPageDTO> ListEntriesAsync(Contracts.GetAdminStatisticsEntriesRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AdministrationAuthorization.EntriesModeratePolicy, cancellationToken);
         var page = await client.ListAdminStatisticsEntriesAsync(request.FacilityId, request.StatisticsItemId,
             request.StatisticsItemConfigId, request.TransponderId, request.IsValid,
             request.Cursor is { } cursor ? StatisticsEntriesQuery.EncodeCursor(cursor) : null,
@@ -138,7 +138,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 
     public Task<Contracts.AdminStatisticsEntryDTO> SetManualInvalidationAsync(Guid id, Contracts.StatisticsEntryManualInvalidationRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AdministrationAuthorization.EntriesModeratePolicy, cancellationToken);
         var entry = await client.SetStatisticsEntryManualInvalidationAsync(id, new StatisticsEntryManualInvalidationRequest
         {
             IsManuallyInvalidated = request.IsManuallyInvalidated, Note = request.Note
@@ -179,7 +179,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             entry.SpeedMetresPerSecond is { } speed && double.IsFinite(speed) ? speed : null,
             entry.IsValid, entry.InvalidReason is { } reason ? (Contracts.StatisticsEntryInvalidReason)reason : null,
             entry.IsManuallyInvalidated, entry.ManualInvalidationChangedByUserId, entry.ManualInvalidationChangedAtUtc,
-            entry.ManualInvalidationNote);
+            entry.ManualInvalidationNote, entry.RiderHidden);
     }
 
     public Task<IReadOnlyList<Contracts.StatisticsItemDTO>> GetItemsAsync(CancellationToken cancellationToken = default) =>

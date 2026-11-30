@@ -273,9 +273,16 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
         return await Execute<IReadOnlyList<Timing.InstallationDTO>>(async () =>
             (await timing.InstallationsAllAsync(null, cancellationToken)).Select(ToDto).OrderBy(installation => installation.AgentId).ToList());
     }
+    public async Task<IReadOnlyList<Timing.InstallationDTO>> GetManagedInstallationsAsync(Guid? facilityId = null, CancellationToken cancellationToken = default)
+    {
+        await cache.RequirePolicyAsync(AdministrationAuthorization.TimingViewPolicy, cancellationToken);
+        return await Execute<IReadOnlyList<Timing.InstallationDTO>>(async () =>
+            (await timing.ListManagedInstallationsAsync(facilityId is { } id && id != Guid.Empty ? id : null, cancellationToken))
+            .Select(ToDto).OrderBy(installation => installation.AgentId).ToList());
+    }
     public Task<Timing.InstallationDTO> SaveInstallationAsync(Guid? id, Timing.SaveInstallationRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.TimingPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AdministrationAuthorization.InstallationsPolicy, cancellationToken);
         var body = new VeloTime.Module.Timing.Client.SaveInstallationRequest { FacilityId = request.FacilityId, AgentId = request.AgentId, TimingSystem = request.TimingSystem, Description = request.Description };
         var response = id.HasValue ? await timing.UpdateManagedInstallationAsync(id.Value, body, cancellationToken) : await timing.CreateManagedInstallationAsync(body, cancellationToken);
         if (response is null || response.Id == Guid.Empty || (id.HasValue && response.Id != id.Value) ||
@@ -283,16 +290,16 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
             throw new InvalidDataException("The saved installation has unexpected entity IDs.");
         return ToDto(response);
     });
-    public Task DeleteInstallationAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AdministrationAuthorization.TimingPolicy, cancellationToken); await ExecuteNoContent(() => timing.DeleteManagedInstallationAsync(id, cancellationToken)); return true; });
-    public Task RefreshInstallationCapabilitiesAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AdministrationAuthorization.TimingPolicy, cancellationToken); await ExecuteNoContent(() => timing.RefreshInstallationCapabilitiesAsync(id, cancellationToken)); return true; });
+    public Task DeleteInstallationAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AdministrationAuthorization.InstallationsPolicy, cancellationToken); await ExecuteNoContent(() => timing.DeleteManagedInstallationAsync(id, cancellationToken)); return true; });
+    public Task RefreshInstallationCapabilitiesAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AdministrationAuthorization.InstallationsPolicy, cancellationToken); await ExecuteNoContent(() => timing.RefreshInstallationCapabilitiesAsync(id, cancellationToken)); return true; });
     public Task<IReadOnlyList<Timing.PassingReplayRequestDTO>> GetPassingReplaysAsync(Guid installationId, CancellationToken cancellationToken = default) => Execute<IReadOnlyList<Timing.PassingReplayRequestDTO>>(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.TimingPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AdministrationAuthorization.InstallationsPolicy, cancellationToken);
         return (await timing.ListPassingReplaysAsync(installationId, null, cancellationToken)).Select(ToDto).ToList();
     });
     public Task<Timing.PassingReplayRequestDTO> RequestPassingReplayAsync(Guid installationId, Timing.CreatePassingReplayRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.TimingPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AdministrationAuthorization.InstallationsPolicy, cancellationToken);
         var body = new VeloTime.Module.Timing.Client.CreatePassingReplayRequest
         {
             Mode = request.Mode, FromUtc = new DateTimeOffset(DateTime.SpecifyKind(request.FromUtc, DateTimeKind.Utc)),
@@ -302,14 +309,14 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     });
     public Task<Timing.TimingPointDTO> SaveTimingPointAsync(Guid installationId, Guid? id, Timing.SaveTimingPointRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.TimingPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AdministrationAuthorization.InstallationsPolicy, cancellationToken);
         var body = new VeloTime.Module.Timing.Client.SaveTimingPointRequest { SystemId = request.SystemId, Description = request.Description };
         var response = id.HasValue ? await timing.UpdateTimingPointAsync(installationId, id.Value, body, cancellationToken) : await timing.CreateTimingPointAsync(installationId, body, cancellationToken);
         if (response is null || response.Id == Guid.Empty || (id.HasValue && response.Id != id.Value))
             throw new InvalidDataException("The saved timing point has an unexpected entity ID.");
         return ToDto(response);
     });
-    public Task DeleteTimingPointAsync(Guid installationId, Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AdministrationAuthorization.TimingPolicy, cancellationToken); await ExecuteNoContent(() => timing.DeleteTimingPointAsync(installationId, id, cancellationToken)); return true; });
+    public Task DeleteTimingPointAsync(Guid installationId, Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AdministrationAuthorization.InstallationsPolicy, cancellationToken); await ExecuteNoContent(() => timing.DeleteTimingPointAsync(installationId, id, cancellationToken)); return true; });
 
     private static Facilities.FacilityDTO ToDto(VeloTime.Module.Facilities.Client.FacilityDTO facility) => new() { Id = facility.Id, Name = facility.Name, Layouts = facility.Layouts.ToList() };
     private static Facilities.CoursePointDTO ToDto(VeloTime.Module.Facilities.Client.CoursePointDTO point) => new() { Id = point.Id, Name = point.Name, TimingPointId = point.TimingPointId };

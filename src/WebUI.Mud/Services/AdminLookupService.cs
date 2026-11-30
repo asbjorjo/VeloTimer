@@ -27,8 +27,15 @@ public sealed class AdminLookupService(ITimingClient timing, IStatisticsClient s
             IReadOnlyList<Guid> ownerIds = [];
             if (search.Length >= 2)
             {
-                var profiles = await statistics.SearchOwnerProfilesAsync(search, 0, PageSize, cancellationToken);
-                ownerIds = profiles?.Profiles?.Select(profile => profile.UserId).Where(id => id != Guid.Empty).Distinct().ToList() ?? [];
+                try
+                {
+                    var profiles = await statistics.SearchOwnerProfilesAsync(search, 0, PageSize, cancellationToken);
+                    ownerIds = profiles?.Profiles?.Select(profile => profile.UserId).Where(id => id != Guid.Empty).Distinct().ToList() ?? [];
+                }
+                catch (VeloTime.Module.Statistics.Client.ApiException exception) when (exception.StatusCode == 403)
+                {
+                    // Owner search is platform data; facility administrators search labels and codes only.
+                }
             }
             var result = await timing.LookupTranspondersAsync(page, PageSize, search, false, ownerIds, cancellationToken)
                 ?? throw new InvalidDataException("The transponder lookup response is missing.");
@@ -69,7 +76,17 @@ public sealed class AdminLookupService(ITimingClient timing, IStatisticsClient s
     private async Task<Dictionary<Guid, string?>> ProfileNamesAsync(Guid[] ids, CancellationToken cancellationToken)
     {
         if (ids.Length == 0) return [];
-        var profiles = await statistics.ResolveOwnerProfilesAsync(new ResolveOwnerProfilesRequest { UserIds = ids }, cancellationToken);
+        ICollection<OwnerProfileDTO> profiles;
+        try
+        {
+            profiles = await statistics.ResolveOwnerProfilesAsync(new ResolveOwnerProfilesRequest { UserIds = ids }, cancellationToken);
+        }
+        catch (VeloTime.Module.Statistics.Client.ApiException exception) when (exception.StatusCode == 403)
+        {
+            // Owner names are platform data (Transponder.Status.Admin). Facility administrators still get the
+            // transponder labels and codes, without the owners (docs/access-control-plan.md decision 4).
+            return [];
+        }
         if (profiles is null || profiles.Any(profile => !ids.Contains(profile.UserId)))
             throw new InvalidDataException("The owner profile response is invalid.");
         return profiles.GroupBy(profile => profile.UserId).ToDictionary(group => group.Key, group => group.First().ProfileName);

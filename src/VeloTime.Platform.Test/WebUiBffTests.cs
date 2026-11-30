@@ -641,6 +641,9 @@ public sealed partial class WebUiBffTests
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1893456000), view.ExpiresAt);
     }
 
+    /// <summary>Signs in a facility moderator: <c>entries.moderate</c> on one facility only.</summary>
+    internal const string FacilityModeratorSignIn = "signin?grant=entries.moderate|facility|aaaaaaaa-0000-0000-0000-000000000001";
+
     private static async Task<WebApplication> CreateAppAsync(IStatisticsService? statistics = null, IStatisticsAdministrationService? administration = null, IInfrastructureAdministrationService? infrastructure = null, IAuthDebugService? authDebug = null,
         ITransponderManagementService? transponders = null, ITransponderOwnerService? owners = null,
         ITransponderStatusService? status = null, VeloTime.Module.Profiles.Client.IProfilesClient? profiles = null, IAdminLookupService? lookups = null)
@@ -662,6 +665,9 @@ public sealed partial class WebUiBffTests
                 new Claim("iss", "https://issuer.test"), new Claim("sub", "rider"), new Claim("sid", "session")], "Cookies");
             if (context.Request.Query.TryGetValue("role", out var role))
                 identity.AddClaim(new Claim("realm_access", System.Text.Json.JsonSerializer.Serialize(new { roles = new[] { role.ToString() } })));
+            // Facility grants in the snapshot claim format: grant=entries.moderate|facility|{id} (repeatable).
+            foreach (var grant in context.Request.Query["grant"])
+                identity.AddClaim(new Claim(VeloTime.Module.Access.Interface.AccessClaims.ClaimType, grant!));
             await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
             return Results.NoContent();
         });

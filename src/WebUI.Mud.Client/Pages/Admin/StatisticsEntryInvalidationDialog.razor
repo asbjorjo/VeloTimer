@@ -3,7 +3,7 @@
 <MudDialog>
     <DialogContent>
         <MudText Class="mb-3">@L[Mark ? "StatisticsMarkConfirm" : "StatisticsRestoreConfirm"]</MudText>
-        <MudText Class="mb-3 vt-wrap">@Entry.StatisticsItemName — @(Entry.ProfileName ?? L["NoStatisticsProfile"].Value) — @Entry.Duration.ToString("g", System.Globalization.CultureInfo.CurrentCulture)</MudText>
+        <MudText Class="mb-3 vt-wrap">@Entry.StatisticsItemName — @(Entry.RiderHidden ? L["PrivateRider"].Value : Entry.ProfileName ?? L["NoStatisticsProfile"].Value) — @Entry.Duration.ToString("g", System.Globalization.CultureInfo.CurrentCulture)</MudText>
         <MudTextField T="string" @bind-Value="_note" Label="@L["StatisticsManualNote"]" Lines="3"
                       MaxLength="@StatisticsEntryManualInvalidationRequest.MaximumNoteLength" HelperText="@L["StatisticsManualNoteHelp"]" />
     </DialogContent>

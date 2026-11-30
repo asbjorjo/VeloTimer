@@ -417,6 +417,8 @@
 
     [Parameter] public Guid DisplayId { get; set; }
 
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+    private FacilityAccess _access = FacilityAccess.For(null);
     private readonly CancellationTokenSource _lifetime = new();
     private Guid? _loadedId;
     private DisplayAdministrationDTO? _saved;
@@ -480,6 +482,7 @@
 
     private async Task LoadFacilities()
     {
+        _access = await FacilityAccess.ForAsync(AuthenticationState);
         try { _facilities = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase).ToList(); }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception) { _facilities = []; }
@@ -553,8 +556,17 @@
         return $"{tab} · {L["DisplaysPanelWhere", pageIndex + 1, slot + 1]}";
     }
 
-    private IEnumerable<FacilityView> FacilityChoices => _facilities.Any(f => f.Id == _draft.FacilityId) || _draft.FacilityId == Guid.Empty
-        ? _facilities : _facilities.Append(new FacilityView { Id = _draft.FacilityId, Name = L["DisplaysUnknownFacility"] });
+    /// <summary>The facilities the user manages displays at, plus the display's own so the picker shows it.</summary>
+    private IEnumerable<FacilityView> FacilityChoices
+    {
+        get
+        {
+            var permitted = _facilities.Where(f => f.Id == _draft.FacilityId ||
+                _access.OnFacility(VeloTime.Module.Access.Interface.AccessPermissions.DisplaysManage, f.Id)).ToList();
+            return permitted.Any(f => f.Id == _draft.FacilityId) || _draft.FacilityId == Guid.Empty
+                ? permitted : permitted.Append(new FacilityView { Id = _draft.FacilityId, Name = L["DisplaysUnknownFacility"] });
+        }
+    }
     private string FacilityName(Guid id) => _facilities.FirstOrDefault(f => f.Id == id)?.Name ?? L["DisplaysUnknownFacility"];
     private static string Month(int month) => CultureInfo.CurrentUICulture.DateTimeFormat.GetMonthName(month) is { Length: > 0 } name
         ? CultureInfo.CurrentUICulture.TextInfo.ToTitleCase(name) : month.ToString(CultureInfo.InvariantCulture);

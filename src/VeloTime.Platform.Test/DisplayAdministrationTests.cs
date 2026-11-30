@@ -709,10 +709,12 @@ public sealed class DisplayAdministrationTests
         private HtmlRootComponent _root;
         private T _component = default!;
 
-        public PageHarness(FakeDisplaysAdministration api, Dictionary<string, object?>? parameters = null)
+        public PageHarness(FakeDisplaysAdministration api, Dictionary<string, object?>? parameters = null,
+            System.Security.Claims.ClaimsPrincipal? user = null)
         {
             _parameters = parameters ?? [];
             var services = new ServiceCollection();
+            services.AddTestAuthenticationState(user ?? TestAccessRendering.PlatformAdministrator());
             services.AddLogging();
             services.AddLocalization(options => options.ResourcesPath = "Resources");
             services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
