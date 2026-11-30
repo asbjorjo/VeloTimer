@@ -1,0 +1,94 @@
+@* The access changes on one object (api/access-contract.md "Audit"): a table on Admin → Access, a compact list for a
+   rider's coach history. Names only, never ids: an unnamed person is "Unknown user". *@
+@using VeloTime.Module.Access.Interface
+@using VeloTime.Module.Access.Interface.Data
+@inherits PresentationComponentBase
+
+@if (Error is not null)
+{
+    <ErrorState Message="@L[Error]" OnRetry="OnRetry" Retrying="Loading" />
+}
+else if (Compact)
+{
+    @if (Loading && Items.Count == 0)
+    {
+        <LoadState Loading="true" Rows="2" />
+    }
+    else if (Items.Count == 0)
+    {
+        <EmptyState Title="@(EmptyTitle ?? L["AccessAuditEmpty"])" Icon="@Icons.Material.Outlined.History" />
+    }
+    else
+    {
+        <ul class="vt-coach-list vt-audit-list" aria-label="@Label" data-testid="access-audit-list">
+            @foreach (var row in Items)
+            {
+                <li class="vt-coach-row" data-testid="access-audit-row" data-kind="@row.Event.Kind">
+                    <div class="vt-coach-row-text">
+                        <strong>@KindName(row.Event) · @RoleName(row.Event.Role)</strong>
+                        <span class="vt-muted">@AuditPeople(row)</span>
+                    </div>
+                    <span class="vt-muted vt-tabular">@When(row.Event)</span>
+                </li>
+            }
+        </ul>
+    }
+}
+else
+{
+    <AdminTable T="AccessAuditView" Items="Items" Loading="Loading" EmptyTitle="@(EmptyTitle ?? L["AccessAuditEmpty"])" EmptyIcon="@Icons.Material.Outlined.History"
+                Class="vt-audit-table">
+        <HeaderContent>
+            <MudTh>@L["AccessAuditWhen"]</MudTh><MudTh>@L["AccessAuditWhat"]</MudTh><MudTh>@L["AccessRole"]</MudTh><MudTh>@L["AccessAuditBy"]</MudTh><MudTh>@L["AccessAuditFor"]</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="@L["AccessAuditWhen"]" Class="vt-tabular">@When(context.Event)</MudTd>
+            <MudTd DataLabel="@L["AccessAuditWhat"]"><span data-testid="access-audit-kind" data-kind="@context.Event.Kind">@KindName(context.Event)</span></MudTd>
+            <MudTd DataLabel="@L["AccessRole"]">@RoleName(context.Event.Role)</MudTd>
+            <MudTd DataLabel="@L["AccessAuditBy"]" Class="vt-wrap">@ActorName(context)</MudTd>
+            <MudTd DataLabel="@L["AccessAuditFor"]" Class="vt-wrap">@SubjectName(context)</MudTd>
+        </RowTemplate>
+    </AdminTable>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<AccessAuditView> Items { get; set; } = [];
+    [Parameter] public bool Loading { get; set; }
+    /// <summary>A resource key for the load failure (<see cref="AccessUiException.ResourceKey"/>).</summary>
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
+    /// <summary>A short list instead of the admin table.</summary>
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public string? EmptyTitle { get; set; }
+    [Parameter] public string? Label { get; set; }
+    /// <summary>The signed-in user, named "You" instead of by name.</summary>
+    [Parameter] public Guid? Self { get; set; }
+
+    private string When(AccessAuditEventDTO e) => Display.ShortTimestamp(e.At);
+
+    private string KindName(AccessAuditEventDTO e) => L[e.Kind switch
+    {
+        AccessAuditKinds.Granted => e.InviteId is null ? "AccessAuditKind_granted_direct" : "AccessAuditKind_granted_invite",
+        AccessAuditKinds.Revoked => "AccessAuditKind_revoked",
+        AccessAuditKinds.Left => "AccessAuditKind_left",
+        AccessAuditKinds.InviteCreated => "AccessAuditKind_invite_created",
+        AccessAuditKinds.InviteRevoked => "AccessAuditKind_invite_revoked",
+        AccessAuditKinds.InviteAccepted => "AccessAuditKind_invite_accepted",
+        _ => "AccessAuditKind_other"
+    }];
+
+    private string RoleName(string role) => AccessRoles.Find(role) is null ? L["AccessAuditUnknownRole"] : L[$"AccessRole_{role}"];
+
+    private string Person(Guid? id, string? name) =>
+        Self is { } self && id == self ? L["AccessAuditYou"] : string.IsNullOrWhiteSpace(name) ? L["AccessAuditUnknownUser"] : name;
+
+    private string ActorName(AccessAuditView row) => Person(row.Event.ActorId, row.ActorName);
+
+    /// <summary>Invite creation and withdrawal have no subject.</summary>
+    private string SubjectName(AccessAuditView row) => row.Event.Kind is AccessAuditKinds.InviteCreated or AccessAuditKinds.InviteRevoked
+        ? "" : Person(row.Event.SubjectUserId, row.SubjectDisplayName);
+
+    private string AuditPeople(AccessAuditView row) => SubjectName(row) is { Length: > 0 } subject
+        ? L["AccessAuditByFor", ActorName(row), subject]
+        : L["AccessAuditByOnly", ActorName(row)];
+}

@@ -17,7 +17,7 @@ internal static class TranspondersSeenEndpoints
     internal static void MapTranspondersSeenEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/facilities/{facilityId:guid}/transponders-seen", ListTranspondersSeen)
-            .RequireAuthorization(AdministrationAuthorization.TranspondersSeenPolicy)
+            .RequireAuthorization(AccessPolicies.TranspondersSeen)
             .WithTags(["LoopHealth"])
             .WithName("ListTranspondersSeenAtFacility")
             .WithSummary("Transponders read at the facility's timing points in the last days (1 to 30, default 7), newest first, at most 500")

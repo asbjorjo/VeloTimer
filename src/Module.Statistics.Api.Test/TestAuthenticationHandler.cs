@@ -25,6 +25,9 @@ public sealed class TestAuthenticationHandler(
             new(ClaimTypes.NameIdentifier, Request.Headers["X-Test-Subject"].FirstOrDefault() ?? "test-user"),
             new(ClaimTypes.Name, "Test User")
         };
+        // X-Test-Username sets preferred_username (service accounts are "service-account-{client}").
+        if (Request.Headers.TryGetValue("X-Test-Username", out var username))
+            claims.Add(new Claim("preferred_username", username.ToString()));
         if (Request.Headers.TryGetValue("X-Test-Scope", out var scope) && scope == "Statistics.Write")
         {
             claims.Add(new Claim("scope", "Statistics.Write"));

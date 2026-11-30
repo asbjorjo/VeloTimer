@@ -549,8 +549,6 @@
   <data name="PreferredStatisticsFilterHelp" xml:space="preserve"><value>Enter speeds in the displayed unit using your browser’s number format. Bounds are inclusive. Shared URLs always retain canonical km/h values; durations are unchanged.</value></data>
   <data name="LinkedAccountsLoadFailed" xml:space="preserve"><value>Could not load linked accounts.</value></data>
   <data name="NoLinkedAccounts" xml:space="preserve"><value>No linked accounts.</value></data>
-  <data name="SamplesLoadFailed" xml:space="preserve"><value>Could not load timing samples.</value></data>
-  <data name="NoSamples" xml:space="preserve"><value>No timing samples found.</value></data>
   <data name="AverageSpeedInUnit" xml:space="preserve"><value>Average speed ({0})</value></data>
   <data name="ValidityThresholds" xml:space="preserve"><value>Approval limits (inclusive)</value></data>
   <data name="ThresholdMinimumDuration" xml:space="preserve"><value>Minimum duration</value></data>
@@ -870,7 +868,6 @@
   <data name="AdminFacilitiesGroup" xml:space="preserve"><value>Facilities</value></data>
   <data name="AdminStatisticsGroup" xml:space="preserve"><value>Statistics</value></data>
   <data name="AdminCommunicationGroup" xml:space="preserve"><value>Communication</value></data>
-  <data name="PassingSamples" xml:space="preserve"><value>Passing samples</value></data>
   <data name="MainNavigation" xml:space="preserve"><value>Main navigation</value></data>
   <data name="SectionNavigation" xml:space="preserve"><value>Section navigation</value></data>
   <data name="AdminNavigation" xml:space="preserve"><value>Administration navigation</value></data>
@@ -1493,4 +1490,68 @@
   <data name="TranspondersSeenNoFacilities" xml:space="preserve"><value>You have no facility where you may view transponders.</value></data>
   <data name="TranspondersSeenLoadFailed" xml:space="preserve"><value>Transponders seen here could not be loaded.</value></data>
   <data name="PrivateRider" xml:space="preserve"><value>Private rider</value></data>
+  <data name="AccountTabPrivacy" xml:space="preserve"><value>Privacy</value></data>
+  <data name="CoachesTitle" xml:space="preserve"><value>Coaches</value></data>
+  <data name="CoachesHelp" xml:space="preserve"><value>Coaches see your sessions, results and charts, also when your profile is private. They cannot change anything. You can remove a coach at any time.</value></data>
+  <data name="CoachesEmpty" xml:space="preserve"><value>You have no coaches.</value></data>
+  <data name="CoachUnknown" xml:space="preserve"><value>Unknown coach</value></data>
+  <data name="CoachSince" xml:space="preserve"><value>Since {0}</value></data>
+  <data name="CoachSinceUntil" xml:space="preserve"><value>Since {0}, until {1}</value></data>
+  <data name="CoachRevoke" xml:space="preserve"><value>Remove</value></data>
+  <data name="CoachRevokeQuestion" xml:space="preserve"><value>Remove coach?</value></data>
+  <data name="CoachRevokeConfirm" xml:space="preserve"><value>{0} will no longer see your sessions.</value></data>
+  <data name="CoachRevokedNotice" xml:space="preserve"><value>Coach removed.</value></data>
+  <data name="CoachInvite" xml:space="preserve"><value>Invite a coach</value></data>
+  <data name="CoachInviteHelp" xml:space="preserve"><value>Create a link and send it to your coach. It can be used once within seven days. Choose an end date if the coach access should stop on its own.</value></data>
+  <data name="CoachInviteCreate" xml:space="preserve"><value>Create link</value></data>
+  <data name="CoachInviteCreated" xml:space="preserve"><value>Invite link created. It can be used once until {0}.</value></data>
+  <data name="CoachInviteCopy" xml:space="preserve"><value>Copy link</value></data>
+  <data name="CoachInviteCopied" xml:space="preserve"><value>Link copied.</value></data>
+  <data name="CoachInviteCopyFailed" xml:space="preserve"><value>The link could not be copied. Select it and copy it by hand.</value></data>
+  <data name="CoachInvitesTitle" xml:space="preserve"><value>Open invites</value></data>
+  <data name="CoachInviteRow" xml:space="preserve"><value>Created {0}, valid until {1}</value></data>
+  <data name="CoachInviteEnds" xml:space="preserve"><value>Coach access ends {0}</value></data>
+  <data name="CoachInviteRevoke" xml:space="preserve"><value>Withdraw</value></data>
+  <data name="CoachInviteRevokedNotice" xml:space="preserve"><value>Invite withdrawn.</value></data>
+  <data name="RidersICoachTitle" xml:space="preserve"><value>Riders I coach</value></data>
+  <data name="RidersICoachHelp" xml:space="preserve"><value>Riders who invited you as their coach. Their sessions are under My sessions.</value></data>
+  <data name="RidersICoachEmpty" xml:space="preserve"><value>You do not coach any riders.</value></data>
+  <data name="CoachViewSessions" xml:space="preserve"><value>View sessions</value></data>
+  <data name="CoachLeave" xml:space="preserve"><value>Stop coaching</value></data>
+  <data name="CoachLeaveQuestion" xml:space="preserve"><value>Stop coaching?</value></data>
+  <data name="CoachLeaveConfirm" xml:space="preserve"><value>You will no longer see the sessions of {0}. The rider has to invite you again to undo this.</value></data>
+  <data name="CoachLeftNotice" xml:space="preserve"><value>You no longer coach this rider.</value></data>
+  <data name="CoachViewing" xml:space="preserve"><value>Showing</value></data>
+  <data name="CoachMe" xml:space="preserve"><value>Me</value></data>
+  <data name="CoachRiderUnnamed" xml:space="preserve"><value>Rider</value></data>
+  <data name="CoachRiderSessions" xml:space="preserve"><value>Sessions of {0}</value></data>
+  <data name="CoachSessionsDescription" xml:space="preserve"><value>Sessions, results and charts of a rider you coach.</value></data>
+  <data name="CoachSessionsEmpty" xml:space="preserve"><value>This rider has no sessions yet.</value></data>
+  <data name="CoachReadOnlyNotice" xml:space="preserve"><value>You are viewing the sessions of {0} as their coach. This view is read-only.</value></data>
+  <data name="CoachNoAccess" xml:space="preserve"><value>You do not have coach access to this rider.</value></data>
+  <data name="CoachNoAccessHelp" xml:space="preserve"><value>The rider may have removed you as coach, or the access has ended.</value></data>
+  <data name="AccessAuditTitle" xml:space="preserve"><value>Access history</value></data>
+  <data name="AccessAuditSubtitle" xml:space="preserve"><value>Changes to the roles here, newest first (the latest 100).</value></data>
+  <data name="AccessAuditShow" xml:space="preserve"><value>Show history</value></data>
+  <data name="AccessAuditHide" xml:space="preserve"><value>Hide history</value></data>
+  <data name="AccessAuditEmpty" xml:space="preserve"><value>No access changes yet</value></data>
+  <data name="AccessAuditWhen" xml:space="preserve"><value>When</value></data>
+  <data name="AccessAuditWhat" xml:space="preserve"><value>What</value></data>
+  <data name="AccessAuditBy" xml:space="preserve"><value>By</value></data>
+  <data name="AccessAuditFor" xml:space="preserve"><value>For</value></data>
+  <data name="AccessAuditByFor" xml:space="preserve"><value>By {0}, for {1}</value></data>
+  <data name="AccessAuditByOnly" xml:space="preserve"><value>By {0}</value></data>
+  <data name="AccessAuditUnknownUser" xml:space="preserve"><value>Unknown user</value></data>
+  <data name="AccessAuditUnknownRole" xml:space="preserve"><value>Unknown role</value></data>
+  <data name="AccessAuditYou" xml:space="preserve"><value>You</value></data>
+  <data name="AccessAuditKind_granted_direct" xml:space="preserve"><value>Granted directly</value></data>
+  <data name="AccessAuditKind_granted_invite" xml:space="preserve"><value>Granted via invite</value></data>
+  <data name="AccessAuditKind_revoked" xml:space="preserve"><value>Revoked</value></data>
+  <data name="AccessAuditKind_left" xml:space="preserve"><value>Left the role</value></data>
+  <data name="AccessAuditKind_invite_created" xml:space="preserve"><value>Invite created</value></data>
+  <data name="AccessAuditKind_invite_revoked" xml:space="preserve"><value>Invite withdrawn</value></data>
+  <data name="AccessAuditKind_invite_accepted" xml:space="preserve"><value>Invite accepted</value></data>
+  <data name="AccessAuditKind_other" xml:space="preserve"><value>Access changed</value></data>
+  <data name="CoachHistoryTitle" xml:space="preserve"><value>Coach history</value></data>
+  <data name="CoachHistoryEmpty" xml:space="preserve"><value>No coach changes yet</value></data>
 </root>

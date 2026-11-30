@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Access.Interface;
+using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Storage;
@@ -11,6 +13,8 @@ namespace VeloTime.Module.Statistics.Api.Endpoints;
 /// The signed-in rider's own riding sessions (see docs/rider-sessions-plan.md). Every route reads the subject from
 /// the token: a rider sees only sessions owned by them at their start, and only their own entries in them.
 /// Sessions without a valid entry (warm-ups with samples only) are not listed. Quantities use SI units.
+/// The <c>/riders/{riderId}</c> routes return the same data read-only for the rider themself or a coach holding
+/// <c>rider.view</c> on that rider (api/access-contract.md "Coach access (phase 3)"); platform admins need a grant too.
 /// </summary>
 internal static class RiderSessionEndpoints
 {
@@ -64,12 +68,125 @@ internal static class RiderSessionEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);
+
+        var rider = endpoints.MapGroup("/riders/{riderId:guid}").RequireAuthorization().WithTags(["RiderSessions"]);
+        rider.MapGet("/profile", GetRiderProfile).WithName("GetRiderProfile")
+            .WithSummary("Get a rider's profile name and visibility (the rider themself or their coach)")
+            .Produces<RiderProfileDTO>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound);
+        rider.MapGet("/session-items", GetRiderSelectedItems).WithName("GetRiderSessionItems")
+            .WithSummary("Get the statistics items a rider shows on their session pages (the rider themself or their coach)")
+            .Produces<RiderSessionItemsDTO>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+        rider.MapGet("/items/{statisticsItemId:guid}/session-bests", RiderTrend).WithName("GetRiderItemSessionTrend")
+            .WithSummary($"Get a rider's best valid result for a statistics item in each of their latest sessions (at most {MaxTrendSessions}), oldest first (the rider themself or their coach)")
+            .Produces<RiderItemTrendDTO>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+        var riderSessions = rider.MapGroup("/riding-sessions");
+        riderSessions.MapGet("", RiderList).WithName("ListRiderRidingSessions")
+            .WithSummary("List a rider's riding sessions with at least one valid result, newest first (the rider themself or their coach)")
+            .Produces<RiderSessionsPageDTO>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+        riderSessions.MapGet("{id:guid}", RiderGet).WithName("GetRiderRidingSession")
+            .WithSummary("Get one of a rider's sessions with the best valid result per statistics item (the rider themself or their coach)")
+            .Produces<RiderSessionDetailDTO>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound);
+        riderSessions.MapGet("{id:guid}/entries", RiderListEntries).WithName("ListRiderRidingSessionEntries")
+            .WithSummary("List a rider's results in a session in time order, optionally for one statistics item (the rider themself or their coach)")
+            .Produces<IReadOnlyList<RiderSessionEntryDTO>>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound);
+        riderSessions.MapGet("{id:guid}/samples", RiderListSamples).WithName("ListRiderRidingSessionSamples")
+            .WithSummary($"List up to {MaxSamples} samples of a rider's session in time order (the rider themself or their coach)")
+            .Produces<RiderSessionSamplesDTO>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound);
     }
 
-    private static async Task<Results<Ok<RiderSessionItemsDTO>, ForbidHttpResult>> GetSelectedItems(
-        ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
+    /// <summary>
+    /// Whether the caller may read <paramref name="riderId"/>'s pages: the rider themself, or a holder of a
+    /// <c>rider.view</c> grant on exactly that rider. Platform admin and platform entries do not count (decision 2).
+    /// </summary>
+    private static async Task<bool> MayViewAsync(Guid riderId, ClaimsPrincipal user, IAccessSnapshotResolver access,
+        CancellationToken cancellationToken)
     {
-        if (Rider(user) is not { } rider) return TypedResults.Forbid();
+        if (Rider(user) is not { } caller) return false;
+        if (caller == riderId) return true;
+        return (await access.GetAsync(user, cancellationToken)).HasGrantOn(AccessPermissions.RiderView, AccessScope.Rider(riderId));
+    }
+
+    private static async Task<Results<Ok<RiderProfileDTO>, NotFound, ForbidHttpResult>> GetRiderProfile(
+        Guid riderId, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage,
+        CancellationToken cancellationToken)
+    {
+        if (!await MayViewAsync(riderId, user, access, cancellationToken)) return TypedResults.Forbid();
+        http.Response.Headers.CacheControl = "no-store";
+        var profile = await storage.Set<StatsProfile>().AsNoTracking().Where(p => p.UserId == riderId)
+            .Select(p => new RiderProfileDTO(p.UserId, p.ProfileName, p.IsPublic)).SingleOrDefaultAsync(cancellationToken);
+        return profile is null ? TypedResults.NotFound() : TypedResults.Ok(profile);
+    }
+
+    private static async Task<Results<Ok<RiderSessionItemsDTO>, ForbidHttpResult>> GetRiderSelectedItems(
+        Guid riderId, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage,
+        CancellationToken cancellationToken) =>
+        await MayViewAsync(riderId, user, access, cancellationToken)
+            ? await SelectedItemsOf(riderId, http, storage, cancellationToken)
+            : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<RiderItemTrendDTO>, ProblemHttpResult, ForbidHttpResult>> RiderTrend(
+        Guid riderId, Guid statisticsItemId, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access,
+        StatisticsDbContext storage, CancellationToken cancellationToken, int limit = 30) =>
+        await MayViewAsync(riderId, user, access, cancellationToken)
+            ? await TrendOf(riderId, statisticsItemId, http, storage, cancellationToken, limit)
+            : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<RiderSessionsPageDTO>, ProblemHttpResult, ForbidHttpResult>> RiderList(
+        Guid riderId, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage,
+        CancellationToken cancellationToken, Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null,
+        int offset = 0, int pageSize = 20) =>
+        await MayViewAsync(riderId, user, access, cancellationToken)
+            ? await ListOf(riderId, http, storage, cancellationToken, facilityId, from, to, offset, pageSize)
+            : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<RiderSessionDetailDTO>, NotFound, ForbidHttpResult>> RiderGet(
+        Guid riderId, Guid id, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage,
+        CancellationToken cancellationToken) =>
+        await MayViewAsync(riderId, user, access, cancellationToken)
+            ? await GetOf(riderId, id, http, storage, cancellationToken)
+            : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<IReadOnlyList<RiderSessionEntryDTO>>, NotFound, ForbidHttpResult>> RiderListEntries(
+        Guid riderId, Guid id, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage,
+        CancellationToken cancellationToken, Guid? statisticsItemId = null) =>
+        await MayViewAsync(riderId, user, access, cancellationToken)
+            ? await EntriesOf(riderId, id, http, storage, cancellationToken, statisticsItemId)
+            : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<RiderSessionSamplesDTO>, NotFound, ForbidHttpResult>> RiderListSamples(
+        Guid riderId, Guid id, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage,
+        CancellationToken cancellationToken) =>
+        await MayViewAsync(riderId, user, access, cancellationToken)
+            ? await SamplesOf(riderId, id, http, storage, cancellationToken)
+            : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<RiderSessionItemsDTO>, ForbidHttpResult>> GetSelectedItems(
+        ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken) =>
+        Rider(user) is { } rider ? await SelectedItemsOf(rider, http, storage, cancellationToken) : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<RiderSessionItemsDTO>, ForbidHttpResult>> SelectedItemsOf(
+        Guid rider, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
+    {
         http.Response.Headers.CacheControl = "no-store";
         return TypedResults.Ok(new RiderSessionItemsDTO(await storage.Set<RiderSessionItemPreference>().AsNoTracking()
             .Where(p => p.UserId == rider).OrderBy(p => p.Order).Select(p => p.StatisticsItemId).ToListAsync(cancellationToken)));
@@ -96,9 +213,15 @@ internal static class RiderSessionEndpoints
 
     private static async Task<Results<Ok<RiderSessionsPageDTO>, ProblemHttpResult, ForbidHttpResult>> List(
         ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
-        Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, int offset = 0, int pageSize = 20)
+        Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, int offset = 0, int pageSize = 20) =>
+        Rider(user) is { } rider
+            ? await ListOf(rider, http, storage, cancellationToken, facilityId, from, to, offset, pageSize)
+            : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<RiderSessionsPageDTO>, ProblemHttpResult, ForbidHttpResult>> ListOf(
+        Guid rider, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        Guid? facilityId, DateTimeOffset? from, DateTimeOffset? to, int offset, int pageSize)
     {
-        if (Rider(user) is not { } rider) return TypedResults.Forbid();
         if (offset < 0 || pageSize is < 1 or > MaxPageSize || offset > int.MaxValue - pageSize || facilityId == Guid.Empty
             || (from.HasValue && to.HasValue && from >= to))
             return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
@@ -119,9 +242,12 @@ internal static class RiderSessionEndpoints
     }
 
     private static async Task<Results<Ok<RiderSessionDetailDTO>, NotFound, ForbidHttpResult>> Get(
-        Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
+        Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken) =>
+        Rider(user) is { } rider ? await GetOf(rider, id, http, storage, cancellationToken) : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<RiderSessionDetailDTO>, NotFound, ForbidHttpResult>> GetOf(
+        Guid rider, Guid id, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
     {
-        if (Rider(user) is not { } rider) return TypedResults.Forbid();
         http.Response.Headers.CacheControl = "no-store";
         if (await Owned(storage, rider).SingleOrDefaultAsync(s => s.Id == id, cancellationToken) is not { } session)
             return TypedResults.NotFound();
@@ -162,9 +288,13 @@ internal static class RiderSessionEndpoints
 
     private static async Task<Results<Ok<IReadOnlyList<RiderSessionEntryDTO>>, NotFound, ForbidHttpResult>> ListEntries(
         Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
-        Guid? statisticsItemId = null)
+        Guid? statisticsItemId = null) =>
+        Rider(user) is { } rider ? await EntriesOf(rider, id, http, storage, cancellationToken, statisticsItemId) : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<IReadOnlyList<RiderSessionEntryDTO>>, NotFound, ForbidHttpResult>> EntriesOf(
+        Guid rider, Guid id, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        Guid? statisticsItemId)
     {
-        if (Rider(user) is not { } rider) return TypedResults.Forbid();
         http.Response.Headers.CacheControl = "no-store";
         if (!await Owned(storage, rider).AnyAsync(s => s.Id == id, cancellationToken)) return TypedResults.NotFound();
         var query = storage.Set<StatisticsEntry>().AsNoTracking().Where(e => e.SessionId == id && e.StatsProfileUserId == rider);
@@ -178,9 +308,12 @@ internal static class RiderSessionEndpoints
     }
 
     private static async Task<Results<Ok<RiderSessionSamplesDTO>, NotFound, ForbidHttpResult>> ListSamples(
-        Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
+        Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken) =>
+        Rider(user) is { } rider ? await SamplesOf(rider, id, http, storage, cancellationToken) : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<RiderSessionSamplesDTO>, NotFound, ForbidHttpResult>> SamplesOf(
+        Guid rider, Guid id, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
     {
-        if (Rider(user) is not { } rider) return TypedResults.Forbid();
         http.Response.Headers.CacheControl = "no-store";
         if (!await Owned(storage, rider).AnyAsync(s => s.Id == id, cancellationToken)) return TypedResults.NotFound();
         var samples = await storage.Set<Sample>().AsNoTracking().Where(s => s.SessionId == id)
@@ -218,9 +351,13 @@ internal static class RiderSessionEndpoints
 
     private static async Task<Results<Ok<RiderItemTrendDTO>, ProblemHttpResult, ForbidHttpResult>> Trend(
         Guid statisticsItemId, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
-        int limit = 30)
+        int limit = 30) =>
+        Rider(user) is { } rider ? await TrendOf(rider, statisticsItemId, http, storage, cancellationToken, limit) : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<RiderItemTrendDTO>, ProblemHttpResult, ForbidHttpResult>> TrendOf(
+        Guid rider, Guid statisticsItemId, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        int limit)
     {
-        if (Rider(user) is not { } rider) return TypedResults.Forbid();
         if (statisticsItemId == Guid.Empty || limit is < 1 or > MaxTrendSessions)
             return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
                 detail: $"Use a nonempty statistics item ID and a limit of 1-{MaxTrendSessions}.");
@@ -259,9 +396,7 @@ internal static class RiderSessionEndpoints
         s.MovingTime > TimeSpan.Zero ? s.DistanceMetres / s.MovingTime.TotalSeconds : null,
         s.SampleCount > 0 ? s.MaxSpeed : null, s.ValidEntryCount, items);
 
-    private static Guid? Rider(ClaimsPrincipal user) =>
-        Guid.TryParse(user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) && id != Guid.Empty
-            ? id : null;
+    private static Guid? Rider(ClaimsPrincipal user) => AdministrationAuthorization.UserId(user);
 
     private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
 }

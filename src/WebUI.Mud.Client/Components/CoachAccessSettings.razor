@@ -1,0 +1,300 @@
+@* Account → Privacy (api/access-contract.md "Coach access (phase 3)"): the rider's coaches and coach invites, their coach
+   history (api/access-contract.md "Audit", loaded when opened), and the riders the user coaches. *@
+@using VeloTime.Module.Access.Interface
+@using VeloTime.Module.Access.Interface.Data
+@inherits PresentationComponentBase
+@inject IAccessAdministrationService AccessService
+@inject IRiderSessionService Sessions
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@implements IDisposable
+
+<PageSection Title="@L["CoachesTitle"]" Subtitle="@L["CoachesHelp"]" TestId="coaches">
+    <Actions>
+        <MudButton StartIcon="@Icons.Material.Filled.Link" Color="Color.Primary" Variant="Variant.Filled" OnClick="BeginInvite"
+                   Disabled="@(_loading || _busy || _inviteOpen)" data-testid="coach-invite">@L["CoachInvite"]</MudButton>
+    </Actions>
+    <ChildContent>
+        @if (_inviteOpen)
+        {
+            <div class="vt-coach-invite-form" data-testid="coach-invite-form">
+                <MudText Typo="Typo.body2" Class="vt-muted">@L["CoachInviteHelp"]</MudText>
+                <div class="vt-coach-invite-fields">
+                    <MudDatePicker @bind-Date="_ends" Label="@L["AccessEndsOptional"]" Variant="Variant.Outlined" Disabled="_busy" Clearable="true"
+                                   MinDate="DateTime.Today.AddDays(1)" Class="vt-coach-invite-date" />
+                    <MudButton OnClick="() => _inviteOpen = false" Disabled="_busy">@L["Cancel"]</MudButton>
+                    <MudButton StartIcon="@Icons.Material.Filled.Link" Color="Color.Primary" Variant="Variant.Filled" OnClick="CreateInvite"
+                               Disabled="_busy" data-testid="coach-invite-create">@L["CoachInviteCreate"]</MudButton>
+                </div>
+                @if (_formError is not null) { <MudAlert Severity="Severity.Error" Dense="true" role="alert">@L[_formError]</MudAlert> }
+            </div>
+        }
+        @if (_created is { } created)
+        {
+            <MudAlert Severity="Severity.Success" Class="mb-4" ShowCloseIcon="true" CloseIconClicked="() => _created = null" data-testid="coach-invite-link">
+                <div>@L["CoachInviteCreated", ShortDate(created.Invite.ExpiresAt)]</div>
+                <div class="vt-invite-link">
+                    <code>@InviteLink(created.Token)</code>
+                    <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick="() => Copy(created.Token)"
+                                   aria-label="@L["CoachInviteCopy"]" title="@L["CoachInviteCopy"]" data-testid="coach-invite-copy" />
+                </div>
+                <div class="vt-muted">@L["AccessInviteLinkOnce"]</div>
+            </MudAlert>
+        }
+        @if (_coachesError is not null)
+        {
+            <ErrorState Message="@L[_coachesError]" OnRetry="Load" Retrying="_loading" />
+        }
+        else if (_loading)
+        {
+            <LoadState Loading="true" Rows="2" />
+        }
+        else
+        {
+            @if (_coaches.Count == 0)
+            {
+                <EmptyState Title="@L["CoachesEmpty"]" Icon="@Icons.Material.Outlined.SportsScore" />
+            }
+            else
+            {
+                <ul class="vt-coach-list" aria-label="@L["CoachesTitle"]">
+                    @foreach (var coach in _coaches)
+                    {
+                        <li class="vt-coach-row" data-testid="coach-row">
+                            <div class="vt-coach-row-text">
+                                <strong>@CoachName(coach)</strong>
+                                <span class="vt-muted">@Period(coach)</span>
+                            </div>
+                            <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" StartIcon="@Icons.Material.Filled.PersonRemove"
+                                       OnClick="() => RevokeCoach(coach)" Disabled="_busy" data-testid="coach-revoke">@L["CoachRevoke"]</MudButton>
+                        </li>
+                    }
+                </ul>
+            }
+            @if (_invites.Count > 0)
+            {
+                <MudText Typo="Typo.subtitle2" HtmlTag="h3" Class="vt-coach-subheading">@L["CoachInvitesTitle"]</MudText>
+                <ul class="vt-coach-list" aria-label="@L["CoachInvitesTitle"]">
+                    @foreach (var invite in _invites)
+                    {
+                        <li class="vt-coach-row" data-testid="coach-invite-row">
+                            <div class="vt-coach-row-text">
+                                <span>@L["CoachInviteRow", ShortDate(invite.CreatedAt), ShortDate(invite.ExpiresAt)]</span>
+                                @if (invite.GrantExpiresAt is { } ends)
+                                {
+                                    <span class="vt-muted">@L["CoachInviteEnds", ShortDate(ends)]</span>
+                                }
+                            </div>
+                            <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" StartIcon="@Icons.Material.Filled.LinkOff"
+                                       OnClick="() => RevokeInvite(invite)" Disabled="_busy" data-testid="coach-invite-revoke">@L["CoachInviteRevoke"]</MudButton>
+                        </li>
+                    }
+                </ul>
+            }
+        }
+        <div class="vt-coach-history" data-testid="coach-history">
+            <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@(_historyOpen ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
+                       OnClick="ToggleHistory" aria-expanded="@(_historyOpen ? "true" : "false")" aria-controls="coach-history-list"
+                       data-testid="coach-history-toggle">@L["CoachHistoryTitle"]</MudButton>
+            @if (_historyOpen)
+            {
+                <div id="coach-history-list">
+                    <AccessAuditList Items="_history" Loading="_historyLoading" Error="@_historyError" OnRetry="LoadHistory" Compact="true" Self="_self"
+                                     EmptyTitle="@L["CoachHistoryEmpty"]" Label="@L["CoachHistoryTitle"]" />
+                </div>
+            }
+        </div>
+    </ChildContent>
+</PageSection>
+
+<PageSection Title="@L["RidersICoachTitle"]" Subtitle="@L["RidersICoachHelp"]" TestId="riders-i-coach">
+    @if (_coachingError is not null)
+    {
+        <ErrorState Message="@L[_coachingError]" OnRetry="Load" Retrying="_loading" />
+    }
+    else if (_loading)
+    {
+        <LoadState Loading="true" Rows="1" />
+    }
+    else if (_coaching.Count == 0)
+    {
+        <EmptyState Title="@L["RidersICoachEmpty"]" Icon="@Icons.Material.Outlined.DirectionsBike" />
+    }
+    else
+    {
+        <ul class="vt-coach-list" aria-label="@L["RidersICoachTitle"]">
+            @foreach (var (grant, name) in _coaching)
+            {
+                <li class="vt-coach-row" data-testid="coached-rider-row">
+                    <div class="vt-coach-row-text">
+                        <strong>@(name ?? L["CoachRiderUnnamed"])</strong>
+                        <span class="vt-muted">@Period(grant)</span>
+                    </div>
+                    <div class="vt-coach-row-actions">
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" Href="@RiderSessionRoutes.ListPage(grant.ObjectId)">@L["CoachViewSessions"]</MudButton>
+                        <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" StartIcon="@Icons.Material.Filled.Logout"
+                                   OnClick="() => Leave(grant, name)" Disabled="_busy" data-testid="coach-leave">@L["CoachLeave"]</MudButton>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</PageSection>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<AccessAuditView> _history = [];
+    private bool _historyOpen, _historyLoading;
+    private string? _historyError;
+    private Guid? _self;
+    private IReadOnlyList<AccessGrantDTO> _coaches = [];
+    private IReadOnlyList<AccessInviteDTO> _invites = [];
+    private IReadOnlyList<(AccessGrantDTO Grant, string? Name)> _coaching = [];
+    private AccessInviteCreatedDTO? _created;
+    private DateTime? _ends;
+    private bool _loading = true, _busy, _inviteOpen;
+    private string? _coachesError, _coachingError, _formError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthenticationState is not null && Guid.TryParse((await AuthenticationState).User.FindFirst("sub")?.Value, out var self)) _self = self;
+        await Load();
+    }
+
+    private async Task ToggleHistory()
+    {
+        _historyOpen = !_historyOpen;
+        if (_historyOpen) await LoadHistory();
+    }
+
+    private async Task LoadHistory()
+    {
+        if (_historyLoading) return;
+        _historyLoading = true;
+        _historyError = null;
+        try { _history = await AccessService.MyCoachHistoryAsync(_lifetime.Token); }
+        catch (AccessUiException e) { _historyError = e.ResourceKey; _history = []; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _historyError = "AccessRequestFailed"; _history = []; }
+        finally { _historyLoading = false; }
+    }
+
+    private async Task Load()
+    {
+        _loading = true;
+        _coachesError = _coachingError = null;
+        try
+        {
+            var coaches = Guard(() => AccessService.MyCoachesAsync(_lifetime.Token), error => _coachesError = error, []);
+            var invites = Guard(() => AccessService.MyCoachInvitesAsync(_lifetime.Token), error => _coachesError = error, []);
+            var mine = Guard(() => AccessService.MyGrantsAsync(_lifetime.Token), error => _coachingError = error, []);
+            _coaches = (await coaches).OrderByDescending(g => g.GrantedAt).ToList();
+            _invites = (await invites).OrderByDescending(i => i.CreatedAt).ToList();
+            var now = DateTimeOffset.UtcNow;
+            var coaching = (await mine).Where(g => CoachAccess.IsCoaching(g, now)).ToList();
+            var names = await CoachedRiders.LoadAsync(coaching.Select(g => g.ObjectId!.Value).Distinct().ToList(), null, Sessions, _lifetime.Token);
+            _coaching = coaching.Select(g => (g, names.FirstOrDefault(r => r.Id == g.ObjectId)?.Name))
+                .OrderBy(r => r.Item2 is null).ThenBy(r => r.Item2, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        finally { _loading = false; }
+    }
+
+    /// <summary>Runs one load and records its failure for its own section, so one failing list does not hide the other.</summary>
+    private async Task<IReadOnlyList<T>> Guard<T>(Func<Task<IReadOnlyList<T>>> load, Action<string> fail, IReadOnlyList<T> fallback)
+    {
+        try { return await load(); }
+        catch (AccessUiException e) { fail(e.ResourceKey); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { throw; }
+        catch (Exception) { fail("AccessRequestFailed"); }
+        return fallback;
+    }
+
+    private string CoachName(AccessGrantDTO grant) => string.IsNullOrWhiteSpace(grant.SubjectName) ? L["CoachUnknown"] : grant.SubjectName;
+
+    private string Period(AccessGrantDTO grant) => grant.ExpiresAt is { } ends
+        ? L["CoachSinceUntil", ShortDate(grant.GrantedAt), ShortDate(ends)]
+        : L["CoachSince", ShortDate(grant.GrantedAt)];
+
+    private string ShortDate(DateTimeOffset value) => Display.ShortTimestamp(value);
+    private string InviteLink(string token) => Navigation.ToAbsoluteUri($"invite/{Uri.EscapeDataString(token)}").ToString();
+
+    private void BeginInvite()
+    {
+        _ends = null;
+        _formError = null;
+        _inviteOpen = true;
+    }
+
+    private async Task CreateInvite()
+    {
+        if (_busy) return;
+        _busy = true;
+        _formError = null;
+        try
+        {
+            // The coach access ends at the start of the chosen day, UTC (as on the admin Access page).
+            var ends = _ends is { } date ? new DateTimeOffset(date.Date, TimeSpan.Zero) : (DateTimeOffset?)null;
+            _created = await AccessService.CreateCoachInviteAsync(new CreateCoachInviteRequest(ends), _lifetime.Token);
+            _inviteOpen = false;
+            _invites = (await AccessService.MyCoachInvitesAsync(_lifetime.Token)).OrderByDescending(i => i.CreatedAt).ToList();
+        }
+        catch (AccessUiException e) { _formError = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _formError = "AccessRequestFailed"; }
+        finally { _busy = false; }
+    }
+
+    private async Task Copy(string token)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", InviteLink(token));
+            Snackbar.Add(L["CoachInviteCopied"], Severity.Success);
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException or InvalidOperationException)
+        {
+            // No clipboard access (insecure origin, denied permission): the link stays selectable.
+            Snackbar.Add(L["CoachInviteCopyFailed"], Severity.Warning);
+        }
+    }
+
+    private Task RevokeCoach(AccessGrantDTO coach) => Change(
+        () => Dialogs.ShowMessageBoxAsync(L["CoachRevokeQuestion"], L["CoachRevokeConfirm", CoachName(coach)], yesText: L["CoachRevoke"], cancelText: L["Cancel"]),
+        () => AccessService.RevokeCoachAsync(coach.Id, _lifetime.Token), "CoachRevokedNotice");
+
+    private Task RevokeInvite(AccessInviteDTO invite) => Change(null, async () =>
+    {
+        await AccessService.RevokeCoachInviteAsync(invite.Id, _lifetime.Token);
+        if (_created?.Invite.Id == invite.Id) _created = null;
+    }, "CoachInviteRevokedNotice");
+
+    private Task Leave(AccessGrantDTO grant, string? name) => Change(
+        () => Dialogs.ShowMessageBoxAsync(L["CoachLeaveQuestion"], L["CoachLeaveConfirm", name ?? L["CoachRiderUnnamed"]], yesText: L["CoachLeave"], cancelText: L["Cancel"]),
+        () => AccessService.RevokeGrantAsync(grant.Id, _lifetime.Token), "CoachLeftNotice");
+
+    /// <summary>Confirms (when asked), runs one change, reports it and reloads both lists.</summary>
+    private async Task Change(Func<Task<bool?>>? confirm, Func<Task> change, string notice)
+    {
+        if (_busy) return;
+        if (confirm is not null && await confirm() != true) return;
+        _busy = true;
+        try
+        {
+            await change();
+            Snackbar.Add(L[notice], Severity.Success);
+            await Load();
+            if (_historyOpen) await LoadHistory();
+        }
+        catch (AccessUiException e) { Snackbar.Add(L[e.ResourceKey], Severity.Error); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { Snackbar.Add(L["AccessRequestFailed"], Severity.Error); }
+        finally { _busy = false; }
+    }
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

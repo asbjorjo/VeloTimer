@@ -59,23 +59,6 @@ public sealed partial class WebUiBffTests
 
 public sealed class TransponderStatusServiceTests
 {
-    [Fact]
-    public async Task SampleMapping_RetainsTransponderIdForStatusNavigation()
-    {
-        var id = Guid.NewGuid();
-        var statistics = PlatformServiceTests.TestProxy.Create<VeloTime.Module.Statistics.Client.IStatisticsClient>((_, _) =>
-            new VeloTime.Module.Statistics.Client.GetSamplesResponse
-            {
-                Samples = [new VeloTime.Module.Statistics.Client.SampleDTO { TransponderId = id,
-                    CoursePointStartId = Guid.NewGuid(), CoursePointEndId = Guid.NewGuid(), Duration = "00:00:20" }]
-            });
-        var facilities = PlatformServiceTests.TestProxy.Create<IFacilitiesClient>((_, args) => new CoursePointDTO { Id = (Guid)args[0]!, Name = "Finish" });
-        using var cache = new WebUiCacheTestHost(facilities);
-        var result = Assert.Single(await new StatisticsService(statistics, cache.Cache).GetSamplesAsync(null, false, 10));
-        Assert.Equal(id, result.TransponderId);
-        Assert.Equal(id.ToString(), result.TransponderLabel);
-    }
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

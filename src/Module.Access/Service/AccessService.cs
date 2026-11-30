@@ -10,8 +10,11 @@ using VeloTime.Module.Access.Storage;
 
 namespace VeloTime.Module.Access.Service;
 
-/// <summary>The caller of an Access operation: their user id and effective permissions (grants plus realm roles).</summary>
-public sealed record AccessActor(Guid UserId, AccessSnapshotDTO Snapshot)
+/// <summary>
+/// The caller of an Access operation: their user id, effective permissions (grants plus realm roles) and display name
+/// from the token (<c>name</c>, else <c>preferred_username</c>), recorded on grants they accept.
+/// </summary>
+public sealed record AccessActor(Guid UserId, AccessSnapshotDTO Snapshot, string? DisplayName = null)
 {
     public bool IsPlatformAdministrator => Snapshot.PlatformAdministrator;
 }
@@ -124,13 +127,17 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
             throw new AccessException(AccessProblemCodes.ScopeMismatch, 400, "Riders always see their own data.");
         var expires = request.ExpiresAt?.UtcDateTime;
         if (expires is { } end && end <= Now) throw new AccessException(AccessProblemCodes.ScopeMismatch, 400, "The end date is in the past.");
+        var name = string.IsNullOrWhiteSpace(request.SubjectName) ? null : request.SubjectName.Trim();
+        if (name?.Length > AccessGrantLimits.SubjectNameMaxLength)
+            throw new AccessException(AccessProblemCodes.ScopeMismatch, 400,
+                $"The subject name is longer than {AccessGrantLimits.SubjectNameMaxLength} characters.");
 
-        var grant = await AddGrantAsync(actor.UserId, request.UserId, role, request.ObjectId, expires, inviteId: null, cancellationToken);
+        var grant = await AddGrantAsync(actor.UserId, request.UserId, role, request.ObjectId, expires, inviteId: null, name, cancellationToken);
         return grant.ToDto();
     }
 
     private async Task<AccessGrant> AddGrantAsync(Guid grantedBy, Guid subject, AccessRoleDefinition role, Guid? objectId, DateTime? expires,
-        Guid? inviteId, CancellationToken cancellationToken)
+        Guid? inviteId, string? subjectName, CancellationToken cancellationToken)
     {
         var now = Now;
         var existing = await db.Grants.Where(g => g.SubjectUserId == subject && g.Role == role.Name && g.ObjectType == role.ObjectType &&
@@ -155,6 +162,7 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
             GrantedAt = now,
             ExpiresAt = expires,
             InviteId = inviteId,
+            SubjectName = subjectName,
         };
         db.Grants.Add(grant);
         await db.SaveChangesAsync(cancellationToken);
@@ -188,6 +196,82 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
         await EvictAsync(grant.SubjectUserId, cancellationToken);
         return grant.ToDto();
     }
+
+    /// <summary>
+    /// Changes to the access on one object, newest first, derived from the grant and invite rows: grants made, revoked
+    /// or left, and invites created, revoked or accepted. Visible to the same callers as the object's grants
+    /// (<see cref="CanView"/>). Each query takes at most <paramref name="limit"/> rows per timestamp column, which always
+    /// covers the <paramref name="limit"/> newest events.
+    /// </summary>
+    public async Task<IReadOnlyList<AccessAuditEventDTO>> ListAuditAsync(AccessActor actor, string objectType, Guid? objectId, int limit,
+        CancellationToken cancellationToken)
+    {
+        if (!AccessObjectTypes.IsKnown(objectType) || (objectType == AccessObjectTypes.Platform) != (objectId is null))
+            throw new AccessException(AccessProblemCodes.ScopeMismatch, 400, "Unknown object.");
+        if (limit is < 1 or > AccessAuditLimits.MaxLimit)
+            throw new AccessException(AccessProblemCodes.ScopeMismatch, 400, $"The limit must be 1 to {AccessAuditLimits.MaxLimit}.");
+        if (!CanView(actor, objectType, objectId)) throw Forbidden();
+
+        var grants = db.Grants.AsNoTracking().Where(g => g.ObjectType == objectType && g.ObjectId == objectId);
+        var grantRows = (await grants.OrderByDescending(g => g.GrantedAt).Take(limit).ToListAsync(cancellationToken))
+            .Concat(await grants.Where(g => g.RevokedAt != null).OrderByDescending(g => g.RevokedAt).Take(limit).ToListAsync(cancellationToken))
+            .DistinctBy(g => g.Id).ToList();
+        var invites = db.Invites.AsNoTracking().Where(i => i.ObjectType == objectType && i.ObjectId == objectId);
+        var inviteRows = (await invites.OrderByDescending(i => i.CreatedAt).Take(limit).ToListAsync(cancellationToken))
+            .Concat(await invites.Where(i => i.RevokedAt != null).OrderByDescending(i => i.RevokedAt).Take(limit).ToListAsync(cancellationToken))
+            .Concat(await invites.Where(i => i.AcceptedAt != null).OrderByDescending(i => i.AcceptedAt).Take(limit).ToListAsync(cancellationToken))
+            .DistinctBy(i => i.Id).ToList();
+
+        // The grant an accepted invite created carries the invitee's recorded name.
+        var acceptedIds = inviteRows.Where(i => i.AcceptedAt is not null).Select(i => (Guid?)i.Id).ToList();
+        var fromInvites = await db.Grants.AsNoTracking()
+            .Where(g => g.InviteId != null && acceptedIds.Contains(g.InviteId))
+            .Select(g => new { g.InviteId, g.Id, g.SubjectName }).ToListAsync(cancellationToken);
+        var grantByInvite = fromInvites.GroupBy(g => g.InviteId!.Value).ToDictionary(g => g.Key, g => g.First());
+
+        var events = new List<(AccessAuditEventDTO Event, int Order)>();
+        foreach (var grant in grantRows)
+        {
+            events.Add((new AccessAuditEventDTO(Utc(grant.GrantedAt), AccessAuditKinds.Granted, grant.Role, grant.ObjectType, grant.ObjectId,
+                grant.GrantedBy, grant.SubjectUserId, grant.SubjectName, grant.Id, grant.InviteId), AuditOrder.Granted));
+            if (grant.RevokedAt is { } revokedAt)
+            {
+                var left = grant.RevokedBy == grant.SubjectUserId;
+                events.Add((new AccessAuditEventDTO(Utc(revokedAt), left ? AccessAuditKinds.Left : AccessAuditKinds.Revoked, grant.Role,
+                    grant.ObjectType, grant.ObjectId, grant.RevokedBy ?? Guid.Empty, grant.SubjectUserId, grant.SubjectName, grant.Id,
+                    grant.InviteId), AuditOrder.Ended));
+            }
+        }
+        foreach (var invite in inviteRows)
+        {
+            events.Add((new AccessAuditEventDTO(Utc(invite.CreatedAt), AccessAuditKinds.InviteCreated, invite.Role, invite.ObjectType,
+                invite.ObjectId, invite.CreatedBy, null, null, null, invite.Id), AuditOrder.InviteCreated));
+            if (invite.RevokedAt is { } revokedAt)
+                events.Add((new AccessAuditEventDTO(Utc(revokedAt), AccessAuditKinds.InviteRevoked, invite.Role, invite.ObjectType,
+                    invite.ObjectId, invite.RevokedBy ?? Guid.Empty, null, null, null, invite.Id), AuditOrder.InviteEnded));
+            if (invite.AcceptedAt is { } acceptedAt)
+            {
+                var grant = grantByInvite.GetValueOrDefault(invite.Id);
+                events.Add((new AccessAuditEventDTO(Utc(acceptedAt), AccessAuditKinds.InviteAccepted, invite.Role, invite.ObjectType,
+                    invite.ObjectId, invite.AcceptedBy ?? Guid.Empty, invite.AcceptedBy, grant?.SubjectName, grant?.Id, invite.Id),
+                    AuditOrder.InviteEnded));
+            }
+        }
+        // Newest first; at the same instant the later step of a flow comes first (an end, then the grant, then the invite step).
+        return events.OrderByDescending(e => e.Event.At).ThenByDescending(e => e.Order)
+            .ThenBy(e => e.Event.GrantId ?? e.Event.InviteId).Take(limit).Select(e => e.Event).ToList();
+    }
+
+    /// <summary>The order of audit events that share a timestamp, earliest step first.</summary>
+    private static class AuditOrder
+    {
+        public const int InviteCreated = 0;
+        public const int InviteEnded = 1;
+        public const int Granted = 2;
+        public const int Ended = 3;
+    }
+
+    private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
 
     public async Task<IReadOnlyList<AccessInviteDTO>> ListInvitesAsync(AccessActor actor, string objectType, Guid? objectId,
         CancellationToken cancellationToken)
@@ -258,7 +342,8 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
 
         invite.AcceptedBy = actor.UserId;
         invite.AcceptedAt = now;
-        var grant = await AddGrantAsync(invite.CreatedBy, actor.UserId, role, invite.ObjectId, invite.GrantExpiresAt, invite.Id, cancellationToken);
+        var grant = await AddGrantAsync(invite.CreatedBy, actor.UserId, role, invite.ObjectId, invite.GrantExpiresAt, invite.Id,
+            DisplayName(actor.DisplayName), cancellationToken);
         return grant.ToDto();
     }
 
@@ -276,6 +361,14 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
         : invite.RevokedAt is not null ? AccessInviteStatuses.Revoked
         : now >= invite.ExpiresAt ? AccessInviteStatuses.Expired
         : AccessInviteStatuses.Open;
+
+    /// <summary>A token display name trimmed and cut to the stored length; blank names are not recorded.</summary>
+    private static string? DisplayName(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var name = value.Trim();
+        return name.Length <= AccessGrantLimits.SubjectNameMaxLength ? name : name[..AccessGrantLimits.SubjectNameMaxLength].TrimEnd();
+    }
 
     private Task EvictAsync(Guid userId, CancellationToken cancellationToken) =>
         cache.RemoveAsync(AccessCacheKeys.Snapshot(userId), cancellationToken).AsTask();

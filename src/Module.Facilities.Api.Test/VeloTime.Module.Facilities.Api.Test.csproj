@@ -35,6 +35,7 @@
 
   <ItemGroup>
     <Compile Include="..\TestSupport\LegacyTestAccess.cs" Link="TestSupport\LegacyTestAccess.cs" />
+    <Compile Include="..\TestSupport\EndpointAuthorizationInventory.cs" Link="TestSupport\EndpointAuthorizationInventory.cs" />
   </ItemGroup>
 
 </Project>

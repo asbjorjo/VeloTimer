@@ -193,31 +193,6 @@ public class StatisticsService(
         }
     }
 
-    public async Task<IEnumerable<SampleView>> GetSamplesAsync(DateTime? cursor, bool isNextPage, int pageSize, CancellationToken cancellationToken = default)
-    {
-        var samples = new List<SampleView>();
-        var rawsamples = await statistics.SampleAsync(cursor, isNextPage, pageSize, cancellationToken);
-        foreach (var sample in rawsamples.Samples)
-        {
-            samples.Add(new SampleView
-            {
-                Time = sample.Time.DateTime,
-                TransponderId = sample.TransponderId,
-                TransponderLabel = sample.TransponderId.ToString(),
-                StartPoint = await GetCoursePointNameAsync(sample.CoursePointStartId, cancellationToken),
-                EndPoint = await GetCoursePointNameAsync(sample.CoursePointEndId, cancellationToken),
-                Distance = sample.Distance,
-                Duration = TimeSpan.Parse(sample.Duration),
-                Speed = sample.Speed
-            });
-        }
-
-        return samples;
-    }
-
-    private Task<string> GetCoursePointNameAsync(Guid coursePointId, CancellationToken cancellationToken) =>
-        CoursePointNames.GetAsync(cache, coursePointId, cancellationToken);
-
     private Task<string> GetFacilityNameAsync(Guid facilityId, CancellationToken cancellationToken) =>
         cache.GetPublicAsync(
             "facility-name", "string-v1", facilityId.ToString("N"),

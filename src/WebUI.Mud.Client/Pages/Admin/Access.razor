@@ -48,7 +48,7 @@
             </HeaderContent>
             <RowTemplate>
                 <MudTd DataLabel="@L["AccessHolder"]" Class="vt-wrap">
-                    <span class="font-weight-medium">@(context.DisplayName ?? L["AccessUnnamedUser"])</span>
+                    <span class="font-weight-medium">@HolderName(context)</span>
                     <div class="vt-muted"><code>@context.Grant.UserId.ToString("D")</code></div>
                 </MudTd>
                 <MudTd DataLabel="@L["AccessRole"]">@RoleName(context.Grant.Role)</MudTd>
@@ -86,6 +86,20 @@
                 <MudMenuItem OnClick="() => RevokeInvite(context)" Disabled="@(_busy || InviteStatus(context) != AccessInviteStatuses.Open)" Icon="@Icons.Material.Filled.LinkOff" IconColor="Color.Error">@L["AccessRevoke"]</MudMenuItem>
             </RowActions>
         </AdminTable>
+    </PageSection>
+
+    <PageSection Title="@L["AccessAuditTitle"]" Subtitle="@L["AccessAuditSubtitle"]" TestId="access-audit">
+        <Actions>
+            <MudButton StartIcon="@(_auditOpen ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.History)" Variant="Variant.Outlined"
+                       OnClick="ToggleAudit" Disabled="@(_loading || _auditLoading)" aria-expanded="@(_auditOpen ? "true" : "false")"
+                       data-testid="access-audit-toggle">@L[_auditOpen ? "AccessAuditHide" : "AccessAuditShow"]</MudButton>
+        </Actions>
+        <ChildContent>
+            @if (_auditOpen)
+            {
+                <AccessAuditList Items="_audit" Loading="_auditLoading" Error="@_auditError" OnRetry="LoadAudit" Label="@L["AccessAuditTitle"]" />
+            }
+        </ChildContent>
     </PageSection>
 
     <EditorDrawer Open="_formOpen" Title="@L[_grantByEmail ? "AccessGrantByEmail" : "AccessInvite"]" Busy="_busy" OnClose="() => _formOpen = false">
@@ -133,6 +147,11 @@
     private string? _error, _formError, _role, _email;
     private DateTime? _ends;
     private AccessInviteCreatedDTO? _created;
+    // The audit loads on demand (the Show history button) and again for each scope while it is open.
+    private IReadOnlyList<AccessAuditView> _audit = [];
+    private bool _auditOpen, _auditLoading;
+    private string? _auditError;
+    private int _auditVersion;
 
     /// <summary>The platform (platform admins) and every facility the user may manage access on.</summary>
     private IReadOnlyList<string> ScopeKeys => (_snapshot.Has(AccessPermissions.AccessManage, AccessScope.Platform) ? new[] { PlatformKey } : [])
@@ -169,13 +188,41 @@
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception) { _error = "AccessRequestFailed"; }
         finally { _loading = false; }
+        if (_auditOpen) await LoadAudit();
     }
 
-    private async Task ScopeChanged(string key) { _scopeKey = key; _created = null; await Load(); }
+    private async Task ToggleAudit()
+    {
+        _auditOpen = !_auditOpen;
+        if (_auditOpen) await LoadAudit();
+    }
+
+    private async Task LoadAudit()
+    {
+        // A newer load (another scope) wins; a slower earlier response never overwrites it.
+        var version = ++_auditVersion;
+        var (type, id) = Scope;
+        _auditLoading = true; _auditError = null;
+        try
+        {
+            var audit = await AccessService.ListAuditAsync(type, id, _lifetime.Token);
+            if (version == _auditVersion) _audit = audit;
+        }
+        catch (AccessUiException e) { if (version == _auditVersion) { _auditError = e.ResourceKey; _audit = []; } }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { if (version == _auditVersion) { _auditError = "AccessRequestFailed"; _audit = []; } }
+        finally { if (version == _auditVersion) _auditLoading = false; }
+    }
+
+    private async Task ScopeChanged(string key) { _scopeKey = key; _created = null; _audit = []; await Load(); }
     private async Task RevokedChanged(bool value) { _includeRevoked = value; await Load(); }
 
     private string ScopeName(string? key) => key == PlatformKey ? L["AccessPlatform"]
         : key is not null && Guid.TryParse(key, out var id) ? _facilities.FirstOrDefault(f => f.Id == id)?.Name ?? L["DisplaysUnknownFacility"] : "";
+
+    /// <summary>The Statistics profile name, else the name recorded on the grant, else a placeholder.</summary>
+    private string HolderName(AccessGrantView grant) =>
+        grant.DisplayName ?? (string.IsNullOrWhiteSpace(grant.Grant.SubjectName) ? L["AccessUnnamedUser"] : grant.Grant.SubjectName);
 
     private string RoleName(string? role) => role is null ? "" : L[$"AccessRole_{role}"];
     private string ShortDate(DateTimeOffset value) => Display.ShortTimestamp(value);
@@ -236,7 +283,7 @@
     {
         if (_busy) return;
         if (await Dialogs.ShowMessageBoxAsync(L["AccessRevokeQuestion"],
-                L["AccessRevokeConfirm", grant.DisplayName ?? grant.Grant.UserId.ToString("D"), RoleName(grant.Grant.Role)],
+                L["AccessRevokeConfirm", grant.DisplayName ?? grant.Grant.SubjectName ?? grant.Grant.UserId.ToString("D"), RoleName(grant.Grant.Role)],
                 yesText: L["AccessRevoke"], cancelText: L["Cancel"]) != true) return;
         _busy = true;
         try

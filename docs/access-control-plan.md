@@ -1,6 +1,6 @@
 # Fine-grained access control
 
-Status: approved plan; phase 1 implemented (see [api/access-contract.md](../api/access-contract.md)). Decisions confirmed by the owner on 2026-11-30. Surveyed `v2` at
+Status: approved plan; phases 1–4 implemented (see [api/access-contract.md](../api/access-contract.md)). Decisions confirmed by the owner on 2026-11-30. Surveyed `v2` at
 2.1.0-alpha.92 on 2026-11-29.
 
 ## Summary
@@ -103,7 +103,8 @@ facility admin. Only a platform admin can grant `platform-admin`, or `facility-a
 ### Data (schema `access`)
 
 - `grant`: id, subject_user_id, role, object_type (`platform` · `facility` · `rider`), object_id, granted_by,
-  granted_at, expires_at (optional), revoked_at, revoked_by. Revoked rows are kept as the audit trail.
+  granted_at, expires_at (optional), revoked_at, revoked_by, invite_id, subject_name (the holder's display name when
+  granted, phase 3). Revoked rows are kept as the audit trail.
 - `invite`: id, token hash, role, object, created_by, expires_at (7 days), max uses 1, accepted_by, accepted_at.
   Invites avoid a user search, so nobody can browse the user list.
 
@@ -149,7 +150,8 @@ admins are re-granted by hand after phase 1.
    "Riders I coach" switcher; coaches can leave.
 4. **Cleanup and tests.** Delete `AdministrationAuthorization` constants and the human mappings in
    `RealmPermissionClaimsTransformation`; a permission matrix test per role and endpoint (requirement tests); an
-   audit list of grant changes in the Access page.
+   audit list of grant changes in the Access page. The remaining anonymous Timing installation reads require sign-in,
+   and the unused agent routes and raw sample lists are removed.
 
 ## Decisions
 

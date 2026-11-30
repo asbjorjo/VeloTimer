@@ -25,10 +25,14 @@ public sealed class AccessApiFactory(PostgresFixture database) : WebApplicationF
     public TestClock Clock { get; } = new(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
 
     /// <summary>A bearer for a user with the given realm roles.</summary>
-    public string CreateToken(Guid userId, params string[] realmRoles)
+    public string CreateToken(Guid userId, params string[] realmRoles) => CreateToken(userId, new Dictionary<string, string>(), realmRoles);
+
+    /// <summary>A bearer for a user with extra token claims (for example <c>name</c> or <c>preferred_username</c>).</summary>
+    public string CreateToken(Guid userId, IReadOnlyDictionary<string, string> extraClaims, params string[] realmRoles)
     {
         var credentials = new SigningCredentials(new RsaSecurityKey(signingKey) { KeyId = "access-test-key" }, SecurityAlgorithms.RsaSha256);
         var claims = new List<Claim> { new("sub", userId.ToString()) };
+        claims.AddRange(extraClaims.Select(claim => new Claim(claim.Key, claim.Value)));
         if (realmRoles.Length > 0)
             claims.Add(new Claim("realm_access", JsonSerializer.Serialize(new { roles = realmRoles }), JsonClaimValueTypes.Json));
         var now = DateTime.UtcNow;
@@ -36,10 +40,12 @@ public sealed class AccessApiFactory(PostgresFixture database) : WebApplicationF
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    public HttpClient ClientFor(Guid userId, params string[] realmRoles)
+    public HttpClient ClientFor(Guid userId, params string[] realmRoles) => ClientFor(userId, new Dictionary<string, string>(), realmRoles);
+
+    public HttpClient ClientFor(Guid userId, IReadOnlyDictionary<string, string> extraClaims, params string[] realmRoles)
     {
         var client = CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Authorization = new("Bearer", CreateToken(userId, realmRoles));
+        client.DefaultRequestHeaders.Authorization = new("Bearer", CreateToken(userId, extraClaims, realmRoles));
         return client;
     }
 

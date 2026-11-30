@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using VeloTime.Module.Common;
+using VeloTime.Module.Access.Interface;
 using VeloTime.WebUI.Mud.Client.Services;
 
 namespace VeloTime.WebUI.Mud.Endpoints;
@@ -13,10 +13,10 @@ internal static class TransponderOwnerEndpoints
         var admin = endpoints.MapGroup("/admin/timing/transponder-owners");
         admin.MapPost("/resolve", async (IReadOnlyList<Guid> userIds, ITransponderOwnerService service, CancellationToken cancellationToken) =>
             TypedResults.Ok(await service.ResolveAsync(userIds, cancellationToken)))
-            .RequireAuthorization(AdministrationAuthorization.TransponderStatusAdminPolicy);
+            .RequireAuthorization(AccessPolicies.TransponderStatus);
         admin.MapGet("/search", async (string query, [FromQuery] int? profileOffset, [FromQuery] int? keycloakOffset,
             ITransponderOwnerService service, CancellationToken cancellationToken) =>
             TypedResults.Ok(await service.SearchAsync(query, profileOffset, keycloakOffset, cancellationToken)))
-            .RequireAuthorization(AdministrationAuthorization.TimingPolicy);
+            .RequireAuthorization(AccessPolicies.Timing);
     }
 }

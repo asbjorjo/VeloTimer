@@ -45,6 +45,7 @@
 
     private readonly CancellationTokenSource _lifetime = new();
     private AccessInvitePreviewDTO? _preview;
+    private AccessGrantDTO? _grant;
     private string? _facilityName, _error;
     private bool _loading = true, _busy, _accepted;
 
@@ -81,7 +82,7 @@
         _busy = true;
         try
         {
-            await AccessService.AcceptInviteAsync(Token, _lifetime.Token);
+            _grant = await AccessService.AcceptInviteAsync(Token, _lifetime.Token);
             _accepted = true;
         }
         catch (AccessUiException e) { _error = e.ResourceKey; }
@@ -90,8 +91,14 @@
         finally { _busy = false; }
     }
 
-    /// <summary>A full load picks up the new permissions in the page's authentication state.</summary>
-    private void Continue() => Navigation.NavigateTo("/", forceLoad: true);
+    /// <summary>
+    /// A full load picks up the new permissions in the page's authentication state. A new coach goes straight to the
+    /// rider's sessions; the rider's name is not shown before accepting (only after, through the coach view).
+    /// </summary>
+    private void Continue() => Navigation.NavigateTo(ContinueUrl(_grant), forceLoad: true);
+
+    public static string ContinueUrl(AccessGrantDTO? grant) =>
+        grant is { Role: AccessRoles.Coach, ObjectType: AccessObjectTypes.Rider, ObjectId: { } rider } ? "/" + RiderSessionRoutes.ListPage(rider) : "/";
 
     public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
 }

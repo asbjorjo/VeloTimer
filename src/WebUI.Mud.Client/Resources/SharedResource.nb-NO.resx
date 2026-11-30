@@ -549,8 +549,6 @@
   <data name="PreferredStatisticsFilterHelp" xml:space="preserve"><value>Skriv inn hastigheter i vist enhet med nettleserens tallformat. Grensene er inklusive. Delte nettadresser beholder alltid verdier i km/h. Varigheter er uendret.</value></data>
   <data name="LinkedAccountsLoadFailed" xml:space="preserve"><value>Kunne ikke hente tilknyttede kontoer.</value></data>
   <data name="NoLinkedAccounts" xml:space="preserve"><value>Ingen tilknyttede kontoer.</value></data>
-  <data name="SamplesLoadFailed" xml:space="preserve"><value>Kunne ikke hente tidtakingsprøver.</value></data>
-  <data name="NoSamples" xml:space="preserve"><value>Ingen tidtakingsprøver funnet.</value></data>
   <data name="AverageSpeedInUnit" xml:space="preserve"><value>Gjennomsnittsfart ({0})</value></data>
   <data name="ValidityThresholds" xml:space="preserve"><value>Godkjenningsgrenser (inklusive)</value></data>
   <data name="ThresholdMinimumDuration" xml:space="preserve"><value>Minste varighet</value></data>
@@ -870,7 +868,6 @@
   <data name="AdminFacilitiesGroup" xml:space="preserve"><value>Anlegg</value></data>
   <data name="AdminStatisticsGroup" xml:space="preserve"><value>Statistikk</value></data>
   <data name="AdminCommunicationGroup" xml:space="preserve"><value>Kommunikasjon</value></data>
-  <data name="PassingSamples" xml:space="preserve"><value>Passeringsprøver</value></data>
   <data name="MainNavigation" xml:space="preserve"><value>Hovednavigasjon</value></data>
   <data name="SectionNavigation" xml:space="preserve"><value>Seksjonsnavigasjon</value></data>
   <data name="AdminNavigation" xml:space="preserve"><value>Administrasjonsnavigasjon</value></data>
@@ -1493,4 +1490,68 @@
   <data name="TranspondersSeenNoFacilities" xml:space="preserve"><value>Du har ikke noe anlegg der du kan se transpondere.</value></data>
   <data name="TranspondersSeenLoadFailed" xml:space="preserve"><value>Transpondere sett her kunne ikke lastes.</value></data>
   <data name="PrivateRider" xml:space="preserve"><value>Privat rytter</value></data>
+  <data name="AccountTabPrivacy" xml:space="preserve"><value>Personvern</value></data>
+  <data name="CoachesTitle" xml:space="preserve"><value>Trenere</value></data>
+  <data name="CoachesHelp" xml:space="preserve"><value>Trenere ser øktene, resultatene og grafene dine, også når profilen din er privat. De kan ikke endre noe. Du kan fjerne en trener når som helst.</value></data>
+  <data name="CoachesEmpty" xml:space="preserve"><value>Du har ingen trenere.</value></data>
+  <data name="CoachUnknown" xml:space="preserve"><value>Ukjent trener</value></data>
+  <data name="CoachSince" xml:space="preserve"><value>Siden {0}</value></data>
+  <data name="CoachSinceUntil" xml:space="preserve"><value>Siden {0}, til {1}</value></data>
+  <data name="CoachRevoke" xml:space="preserve"><value>Fjern</value></data>
+  <data name="CoachRevokeQuestion" xml:space="preserve"><value>Fjerne treneren?</value></data>
+  <data name="CoachRevokeConfirm" xml:space="preserve"><value>{0} vil ikke lenger se øktene dine.</value></data>
+  <data name="CoachRevokedNotice" xml:space="preserve"><value>Treneren er fjernet.</value></data>
+  <data name="CoachInvite" xml:space="preserve"><value>Inviter en trener</value></data>
+  <data name="CoachInviteHelp" xml:space="preserve"><value>Lag en lenke og send den til treneren din. Den kan brukes én gang innen sju dager. Velg en sluttdato hvis trenertilgangen skal opphøre av seg selv.</value></data>
+  <data name="CoachInviteCreate" xml:space="preserve"><value>Lag lenke</value></data>
+  <data name="CoachInviteCreated" xml:space="preserve"><value>Invitasjonslenken er laget. Den kan brukes én gang til {0}.</value></data>
+  <data name="CoachInviteCopy" xml:space="preserve"><value>Kopier lenken</value></data>
+  <data name="CoachInviteCopied" xml:space="preserve"><value>Lenken er kopiert.</value></data>
+  <data name="CoachInviteCopyFailed" xml:space="preserve"><value>Lenken kunne ikke kopieres. Merk den og kopier den selv.</value></data>
+  <data name="CoachInvitesTitle" xml:space="preserve"><value>Åpne invitasjoner</value></data>
+  <data name="CoachInviteRow" xml:space="preserve"><value>Laget {0}, gyldig til {1}</value></data>
+  <data name="CoachInviteEnds" xml:space="preserve"><value>Trenertilgangen slutter {0}</value></data>
+  <data name="CoachInviteRevoke" xml:space="preserve"><value>Trekk tilbake</value></data>
+  <data name="CoachInviteRevokedNotice" xml:space="preserve"><value>Invitasjonen er trukket tilbake.</value></data>
+  <data name="RidersICoachTitle" xml:space="preserve"><value>Ryttere jeg er trener for</value></data>
+  <data name="RidersICoachHelp" xml:space="preserve"><value>Ryttere som har invitert deg som trener. Øktene deres finner du under Mine økter.</value></data>
+  <data name="RidersICoachEmpty" xml:space="preserve"><value>Du er ikke trener for noen ryttere.</value></data>
+  <data name="CoachViewSessions" xml:space="preserve"><value>Se økter</value></data>
+  <data name="CoachLeave" xml:space="preserve"><value>Slutt som trener</value></data>
+  <data name="CoachLeaveQuestion" xml:space="preserve"><value>Slutte som trener?</value></data>
+  <data name="CoachLeaveConfirm" xml:space="preserve"><value>Du vil ikke lenger se øktene til {0}. Rytteren må invitere deg på nytt for å angre dette.</value></data>
+  <data name="CoachLeftNotice" xml:space="preserve"><value>Du er ikke lenger trener for denne rytteren.</value></data>
+  <data name="CoachViewing" xml:space="preserve"><value>Viser</value></data>
+  <data name="CoachMe" xml:space="preserve"><value>Meg</value></data>
+  <data name="CoachRiderUnnamed" xml:space="preserve"><value>Rytter</value></data>
+  <data name="CoachRiderSessions" xml:space="preserve"><value>Øktene til {0}</value></data>
+  <data name="CoachSessionsDescription" xml:space="preserve"><value>Økter, resultater og grafer for en rytter du er trener for.</value></data>
+  <data name="CoachSessionsEmpty" xml:space="preserve"><value>Denne rytteren har ingen økter ennå.</value></data>
+  <data name="CoachReadOnlyNotice" xml:space="preserve"><value>Du ser øktene til {0} som trener. Visningen kan ikke endres.</value></data>
+  <data name="CoachNoAccess" xml:space="preserve"><value>Du har ikke trenertilgang til denne rytteren.</value></data>
+  <data name="CoachNoAccessHelp" xml:space="preserve"><value>Rytteren kan ha fjernet deg som trener, eller tilgangen kan ha utløpt.</value></data>
+  <data name="AccessAuditTitle" xml:space="preserve"><value>Tilgangshistorikk</value></data>
+  <data name="AccessAuditSubtitle" xml:space="preserve"><value>Endringer i rollene her, nyeste først (de siste 100).</value></data>
+  <data name="AccessAuditShow" xml:space="preserve"><value>Vis historikk</value></data>
+  <data name="AccessAuditHide" xml:space="preserve"><value>Skjul historikk</value></data>
+  <data name="AccessAuditEmpty" xml:space="preserve"><value>Ingen tilgangsendringer ennå</value></data>
+  <data name="AccessAuditWhen" xml:space="preserve"><value>Når</value></data>
+  <data name="AccessAuditWhat" xml:space="preserve"><value>Hva</value></data>
+  <data name="AccessAuditBy" xml:space="preserve"><value>Av</value></data>
+  <data name="AccessAuditFor" xml:space="preserve"><value>For</value></data>
+  <data name="AccessAuditByFor" xml:space="preserve"><value>Av {0}, for {1}</value></data>
+  <data name="AccessAuditByOnly" xml:space="preserve"><value>Av {0}</value></data>
+  <data name="AccessAuditUnknownUser" xml:space="preserve"><value>Ukjent bruker</value></data>
+  <data name="AccessAuditUnknownRole" xml:space="preserve"><value>Ukjent rolle</value></data>
+  <data name="AccessAuditYou" xml:space="preserve"><value>Deg</value></data>
+  <data name="AccessAuditKind_granted_direct" xml:space="preserve"><value>Tildelt direkte</value></data>
+  <data name="AccessAuditKind_granted_invite" xml:space="preserve"><value>Tildelt via invitasjon</value></data>
+  <data name="AccessAuditKind_revoked" xml:space="preserve"><value>Fjernet</value></data>
+  <data name="AccessAuditKind_left" xml:space="preserve"><value>Forlot rollen</value></data>
+  <data name="AccessAuditKind_invite_created" xml:space="preserve"><value>Invitasjon opprettet</value></data>
+  <data name="AccessAuditKind_invite_revoked" xml:space="preserve"><value>Invitasjon trukket tilbake</value></data>
+  <data name="AccessAuditKind_invite_accepted" xml:space="preserve"><value>Invitasjon akseptert</value></data>
+  <data name="AccessAuditKind_other" xml:space="preserve"><value>Tilgang endret</value></data>
+  <data name="CoachHistoryTitle" xml:space="preserve"><value>Trenerhistorikk</value></data>
+  <data name="CoachHistoryEmpty" xml:space="preserve"><value>Ingen trenerendringer ennå</value></data>
 </root>

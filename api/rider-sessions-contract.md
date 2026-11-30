@@ -1,9 +1,10 @@
 # Rider sessions API contract
 
 The signed-in rider's own riding sessions (plan: [docs/rider-sessions-plan.md](../docs/rider-sessions-plan.md)).
-Every route requires an authenticated user and reads the subject (`sub`, else the name identifier) from the token;
-a missing or non-GUID subject returns 403. No route takes a user ID. Responses are `no-store`. Times have UTC
-offsets; distances are metres, speeds metres per second, durations `TimeSpan`.
+Every `/me` route requires an authenticated user and reads the subject (`sub`, else the name identifier) from the token;
+a missing or non-GUID subject returns 403. No `/me` route takes a user ID. Responses are `no-store`. Times have UTC
+offsets; distances are metres, speeds metres per second, durations `TimeSpan`. The read routes also exist per rider for
+coaches (see "Rider-scoped reads" below).
 
 A session belongs to the transponder's owner at the session's start (`riding_session.stats_profile_user_id`, set by
 the recompute). Inside a session the rider sees only entries they own, so an ownership change mid-session never
@@ -56,6 +57,28 @@ returns 400.
 `RiderSessionItemsDTO` (item IDs in display order; empty when nothing is saved, and the UI then shows every item).
 `PUT /api/statistics/me/session-items` (`SaveOwnSessionItems`) replaces it. At most 50 distinct, non-empty IDs of
 existing statistics items, otherwise 400. Deleting a statistics item removes it from every selection.
+
+## Rider-scoped reads (coach access)
+
+Every read above also exists under `/api/statistics/riders/{riderId}` with the same query parameters, validation,
+`no-store` header and response shape, computed for `riderId` instead of the caller (see
+[access-contract.md "Coach access (phase 3)"](access-contract.md#coach-access-phase-3)). The caller must be the
+rider themself or hold `rider.view` on `rider/{riderId}` through a grant (`AccessSnapshotDTO.HasGrantOn`); platform
+admins and platform-wide entries do not count. Anyone else, or a token without a GUID subject, gets 403. The
+selection is read only (no PUT).
+
+| Route | Operation | Same as |
+| --- | --- | --- |
+| `GET /riders/{riderId}/profile` | `GetRiderProfile` | `RiderProfileDTO(UserId, ProfileName, IsPublic)`, private or not; 404 when the rider has no statistics profile |
+| `GET /riders/{riderId}/session-items` | `GetRiderSessionItems` | `GetOwnSessionItems` |
+| `GET /riders/{riderId}/items/{statisticsItemId}/session-bests?limit=30` | `GetRiderItemSessionTrend` | `GetOwnItemSessionTrend` |
+| `GET /riders/{riderId}/riding-sessions?facilityId&from&to&offset=0&pageSize=20` | `ListRiderRidingSessions` | `ListOwnRidingSessions` |
+| `GET /riders/{riderId}/riding-sessions/{id}` | `GetRiderRidingSession` | `GetOwnRidingSession` |
+| `GET /riders/{riderId}/riding-sessions/{id}/entries?statisticsItemId` | `ListRiderRidingSessionEntries` | `ListOwnRidingSessionEntries` |
+| `GET /riders/{riderId}/riding-sessions/{id}/samples` | `ListRiderRidingSessionSamples` | `ListOwnRidingSessionSamples` |
+
+A session the rider does not own returns 404, as on the `/me` routes; the authorization check runs first, so a
+caller without access gets 403 whether or not the session exists.
 
 ## Summary fields
 
