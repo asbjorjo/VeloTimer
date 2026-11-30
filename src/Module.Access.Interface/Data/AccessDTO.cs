@@ -86,4 +86,5 @@ public static class AccessRoutes
     public const string Invite = "/api/access/invites/{id:guid}";
     public const string InvitePreview = "/api/access/invites/preview";
     public const string InviteAccept = "/api/access/invites/accept";
+    public const string Audit = "/api/access/audit";
 }

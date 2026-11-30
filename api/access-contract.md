@@ -23,6 +23,7 @@ Access always sees the real user.
 | `DELETE /api/access/invites/{id}` | managers of the object | `AccessInviteDTO`; revokes an open invite, leaves an accepted one as is |
 | `POST /api/access/invites/preview` | any user | `AccessInvitePreviewDTO(role, objectType, objectId, expiresAt, status)`; body `AccessInviteTokenRequest(token)` |
 | `POST /api/access/invites/accept` | any user | `AccessGrantDTO` for the caller; body `AccessInviteTokenRequest(token)` |
+| `GET /api/access/audit?objectType=&objectId=&limit=100` | managers of the object | `AccessAuditEventDTO[]`, newest first (`limit` 1 to 200, default 100); see [Audit](#audit) |
 
 "Managers of the object" means `access.manage` on it: platform admins for the platform, `facility-admin` (or a
 platform admin) for a facility, and only the rider themself for a rider. Platform admins cannot create coach
@@ -162,3 +163,27 @@ riders only in existing admin tools):
 
 "Transponders seen here" in the BFF resolves owner names with `ResolvePublicProfileNames` (batches of 200); an owner
 it does not return is "Private rider", and so is every owner of a batch that fails.
+
+### Audit
+
+`GET /api/access/audit` (`ListAccessAudit`) lists the changes to the access on one object for the callers who may list
+its grants (`AccessService.CanView`: platform admins on the platform and on every facility, a `facility-admin` on their
+facility, only the rider on `rider/{their id}`; anyone else 403 `forbidden`). `objectType` defaults to `platform` and
+follows the same object rules as the grant list (400 `scope_mismatch`); a `limit` outside 1 to 200 is also 400
+`scope_mismatch`. There is no audit table: the events are derived from the kept `grant` and `invite` rows.
+
+`AccessAuditEventDTO(at, kind, role, objectType, objectId, actorId, subjectUserId?, subjectName?, grantId?, inviteId?)`,
+with `kind` from `AccessAuditKinds`:
+
+| `kind` | `at` | `actorId` | `subjectUserId`, `subjectName` | ids |
+| --- | --- | --- | --- | --- |
+| `granted` | `grantedAt` | who granted: the platform admin for a direct grant, the invite's creator for an accepted invite | the holder and the name recorded on the grant | `grantId`; `inviteId` when the grant came from an invite (otherwise it was direct) |
+| `revoked` | `revokedAt` | who revoked it (someone other than the holder, or the granter when an expired grant was replaced) | the holder | `grantId`, `inviteId` |
+| `left` | `revokedAt` | the holder, who revoked their own grant | the holder | `grantId`, `inviteId` |
+| `invite_created` | `createdAt` | the invite's creator | none | `inviteId` |
+| `invite_revoked` | `revokedAt` | who withdrew it | none | `inviteId` |
+| `invite_accepted` | `acceptedAt` | the invitee | the invitee and the name recorded on the resulting grant | `inviteId`, `grantId` |
+
+Events are ordered by `at`, newest first; at the same instant the later step comes first (an end, then `granted`, then
+the invite step). Expiry is not an event (an ended grant simply drops out of the snapshot). Names are only the
+recorded `subjectName`; the API never returns emails.
