@@ -23,6 +23,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="About\ReleaseNotes.json" LogicalName="VeloTime.WebUI.Mud.Client.About.ReleaseNotes.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Module.Access.Interface\VeloTime.Module.Access.Interface.csproj" />
     <ProjectReference Include="..\Ui.Tokens\VeloTime.Ui.Tokens.csproj" />
     <ProjectReference Include="..\Module.Displays.Interface\VeloTime.Module.Displays.Interface.csproj" />

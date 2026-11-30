@@ -1572,4 +1572,10 @@
   <data name="AccessAuditKind_other" xml:space="preserve"><value>Tilgang endret</value></data>
   <data name="CoachHistoryTitle" xml:space="preserve"><value>Trenerhistorikk</value></data>
   <data name="CoachHistoryEmpty" xml:space="preserve"><value>Ingen trenerendringer ennå</value></data>
+  <data name="AboutVeloTimeSubtitle" xml:space="preserve"><value>Tidtaking og statistikk for ryttere, trenere og anlegg på velodromen.</value></data>
+  <data name="WhatsNew" xml:space="preserve"><value>Hva er nytt</value></data>
+  <data name="WhatsNewSubtitle" xml:space="preserve"><value>Endringer du vil merke, de nyeste først.</value></data>
+  <data name="ReleaseAudienceRiders" xml:space="preserve"><value>For ryttere</value></data>
+  <data name="ReleaseAudienceCoaches" xml:space="preserve"><value>For trenere</value></data>
+  <data name="ReleaseAudienceAdmins" xml:space="preserve"><value>For anleggsadministratorer</value></data>
 </root>
