@@ -9,6 +9,11 @@
       },
       "items": [
         {
+          "audience": "admins",
+          "en": "The course layout drawing now places the red and green pursuit lines in the middle of the straights, directly opposite each other, like on the track.",
+          "nb": "Tegningen av rundeoppsettet plasserer nå den røde og den grønne forfølgelseslinjen midt på langsidene, rett overfor hverandre, slik som på banen."
+        },
+        {
           "audience": "riders",
           "en": "Invite a coach. Under Account, create a one-time link and send it to your coach. They can then follow your sessions, results and charts. You can remove a coach at any time and see who has had access.",
           "nb": "Inviter en trener. Under Konto lager du en engangslenke som du sender til treneren din. Treneren kan da følge øktene, resultatene og grafene dine. Du kan fjerne en trener når som helst og se hvem som har hatt tilgang."

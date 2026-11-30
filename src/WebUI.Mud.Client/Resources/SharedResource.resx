@@ -1084,7 +1084,7 @@
     <value>Course layout diagram</value>
   </data>
   <data name="CourseLayoutDiagramHelp" xml:space="preserve">
-    <value>Segments drawn to scale around one lap, in riding order. Filled points have a timing loop.</value>
+    <value>Segments drawn to scale around one lap, in riding order. Two points half a lap apart, such as the pursuit lines, are placed in the middle of the straights. Filled points have a timing loop.</value>
   </data>
   <data name="NotificationsEdit" xml:space="preserve"><value>Edit notice</value></data>
   <data name="NotificationsNoneMatch" xml:space="preserve"><value>No notices match these filters.</value></data>
