@@ -687,8 +687,8 @@ credentials are sent to the browser.
 
 Transponder owner search additionally uses the signed-in administrator's delegated
 access token against the Keycloak Admin API; no service-account secret is needed.
-The development realm makes `timing-admin`, `facilities-admin`, `statistics-admin`,
-and `velotime-admin` composite roles
+The development realm makes `velotime-admin` (the only human realm role besides
+`velotime-user`; per-module administration is granted on the Access page) a composite role
 with the **realm-management** client roles `query-users` and `view-users` only.
 For existing/production realms, add those same read-only composite roles. Do not
 grant `manage-users` or broader realm administration for this feature.
