@@ -1,0 +1,120 @@
+# Session export (Strava, other services, files)
+
+Status: approved plan, not started. Decisions confirmed by the owner on 2026-11-30. The working plan lives in the
+project's "Session export plan" document; this file records what the code follows.
+
+## Summary
+
+A new **Export** module turns a rider's riding sessions into activities and sends them to services (Strava first,
+intervals.icu next) or serves them as files (FIT, TCX, CSV). Statistics stays the only owner of session data.
+
+- **Files first.** FIT and TCX downloads need no third-party approval and prove the activity mapping.
+- **Separate Strava consent.** Riders grant `activity:write` to the Export module in its own OAuth flow. The
+  Keycloak Strava identity provider stays login only.
+- **Manual by default.** Auto-export is an opt-in per connection, off by default, sent once a session has settled.
+- **Strava cannot replace an upload.** After a recompute changes an exported session, only the title and
+  description are updated; the session page flags the activity as out of date with a delete-then-re-export how-to.
+- **Own sessions only.** A rider sends their own sessions. A coach with `rider.view` may download files of that
+  rider's sessions, never send them to a service.
+
+## Decisions (owner, 2026-11-30)
+
+- Separate Strava consent owned by Export, rather than storing tokens in Keycloak. The Keycloak Strava provider
+  has no explicit scopes and does not store tokens; it stays as is.
+- Register the Strava API app now under the VeloTime name and request the 10-athlete upgrade and app review early,
+  since athlete capacity gates the rollout (new apps accept 1 athlete).
+- Auto-export is offered, default off per connection, sent 30 minutes after the session ends.
+- Strava re-export: accept that activity data cannot be replaced; update title and description, flag out of date.
+  Alternative kept in reserve: only export sessions older than a day.
+- Activity content as below, facility name in the title on by default.
+- Coaches: file downloads only.
+- Next target after Strava: intervals.icu.
+- A new `Module.Export` service, not code inside Statistics: it holds third-party tokens and runs its own
+  rate-limited worker.
+
+## Why not the Keycloak link
+
+Keycloak can store provider tokens (`Store Token`) and return them at `GET /realms/velotime/broker/strava/token`
+to clients holding `broker/read-token`, but it never refreshes them. Strava access tokens expire after 6 hours, and
+Keycloak's only refresh path is re-running account linking in the browser, which rules out auto-export. Asking
+every Strava login for `activity:write` would also over-ask riders who only sign in. The link is still used to show
+"signed in with Strava, export not connected" on the Account page.
+
+## Activity mapping (indoor track)
+
+One in-memory `ExportActivity` is built from Statistics data; every format is written from it.
+
+- Start = session `time_start` (UTC). Elapsed time = time on track. Timer time = moving time (pauses of 2 minutes or
+  more left out, as on the sessions page).
+- Records: one point per passing with timestamp, cumulative distance (m) and the speed (m/s) of the sample ending
+  there. No positions.
+- Laps: one per closed loop of the track (consecutive samples summing to `closed_loop_distance_metres`) with start,
+  elapsed and moving time, distance, average and max speed. Track exits (sets) become timer stop/start events, not
+  laps.
+- Sport cycling, sub-sport track cycling. Strava upload sets `trainer=1` and a `sport_type` override (`Ride` unless
+  Strava has a track-specific value).
+- Name "Track session at {facility}"; description lists best valid results and links back to VeloTime. Invalid
+  results stay in the record stream and out of the description.
+
+| Format | Use | Library |
+| --- | --- | --- |
+| FIT | Strava, intervals.icu, Garmin, TrainingPeaks, download | Garmin FIT C# SDK |
+| TCX | Fallback upload, download | Hand-written XML |
+| CSV | Download | Existing entries CSV plus a samples CSV |
+
+## Design
+
+- Statistics gains a service-to-service read `GET /api/statistics/sessions/{id}/export` (session, ordered samples,
+  entries, facility and track length) and, in phase 3, a `RidingSessionChanged` event from its outbox after each
+  recompute commit that touches a session.
+- `Module.Export`: `ExportActivityBuilder`, `IActivityFileWriter` (FIT, TCX, CSV), `IExportTarget` per service
+  (accepted formats, can replace or delete, OAuth endpoints, rate limit policy), `export.connection` (encrypted
+  tokens via Data Protection) and `export.export_job` (session, target, rider, status, remote id, content hash,
+  attempts, last error).
+- Routes (BFF passes through with the user's token):
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/export/me/sessions/{id}.fit` (`.tcx`, `.csv`) | Download, built on request |
+| `GET /api/export/riders/{riderId}/sessions/{id}.fit` (`.tcx`, `.csv`) | Coach download, `rider.view` grant |
+| `GET /api/export/me/connections` | Connected services, status, auto-export flag |
+| `POST /api/export/me/connections/{provider}/start` | Authorize URL with state |
+| `GET /export/callback/{provider}` | OAuth callback |
+| `DELETE /api/export/me/connections/{provider}` | Disconnect and deauthorize |
+| `POST /api/export/me/sessions/{id}/exports` | Queue an export (or a backfill of up to 50 sessions) |
+| `GET /api/export/me/sessions/{id}/exports` | Job status and remote links |
+| `POST /webhooks/strava` | Deauthorization and activity-deleted events |
+
+## Strava specifics
+
+- Upload: `POST /api/v3/uploads` with the FIT file, `data_type=fit`, `external_id=velotime-{sessionId}-{hash8}`,
+  name, description, `trainer=1`. Poll `GET /uploads/{id}` at most once a second until `activity_id` or `error`.
+  "duplicate of activity N" marks the job `duplicate` and stores N.
+- Tokens: refresh when expiring within 5 minutes; a new refresh token replaces the old in the same transaction. A
+  `401` or revoked grant marks the connection "reconnect needed" and notifies the rider.
+- Rate limits: 200 requests per 15 minutes and 2,000 per day overall (uploads count here); read 100 / 1,000.
+  Windows reset at :00, :15, :30, :45 and midnight UTC. The worker reads `X-RateLimit-Usage`, keeps 20% headroom,
+  pauses the queue on `429`, and runs backfills and recompute updates in a lower priority lane.
+- Strava has no delete-activity endpoint; `PUT /activities/{id}` updates metadata only.
+
+## Privacy and access
+
+- Connecting a service is the consent; VeloTime says what is sent before the provider's OAuth screen. Disconnect
+  and Strava's `athlete.deauthorized` webhook delete tokens. Account deletion cascades to Export; remote activities
+  are left alone.
+- The OAuth state cookie (`velotime.export.oauth`, 10 minutes, HttpOnly, SameSite=Lax) is strictly necessary and is
+  listed in `CookieRegister`. The privacy page names each connector, what is sent and how to revoke.
+- Own routes check the session's `stats_profile_user_id` against the caller. Coach routes check `rider.view` on the
+  rider. No administrator can send to a rider's service.
+
+## Phases
+
+1. **Activity model and FIT/TCX download.** Module skeleton, Statistics export read, builder, FIT and TCX writers,
+   samples CSV, download buttons on the session page (rider and coach). Check files in Garmin's FIT validator and by
+   manual upload to Strava and intervals.icu.
+2. **Strava manual export.** App registration and capacity request, connect and disconnect on the Account page,
+   encrypted tokens and refresh, upload worker with rate limiting, job status on the session page, deauthorization
+   webhook, cookie register and privacy page. Infra: Strava client secret, webhook route, topology.
+3. **Auto-export and re-export.** `RidingSessionChanged`, settled-session rule, auto-export toggle, out-of-date flag
+   with title and description updates, backfill picker.
+4. **intervals.icu**, then other targets on demand.
