@@ -23,6 +23,7 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection connection = new("Data Source=:memory:");
     public Action<IServiceCollection>? ConfigureAdditionalServices { get; init; }
+    public InMemoryRiderLiveHints LiveHints { get; } = new();
     public string? PostgreSqlConnectionString { get; init; }
     public int PublicLeaderboardCacheSeconds { get; init; }
     private string? postgresAdminConnectionString;
@@ -80,6 +81,9 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
                 }))
                 .AsHybridCache();
             services.AddSingleton<ICoursePointReferences, TestCoursePointReferences>();
+            // Live hints stay in process; tests publish through LiveHints.
+            RemoveServices<Service.Live.IRiderLiveHints>(services);
+            services.AddSingleton<Service.Live.IRiderLiveHints>(LiveHints);
             services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = TestAuthenticationHandler.AuthenticationSchemeName;

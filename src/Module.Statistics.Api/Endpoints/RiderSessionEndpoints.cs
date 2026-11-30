@@ -378,7 +378,7 @@ internal static class RiderSessionEndpoints
     private static IQueryable<RidingSession> Owned(StatisticsDbContext storage, Guid rider) =>
         storage.Set<RidingSession>().AsNoTracking().Where(s => s.StatsProfileUserId == rider);
 
-    private static async Task<Dictionary<Guid, List<RiderSessionItemDTO>>> ItemsAsync(StatisticsDbContext storage, Guid rider,
+    internal static async Task<Dictionary<Guid, List<RiderSessionItemDTO>>> ItemsAsync(StatisticsDbContext storage, Guid rider,
         List<Guid> sessionIds, CancellationToken cancellationToken)
     {
         if (sessionIds.Count == 0) return [];
@@ -392,12 +392,12 @@ internal static class RiderSessionEndpoints
             .Select(r => new RiderSessionItemDTO(r.StatisticsItemId, r.Name)).ToList());
     }
 
-    private static RiderSessionSummaryDTO Summary(RidingSession s, IReadOnlyList<RiderSessionItemDTO> items) => new(
+    internal static RiderSessionSummaryDTO Summary(RidingSession s, IReadOnlyList<RiderSessionItemDTO> items) => new(
         s.Id, s.FacilityId, Utc(s.TimeStart), Utc(s.TimeEnd), s.TimeEnd - s.TimeStart, s.MovingTime, s.DistanceMetres,
         s.MovingTime > TimeSpan.Zero ? s.DistanceMetres / s.MovingTime.TotalSeconds : null,
         s.SampleCount > 0 ? s.MaxSpeed : null, s.ValidEntryCount, items);
 
-    private static Guid? Rider(ClaimsPrincipal user) => AdministrationAuthorization.UserId(user);
+    internal static Guid? Rider(ClaimsPrincipal user) => AdministrationAuthorization.UserId(user);
 
-    private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
+    internal static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
 }

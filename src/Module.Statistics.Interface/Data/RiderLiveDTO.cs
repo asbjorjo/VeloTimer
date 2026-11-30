@@ -1,0 +1,75 @@
+namespace VeloTime.Module.Statistics.Interface.Data;
+
+/// <summary>
+/// Event types of the live rider stream (<c>GET /me/live</c>, docs/live-rider-feed-plan.md). Each event's data is
+/// one JSON object: <see cref="Session"/> a <see cref="RiderLiveSessionStateDTO"/>, <see cref="Sample"/> a
+/// <see cref="RiderLiveSampleDTO"/>, <see cref="Entry"/> a <see cref="RiderLiveEntryDTO"/>, <see cref="Revised"/> a
+/// <see cref="RiderLiveRevisedDTO"/> and <see cref="Heartbeat"/> an empty object.
+/// </summary>
+public static class RiderLiveEvents
+{
+    /// <summary>The live session changed (or, with a null session, ended).</summary>
+    public const string Session = "session";
+    /// <summary>A sample (two consecutive passings: a split or a lap) was added or changed.</summary>
+    public const string Sample = "sample";
+    /// <summary>A result for a statistics item was added or changed.</summary>
+    public const string Entry = "entry";
+    /// <summary>Samples or results sent earlier were removed (a late passing or a replay rebuilt them).</summary>
+    public const string Revised = "revised";
+    /// <summary>Sent when nothing else was for a while, so the client knows the stream is alive.</summary>
+    public const string Heartbeat = "heartbeat";
+}
+
+/// <summary>The rider's live session, or none. Sent first on every stream and whenever the session changes.</summary>
+public sealed record RiderLiveSessionStateDTO(RiderSessionSummaryDTO? Session);
+
+/// <summary>
+/// The rider's live riding session (its last passing less than the session gap ago) with its samples and the rider's
+/// results, both ordered by end time. With <c>since</c>, only rows that ended after it are included.
+/// </summary>
+/// <param name="Session">The session summary.</param>
+/// <param name="Samples">Samples in the session, oldest first.</param>
+/// <param name="Entries">The rider's results in the session, oldest first.</param>
+/// <param name="Latest">The latest end time included; pass it as <c>since</c> on the next read.</param>
+public sealed record RiderLiveSessionDTO(
+    RiderSessionSummaryDTO Session,
+    IReadOnlyList<RiderLiveSampleDTO> Samples,
+    IReadOnlyList<RiderLiveEntryDTO> Entries,
+    DateTimeOffset? Latest);
+
+/// <summary>
+/// Two consecutive passings of the rider (a split between timing points, or a full lap when both are the same
+/// point). Distance is metres; speed is metres per second.
+/// </summary>
+/// <param name="Id">Stable while the passings are unchanged; a revision may replace it.</param>
+/// <param name="ClosedLoopDistanceMetres">The full lap length of the track layout ridden, when known.</param>
+public sealed record RiderLiveSampleDTO(
+    Guid Id,
+    Guid SessionId,
+    Guid CoursePointStartId,
+    Guid CoursePointEndId,
+    DateTimeOffset TimeStart,
+    DateTimeOffset TimeEnd,
+    TimeSpan Duration,
+    double DistanceMetres,
+    double Speed,
+    double? ClosedLoopDistanceMetres);
+
+/// <summary>One result of the rider for a statistics item. Speed is metres per second; distances are metres.</summary>
+/// <param name="Id">Stable while the measurement is unchanged; a revision may replace it.</param>
+public sealed record RiderLiveEntryDTO(
+    Guid Id,
+    Guid SessionId,
+    Guid StatisticsItemId,
+    string ItemName,
+    double ItemDistanceMetres,
+    DateTimeOffset TimeStart,
+    DateTimeOffset TimeEnd,
+    TimeSpan Duration,
+    double Speed,
+    double? DistanceMetres,
+    bool IsValid,
+    StatisticsEntryInvalidReason? InvalidReason);
+
+/// <summary>Ids of samples and results sent earlier on this stream that no longer exist.</summary>
+public sealed record RiderLiveRevisedDTO(IReadOnlyList<Guid> RemovedSampleIds, IReadOnlyList<Guid> RemovedEntryIds);

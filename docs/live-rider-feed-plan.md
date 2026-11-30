@@ -1,6 +1,7 @@
 # Live rider lap times
 
-Status: approved plan, not started. Answers to issue
+Status: approved plan; phase 1 implemented (contract in
+[api/rider-sessions-contract.md](../api/rider-sessions-contract.md#live)). Answers to issue
 [#101](https://github.com/asbjorjo/VeloTimer/issues/101) (live passings for one rider, plus an API third parties can
 use for pacing apps). Decisions confirmed by the owner on 2026-11-30. Surveyed `v2` at 2.1.0-alpha.111.
 
@@ -35,22 +36,14 @@ app can consume, and let third-party apps sign in on the rider's behalf.
 
 ### Change hint
 
-`StatisticsRecomputeService` publishes `RiderLiveChanged` on the Valkey channel `velotime:statistics:live` after the
-commit of each transponder recompute that changed samples or entries:
+`StatisticsRecomputeService` publishes `RiderLiveHint(RiderId, LatestPassingUtc)` on the Valkey channel
+`velotime:statistics:live` after the commit of each transponder recompute that changed rows, one per owner of a
+recomputed session that ended within `Statistics:Live:HintWindow` (6 h), so history recomputes and old replays stay
+quiet. The hint carries no row data: each stream re-reads the live session and diffs it against what it already sent,
+which also covers revisions and removals. Publish failures are logged and counted, never retried and never fail the
+recompute; streams also re-read every 60 s.
 
-| Field | Meaning |
-| --- | --- |
-| `OwnerId` | Rider (stats profile owner) of the transponder in the recomputed range; no hint for unowned transponders |
-| `SessionIds` | Riding sessions touched |
-| `Changed` | Ids of inserted or updated samples and entries |
-| `Removed` | Ids of removed samples and entries |
-| `HighWaterUtc` | Latest passing time covered |
-
-The hint is published only from the passing path, not from bulk recomputes (config changes, full history, replays),
-which instead publish one `Refresh` hint per affected owner so open streams reload. Publish failures are logged and
-counted, never retried and never fail the recompute.
-
-Metric: `velotime.statistics.live.latency` (passing time to hint publish).
+Metrics: `velotime.module.statistics.live.hint_latency` (latest passing to hint publish), `live.hints`, `live.streams`.
 
 ### Stream
 
@@ -64,19 +57,20 @@ streams whose caller may read that owner.
 | `sample` | Sample: id, start and end timing point, time start/end, duration (s), distance (m), speed (m/s) |
 | `entry` | Statistics entry: id, item id and name, duration, distance, speed, validity |
 | `revised` | Ids of samples or entries replaced or removed (late passing, replay); replacements follow as `sample`/`entry` |
-| `refresh` | The client should reload the live session read |
+| `heartbeat` | Empty; sent when nothing else was for 15 s |
 
 - SI units and UTC throughout; callouts are formatted in the client.
-- Event ids are the sample/entry `TimeEnd` ticks plus id; `Last-Event-ID` resumes by re-reading from that point.
-- Heartbeat comment every 15 s. Streams close after 4 h; clients reconnect.
-- Limits per user: 3 concurrent streams for `/me`, 10 for coach streams.
+- Event ids are the sample/entry end time (ISO 8601 UTC), sent in end-time order; `Last-Event-ID` skips rows that
+  ended at or before it.
+- Streams close after 4 h; clients reconnect. A `session` event with a new id means start over.
+- Limits per user and replica: 3 concurrent streams for `/me` (429 beyond), 10 for coach streams.
 - Access: `/me/live` requires sign-in; `/riders/{riderId}/live` requires `RiderView` on the rider (re-checked on
   connect and every 5 min, so a revoked grant ends the stream).
 
 ### Live session read
 
-`GET /api/statistics/me/live/session?since=<cursor>` (and under `/riders/{riderId}`): the open riding session (last
-passing within the session gap) with its samples and entries after the cursor, and the cursor to use next. Returns
+`GET /api/statistics/me/live/session?since=<time>` (and under `/riders/{riderId}`): the open riding session (last
+passing within the session gap) with its samples and entries ending after `since`, and `Latest` to use next. Returns
 204 when no session is open. ETag so polling clients get 304.
 
 ### Squad stream (coach)

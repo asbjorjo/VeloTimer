@@ -2,6 +2,7 @@ using System.Reflection;
 using VeloTime.Module.Statistics;
 using VeloTime.Module.Statistics.Api;
 using VeloTime.Module.Statistics.Api.Endpoints;
+using VeloTime.Module.Statistics.Api.Live;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -29,6 +30,10 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 });
 
 builder.AddModuleStatistics();
+if (!builder.Services.Any(service => service.ServiceType == typeof(TimeProvider)))
+    builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<RiderLiveBroker>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<RiderLiveBroker>());
 
 var app = builder.Build();
 

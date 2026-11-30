@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 
@@ -21,23 +22,27 @@ public interface IRiderLiveHints
     Task<IAsyncDisposable> SubscribeAsync(Action<RiderLiveHint> handler, CancellationToken cancellationToken);
 }
 
-/// <summary>Valkey pub/sub transport for live hints, on the shared <c>cache</c> connection.</summary>
-public sealed class ValkeyRiderLiveHints(IConnectionMultiplexer connection, Metrics metrics, ILogger<ValkeyRiderLiveHints> logger,
+/// <summary>
+/// Valkey pub/sub transport for live hints, on the shared <c>cache</c> connection. The connection is resolved on first
+/// use, so hosts without one (build-time OpenAPI generation) still start.
+/// </summary>
+public sealed class ValkeyRiderLiveHints(IServiceProvider services, Metrics metrics, ILogger<ValkeyRiderLiveHints> logger,
     TimeProvider? timeProvider = null) : IRiderLiveHints
 {
     public static readonly RedisChannel Channel = RedisChannel.Literal("velotime:statistics:live");
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly TimeProvider time = timeProvider ?? TimeProvider.System;
 
+    private ISubscriber Subscriber() => services.GetRequiredService<IConnectionMultiplexer>().GetSubscriber();
+
     public async Task PublishAsync(IReadOnlyCollection<RiderLiveHint> hints, CancellationToken cancellationToken)
     {
         if (hints.Count == 0) return;
-        var subscriber = connection.GetSubscriber();
         foreach (var hint in hints)
         {
             try
             {
-                await subscriber.PublishAsync(Channel, JsonSerializer.Serialize(hint, Json));
+                await Subscriber().PublishAsync(Channel, JsonSerializer.Serialize(hint, Json));
                 metrics.LiveHintPublished(true, (time.GetUtcNow().UtcDateTime - hint.LatestPassingUtc).TotalSeconds);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
@@ -51,7 +56,7 @@ public sealed class ValkeyRiderLiveHints(IConnectionMultiplexer connection, Metr
 
     public async Task<IAsyncDisposable> SubscribeAsync(Action<RiderLiveHint> handler, CancellationToken cancellationToken)
     {
-        var subscriber = connection.GetSubscriber();
+        var subscriber = Subscriber();
         Action<RedisChannel, RedisValue> callback = (_, value) =>
         {
             RiderLiveHint? hint;

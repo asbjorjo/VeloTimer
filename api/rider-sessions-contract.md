@@ -82,6 +82,34 @@ selection is read only (no PUT).
 A session the rider does not own returns 404, as on the `/me` routes; the authorization check runs first, so a
 caller without access gets 403 whether or not the session exists.
 
+## Live
+
+Phase 1 of [docs/live-rider-feed-plan.md](../docs/live-rider-feed-plan.md). The **live session** is the rider's
+latest owned session whose last passing is less than `Statistics:Live:SessionGap` (30 min) ago. Unlike the list, it
+does not need a valid result: a warm-up is live too.
+
+| Route | Operation | Returns |
+| --- | --- | --- |
+| `GET /me/live/session?since` | `GetOwnLiveSession` | `RiderLiveSessionDTO`: summary, samples and own results ordered by end time, `Latest` end time. 204 when no session is live. With `since`, only rows ending after it. ETag; `If-None-Match` gives 304 |
+| `GET /me/live` | `StreamOwnLiveSession` | `text/event-stream` (below); 429 when the user already has `Statistics:Live:MaxStreamsPerUser` (3) streams open on the replica |
+
+Stream events (`event:` type, `data:` one JSON object, camelCase like the REST reads):
+
+| Event | Data | When |
+| --- | --- | --- |
+| `session` | `RiderLiveSessionStateDTO` (`session` null when none is live) | First, then whenever the summary changes. A different session id means start over: drop rows held for the old one |
+| `sample` | `RiderLiveSampleDTO` (id, course points, times, duration, metres, m/s) | A sample is new or changed; changed rows reuse their id |
+| `entry` | `RiderLiveEntryDTO` (id, item id, name and distance, times, duration, m/s, validity) | A result is new or changed |
+| `revised` | `RiderLiveRevisedDTO` (`removedSampleIds`, `removedEntryIds`) | Rows sent earlier no longer exist (a late passing or replay rebuilt them) |
+| `heartbeat` | `{}` | Every `HeartbeatInterval` (15 s) without other events |
+
+- `sample` and `entry` events carry the row's end time (ISO 8601 UTC) as the event `id` and go out in end-time
+  order. Reconnecting with `Last-Event-ID` skips rows of the same live session that ended at or before it.
+- The stream re-reads on a live hint from the recompute worker (Valkey channel `velotime:statistics:live`, sent for
+  sessions that ended within `Statistics:Live:HintWindow`, 6 h) and at least every `RefreshInterval` (60 s), so a
+  lost hint delays an update but never drops it. It ends after `MaxStreamDuration` (4 h); clients reconnect.
+- With two transponders ridden at once, only the session with the latest passing is live.
+
 ## Summary fields
 
 | Field | Meaning |
@@ -94,4 +122,4 @@ caller without access gets 403 whether or not the session exists.
 | `ValidEntryCount` | Valid Simple and Multi entries in the session (all owners) |
 | `Items` | Items the rider has entries for, by item distance then name |
 
-Contracts are in `VeloTime.Module.Statistics.Interface.Data/RiderSessionDTO.cs`.
+Contracts are in `VeloTime.Module.Statistics.Interface.Data/RiderSessionDTO.cs` and `RiderLiveDTO.cs`.
