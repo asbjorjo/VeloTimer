@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MudBlazor;
 using MudBlazor.Services;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Profiles.Interface.Data;
 using VeloTime.Module.Timing.Interface.Data;
 using VeloTime.WebUI.Mud.Client;
@@ -315,7 +316,7 @@ public sealed class DisplaySettingsBrowserHostTests
     [
         new Claim("sub", UserId.ToString()), new Claim(ClaimTypes.NameIdentifier, UserId.ToString()),
         new Claim(ClaimTypes.Name, "Harness Rider"), new Claim("name", "Harness Rider"),
-        new Claim(AdministrationPolicies.PermissionClaimType, AdministrationPolicies.GlobalPermission)
+        .. AccessClaims.ToClaims(new AccessSnapshotDTO { UserId = UserId, PlatformAdministrator = true })
     ], AuthenticationScheme, ClaimTypes.Name, ClaimTypes.Role));
 
     public sealed class HarnessAuthenticationHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)

@@ -34,6 +34,7 @@ using ZiggyCreatures.Caching.Fusion;
 using Xunit.Abstractions;
 using Profiles = VeloTime.Module.Profiles.Client;
 using Facilities = VeloTime.Module.Facilities.Client;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Platform.Test;
 
@@ -490,6 +491,8 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
                     descriptor.ServiceType == typeof(IHostedService)
                     && descriptor.ImplementationType?.Name == "MessageBusHostedService");
                 services.Remove(transport);
+                // Access snapshots from the test principal, not the Access API.
+                services.UseLegacyTestAccess();
                 foreach (var descriptor in services.Where(d => d.ServiceType == typeof(AuthenticationStateProvider)).ToArray())
                     services.Remove(descriptor);
                 services.AddSingleton<AuthenticationStateProvider>(State);
