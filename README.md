@@ -630,12 +630,27 @@ moderation and access; a `facility-display-admin` sees displays; a `facility-tim
 transponders seen (read-only). Creating or deleting a facility or an installation, unassigned installations, the
 transponder register, ownerships, statistics definitions, recompute and notices stay platform-only. A refused
 object check is shown as "You do not have permission". Facility moderators see private riders' entries as
-"Private rider". Rider data (coach grants) follows in phase 3. `/admin/access` lists
+"Private rider". `/admin/access` lists
 and revokes grants, grants a role to an exact email address (platform admins only) and creates single-use invite
 links (`/invite/{token}`, valid for seven days). A facility admin manages access on their own facility; the last
 facility admin can only be removed by a platform admin. Granting by email looks the account up in Keycloak with
 the signed-in admin's delegated token, so it needs the read-only `query-users`/`view-users` client roles described
-below (the `velotime-admin` composite has them); admins without them use invite links.
+below (the `velotime-admin` composite has them); admins without them use invite links. A grant by email records
+the account's first and last name (else its username) as the holder name, which `/admin/access` shows when the
+holder has no Statistics profile name.
+
+Phase 3 adds coaches ([api/access-contract.md](api/access-contract.md#coach-access-phase-3)). A rider manages them
+under Account → Privacy (`/profile?tab=privacy`): "Coaches" lists live coach grants by the name recorded when the
+coach accepted ("Unknown coach" for older grants) with their start and optional end date, removes a coach after a
+confirmation, and "Invite a coach" creates a single-use `/invite/{token}` link (seven days, optional end date for
+the access) shown once with a copy button; open invites can be withdrawn. "Riders I coach" on the same tab lists the
+riders the user coaches, links to their sessions and offers "Stop coaching". On My sessions, a user who coaches at
+least one rider gets a "Showing" switcher (Me or a coached rider, by Statistics profile name, else "Rider"); the
+rider is kept in the URL (`/sessions?rider={id}`, `/sessions/{id}?rider={id}`) and the same list, detail and charts
+are shown read-only, without the session item selection. The pages read through the BFF routes
+`/api/riders/{riderId}/…`, and Statistics refuses anyone who is not the rider or their coach, platform admins
+included (shown as "You do not have coach access to this rider"). An accepted coach invite continues to that
+rider's sessions.
 
 The old human realm roles `facilities-admin`, `timing-admin`, `statistics-admin` and `displays-admin` no longer
 grant anything. After deploying, give existing administrators a `platform-admin` (or narrower) grant from

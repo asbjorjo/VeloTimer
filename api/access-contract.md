@@ -70,7 +70,8 @@ The BFF exposes `GET /api/access/me` (snapshot), `GET /api/access/me/grants`, `D
 `POST /api/access/invites/preview` and `POST /api/access/invites/accept` to signed-in users, and
 `/api/admin/access/grants` (list, grant by exact email), `/api/admin/access/invites` (list, create, revoke) behind
 `Access.Admin`. The server adds the snapshot to the signed-in user as `velotime_access` claims (`AccessClaims`), so
-the WebAssembly client evaluates the same `AccessPolicies`.
+the WebAssembly client evaluates the same `AccessPolicies`. The coach routes and pages are described under
+[Coach access (phase 3)](#coach-access-phase-3).
 
 ## Facility scope (phase 2)
 
@@ -122,3 +123,26 @@ Statistics adds rider-scoped reads with the same shapes as the `/me` routes:
 Anyone else gets 403. Access records a display name for each grant's holder (`subjectName`, from the `name` or
 `preferred_username` claim of the token that accepted the invite or, for grants by email, the looked-up account), so
 riders see who coaches them without a profile lookup.
+
+### WebUI
+
+The BFF serves the signed-in rider's coach access under `/api/access` (cookie authentication, antiforgery on writes,
+`no-store`, not behind `Access.Admin`), always on `rider/{the caller's user id}`:
+
+| Route | Result |
+| --- | --- |
+| `GET /api/access/me/coaches` | `AccessGrantDTO[]`: live `coach` grants on the caller, newest first |
+| `DELETE /api/access/me/coaches/{grantId}` | 204; revokes one of those grants, 404 `grant_not_found` for any other |
+| `GET /api/access/me/coach-invites` | `AccessInviteDTO[]`: open `coach` invites on the caller, newest first |
+| `POST /api/access/me/coach-invites` | 201 `AccessInviteCreatedDTO`; body `CreateCoachInviteRequest(grantExpiresAt?)` |
+| `DELETE /api/access/me/coach-invites/{inviteId}` | 204; withdraws one of those invites, 404 `invite_not_found` for any other |
+
+A coach leaves with the existing `DELETE /api/access/grants/{id}` on a grant from `GET /api/access/me/grants`. The
+session reads mirror the `/api/me` session routes under `/api/riders/{riderId}` (`sessions`, `sessions/{id}`,
+`sessions/{id}/entries`, `sessions/{id}/entries.csv`, `sessions/{id}/samples`, `items/{statisticsItemId}/session-bests`,
+`session-items`, plus `profile`), GET only, forwarding the Statistics 403 and 404. Pages take the coached riders from
+`AccessSnapshotDTO.CoachedRiders()` over the `velotime_access` claims; Account → Privacy (`/profile?tab=privacy`)
+holds "Coaches" and "Riders I coach", and My sessions carries the rider as `?rider={id}`. The accept page names no
+rider before accepting ("coach for a rider"); after a coach invite, Continue opens `/sessions?rider={riderId}`. A grant
+by email records the Keycloak account's first and last name (else its username, at most 200 characters) as
+`subjectName`, which `/admin/access` shows when the holder has no Statistics profile name.
