@@ -321,7 +321,11 @@ the latest stable release. Failed publishes do not advance the rolling release.
 Helm chart packages are not published by this workflow.
 
 Development runs are serialized without cancelling active publishing; newer
-pushes may replace pending runs. Version commits, chart tag commits and version
+pushes may replace pending runs. Publish releases the commit its run tested. If
+`v2` has moved on by the time it starts, or before it has pushed the version
+commit and tag (which it does before building anything), it publishes nothing and
+the run for the newer push releases both. The chart image tag commit is rebased
+onto anything merged while the images were built. Version commits, chart tag commits and version
 tags are pushed with the release bot GitHub App's token when the repository has
 it configured, so they can bypass branch rulesets; otherwise with `GITHUB_TOKEN`.
 See [release bot setup](docs/release-bot-setup.md). The Development Release

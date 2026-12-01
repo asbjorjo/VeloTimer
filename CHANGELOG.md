@@ -21,6 +21,18 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.122"></a>
+## [2.1.0-alpha.122](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.122) (2026-12-01)
+
+### Features
+
+* **statistics:** hide facilities without Website (facility subscriptions phase 2) ([#272](https://www.github.com/asbjorjo/VeloTimer/issues/272)) ([9449032](https://www.github.com/asbjorjo/VeloTimer/commit/9449032becdee7c9b0184e525729da4cd633454e))
+* **webui:** show distances over 10 km in kilometres ([#274](https://www.github.com/asbjorjo/VeloTimer/issues/274)) ([bacb17d](https://www.github.com/asbjorjo/VeloTimer/commit/bacb17d9dae06f655ea0002dca78e1b1d9fdd9fe))
+
+### Bug Fixes
+
+* **platform:** finish PostgreSQL 18 restrict and microsecond audits ([#275](https://www.github.com/asbjorjo/VeloTimer/issues/275)) ([15900a3](https://www.github.com/asbjorjo/VeloTimer/commit/15900a3ca8c8c188731c97e1b46ace05b7d56c14))
+
 <a name="2.1.0-alpha.121"></a>
 ## [2.1.0-alpha.121](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.121) (2026-12-01)
 
