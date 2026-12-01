@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.116"></a>
+## [2.1.0-alpha.116](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.116) (2026-12-01)
+
+### Features
+
+* **displays:** light or dark header and footer background on info screens ([#258](https://www.github.com/asbjorjo/VeloTimer/issues/258)) ([b54cb2f](https://www.github.com/asbjorjo/VeloTimer/commit/b54cb2f3dcc88b5694ec3fc76ce3a9eb2a5a3ba8))
+* **webui:** show yesterday on Today until today has activity ([#259](https://www.github.com/asbjorjo/VeloTimer/issues/259)) ([5846c39](https://www.github.com/asbjorjo/VeloTimer/commit/5846c3938ac5e8a9edd7bd05db3277cbc9470a52))
+
 <a name="2.1.0-alpha.115"></a>
 ## [2.1.0-alpha.115](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.115) (2026-12-01)
 
