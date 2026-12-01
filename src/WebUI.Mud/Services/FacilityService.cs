@@ -6,8 +6,37 @@ using VeloTime.Module.Facilities.Interface;
 
 namespace VeloTime.WebUI.Mud.Services
 {
-    public class FacilityService(IFacilitiesClient facilities, ITimingClient timing, WebUiCache cache) : IFacilityService
+    public class FacilityService(IFacilitiesClient facilities, ITimingClient timing, WebUiCache cache,
+        VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility? visibility = null, IHttpContextAccessor? httpContextAccessor = null,
+        Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider? authenticationStateProvider = null,
+        ILogger<FacilityService>? logger = null) : IFacilityService
     {
+        /// <summary>
+        /// The facilities riders can pick (docs/facility-subscription-plan.md, phase 2): those with Website in effect, or
+        /// every facility for platform admins. Statistics enforces the same rule on the data, so if the visibility
+        /// snapshot cannot be read the full list is shown rather than an empty picker.
+        /// </summary>
+        public async Task<IEnumerable<FacilityView>> GetVisibleFacilitiesAsync(CancellationToken cancellationToken = default)
+        {
+            var all = await GetFacilitiesAsync(cancellationToken);
+            if (visibility is null) return all;
+            var user = httpContextAccessor?.HttpContext?.User is { Identity.IsAuthenticated: true } current ? current
+                : authenticationStateProvider is not null ? (await authenticationStateProvider.GetAuthenticationStateAsync()).User
+                : null;
+            if (user is not null && VeloTime.Module.Access.Interface.AccessClaims.FromClaims(user).PlatformAdministrator) return all;
+            try
+            {
+                var visible = (await VeloTime.Module.Facilities.Interface.Data.FacilityVisibilityExtensions.VisibleFacilitiesAsync(
+                    visibility, FacilityFeatures.Website, cancellationToken: cancellationToken)).ToHashSet();
+                return all.Where(facility => visible.Contains(facility.Id)).ToArray();
+            }
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger?.LogWarning(exception, "Facility visibility could not be read; listing every facility.");
+                return all;
+            }
+        }
+
         public async Task<CourseLayoutDetailView> GetCourseLayoutDetailAsync(Guid layoutId, CancellationToken cancellationToken = default)
         {
             // Detail views expose current timing-point IDs. A scheduled boundary can change

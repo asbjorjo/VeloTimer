@@ -9,6 +9,9 @@ public class FacilityHttpService(HttpClient httpClient) : IFacilityService
         return await httpClient.GetFromJsonAsync<IEnumerable<FacilityView>>(url, cancellationToken) ?? Enumerable.Empty<FacilityView>();
     }
 
+    public async Task<IEnumerable<FacilityView>> GetVisibleFacilitiesAsync(CancellationToken cancellationToken) =>
+        await httpClient.GetFromJsonAsync<IEnumerable<FacilityView>>("api/facilities/visible", cancellationToken) ?? [];
+
     public async Task<IEnumerable<InstallationView>> GetInstallationsAsync(Guid id, CancellationToken cancellationToken)
     {
         var url = $"api/facilities/{id}/installations";

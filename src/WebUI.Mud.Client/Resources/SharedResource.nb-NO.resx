@@ -1661,6 +1661,7 @@
   <data name="FacilitySubscriptionOff" xml:space="preserve"><value>Av</value></data>
   <data name="FacilitySubscriptionActive" xml:space="preserve"><value>Slått på</value></data>
   <data name="FacilitySubscriptionWebsiteRequired" xml:space="preserve"><value>Slå på Nettsted først.</value></data>
+  <data name="FacilityWebsiteOffBanner" xml:space="preserve"><value>Nettsted er slått av for dette anlegget. Ryttere ser ikke resultater, økter eller live-tid herfra ennå. Passeringer registreres fortsatt og vises når Nettsted slås på.</value></data>
   <data name="FacilitySubscriptionEndDate" xml:space="preserve"><value>Siste dag (valgfritt)</value></data>
   <data name="FacilitySubscriptionEndDateHelp" xml:space="preserve"><value>Funksjonen slår seg av selv etter denne dagen.</value></data>
   <data name="FacilitySubscriptionNote" xml:space="preserve"><value>Notat til historikken (valgfritt)</value></data>

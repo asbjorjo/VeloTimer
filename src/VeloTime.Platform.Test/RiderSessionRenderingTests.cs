@@ -135,7 +135,7 @@ public sealed class RiderSessionRenderingTests
         }));
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((method, _) => method.Name switch
         {
-            nameof(IFacilityService.GetFacilitiesAsync) => (IEnumerable<FacilityView>)[new FacilityView { Id = FacilityId, Name = "Arena" }],
+            nameof(IFacilityService.GetFacilitiesAsync) or nameof(IFacilityService.GetVisibleFacilitiesAsync) => (IEnumerable<FacilityView>)[new FacilityView { Id = FacilityId, Name = "Arena" }],
             _ => throw new NotSupportedException(method.Name)
         }));
         await using var provider = services.BuildServiceProvider();

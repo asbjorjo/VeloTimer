@@ -642,6 +642,52 @@ public sealed class PlatformServiceTests
     }
 
     [Fact]
+    public async Task FacilityService_VisibleFacilitiesListOnlyWebsiteFacilitiesExceptForPlatformAdmins()
+    {
+        var open = Guid.NewGuid();
+        var closed = Guid.NewGuid();
+        var facilities = TestProxy.Create<IFacilitiesClient>((method, _) => method.Name switch
+        {
+            nameof(IFacilitiesClient.FacilityAllAsync) => new List<FacilityDTO>
+            {
+                new() { Id = open, Name = "Open", TimeZone = "Europe/Oslo", Layouts = [] },
+                new() { Id = closed, Name = "Closed", TimeZone = "Europe/Oslo", Layouts = [] },
+            },
+            _ => throw new NotSupportedException(method.Name)
+        });
+        var timing = TestProxy.Create<ITimingClient>((method, _) => throw new NotSupportedException(method.Name));
+        var visibility = new StaticVisibility(new VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot
+        {
+            Facilities = [new() { FacilityId = open, Website = true }, new() { FacilityId = closed, Website = true, WebsiteUntilUtc = DateTimeOffset.UtcNow.AddMinutes(-1) }]
+        });
+        using var cacheHost = new WebUiCacheTestHost(facilities);
+        var anonymous = new Microsoft.AspNetCore.Http.HttpContextAccessor { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() };
+        var service = new FacilityService(facilities, timing, cacheHost.Cache, visibility, anonymous);
+        Assert.Equal(["Open"], (await service.GetVisibleFacilitiesAsync()).Select(facility => facility.Name));
+        Assert.Equal(["Closed", "Open"], (await service.GetFacilitiesAsync(CancellationToken.None)).Select(facility => facility.Name));
+
+        var admin = new Microsoft.AspNetCore.Http.HttpContextAccessor
+        {
+            HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext { User = TestAccessRendering.PlatformAdministrator() }
+        };
+        var adminService = new FacilityService(facilities, timing, cacheHost.Cache, visibility, admin);
+        Assert.Equal(["Closed", "Open"], (await adminService.GetVisibleFacilitiesAsync()).Select(facility => facility.Name));
+
+        // Statistics enforces visibility on the data; the picker falls back to every facility rather than none.
+        visibility.Failure = new HttpRequestException("Facilities is down");
+        Assert.Equal(["Closed", "Open"], (await service.GetVisibleFacilitiesAsync()).Select(facility => facility.Name));
+    }
+
+    private sealed class StaticVisibility(VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot snapshot)
+        : VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility
+    {
+        public Exception? Failure { get; set; }
+
+        public Task<VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot> GetAsync(CancellationToken cancellationToken = default) =>
+            Failure is { } failure ? Task.FromException<VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot>(failure) : Task.FromResult(snapshot);
+    }
+
+    [Fact]
     public async Task TimingService_MapsInstallationDetailsAndUpdatePayload()
     {
         var facilityId = Guid.NewGuid();

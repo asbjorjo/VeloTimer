@@ -159,7 +159,7 @@
     {
         try
         {
-            _facilities = (await Facilities.GetFacilitiesAsync(_lifetime.Token))
+            _facilities = (await Facilities.GetVisibleFacilitiesAsync(_lifetime.Token))
                 .OrderBy(facility => facility.Name, StringComparer.CurrentCulture)
                 .ThenBy(facility => facility.Id).ToArray();
             _facilitiesLoaded = true;

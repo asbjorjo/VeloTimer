@@ -265,7 +265,7 @@
     {
         try
         {
-            _facilities = (await Facilities.GetFacilitiesAsync(_lifetime.Token))
+            _facilities = (await Facilities.GetVisibleFacilitiesAsync(_lifetime.Token))
                 .OrderBy(facility => facility.Name, StringComparer.CurrentCulture).ToArray();
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }

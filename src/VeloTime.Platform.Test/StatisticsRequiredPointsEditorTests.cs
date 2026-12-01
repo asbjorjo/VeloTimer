@@ -314,6 +314,8 @@ public sealed class StatisticsRequiredPointsEditorTests
         public readonly CourseLayoutDetailView SavedLayout = Layout(id: Id(101));
         public bool Fail;
         public TaskCompletionSource<CourseLayoutDetailView>? Pending;
+        public Task<IEnumerable<FacilityView>> GetVisibleFacilitiesAsync(CancellationToken cancellationToken = default) =>
+            GetFacilitiesAsync(cancellationToken);
         public Task<IEnumerable<FacilityView>> GetFacilitiesAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IEnumerable<FacilityView>>([new() { Id = Id(300), Name = "Facility" }]);
         public Task<IEnumerable<CourseLayoutView>> GetFacilityLayoutsAsync(Guid facilityId, CancellationToken cancellationToken = default) =>
