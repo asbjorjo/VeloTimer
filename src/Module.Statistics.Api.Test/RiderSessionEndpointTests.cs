@@ -309,7 +309,10 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         TransponderId = session.TransponderId, FacilityId = session.FacilityId, SessionId = session.Id,
         TimeStart = end.AddSeconds(-seconds), TimeEnd = end, Duration = TimeSpan.FromSeconds(seconds),
         Speed = item.Distance / seconds, DistanceMetres = item.Distance, IsValid = valid,
-        InvalidReason = valid ? null : StatisticsEntryInvalidReason.ManuallyInvalidated
+        InvalidReason = valid ? null : StatisticsEntryInvalidReason.ManuallyInvalidated,
+        // PostgreSQL's ck_statistics_entry_validity requires who and when for manual invalidation.
+        ManualInvalidationChangedByUserId = valid ? null : Guid.NewGuid(),
+        ManualInvalidationChangedAtUtc = valid ? null : new DateTimeOffset(end, TimeSpan.Zero)
     };
 
     private static Sample Sample(RidingSession session, DateTime start, double seconds, double metres) => new()

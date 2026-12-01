@@ -10,6 +10,7 @@ using Xunit.Abstractions;
 using VeloTime.Module.Common;
 using Microsoft.Extensions.Logging.Abstractions;
 using VeloTime.Module.Timing.Service;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Timing.Test;
 
@@ -333,7 +334,7 @@ public sealed class ModuleCacheRedisCharacterizationTests(ITestOutputHelper outp
     }
 
     private static string RequiredEnvironmentVariable(string name) =>
-        Environment.GetEnvironmentVariable(name)
+        IntegrationEnvironment.Get(name)
         ?? throw new InvalidOperationException($"{name} must be configured for this real Redis/PostgreSQL integration test.");
 
     private enum InvalidationKind
@@ -540,8 +541,8 @@ public sealed class ModuleCacheRedisCharacterizationTests(ITestOutputHelper outp
     {
         public RedisAndPostgresFactAttribute()
         {
-            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOTIME_TEST_REDIS"))
-                || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOTIME_TEST_POSTGRES")))
+            if (IntegrationEnvironment.IsMissing("VELOTIME_TEST_REDIS")
+                || IntegrationEnvironment.IsMissing("VELOTIME_TEST_POSTGRES"))
             {
                 Skip = "Requires VELOTIME_TEST_REDIS and VELOTIME_TEST_POSTGRES; no in-memory substitute is used.";
             }

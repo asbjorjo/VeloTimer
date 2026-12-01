@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Access.Interface.Data;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Access.Api.Test;
 
@@ -18,7 +19,7 @@ public sealed class AccessAuditTests(PostgresFixture database) : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(PostgresFixture.ConfigurationKey))) return;
+        if (IntegrationEnvironment.IsMissing(PostgresFixture.ConfigurationKey)) return;
         await database.ResetAsync();
         factory = new AccessApiFactory(database);
         start = factory.Clock.Now;

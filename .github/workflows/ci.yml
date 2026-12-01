@@ -164,10 +164,134 @@ jobs:
           python3 -m pip install -r charts/tests/requirements.txt
           python3 -m unittest discover -s charts/tests -v
 
+  # Full suite against real PostgreSQL and Valkey, for PRs into the deploying branches
+  # (once ready for review), pushes to them and manual runs.
+  integration:
+    name: integration
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft && contains(fromJSON('["v2", "master"]'), github.base_ref))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        # Matches the UpCloud managed PostgreSQL version (velotime-infra terraform/database).
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: outbox-tests
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      OIDC_AUDIENCE: https://build.invalid
+      # A missing integration variable fails its tests instead of skipping them (TestSupport/IntegrationEnvironment.cs).
+      VELOTIME_TEST_REQUIRE_INTEGRATION: 'true'
+      VELOTIME_TEST_POSTGRES: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      VELOTIME_TEST_OUTBOX_POSTGRES: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      VELOTIME_TEST_STATISTICS_POSTGRES: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      VELOTIMER_PUBLIC_STATISTICS_POSTGRES: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      PROFILES_TEST_POSTGRES_ADMIN_CONNECTION: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      NOTIFICATIONS_API_TEST_ADMIN_CONNECTION: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      DISPLAYS_API_TEST_ADMIN_CONNECTION: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      ACCESS_API_TEST_ADMIN_CONNECTION: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      VELOTIME_TEST_REDIS: localhost:6379
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10.0
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj', '.config/dotnet-tools.json', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Build
+        run: dotnet build VeloTimer.sln
+
+      - name: Test
+        run: dotnet test VeloTimer.sln --no-build --logger "trx"
+
+      - name: Summarize test results
+        if: always()
+        run: python3 .github/scripts/summarize-test-results.py
+
+      - name: Audit skipped tests
+        if: success() || failure()
+        run: python3 .github/scripts/audit-skipped-tests.py
+
+      - name: Upload test results
+        if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-test-results
+          path: src/*.Test/TestResults/*.trx
+
+  # The Release WebUI publish test takes over ten minutes, so it runs beside integration.
+  release-publish:
+    name: release-publish
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft && contains(fromJSON('["v2", "master"]'), github.base_ref))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OIDC_AUDIENCE: https://build.invalid
+      VELOTIME_TEST_RELEASE_PUBLISH: 'true'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10.0
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj', '.config/dotnet-tools.json', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      # Restore the whole solution: the Api projects that WebUI's NSwag clients build from are
+      # not ProjectReferences, so restoring the test project alone leaves their assets missing.
+      - name: Restore
+        run: dotnet restore VeloTimer.sln
+
+      - name: Release publish test
+        run: >-
+          dotnet test src/VeloTime.Platform.Test/VeloTime.Platform.Test.csproj --logger "trx"
+          --filter "FullyQualifiedName~NotificationsPublishedAssetTests"
+
+      - name: Upload test results
+        if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-publish-test-results
+          path: src/*.Test/TestResults/*.trx
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [checks, unit, charts]
+    needs: [checks, unit, charts, integration, release-publish]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

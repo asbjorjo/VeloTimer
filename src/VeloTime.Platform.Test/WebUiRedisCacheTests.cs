@@ -42,7 +42,7 @@ public sealed class WebUiRedisFactAttribute : FactAttribute
 {
     public WebUiRedisFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOTIME_TEST_REDIS")))
+        if (IntegrationEnvironment.IsMissing("VELOTIME_TEST_REDIS"))
             Skip = "Requires actual Redis: set VELOTIME_TEST_REDIS.";
     }
 }
@@ -105,8 +105,10 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         var upstream = new Upstream();
         using var first = new UiHost(upstream);
         var user = WebUiCacheTestHost.Principal($"https://expiry/{Guid.NewGuid():N}");
-        var started = Stopwatch.StartNew();
         Assert.Equal("m", (await ReadDisplay(first, user)).DistanceUnit);
+        // Start after the first read: host start-up before the entry is written must not count
+        // towards its lifetime, or the entry is still warm at the 31s check on a slow runner.
+        var started = Stopwatch.StartNew();
         var fusion = first.Services.GetRequiredService<IFusionCache>();
         Assert.Equal(TimeSpan.FromMinutes(5), fusion.DefaultEntryOptions.Duration);
         Assert.Equal(TimeSpan.FromMinutes(1), fusion.DefaultEntryOptions.MemoryCacheDuration);
@@ -207,7 +209,9 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         Assert.Equal("Before", coldSegment.StartPoint.Name);
         Assert.Equal("End", coldSegment.EndPoint.Name);
         Assert.Equal(1, upstream.Count("admin", "GET"));
-        Assert.Equal(1, upstream.Count($"/api/facilities/layouts/{upstream.LayoutId}", "GET"));
+        // Layout details carry current timing-point IDs and are never cached (FacilityService),
+        // so each host reads them from the API.
+        Assert.Equal(2, upstream.Count($"/api/facilities/layouts/{upstream.LayoutId}", "GET"));
     }
 
     [WebUiRedisFact]
@@ -274,9 +278,9 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
     [WebUiRedisFact]
     public async Task RealFacilitiesMutation_ComposedOutputFreshnessIsSeparateFromHealthyBackplanePropagation()
     {
-        Assert.False(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOTIME_TEST_POSTGRES")),
+        Assert.False(IntegrationEnvironment.IsMissing("VELOTIME_TEST_POSTGRES"),
             "This regression requires PostgreSQL; it must not silently run with SQLite.");
-        var redis = Environment.GetEnvironmentVariable("VELOTIME_TEST_REDIS")!;
+        var redis = IntegrationEnvironment.Get("VELOTIME_TEST_REDIS")!;
         using var apiA = new FacilitiesApiFactory { UseProductionRedisCache = true, RedisConnectionString = redis };
         await apiA.InitializeDatabaseAsync();
         string connection;
@@ -293,13 +297,13 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
                              d.ServiceType == typeof(IDbContextOptionsConfiguration<FacilityDbContext>) ||
                              d.ServiceType == typeof(IOutputCacheStore)).ToArray())
                     services.Remove(descriptor);
-                services.AddDbContext<FacilityDbContext>(options => options.UseNpgsql(connection));
+                services.AddDbContext<FacilityDbContext>(options => options.UseNpgsql(connection).UseSnakeCaseNamingConvention());
                 services.AddOutputCache(); // actual time-based per-host output store, not fixture clock
             }
         };
         using var writer = apiA.CreateClient();
         using var rawB = apiB.CreateClient();
-        using var created = await writer.PostAsJsonAsync("/api/facilities/facility", new { name = "Before" });
+        using var created = await writer.PostAsJsonAsync("/api/facilities/facility", new { name = "Before", timeZone = "Europe/Oslo" });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var facility = (await created.Content.ReadFromJsonAsync<VeloTime.Module.Facilities.Interface.Data.FacilityDTO>())!;
         var start = Guid.NewGuid();
@@ -329,16 +333,16 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         using var updated = await writer.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}/layouts/{layout.Id}/revision", LayoutRequest("After"));
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
         var committed = Stopwatch.StartNew();
-        // API owner's existing tag reaches the independent UI host, but a remote
-        // API output response is allowed to refill it with the old value.
+        // API owner's existing tag reaches the independent UI host, which reads through
+        // API B. API B's per-host output store may still serve the old value for up to its
+        // 30-second lifetime, so the composed response converges within that bound.
         await Poll(async () =>
         {
             await ReadCoursePointName(uiB, user, start);
-            return upstreamB.Count($"/api/facilities/coursepoint/{start}", "GET") == 1;
+            return upstreamB.Count($"/api/facilities/coursepoint/{start}", "GET") >= 1;
         }, TimeSpan.FromSeconds(3));
-        Assert.Equal("Before", await ReadCoursePointName(uiB, user, start));
-        output.WriteLine($"Owner tag triggered remote UI factory in {committed.Elapsed.TotalMilliseconds:F1}ms; composed response still stale due to API B output.");
-        await Task.Delay(TimeSpan.FromSeconds(31));
+        output.WriteLine($"Owner tag triggered remote UI factory in {committed.Elapsed.TotalMilliseconds:F1}ms.");
+        await Poll(async () => await ReadCoursePointName(uiB, user, start) == "After", TimeSpan.FromSeconds(35));
         Assert.Equal("After", await ReadCoursePointName(uiB, user, start));
         using var restarted = new UiHost(upstreamB);
         Assert.Equal("After", await ReadCoursePointName(restarted, user, start));
@@ -468,16 +472,16 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Development");
-            builder.UseSetting("ConnectionStrings:cache", Environment.GetEnvironmentVariable("VELOTIME_TEST_REDIS")!);
+            builder.UseSetting("ConnectionStrings:cache", IntegrationEnvironment.Get("VELOTIME_TEST_REDIS")!);
             builder.ConfigureTestServices(services =>
             {
                 // These fixtures exercise actual Redis caching and delegated HTTP clients,
-                // not broker delivery. Retain cache/Redis hosted services; exclude only
-                // the unrelated notification transport consumer requiring a live broker.
-                var transport = Assert.Single(services, descriptor =>
+                // not broker delivery. Retain cache/Redis hosted services; exclude only a
+                // message bus consumer requiring a live broker, if WebUI registers one.
+                foreach (var transport in services.Where(descriptor =>
                     descriptor.ServiceType == typeof(IHostedService)
-                    && descriptor.ImplementationType?.Name == "MessageBusHostedService");
-                services.Remove(transport);
+                    && descriptor.ImplementationType?.Name == "MessageBusHostedService").ToArray())
+                    services.Remove(transport);
                 // Access snapshots from the test principal, not the Access API.
                 services.UseLegacyTestAccess();
                 foreach (var descriptor in services.Where(d => d.ServiceType == typeof(AuthenticationStateProvider)).ToArray())
@@ -593,13 +597,13 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
             else if (path.Contains("coursepoint"))
                 response = new { id = CoursePointId, name = Name, timingPointId = (Guid?)null };
             else if (kind == "admin")
-                response = new[] { new { id = FacilityId, name = Name, layouts = new[] { LayoutId } } };
+                response = new[] { new { id = FacilityId, name = Name, timeZone = "Europe/Oslo", layouts = new[] { LayoutId } } };
             else if (path.Contains("layouts"))
             {
                 response = new { id = LayoutId, facilityId = FacilityId, segments = new[] { new { id = SegmentId, order = 1,
                     length = Length, start = new { id = StartPointId, name = Name }, end = new { id = EndPointId, name = "End" } } } };
             }
-            else if (path.Contains("facility")) response = new { id = FacilityId, name = Name, layouts = new[] { LayoutId } };
+            else if (path.Contains("facility")) response = new { id = FacilityId, name = Name, timeZone = "Europe/Oslo", layouts = new[] { LayoutId } };
             else throw new NotSupportedException(path);
             return new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(response), Encoding.UTF8, "application/json") };
         }

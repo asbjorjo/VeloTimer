@@ -98,7 +98,7 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
 
     public async Task InitializeDatabaseAsync()
     {
-        var postgres = Environment.GetEnvironmentVariable("VELOTIME_TEST_POSTGRES");
+        var postgres = IntegrationEnvironment.Get("VELOTIME_TEST_POSTGRES");
         if (PostgreSqlConnectionString is null && !string.IsNullOrWhiteSpace(postgres) && ownedPostgresDatabase is null)
         {
             postgresAdminConnectionString = postgres;

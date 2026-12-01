@@ -85,7 +85,8 @@ public sealed class DisplayAssetService(DisplaysDbContext db, TimeProvider clock
         {
             deleted = await db.Assets.Where(a => a.Id == id).ExecuteDeleteAsync(ct);
         }
-        catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+        // PostgreSQL 18 reports an ON DELETE RESTRICT violation as 23001, older versions as 23503.
+        catch (PostgresException e) when (e.SqlState is PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.RestrictViolation)
         {
             await ThrowIfInUse(id, ct);
             // A concurrent save held the asset and has since let it go: still report it as in use, so

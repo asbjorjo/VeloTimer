@@ -12,6 +12,7 @@ using VeloTime.Agent.Model;
 using VeloTime.Agent.Replay;
 using VeloTime.Agent.Service;
 using VeloTime.Agent.Storage;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Workers.Test;
 
@@ -261,7 +262,7 @@ public sealed class LegacyPassingStorePostgreSqlTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        adminConnection = Environment.GetEnvironmentVariable("VELOTIME_TEST_OUTBOX_POSTGRES") ?? "";
+        adminConnection = IntegrationEnvironment.Get("VELOTIME_TEST_OUTBOX_POSTGRES") ?? "";
         if (string.IsNullOrWhiteSpace(adminConnection)) return;
         await using (var admin = new NpgsqlConnection(adminConnection))
         {

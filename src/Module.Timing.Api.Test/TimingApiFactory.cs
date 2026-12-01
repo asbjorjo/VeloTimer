@@ -34,7 +34,7 @@ public class TimingApiFactory : WebApplicationFactory<Program>
     private bool postgresSchemaCreated;
 
     /// <summary>The admin connection for a disposable PostgreSQL test database; SQLite in memory when unset.</summary>
-    protected virtual string? PostgresAdminConnectionString => Environment.GetEnvironmentVariable("VELOTIME_TEST_POSTGRES");
+    protected virtual string? PostgresAdminConnectionString => IntegrationEnvironment.Get("VELOTIME_TEST_POSTGRES");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {

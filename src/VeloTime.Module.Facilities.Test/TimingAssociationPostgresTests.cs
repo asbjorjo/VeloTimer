@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 using VeloTime.Module.Facilities.Model;
 using VeloTime.Module.Facilities.Storage;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Facilities.Test;
 
@@ -11,7 +12,7 @@ public sealed class FacilitiesPostgresFactAttribute : FactAttribute
 {
     public FacilitiesPostgresFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(FacilitiesAssociationDatabase.ConfigurationKey)))
+        if (IntegrationEnvironment.IsMissing(FacilitiesAssociationDatabase.ConfigurationKey))
             Skip = $"Requires {FacilitiesAssociationDatabase.ConfigurationKey} targeting Database=postgres.";
     }
 }
@@ -28,7 +29,7 @@ internal sealed class FacilitiesAssociationDatabase : IAsyncDisposable
 
     public FacilitiesAssociationDatabase()
     {
-        var admin = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable(ConfigurationKey)) { Pooling = false };
+        var admin = new NpgsqlConnectionStringBuilder(IntegrationEnvironment.Get(ConfigurationKey)) { Pooling = false };
         if (admin.Database != "postgres")
             throw new InvalidOperationException($"{ConfigurationKey} must target Database=postgres.");
         adminConnection = admin.ConnectionString;
@@ -228,7 +229,8 @@ public class TimingAssociationPostgresTests
         })
         {
             var error = await Assert.ThrowsAsync<PostgresException>(() => storage.Database.ExecuteSqlRawAsync(sql));
-            Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, error.SqlState);
+            // PostgreSQL 18 reports ON DELETE RESTRICT as restrict_violation (23001); older versions as 23503.
+            Assert.Contains(error.SqlState, new[] { PostgresErrorCodes.ForeignKeyViolation, PostgresErrorCodes.RestrictViolation });
         }
         Assert.Equal(1, await storage.Set<VeloTime.Module.Facilities.Model.CoursePointTimingAssociation>().CountAsync());
     }

@@ -23,6 +23,7 @@ using VeloTime.Module.Timing.Model;
 using VeloTime.Module.Timing.Service;
 using VeloTime.Module.Timing.Storage;
 using Assert = Xunit.Assert;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Timing.Api.Test;
 
@@ -30,7 +31,7 @@ public sealed class PostgreSqlOutboxFactAttribute : FactAttribute
 {
     public PostgreSqlOutboxFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOTIME_TEST_OUTBOX_POSTGRES")))
+        if (IntegrationEnvironment.IsMissing("VELOTIME_TEST_OUTBOX_POSTGRES"))
             Skip = "Set VELOTIME_TEST_OUTBOX_POSTGRES to run real PostgreSQL outbox tests.";
     }
 }
@@ -48,7 +49,7 @@ public sealed class OwnershipOutboxTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        adminConnectionString = Environment.GetEnvironmentVariable("VELOTIME_TEST_OUTBOX_POSTGRES") ?? "";
+        adminConnectionString = IntegrationEnvironment.Get("VELOTIME_TEST_OUTBOX_POSTGRES") ?? "";
         if (string.IsNullOrWhiteSpace(adminConnectionString)) return;
         await ExecuteSql(adminConnectionString, $"CREATE DATABASE \"{databaseName}\"");
         connectionString = new NpgsqlConnectionStringBuilder(adminConnectionString) { Database = databaseName }.ConnectionString;
