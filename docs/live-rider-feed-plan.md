@@ -1,6 +1,6 @@
 # Live rider lap times
 
-Status: approved plan; phases 1 to 4 implemented (contract in
+Status: approved plan; all five phases implemented (contract in
 [api/rider-sessions-contract.md](../api/rider-sessions-contract.md#live)). Answers to issue
 [#101](https://github.com/asbjorjo/VeloTimer/issues/101) (live passings for one rider, plus an API third parties can
 use for pacing apps). Decisions confirmed by the owner on 2026-11-30. Surveyed `v2` at 2.1.0-alpha.111.

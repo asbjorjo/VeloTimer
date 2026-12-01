@@ -41,7 +41,18 @@ public client `velotime-apps`. There is no client secret, and riders see a conse
 - **Browser apps:** calling the API directly from a web page (CORS) is not supported yet. Use a native app, or your
   own backend.
 
-Personal access tokens for scripts are planned (phase 5 of the plan).
+## Personal access tokens
+
+For scripts and your own tools, a rider can skip the sign-in flow and make a personal access token on VeloTime under
+**Account, Security**. Send it like an access token: `Authorization: Bearer vt_pat_...`.
+
+- **What it reads:** the live endpoints only (scope `live:read`): `/me/live`, `/me/live/session`,
+  `/me/coached-riders`, `/riders/{riderId}/live`, `/riders/{riderId}/live/session` and `/coach/live`. Any other
+  endpoint answers `403`.
+- **Whose data:** the token's owner, and riders who invited the owner as their coach.
+- **Lifetime:** until the rider revokes it, or until the end date they chose. A revoked or ended token gets `401`,
+  and a stream opened with it ends within 5 minutes.
+- **Keep it secret:** it is shown once. Don't put it in an app you publish; use sign-in for that.
 
 ## Reading the live session
 
