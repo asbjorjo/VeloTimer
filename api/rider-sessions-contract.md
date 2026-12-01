@@ -94,6 +94,7 @@ does not need a valid result: a warm-up is live too.
 | `GET /me/live` | `StreamOwnLiveSession` | `text/event-stream` (below); 429 when the user already has `Statistics:Live:MaxStreamsPerUser` (3) streams open on the replica |
 | `GET /riders/{riderId}/live/session?since` | `GetRiderLiveSession` | As `GetOwnLiveSession`, for the rider themself or a holder of `rider.view` on them; 403 otherwise |
 | `GET /riders/{riderId}/live` | `StreamRiderLiveSession` | As `StreamOwnLiveSession`, same access rule. A coach's stream counts against `MaxCoachStreamsPerUser` (10) |
+| `GET /me/coached-riders` | `ListCoachedRiders` | `RiderProfileDTO[]`: the riders the caller holds `rider.view` on, with profile names (empty when the rider has no statistics profile), by name |
 | `GET /coach/live?riders=<id>,<id>` | `StreamSquadLiveSessions` | One stream over 1-20 riders (400 otherwise); 403 unless the caller may read every one. Counts as one coach stream |
 
 Coach streams (another rider's, and squad streams) re-check the caller's grants every `GrantRecheckInterval` (5 min)
