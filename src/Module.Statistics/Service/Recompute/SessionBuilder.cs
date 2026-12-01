@@ -38,7 +38,7 @@ public sealed record DerivationRejection(string Reason, DateTime Time, Guid? Con
 /// <summary>Pure session and sample construction over facts (plan §3.2, §5.2).</summary>
 public static class SessionBuilder
 {
-    public static readonly TimeSpan DefaultSessionGap = TimeSpan.FromMinutes(30);
+    public static readonly TimeSpan DefaultSessionGap = TimeSpan.FromHours(1);
 
     /// <summary>A sample at least this long is a pause, not riding, and is left out of moving time.</summary>
     public static readonly TimeSpan MovingPause = TimeSpan.FromMinutes(2);

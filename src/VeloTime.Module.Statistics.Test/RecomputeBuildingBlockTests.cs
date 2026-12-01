@@ -37,7 +37,7 @@ public sealed class RecomputeBuildingBlockTests
         var passings = new[]
         {
             Passing(0, FinishLoop, Finish), Passing(10, PursuitLoop, Pursuit),
-            Passing(10 + 30 * 60, FinishLoop, Finish), // exactly the gap: a new session
+            Passing(10 + (int)SessionBuilder.DefaultSessionGap.TotalSeconds, FinishLoop, Finish), // exactly the gap: a new session
             Passing(5, FinishLoop, Finish, elsewhere)
         };
 
@@ -107,11 +107,11 @@ public sealed class RecomputeBuildingBlockTests
     {
         var gap = SessionBuilder.DefaultSessionGap;
         var early = Passing(0, FinishLoop, Finish, id: Id(1));
-        var late = Passing(40 * 60, FinishLoop, Finish, id: Id(2));
+        var late = Passing(80 * 60, FinishLoop, Finish, id: Id(2));
         var stored = SessionBuilder.Sessions([early, late], gap).Select(s => s.ToRow([])).ToList();
         Assert.Equal(2, stored.Count);
 
-        var bridged = SessionBuilder.Sessions([early, late, Passing(20 * 60, FinishLoop, Finish, id: Id(3))], gap)
+        var bridged = SessionBuilder.Sessions([early, late, Passing(40 * 60, FinishLoop, Finish, id: Id(3))], gap)
             .Select(s => s.ToRow([])).ToList();
         var plan = RecomputeDiff.Sessions(stored, bridged);
 

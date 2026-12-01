@@ -90,7 +90,7 @@ What happens next:
 
 - The job inserts one `Manual` recompute request, and the processor picks it up within `Statistics:Recompute:IdlePollInterval` (30 s by default). The API cannot wake the worker.
 - The worker splits a range request into one request per transponder that has facts in the range. The job's total is set then, and the job shows as *Running*.
-- Each transponder's range is widened to whole riding sessions (passings less than `SessionGap`, 30 min, apart), so results just outside the range can change too.
+- Each transponder's range is widened to whole riding sessions (passings less than `SessionGap`, 1 hour, apart), so results just outside the range can change too.
 - Live passings are always claimed before bulk work, so a large recompute does not delay live results.
 - A job is *Completed* when none of its requests remain. *Retrying* counts transponders whose recompute failed and is waiting for its backoff, and the last error is shown.
 
@@ -237,7 +237,7 @@ refuses it while its replay runs.
 
 | Setting | Default | Host |
 |---|---|---|
-| `Statistics:Recompute:SessionGap` | 00:30:00 | Statistics.Processor |
+| `Statistics:Recompute:SessionGap` | 01:00:00 | Statistics.Processor |
 | `Statistics:Recompute:IdlePollInterval` | 00:00:30 | Statistics.Processor |
 | `Statistics:Recompute:FailureDelay` / `MaxFailureDelay` | 00:00:05 / 00:05:00 | Statistics.Processor |
 

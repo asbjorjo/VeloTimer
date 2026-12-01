@@ -123,7 +123,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     {
         var rider = Guid.NewGuid();
         await DefineLapAsync();
-        await RecordAsync(rider, 0, 20, 40 * 60, 40 * 60 + 20);
+        await RecordAsync(rider, 0, 20, 80 * 60, 80 * 60 + 20);
         await StepAsync();
 
         await using (var db = Db())
@@ -145,8 +145,8 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
             Assert.Equal([sessions[0].Id, sessions[1].Id], entries.Select(e => e.SessionId));
         }
 
-        // A late passing 20 minutes in bridges the 30-minute gap: one session under the first passing's ID.
-        await RecordAsync(rider, 20 * 60);
+        // A late passing 40 minutes in bridges the one-hour gap: one session under the first passing's ID.
+        await RecordAsync(rider, 40 * 60);
         Assert.Equal(RecomputeStepOutcome.Recomputed, (await StepAsync()).Outcome);
 
         await using var verify = Db();
@@ -166,8 +166,8 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         // Owned for the first session only; the second starts after the period ends.
         owners.Periods.Add(new(Guid.NewGuid(), rider, owner, new DateTimeOffset(T0.AddMinutes(-1)), new DateTimeOffset(T0.AddMinutes(10))));
         await DefineLapAsync();
-        // 20 s lap, a 3-minute stop on the infield, a 25 s lap; then a second session an hour later.
-        await RecordAsync(rider, 0, 20, 200, 225, 3600, 3620);
+        // 20 s lap, a 3-minute stop on the infield, a 25 s lap; then a second session two hours later.
+        await RecordAsync(rider, 0, 20, 200, 225, 7200, 7220);
         await StepAsync();
 
         await using var db = Db();
