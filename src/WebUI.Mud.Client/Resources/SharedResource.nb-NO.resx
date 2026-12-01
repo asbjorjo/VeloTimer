@@ -1020,7 +1020,7 @@
   <data name="AccountTabDisplay" xml:space="preserve">
     <value>Visning</value>
   </data>
-  <data name="AccountTabLinked" xml:space="preserve">
+  <data name="LinkedAccounts" xml:space="preserve">
     <value>Tilknyttede kontoer</value>
   </data>
   <data name="AccountTabSecurity" xml:space="preserve">
