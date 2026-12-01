@@ -325,8 +325,8 @@ pushes may replace pending runs. Version commits, chart tag commits and version
 tags are pushed with the release bot GitHub App's token when the repository has
 it configured, so they can bypass branch rulesets; otherwise with `GITHUB_TOKEN`.
 See [release bot setup](docs/release-bot-setup.md). The Development Release
-workflow skips its own push-back (head commit `chore(charts): set image tag to
-...`), so publishing does not trigger itself. Packages, images and the `alpha`
+workflow skips pushes made by the release bot (`velotime-release-bot[bot]`), so
+publishing does not trigger itself. Packages, images and the `alpha`
 tag still use `GITHUB_TOKEN`, which must be allowed to write packages and move
 the `alpha` tag.
 
