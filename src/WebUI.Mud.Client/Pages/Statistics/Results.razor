@@ -51,7 +51,7 @@
                                Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(_facilities.Count == 0)">
                         @foreach (var facility in _facilities)
                         {
-                            <MudSelectItem T="Guid" Value="@facility.Id">@facility.Name</MudSelectItem>
+                            <MudSelectItem T="Guid" Value="@facility.Id">@facility.PickerName(L)</MudSelectItem>
                         }
                     </MudSelect>
                     <MudSelect T="Guid" Strict="true" InputId="public-statistics-item" Value="_selectedItemId" ValueChanged="ItemChangedAsync" Label="@L["StatisticsItem"]"

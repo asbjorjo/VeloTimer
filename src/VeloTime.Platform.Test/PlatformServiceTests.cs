@@ -671,7 +671,40 @@ public sealed class PlatformServiceTests
             HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext { User = TestAccessRendering.PlatformAdministrator() }
         };
         var adminService = new FacilityService(facilities, timing, cacheHost.Cache, visibility, admin);
-        Assert.Equal(["Closed", "Open"], (await adminService.GetVisibleFacilitiesAsync()).Select(facility => facility.Name));
+        // Platform admins keep every facility; those without Website are marked for the pickers' "Disabled" label.
+        Assert.Equal([("Closed", true), ("Open", false)],
+            (await adminService.GetVisibleFacilitiesAsync()).Select(facility => (facility.Name, facility.WebsiteOff)));
+        Assert.All(await adminService.GetFacilitiesAsync(CancellationToken.None), facility => Assert.False(facility.WebsiteOff));
+        var disabled = (await adminService.GetVisibleFacilitiesAsync()).First();
+        var culture = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            var localization = new Microsoft.Extensions.DependencyInjection.ServiceCollection().AddLogging()
+                .AddLocalization(options => options.ResourcesPath = "Resources").BuildServiceProvider();
+            var labels = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<
+                Microsoft.Extensions.Localization.IStringLocalizer<VeloTime.WebUI.Mud.Client.SharedResource>>(localization);
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en");
+            Assert.Equal("Closed · Disabled", disabled.PickerName(labels));
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("nb-NO");
+            Assert.Equal("Closed · Deaktivert", disabled.PickerName(labels));
+        }
+        finally { System.Globalization.CultureInfo.CurrentUICulture = culture; }
+
+        // A signed-out BFF call: the Blazor authentication state has none outside a component and throws; the request's
+        // anonymous user is used instead of failing the call (which the BFF answered with 502).
+        // HttpContextAccessor keeps one shared slot: put the anonymous request back after the admin one above.
+        anonymous.HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        var bffAuthentication = new Microsoft.AspNetCore.Components.Server.ServerAuthenticationStateProvider();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => bffAuthentication.GetAuthenticationStateAsync());
+        var signedOut = new FacilityService(facilities, timing, cacheHost.Cache, visibility, anonymous, bffAuthentication);
+        Assert.Equal(["Open"], (await signedOut.GetVisibleFacilitiesAsync()).Select(facility => facility.Name));
+        var noRequest = new FacilityService(facilities, timing, cacheHost.Cache, visibility, new Microsoft.AspNetCore.Http.HttpContextAccessor(), bffAuthentication);
+        Assert.Equal(["Open"], (await noRequest.GetVisibleFacilitiesAsync()).Select(facility => facility.Name));
+        // In a circuit the authentication state names the platform admin.
+        var circuit = new Microsoft.AspNetCore.Components.Server.ServerAuthenticationStateProvider();
+        circuit.SetAuthenticationState(Task.FromResult(new Microsoft.AspNetCore.Components.Authorization.AuthenticationState(TestAccessRendering.PlatformAdministrator())));
+        var circuitAdmin = new FacilityService(facilities, timing, cacheHost.Cache, visibility, anonymous, circuit);
+        Assert.Equal(["Closed", "Open"], (await circuitAdmin.GetVisibleFacilitiesAsync()).Select(facility => facility.Name));
 
         // Statistics enforces visibility on the data; the picker falls back to every facility rather than none.
         visibility.Failure = new HttpRequestException("Facilities is down");

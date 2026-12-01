@@ -73,8 +73,9 @@ The visibility snapshot lists only facilities with Website in effect, so a `faci
 Cached all-time boards and totals carry a fingerprint of the visible set in their cache key, so a cached answer never
 crosses a subscription change. FIT and TCX downloads go through the session reads, so they follow the same rule.
 
-The WebUI BFF lists the facilities rider-facing pickers show at `GET /api/facilities/visible` (Website in effect, or all
-of them for platform admins; all of them if the snapshot cannot be read, since Statistics enforces the rule on the data).
+The WebUI BFF lists the facilities rider-facing pickers show at `GET /api/facilities/visible` (anonymous; Website in
+effect, or all of them for platform admins with `websiteOff: true` on those without it, which the pickers label
+"Disabled"; all of them if the snapshot cannot be read, since Statistics enforces the rule on the data).
 Facility admin pages keep listing every facility they manage, and the facility page shows a banner while Website is off.
 
 ## Info screens (phase 3)

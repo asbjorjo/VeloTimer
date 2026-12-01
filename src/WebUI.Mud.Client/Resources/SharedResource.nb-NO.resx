@@ -1010,6 +1010,7 @@
   <data name="HomeFacilityMarker" xml:space="preserve">
     <value>hjemme</value>
   </data>
+  <data name="FacilityDisabledMarker" xml:space="preserve"><value>Deaktivert</value></data>
   <data name="AccountTitle" xml:space="preserve">
     <value>Konto</value>
   </data>
