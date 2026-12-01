@@ -42,6 +42,8 @@ public class StatisticsConfigVersion
     public Guid? ParentConfigId { get; init; }
     /// <summary>Multi only.</summary>
     public int? Repetitions { get; init; }
+    /// <summary>Multi only; see <see cref="MultiStatisticsItemConfig.SessionBestOnly"/>.</summary>
+    public bool SessionBestOnly { get; init; }
 
     public bool Contains(DateTime instant) =>
         (ValidFromUtc is not { } from || from <= instant) && (ValidToUtc is not { } to || instant < to);

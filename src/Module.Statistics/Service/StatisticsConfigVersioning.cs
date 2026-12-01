@@ -31,7 +31,8 @@ public static class StatisticsConfigVersioning
         RequiredCourseLayoutId = (config as SimpleStatisticsItemConfig)?.RequiredCourseLayoutId,
         RequiredCoursePointIds = (config as SimpleStatisticsItemConfig)?.RequiredCoursePointIds.ToArray() ?? [],
         ParentConfigId = (config as MultiStatisticsItemConfig)?.ParentConfigId,
-        Repetitions = (config as MultiStatisticsItemConfig)?.Repetitions
+        Repetitions = (config as MultiStatisticsItemConfig)?.Repetitions,
+        SessionBestOnly = (config as MultiStatisticsItemConfig)?.SessionBestOnly ?? false
     };
 
     /// <summary>
@@ -90,7 +91,7 @@ public static class StatisticsConfigVersioning
     /// applies from that instant. Without it, changed course points (start, end, required checkpoints and their
     /// layout) apply to all history, because they define what an entry measures: an entry that skipped a required
     /// checkpoint must not count before the edit either, also when its passings are replayed later. Every other
-    /// changed value (duration bounds, Multi parent and repetitions) applies from <paramref name="now"/>.
+    /// changed value (duration bounds, Multi parent, repetitions and session-best retention) applies from <paramref name="now"/>.
     /// Saves between the two steps, so call it inside the caller's transaction.
     /// </summary>
     public static async Task<bool> ApplyEditAsync(StatisticsDbContext storage, StatisticsConfigVersion before,
@@ -123,7 +124,8 @@ public static class StatisticsConfigVersioning
             RequiredCourseLayoutId = after.RequiredCourseLayoutId,
             RequiredCoursePointIds = after.RequiredCoursePointIds.ToArray(),
             ParentConfigId = before.ParentConfigId,
-            Repetitions = before.Repetitions
+            Repetitions = before.Repetitions,
+            SessionBestOnly = before.SessionBestOnly
         };
     }
 
@@ -172,7 +174,8 @@ public static class StatisticsConfigVersioning
         MaxDuration = version.MaxDuration,
         ParentConfig = null!,
         ParentConfigId = version.ParentConfigId ?? Guid.Empty,
-        Repetitions = version.Repetitions ?? 0
+        Repetitions = version.Repetitions ?? 0,
+        SessionBestOnly = version.SessionBestOnly
     };
 
     public static StatisticsDurationBounds Bounds(this StatisticsConfigVersion version) =>
@@ -192,7 +195,7 @@ public static class StatisticsConfigVersioning
         && a.ItemMaxDuration == b.ItemMaxDuration && a.MinDuration == b.MinDuration && a.MaxDuration == b.MaxDuration
         && a.CoursePointStart == b.CoursePointStart && a.CoursePointEnd == b.CoursePointEnd
         && a.RequiredCourseLayoutId == b.RequiredCourseLayoutId && a.RequiredCoursePointIds.SequenceEqual(b.RequiredCoursePointIds)
-        && a.ParentConfigId == b.ParentConfigId && a.Repetitions == b.Repetitions && a.StatisticsItemId == b.StatisticsItemId;
+        && a.ParentConfigId == b.ParentConfigId && a.Repetitions == b.Repetitions && a.SessionBestOnly == b.SessionBestOnly && a.StatisticsItemId == b.StatisticsItemId;
 
     /// <summary><paramref name="version"/> with every value that differs between before and after set to after's.</summary>
     private static StatisticsConfigVersion Patch(StatisticsConfigVersion version, StatisticsConfigVersion before, StatisticsConfigVersion after)
@@ -216,7 +219,8 @@ public static class StatisticsConfigVersioning
             RequiredCourseLayoutId = points ? version.RequiredCourseLayoutId : after.RequiredCourseLayoutId,
             RequiredCoursePointIds = points ? version.RequiredCoursePointIds : after.RequiredCoursePointIds.ToArray(),
             ParentConfigId = Pick(version.ParentConfigId, before.ParentConfigId, after.ParentConfigId),
-            Repetitions = Pick(version.Repetitions, before.Repetitions, after.Repetitions)
+            Repetitions = Pick(version.Repetitions, before.Repetitions, after.Repetitions),
+            SessionBestOnly = Pick(version.SessionBestOnly, before.SessionBestOnly, after.SessionBestOnly)
         };
     }
 
@@ -239,7 +243,8 @@ public static class StatisticsConfigVersioning
         RequiredCourseLayoutId = values.RequiredCourseLayoutId,
         RequiredCoursePointIds = values.RequiredCoursePointIds.ToArray(),
         ParentConfigId = values.ParentConfigId,
-        Repetitions = values.Repetitions
+        Repetitions = values.Repetitions,
+        SessionBestOnly = values.SessionBestOnly
     };
 
     /// <summary>UTC at the persisted microsecond, so a version boundary and its recompute range match the stored row.</summary>

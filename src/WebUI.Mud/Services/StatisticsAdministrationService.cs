@@ -245,6 +245,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         {
             StatisticsItemId = request.StatisticsItemId, Type = (int)request.Type, CoursePointStart = request.CoursePointStart,
             CoursePointEnd = request.CoursePointEnd, ParentConfigId = request.ParentConfigId, Repetitions = request.Repetitions,
+            SessionBestOnly = request.SessionBestOnly,
             MinDuration = StatisticsDurationTransport.Format(request.MinDuration),
             MaxDuration = StatisticsDurationTransport.Format(request.MaxDuration),
             RequiredCoursePoints = request.RequiredCoursePoints is { } requirements ? new StatisticsRequiredCoursePoints
@@ -299,7 +300,11 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         return new Contracts.StatisticsConfigurationDTO(config.Id, config.StatisticsItemId, (Contracts.StatisticsConfigurationType)config.Type,
             config.CoursePointStart, config.CoursePointEnd, config.ParentConfigId, config.Repetitions,
             StatisticsDurationTransport.Parse(config.MinDuration), StatisticsDurationTransport.Parse(config.MaxDuration))
-        { RequiredCoursePoints = StatisticsRequiredPointsTransport.Map(config) };
+        {
+            RequiredCoursePoints = StatisticsRequiredPointsTransport.Map(config),
+            SessionBestOnly = (Contracts.StatisticsConfigurationType)config.Type == Contracts.StatisticsConfigurationType.Multi
+                ? config.SessionBestOnly ?? false : null
+        };
     }
 
     public Task<Contracts.RecomputeOverviewDTO> GetRecomputeOverviewAsync(CancellationToken cancellationToken = default) => Execute(async () =>

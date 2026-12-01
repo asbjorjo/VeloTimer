@@ -5209,6 +5209,12 @@
               }
             ]
           },
+          "sessionBestOnly": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "validFromUtc": {
             "type": [
               "null",
@@ -5350,6 +5356,12 @@
                 "$ref": "#/components/schemas/StatisticsRequiredCoursePoints"
               }
             ]
+          },
+          "sessionBestOnly": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -5475,6 +5487,12 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "sessionBestOnly": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },

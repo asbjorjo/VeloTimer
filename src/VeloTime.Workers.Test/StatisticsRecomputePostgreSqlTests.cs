@@ -14,6 +14,7 @@ using VeloTime.Module.Statistics.Storage;
 using VeloTime.Module.Timing.Interface.Messages;
 using StatisticsMetrics = VeloTime.Module.Statistics.Metrics;
 using VeloTime.TestSupport;
+using VeloTime.Module.Statistics.Interface.Data;
 
 namespace VeloTime.Workers.Test;
 
@@ -305,6 +306,56 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         await using var verify = Db();
         Assert.Single(await verify.Set<StatisticsEntry>().ToListAsync());
         Assert.Empty(await verify.Set<RecomputeRequest>().ToListAsync());
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task SessionBestMultiKeepsOnlyTheFastestWindowAndFollowsAManualInvalidation()
+    {
+        var rider = Guid.NewGuid();
+        var lap = await DefineLapAsync();
+        MultiStatisticsItemConfig all, best;
+        await using (var db = Db())
+        {
+            var item = new StatisticsItem { Id = Guid.NewGuid(), Name = "500m", Distance = 500 };
+            var longItem = new StatisticsItem { Id = Guid.NewGuid(), Name = "3000m", Distance = 3000 };
+            all = new MultiStatisticsItemConfig { Id = Guid.NewGuid(), StatisticsItem = item, StatisticsItemId = item.Id,
+                ParentConfig = null!, ParentConfigId = lap.Id, Repetitions = 2 };
+            best = new MultiStatisticsItemConfig { Id = Guid.NewGuid(), StatisticsItem = longItem, StatisticsItemId = longItem.Id,
+                ParentConfig = null!, ParentConfigId = lap.Id, Repetitions = 2, SessionBestOnly = true };
+            db.AddRange(all, best);
+            db.Add(StatisticsConfigVersioning.Initial(item, all, null, DateTime.UtcNow));
+            db.Add(StatisticsConfigVersioning.Initial(longItem, best, null, DateTime.UtcNow));
+            await db.SaveChangesAsync();
+        }
+        // Laps of 20, 18, 19 and 22 s: windows of 38, 37 and 41 s.
+        await RecordAsync(rider, 0, 20, 38, 57, 79);
+        await StepAsync();
+
+        async Task<List<StatisticsEntry>> Windows(Guid configId)
+        {
+            await using var db = Db();
+            return await db.Set<StatisticsEntry>().Where(e => e.StatisticsItemConfigId == configId).OrderBy(e => e.TimeEnd).ToListAsync();
+        }
+        Assert.Equal(3, (await Windows(all.Id)).Count);
+        var kept = Assert.Single(await Windows(best.Id));
+        Assert.Equal(TimeSpan.FromSeconds(37), kept.Duration);
+
+        await using (var db = Db())
+        {
+            var stored = await db.Set<StatisticsEntry>().SingleAsync(e => e.Id == kept.Id);
+            stored.IsValid = false;
+            stored.InvalidReason = StatisticsEntryInvalidReason.ManuallyInvalidated;
+            stored.ManualInvalidationChangedAtUtc = DateTimeOffset.UtcNow;
+            stored.ManualInvalidationChangedByUserId = Guid.NewGuid();
+            StatisticsRecomputeScheduler.All(db, RecomputeReason.Manual, null);
+            await db.SaveChangesAsync();
+        }
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+
+        var after = await Windows(best.Id);
+        Assert.Equal(2, after.Count);
+        Assert.Contains(after, e => e.Id == kept.Id && e.InvalidReason == StatisticsEntryInvalidReason.ManuallyInvalidated);
+        Assert.Contains(after, e => e.IsValid && e.Duration == TimeSpan.FromSeconds(38));
     }
 
     private async Task<SimpleStatisticsItemConfig> DefineLapAsync()

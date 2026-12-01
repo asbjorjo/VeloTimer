@@ -138,7 +138,8 @@ public sealed partial class StatisticsValidityPostgreSqlTests : IAsyncLifetime
                 Assert.Equal(rider, persisted.TransponderId);
                 Assert.Equal(facility, persisted.FacilityId);
                 Assert.Null((await db.Set<StatisticsItem>().SingleAsync(i => i.Id == item)).MinDuration);
-                Assert.Null((await db.Set<StatisticsItemConfig>().SingleAsync()).MaxDuration);
+                // Project the column: the current model maps configuration columns added by later migrations.
+                Assert.Null(await db.Set<StatisticsItemConfig>().Select(c => c.MaxDuration).SingleAsync());
                 Assert.Equal(2, await legacy.Set<StatisticsEntry>().CountAsync());
             }
             var removedColumns = await db.Database.SqlQueryRaw<string>("""

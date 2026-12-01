@@ -313,9 +313,10 @@ public sealed class StatisticsRecomputeService(
                     || simpleVersions.Any(p => p.StatisticsItemConfigId == version.ParentConfigId
                         && p.DistanceMode == Interface.Data.StatisticsDistanceMode.CourseLayout))
                     continue;
-                multi.AddRange(Versioned(version, EntryDerivation.Multi(version.ToMultiConfig(), version.Bounds(), simple)));
+                var windows = Versioned(version, EntryDerivation.Multi(version.ToMultiConfig(), version.Bounds(), simple)).ToList();
+                reviews.AddRange(RecomputeDiff.CarryManualDecisions(storedById, windows, now));
+                multi.AddRange(version.SessionBestOnly ? EntryDerivation.SessionBest(windows) : windows);
             }
-            reviews.AddRange(RecomputeDiff.CarryManualDecisions(storedById, multi, now));
             foreach (var entry in simple.Concat(multi)) entry.SessionId = session.Id;
             sessions[^1].ValidEntryCount = simple.Count(e => e.IsValid) + multi.Count(e => e.IsValid);
             entries.AddRange(simple);
