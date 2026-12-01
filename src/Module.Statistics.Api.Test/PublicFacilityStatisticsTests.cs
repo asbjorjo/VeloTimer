@@ -459,6 +459,78 @@ public sealed class PublicFacilityStatisticsTests
             new PublicLapTotalsRequest(Facility, from, from, 10, PublicLapTotalsMeasure.Laps)));
     }
 
+    /// <summary>
+    /// PostgreSQL windowed leaderboards and lap totals read whole hours from the trigger-kept hourly rollup and only
+    /// the partial edge hours from the entries; SQLite (no rollup) scans the window. Both give the same answer for
+    /// aligned, unaligned, sub-hour and open-ended windows, ties included.
+    /// </summary>
+    [PublicStatisticsPostgreSqlFact]
+    public async Task PostgreSql_HourlyRollupWindowsMatchTheEntryScan()
+    {
+        await using var postgres = await PublicStatisticsTestHost.CreateAsync(postgres: true);
+        await using var sqlite = await PublicStatisticsTestHost.CreateAsync(postgres: false);
+        await postgres.SeedAsync([.. HourlyWindowEntries()]);
+        await sqlite.SeedAsync([.. HourlyWindowEntries()]);
+        using var pgClient = PublicStatisticsDiscoveryTests.Anonymous(postgres);
+        using var sqliteClient = PublicStatisticsDiscoveryTests.Anonymous(sqlite);
+
+        (DateTime From, DateTime? To)[] windows =
+        [
+            (T0, T0.AddHours(6)),
+            (T0.AddMinutes(17), T0.AddHours(4).AddMinutes(43)),
+            (T0.AddMinutes(5), T0.AddMinutes(50)),
+            (T0.AddMinutes(50), T0.AddHours(1).AddMinutes(10)),
+            (T0.AddHours(1).AddMinutes(30), null),
+            (T0.AddHours(2), T0.AddHours(3).AddSeconds(1))
+        ];
+        foreach (var (from, to) in windows)
+        {
+            var window = $"&from={Format(from)}" + (to is { } end ? $"&to={Format(end)}" : "");
+            var expected = await Get<PublicLeaderboardDTO>(sqliteClient, Leaderboard(HourlyItem, window + "&limit=50"));
+            var actual = await Get<PublicLeaderboardDTO>(pgClient, Leaderboard(HourlyItem, window + "&limit=50"));
+            Assert.NotEmpty(expected.Rows);
+            Assert.Equal(expected.Rows.Select(row => (row.Rank, row.EntryId, row.ProfileName)),
+                actual.Rows.Select(row => (row.Rank, row.EntryId, row.ProfileName)));
+            foreach (var measure in new[] { "laps", "distance" })
+            {
+                var expectedTotals = await Get<PublicLapTotalsDTO>(sqliteClient, LapTotals($"measure={measure}&limit=50" + window));
+                var actualTotals = await Get<PublicLapTotalsDTO>(pgClient, LapTotals($"measure={measure}&limit=50" + window));
+                Assert.NotEmpty(expectedTotals.Rows);
+                Assert.Equal(expectedTotals.Rows.Select(row => (row.Rank, row.ProfileName, row.LapCount, Math.Round(row.TotalDistanceMetres, 6))),
+                    actualTotals.Rows.Select(row => (row.Rank, row.ProfileName, row.LapCount, Math.Round(row.TotalDistanceMetres, 6))));
+            }
+        }
+    }
+
+    private static readonly Guid HourlyItem = Guid.Parse("70000000-0000-0000-0000-000000000001");
+    private static readonly Guid HourlyLapItem = Guid.Parse("70000000-0000-0000-0000-000000000002");
+
+    /// <summary>The same pseudo-random entries on every call: six riders (one private) over six hours, with ties.</summary>
+    private static IEnumerable<object> HourlyWindowEntries()
+    {
+        var random = new Random(239);
+        Guid Next() { var bytes = new byte[16]; random.NextBytes(bytes); return new Guid(bytes); }
+        var item = Config(new StatisticsItem { Id = HourlyItem, Name = "200m", Distance = 200 });
+        var lap = Config(new StatisticsItem { Id = HourlyLapItem, Name = "Lap", Distance = 250 });
+        var profiles = Enumerable.Range(0, 6).Select(index => new StatsProfile
+        {
+            UserId = Guid.Parse($"71000000-0000-0000-0000-{index:x12}"), ProfileName = $"Rider {index}", IsPublic = index != 5
+        }).ToArray();
+        for (var index = 0; index < 400; index++)
+        {
+            var profile = profiles[random.Next(profiles.Length)];
+            var end = T0.AddSeconds(random.Next(6 * 3600));
+            var entry = Entry(index % 2 == 0 ? item : lap, profile, 10 + random.Next(6), end, id: Next(),
+                distance: random.Next(4) == 0 ? null : 250 + random.Next(3));
+            if (random.Next(10) == 0)
+            {
+                entry.IsValid = false;
+                entry.InvalidReason = StatisticsEntryInvalidReason.BelowMinimumDuration;
+            }
+            yield return entry;
+        }
+    }
+
     // ---- helpers ----
 
     private static string Latest(Guid item, string query) =>

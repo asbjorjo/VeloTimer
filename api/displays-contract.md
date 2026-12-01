@@ -186,7 +186,7 @@ Panel data by kind, all for the display's facility and only public riders, from 
   item's name. When discovery fails the read runs anyway and `itemName` is null.
 
 `status` is `ok` (the data field is set), `unavailable` (`reason: dependencyFailed`: Statistics failed, timed out
-after 5 s or answered an error; other panels are unaffected) or `notConfigured` (see the reasons above; the editor
+after 5 s or answered an error, and the panel has no last good data; other panels are unaffected) or `notConfigured` (see the reasons above; the editor
 should flag the panel). The snapshot itself fails only when the display cannot be loaded.
 
 Pages and panels of a preview without an `id` get placeholder ids `00000000-0000-0000-PPPP-SSSSSSSSSSSS`, with `PPPP`
@@ -234,11 +234,15 @@ as JSON strings. Keys and lifetimes:
 | `velotime:displays:preview-panel:v1:{sha256(facilityId, kind, settings JSON, bounds)}` (drafts, never by id) | as above, with the draft's `refreshSeconds` |
 | `velotime:displays:facility-name:v1:{facilityId}` | 60 s |
 | `velotime:displays:facility-items:v1:{facilityId}` (discovery: item ids and names at the facility) | 60 s |
+| `{panel or preview-panel key}:last-good` (the panel's last successful data) | 12 h |
 | `velotime:displays:last-seen:v1:{displayId}` | 30 days |
 
 Stampede protection shares one Statistics read per key across concurrent screens. A failed read (an `unavailable`
 panel or a failed facility or discovery lookup) is not stored by the cache factory; it is set separately for 3 s, so
-an outage is retried within a few seconds without every screen calling Statistics. If the cache itself fails the
+an outage is retried within a few seconds without every screen calling Statistics. Screens are public, so stale data
+beats an unavailable panel: every successful panel read is also kept under its `:last-good` key, and a failed or
+timed-out read serves that data (as `ok`) instead. The key carries the period bounds and display version, so a new
+day, season or saved version never shows the previous one's data. If the cache itself fails the
 panel is loaded directly. Nothing is invalidated on save: a save changes the version and so the panel keys, and the
 other entries expire on their own. The display row itself is read from PostgreSQL on every content request.
 

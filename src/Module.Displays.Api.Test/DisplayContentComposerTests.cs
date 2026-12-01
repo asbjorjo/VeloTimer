@@ -179,13 +179,37 @@ public sealed class DisplayContentComposerTests
         Assert.All(content.Pages[1].Panels, p => Assert.Equal(DisplayPanelStatus.Ok, p.Status));
 
         // The failure is kept for a few seconds only, so a second screen does not hammer Statistics meanwhile.
-        var failureWrites = cache.Writes.Where(w => w.Key.Contains(":panel:", StringComparison.Ordinal)
-            || w.Key.Contains(":facility-name:", StringComparison.Ordinal)).ToArray();
+        var failureWrites = cache.Writes.Where(w => !w.Key.EndsWith(":last-good", StringComparison.Ordinal)
+            && (w.Key.Contains(":panel:", StringComparison.Ordinal) || w.Key.Contains(":facility-name:", StringComparison.Ordinal))).ToArray();
         Assert.Equal(2, failureWrites.Length);
         Assert.All(failureWrites, w => Assert.Equal(TimeSpan.FromSeconds(3), w.Options!.Expiration));
         var calls = fake.Count("leaderboard");
         Assert.Equal(DisplayPanelStatus.Unavailable, (await Composer().ComposeAsync(display)).Pages[0].Panels[1].Status);
         Assert.Equal(calls, fake.Count("leaderboard"));
+    }
+
+    [Fact]
+    public async Task FailedReadServesTheLastGoodPanelData()
+    {
+        SeedLatest();
+        var display = Saved(AllKinds());
+        var first = (await Composer().ComposeAsync(display)).Pages[0].Panels[1];
+        Assert.Equal(DisplayPanelStatus.Ok, first.Status);
+        var key = DisplayContentCache.Panel(display.Id, display.Version, first.Id, first.Period);
+        Assert.Contains(cache.Writes, w => w.Key == DisplayContentCache.LastGood(key)
+            && w.Options!.Expiration == DisplayContentCache.LastGoodLifetime);
+
+        // The panel's short-lived entry expires and Statistics then fails (or times out): the screen keeps the last
+        // good rows instead of an unavailable panel.
+        await cache.RemoveAsync(key);
+        fake.Fail("leaderboard");
+        var stale = (await Composer().ComposeAsync(display)).Pages[0].Panels[1];
+        Assert.Equal(DisplayPanelStatus.Ok, stale.Status);
+        Assert.Equal(["Ada", "Bea", "Cy"], stale.Leaderboard!.Rows.Select(r => r.ProfileName));
+
+        // Another period has no last good data of its own, so it is unavailable.
+        clock.Now = DateTimeOffset.Parse("2026-11-29T23:30:00Z");
+        Assert.Equal(DisplayPanelStatus.Unavailable, (await Composer().ComposeAsync(display)).Pages[0].Panels[1].Status);
     }
 
     [Fact]

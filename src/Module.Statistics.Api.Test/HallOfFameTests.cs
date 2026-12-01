@@ -320,6 +320,7 @@ public sealed class HallOfFameTests
             Entry(config, second, 25, id: deleted),
             Entry(config, null, 26));
         await AssertTotalsMatchEntriesAsync(host);
+        await AssertHoursMatchEntriesAsync(host);
 
         // Set-based and single-row writes of every kind the recompute, validity and ownership paths make.
         await host.MutateAsync(async storage =>
@@ -332,9 +333,13 @@ public sealed class HallOfFameTests
             await storage.Database.ExecuteSqlRawAsync(
                 "UPDATE statistics.statistics_entry SET stats_profile_user_id = {0} WHERE id = {1}", first.UserId, reassigned);
             await storage.Database.ExecuteSqlRawAsync("DELETE FROM statistics.statistics_entry WHERE id = {0}", deleted);
+            // The best of an hour leaves it: both hours are recomputed.
+            await storage.Database.ExecuteSqlRawAsync(
+                "UPDATE statistics.statistics_entry SET time_end = time_end + interval '2 hours' WHERE duration = interval '20 seconds'");
             await storage.Database.ExecuteSqlRawAsync("UPDATE statistics.statistics_entry SET distance_metres = distance_metres");
         });
         await AssertTotalsMatchEntriesAsync(host);
+        await AssertHoursMatchEntriesAsync(host);
 
         var laps = (await Get(host.App.CreateClient(), "category=laps")).Laps;
         var lapper = Assert.Single(laps);
@@ -343,6 +348,7 @@ public sealed class HallOfFameTests
 
         await host.MutateAsync(storage => storage.Database.ExecuteSqlRawAsync("DELETE FROM statistics.statistics_entry"));
         await AssertTotalsMatchEntriesAsync(host);
+        await AssertHoursMatchEntriesAsync(host);
     }
 
     /// <summary>The trigger-kept totals equal a fresh aggregate of the valid, profile-linked entries.</summary>
@@ -362,6 +368,34 @@ public sealed class HallOfFameTests
             .Select(total => (total.StatisticsItemId, total.StatsProfileUserId, total.FacilityId, total.EntryCount,
                 total.NullDistanceCount, total.PositiveDistanceCount, Math.Round((double)total.PositiveDistanceSum, 6), total.BadDistanceCount))
             .OrderBy(row => row.Item1).ThenBy(row => row.Item2).ThenBy(row => row.Item3).ToList();
+        Assert.Equal(expected, actual);
+    });
+
+    /// <summary>The trigger-kept hours equal a fresh per-hour aggregate and best entry of the valid, profile-linked entries.</summary>
+    private static Task AssertHoursMatchEntriesAsync(PublicStatisticsTestHost host) => host.MutateAsync(async storage =>
+    {
+        var entries = await storage.Set<StatisticsEntry>().AsNoTracking()
+            .Where(entry => entry.IsValid && entry.StatsProfileUserId != null).ToListAsync();
+        var expected = entries
+            .GroupBy(entry => (entry.StatisticsItemId, entry.FacilityId,
+                Hour: new DateTime(entry.TimeEnd.Ticks - entry.TimeEnd.Ticks % TimeSpan.TicksPerHour, DateTimeKind.Utc),
+                User: entry.StatsProfileUserId!.Value))
+            .Select(group =>
+            {
+                var best = group.OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id).First();
+                return (group.Key.StatisticsItemId, group.Key.FacilityId, group.Key.Hour, group.Key.User, (long)group.Count(),
+                    (long)group.Count(entry => entry.DistanceMetres is null),
+                    (long)group.Count(entry => entry.DistanceMetres is > 0 and <= double.MaxValue),
+                    Math.Round(group.Where(entry => entry.DistanceMetres is > 0 and <= double.MaxValue).Sum(entry => entry.DistanceMetres!.Value), 6),
+                    (long)group.Count(entry => entry.DistanceMetres is { } d && !(d > 0 && d <= double.MaxValue)),
+                    best.Id, best.Duration, best.TimeEnd);
+            })
+            .OrderBy(row => row.Item1).ThenBy(row => row.Item2).ThenBy(row => row.Item3).ThenBy(row => row.Item4).ToList();
+        var actual = (await storage.Set<StatisticsEntryHour>().AsNoTracking().ToListAsync())
+            .Select(hour => (hour.StatisticsItemId, hour.FacilityId, hour.HourStart.ToUniversalTime(), hour.StatsProfileUserId, hour.EntryCount,
+                hour.NullDistanceCount, hour.PositiveDistanceCount, Math.Round((double)hour.PositiveDistanceSum, 6), hour.BadDistanceCount,
+                hour.BestEntryId, hour.BestDuration, hour.BestTimeEnd.ToUniversalTime()))
+            .OrderBy(row => row.Item1).ThenBy(row => row.Item2).ThenBy(row => row.Item3).ThenBy(row => row.Item4).ToList();
         Assert.Equal(expected, actual);
     });
 

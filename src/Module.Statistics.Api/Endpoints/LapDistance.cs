@@ -119,6 +119,42 @@ internal static class LapDistance
             row.Bad + (fixedMode ? 0 : row.Null))).ToList();
     }
 
+    /// <summary>
+    /// Windowed <see cref="PerProfileAsync"/> on PostgreSQL: sums the trigger-kept <see cref="StatisticsEntryHour"/>
+    /// rows of the window's whole hours (public profiles, at <paramref name="facilityId"/> when given, within
+    /// <paramref name="facilities"/>) and adds one pass over the partial edge hours of <paramref name="entries"/>,
+    /// which must hold the valid public entries of the item in the same scope.
+    /// </summary>
+    internal static async Task<List<ProfileTotals>> WindowPerProfileAsync(StatisticsDbContext storage, EntryHourWindow window,
+        IQueryable<StatisticsEntry> entries, StatisticsItem item, Guid? facilityId, FacilityScope facilities,
+        CancellationToken cancellationToken)
+    {
+        var fixedMode = item.DistanceMode == StatisticsDistanceMode.Fixed;
+        var distance = Fallback(item);
+        var hours = window.Hours(storage, item.Id, facilityId);
+        if (facilities.Visible is { } visible) hours = hours.Where(hour => visible.Contains(hour.FacilityId));
+        var rows = await hours.GroupBy(hour => hour.StatsProfileUserId)
+            .Select(group => new
+            {
+                UserId = group.Key,
+                Null = group.Sum(hour => hour.NullDistanceCount),
+                Positive = group.Sum(hour => hour.PositiveDistanceCount),
+                Sum = group.Sum(hour => hour.PositiveDistanceSum),
+                Bad = group.Sum(hour => hour.BadDistanceCount)
+            })
+            .ToListAsync(cancellationToken);
+        var edges = await PerProfileAsync(window.Edges(entries), item, cancellationToken);
+        return rows.Select(row => new ProfileTotals(row.UserId,
+                row.Positive + (fixedMode ? row.Null : 0),
+                (double)row.Sum + (fixedMode ? row.Null * distance : 0),
+                row.Bad + (fixedMode ? 0 : row.Null)))
+            .Concat(edges)
+            .GroupBy(row => row.UserId)
+            .Select(group => new ProfileTotals(group.Key, group.Sum(row => row.Count), group.Sum(row => row.Distance),
+                group.Sum(row => row.Uncountable)))
+            .ToList();
+    }
+
     /// <summary>Profile names for the given profile keys, one bounded query.</summary>
     internal static Task<Dictionary<Guid, string>> NamesAsync(StatisticsDbContext storage, IReadOnlyCollection<Guid> ids,
         CancellationToken cancellationToken) =>

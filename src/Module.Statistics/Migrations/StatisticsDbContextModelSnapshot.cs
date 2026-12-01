@@ -672,6 +672,13 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasDatabaseName("ix_statistics_entry_item_speed_id")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
+                    b.HasIndex("StatisticsItemId", "StatsProfileUserId", "FacilityId", "TimeEnd")
+                        .HasDatabaseName("ix_statistics_entry_profile_facility_time")
+                        .HasFilter("is_valid")
+                        .HasAnnotation("Npgsql:CreatedConcurrently", true);
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("StatisticsItemId", "StatsProfileUserId", "FacilityId", "TimeEnd"), new[] { "Duration", "Id", "DistanceMetres" });
+
                     b.HasIndex("StatisticsItemId", "TransponderId", "TimeStart", "TimeEnd")
                         .HasDatabaseName("ix_statistics_entry_statistics_item_id_transponder_id_time_sta");
 
@@ -697,6 +704,65 @@ namespace VeloTime.Module.Statistics.Migrations
                         {
                             t.HasCheckConstraint("ck_statistics_entry_validity", "(is_valid AND invalid_reason IS NULL) OR (NOT is_valid AND invalid_reason IS NOT NULL AND invalid_reason IN (0, 1, 2, 3, 4, 5)) AND (invalid_reason IS DISTINCT FROM 5 OR (manual_invalidation_changed_by_user_id IS NOT NULL AND manual_invalidation_changed_at_utc IS NOT NULL))");
                         });
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.StatisticsEntryHour", b =>
+                {
+                    b.Property<Guid>("StatisticsItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("statistics_item_id");
+
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
+                    b.Property<DateTime>("HourStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("hour_start");
+
+                    b.Property<Guid>("StatsProfileUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stats_profile_user_id");
+
+                    b.Property<long>("BadDistanceCount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bad_distance_count");
+
+                    b.Property<TimeSpan>("BestDuration")
+                        .HasColumnType("interval")
+                        .HasColumnName("best_duration");
+
+                    b.Property<Guid>("BestEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("best_entry_id");
+
+                    b.Property<DateTime>("BestTimeEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("best_time_end");
+
+                    b.Property<long>("EntryCount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("entry_count");
+
+                    b.Property<long>("NullDistanceCount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("null_distance_count");
+
+                    b.Property<long>("PositiveDistanceCount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("positive_distance_count");
+
+                    b.Property<decimal>("PositiveDistanceSum")
+                        .HasColumnType("numeric")
+                        .HasColumnName("positive_distance_sum");
+
+                    b.HasKey("StatisticsItemId", "FacilityId", "HourStart", "StatsProfileUserId")
+                        .HasName("pk_statistics_entry_hour");
+
+                    b.HasIndex("StatisticsItemId", "HourStart")
+                        .HasDatabaseName("ix_statistics_entry_hour_item_hour");
+
+                    b.ToTable("statistics_entry_hour", "statistics");
                 });
 
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.StatisticsEntryTotal", b =>
