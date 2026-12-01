@@ -20,20 +20,46 @@ namespace VeloTime.WebUI.Mud.Services
         {
             var all = await GetFacilitiesAsync(cancellationToken);
             if (visibility is null) return all;
-            var user = httpContextAccessor?.HttpContext?.User is { Identity.IsAuthenticated: true } current ? current
-                : authenticationStateProvider is not null ? (await authenticationStateProvider.GetAuthenticationStateAsync()).User
-                : null;
-            if (user is not null && VeloTime.Module.Access.Interface.AccessClaims.FromClaims(user).PlatformAdministrator) return all;
+            var user = await CurrentUserAsync();
+            var administrator = user is not null && VeloTime.Module.Access.Interface.AccessClaims.FromClaims(user).PlatformAdministrator;
             try
             {
                 var visible = (await VeloTime.Module.Facilities.Interface.Data.FacilityVisibilityExtensions.VisibleFacilitiesAsync(
                     visibility, FacilityFeatures.Website, cancellationToken: cancellationToken)).ToHashSet();
-                return all.Where(facility => visible.Contains(facility.Id)).ToArray();
+                // Platform admins keep every facility, those without Website labelled "Disabled". Copies, because the
+                // listed views are shared through the cache.
+                return administrator
+                    ? all.Select(facility => visible.Contains(facility.Id) ? facility : new FacilityView
+                    {
+                        Id = facility.Id, Name = facility.Name, TimeZone = facility.TimeZone, Installations = facility.Installations,
+                        LayoutId = facility.LayoutId, IsSelected = facility.IsSelected, WebsiteOff = true
+                    }).ToArray()
+                    : all.Where(facility => visible.Contains(facility.Id)).ToArray();
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
                 logger?.LogWarning(exception, "Facility visibility could not be read; listing every facility.");
                 return all;
+            }
+        }
+
+        /// <summary>
+        /// The caller: the request's user in a BFF call (signed in or not), else the circuit's user. The Blazor
+        /// authentication state throws outside a component, as in a BFF call from a signed-out visitor, so it is only a
+        /// fallback and never fails the lookup.
+        /// </summary>
+        private async Task<System.Security.Claims.ClaimsPrincipal?> CurrentUserAsync()
+        {
+            if (httpContextAccessor?.HttpContext?.User is { } requestUser
+                && (requestUser.Identity?.IsAuthenticated == true || authenticationStateProvider is null)) return requestUser;
+            if (authenticationStateProvider is null) return null;
+            try
+            {
+                return (await authenticationStateProvider.GetAuthenticationStateAsync()).User;
+            }
+            catch (InvalidOperationException)
+            {
+                return httpContextAccessor?.HttpContext?.User;
             }
         }
 
