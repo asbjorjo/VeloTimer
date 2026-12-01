@@ -133,6 +133,7 @@ public static class AccessPolicies
     public const string TimingView = "Timing.View";
     public const string TranspondersSeen = "Transponders.Seen";
     public const string EntriesModerate = "Statistics.Entries.Moderate";
+    public const string FacilitySubscriptions = "Facilities.Subscriptions.Admin";
 
     /// <summary>
     /// Anywhere policies are entry gates (a page or route group opens when the permission is held on any facility);
@@ -156,6 +157,7 @@ public static class AccessPolicies
         new(TimingView, AccessPolicyScope.Anywhere, [AccessPermissions.TimingView, AccessPermissions.TimingManage]),
         new(TranspondersSeen, AccessPolicyScope.Anywhere, [AccessPermissions.TranspondersView]),
         new(EntriesModerate, AccessPolicyScope.Anywhere, [AccessPermissions.EntriesModerate]),
+        new(FacilitySubscriptions, AccessPolicyScope.Platform, [AccessPermissions.FacilitySubscriptionManage]),
     ];
 
     private static readonly Dictionary<string, AccessPolicyDefinition> ByName = All.ToDictionary(policy => policy.Name, StringComparer.Ordinal);

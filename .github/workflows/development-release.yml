@@ -28,6 +28,8 @@ jobs:
   publish:
     needs: ci
     uses: ./.github/workflows/publish.yml
+    # Called workflows only see secrets that are passed on (RELEASE_BOT_PRIVATE_KEY).
+    secrets: inherit
     with:
       prerelease: alpha
 

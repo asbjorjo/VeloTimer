@@ -111,8 +111,8 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         Assert.Equal(si, test.Last.MinSpeedMetresPerSecond!.Value, 9);
         await test.Edit(2, "");
         await test.Edit(3, "");
-        await test.Settle();
-        Assert.Null(test.Last.MinSpeedMetresPerSecond);
+        // The cleared range is submitted after the debounce; a fixed wait is flaky on loaded runners.
+        await test.WaitForLast(request => request.MinSpeedMetresPerSecond is null && request.MaxSpeedMetresPerSecond is null);
         await test.Edit(0, "00:00:02");
         await test.Settle();
         var validRange = test.Last;

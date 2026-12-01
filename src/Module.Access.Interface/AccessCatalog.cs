@@ -30,6 +30,8 @@ public static class AccessPermissions
     public const string StatisticsRecompute = "statistics.recompute";
     public const string NotificationsManage = "notifications.manage";
     public const string RiderView = "rider.view";
+    /// <summary>Switch a facility's paid features on or off (docs/facility-subscription-plan.md). Platform admins only.</summary>
+    public const string FacilitySubscriptionManage = "facility.subscription.manage";
 
     /// <summary>Service clients only (Statistics processor ownership lookups).</summary>
     public const string TimingOwnershipRead = "timing.ownership.read";
@@ -37,7 +39,7 @@ public static class AccessPermissions
     public static readonly IReadOnlyList<string> All =
     [
         AccessManage, FacilityManage, DisplaysManage, TimingView, TimingManage, TranspondersView, EntriesModerate,
-        StatisticsDefinitionsManage, StatisticsRecompute, NotificationsManage, RiderView, TimingOwnershipRead
+        StatisticsDefinitionsManage, StatisticsRecompute, NotificationsManage, RiderView, TimingOwnershipRead, FacilitySubscriptionManage
     ];
 }
 

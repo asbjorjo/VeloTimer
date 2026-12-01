@@ -133,6 +133,9 @@ internal static class FacilityEndpoints
             var dependencies = await references.GetDependenciesAsync(module, "facilities", id, cancellationToken);
             if (dependencies.Count > 0) return TypedResults.Problem(detail: dependencies.Description, statusCode: 409);
         }
+        // The facility's subscription and its history go with it.
+        storage.RemoveRange(await storage.Set<FacilitySubscription>().Where(row => row.FacilityId == id).ToListAsync(cancellationToken));
+        storage.RemoveRange(await storage.Set<FacilitySubscriptionChange>().Where(row => row.FacilityId == id).ToListAsync(cancellationToken));
         storage.Remove(facility);
         await storage.SaveChangesAsync(cancellationToken);
         return TypedResults.NoContent();

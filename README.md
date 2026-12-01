@@ -626,6 +626,15 @@ create a new layout instead. Relationship cache entries are invalidated after ed
 Layout or timing-point saves that succeed before a separate link operation fails
 report the partial save explicitly and retain the saved ID for retry.
 
+#### Facility subscriptions
+
+Platform admins switch each facility's paid features, **Website** and **Info screens**, on or off from the
+Subscription action on the admin Facilities page, with an optional last day and a note; the list shows both as
+status chips, and facility admins can read but not change them. Info screens need Website. Agents keep sending
+passings while a feature is off. See [api/facility-subscription-contract.md](api/facility-subscription-contract.md)
+and [docs/facility-subscription-plan.md](docs/facility-subscription-plan.md). After deploying phase 1 every existing
+facility has both features on; new facilities start with both off.
+
 #### Access control
 
 Keycloak handles sign-in only. Who may do what comes from the Access module (`Module.Access`, schema `access`;

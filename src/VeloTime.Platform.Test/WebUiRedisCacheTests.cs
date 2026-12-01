@@ -105,8 +105,10 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         var upstream = new Upstream();
         using var first = new UiHost(upstream);
         var user = WebUiCacheTestHost.Principal($"https://expiry/{Guid.NewGuid():N}");
-        var started = Stopwatch.StartNew();
         Assert.Equal("m", (await ReadDisplay(first, user)).DistanceUnit);
+        // Start after the first read: host start-up before the entry is written must not count
+        // towards its lifetime, or the entry is still warm at the 31s check on a slow runner.
+        var started = Stopwatch.StartNew();
         var fusion = first.Services.GetRequiredService<IFusionCache>();
         Assert.Equal(TimeSpan.FromMinutes(5), fusion.DefaultEntryOptions.Duration);
         Assert.Equal(TimeSpan.FromMinutes(1), fusion.DefaultEntryOptions.MemoryCacheDuration);

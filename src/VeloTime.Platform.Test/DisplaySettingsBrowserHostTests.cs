@@ -147,6 +147,25 @@ public sealed class DisplaySettingsBrowserHostTests
         {
             nameof(IInfrastructureAdministrationService.GetFacilitiesAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilityDTO>)
                 [new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = FacilityId, Name = "Harness Arena" }],
+            nameof(IInfrastructureAdministrationService.GetFacilityVisibilityAsync) => new VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot
+            {
+                Facilities = [new() { FacilityId = FacilityId, Website = true }]
+            },
+            nameof(IInfrastructureAdministrationService.GetFacilitySubscriptionAsync) or nameof(IInfrastructureAdministrationService.SetFacilitySubscriptionAsync) =>
+                new VeloTime.Module.Facilities.Interface.Data.FacilitySubscriptionDTO
+                {
+                    FacilityId = FacilityId,
+                    Features =
+                    [
+                        new() { Feature = "website", Active = true, InEffect = true, ValidUntilUtc = DateTimeOffset.UtcNow.Date.AddDays(31), ChangedBy = "Harness Admin", ChangedAtUtc = DateTimeOffset.UtcNow.AddDays(-2), Version = 2 },
+                        new() { Feature = "displays", Version = 0 },
+                    ],
+                    History =
+                    [
+                        new() { Feature = "website", Active = true, ValidUntilUtc = DateTimeOffset.UtcNow.Date.AddDays(31), Note = "One month trial", ChangedBy = "Harness Admin", ChangedAtUtc = DateTimeOffset.UtcNow.AddDays(-2) },
+                        new() { Feature = "website", Active = false, ChangedBy = "Harness Admin", ChangedAtUtc = DateTimeOffset.UtcNow.AddDays(-9) },
+                    ]
+                },
             nameof(IInfrastructureAdministrationService.GetInstallationsAsync) or nameof(IInfrastructureAdministrationService.GetManagedInstallationsAsync) => (IReadOnlyList<InstallationDTO>)
             [
                 new InstallationDTO { AgentId = "x2-finish", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddSeconds(-20), TimingSystem = new() { Name = "MyLaps_X2" } },

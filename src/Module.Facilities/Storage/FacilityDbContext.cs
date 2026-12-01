@@ -18,6 +18,28 @@ public class FacilityDbContext : BaseDbContext
 
         modelBuilder.Entity<Facility>().Property(facility => facility.TimeZone).HasMaxLength(FacilityTimeZone.MaximumLength);
 
+        var subscription = modelBuilder.Entity<FacilitySubscription>();
+        subscription.ToTable("facility_subscription");
+        subscription.HasKey(s => new { s.FacilityId, s.Feature });
+        subscription.Property(s => s.Feature).HasMaxLength(32);
+        subscription.Property(s => s.Source).HasMaxLength(32);
+        subscription.Property(s => s.Note).HasMaxLength(FacilitySubscription.NoteMaxLength);
+        subscription.Property(s => s.ChangedBy).HasMaxLength(200);
+        subscription.Property(s => s.ValidUntilUtc).HasColumnName("valid_until_utc");
+        subscription.Property(s => s.ChangedAtUtc).HasColumnName("changed_at_utc");
+        subscription.Property(s => s.Version).IsConcurrencyToken();
+        subscription.HasOne<Facility>().WithMany().HasForeignKey(s => s.FacilityId).OnDelete(DeleteBehavior.Restrict);
+
+        var subscriptionChange = modelBuilder.Entity<FacilitySubscriptionChange>();
+        subscriptionChange.ToTable("facility_subscription_change");
+        subscriptionChange.Property(c => c.Feature).HasMaxLength(32);
+        subscriptionChange.Property(c => c.Note).HasMaxLength(FacilitySubscription.NoteMaxLength);
+        subscriptionChange.Property(c => c.ChangedBy).HasMaxLength(200);
+        subscriptionChange.Property(c => c.ValidUntilUtc).HasColumnName("valid_until_utc");
+        subscriptionChange.Property(c => c.ChangedAtUtc).HasColumnName("changed_at_utc");
+        subscriptionChange.HasOne<Facility>().WithMany().HasForeignKey(c => c.FacilityId).OnDelete(DeleteBehavior.Restrict);
+        subscriptionChange.HasIndex(c => new { c.FacilityId, c.ChangedAtUtc });
+
         modelBuilder.Entity<CourseLayout>()
             .HasOne(l => l.Facility).WithMany(f => f.Layouts)
             .HasForeignKey(l => l.FacilityId).OnDelete(DeleteBehavior.Restrict);
