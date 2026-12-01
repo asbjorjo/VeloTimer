@@ -15,7 +15,7 @@
             <MudSelectItem T="string" Value="@string.Empty">@L["HomeFacilityNone"]</MudSelectItem>
             @foreach (var facility in _facilities)
             {
-                <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.Name</MudSelectItem>
+                <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.PickerName(L)</MudSelectItem>
             }
         </MudSelect>
         @if (_status is not null)

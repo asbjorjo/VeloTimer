@@ -19,7 +19,7 @@
                 <MudSelectItem T="string" Value="@string.Empty">@L["HallOfFameAllFacilities"]</MudSelectItem>
                 @foreach (var facility in _facilities)
                 {
-                    <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.Name@(facility.Id == _homeFacilityId ? $" · {L["HomeFacilityMarker"]}" : null)</MudSelectItem>
+                    <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.PickerName(L)@(facility.Id == _homeFacilityId ? $" · {L["HomeFacilityMarker"]}" : null)</MudSelectItem>
                 }
             </MudSelect>
         </Actions>
