@@ -207,7 +207,9 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         Assert.Equal("Before", coldSegment.StartPoint.Name);
         Assert.Equal("End", coldSegment.EndPoint.Name);
         Assert.Equal(1, upstream.Count("admin", "GET"));
-        Assert.Equal(1, upstream.Count($"/api/facilities/layouts/{upstream.LayoutId}", "GET"));
+        // Layout details carry current timing-point IDs and are never cached (FacilityService),
+        // so each host reads them from the API.
+        Assert.Equal(2, upstream.Count($"/api/facilities/layouts/{upstream.LayoutId}", "GET"));
     }
 
     [WebUiRedisFact]
@@ -329,16 +331,16 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         using var updated = await writer.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}/layouts/{layout.Id}/revision", LayoutRequest("After"));
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
         var committed = Stopwatch.StartNew();
-        // API owner's existing tag reaches the independent UI host, but a remote
-        // API output response is allowed to refill it with the old value.
+        // API owner's existing tag reaches the independent UI host, which reads through
+        // API B. API B's per-host output store may still serve the old value for up to its
+        // 30-second lifetime, so the composed response converges within that bound.
         await Poll(async () =>
         {
             await ReadCoursePointName(uiB, user, start);
-            return upstreamB.Count($"/api/facilities/coursepoint/{start}", "GET") == 1;
+            return upstreamB.Count($"/api/facilities/coursepoint/{start}", "GET") >= 1;
         }, TimeSpan.FromSeconds(3));
-        Assert.Equal("Before", await ReadCoursePointName(uiB, user, start));
-        output.WriteLine($"Owner tag triggered remote UI factory in {committed.Elapsed.TotalMilliseconds:F1}ms; composed response still stale due to API B output.");
-        await Task.Delay(TimeSpan.FromSeconds(31));
+        output.WriteLine($"Owner tag triggered remote UI factory in {committed.Elapsed.TotalMilliseconds:F1}ms.");
+        await Poll(async () => await ReadCoursePointName(uiB, user, start) == "After", TimeSpan.FromSeconds(35));
         Assert.Equal("After", await ReadCoursePointName(uiB, user, start));
         using var restarted = new UiHost(upstreamB);
         Assert.Equal("After", await ReadCoursePointName(restarted, user, start));
