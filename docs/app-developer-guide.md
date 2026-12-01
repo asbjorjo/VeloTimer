@@ -16,6 +16,12 @@ Status: alpha. The API and its JSON can change without notice until VeloTime 2 i
 | Sign-in (OpenID Connect issuer) | `https://auth.development.veloti.me/realms/velotime` |
 | Discovery | `https://auth.development.veloti.me/realms/velotime/.well-known/openid-configuration` |
 | Client id | `velotime-apps` |
+| API reference (Swagger UI) | `https://api.development.veloti.me/api/statistics/swagger/` |
+| OpenAPI document | `https://api.development.veloti.me/api/statistics/openapi/v1.json` |
+
+The API reference lists every Statistics endpoint, not only the ones this guide covers. Use **Authorize** with a
+bearer token to try the signed-in endpoints. It is served on development only (Helm value
+`module-statistics-api.openApi.enabled`); running the API locally in Development serves it at the same paths.
 
 ## Signing in
 
