@@ -131,7 +131,7 @@ public sealed class StatisticsTableRenderingTests
         Assert.Contains("<strong>Lapper</strong>", html);
         Assert.Contains("Sprinter", html);
         Assert.Contains("2 on track now", html);
-        Assert.Contains("123.4<span class=\"vt-stat-unit\">km</span>", html);
+        Assert.Contains("123<span class=\"vt-stat-unit\">km</span>", html);
         Assert.Contains("Pursuer", html);
         Assert.Contains("53.300 km/h", html);
         Assert.DoesNotContain("Best times - last 30 days", html);
@@ -143,7 +143,7 @@ public sealed class StatisticsTableRenderingTests
         Assert.Contains("Most laps", html);
         Assert.Contains("1,234<span class=\"vt-stat-unit\">laps</span>", html);
         // Pursuer ties on laps, so the leader is named with how many share the count.
-        Assert.Matches("Lapper (\\+|&#x2B;)1 (·|&#xB7;) 308.5 km", html);
+        Assert.Matches("Lapper (\\+|&#x2B;)1 (·|&#xB7;) 309 km", html);
         Assert.True(html.IndexOf("today-most-laps", StringComparison.Ordinal) < html.IndexOf("Sprinter", StringComparison.Ordinal));
     }
 
@@ -353,7 +353,7 @@ public sealed class StatisticsTableRenderingTests
         Assert.Contains("Yesterday rider", html);
         Assert.Contains("<div class=\"vt-hero-time\">19.250</div>", html);
         Assert.Contains("Yesterday lapper", html);
-        Assert.Contains("210.0<span class=\"vt-stat-unit\">km</span>", html);
+        Assert.Contains("210<span class=\"vt-stat-unit\">km</span>", html);
         Assert.Contains(todayLocal.AddDays(-1).ToString("D", display.DateTimeCulture) + " · Pacific/Auckland", html);
         Assert.DoesNotContain("Today’s best", html);
     }
