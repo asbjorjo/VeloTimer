@@ -81,6 +81,44 @@ internal static class LapDistance
         return rows.Select(row => new ProfileTotals(row.UserId!.Value, row.Count, row.Distance, row.Uncountable)).ToList();
     }
 
+    /// <summary>
+    /// All-time <see cref="PerProfileAsync"/> without the pass over every lap: on PostgreSQL it sums the trigger-kept
+    /// <see cref="StatisticsEntryTotal"/> rows (one per item, profile and facility) of public profiles, at
+    /// <paramref name="facilityId"/> when given and within <paramref name="facilities"/>. Elsewhere (SQLite tests,
+    /// which have no triggers) it falls back to <paramref name="entries"/>, which must hold the same valid public
+    /// entries of the item.
+    /// </summary>
+    internal static async Task<List<ProfileTotals>> AllTimePerProfileAsync(StatisticsDbContext storage,
+        IQueryable<StatisticsEntry> entries, StatisticsItem item, Guid? facilityId, FacilityScope facilities,
+        CancellationToken cancellationToken)
+    {
+        if (!storage.Database.IsNpgsql()) return await PerProfileAsync(entries, item, cancellationToken);
+
+        var fixedMode = item.DistanceMode == StatisticsDistanceMode.Fixed;
+        var distance = Fallback(item);
+        var itemId = item.Id;
+        var profiles = storage.Set<StatsProfile>();
+        var totals = storage.Set<StatisticsEntryTotal>().AsNoTracking().Where(total =>
+            total.StatisticsItemId == itemId && total.EntryCount > 0 &&
+            profiles.Any(profile => profile.UserId == total.StatsProfileUserId && profile.IsPublic));
+        if (facilityId is { } facility) totals = totals.Where(total => total.FacilityId == facility);
+        if (facilities.Visible is { } visible) totals = totals.Where(total => visible.Contains(total.FacilityId));
+        var rows = await totals.GroupBy(total => total.StatsProfileUserId)
+            .Select(group => new
+            {
+                UserId = group.Key,
+                Null = group.Sum(total => total.NullDistanceCount),
+                Positive = group.Sum(total => total.PositiveDistanceCount),
+                Sum = group.Sum(total => total.PositiveDistanceSum),
+                Bad = group.Sum(total => total.BadDistanceCount)
+            })
+            .ToListAsync(cancellationToken);
+        return rows.Select(row => new ProfileTotals(row.UserId,
+            row.Positive + (fixedMode ? row.Null : 0),
+            (double)row.Sum + (fixedMode ? row.Null * distance : 0),
+            row.Bad + (fixedMode ? 0 : row.Null))).ToList();
+    }
+
     /// <summary>Profile names for the given profile keys, one bounded query.</summary>
     internal static Task<Dictionary<Guid, string>> NamesAsync(StatisticsDbContext storage, IReadOnlyCollection<Guid> ids,
         CancellationToken cancellationToken) =>
