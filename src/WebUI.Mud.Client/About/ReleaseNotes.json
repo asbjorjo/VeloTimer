@@ -9,6 +9,11 @@
       },
       "items": [
         {
+          "audience": "everyone",
+          "en": "Notices now hide themselves once you have seen them, so you no longer have to close each one. A notice counts as seen when you open the bell, or when its banner has been on screen for a few seconds. It disappears when you move to another page and stays listed under the bell, where you can show it again.",
+          "nb": "Varsler skjules nå av seg selv når du har sett dem, så du slipper å lukke hvert enkelt. Et varsel regnes som sett når du åpner bjella, eller når banneret har vært på skjermen i noen sekunder. Det forsvinner når du går til en annen side, og står fortsatt i listen under bjella, der du kan vise det igjen."
+        },
+        {
           "audience": "riders",
           "en": "A riding session now continues until you have been off the track for an hour, instead of half an hour, so a long break no longer splits one visit into two sessions.",
           "nb": "En treningsøkt varer nå til du har vært ute av banen i en time, i stedet for en halvtime, så en lang pause deler ikke lenger ett besøk i to økter."

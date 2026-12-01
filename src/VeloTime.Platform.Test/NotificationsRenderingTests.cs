@@ -108,6 +108,106 @@ public sealed class NotificationsRenderingTests
     }
 
     [Fact]
+    public async Task SeenNoticesHideAtOnceButStayOnScreenUntilTheReaderMovesOn()
+    {
+        var info = Notice(NotificationSeverity.Info);
+        var warning = Notice(NotificationSeverity.Warning);
+        var error = Notice(NotificationSeverity.Error);
+        var service = new FakeNotices();
+        var state = State(service);
+        state.Seed(List(info, warning, error));
+
+        await state.MarkSeenAsync(state.Current());
+
+        // Saved with each severity's default option, so the next page load no longer shows them.
+        Assert.Equal([(error.Id, NotificationHideOption.Session), (warning.Id, NotificationHideOption.Good), (info.Id, NotificationHideOption.Good)],
+            service.Hides);
+        Assert.All(state.Items, item => Assert.NotNull(item.Hide));
+        // Still on screen while being read.
+        Assert.Equal(3, state.UnhiddenCount());
+        Assert.Equal([error.Id, warning.Id], state.BannerNotices().Select(n => n.Id));
+        Assert.False(state.ShowsAsHidden(state.Items.Single(n => n.Id == info.Id), state.Now));
+
+        var changes = 0;
+        state.Changed += () => changes++;
+        state.SettleSeen();
+
+        Assert.Equal(1, changes);
+        Assert.Equal(0, state.UnhiddenCount());
+        Assert.Empty(state.BannerNotices());
+        Assert.True(state.ShowsAsHidden(state.Items.Single(n => n.Id == info.Id), state.Now));
+    }
+
+    [Fact]
+    public async Task SeeingANoticeTwiceOrAfterItWasHiddenSavesNothingMore()
+    {
+        var seen = Notice(NotificationSeverity.Warning);
+        var hidden = Notice(NotificationSeverity.Warning, new(NotificationHideOption.Day, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddHours(3)));
+        var later = Notice(NotificationSeverity.Warning, starts: DateTimeOffset.UtcNow.AddHours(1));
+        var service = new FakeNotices();
+        var state = State(service);
+        state.Seed(List(seen, hidden, later));
+
+        await state.MarkSeenAsync([seen, hidden, later]);
+        await state.MarkSeenAsync([seen]);
+        state.SettleSeen();
+        await state.MarkSeenAsync([seen]);
+
+        Assert.Equal([(seen.Id, NotificationHideOption.Good)], service.Hides);
+        Assert.Equal(NotificationHideOption.Day, state.Items.Single(n => n.Id == hidden.Id).Hide!.Option);
+    }
+
+    [Fact]
+    public async Task ANoticeShownAgainIsNotHiddenAutomaticallyAgain()
+    {
+        var notice = Notice(NotificationSeverity.Info);
+        var service = new FakeNotices();
+        var state = State(service);
+        state.Seed(List(notice));
+
+        await state.MarkSeenAsync([notice]);
+        state.SettleSeen();
+        await state.UnhideAsync(notice);
+        await state.MarkSeenAsync(state.Current());
+        state.SettleSeen();
+
+        Assert.Single(service.Hides);
+        Assert.Equal(1, state.UnhiddenCount());
+    }
+
+    [Fact]
+    public async Task HidingASeenNoticeByHandTakesItOffScreenAtOnce()
+    {
+        var notice = Notice(NotificationSeverity.Warning);
+        var service = new FakeNotices();
+        var state = State(service);
+        state.Seed(List(notice));
+
+        await state.MarkSeenAsync([notice]);
+        await state.HideAsync(notice, NotificationHideOption.Day);
+
+        Assert.Empty(state.BannerNotices());
+        Assert.Equal(NotificationHideOption.Day, Assert.Single(state.Items).Hide!.Option);
+    }
+
+    [Fact]
+    public async Task ARefreshDuringReadingKeepsASeenNoticeOnScreen()
+    {
+        var notice = Notice(NotificationSeverity.Warning);
+        var service = new FakeNotices();
+        service.Reads.Enqueue(() => new(List(notice with { Hide = new(NotificationHideOption.Good, DateTimeOffset.UtcNow, null) }), null));
+        var state = State(service);
+        state.Seed(List(notice));
+
+        await state.MarkSeenAsync([notice]);
+        await state.RefreshAsync();
+
+        Assert.Single(state.BannerNotices());
+        state.SettleSeen();
+        Assert.Empty(state.BannerNotices());
+    }
+
+    [Fact]
     public async Task AFailedRefreshKeepsTheLastGoodList()
     {
         var notice = Notice();
@@ -190,6 +290,15 @@ public sealed class NotificationsRenderingTests
         var html = await Render<NotificationBanner>("en", List(Notice(NotificationSeverity.Info),
             Notice(NotificationSeverity.Error, new(NotificationHideOption.Session, DateTimeOffset.UtcNow, null))));
         Assert.DoesNotContain("vt-banner", html);
+    }
+
+    [Fact]
+    public async Task APrerenderedBannerIsNotCountedAsSeen()
+    {
+        var service = new FakeNotices();
+        var html = await Render<NotificationBanner>("en", List(Notice(NotificationSeverity.Warning)), service);
+        Assert.Contains("vt-banner", html);
+        Assert.Empty(service.Hides);
     }
 
     [Fact]
@@ -300,6 +409,7 @@ public sealed class NotificationsRenderingTests
         services.AddSingleton<INotificationsService>(service ?? new FakeNotices());
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<NotificationsState>();
+        services.AddSingleton<NavigationManager, TestNavigation>();
         services.AddSingleton(provider => new ComponentStatePersistenceManager(
             provider.GetRequiredService<ILogger<ComponentStatePersistenceManager>>()).State);
         services.AddSingleton<IJSRuntime, NoJs>();
@@ -340,6 +450,11 @@ public sealed class NotificationsRenderingTests
             builder.OpenComponent<NotificationBanner>(1);
             builder.CloseComponent();
         }
+    }
+
+    private sealed class TestNavigation : NavigationManager
+    {
+        public TestNavigation() => Initialize("http://localhost/", "http://localhost/");
     }
 
     private sealed class NoJs : IJSRuntime
