@@ -248,7 +248,7 @@ jobs:
           name: integration-test-results
           path: src/*.Test/TestResults/*.trx
 
-  # The Release WebUI publish test takes over ten minutes, so it runs beside integration.
+  # The Release WebUI publish test needs its own job (a few minutes), so it runs beside integration.
   release-publish:
     name: release-publish
     if: >-

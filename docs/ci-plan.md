@@ -26,7 +26,7 @@ Deploys: the development cluster runs Flux with a `GitRepository` on branch `v2`
 Facts that shape the design:
 
 - The repo is public, so standard GitHub-hosted runners are free. Runtime matters for feedback speed, not money.
-- The last unit run took about 5 minutes end to end; `VeloTime.Platform.Test` alone takes 2 min 14 s. The Release WebUI publish test adds over 10 minutes.
+- The last unit run took about 5 minutes end to end; `VeloTime.Platform.Test` alone takes 2 min 14 s. The Release WebUI publish test took over 10 minutes, almost all of it waiting for idle MSBuild nodes to release its output; with build servers disabled it takes about 3.
 - Without database variables about 285 tests skip (one unit run: Facilities.Api 36, Workers 63, Statistics.Api 43, Profiles.Api 35, ...).
 - Some PostgreSQL tests do not skip; they **return early and pass** (`if (string.IsNullOrWhiteSpace(admin)) return;` in Workers, Timing.Api, Facilities and Statistics.Api tests). A green run can hide them.
 - The old `integration` job set only six of the variables the tests read. It never set `VELOTIME_TEST_REDIS`, `VELOTIME_TEST_POSTGRES`, `PROFILES_TEST_POSTGRES_ADMIN_CONNECTION` or `VELOTIMER_PUBLIC_STATISTICS_POSTGRES`, so those tests never ran in CI.
@@ -65,7 +65,7 @@ Jobs:
 | `unit` | always | `dotnet test VeloTimer.sln` with no database variables, plus the Node tests. Uploads TRX and writes the job summary. | ~5 min |
 | `charts` | `charts/**` or `topology.json` changed (paths filter inside the job, not on the trigger) | Today's `charts-ci.yml` steps, for `v2` PRs too | ~1 min |
 | `integration` | base or ref is `v2`/`master`, PR not draft; or `workflow_call`/dispatch | PostgreSQL 18 (the UpCloud version, `terraform/database` in velotime-infra) + Valkey service containers, every test variable set, `VELOTIME_TEST_REQUIRE_INTEGRATION=true`, full `dotnet test` minus the publish test. Skip audit (below). | ~6-8 min |
-| `release-publish` | same as `integration` | `NotificationsPublishedAssetTests` alone (`VELOTIME_TEST_RELEASE_PUBLISH=true`), in parallel so it doesn't stretch the integration job | ~12 min |
+| `release-publish` | same as `integration` | `NotificationsPublishedAssetTests` alone (`VELOTIME_TEST_RELEASE_PUBLISH=true`), in parallel so it doesn't stretch the integration job | ~3 min (was ~17 min until its publish stopped waiting on idle MSBuild nodes) |
 | `ci-ok` | always (`if: always()`) | Fails unless every needed job succeeded or was skipped on purpose. **This is the only required check.** | seconds |
 
 A single aggregating check avoids the usual trap where a path- or branch-filtered job never reports and blocks a PR forever, and lets jobs change without editing branch rules.
