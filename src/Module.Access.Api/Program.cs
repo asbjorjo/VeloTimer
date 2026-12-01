@@ -4,6 +4,7 @@ using VeloTime.Module.Access;
 using VeloTime.Module.Access.Api;
 using VeloTime.Module.Access.Api.Endpoints;
 using VeloTime.Module.Access.Storage;
+using VeloTime.Module.Common;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
@@ -16,6 +17,7 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
+app.UsePersonalTokenScopes();
 app.UseAuthorization();
 app.MapDefaultEndpoints();
 if (!app.Environment.IsDevelopment())

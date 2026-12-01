@@ -33,7 +33,7 @@ internal static class RiderLiveEndpoints
 
     internal static void MapRiderLiveEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var live = endpoints.MapGroup("/me/live").RequireAuthorization().WithTags(["RiderLive"]);
+        var live = endpoints.MapGroup("/me/live").RequireAuthorization().AllowPersonalToken().WithTags(["RiderLive"]);
         live.MapGet("", Stream).WithName("StreamOwnLiveSession")
             .WithSummary("Stream the signed-in rider's live session as Server-Sent Events (session, sample, entry, revised, heartbeat)")
             .WithDescription(StreamDescription)
@@ -50,14 +50,14 @@ internal static class RiderLiveEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
 
-        endpoints.MapGet("/me/coached-riders", CoachedRiders).RequireAuthorization().WithTags(["RiderLive"])
+        endpoints.MapGet("/me/coached-riders", CoachedRiders).RequireAuthorization().AllowPersonalToken().WithTags(["RiderLive"])
             .WithName("ListCoachedRiders")
             .WithSummary("List the riders the signed-in user coaches (holds rider.view on), with their profile names, by name")
             .Produces<IReadOnlyList<RiderProfileDTO>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
 
-        var rider = endpoints.MapGroup("/riders/{riderId:guid}/live").RequireAuthorization().WithTags(["RiderLive"]);
+        var rider = endpoints.MapGroup("/riders/{riderId:guid}/live").RequireAuthorization().AllowPersonalToken().WithTags(["RiderLive"]);
         rider.MapGet("", StreamRider).WithName("StreamRiderLiveSession")
             .WithSummary("Stream a rider's live session as Server-Sent Events (the rider themself or their coach)")
             .WithDescription(StreamDescription + " The caller's rider.view grant is checked again every few minutes; the "
@@ -75,7 +75,7 @@ internal static class RiderLiveEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
 
-        endpoints.MapGet("/coach/live", StreamSquad).RequireAuthorization().WithTags(["RiderLive"]).WithName("StreamSquadLiveSessions")
+        endpoints.MapGet("/coach/live", StreamSquad).RequireAuthorization().AllowPersonalToken().WithTags(["RiderLive"]).WithName("StreamSquadLiveSessions")
             .WithSummary($"Stream the live sessions of up to {RiderLiveOptions.MaxSquadRiders} riders the caller coaches as one Server-Sent Events stream")
             .WithDescription("riders is a comma-separated list of rider ids; the caller needs rider.view on each. " + StreamDescription
                 + " Grants are checked again every few minutes; the stream ends when one is gone.")
@@ -141,6 +141,7 @@ internal static class RiderLiveEndpoints
         var resume = DateTimeOffset.TryParse(http.Request.Headers["Last-Event-ID"].ToString(), CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var after) ? after : (DateTimeOffset?)null;
         var user = http.User;
+        stillAllowed = WhileTokenValid(http, stillAllowed);
         var stream = new RiderLiveStream(storage, token => gate.RecheckAsync(user, token), riders, subscription, options.Value,
             json.Value.SerializerOptions, metrics, time, stillAllowed);
         return TypedResults.ServerSentEvents(stream.RunAsync(resume, cancellationToken));
@@ -164,6 +165,30 @@ internal static class RiderLiveEndpoints
             .OrderBy(r => r.ProfileName.Length == 0).ThenBy(r => r.ProfileName, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.UserId)
             .ToList();
         return TypedResults.Ok(riders);
+    }
+
+    /// <summary>
+    /// A stream opened with a personal access token also re-checks the token, so revoking it ends the stream (at the
+    /// next grant re-check). Keycloak tokens need nothing extra: own streams end with the stream, coach streams with
+    /// the token's expiry on the grant re-check.
+    /// </summary>
+    private static Func<CancellationToken, Task<bool>>? WhileTokenValid(HttpContext http, Func<CancellationToken, Task<bool>>? stillAllowed)
+    {
+        if (!PersonalTokenAuthentication.IsPersonalToken(http.User) || PersonalTokenAuthentication.BearerValue(http.Request) is not { } token)
+            return stillAllowed;
+        var tokens = http.RequestServices.GetRequiredService<IPersonalTokenResolver>();
+        return async cancellationToken =>
+        {
+            try
+            {
+                if (await tokens.ResolveAsync(token, cancellationToken) is null) return false;
+            }
+            catch (PersonalTokenUnavailableException)
+            {
+                // Access is briefly unreachable: keep streaming and check again next time.
+            }
+            return stillAllowed is null || await stillAllowed(cancellationToken);
+        };
     }
 
     private static Func<CancellationToken, Task<bool>> Recheck(IReadOnlyList<Guid> riders, ClaimsPrincipal user, Guid caller,

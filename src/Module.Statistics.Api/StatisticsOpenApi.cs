@@ -28,7 +28,10 @@ public static class StatisticsOpenApi
                 document.Components ??= new OpenApiComponents();
                 document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
                 document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
-                    { Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT" };
+                {
+                    Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT",
+                    Description = "A Keycloak access token, or a personal access token (vt_pat_...) on the RiderLive endpoints."
+                };
                 // TLS ends at the gateway, so the request the API sees is plain http. Leave servers out and Swagger
                 // UI calls the origin it was loaded from.
                 document.Servers = [];

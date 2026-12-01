@@ -5512,6 +5512,7 @@
     "securitySchemes": {
       "Bearer": {
         "type": "http",
+        "description": "A Keycloak access token, or a personal access token (vt_pat_...) on the RiderLive endpoints.",
         "scheme": "bearer",
         "bearerFormat": "JWT"
       }

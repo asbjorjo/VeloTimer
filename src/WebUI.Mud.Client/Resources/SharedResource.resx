@@ -1674,4 +1674,32 @@
   <data name="FacilitySubscriptionHistory" xml:space="preserve"><value>History</value></data>
   <data name="FacilitySubscriptionNoHistory" xml:space="preserve"><value>No changes yet.</value></data>
   <data name="FacilitySubscriptionLoadFailed" xml:space="preserve"><value>The subscription could not be loaded.</value></data>
+  <data name="TokensTitle" xml:space="preserve"><value>Personal access tokens</value></data>
+  <data name="TokensHelp" xml:space="preserve"><value>Tokens let your own apps and scripts read your live lap times, and those of riders you coach. Anyone with a token can read that data, so keep it secret.</value></data>
+  <data name="TokenCreate" xml:space="preserve"><value>New token</value></data>
+  <data name="TokenCreateHelp" xml:space="preserve"><value>Name the token after the app or script that will use it. It can read live sessions only.</value></data>
+  <data name="TokenName" xml:space="preserve"><value>Name</value></data>
+  <data name="TokenCreateSubmit" xml:space="preserve"><value>Create token</value></data>
+  <data name="TokenCreated" xml:space="preserve"><value>Token "{0}" created.</value></data>
+  <data name="TokenCopy" xml:space="preserve"><value>Copy token</value></data>
+  <data name="TokenCopied" xml:space="preserve"><value>Token copied.</value></data>
+  <data name="TokenCopyFailed" xml:space="preserve"><value>Could not copy. Select the token and copy it yourself.</value></data>
+  <data name="TokenShownOnce" xml:space="preserve"><value>Copy it now: the token is shown only once.</value></data>
+  <data name="TokensEmpty" xml:space="preserve"><value>No tokens yet</value></data>
+  <data name="TokenRevoke" xml:space="preserve"><value>Revoke</value></data>
+  <data name="TokenRevokeQuestion" xml:space="preserve"><value>Revoke token?</value></data>
+  <data name="TokenRevokeConfirm" xml:space="preserve"><value>Apps using "{0}" stop working at once.</value></data>
+  <data name="TokenRevokedNotice" xml:space="preserve"><value>Token "{0}" revoked.</value></data>
+  <data name="TokenRevoked" xml:space="preserve"><value>Revoked</value></data>
+  <data name="TokenExpired" xml:space="preserve"><value>Ended</value></data>
+  <data name="TokenCreatedOn" xml:space="preserve"><value>Created {0}</value></data>
+  <data name="TokenLastUsed" xml:space="preserve"><value>last used {0}</value></data>
+  <data name="TokenNeverUsed" xml:space="preserve"><value>never used</value></data>
+  <data name="TokenRevokedOn" xml:space="preserve"><value>revoked {0}</value></data>
+  <data name="TokenEnds" xml:space="preserve"><value>ends {0}</value></data>
+  <data name="TokenLimitReached" xml:space="preserve"><value>You have the most live tokens an account can hold. Revoke one to create another.</value></data>
+  <data name="TokenNotFound" xml:space="preserve"><value>That token no longer exists.</value></data>
+  <data name="AccessAuditKind_token_created" xml:space="preserve"><value>Token created</value></data>
+  <data name="AccessAuditKind_token_revoked" xml:space="preserve"><value>Token revoked</value></data>
+  <data name="AccessAuditKind_token_used" xml:space="preserve"><value>Token last used</value></data>
 </root>

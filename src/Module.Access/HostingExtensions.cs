@@ -14,6 +14,7 @@ public static class HostingExtensions
         // Snapshots live in the shared module cache; writes evict them for every service (README "Backend cache consistency").
         builder.AddModuleCache();
         builder.Services.AddScoped<AccessService>();
+        builder.Services.AddScoped<PersonalTokenService>();
         return builder;
     }
 }

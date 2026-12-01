@@ -260,9 +260,26 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
                     AuditOrder.InviteEnded));
             }
         }
+        // A rider's own object also records their personal access tokens: created, revoked and last used.
+        if (objectType == AccessObjectTypes.Rider && objectId is { } owner)
+        {
+            var tokens = db.PersonalTokens.AsNoTracking().Where(t => t.UserId == owner);
+            var tokenRows = (await tokens.OrderByDescending(t => t.CreatedAt).Take(limit).ToListAsync(cancellationToken))
+                .Concat(await tokens.Where(t => t.RevokedAt != null).OrderByDescending(t => t.RevokedAt).Take(limit).ToListAsync(cancellationToken))
+                .Concat(await tokens.Where(t => t.LastUsedAt != null).OrderByDescending(t => t.LastUsedAt).Take(limit).ToListAsync(cancellationToken))
+                .DistinctBy(t => t.Id).ToList();
+            foreach (var token in tokenRows)
+            {
+                AccessAuditEventDTO Event(DateTime at, string kind) => new(Utc(at), kind, token.Scopes, objectType, owner, owner, null, null,
+                    null, null, token.Id, token.Name);
+                events.Add((Event(token.CreatedAt, AccessAuditKinds.TokenCreated), AuditOrder.InviteCreated));
+                if (token.LastUsedAt is { } usedAt) events.Add((Event(usedAt, AccessAuditKinds.TokenUsed), AuditOrder.Granted));
+                if (token.RevokedAt is { } revokedAt) events.Add((Event(revokedAt, AccessAuditKinds.TokenRevoked), AuditOrder.Ended));
+            }
+        }
         // Newest first; at the same instant the later step of a flow comes first (an end, then the grant, then the invite step).
         return events.OrderByDescending(e => e.Event.At).ThenByDescending(e => e.Order)
-            .ThenBy(e => e.Event.GrantId ?? e.Event.InviteId).Take(limit).Select(e => e.Event).ToList();
+            .ThenBy(e => e.Event.GrantId ?? e.Event.InviteId ?? e.Event.TokenId).Take(limit).Select(e => e.Event).ToList();
     }
 
     /// <summary>The order of audit events that share a timestamp, earliest step first.</summary>

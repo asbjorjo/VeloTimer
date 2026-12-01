@@ -10,6 +10,7 @@ public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options) :
 {
     public DbSet<AccessGrant> Grants => Set<AccessGrant>();
     public DbSet<AccessInvite> Invites => Set<AccessInvite>();
+    public DbSet<PersonalAccessToken> PersonalTokens => Set<PersonalAccessToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -41,6 +42,18 @@ public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options) :
             entity.Property(i => i.Role).HasMaxLength(64).UseCollation("C");
             entity.Property(i => i.ObjectType).HasMaxLength(32).UseCollation("C");
             entity.HasIndex(i => new { i.ObjectType, i.ObjectId });
+        });
+
+        modelBuilder.Entity<PersonalAccessToken>(entity =>
+        {
+            entity.ToTable("personal_token");
+            entity.HasKey(t => t.Id);
+            entity.Property(t => t.Id).ValueGeneratedNever();
+            entity.Property(t => t.Name).HasMaxLength(PersonalTokenLimits.NameMaxLength);
+            entity.Property(t => t.SecretHash).HasMaxLength(32);
+            entity.Property(t => t.Scopes).HasMaxLength(200).UseCollation("C");
+            // The Account list and the per-user limit read a user's tokens.
+            entity.HasIndex(t => t.UserId);
         });
     }
 }

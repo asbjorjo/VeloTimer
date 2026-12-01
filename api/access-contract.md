@@ -24,6 +24,10 @@ Access always sees the real user.
 | `POST /api/access/invites/preview` | any user | `AccessInvitePreviewDTO(role, objectType, objectId, expiresAt, status)`; body `AccessInviteTokenRequest(token)` |
 | `POST /api/access/invites/accept` | any user | `AccessGrantDTO` for the caller; body `AccessInviteTokenRequest(token)` |
 | `GET /api/access/audit?objectType=&objectId=&limit=100` | managers of the object | `AccessAuditEventDTO[]`, newest first (`limit` 1 to 200, default 100); see [Audit](#audit) |
+| `GET /api/access/me/tokens` | any user (Keycloak token) | `PersonalTokenDTO[]`, the caller's tokens, newest first, revoked ones included; see [Personal access tokens](#personal-access-tokens) |
+| `POST /api/access/me/tokens` | any user (Keycloak token) | 201 `PersonalTokenCreatedDTO(token, value)`; body `CreatePersonalTokenRequest(name, expiresAt?, scopes?)`. The value is returned only here |
+| `DELETE /api/access/me/tokens/{id}` | the token's owner | `PersonalTokenDTO` (revoked); 404 `token_not_found` for anyone else's. Idempotent |
+| `GET /api/access/me/token` | a personal access token | `PersonalTokenIdentityDTO(tokenId, userId, scopes, expiresAt)`: what the bearer token stands for |
 
 "Managers of the object" means `access.manage` on it: platform admins for the platform, `facility-admin` (or a
 platform admin) for a facility, and only the rider themself for a rider. Platform admins cannot create coach
@@ -252,3 +256,35 @@ must carry authorization metadata unless it is in that host's explicit list of p
 `admin` segment can never be public. The lists hold only the health probes, the development OpenAPI document and the
 intentionally public reads (public statistics, notices, info screens and the BFF's public facility and layout
 reads); the Timing API has no public route beyond the probes and the OpenAPI document.
+
+## Personal access tokens
+
+Phase 5 of [docs/live-rider-feed-plan.md](../docs/live-rider-feed-plan.md): tokens riders create for their own apps
+and scripts, used instead of signing in with Keycloak. Model `PersonalAccessToken` (table `access.personal_token`).
+
+- **Format:** `vt_pat_<id>_<secret>`: the token id as 32 hex digits and a 32-byte random secret in base64url
+  (`PersonalTokenFormat`). Only the SHA-256 of the secret is stored; the value is shown once, on creation.
+- **Fields:** name (1 to 64 characters), scopes, optional end (`expiresAt`, must be in the future), created, last
+  used, revoked. Revoked rows are kept.
+- **Scopes:** only `live:read` (`PersonalTokenScopes`), the default: the live stream and live session reads,
+  for the owner's own data and riders who granted the owner `rider.view` (api/rider-sessions-contract.md "Live").
+  Unknown scopes are 400.
+- **Limit:** 10 live (not revoked, not ended) tokens per account; one more is 409 `token_limit`.
+- **Signing in:** a bearer starting `vt_pat_` goes to the `PersonalToken` scheme (Module.Common
+  `PersonalTokenAuthentication`), any other to the Keycloak JWT scheme. A malformed, unknown, revoked or ended token
+  is 401. The principal has `sub` set to the owner, one `scope` claim per scope and `velotime_token_id`.
+- **Where tokens work:** only on endpoints marked `AllowPersonalToken(scope)`; `UsePersonalTokenScopes` answers 403
+  (`WWW-Authenticate: Bearer error="insufficient_scope"`) everywhere else. In Access that is `GET /me/snapshot`
+  (`live:read`, so services can check the owner's grants with the same bearer) and `GET /me/token`. Tokens cannot
+  list, create or revoke tokens, or reach grants, invites or the audit.
+- **Resolution in services:** `HttpPersonalTokenResolver` calls `GET /api/access/me/token` with the token and
+  caches the answer for 30 seconds under `AccessCacheKeys.PersonalToken(tokenId)`, with the secret's hash so only the
+  same value matches. Revocation evicts that key through the cache backplane, so a revoked token stops at once.
+- **Use:** Access records `lastUsedAt` when it resolves a token, at most once a minute. With the 30-second cache in
+  services, it is accurate to about a minute.
+- **Audit:** the owner's rider object (`GET /api/access/audit?objectType=rider&objectId=<owner>`) also lists
+  `token_created`, `token_used` (the latest use) and `token_revoked`, with `tokenId`, `tokenName` and the scopes as
+  `role`. The WebUI's coach history leaves them out; the token list shows the same times.
+- **WebUI:** Account, Security lists, creates (name and optional end date) and revokes tokens through the BFF
+  (`/api/access/me/tokens`, antiforgery on writes). The value is shown once with a copy button.
+
