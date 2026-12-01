@@ -121,7 +121,7 @@ Expected wall time per PR: ~5 min for a PR into a feature branch, ~12-14 min for
 
 ## Rollout
 
-0. Done: release workflows can push with a GitHub App token (#254). The app still has to be created and added as a bypass actor before step 3 adds the `v2` ruleset.
+0. Done: release workflows push with a GitHub App token (#254, #271). The app still has to be added as a bypass actor when step 3 adds the `v2` ruleset.
 1. Done (#266): `ci.yml` with `checks`, `unit`, `charts`, `ci-ok`. Make `ci-ok` required on `v2`.
 2. Done (#268): `IntegrationEnvironment` helper and test refactor; `integration` + `release-publish` jobs with the skip audit. Fix whatever the newly enabled Redis/Profiles/public-statistics tests turn up.
 3. Gate `development-release.yml` on `ci.yml` (CI no longer runs separately on pushes to `v2`); add the `v2` ruleset requiring `ci-ok` and `pr-title`, with the release bot app as bypass actor.
