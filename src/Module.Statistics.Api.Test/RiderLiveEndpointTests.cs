@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using VeloTime.Module.Access.Interface;
+using VeloTime.Module.Access.Interface.Data;
 using VeloTime.Module.Common;
 using VeloTime.TestSupport;
 using VeloTime.Module.Statistics.Interface.Data;
@@ -30,7 +31,7 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
     private readonly Guid rider = Guid.NewGuid();
     private readonly Guid other = Guid.NewGuid();
     private readonly Guid coach = Guid.NewGuid();
-    private readonly RevocableAccessSource access = new();
+    private readonly RevocableAccessSource access;
     private readonly DateTime now = DateTime.UtcNow;
     private readonly StatisticsItem lap = new() { Id = Guid.NewGuid(), Name = "Lap", Distance = 250 };
     private readonly StatisticsApiFactory factory;
@@ -38,6 +39,7 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
 
     public RiderLiveEndpointTests()
     {
+        access = new RevocableAccessSource(tokens);
         factory = new()
         {
             ConfigureAdditionalServices = services =>
@@ -53,9 +55,24 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
                 foreach (var descriptor in services.Where(d => d.ServiceType == typeof(IAccessSnapshotSource)).ToList())
                     services.Remove(descriptor);
                 services.AddSingleton<IAccessSnapshotSource>(access);
+                // Personal tokens: the selector stays the default and forwards everything else to the test scheme;
+                // Access answers token lookups through a fake handler.
+                services.PostConfigure<Microsoft.AspNetCore.Authentication.AuthenticationOptions>(options =>
+                {
+                    options.DefaultScheme = PersonalTokenAuthentication.SelectorScheme;
+                    options.DefaultAuthenticateScheme = PersonalTokenAuthentication.SelectorScheme;
+                    options.DefaultChallengeScheme = PersonalTokenAuthentication.SelectorScheme;
+                    options.DefaultForbidScheme = PersonalTokenAuthentication.SelectorScheme;
+                });
+                services.PostConfigure<Microsoft.AspNetCore.Authentication.PolicySchemeOptions>(PersonalTokenAuthentication.SelectorScheme,
+                    options => options.ForwardDefaultSelector = context =>
+                        PersonalTokenFormat.LooksLikeToken(PersonalTokenAuthentication.BearerValue(context.Request))
+                            ? PersonalTokenAuthentication.Scheme : TestAuthenticationHandler.AuthenticationSchemeName);
+                services.AddHttpClient(HttpAccessSnapshotSource.ClientName).ConfigurePrimaryHttpMessageHandler(() => tokens);
             }
         };
     }
+    private readonly FakeAccessTokens tokens = new();
     private RidingSession live = null!;
     private RidingSession earlier = null!;
     private SimpleStatisticsItemConfig config = null!;
@@ -303,6 +320,64 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
         Assert.False(cancel.IsCancellationRequested, "The stream should end on the grant re-check, not the test timeout.");
     }
 
+    [Fact]
+    public async Task PersonalTokenReadsTheLiveEndpointsOnly()
+    {
+        using var client = TokenClient(tokens.Issue(rider));
+        Assert.Equal(live.Id, (await client.GetFromJsonAsync<RiderLiveSessionDTO>($"{Root}/session", Json))!.Session.Id);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/statistics/me/coached-riders")).StatusCode);
+        // Resolved once through Access, then from the 30-second cache.
+        Assert.Equal(1, tokens.Calls);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/statistics/me/session-items")).StatusCode);
+
+        using var unknown = TokenClient($"vt_pat_{Guid.NewGuid():N}_secret");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await unknown.GetAsync($"{Root}/session")).StatusCode);
+        using var unscoped = TokenClient(tokens.Issue(rider, scopes: []));
+        Assert.Equal(HttpStatusCode.Forbidden, (await unscoped.GetAsync($"{Root}/session")).StatusCode);
+        using var expired = TokenClient(tokens.Issue(rider, expiresAt: DateTimeOffset.UtcNow.AddMinutes(-1)));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await expired.GetAsync($"{Root}/session")).StatusCode);
+    }
+
+    [Fact]
+    public async Task PersonalTokenFollowsOnlyRidersWhoGrantedItsOwner()
+    {
+        tokens.Coached[coach] = [rider];
+        using var client = TokenClient(tokens.Issue(coach));
+        Assert.Equal(live.Id, (await client.GetFromJsonAsync<RiderLiveSessionDTO>($"/api/statistics/riders/{rider:D}/live/session", Json))!.Session.Id);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/statistics/riders/{other:D}/live/session")).StatusCode);
+        var riders = (await client.GetFromJsonAsync<List<RiderProfileDTO>>("/api/statistics/me/coached-riders", Json))!;
+        Assert.Equal([rider], riders.Select(r => r.UserId));
+    }
+
+    [Fact]
+    public async Task PersonalTokenStreamEndsWhenTheTokenIsRevoked()
+    {
+        var token = tokens.Issue(rider);
+        using var client = TokenClient(token);
+        using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var response = await client.GetAsync(Root, HttpCompletionOption.ResponseHeadersRead, cancel.Token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await using var stream = await response.Content.ReadAsStreamAsync(cancel.Token);
+        await using var events = SseParser.Create(stream).EnumerateAsync(cancel.Token).GetAsyncEnumerator(cancel.Token);
+        await NextAsync(events, RiderLiveEvents.Session);
+
+        // Access marks the token revoked and evicts the services' cached resolution.
+        tokens.Revoke(token);
+        Assert.True(PersonalTokenFormat.TryParse(token, out var id, out _));
+        await factory.Services.GetRequiredService<Microsoft.Extensions.Caching.Hybrid.HybridCache>()
+            .RemoveAsync(AccessCacheKeys.PersonalToken(id));
+        while (await events.MoveNextAsync()) Assert.NotEqual(RiderLiveEvents.Session, events.Current.EventType);
+        Assert.False(cancel.IsCancellationRequested, "The stream should end on the token re-check, not the test timeout.");
+    }
+
+    private HttpClient TokenClient(string token)
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
+        return client;
+    }
+
     private static async Task<SseItem<string>> NextAsync(IAsyncEnumerator<SseItem<string>> events, string? type)
     {
         Assert.True(await events.MoveNextAsync(), "The stream ended early.");
@@ -346,14 +421,52 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
     };
 
     /// <summary>The test principal's grants until <see cref="Revoked"/> is set, then none (a coach grant was revoked).</summary>
-    private sealed class RevocableAccessSource : IAccessSnapshotSource
+    private sealed class RevocableAccessSource(FakeAccessTokens tokens) : IAccessSnapshotSource
     {
         public volatile bool Revoked;
 
-        public Task<AccessSnapshotDTO> LoadAsync(ClaimsPrincipal user, CancellationToken cancellationToken) =>
-            Task.FromResult(Revoked ? AccessSnapshotDTO.Empty(AdministrationAuthorization.UserId(user) ?? Guid.Empty)
-                : LegacyTestAccess.Snapshot(user));
+        public Task<AccessSnapshotDTO> LoadAsync(ClaimsPrincipal user, CancellationToken cancellationToken)
+        {
+            var id = AdministrationAuthorization.UserId(user) ?? Guid.Empty;
+            if (Revoked) return Task.FromResult(AccessSnapshotDTO.Empty(id));
+            if (!PersonalTokenAuthentication.IsPersonalToken(user)) return Task.FromResult(LegacyTestAccess.Snapshot(user));
+            // A personal token's grants are its owner's, as Access answers them for the token.
+            var snapshot = AccessSnapshotDTO.Empty(id);
+            snapshot.Permissions = tokens.Coached.GetValueOrDefault(id, [])
+                .Select(rider => new AccessPermissionEntry(AccessPermissions.RiderView, AccessObjectTypes.Rider, rider)).ToList();
+            return Task.FromResult(snapshot);
+        }
 
         public bool Cacheable => false;
+    }
+
+    /// <summary>Access's <c>GET /api/access/me/token</c> for issued personal tokens; counts the lookups.</summary>
+    private sealed class FakeAccessTokens : HttpMessageHandler
+    {
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, PersonalTokenIdentityDTO> issued = new();
+        private int calls;
+        public int Calls => calls;
+        public Dictionary<Guid, List<Guid>> Coached { get; } = [];
+
+        public string Issue(Guid user, IReadOnlyList<string>? scopes = null, DateTimeOffset? expiresAt = null)
+        {
+            var id = Guid.NewGuid();
+            var value = PersonalTokenFormat.Format(id, Convert.ToHexString(Guid.NewGuid().ToByteArray()));
+            issued[value] = new PersonalTokenIdentityDTO(id, user, scopes ?? [PersonalTokenScopes.LiveRead], expiresAt);
+            return value;
+        }
+
+        public void Revoke(string value) => issued.TryRemove(value, out _);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri?.AbsolutePath != AccessRoutes.MyPersonalToken)
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            Interlocked.Increment(ref calls);
+            var value = request.Headers.Authorization?.Parameter ?? "";
+            return Task.FromResult(issued.TryGetValue(value, out var identity) && (identity.ExpiresAt is not { } end || end > DateTimeOffset.UtcNow)
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(identity) }
+                : new HttpResponseMessage(HttpStatusCode.Unauthorized));
+        }
     }
 }

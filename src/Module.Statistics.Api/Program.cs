@@ -1,4 +1,5 @@
 using System.Reflection;
+using VeloTime.Module.Common;
 using VeloTime.Module.Statistics;
 using VeloTime.Module.Statistics.Api;
 using VeloTime.Module.Statistics.Api.Endpoints;
@@ -9,6 +10,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 
 builder.AddModuleAuthentication();
+// Personal access tokens (docs/live-rider-feed-plan.md): resolved through Access, accepted on the live endpoints only.
+builder.Services.AddPersonalTokenAuthentication<HttpPersonalTokenResolver>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient<ICoursePointReferences, CoursePointReferences>(client =>
     client.BaseAddress = new Uri("https+http://module-facilities-api"));
@@ -41,6 +44,7 @@ builder.Services.AddHostedService(provider => provider.GetRequiredService<RiderL
 var app = builder.Build();
 
 app.UseAuthentication();
+app.UsePersonalTokenScopes();
 app.UseAuthorization();
 app.MapDefaultEndpoints();
 app.MapStatisticsEndpoints();
