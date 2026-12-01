@@ -75,6 +75,9 @@ public static class AccessProblemCodes
     public const string InviteUnavailable = "invite_unavailable";
     public const string AlreadyGranted = "already_granted";
     public const string GrantNotFound = "grant_not_found";
+    public const string TokenNotFound = "token_not_found";
+    public const string TokenLimit = "token_limit";
+    public const string InvalidToken = "invalid_token";
 }
 
 public static class AccessRoutes
@@ -87,4 +90,9 @@ public static class AccessRoutes
     public const string InvitePreview = "/api/access/invites/preview";
     public const string InviteAccept = "/api/access/invites/accept";
     public const string Audit = "/api/access/audit";
+    /// <summary>The caller's personal access tokens (signed in with Keycloak; tokens cannot manage tokens).</summary>
+    public const string MyPersonalTokens = "/api/access/me/tokens";
+    public const string MyPersonalTokenById = "/api/access/me/tokens/{id:guid}";
+    /// <summary>Called with a personal access token as the bearer: what the token stands for.</summary>
+    public const string MyPersonalToken = "/api/access/me/token";
 }

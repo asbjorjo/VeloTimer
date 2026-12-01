@@ -15,7 +15,18 @@ public static class AccessEndpoints
             .ProducesProblem(401).ProducesProblem(403);
 
         api.MapGet(AccessRoutes.MySnapshot, MySnapshot).WithName("GetMyAccessSnapshot")
-            .WithSummary("The caller's grant-based permissions; services merge the token's realm roles themselves");
+            .WithSummary("The caller's grant-based permissions; services merge the token's realm roles themselves")
+            .AllowPersonalToken();
+        api.MapGet(AccessRoutes.MyPersonalToken, MyPersonalToken).WithName("GetMyPersonalToken")
+            .WithSummary("With a personal access token as the bearer: the token's id, owner, scopes and end. Services resolve presented tokens through it")
+            .AllowPersonalToken(scope: null);
+        api.MapGet(AccessRoutes.MyPersonalTokens, ListPersonalTokens).WithName("ListMyPersonalTokens")
+            .WithSummary("The caller's personal access tokens, newest first, revoked ones included");
+        api.MapPost(AccessRoutes.MyPersonalTokens, CreatePersonalToken).WithName("CreateMyPersonalToken")
+            .WithSummary("Creates a personal access token for the caller; its value is returned only here")
+            .ProducesProblem(400).ProducesProblem(409);
+        api.MapDelete(AccessRoutes.MyPersonalTokenById, RevokePersonalToken).WithName("RevokeMyPersonalToken")
+            .WithSummary("Revokes one of the caller's personal access tokens; it stops working at once").ProducesProblem(404);
         api.MapGet(AccessRoutes.Grants, ListGrants).WithName("ListAccessGrants")
             .WithSummary("Grants on one object (objectType, objectId), or the caller's own live grants with mine=true")
             .ProducesProblem(400);
@@ -52,6 +63,25 @@ public static class AccessEndpoints
         var id = AdministrationAuthorization.UserId(user);
         return TypedResults.Ok(id is { } userId ? await service.SnapshotAsync(userId, ct) : AccessSnapshotDTO.Empty(Guid.Empty));
     }
+
+    private static Results<Ok<PersonalTokenIdentityDTO>, ForbidHttpResult> MyPersonalToken(ClaimsPrincipal user) =>
+        PersonalTokenAuthentication.Identity(user) is { } identity ? TypedResults.Ok(identity) : TypedResults.Forbid();
+
+    private static Guid Owner(ClaimsPrincipal user) =>
+        AdministrationAuthorization.UserId(user) ?? throw new AccessException(AccessProblemCodes.Forbidden, 403, "A user account is required.");
+
+    private static async Task<Ok<IReadOnlyList<PersonalTokenDTO>>> ListPersonalTokens(ClaimsPrincipal user, PersonalTokenService tokens,
+        CancellationToken ct) => TypedResults.Ok(await tokens.ListAsync(Owner(user), ct));
+
+    private static async Task<Created<PersonalTokenCreatedDTO>> CreatePersonalToken(CreatePersonalTokenRequest request, ClaimsPrincipal user,
+        PersonalTokenService tokens, CancellationToken ct)
+    {
+        var created = await tokens.CreateAsync(Owner(user), request, ct);
+        return TypedResults.Created($"{AccessRoutes.MyPersonalTokens}/{created.Token.Id}", created);
+    }
+
+    private static async Task<Ok<PersonalTokenDTO>> RevokePersonalToken(Guid id, ClaimsPrincipal user, PersonalTokenService tokens,
+        CancellationToken ct) => TypedResults.Ok(await tokens.RevokeAsync(Owner(user), id, ct));
 
     private static async Task<Ok<IReadOnlyList<AccessGrantDTO>>> ListGrants(ClaimsPrincipal user, IAccessSnapshotResolver resolver,
         AccessService service, CancellationToken ct, string? objectType = null, Guid? objectId = null, bool mine = false,

@@ -170,6 +170,8 @@ public static class AccessCacheKeys
 {
     public static string Snapshot(Guid userId) => $"velotime:access:snapshot:v1:{userId:N}";
     public const string SnapshotTag = "velotime:access:snapshot";
+    /// <summary>A service's cached resolution of one personal access token; Access evicts it on revocation.</summary>
+    public static string PersonalToken(Guid tokenId) => $"velotime:access:pat:v1:{tokenId:N}";
 }
 
 /// <summary>
