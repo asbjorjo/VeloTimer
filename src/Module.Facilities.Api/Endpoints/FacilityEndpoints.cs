@@ -137,7 +137,18 @@ internal static class FacilityEndpoints
         storage.RemoveRange(await storage.Set<FacilitySubscription>().Where(row => row.FacilityId == id).ToListAsync(cancellationToken));
         storage.RemoveRange(await storage.Set<FacilitySubscriptionChange>().Where(row => row.FacilityId == id).ToListAsync(cancellationToken));
         storage.Remove(facility);
-        await storage.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await storage.SaveChangesAsync(cancellationToken);
+        }
+        // A layout or association added after the checks above blocks the delete through ON DELETE RESTRICT:
+        // PostgreSQL 18 reports it as 23001 restrict_violation, older versions as 23503 foreign_key_violation.
+        catch (DbUpdateException exception) when (exception.InnerException is Npgsql.PostgresException
+                   { SqlState: Npgsql.PostgresErrorCodes.RestrictViolation or Npgsql.PostgresErrorCodes.ForeignKeyViolation })
+        {
+            return TypedResults.Problem(detail: "This facility gained course layouts or timing associations while deleting; reload and try again.",
+                statusCode: 409);
+        }
         return TypedResults.NoContent();
     }
 }

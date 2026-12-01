@@ -27,16 +27,16 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         await test.ClickSort("duration");
         Assert.Equal(AdminStatisticsEntriesSort.Duration, test.Last.Sort);
         Assert.Equal(AdminStatisticsEntriesSortOrder.Ascending, test.Last.Order);
+        // Each header edit applies after its 350 ms debounce; wait for it rather than a fixed delay.
         await test.Edit(0, "-00:00:01.0000001");
-        await test.Settle();
-        Assert.Equal(TimeSpan.FromTicks(-10000001), test.Last.MinDuration);
+        await test.WaitForLast(request => request.MinDuration == TimeSpan.FromTicks(-10000001));
         await test.Edit(1, "00:00:02");
-        await test.Settle();
-        Assert.Equal(TimeSpan.FromSeconds(2), test.Last.MaxDuration);
+        await test.WaitForLast(request => request.MaxDuration == TimeSpan.FromSeconds(2));
         await test.Validity(false);
         await test.Edit(2, "10");
-        await test.Settle();
+        await test.WaitForLast(request => request.MinSpeedMetresPerSecond.HasValue);
         await test.Edit(3, "20");
+        await test.WaitForLast(request => request.MaxSpeedMetresPerSecond.HasValue);
         await test.Settle();
         var criteria = test.Last;
         await test.ClickText("Next results");
@@ -83,6 +83,7 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         await test.Edit(2, "2");
         await test.Edit(2, draft);
         Assert.Equal(count, test.Queries.Count); // oninput is not an immediate request
+        await test.WaitForQueries(count + 1);
         await test.Settle();
         Assert.Equal(count + 1, test.Queries.Count);
         Assert.Equal(si, test.Last.MinSpeedMetresPerSecond!.Value, 9);
@@ -114,6 +115,7 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         // The cleared range is submitted after the debounce; a fixed wait is flaky on loaded runners.
         await test.WaitForLast(request => request.MinSpeedMetresPerSecond is null && request.MaxSpeedMetresPerSecond is null);
         await test.Edit(0, "00:00:02");
+        await test.WaitForLast(request => request.MinDuration == TimeSpan.FromSeconds(2));
         await test.Settle();
         var validRange = test.Last;
         var beforeInvalidDuration = test.Queries.Count;
@@ -126,11 +128,9 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         }
         await test.Edit(0, "");
         await test.Edit(1, "");
-        await test.Settle();
-        Assert.Null(test.Last.MinDuration);
-        Assert.Null(test.Last.MaxDuration);
+        await test.WaitForLast(request => request.MinDuration is null && request.MaxDuration is null);
         await test.Edit(0, "-00:00:01");
-        await test.Settle();
+        await test.WaitForLast(request => request.MinDuration == TimeSpan.FromSeconds(-1));
         await test.ClickSort("speed");
         var headers = test.Last;
         await test.ClickText("Apply filters");

@@ -130,6 +130,40 @@ public sealed class OwnershipOutboxTests : IAsyncLifetime
     }
 
     [PostgreSqlOutboxFact]
+    public async Task SubMicrosecondRequestInstantsAreStoredAndPublishedAtMicroseconds()
+    {
+        var from = new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero).AddTicks(7);
+        var to = from.AddDays(1).AddTicks(1);
+        var ownerId = Request().OwnerId;
+        var host = await StartHost(new TestSender { Available = false });
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var service = scope.ServiceProvider.GetRequiredService<TransponderOwnershipService>();
+            await service.SaveAsync(null, new SaveTransponderOwnershipRequest(transponderId, ownerId, from, to), CancellationToken.None);
+            await service.RegisterAsync(new RegisterTransponderRequest("HT-24423", from, to), ownerId, CancellationToken.None);
+        }
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            // Registering the same period again reads the stored microseconds; it must stay a no-op, not a
+            // "shortens your ownership" confirmation, and publish nothing.
+            var again = await scope.ServiceProvider.GetRequiredService<TransponderOwnershipService>()
+                .RegisterAsync(new RegisterTransponderRequest("HT-24423", from, to), ownerId, CancellationToken.None);
+            Assert.False(again.RequiresConfirmation);
+        }
+        await using var readerScope = host.Services.CreateAsyncScope();
+        var storage = readerScope.ServiceProvider.GetRequiredService<TimingDbContext>();
+        var saved = await storage.Set<TransponderOwner>().AsNoTracking().ToListAsync();
+        var published = (await ReadEvents()).Select(change => Assert.Single(change.Changes).After!).ToList();
+        Assert.Equal(2, published.Count);
+        Assert.All(saved, owner =>
+        {
+            Assert.Equal(from.AddTicks(-7).UtcDateTime, owner.OwnedFrom);
+            Assert.Equal(from.AddTicks(-7).AddDays(1).UtcDateTime, owner.OwnedTo);
+            Assert.Contains(TransponderOwnershipService.ToDto(owner), published);
+        });
+    }
+
+    [PostgreSqlOutboxFact]
     public async Task SerializationFailureRollsBackOwnershipBeforeOutboxInsert()
     {
         var sender = new TestSender();
