@@ -91,7 +91,10 @@ public sealed class NotificationsPublishFixture : IAsyncLifetime
         foreach (var argument in new[]
         {
             "publish", "src/WebUI.Mud/VeloTime.WebUI.Mud.csproj",
-            "--configuration", "Release", "--no-restore", "--output", Output, "--verbosity", "quiet"
+            "--configuration", "Release", "--no-restore", "--output", Output, "--verbosity", "quiet",
+            // Build servers and reused MSBuild nodes inherit the redirected output and keep it
+            // open until their 15-minute idle timeout, so reading it to the end waited that long.
+            "--disable-build-servers"
         }) start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not publish WebUI.");
         var stdout = process.StandardOutput.ReadToEndAsync();
