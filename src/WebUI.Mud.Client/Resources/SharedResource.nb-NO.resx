@@ -1586,6 +1586,12 @@
   <data name="TodayMostLaps" xml:space="preserve"><value>Flest runder</value></data>
   <data name="TodayMostLapsUnit" xml:space="preserve"><value>runder</value></data>
   <data name="TodayMostLapsTied" xml:space="preserve"><value>{0} +{1}</value></data>
+  <data name="TodayShowingYesterday" xml:space="preserve"><value>Ingen aktivitet ennå i dag, så her vises i går. Dagens resultater dukker opp her så snart noen sykler.</value></data>
+  <data name="YesterdayFastest" xml:space="preserve"><value>Raskest i går</value></data>
+  <data name="YesterdayRiders" xml:space="preserve"><value>Ryttere i går</value></data>
+  <data name="YesterdaySessions" xml:space="preserve"><value>Økter i går</value></data>
+  <data name="YesterdayDistance" xml:space="preserve"><value>Distanse i går</value></data>
+  <data name="YesterdayBest" xml:space="preserve"><value>Gårsdagens beste</value></data>
   <data name="LiveTitle" xml:space="preserve"><value>Direkte</value></data>
   <data name="LiveDescription" xml:space="preserve"><value>Rundetidene dine mens du sykler. Åpne siden på mobilen, eller la en trener holde den ved banen.</value></data>
   <data name="LiveSince" xml:space="preserve"><value>sykler siden {0}</value></data>

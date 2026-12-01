@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-01",
+      "title": {
+        "en": "Yesterday on Today, until the day gets going",
+        "nb": "I går på I dag, til dagen kommer i gang"
+      },
+      "items": [
+        {
+          "audience": "everyone",
+          "en": "Before anyone has ridden today, the Today page shows yesterday's fastest times, most laps and activity instead of an empty page, with a note saying so. It switches to today as soon as someone rides.",
+          "nb": "Før noen har syklet i dag, viser I dag-siden gårsdagens raskeste tider, flest runder og aktivitet i stedet for en tom side, med en merknad om det. Den bytter til i dag så snart noen sykler."
+        }
+      ]
+    },
+    {
       "date": "2026-11-30",
       "title": {
         "en": "Coaches, info screens and your own settings",
