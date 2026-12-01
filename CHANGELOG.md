@@ -21,6 +21,17 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.124"></a>
+## [2.1.0-alpha.124](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.124) (2026-12-01)
+
+### Features
+
+* **webui:** show distances over 100 km without decimals ([#280](https://www.github.com/asbjorjo/VeloTimer/issues/280)) ([16277d3](https://www.github.com/asbjorjo/VeloTimer/commit/16277d39865df2a9aa0d14a62301bba5d5816924))
+
+### Bug Fixes
+
+* **webui:** visible facilities for signed-out visitors and a disabled label for admins ([#281](https://www.github.com/asbjorjo/VeloTimer/issues/281)) ([96bd667](https://www.github.com/asbjorjo/VeloTimer/commit/96bd667bcba1d59ba960306cc2e2c847e25b43ff))
+
 <a name="2.1.0-alpha.123"></a>
 ## [2.1.0-alpha.123](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.123) (2026-12-01)
 
