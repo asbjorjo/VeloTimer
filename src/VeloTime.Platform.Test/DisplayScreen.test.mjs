@@ -170,6 +170,25 @@ test("start: displays.not_found reloads only after the screen document answers w
     }
 });
 
+test("start: facility.subscription_inactive reloads onto the inactive page, which answers 402 with the marker", async () => {
+    const inactive = () => response(402, {
+        headers: { "Content-Type": "application/problem+json" },
+        body: JSON.stringify({ status: 402, code: "facility.subscription_inactive" })
+    });
+    const env = screen({ pages: [10], routes: url => url === "/display/sample" ? response(402, { headers: { "X-VeloTime-Display": "1" } }) : inactive() });
+    await env.advance(10_000);
+    assert.equal(env.reloads.length, 1);
+
+    // A 402 with another code, or a probe 402 without the marker, is not ours.
+    const other = screen({ pages: [10], routes: () => response(402, { headers: { "Content-Type": "application/problem+json" }, body: "{\"code\":\"displays.not_found\"}" }) });
+    await other.advance(10_000);
+    assert.deepEqual(other.reloads, []);
+    assert.equal(other.handle.state().failures, 1);
+    const proxy = screen({ pages: [10], routes: url => url === "/display/sample" ? response(402) : inactive() });
+    await proxy.advance(10_000);
+    assert.deepEqual(proxy.reloads, []);
+});
+
 test("start: a new display version reloads once the screen document answers 200", async () => {
     let probeStatus = 503;
     const env = screen({ pages: [10], routes: url => url === "/display/sample"

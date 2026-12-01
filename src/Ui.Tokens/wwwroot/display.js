@@ -11,10 +11,12 @@ export const MaximumBackoffMs = 60_000;
 export const NightlyReloadHour = 3;
 export const RequestTimeoutMs = 10_000;
 export const DefaultPageSeconds = 15;
-/** Header on every VeloTime /display/{slug} answer, including its 404 and 503 pages. */
+/** Header on every VeloTime /display/{slug} answer, including its 402, 404 and 503 pages. */
 export const MarkerHeader = "X-VeloTime-Display";
 /** Problem code of a frame 404 for an unknown or disabled display (DisplayErrorCodes.NotFound). */
 export const NotFoundCode = "displays.not_found";
+/** Problem code of a frame 402 while Info screens is off at the display's facility (DisplayErrorCodes.FacilityInactive). */
+export const InactiveCode = "facility.subscription_inactive";
 
 /** Delay before the next poll: the refresh interval, doubled per consecutive failure, at most 60 s. */
 export function backoffDelay(failures, refreshSeconds) {
@@ -72,17 +74,22 @@ export function versionChanged(pageVersion, responseVersion) {
         String(responseVersion) !== String(pageVersion);
 }
 
-/** True for VeloTime's own frame 404 (problem+json with the displays.not_found code), not a proxy's 404. */
+/**
+ * True for VeloTime's own frame answer that the screen should reload onto its message page: a 404 with the
+ * displays.not_found code, or a 402 with the facility.subscription_inactive code. Not a proxy's 404 or 402.
+ */
 export async function isDisplayNotFound(response) {
-    if (response.status !== 404) return false;
+    const expected = response.status === 404 ? NotFoundCode : response.status === 402 ? InactiveCode : null;
+    if (!expected) return false;
     const type = response.headers.get("Content-Type") || "";
     if (!type.toLowerCase().startsWith("application/problem+json")) return false;
-    try { return (await response.json())?.code === NotFoundCode; } catch { return false; }
+    try { return (await response.json())?.code === expected; } catch { return false; }
 }
 
 /** True when a probe of the screen document shows that reloading lands on a VeloTime page with its script or refresh. */
 export function screenAnswers(response) {
-    return response.status === 200 || (response.status === 404 && response.headers.get(MarkerHeader) === "1");
+    return response.status === 200 ||
+        ((response.status === 404 || response.status === 402) && response.headers.get(MarkerHeader) === "1");
 }
 
 function defaultCreateFrame(html) {
@@ -174,7 +181,7 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
         try {
             const response = await request(`/bff/displays/${encodeURIComponent(slug)}/frame?page=${index}`,
                 cached ? { "If-None-Match": cached.etag } : {});
-            if (response.status === 404 && await isDisplayNotFound(response)) { await requestReload(); return; }
+            if ((response.status === 404 || response.status === 402) && await isDisplayNotFound(response)) { await requestReload(); return; }
             if (response.status === 304 && cached) {
                 if (index === page) showCached();
                 markOnline();

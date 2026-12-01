@@ -26,6 +26,9 @@ public sealed class DisplaysApiFactory(PostgresFixture database) : WebApplicatio
     public TestReferences References { get; } = new();
     public FakeDependencies Dependencies { get; } = new();
     public RecordingHybridCache Cache { get; } = new();
+    /// <summary>The Facilities visibility snapshot (starts the host).</summary>
+    public TestFacilityVisibility Visibility => Services.GetRequiredService<VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility>() as TestFacilityVisibility
+        ?? throw new InvalidOperationException("The test visibility is not registered.");
 
     public string CreateToken(params Claim[] claims)
     {
@@ -64,6 +67,8 @@ public sealed class DisplaysApiFactory(PostgresFixture database) : WebApplicatio
             services.AddSingleton(Dependencies.StatisticsClient());
             RemoveAll<VeloTime.Module.Facilities.Client.IFacilitiesClient>(services);
             services.AddSingleton(Dependencies.FacilitiesClient());
+            RemoveAll<VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility>(services);
+            services.AddSingleton<VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility>(provider => new TestFacilityVisibility(provider));
             var contextRegistrations = new[]
             {
                 typeof(DisplaysDbContext), typeof(DbContextOptions<DisplaysDbContext>),
