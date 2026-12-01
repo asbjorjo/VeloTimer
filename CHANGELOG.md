@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.128"></a>
+## [2.1.0-alpha.128](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.128) (2026-12-01)
+
+### Bug Fixes
+
+* **messaging:** batch outbox sends, add outbox backlog metrics, hold more rider sessions ([#287](https://www.github.com/asbjorjo/VeloTimer/issues/287)) ([66456e7](https://www.github.com/asbjorjo/VeloTimer/commit/66456e717ed4abdfd5f45e8640592989a2d61e6c))
+
 <a name="2.1.0-alpha.127"></a>
 ## [2.1.0-alpha.127](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.127) (2026-12-01)
 
