@@ -29,6 +29,11 @@ env:
 jobs:
   checks:
     name: checks
+    # The draft v2 -> master PR is updated by every push to v2, which Development Release has
+    # already tested with the full suite. It runs CI once it is marked ready for review.
+    if: >-
+      !(github.event_name == 'pull_request' && github.event.pull_request.draft &&
+      github.head_ref == 'v2')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -72,6 +77,11 @@ jobs:
 
   unit:
     name: unit
+    # The draft v2 -> master PR is updated by every push to v2, which Development Release has
+    # already tested with the full suite. It runs CI once it is marked ready for review.
+    if: >-
+      !(github.event_name == 'pull_request' && github.event.pull_request.draft &&
+      github.head_ref == 'v2')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -120,6 +130,11 @@ jobs:
 
   charts:
     name: charts
+    # The draft v2 -> master PR is updated by every push to v2, which Development Release has
+    # already tested with the full suite. It runs CI once it is marked ready for review.
+    if: >-
+      !(github.event_name == 'pull_request' && github.event.pull_request.draft &&
+      github.head_ref == 'v2')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
