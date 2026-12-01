@@ -181,7 +181,7 @@ jobs:
         env:
           PUBLISH_REF: ${{ github.ref }}
         run: |
-          for attempt in 1 2 3; do
+          for _ in 1 2 3; do
             if git push origin "HEAD:$PUBLISH_REF"; then exit 0; fi
             git fetch --quiet origin "$PUBLISH_REF"
             git rebase FETCH_HEAD
