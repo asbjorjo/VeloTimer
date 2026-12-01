@@ -242,6 +242,9 @@ public static class StatisticsConfigVersioning
         Repetitions = values.Repetitions
     };
 
+    /// <summary>UTC at the persisted microsecond, so a version boundary and its recompute range match the stored row.</summary>
     private static DateTime? Utc(DateTime? value) =>
-        value is { } time ? DateTime.SpecifyKind(time.Kind == DateTimeKind.Local ? time.ToUniversalTime() : time, DateTimeKind.Utc) : null;
+        value is { } time
+            ? StatisticsStoragePrecision.Timestamp(DateTime.SpecifyKind(time.Kind == DateTimeKind.Local ? time.ToUniversalTime() : time, DateTimeKind.Utc))
+            : null;
 }

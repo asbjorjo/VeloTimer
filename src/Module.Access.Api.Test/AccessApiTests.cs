@@ -364,4 +364,18 @@ public sealed class AccessApiTests(PostgresFixture database) : IAsyncLifetime
         factory.Clock.Now = factory.Clock.Now.AddDays(2);
         Assert.Empty((await SnapshotAsync(aliceClient)).Permissions);
     }
+
+    [PostgresFact]
+    public async Task Grant_response_carries_the_stored_microsecond_instants()
+    {
+        // PostgreSQL keeps microseconds; the created grant must read back exactly as the API returned it.
+        factory.Clock.Now = factory.Clock.Now.AddTicks(7);
+        var response = await Admin.PostAsJsonAsync(AccessRoutes.Grants, new CreateAccessGrantRequest(alice,
+            AccessRoles.FacilityTimingViewer, AccessObjectTypes.Facility, Facility, factory.Clock.Now.AddDays(1).AddTicks(1)));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = (await response.Content.ReadFromJsonAsync<AccessGrantDTO>())!;
+        var listed = await Admin.GetFromJsonAsync<List<AccessGrantDTO>>(
+            $"{AccessRoutes.Grants}?objectType={AccessObjectTypes.Facility}&objectId={Facility}");
+        Assert.Equal(created, Assert.Single(listed!));
+    }
 }
