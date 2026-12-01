@@ -1,6 +1,6 @@
 # Facility subscriptions (manual)
 
-Status: proposal, awaiting owner answers. Surveyed `v2` at 2.1.0-alpha.119 on 2026-12-01.
+Status: approved plan; decisions confirmed by the owner on 2026-12-01. Surveyed `v2` at 2.1.0-alpha.119 on 2026-12-01.
 
 ## Summary
 
@@ -109,22 +109,22 @@ Timing ingestion, Statistics processing and recomputes do not check visibility.
 
 Each phase is one PR on `v2`. Deploy order per phase: Facilities migration, then Facilities API, then the readers.
 
-## Open questions (suggested answers)
+## Decisions (confirmed 2026-12-01)
 
 1. ~~**Info screens without Website?**~~ Decided 2026-12-01: not possible. Turning Website off hides the screens too,
-   and the Info screens switch is disabled while Website is off. Open detail, suggested: turning Website off leaves
+   and the Info screens switch is disabled while Website is off. Also decided: turning Website off leaves
    the Info screens row as it is, so switching Website back on restores both.
-2. **Existing facilities after the migration?** Suggested: both features on, so nothing disappears at deploy.
-3. **New facilities?** Suggested: both off until a platform admin switches them on.
-4. **What do facility admins see when Website is off?** Suggested: all admin pages (facility, layouts, timing, loop
+2. **Existing facilities after the migration?** Decided: both features on, so nothing disappears at deploy.
+3. **New facilities?** Decided: both off until a platform admin switches them on.
+4. **What do facility admins see when Website is off?** Decided: all admin pages (facility, layouts, timing, loop
    health, transponders seen, display editor and preview) keep working, so they can set up before going live;
    rider-facing data stays hidden from them too.
-5. **Riders' own sessions at a hidden facility?** Suggested: hidden as well, matching "nothing is visible", and back
-   when the facility is switched on. The alternative is to always show riders their own data.
-6. **Data recorded while off?** Suggested: becomes visible on reactivation (no recompute, nothing stored twice).
+5. **Riders' own sessions at a hidden facility?** Decided: hidden as well, matching "nothing is visible", and back
+   when the facility is switched on.
+6. **Data recorded while off?** Decided: becomes visible on reactivation (no recompute, nothing stored twice).
    Hiding only that period would need a visibility window per facility and is not worth it now.
-7. **End dates?** Suggested: keep the optional `valid_until` from the start; it is cheap and covers trials.
-8. **Rider transponder registration and profile?** Suggested: not gated; they are not tied to a facility.
+7. **End dates?** Decided: keep the optional `valid_until` from the start; it is cheap and covers trials.
+8. **Rider transponder registration and profile?** Decided: not gated; they are not tied to a facility.
 
 ## Later
 
