@@ -333,6 +333,18 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         }
     });
 
+    public Task<Contracts.DatabaseStorageDTO> GetDatabaseStorageAsync(CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
+        var storage = await client.GetDatabaseStorageAsync(cancellationToken)
+            ?? throw new InvalidDataException("The database storage report is missing.");
+        return new Contracts.DatabaseStorageDTO(storage.DatabaseBytes, (storage.Tables ?? []).Select(table =>
+            new Contracts.DatabaseTableSizeDTO(table.Schema ?? "", table.Table ?? "", table.TotalBytes, table.HeapBytes,
+                table.IndexBytes, table.ToastBytes, table.EstimatedRows,
+                (table.Indexes ?? []).Select(index => new Contracts.DatabaseIndexSizeDTO(index.Name ?? "", index.Bytes)).ToArray()))
+            .ToArray());
+    });
+
     private static Contracts.RecomputeJobDTO MapJob(RecomputeJobDTO? job)
     {
         if (job is null || job.Id == Guid.Empty || !Enum.IsDefined((Contracts.RecomputeJobStatus)job.Status))

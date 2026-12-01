@@ -19,4 +19,6 @@ public interface IStatisticsAdministrationService
     Task<RecomputeOverviewDTO> GetRecomputeOverviewAsync(CancellationToken cancellationToken = default);
     /// <summary>Queues a recompute of the range; validation failures throw with the first error as message.</summary>
     Task<RecomputeJobDTO> CreateRecomputeJobAsync(CreateRecomputeJobRequest request, CancellationToken cancellationToken = default);
+    /// <summary>Database and per-table disk use, read from the PostgreSQL catalog; never cached.</summary>
+    Task<DatabaseStorageDTO> GetDatabaseStorageAsync(CancellationToken cancellationToken = default);
 }

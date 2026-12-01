@@ -94,6 +94,10 @@ What happens next:
 - Live passings are always claimed before bulk work, so a large recompute does not delay live results.
 - A job is *Completed* when none of its requests remain. *Retrying* counts transponders whose recompute failed and is waiting for its backoff, and the last error is shown.
 
+## Database size
+
+**Admin → Statistics → Database storage** (`/admin/statistics/storage`, Statistics admins) shows the database size and every application table with its heap, TOAST, index total and planner row estimate, largest first; select a table for its indexes. It reads `pg_database_size`, `pg_total_relation_size`, `pg_relation_size` and `pg_indexes_size` from the catalog, through `GET /api/statistics/admin/storage`, and is never cached. Use it before and after a replay or a full recompute to measure growth per passing; one synthetic year was ~29 GB of Statistics data (review 2026-12-01).
+
 ## Procedures
 
 ### Recompute backlog is old or growing
