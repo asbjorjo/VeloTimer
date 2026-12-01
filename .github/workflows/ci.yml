@@ -271,6 +271,11 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj', '.config/dotnet-tools.json', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
+      # Restore the whole solution: the Api projects that WebUI's NSwag clients build from are
+      # not ProjectReferences, so restoring the test project alone leaves their assets missing.
+      - name: Restore
+        run: dotnet restore VeloTimer.sln
+
       - name: Release publish test
         run: >-
           dotnet test src/VeloTime.Platform.Test/VeloTime.Platform.Test.csproj --logger "trx"
