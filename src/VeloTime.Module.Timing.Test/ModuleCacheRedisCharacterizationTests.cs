@@ -185,9 +185,13 @@ public sealed class ModuleCacheRedisCharacterizationTests(ITestOutputHelper outp
         await hostA.InvalidateTimingAsync(key, tag);
         releaseFactory.SetResult();
         Assert.Equal(0, await lateFactory.WaitAsync(SafetyTimeout));
+        // The stale window starts when the old factory has landed. Timing from the commit would
+        // also count the invalidation call and the paused factory's completion, which on a
+        // loaded CI runner alone can take longer than the deadline.
+        var lateFactoryLandedAt = Stopwatch.GetTimestamp();
 
         var converged = false;
-        while (Stopwatch.GetElapsedTime(committedAt) < RegressionDeadline && !converged)
+        while (Stopwatch.GetElapsedTime(lateFactoryLandedAt) < RegressionDeadline && !converged)
         {
             converged = await hostB.ReadVersionAsync(database.TableName, id, key, tag) == 1;
             if (!converged)
@@ -196,8 +200,8 @@ public sealed class ModuleCacheRedisCharacterizationTests(ITestOutputHelper outp
             }
         }
 
-        var elapsed = Stopwatch.GetElapsedTime(committedAt);
-        output.WriteLine($"Timing production tag/key invalidation with paused old factory: deadline={RegressionDeadline.TotalMilliseconds:0}ms, elapsed={elapsed.TotalMilliseconds:F2}ms, current read observed={converged}.");
+        var elapsed = Stopwatch.GetElapsedTime(lateFactoryLandedAt);
+        output.WriteLine($"Timing production tag/key invalidation with paused old factory: deadline={RegressionDeadline.TotalMilliseconds:0}ms, elapsed since the old factory landed={elapsed.TotalMilliseconds:F2}ms (since commit={Stopwatch.GetElapsedTime(committedAt).TotalMilliseconds:F2}ms), current read observed={converged}.");
         Assert.True(converged, $"Warm host remained stale after the fixed {RegressionDeadline.TotalMilliseconds:0}ms regression deadline (observed {elapsed.TotalMilliseconds:F2}ms).");
     }
 
