@@ -148,8 +148,8 @@ public sealed class DisplayPresentationTests
     {
         var gap = Settings(zone: "America/Sao_Paulo");
         Assert.Equal("LocalTimeGap", Assert.Throws<PresentationValidationException>(() => gap.DayRange(new(2018, 11, 4))).ResourceKey);
-        var repeated = Settings(zone: "America/Havana");
-        var day = new DateOnly(2026, 11, 1);
+        var repeated = Settings(zone: MidnightTransitions.Zone);
+        var day = MidnightTransitions.Find().Repeated;
         Assert.Equal("LocalTimeRepeated", Assert.Throws<PresentationValidationException>(() => repeated.DayRange(day)).ResourceKey);
         var offsets = repeated.Offsets(day.ToDateTime(TimeOnly.MinValue)); Assert.Equal(2, offsets.Length);
         var first = repeated.DayRange(day, offsets[0]); var second = repeated.DayRange(day, offsets[1]);
