@@ -1,0 +1,53 @@
+name: PR title
+
+# Squash merges use the PR title as the commit subject, which Versionize reads.
+# Errors: not `<type>(<scope>): <summary>`, a breaking-change marker (banned until v2
+# merges to master), or the reserved `release` scope. Warning: a PR touching src/
+# with a type that does not publish a release.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  pr-title:
+    name: pr-title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          # GitHub's own revert PRs ('Revert "feat(x): ..."') are fine as they are.
+          if [[ "$TITLE" =~ ^Revert\ \".+\"$ ]]; then
+            echo "Revert title OK: $TITLE"
+            exit 0
+          fi
+          pattern='^(feat|fix|perf|refactor|docs|test|build|ci|chore|style|revert)\(([a-z0-9-]+)(,[a-z0-9-]+)*\)(!?): .+'
+          if [[ ! "$TITLE" =~ $pattern ]]; then
+            echo "::error ::PR title must be '<type>(<scope>): <summary>', for example 'fix(timing): validate passing timestamps'. See AGENTS.md."
+            exit 1
+          fi
+          type="${BASH_REMATCH[1]}" scope="${BASH_REMATCH[2]}" bang="${BASH_REMATCH[4]}"
+          if [[ -n "$bang" || "$TITLE" == *"BREAKING CHANGE"* ]]; then
+            echo "::error ::No breaking-change markers until v2 merges to master. Describe breaking changes in the PR body instead."
+            exit 1
+          fi
+          if [[ "$scope" == "release" ]]; then
+            echo "::error ::The release scope is reserved for the publish workflow."
+            exit 1
+          fi
+          if [[ "$type" != "feat" && "$type" != "fix" ]]; then
+            if gh api "repos/$REPO/pulls/$NUMBER/files?per_page=100" --jq '.[].filename' | grep -q '^src/'; then
+              echo "::warning ::'$type' does not publish a release. If this change should ship on merge, use feat or fix."
+            fi
+          fi
+          echo "Title OK: $TITLE"

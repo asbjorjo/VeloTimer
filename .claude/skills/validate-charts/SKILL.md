@@ -1,6 +1,6 @@
 ---
 name: validate-charts
-description: Validate VeloTimer Helm charts locally the way charts CI does (dependency update, lint, template, and the Python chart tests). Use after changing anything under charts/, src/MessageBus.Topology/topology.json, or chart-facing image or config values. Chart CI runs only for master, so v2 changes are not validated otherwise.
+description: Validate VeloTimer Helm charts locally the way charts CI does (dependency update, lint, template, and the Python chart tests). Use after changing anything under charts/, src/MessageBus.Topology/topology.json, or chart-facing image or config values. The CI charts job runs the same checks on every pull request.
 ---
 
 # Validate Helm charts
