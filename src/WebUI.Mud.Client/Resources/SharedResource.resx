@@ -1703,4 +1703,21 @@
   <data name="AccessAuditKind_token_revoked" xml:space="preserve"><value>Token revoked</value></data>
   <data name="AccessAuditKind_token_used" xml:space="preserve"><value>Token last used</value></data>
   <data name="StatisticsSortNeedsItem" xml:space="preserve"><value>Select a statistics item to sort by duration or speed.</value></data>
+  <data name="DatabaseStorage" xml:space="preserve"><value>Database storage</value></data>
+  <data name="DatabaseStorageHelp" xml:space="preserve"><value>Disk used by the database, its tables and their indexes, as PostgreSQL reports it.</value></data>
+  <data name="DatabaseStorageDatabase" xml:space="preserve"><value>Database</value></data>
+  <data name="DatabaseStorageStatistics" xml:space="preserve"><value>Statistics schema</value></data>
+  <data name="DatabaseStorageIndexes" xml:space="preserve"><value>Indexes</value></data>
+  <data name="DatabaseStorageIndexShare" xml:space="preserve"><value>{0} % of all tables</value></data>
+  <data name="DatabaseStorageTables" xml:space="preserve"><value>Tables</value></data>
+  <data name="DatabaseStorageNoTables" xml:space="preserve"><value>No tables</value></data>
+  <data name="DatabaseStorageTable" xml:space="preserve"><value>Table</value></data>
+  <data name="DatabaseStorageRows" xml:space="preserve"><value>Rows (estimate)</value></data>
+  <data name="DatabaseStorageHeap" xml:space="preserve"><value>Data</value></data>
+  <data name="DatabaseStorageTotal" xml:space="preserve"><value>Total</value></data>
+  <data name="DatabaseStorageRowsHelp" xml:space="preserve"><value>Row counts are PostgreSQL planner estimates and are refreshed by ANALYZE. Select a table to see its indexes.</value></data>
+  <data name="DatabaseStorageIndexesOf" xml:space="preserve"><value>Indexes of {0}</value></data>
+  <data name="DatabaseStorageNoIndexes" xml:space="preserve"><value>This table has no indexes</value></data>
+  <data name="DatabaseStorageSize" xml:space="preserve"><value>Size</value></data>
+  <data name="DatabaseStorageLoadFailed" xml:space="preserve"><value>Could not load database storage.</value></data>
 </root>

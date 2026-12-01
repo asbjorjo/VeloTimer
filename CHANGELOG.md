@@ -21,6 +21,18 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.129"></a>
+## [2.1.0-alpha.129](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.129) (2026-12-01)
+
+### Features
+
+* **statistics:** add admin database storage page ([#290](https://www.github.com/asbjorjo/VeloTimer/issues/290)) ([9b21f19](https://www.github.com/asbjorjo/VeloTimer/commit/9b21f195e0462d6b4a0ae77882660e3bf1e14895))
+
+### Bug Fixes
+
+* **statistics:** fast windowed leaderboards for info screens, stale panels over failures ([#289](https://www.github.com/asbjorjo/VeloTimer/issues/289)) ([444d9ad](https://www.github.com/asbjorjo/VeloTimer/commit/444d9add2684439fa076e4cd9693a1cd0ef8da39))
+* **webui:** keep results speed and date readable on phones ([#288](https://www.github.com/asbjorjo/VeloTimer/issues/288)) ([b838248](https://www.github.com/asbjorjo/VeloTimer/commit/b838248dc1057b4284565a371b5e4e57cfb7ed27))
+
 <a name="2.1.0-alpha.128"></a>
 ## [2.1.0-alpha.128](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.128) (2026-12-01)
 

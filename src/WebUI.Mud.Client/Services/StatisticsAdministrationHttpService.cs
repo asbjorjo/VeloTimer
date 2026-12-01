@@ -61,6 +61,10 @@ public sealed class StatisticsAdministrationHttpService(HttpClient client) : ISt
             ?? throw new InvalidDataException("The statistics recompute job is missing.");
     }
 
+    public async Task<DatabaseStorageDTO> GetDatabaseStorageAsync(CancellationToken cancellationToken = default) =>
+        await client.GetFromJsonAsync<DatabaseStorageDTO>($"{Root}/storage", cancellationToken)
+        ?? throw new InvalidDataException("The database storage report is missing.");
+
     private async Task SendAsync<TRequest>(HttpMethod method, string path, TRequest? body, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(method, path);
