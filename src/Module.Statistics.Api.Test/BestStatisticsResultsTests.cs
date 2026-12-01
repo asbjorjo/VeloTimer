@@ -152,7 +152,7 @@ public sealed class BestStatisticsResultsTests(StatisticsApiFactory factory) : I
             Id = Guid.NewGuid(), StatisticsItem = item, CoursePointStart = Guid.NewGuid(), CoursePointEnd = Guid.NewGuid()
         },
         StatsProfile = profile ?? new StatsProfile { UserId = Guid.NewGuid(), ProfileName = "Public rider" },
-        TransponderId = Guid.NewGuid(), FacilityId = facility ?? Facility,
+        TransponderId = Guid.NewGuid(), Facility = new() { Id = facility ?? Facility },
         TimeStart = end.AddSeconds(-seconds), TimeEnd = end,
         Duration = TimeSpan.FromSeconds(seconds), Speed = item.Distance / seconds
     };
@@ -160,7 +160,7 @@ public sealed class BestStatisticsResultsTests(StatisticsApiFactory factory) : I
     private static StatisticsEntry CopyWithoutProfile(StatisticsEntry entry) => new()
     {
         Id = entry.Id, StatisticsItem = entry.StatisticsItem, StatisticsItemConfig = entry.StatisticsItemConfig,
-        TransponderId = entry.TransponderId, FacilityId = entry.FacilityId,
+        TransponderId = entry.TransponderId, Facility = new() { Id = entry.Facility.Id },
         TimeStart = entry.TimeStart, TimeEnd = entry.TimeEnd, Duration = entry.Duration, Speed = entry.Speed
     };
 }

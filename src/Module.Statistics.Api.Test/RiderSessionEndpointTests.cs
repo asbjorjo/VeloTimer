@@ -308,7 +308,7 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         StatsProfile profile, DateTime end, double seconds, bool valid = true) => new()
     {
         Id = Guid.NewGuid(), StatisticsItem = item, StatisticsItemConfig = config, StatsProfile = profile,
-        TransponderId = session.TransponderId, FacilityId = session.FacilityId, SessionId = session.Id,
+        TransponderId = session.TransponderId, Facility = new() { Id = session.FacilityId }, SessionId = session.Id,
         TimeStart = end.AddSeconds(-seconds), TimeEnd = end, Duration = TimeSpan.FromSeconds(seconds),
         Speed = item.Distance / seconds, DistanceMetres = item.Distance, IsValid = valid,
         InvalidReason = valid ? null : StatisticsEntryInvalidReason.ManuallyInvalidated,
@@ -320,7 +320,7 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
     private static Sample Sample(RidingSession session, DateTime start, double seconds, double metres) => new()
     {
         Id = Guid.NewGuid(), StartPassingId = Guid.NewGuid(), EndPassingId = Guid.NewGuid(), SessionId = session.Id,
-        TransponderId = session.TransponderId, FacilityId = session.FacilityId, CoursePointStartId = Guid.NewGuid(),
+        TransponderId = session.TransponderId, CoursePointStartId = Guid.NewGuid(),
         CoursePointEndId = Guid.NewGuid(), TimeStart = start, TimeEnd = start.AddSeconds(seconds),
         Duration = TimeSpan.FromSeconds(seconds), Distance = metres, Speed = metres / seconds, ClosedLoopDistanceMetres = 250
     };

@@ -264,17 +264,20 @@ public sealed class StatisticsRecomputeService(
             resolved.Add(new(fact.PassingId, fact.TransponderId, fact.TimingPointId, fact.Time, facilityId, coursePointId));
         }
         var unresolved = unresolvedFacts.Count;
+        var facilityKeys = await StatisticsFacilities.KeysAsync(storage, resolved.Select(p => p.FacilityId), cancellationToken);
 
         // Every configuration version that holds anywhere in the cluster; each entry uses the version holding at
         // its end time (plan §4.2). A definition edit committed after this read queues its own request.
         var versions = await storage.Set<StatisticsConfigVersion>().AsNoTracking()
             .Where(v => (v.ValidToUtc == null || v.ValidToUtc > clusterStart) && (v.ValidFromUtc == null || v.ValidFromUtc <= clusterEnd))
             .ToListAsync(cancellationToken);
-        var configTypes = await storage.Set<StatisticsItemConfig>().AsNoTracking()
-            .Select(c => new { c.Id, Multi = c is MultiStatisticsItemConfig }).ToDictionaryAsync(c => c.Id, c => c.Multi, cancellationToken);
-        var simpleVersions = versions.Where(v => configTypes.TryGetValue(v.StatisticsItemConfigId, out var multi) && !multi)
+        var configs = await storage.Set<StatisticsItemConfig>().AsNoTracking()
+            .Select(c => new ConfigKeys(c.Id, c.Key, c.StatisticsItem.Key, c is MultiStatisticsItemConfig))
+            .ToDictionaryAsync(c => c.Id, cancellationToken);
+        var simpleVersions = versions.Where(v => configs.TryGetValue(v.StatisticsItemConfigId, out var config) && !config.Multi)
             .OrderBy(v => v.StatisticsItemConfigId).ThenBy(v => v.ValidFromUtc ?? DateTime.MinValue).ToList();
-        var multiVersions = versions.Where(v => configTypes.TryGetValue(v.StatisticsItemConfigId, out var multi) && multi)
+        var multiVersions = versions.Where(v => configs.TryGetValue(v.StatisticsItemConfigId, out var config) && config.Multi
+                && v.ParentConfigId is { } parent && configs.ContainsKey(parent))
             .OrderBy(v => v.StatisticsItemConfigId).ThenBy(v => v.ValidFromUtc ?? DateTime.MinValue).ToList();
         var parentsWithMulti = multiVersions.Select(m => m.ParentConfigId).OfType<Guid>().ToHashSet();
 
@@ -297,13 +300,13 @@ public sealed class StatisticsRecomputeService(
         var reviews = new List<ManualDecisionReview>();
         foreach (var session in SessionBuilder.Sessions(resolved, Gap))
         {
-            var sessionSamples = SessionBuilder.Samples(session, courses[session.FacilityId], rejections);
+            var sessionSamples = SessionBuilder.Samples(session, courses[session.FacilityId], facilityKeys[session.FacilityId], rejections);
             samples.AddRange(sessionSamples);
             sessions.Add(session.ToRow(sessionSamples));
             var (sessionStart, sessionEnd) = (session.Start, session.End);
             var simple = new List<StatisticsEntry>();
             foreach (var version in simpleVersions.Where(v => v.Overlaps(sessionStart, sessionEnd)))
-                simple.AddRange(Versioned(version, EntryDerivation.Simple(version.ToSimpleConfig(), version.Bounds(),
+                simple.AddRange(Versioned(version, EntryDerivation.Simple(SimpleConfig(version, configs), version.Bounds(),
                     sessionSamples, parentsWithMulti.Contains(version.StatisticsItemConfigId), rejections)));
             reviews.AddRange(RecomputeDiff.CarryManualDecisions(storedById, simple, now));
             var multi = new List<StatisticsEntry>();
@@ -313,7 +316,7 @@ public sealed class StatisticsRecomputeService(
                     || simpleVersions.Any(p => p.StatisticsItemConfigId == version.ParentConfigId
                         && p.DistanceMode == Interface.Data.StatisticsDistanceMode.CourseLayout))
                     continue;
-                var windows = Versioned(version, EntryDerivation.Multi(version.ToMultiConfig(), version.Bounds(), simple)).ToList();
+                var windows = Versioned(version, EntryDerivation.Multi(MultiConfig(version, configs), version.Bounds(), simple)).ToList();
                 reviews.AddRange(RecomputeDiff.CarryManualDecisions(storedById, windows, now));
                 multi.AddRange(version.SessionBestOnly ? EntryDerivation.SessionBest(windows) : windows);
             }
@@ -401,13 +404,27 @@ public sealed class StatisticsRecomputeService(
         }
     }
 
+    private sealed record ConfigKeys(Guid Id, int Key, int ItemKey, bool Multi);
+
+    private static SimpleStatisticsItemConfig SimpleConfig(StatisticsConfigVersion version, IReadOnlyDictionary<Guid, ConfigKeys> configs)
+    {
+        var config = configs[version.StatisticsItemConfigId];
+        return version.ToSimpleConfig(config.Key, config.ItemKey);
+    }
+
+    private static MultiStatisticsItemConfig MultiConfig(StatisticsConfigVersion version, IReadOnlyDictionary<Guid, ConfigKeys> configs)
+    {
+        var config = configs[version.StatisticsItemConfigId];
+        return version.ToMultiConfig(config.Key, config.ItemKey, configs[version.ParentConfigId!.Value].Key);
+    }
+
     /// <summary>The entries the version holds for (by end time), stamped with it.</summary>
     private static IEnumerable<StatisticsEntry> Versioned(StatisticsConfigVersion version, IEnumerable<StatisticsEntry> entries)
     {
         foreach (var entry in entries)
         {
             if (!version.Contains(entry.TimeEnd)) continue;
-            entry.StatisticsConfigVersionId = version.Id;
+            entry.StatisticsConfigVersionKey = version.Key;
             yield return entry;
         }
     }

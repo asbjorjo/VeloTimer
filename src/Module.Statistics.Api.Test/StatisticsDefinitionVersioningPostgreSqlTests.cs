@@ -109,7 +109,7 @@ public sealed class StatisticsDefinitionVersioningPostgreSqlTests
         var response = await h.Client.PostAsJsonAsync("/api/statistics/admin/configurations", multiRequest);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var multi = (await response.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!;
-        await h.Host.SeedAsync(Entry(simple), Entry(multi));
+        await h.Host.SeedAsync(await Entry(h.Host, simple), await Entry(h.Host, multi));
 
         Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ConfigUrl(simple.Id),
             ConfigRequest(item.Id) with { CoursePointEnd = PublicStatisticsTestHost.Start, EffectiveFromUtc = X })).StatusCode);
@@ -182,10 +182,21 @@ public sealed class StatisticsDefinitionVersioningPostgreSqlTests
     private static string ConfigUrl(Guid id) => $"/api/statistics/admin/configurations/{id}";
     private static SaveStatisticsConfigurationRequest ConfigRequest(Guid item) => new(item,
         StatisticsConfigurationType.Simple, PublicStatisticsTestHost.Start, PublicStatisticsTestHost.End, null, null);
-    private static StatisticsEntry Entry(StatisticsConfigurationDTO config) => new()
+    private static async Task<StatisticsEntry> Entry(PublicStatisticsTestHost host, StatisticsConfigurationDTO config)
     {
-        Id = Guid.NewGuid(), StatisticsItemId = config.StatisticsItemId, StatisticsItemConfigId = config.Id,
-        TransponderId = Guid.NewGuid(), FacilityId = PublicStatisticsTestHost.Facility,
+        var (itemKey, configKey) = (0, 0);
+        await host.MutateAsync(async storage =>
+        {
+            itemKey = await storage.Set<StatisticsItem>().Where(i => i.Id == config.StatisticsItemId).Select(i => i.Key).SingleAsync();
+            configKey = await storage.Set<StatisticsItemConfig>().Where(c => c.Id == config.Id).Select(c => c.Key).SingleAsync();
+        });
+        return Entry(config, itemKey, configKey);
+    }
+
+    private static StatisticsEntry Entry(StatisticsConfigurationDTO config, int itemKey, int configKey) => new()
+    {
+        Id = Guid.NewGuid(), StatisticsItemKey = itemKey, StatisticsItemConfigKey = configKey,
+        TransponderId = Guid.NewGuid(), Facility = new() { Id = PublicStatisticsTestHost.Facility },
         TimeStart = X.AddMinutes(-10), TimeEnd = X.AddMinutes(-10).AddSeconds(18),
         Duration = TimeSpan.FromSeconds(18), Speed = 250d / 18
     };

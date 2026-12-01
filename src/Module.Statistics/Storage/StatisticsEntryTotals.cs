@@ -17,7 +17,7 @@ public static class StatisticsEntryTotals
     private const string PositiveFinite = "distance_metres > 0 AND distance_metres <= 1.7976931348623157e308";
 
     private static string Aggregate(string source) => $"""
-        SELECT statistics_item_id, stats_profile_user_id, facility_id,
+        SELECT statistics_item_key, stats_profile_user_id, facility_key,
                sum(sign)::bigint,
                coalesce(sum(sign) FILTER (WHERE distance_metres IS NULL), 0)::bigint,
                coalesce(sum(sign) FILTER (WHERE {PositiveFinite}), 0)::bigint,
@@ -25,19 +25,19 @@ public static class StatisticsEntryTotals
                coalesce(sum(sign) FILTER (WHERE distance_metres IS NOT NULL AND NOT ({PositiveFinite})), 0)::bigint
         FROM ({source}) AS changed
         WHERE is_valid AND stats_profile_user_id IS NOT NULL
-        GROUP BY statistics_item_id, stats_profile_user_id, facility_id
+        GROUP BY statistics_item_key, stats_profile_user_id, facility_key
         """;
 
     private static string Upsert(string source) => $"""
-        INSERT INTO {Table} AS t (statistics_item_id, stats_profile_user_id, facility_id, entry_count,
+        INSERT INTO {Table} AS t (statistics_item_key, stats_profile_user_id, facility_key, entry_count,
             null_distance_count, positive_distance_count, positive_distance_sum, bad_distance_count)
         SELECT * FROM ({Aggregate(source)}
-            ) AS delta (statistics_item_id, stats_profile_user_id, facility_id, entry_count,
+            ) AS delta (statistics_item_key, stats_profile_user_id, facility_key, entry_count,
                 null_distance_count, positive_distance_count, positive_distance_sum, bad_distance_count)
         WHERE entry_count <> 0 OR null_distance_count <> 0 OR positive_distance_count <> 0
             OR positive_distance_sum <> 0 OR bad_distance_count <> 0
-        ORDER BY statistics_item_id, stats_profile_user_id, facility_id
-        ON CONFLICT (statistics_item_id, stats_profile_user_id, facility_id) DO UPDATE SET
+        ORDER BY statistics_item_key, stats_profile_user_id, facility_key
+        ON CONFLICT (statistics_item_key, stats_profile_user_id, facility_key) DO UPDATE SET
             entry_count = t.entry_count + excluded.entry_count,
             null_distance_count = t.null_distance_count + excluded.null_distance_count,
             positive_distance_count = t.positive_distance_count + excluded.positive_distance_count,
@@ -45,7 +45,7 @@ public static class StatisticsEntryTotals
             bad_distance_count = t.bad_distance_count + excluded.bad_distance_count;
         """;
 
-    private const string Columns = "statistics_item_id, stats_profile_user_id, facility_id, is_valid, distance_metres";
+    private const string Columns = "statistics_item_key, stats_profile_user_id, facility_key, is_valid, distance_metres";
 
     /// <summary>Creates (or replaces) the trigger function and triggers. Idempotent.</summary>
     public static readonly string InstallSql = $"""

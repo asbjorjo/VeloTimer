@@ -17,6 +17,8 @@ namespace VeloTime.Module.Statistics.Model;
 public class StatisticsConfigVersion
 {
     public Guid Id { get; init; }
+    /// <summary>Compact surrogate key that entries store instead of <see cref="Id"/>. Database-generated.</summary>
+    public int Key { get; set; }
     public Guid StatisticsItemConfigId { get; init; }
     public StatisticsItemConfig StatisticsItemConfig { get; init; } = null!;
     public Guid StatisticsItemId { get; init; }

@@ -34,14 +34,14 @@ namespace VeloTime.Module.Statistics.Migrations
             // One transaction: writers wait while the triggers are installed and the totals are rebuilt from the
             // entries, so the totals start exact. A failed run rolls back whole and can be re-run.
             migrationBuilder.Sql(StatisticsEntryTotals.LockSql);
-            migrationBuilder.Sql(StatisticsEntryTotals.InstallSql);
-            migrationBuilder.Sql(StatisticsEntryTotals.RebuildSql);
+            migrationBuilder.Sql(StatisticsEntryTotalsV1.InstallSql);
+            migrationBuilder.Sql(StatisticsEntryTotalsV1.RebuildSql);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql(StatisticsEntryTotals.UninstallSql);
+            migrationBuilder.Sql(StatisticsEntryTotalsV1.UninstallSql);
             migrationBuilder.DropTable(
                 name: "statistics_entry_total",
                 schema: "statistics");

@@ -65,10 +65,10 @@ internal static class HallOfFameEndpoints
         var item = items[0];
         var itemId = item.Id;
         var entries = storage.Set<StatisticsEntry>().AsNoTracking().Where(entry =>
-            entry.StatisticsItemId == itemId && entry.IsValid &&
+            entry.StatisticsItem.Id == itemId && entry.IsValid &&
             entry.StatsProfile != null && entry.StatsProfile.IsPublic);
         if (request.FacilityId.HasValue)
-            entries = entries.Where(entry => entry.FacilityId == request.FacilityId.Value);
+            entries = entries.Where(entry => entry.Facility.Id == request.FacilityId.Value);
         entries = entries.Visible(facilities);
 
         if (request.Category == "laps")
@@ -96,7 +96,7 @@ internal static class HallOfFameEndpoints
                     ProfileName = entry.StatsProfile!.ProfileName,
                     Duration = entry.Duration,
                     SpeedMetresPerSecond = entry.Speed,
-                    FacilityId = entry.FacilityId
+                    FacilityId = entry.Facility.Id
                 })
                 .ToListAsync(cancellationToken);
         }

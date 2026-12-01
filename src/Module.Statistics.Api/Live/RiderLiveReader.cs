@@ -46,7 +46,7 @@ internal static class RiderLiveReader
         var entryRows = await entries
             .Select(e => new
             {
-                e.Id, e.SessionId, e.StatisticsItemId, Name = e.StatisticsItem.Name, ItemDistance = e.StatisticsItem.Distance,
+                e.Id, e.SessionId, StatisticsItemId = e.StatisticsItem.Id, Name = e.StatisticsItem.Name, ItemDistance = e.StatisticsItem.Distance,
                 e.TimeStart, e.TimeEnd, e.Duration, e.Speed, e.DistanceMetres, e.IsValid, e.InvalidReason
             })
             .ToListAsync(cancellationToken);

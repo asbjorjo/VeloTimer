@@ -150,12 +150,14 @@ public static class StatisticsConfigVersioning
         DistanceMode = item.DistanceMode, MinDuration = item.MinDuration, MaxDuration = item.MaxDuration
     };
 
-    /// <summary>The version as a transient Simple configuration with its item, for derivation.</summary>
-    public static SimpleStatisticsItemConfig ToSimpleConfig(this StatisticsConfigVersion version) => new()
+    /// <summary>The version as a transient Simple configuration with its item, for derivation. The keys are the
+    /// configuration's and the item's <c>Key</c>, which derived entries store.</summary>
+    public static SimpleStatisticsItemConfig ToSimpleConfig(this StatisticsConfigVersion version, int configKey, int itemKey) => new()
     {
         Id = version.StatisticsItemConfigId,
+        Key = configKey,
         StatisticsItemId = version.StatisticsItemId,
-        StatisticsItem = Item(version),
+        StatisticsItem = Item(version, itemKey),
         MinDuration = version.MinDuration,
         MaxDuration = version.MaxDuration,
         CoursePointStart = version.CoursePointStart,
@@ -164,15 +166,17 @@ public static class StatisticsConfigVersioning
         RequiredCoursePointIds = version.RequiredCoursePointIds
     };
 
-    /// <summary>The version as a transient Multi configuration with its item, for derivation.</summary>
-    public static MultiStatisticsItemConfig ToMultiConfig(this StatisticsConfigVersion version) => new()
+    /// <summary>The version as a transient Multi configuration with its item and its parent's key, for derivation.</summary>
+    public static MultiStatisticsItemConfig ToMultiConfig(this StatisticsConfigVersion version, int configKey, int itemKey,
+        int parentConfigKey) => new()
     {
         Id = version.StatisticsItemConfigId,
+        Key = configKey,
         StatisticsItemId = version.StatisticsItemId,
-        StatisticsItem = Item(version),
+        StatisticsItem = Item(version, itemKey),
         MinDuration = version.MinDuration,
         MaxDuration = version.MaxDuration,
-        ParentConfig = null!,
+        ParentConfig = new() { Id = version.ParentConfigId ?? Guid.Empty, Key = parentConfigKey, StatisticsItem = null! },
         ParentConfigId = version.ParentConfigId ?? Guid.Empty,
         Repetitions = version.Repetitions ?? 0,
         SessionBestOnly = version.SessionBestOnly
@@ -181,9 +185,10 @@ public static class StatisticsConfigVersioning
     public static StatisticsDurationBounds Bounds(this StatisticsConfigVersion version) =>
         StatisticsDurationBounds.Effective(version.ItemMinDuration, version.ItemMaxDuration, version.MinDuration, version.MaxDuration);
 
-    private static StatisticsItem Item(StatisticsConfigVersion version) => new()
+    private static StatisticsItem Item(StatisticsConfigVersion version, int key) => new()
     {
         Id = version.StatisticsItemId,
+        Key = key,
         Distance = version.Distance,
         DistanceMode = version.DistanceMode,
         MinDuration = version.ItemMinDuration,

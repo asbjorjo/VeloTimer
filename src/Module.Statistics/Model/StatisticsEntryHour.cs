@@ -10,8 +10,8 @@ namespace VeloTime.Module.Statistics.Model;
 /// </summary>
 public class StatisticsEntryHour
 {
-    public Guid StatisticsItemId { get; init; }
-    public Guid FacilityId { get; init; }
+    public int StatisticsItemKey { get; init; }
+    public short FacilityKey { get; init; }
     /// <summary>UTC start of the hour: entries with <c>HourStart &lt;= TimeEnd &lt; HourStart + 1 h</c>.</summary>
     public DateTime HourStart { get; init; }
     public Guid StatsProfileUserId { get; init; }

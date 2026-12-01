@@ -1,5 +1,7 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
@@ -68,7 +70,7 @@ public class StatisticsDbContext : BaseDbContext
             // The recompute worker diffs one transponder's samples by time range.
             e.HasIndex(s => new { s.TransponderId, s.TimeStart, s.TimeEnd })
                 .HasDatabaseName("ix_sample_transponder_time");
-            e.HasIndex(s => new { s.TransponderId, s.FacilityId, s.TimeEnd, s.TimeStart })
+            e.HasIndex(s => new { s.TransponderId, s.FacilityKey, s.TimeEnd, s.TimeStart })
                 .HasDatabaseName("ix_sample_transponder_facility_attempt");
             e.HasIndex(s => s.SessionId).HasDatabaseName("ix_sample_session");
         });
@@ -89,8 +91,15 @@ public class StatisticsDbContext : BaseDbContext
             e.HasIndex(s => new { s.StatsProfileUserId, s.TimeStart })
                 .HasDatabaseName("ix_riding_session_owner_time");
         });
+        modelBuilder.Entity<StatisticsFacility>(e =>
+        {
+            // Facilities are few: a smallint key keeps every derived row and index entry small.
+            e.HasKey(f => f.Key);
+            e.HasIndex(f => f.Id).IsUnique().HasDatabaseName("ux_statistics_facility_id");
+        });
         modelBuilder.Entity<StatisticsItem>(e =>
         {
+            SurrogateKey(e, item => item.Key);
             e.Property(item => item.DistanceMode).HasDefaultValue(StatisticsDistanceMode.Fixed);
             if (Database.IsNpgsql())
             {
@@ -102,6 +111,7 @@ public class StatisticsDbContext : BaseDbContext
         });
         modelBuilder.Entity<StatisticsItemConfig>(e =>
         {
+            SurrogateKey(e, config => config.Key);
             if (Database.IsNpgsql())
             {
                 e.ToTable(t => t.HasCheckConstraint("ck_statistics_item_config_duration_bounds",
@@ -134,6 +144,7 @@ public class StatisticsDbContext : BaseDbContext
         });
         modelBuilder.Entity<StatisticsConfigVersion>(e =>
         {
+            SurrogateKey(e, version => version.Key);
             e.HasOne(v => v.StatisticsItemConfig)
                 .WithMany()
                 .HasForeignKey(v => v.StatisticsItemConfigId)
@@ -170,7 +181,7 @@ public class StatisticsDbContext : BaseDbContext
             e.HasIndex(s => new { s.TimeEnd, s.Id })
                 .IncludeProperties(s => new
                 {
-                    s.IsValid, s.StatisticsItemId, s.StatsProfileUserId, s.Duration, s.Speed, s.FacilityId
+                    s.IsValid, s.StatisticsItemKey, s.StatsProfileUserId, s.Duration, s.Speed, s.FacilityKey
                 })
                 .IsCreatedConcurrently()
                 .HasDatabaseName("ix_statistics_entry_time_end_id");
@@ -181,11 +192,11 @@ public class StatisticsDbContext : BaseDbContext
             // the snake_case column name.
             if (Database.IsNpgsql())
             {
-                e.HasIndex(s => new { s.StatisticsItemId, s.StatsProfileUserId, s.FacilityId, s.Duration, s.TimeEnd, s.Id })
+                e.HasIndex(s => new { s.StatisticsItemKey, s.StatsProfileUserId, s.FacilityKey, s.Duration, s.TimeEnd, s.Id })
                     .HasFilter("is_valid")
                     .IsCreatedConcurrently()
                     .HasDatabaseName("ix_statistics_entry_rider_best");
-                e.HasIndex(s => new { s.StatisticsItemId, s.StatsProfileUserId, s.Speed, s.TimeEnd, s.Id })
+                e.HasIndex(s => new { s.StatisticsItemKey, s.StatsProfileUserId, s.Speed, s.TimeEnd, s.Id })
                     .IsDescending(false, false, true, false, false)
                     .HasFilter("is_valid")
                     .IsCreatedConcurrently()
@@ -194,10 +205,10 @@ public class StatisticsDbContext : BaseDbContext
             // Admin entries sorted by duration or speed, which requires an item filter (durations of different items
             // do not compare): keyset pages scan only that item's entries in order. One non-partial B-tree per sort
             // supports both directions and UUID ties.
-            e.HasIndex(s => new { s.StatisticsItemId, s.Duration, s.Id })
+            e.HasIndex(s => new { s.StatisticsItemKey, s.Duration, s.Id })
                 .IsCreatedConcurrently()
                 .HasDatabaseName("ix_statistics_entry_item_duration_id");
-            e.HasIndex(s => new { s.StatisticsItemId, s.Speed, s.Id })
+            e.HasIndex(s => new { s.StatisticsItemKey, s.Speed, s.Id })
                 .IsCreatedConcurrently()
                 .HasDatabaseName("ix_statistics_entry_item_speed_id");
             // A rider's results in one riding session.
@@ -205,19 +216,34 @@ public class StatisticsDbContext : BaseDbContext
                 .HasDatabaseName("ix_statistics_entry_session");
             e.HasOne(e => e.StatisticsItem)
                 .WithMany()
+                .HasForeignKey(e => e.StatisticsItemKey)
+                .HasPrincipalKey(i => i.Key)
                 .IsRequired()
                 .OnDelete(DeleteBehavior.ClientNoAction);
+            e.HasOne(e => e.StatisticsItemConfig)
+                .WithMany()
+                .HasForeignKey(e => e.StatisticsItemConfigKey)
+                .HasPrincipalKey(c => c.Key)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(e => e.Facility)
+                .WithMany()
+                .HasForeignKey(e => e.FacilityKey)
+                .OnDelete(DeleteBehavior.Restrict);
             e.HasOne(e => e.StatsProfile)
                 .WithMany()
                 .HasForeignKey(e => e.StatsProfileUserId)
                 .IsRequired(false)
                 .OnDelete(DeleteBehavior.SetNull);
-            e.HasIndex(s => new { s.StatisticsItemId, s.TransponderId, s.TimeStart, s.TimeEnd });
+            e.HasIndex(s => new { s.StatisticsItemKey, s.TransponderId, s.TimeStart, s.TimeEnd })
+                .HasDatabaseName("ix_statistics_entry_item_transponder_time");
+            // Cascading configuration deletes find their entries here.
+            e.HasIndex(s => s.StatisticsItemConfigKey).HasDatabaseName("ix_statistics_entry_config");
             e.HasIndex(s => new
                 {
-                    s.FacilityId,
-                    s.StatisticsItemId,
-                    s.StatisticsItemConfigId,
+                    s.FacilityKey,
+                    s.StatisticsItemKey,
+                    s.StatisticsItemConfigKey,
                     s.TimeEnd,
                     s.Id
                 })
@@ -229,15 +255,15 @@ public class StatisticsDbContext : BaseDbContext
         {
             // Maintained by triggers on statistics_entry (StatisticsEntryTotals); no foreign keys, so deletes that
             // cascade to entries only need the triggers to subtract them.
-            e.HasKey(t => new { t.StatisticsItemId, t.StatsProfileUserId, t.FacilityId });
+            e.HasKey(t => new { t.StatisticsItemKey, t.StatsProfileUserId, t.FacilityKey });
             e.Property(t => t.PositiveDistanceSum).HasColumnType("numeric");
         });
         modelBuilder.Entity<StatisticsEntryHour>(e =>
         {
             // Maintained by triggers on statistics_entry (StatisticsEntryHours); no foreign keys, like the totals.
             // The key serves one facility's window; the item index serves all-facility windows.
-            e.HasKey(h => new { h.StatisticsItemId, h.FacilityId, h.HourStart, h.StatsProfileUserId });
-            e.HasIndex(h => new { h.StatisticsItemId, h.HourStart }).HasDatabaseName("ix_statistics_entry_hour_item_hour");
+            e.HasKey(h => new { h.StatisticsItemKey, h.FacilityKey, h.HourStart, h.StatsProfileUserId });
+            e.HasIndex(h => new { h.StatisticsItemKey, h.HourStart }).HasDatabaseName("ix_statistics_entry_hour_item_hour");
             e.Property(h => h.PositiveDistanceSum).HasColumnType("numeric");
         });
         modelBuilder.Entity<StatsProfile>(p =>
@@ -255,6 +281,17 @@ public class StatisticsDbContext : BaseDbContext
         });
 
         base.OnModelCreating(modelBuilder);
+    }
+
+    /// <summary>A compact, database-generated alternate key that derived rows reference instead of the UUID.</summary>
+    private void SurrogateKey<TEntity, TKey>(EntityTypeBuilder<TEntity> entity, Expression<Func<TEntity, TKey>> key)
+        where TEntity : class
+        where TKey : struct
+    {
+        var property = entity.Property(key).ValueGeneratedOnAdd();
+        entity.HasAlternateKey(property.Metadata.Name);
+        if (Database.IsNpgsql()) property.UseIdentityByDefaultColumn();
+        else property.HasValueGenerator<SurrogateKeyGenerator<TEntity, TKey>>();
     }
 }
 

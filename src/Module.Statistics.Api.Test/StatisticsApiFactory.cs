@@ -64,10 +64,12 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
             RemoveServices<IDbContextOptionsConfiguration<StatisticsDbContext>>(services);
             var postgresConnectionString = PostgreSqlConnectionString ?? ownedPostgresConnectionString;
             if (postgresConnectionString is { } postgres)
-                services.AddDbContext<StatisticsDbContext>(options => options.UseNpgsql(postgres).UseSnakeCaseNamingConvention());
+                services.AddDbContext<StatisticsDbContext>(options => options.UseNpgsql(postgres).UseSnakeCaseNamingConvention()
+                    .AddInterceptors(new StatisticsFacilityTestInterceptor()));
             else
             {
-                services.AddDbContext<StatisticsDbContext>(options => options.UseSqlite(connection));
+                services.AddDbContext<StatisticsDbContext>(options => options.UseSqlite(connection)
+                    .AddInterceptors(new StatisticsFacilityTestInterceptor()));
                 services.AddScoped<StatisticsDbContext>(provider =>
                     new TestStatisticsDbContext(provider.GetRequiredService<DbContextOptions<StatisticsDbContext>>()));
             }

@@ -34,7 +34,7 @@ public sealed class PublicStatisticsPostgreSqlTests
         {
             Id = Guid.NewGuid(), StatisticsItem = config.StatisticsItem, StatisticsItemConfig = config,
             StatsProfile = Profile("Float-derived rider"), TransponderId = Guid.NewGuid(),
-            FacilityId = PublicStatisticsTestHost.Facility, Duration = duration,
+            Facility = new() { Id = PublicStatisticsTestHost.Facility }, Duration = duration,
             Speed = config.StatisticsItem.Distance / duration.TotalSeconds,
             TimeStart = Completed.Subtract(duration), TimeEnd = Completed
         };
@@ -140,8 +140,8 @@ public sealed class PublicStatisticsPostgreSqlTests
         Assert.NotEmpty(commands);
         var select = Assert.Single(commands, command => !command.Text.Contains("EXISTS", StringComparison.OrdinalIgnoreCase));
         // Npgsql renders the double 3.6 constant using its round-trip decimal.
-        foreach (var fragment in new[] { "JOIN", "is_public", "facility_id", "statistics_item_id",
-            "statistics_item_config_id", "ILIKE", "ESCAPE", "duration >=", "duration <=", "speed * 3.6000000000000001 >=", "speed * 3.6000000000000001 <=",
+        foreach (var fragment in new[] { "JOIN", "is_public", "facility_key", "statistics_item_key",
+            "statistics_item_config_key", "ILIKE", "ESCAPE", "duration >=", "duration <=", "speed * 3.6000000000000001 >=", "speed * 3.6000000000000001 <=",
             "ORDER BY", "time_end DESC", "id DESC", "LIMIT" })
             Assert.Contains(fragment, select.Text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(select.Parameters, value => value is int limit && limit == 26);
@@ -151,8 +151,8 @@ public sealed class PublicStatisticsPostgreSqlTests
         {
             Assert.DoesNotContain("OFFSET", command.Text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("COUNT(", command.Text, StringComparison.OrdinalIgnoreCase);
-            foreach (var predicate in new[] { "is_public", "facility_id", "statistics_item_id",
-                "statistics_item_config_id", "ILIKE", "duration >=", "duration <=", "speed * 3.6000000000000001 >=", "speed * 3.6000000000000001 <=" })
+            foreach (var predicate in new[] { "is_public", "facility_key", "statistics_item_key",
+                "statistics_item_config_key", "ILIKE", "duration >=", "duration <=", "speed * 3.6000000000000001 >=", "speed * 3.6000000000000001 <=" })
                 Assert.Contains(predicate, command.Text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("transponder_id", command.Text, StringComparison.OrdinalIgnoreCase);
         });
@@ -387,7 +387,7 @@ public sealed class PublicStatisticsPostgreSqlTests
     {
         Id = Guid.Parse($"{index:x8}-0000-0000-0000-000000000001"),
         StatisticsItem = config.StatisticsItem, StatisticsItemConfig = config,
-        FacilityId = facility ?? PublicStatisticsTestHost.Facility,
+        Facility = new() { Id = facility ?? PublicStatisticsTestHost.Facility },
         StatsProfile = profile, TransponderId = Guid.NewGuid(),
         Duration = duration ?? TimeSpan.FromMilliseconds(1500),
         Speed = speedKmh / 3.6, TimeEnd = completion ?? Completed.AddSeconds(index),

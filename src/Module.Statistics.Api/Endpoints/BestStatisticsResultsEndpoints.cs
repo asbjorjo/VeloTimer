@@ -29,7 +29,7 @@ internal static class BestStatisticsResultsEndpoints
         var visible = await gate.ScopeAsync(cancellationToken);
         if (facilityId is { } single && !visible.Allows(single)) return FacilityInactive.Problem();
         if (facilityId.HasValue)
-            entries = entries.Where(entry => entry.FacilityId == facilityId.Value);
+            entries = entries.Where(entry => entry.Facility.Id == facilityId.Value);
         entries = entries.Visible(visible);
         if (from.HasValue)
         {
@@ -42,12 +42,12 @@ internal static class BestStatisticsResultsEndpoints
             entries = entries.Where(entry => entry.TimeEnd < end);
         }
 
-        var winners = await entries.GroupBy(entry => entry.StatisticsItemId)
+        var winners = await entries.GroupBy(entry => entry.StatisticsItem.Id)
             .Select(group => group.OrderBy(entry => entry.Duration)
                 .ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
                 .Select(entry => new BestStatisticsResultDTO(
-                    entry.Id, entry.StatisticsItemId, entry.StatisticsItem.Name,
-                    entry.StatsProfile!.ProfileName, entry.FacilityId, entry.Duration, entry.Speed * 3.6))
+                    entry.Id, entry.StatisticsItem.Id, entry.StatisticsItem.Name,
+                    entry.StatsProfile!.ProfileName, entry.Facility.Id, entry.Duration, entry.Speed * 3.6))
                 .First())
             .ToListAsync(cancellationToken);
 

@@ -9,9 +9,9 @@ namespace VeloTime.Module.Statistics.Model;
 /// </summary>
 public class StatisticsEntryTotal
 {
-    public Guid StatisticsItemId { get; init; }
+    public int StatisticsItemKey { get; init; }
     public Guid StatsProfileUserId { get; init; }
-    public Guid FacilityId { get; init; }
+    public short FacilityKey { get; init; }
     /// <summary>Valid entries for the key.</summary>
     public long EntryCount { get; init; }
     /// <summary>Entries without a distance snapshot.</summary>

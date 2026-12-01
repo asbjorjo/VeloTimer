@@ -79,7 +79,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
             var facts = await db.Set<PassingFact>().OrderBy(f => f.Time).ToListAsync();
             var entries = await db.Set<StatisticsEntry>().OrderBy(e => e.TimeEnd).ToListAsync();
             Assert.Equal(2, entries.Count);
-            Assert.All(entries, e => Assert.Equal(lap.Id, e.StatisticsItemConfigId));
+            Assert.All(entries, e => Assert.Equal(lap.Key, e.StatisticsItemConfigKey));
             Assert.Equal(facts[0].Time, entries[0].TimeStart);
             Assert.Equal(facts[2].Time, entries[1].TimeEnd);
             Assert.Equal(DeterministicId.SimpleEntry(lap.Id, facts[1].PassingId, facts[2].PassingId), entries[1].Id);
@@ -334,7 +334,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         async Task<List<StatisticsEntry>> Windows(Guid configId)
         {
             await using var db = Db();
-            return await db.Set<StatisticsEntry>().Where(e => e.StatisticsItemConfigId == configId).OrderBy(e => e.TimeEnd).ToListAsync();
+            return await db.Set<StatisticsEntry>().Where(e => e.StatisticsItemConfig.Id == configId).OrderBy(e => e.TimeEnd).ToListAsync();
         }
         Assert.Equal(3, (await Windows(all.Id)).Count);
         var kept = Assert.Single(await Windows(best.Id));

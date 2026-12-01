@@ -43,6 +43,7 @@
 
   <ItemGroup>
     <Compile Include="..\TestSupport\IntegrationEnvironment.cs" Link="TestSupport\IntegrationEnvironment.cs" />
+    <Compile Include="..\TestSupport\StatisticsTestKeys.cs" Link="TestSupport\StatisticsTestKeys.cs" />
   </ItemGroup>
 
 </Project>

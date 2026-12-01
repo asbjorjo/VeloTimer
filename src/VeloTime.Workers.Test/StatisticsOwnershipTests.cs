@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using VeloTime.TestSupport;
 using VeloTime.Module.Statistics;
 using VeloTime.Module.Statistics.Handlers;
 using VeloTime.Module.Statistics.Model;
@@ -166,16 +167,17 @@ public sealed class StatisticsOwnershipTests
         public StatisticsEntry Entry(int start, int end, Guid? transponderId = null) => new()
         {
             Id = Guid.NewGuid(), TransponderId = transponderId ?? TransponderId, StatisticsItemConfig = Config,
-            StatisticsItemConfigId = Config.Id, StatisticsItem = Config.StatisticsItem, StatisticsItemId = Config.StatisticsItem.Id,
+            StatisticsItem = Config.StatisticsItem,
             TimeStart = Start.AddSeconds(start), TimeEnd = Start.AddSeconds(end), Duration = TimeSpan.FromSeconds(end - start),
-            Speed = end == start ? 0 : 100d / (end - start), FacilityId = Guid.NewGuid()
+            Speed = end == start ? 0 : 100d / (end - start), Facility = new() { Id = Guid.NewGuid() }
         };
 
         public static async Task<Database> CreateAsync()
         {
             var connection = new SqliteConnection("Data Source=:memory:");
             await connection.OpenAsync();
-            var storage = new StatisticsDbContext(new DbContextOptionsBuilder<StatisticsDbContext>().UseSqlite(connection).Options);
+            var storage = new StatisticsDbContext(new DbContextOptionsBuilder<StatisticsDbContext>().UseSqlite(connection)
+                .AddInterceptors(new StatisticsFacilityTestInterceptor()).Options);
             await storage.Database.EnsureCreatedAsync();
             return new Database(connection, storage);
         }

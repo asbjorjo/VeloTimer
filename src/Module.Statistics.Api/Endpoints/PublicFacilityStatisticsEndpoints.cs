@@ -45,7 +45,7 @@ internal static class PublicFacilityStatisticsEndpoints
         if (!await gate.AllowsAsync(request!.FacilityId, cancellationToken)) return FacilityInactive.Problem();
 
         var rows = await PublicEntries(storage, request!.FacilityId)
-            .Where(entry => entry.StatisticsItemId == request.StatisticsItemId)
+            .Where(entry => entry.StatisticsItem.Id == request.StatisticsItemId)
             .OrderByDescending(entry => entry.TimeEnd).ThenByDescending(entry => entry.Id)
             .Take(request.Limit)
             .Select(entry => new
@@ -180,12 +180,12 @@ internal static class PublicFacilityStatisticsEndpoints
 
         var item = items[0];
         var entries = Window(PublicEntries(storage, request.FacilityId)
-            .Where(entry => entry.StatisticsItemId == item.Id), request.From, request.To).Visible(facilities);
+            .Where(entry => entry.StatisticsItem.Id == item.Id), request.From, request.To).Visible(facilities);
         var totals = request.From is null && request.To is null
             ? await LapDistance.AllTimePerProfileAsync(storage, entries, item, request.FacilityId, facilities, cancellationToken)
             : request.From is { } windowStart && EntryHourWindow.For(storage, windowStart, request.To) is { } window
                 ? await LapDistance.WindowPerProfileAsync(storage, window,
-                    PublicEntries(storage, request.FacilityId).Where(entry => entry.StatisticsItemId == item.Id).Visible(facilities),
+                    PublicEntries(storage, request.FacilityId).Where(entry => entry.StatisticsItem.Id == item.Id).Visible(facilities),
                     item, request.FacilityId, facilities, cancellationToken)
                 : await LapDistance.PerProfileAsync(entries, item, cancellationToken);
         if (totals.Any(row => row.Uncountable != 0))
@@ -246,7 +246,7 @@ internal static class PublicFacilityStatisticsEndpoints
     }
 
     private static IQueryable<StatisticsEntry> PublicEntries(StatisticsDbContext storage, Guid facilityId) =>
-        PublicEntries(storage).Where(entry => entry.FacilityId == facilityId);
+        PublicEntries(storage).Where(entry => entry.Facility.Id == facilityId);
 
     private static IQueryable<StatisticsEntry> PublicEntries(StatisticsDbContext storage, Guid? facilityId) =>
         facilityId is { } facility ? PublicEntries(storage, facility) : PublicEntries(storage);
@@ -284,11 +284,11 @@ internal static class PublicFacilityStatisticsEndpoints
         var contributors = await (
             from multi in storage.Set<StatisticsEntry>().AsNoTracking()
             where multiIds.Contains(multi.Id)
-            join config in storage.Set<MultiStatisticsItemConfig>() on multi.StatisticsItemConfigId equals config.Id
-            join parent in storage.Set<StatisticsEntry>() on config.ParentConfigId equals parent.StatisticsItemConfigId
-            where parent.StatisticsItemId == config.ParentConfig.StatisticsItemId
+            join config in storage.Set<MultiStatisticsItemConfig>() on multi.StatisticsItemConfigKey equals config.Key
+            join parent in storage.Set<StatisticsEntry>() on config.ParentConfig.Key equals parent.StatisticsItemConfigKey
+            where parent.StatisticsItemKey == config.ParentConfig.StatisticsItem.Key
                 && parent.TransponderId == multi.TransponderId
-                && parent.FacilityId == multi.FacilityId
+                && parent.FacilityKey == multi.FacilityKey
                 && parent.TimeStart >= multi.TimeStart && parent.TimeEnd <= multi.TimeEnd
             select new { MultiId = multi.Id, config.Repetitions, parent.Id, parent.Duration, parent.TimeEnd, parent.IsValid })
             .ToListAsync(cancellationToken);

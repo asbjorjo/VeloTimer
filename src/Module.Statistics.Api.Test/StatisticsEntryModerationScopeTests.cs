@@ -26,7 +26,7 @@ public sealed partial class StatisticsManualInvalidationTests
         var hidden = Entry(config, 2);
         hidden.StatsProfile = new() { UserId = Guid.NewGuid(), ProfileName = "Private rider name", IsPublic = false };
         var elsewhere = Entry(config, 3);
-        elsewhere.FacilityId = PublicStatisticsTestHost.OtherFacility;
+        elsewhere.Facility = new() { Id = PublicStatisticsTestHost.OtherFacility };
         await host.SeedAsync(visible, hidden, elsewhere);
 
         using var moderator = Moderator(host, PublicStatisticsTestHost.Facility);

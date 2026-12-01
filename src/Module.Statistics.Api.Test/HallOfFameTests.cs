@@ -326,7 +326,9 @@ public sealed class HallOfFameTests
         await host.MutateAsync(async storage =>
         {
             await storage.Database.ExecuteSqlRawAsync(
-                "UPDATE statistics.statistics_entry SET facility_id = {0}, distance_metres = 300 WHERE id = {1}",
+                "INSERT INTO statistics.statistics_facility (id) VALUES ({0}) ON CONFLICT DO NOTHING; " +
+                "UPDATE statistics.statistics_entry SET facility_key = (SELECT key FROM statistics.statistics_facility WHERE id = {0}), " +
+                "distance_metres = 300 WHERE id = {1}",
                 PublicStatisticsTestHost.OtherFacility, moved);
             await storage.Database.ExecuteSqlRawAsync(
                 "UPDATE statistics.statistics_entry SET is_valid = FALSE, invalid_reason = 0 WHERE id = {0}", invalidated);
@@ -357,15 +359,15 @@ public sealed class HallOfFameTests
         var entries = await storage.Set<StatisticsEntry>().AsNoTracking()
             .Where(entry => entry.IsValid && entry.StatsProfileUserId != null).ToListAsync();
         var expected = entries
-            .GroupBy(entry => (entry.StatisticsItemId, User: entry.StatsProfileUserId!.Value, entry.FacilityId))
-            .Select(group => (group.Key.StatisticsItemId, group.Key.User, group.Key.FacilityId, (long)group.Count(),
+            .GroupBy(entry => (entry.StatisticsItemKey, User: entry.StatsProfileUserId!.Value, entry.FacilityKey))
+            .Select(group => (group.Key.StatisticsItemKey, group.Key.User, group.Key.FacilityKey, (long)group.Count(),
                 (long)group.Count(entry => entry.DistanceMetres is null),
                 (long)group.Count(entry => entry.DistanceMetres is > 0 and <= double.MaxValue),
                 Math.Round(group.Where(entry => entry.DistanceMetres is > 0 and <= double.MaxValue).Sum(entry => entry.DistanceMetres!.Value), 6),
                 (long)group.Count(entry => entry.DistanceMetres is { } d && !(d > 0 && d <= double.MaxValue))))
             .OrderBy(row => row.Item1).ThenBy(row => row.Item2).ThenBy(row => row.Item3).ToList();
         var actual = (await storage.Set<StatisticsEntryTotal>().AsNoTracking().Where(total => total.EntryCount != 0).ToListAsync())
-            .Select(total => (total.StatisticsItemId, total.StatsProfileUserId, total.FacilityId, total.EntryCount,
+            .Select(total => (total.StatisticsItemKey, total.StatsProfileUserId, total.FacilityKey, total.EntryCount,
                 total.NullDistanceCount, total.PositiveDistanceCount, Math.Round((double)total.PositiveDistanceSum, 6), total.BadDistanceCount))
             .OrderBy(row => row.Item1).ThenBy(row => row.Item2).ThenBy(row => row.Item3).ToList();
         Assert.Equal(expected, actual);
@@ -377,12 +379,12 @@ public sealed class HallOfFameTests
         var entries = await storage.Set<StatisticsEntry>().AsNoTracking()
             .Where(entry => entry.IsValid && entry.StatsProfileUserId != null).ToListAsync();
         var expected = entries
-            .GroupBy(entry => (entry.StatisticsItemId, entry.FacilityId,
+            .GroupBy(entry => (entry.StatisticsItemKey, entry.FacilityKey,
                 Hour: new DateTime(entry.TimeEnd.Ticks - entry.TimeEnd.Ticks % TimeSpan.TicksPerHour, DateTimeKind.Utc),
                 User: entry.StatsProfileUserId!.Value))
             .Select(group =>
             {
-                return (group.Key.StatisticsItemId, group.Key.FacilityId, group.Key.Hour, group.Key.User, (long)group.Count(),
+                return (group.Key.StatisticsItemKey, group.Key.FacilityKey, group.Key.Hour, group.Key.User, (long)group.Count(),
                     (long)group.Count(entry => entry.DistanceMetres is null),
                     (long)group.Count(entry => entry.DistanceMetres is > 0 and <= double.MaxValue),
                     Math.Round(group.Where(entry => entry.DistanceMetres is > 0 and <= double.MaxValue).Sum(entry => entry.DistanceMetres!.Value), 6),
@@ -390,7 +392,7 @@ public sealed class HallOfFameTests
             })
             .OrderBy(row => row.Item1).ThenBy(row => row.Item2).ThenBy(row => row.Item3).ThenBy(row => row.Item4).ToList();
         var actual = (await storage.Set<StatisticsEntryHour>().AsNoTracking().ToListAsync())
-            .Select(hour => (hour.StatisticsItemId, hour.FacilityId, hour.HourStart.ToUniversalTime(), hour.StatsProfileUserId, hour.EntryCount,
+            .Select(hour => (hour.StatisticsItemKey, hour.FacilityKey, hour.HourStart.ToUniversalTime(), hour.StatsProfileUserId, hour.EntryCount,
                 hour.NullDistanceCount, hour.PositiveDistanceCount, Math.Round((double)hour.PositiveDistanceSum, 6), hour.BadDistanceCount))
             .OrderBy(row => row.Item1).ThenBy(row => row.Item2).ThenBy(row => row.Item3).ThenBy(row => row.Item4).ToList();
         Assert.Equal(expected, actual);
@@ -410,7 +412,7 @@ public sealed class HallOfFameTests
         {
             Id = id ?? Guid.NewGuid(), StatisticsItem = config.StatisticsItem, StatisticsItemConfig = config,
             StatsProfile = profile, TransponderId = Guid.NewGuid(), Duration = TimeSpan.FromSeconds(seconds),
-            Speed = (distance ?? 250d) / seconds, DistanceMetres = distance, FacilityId = facility ?? PublicStatisticsTestHost.Facility,
+            Speed = (distance ?? 250d) / seconds, DistanceMetres = distance, Facility = new() { Id = facility ?? PublicStatisticsTestHost.Facility },
             TimeStart = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
             TimeEnd = new DateTime(2026, 1, 1, 0, 0, seconds, DateTimeKind.Utc)
         };

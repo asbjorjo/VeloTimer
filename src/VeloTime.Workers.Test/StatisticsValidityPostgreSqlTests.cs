@@ -125,22 +125,34 @@ public sealed partial class StatisticsValidityPostgreSqlTests : IAsyncLifetime
                 """);
             // Stop before the replay-safe recompute migration, which deletes every derived entry.
             await db.GetService<IMigrator>().MigrateAsync(LapDistanceActivationMigration);
-            await using (var legacy = PreVersionDb(upgradeConnection))
+            // The current model maps columns from later migrations, so this historical schema is read in SQL.
+            await using (var raw = new NpgsqlConnection(upgradeConnection))
             {
-                var persisted = await legacy.Set<StatisticsEntry>().SingleAsync(e => e.Id == entry);
-                Assert.Equal(entry, persisted.Id);
-                Assert.True(persisted.IsValid); // Migration is metadata only; worker classifies later.
-                Assert.Null(persisted.InvalidReason);
-                Assert.Equal(TimeSpan.Zero, persisted.Duration);
-                Assert.True(double.IsPositiveInfinity(persisted.Speed));
-                Assert.Equal(Start, persisted.TimeStart);
-                Assert.Equal(DateTimeKind.Utc, persisted.TimeEnd.Kind);
-                Assert.Equal(rider, persisted.TransponderId);
-                Assert.Equal(facility, persisted.FacilityId);
-                Assert.Null((await db.Set<StatisticsItem>().SingleAsync(i => i.Id == item)).MinDuration);
-                // Project the column: the current model maps configuration columns added by later migrations.
-                Assert.Null(await db.Set<StatisticsItemConfig>().Select(c => c.MaxDuration).SingleAsync());
-                Assert.Equal(2, await legacy.Set<StatisticsEntry>().CountAsync());
+                await raw.OpenAsync();
+                await using (var command = new NpgsqlCommand("""
+                    SELECT is_valid, invalid_reason, duration, speed, time_start, time_end, transponder_id, facility_id,
+                           (SELECT count(*) FROM statistics.statistics_entry),
+                           (SELECT min_duration IS NULL FROM statistics.statistics_item WHERE id = @item),
+                           (SELECT max_duration IS NULL FROM statistics.statistics_item_config)
+                    FROM statistics.statistics_entry WHERE id = @entry
+                    """, raw))
+                {
+                    command.Parameters.AddWithValue("entry", entry);
+                    command.Parameters.AddWithValue("item", item);
+                    await using var reader = await command.ExecuteReaderAsync();
+                    Assert.True(await reader.ReadAsync());
+                    Assert.True(reader.GetBoolean(0)); // Migration is metadata only; worker classifies later.
+                    Assert.True(reader.IsDBNull(1));
+                    Assert.Equal(TimeSpan.Zero, reader.GetFieldValue<TimeSpan>(2));
+                    Assert.True(double.IsPositiveInfinity(reader.GetDouble(3)));
+                    Assert.Equal(Start, reader.GetDateTime(4));
+                    Assert.Equal(DateTimeKind.Utc, reader.GetDateTime(5).Kind);
+                    Assert.Equal(rider, reader.GetGuid(6));
+                    Assert.Equal(facility, reader.GetGuid(7));
+                    Assert.Equal(2, reader.GetInt64(8));
+                    Assert.True(reader.GetBoolean(9));
+                    Assert.True(reader.GetBoolean(10));
+                }
             }
             var removedColumns = await db.Database.SqlQueryRaw<string>("""
                 SELECT column_name AS "Value" FROM information_schema.columns
@@ -222,24 +234,8 @@ public sealed partial class StatisticsValidityPostgreSqlTests : IAsyncLifetime
 
     private StatisticsDbContext Db() => new(new DbContextOptionsBuilder<StatisticsDbContext>()
         .UseNpgsql(connection, options => options.MigrationsHistoryTable("__ef_migrations_history", "ef"))
-        .UseSnakeCaseNamingConvention().AddInterceptors(capture).Options);
+        .UseSnakeCaseNamingConvention().AddInterceptors(capture, new StatisticsFacilityTestInterceptor()).Options);
 
-    /// <summary>A context for schemas from before the config versions migration, which added the entry's version column.</summary>
-    private static StatisticsDbContext PreVersionDb(string connectionString) => new(new DbContextOptionsBuilder<StatisticsDbContext>()
-        .UseNpgsql(connectionString, options => options.MigrationsHistoryTable("__ef_migrations_history", "ef"))
-        .UseSnakeCaseNamingConvention().ReplaceService<IModelCustomizer, PreVersionModelCustomizer>().Options);
-
-    private StatisticsDbContext PreVersionDb() => PreVersionDb(connection);
-
-    private sealed class PreVersionModelCustomizer(ModelCustomizerDependencies dependencies) : RelationalModelCustomizer(dependencies)
-    {
-        public override void Customize(ModelBuilder modelBuilder, DbContext context)
-        {
-            base.Customize(modelBuilder, context);
-            modelBuilder.Entity<StatisticsEntry>().Ignore(e => e.StatisticsConfigVersionId).Ignore(e => e.SessionId);
-            modelBuilder.Entity<Sample>().Ignore(s => s.SessionId);
-        }
-    }
     /// <summary>
     /// Derives and stores the Multi window that the trigger parent closes, from the stored parents and
     /// live bounds, as the recompute worker does (EntryDerivation.Multi).
@@ -247,7 +243,7 @@ public sealed partial class StatisticsValidityPostgreSqlTests : IAsyncLifetime
     private static async Task<StatisticsEntry> DeriveMultiAsync(StatisticsDbContext db, MultiStatisticsItemConfig multi, StatisticsEntry trigger)
     {
         var parents = await db.Set<StatisticsEntry>().AsNoTracking()
-            .Where(e => e.StatisticsItemConfigId == multi.ParentConfigId && e.TransponderId == trigger.TransponderId)
+            .Where(e => e.StatisticsItemConfig.Id == multi.ParentConfigId && e.TransponderId == trigger.TransponderId)
             .ToListAsync();
         var config = await db.Set<MultiStatisticsItemConfig>().AsNoTracking().Include(c => c.StatisticsItem)
             .SingleAsync(c => c.Id == multi.Id);
@@ -269,9 +265,9 @@ public sealed partial class StatisticsValidityPostgreSqlTests : IAsyncLifetime
     {
         return new()
         {
-            Id = Guid.Parse($"80000000-0000-0000-0000-{i:D12}"), StatisticsItemId = config.StatisticsItemId,
-            StatisticsItemConfigId = config.Id, TransponderId = rider ?? Guid.NewGuid(),
-            FacilityId = facility ?? Guid.NewGuid(),
+            Id = Guid.Parse($"80000000-0000-0000-0000-{i:D12}"), StatisticsItem = config.StatisticsItem,
+            StatisticsItemConfig = config, TransponderId = rider ?? Guid.NewGuid(),
+            Facility = new() { Id = facility ?? Guid.NewGuid() },
             TimeStart = timeStart ?? Start.AddSeconds(i * 10), TimeEnd = timeEnd ?? Start.AddSeconds(i * 10 + 10),
             Duration = (timeEnd ?? Start.AddSeconds(i * 10 + 10)) - (timeStart ?? Start.AddSeconds(i * 10)), Speed = 25
         };

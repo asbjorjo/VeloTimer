@@ -55,9 +55,9 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("entry_id");
 
-                    b.Property<Guid>("FacilityId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("facility_id");
+                    b.Property<short>("FacilityKey")
+                        .HasColumnType("smallint")
+                        .HasColumnName("facility_key");
 
                     b.Property<string>("Note")
                         .HasMaxLength(500)
@@ -70,13 +70,13 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("outcome");
 
-                    b.Property<Guid>("StatisticsItemConfigId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("statistics_item_config_id");
+                    b.Property<int>("StatisticsItemConfigKey")
+                        .HasColumnType("integer")
+                        .HasColumnName("statistics_item_config_key");
 
-                    b.Property<Guid>("StatisticsItemId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("statistics_item_id");
+                    b.Property<int>("StatisticsItemKey")
+                        .HasColumnType("integer")
+                        .HasColumnName("statistics_item_key");
 
                     b.Property<DateTime>("TimeEnd")
                         .HasColumnType("timestamp with time zone")
@@ -409,9 +409,9 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("end_passing_id");
 
-                    b.Property<Guid>("FacilityId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("facility_id");
+                    b.Property<short>("FacilityKey")
+                        .HasColumnType("smallint")
+                        .HasColumnName("facility_key");
 
                     b.Property<Guid>("SessionId")
                         .HasColumnType("uuid")
@@ -450,7 +450,7 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.HasIndex("TransponderId", "TimeStart", "TimeEnd")
                         .HasDatabaseName("ix_sample_transponder_time");
 
-                    b.HasIndex("TransponderId", "FacilityId", "TimeEnd", "TimeStart")
+                    b.HasIndex("TransponderId", "FacilityKey", "TimeEnd", "TimeStart")
                         .HasDatabaseName("ix_sample_transponder_facility_attempt");
 
                     b.ToTable("sample", "statistics");
@@ -492,6 +492,13 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.Property<TimeSpan?>("ItemMinDuration")
                         .HasColumnType("interval")
                         .HasColumnName("item_min_duration");
+
+                    b.Property<int>("Key")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("key");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Key"));
 
                     b.Property<TimeSpan?>("MaxDuration")
                         .HasColumnType("interval")
@@ -541,6 +548,9 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.HasKey("Id")
                         .HasName("pk_statistics_config_version");
 
+                    b.HasAlternateKey("Key")
+                        .HasName("ak_statistics_config_version_key");
+
                     b.HasIndex("StatisticsItemId")
                         .HasDatabaseName("ix_statistics_config_version_item");
 
@@ -569,9 +579,9 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("interval")
                         .HasColumnName("duration");
 
-                    b.Property<Guid>("FacilityId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("facility_id");
+                    b.Property<short>("FacilityKey")
+                        .HasColumnType("smallint")
+                        .HasColumnName("facility_key");
 
                     b.Property<int?>("InvalidReason")
                         .HasColumnType("integer")
@@ -610,17 +620,17 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("double precision")
                         .HasColumnName("speed");
 
-                    b.Property<Guid>("StatisticsConfigVersionId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("statistics_config_version_id");
+                    b.Property<int>("StatisticsConfigVersionKey")
+                        .HasColumnType("integer")
+                        .HasColumnName("statistics_config_version_key");
 
-                    b.Property<Guid>("StatisticsItemConfigId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("statistics_item_config_id");
+                    b.Property<int>("StatisticsItemConfigKey")
+                        .HasColumnType("integer")
+                        .HasColumnName("statistics_item_config_key");
 
-                    b.Property<Guid>("StatisticsItemId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("statistics_item_id");
+                    b.Property<int>("StatisticsItemKey")
+                        .HasColumnType("integer")
+                        .HasColumnName("statistics_item_key");
 
                     b.Property<Guid?>("StatsProfileUserId")
                         .HasColumnType("uuid")
@@ -641,8 +651,8 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.HasKey("Id")
                         .HasName("pk_statistics_entry");
 
-                    b.HasIndex("StatisticsItemConfigId")
-                        .HasDatabaseName("ix_statistics_entry_statistics_item_config_id");
+                    b.HasIndex("StatisticsItemConfigKey")
+                        .HasDatabaseName("ix_statistics_entry_config");
 
                     b.HasIndex("StatsProfileUserId")
                         .HasDatabaseName("ix_statistics_entry_stats_profile_user_id");
@@ -654,31 +664,31 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasDatabaseName("ix_statistics_entry_time_end_id")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
-                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("TimeEnd", "Id"), new[] { "IsValid", "StatisticsItemId", "StatsProfileUserId", "Duration", "Speed", "FacilityId" });
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("TimeEnd", "Id"), new[] { "IsValid", "StatisticsItemKey", "StatsProfileUserId", "Duration", "Speed", "FacilityKey" });
 
-                    b.HasIndex("StatisticsItemId", "Duration", "Id")
+                    b.HasIndex("StatisticsItemKey", "Duration", "Id")
                         .HasDatabaseName("ix_statistics_entry_item_duration_id")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
-                    b.HasIndex("StatisticsItemId", "Speed", "Id")
+                    b.HasIndex("StatisticsItemKey", "Speed", "Id")
                         .HasDatabaseName("ix_statistics_entry_item_speed_id")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
-                    b.HasIndex("StatisticsItemId", "TransponderId", "TimeStart", "TimeEnd")
-                        .HasDatabaseName("ix_statistics_entry_statistics_item_id_transponder_id_time_sta");
+                    b.HasIndex("StatisticsItemKey", "TransponderId", "TimeStart", "TimeEnd")
+                        .HasDatabaseName("ix_statistics_entry_item_transponder_time");
 
-                    b.HasIndex("FacilityId", "StatisticsItemId", "StatisticsItemConfigId", "TimeEnd", "Id")
+                    b.HasIndex("FacilityKey", "StatisticsItemKey", "StatisticsItemConfigKey", "TimeEnd", "Id")
                         .IsDescending(false, false, false, true, true)
                         .HasDatabaseName("ix_statistics_entry_facility_item_config_time_end_id")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
-                    b.HasIndex("StatisticsItemId", "StatsProfileUserId", "Speed", "TimeEnd", "Id")
+                    b.HasIndex("StatisticsItemKey", "StatsProfileUserId", "Speed", "TimeEnd", "Id")
                         .IsDescending(false, false, true, false, false)
                         .HasDatabaseName("ix_statistics_entry_hall_of_fame_speed")
                         .HasFilter("is_valid")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
-                    b.HasIndex("StatisticsItemId", "StatsProfileUserId", "FacilityId", "Duration", "TimeEnd", "Id")
+                    b.HasIndex("StatisticsItemKey", "StatsProfileUserId", "FacilityKey", "Duration", "TimeEnd", "Id")
                         .HasDatabaseName("ix_statistics_entry_rider_best")
                         .HasFilter("is_valid")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
@@ -691,13 +701,13 @@ namespace VeloTime.Module.Statistics.Migrations
 
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.StatisticsEntryHour", b =>
                 {
-                    b.Property<Guid>("StatisticsItemId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("statistics_item_id");
+                    b.Property<int>("StatisticsItemKey")
+                        .HasColumnType("integer")
+                        .HasColumnName("statistics_item_key");
 
-                    b.Property<Guid>("FacilityId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("facility_id");
+                    b.Property<short>("FacilityKey")
+                        .HasColumnType("smallint")
+                        .HasColumnName("facility_key");
 
                     b.Property<DateTime>("HourStart")
                         .HasColumnType("timestamp with time zone")
@@ -727,10 +737,10 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("numeric")
                         .HasColumnName("positive_distance_sum");
 
-                    b.HasKey("StatisticsItemId", "FacilityId", "HourStart", "StatsProfileUserId")
+                    b.HasKey("StatisticsItemKey", "FacilityKey", "HourStart", "StatsProfileUserId")
                         .HasName("pk_statistics_entry_hour");
 
-                    b.HasIndex("StatisticsItemId", "HourStart")
+                    b.HasIndex("StatisticsItemKey", "HourStart")
                         .HasDatabaseName("ix_statistics_entry_hour_item_hour");
 
                     b.ToTable("statistics_entry_hour", "statistics");
@@ -738,17 +748,17 @@ namespace VeloTime.Module.Statistics.Migrations
 
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.StatisticsEntryTotal", b =>
                 {
-                    b.Property<Guid>("StatisticsItemId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("statistics_item_id");
+                    b.Property<int>("StatisticsItemKey")
+                        .HasColumnType("integer")
+                        .HasColumnName("statistics_item_key");
 
                     b.Property<Guid>("StatsProfileUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("stats_profile_user_id");
 
-                    b.Property<Guid>("FacilityId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("facility_id");
+                    b.Property<short>("FacilityKey")
+                        .HasColumnType("smallint")
+                        .HasColumnName("facility_key");
 
                     b.Property<long>("BadDistanceCount")
                         .HasColumnType("bigint")
@@ -770,10 +780,33 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("numeric")
                         .HasColumnName("positive_distance_sum");
 
-                    b.HasKey("StatisticsItemId", "StatsProfileUserId", "FacilityId")
+                    b.HasKey("StatisticsItemKey", "StatsProfileUserId", "FacilityKey")
                         .HasName("pk_statistics_entry_total");
 
                     b.ToTable("statistics_entry_total", "statistics");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.StatisticsFacility", b =>
+                {
+                    b.Property<short>("Key")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasColumnName("key");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<short>("Key"));
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.HasKey("Key")
+                        .HasName("pk_statistics_facility");
+
+                    b.HasIndex("Id")
+                        .IsUnique()
+                        .HasDatabaseName("ux_statistics_facility_id");
+
+                    b.ToTable("statistics_facility", "statistics");
                 });
 
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.StatisticsItem", b =>
@@ -798,6 +831,13 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasDefaultValue(0)
                         .HasColumnName("distance_mode");
 
+                    b.Property<int>("Key")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("key");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Key"));
+
                     b.Property<TimeSpan?>("MaxDuration")
                         .HasColumnType("interval")
                         .HasColumnName("max_duration");
@@ -813,6 +853,9 @@ namespace VeloTime.Module.Statistics.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_statistics_item");
+
+                    b.HasAlternateKey("Key")
+                        .HasName("ak_statistics_item_key");
 
                     b.ToTable("statistics_item", "statistics", t =>
                         {
@@ -833,6 +876,13 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("character varying(34)")
                         .HasColumnName("discriminator");
 
+                    b.Property<int>("Key")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("key");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Key"));
+
                     b.Property<TimeSpan?>("MaxDuration")
                         .HasColumnType("interval")
                         .HasColumnName("max_duration");
@@ -847,6 +897,9 @@ namespace VeloTime.Module.Statistics.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_statistics_item_config");
+
+                    b.HasAlternateKey("Key")
+                        .HasName("ak_statistics_item_config_key");
 
                     b.HasIndex("StatisticsItemId")
                         .HasDatabaseName("ix_statistics_item_config_statistics_item_id");
@@ -1025,25 +1078,36 @@ namespace VeloTime.Module.Statistics.Migrations
 
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.StatisticsEntry", b =>
                 {
+                    b.HasOne("VeloTime.Module.Statistics.Model.StatisticsFacility", "Facility")
+                        .WithMany()
+                        .HasForeignKey("FacilityKey")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_statistics_entry_statistics_facility_facility_key");
+
                     b.HasOne("VeloTime.Module.Statistics.Model.StatisticsItemConfig", "StatisticsItemConfig")
                         .WithMany()
-                        .HasForeignKey("StatisticsItemConfigId")
+                        .HasForeignKey("StatisticsItemConfigKey")
+                        .HasPrincipalKey("Key")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_statistics_entry_statistics_item_config_statistics_item_con");
 
                     b.HasOne("VeloTime.Module.Statistics.Model.StatisticsItem", "StatisticsItem")
                         .WithMany()
-                        .HasForeignKey("StatisticsItemId")
+                        .HasForeignKey("StatisticsItemKey")
+                        .HasPrincipalKey("Key")
                         .OnDelete(DeleteBehavior.ClientNoAction)
                         .IsRequired()
-                        .HasConstraintName("fk_statistics_entry_statistics_item_statistics_item_id");
+                        .HasConstraintName("fk_statistics_entry_statistics_item_statistics_item_key");
 
                     b.HasOne("VeloTime.Module.Statistics.Model.StatsProfile", "StatsProfile")
                         .WithMany()
                         .HasForeignKey("StatsProfileUserId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_statistics_entry_stats_profile_stats_profile_user_id");
+
+                    b.Navigation("Facility");
 
                     b.Navigation("StatisticsItem");
 

@@ -97,13 +97,12 @@ internal static class LapDistance
 
         var fixedMode = item.DistanceMode == StatisticsDistanceMode.Fixed;
         var distance = Fallback(item);
-        var itemId = item.Id;
+        var itemKey = item.Key;
         var profiles = storage.Set<StatsProfile>();
         var totals = storage.Set<StatisticsEntryTotal>().AsNoTracking().Where(total =>
-            total.StatisticsItemId == itemId && total.EntryCount > 0 &&
-            profiles.Any(profile => profile.UserId == total.StatsProfileUserId && profile.IsPublic));
-        if (facilityId is { } facility) totals = totals.Where(total => total.FacilityId == facility);
-        if (facilities.Visible is { } visible) totals = totals.Where(total => visible.Contains(total.FacilityId));
+            total.StatisticsItemKey == itemKey && total.EntryCount > 0 &&
+            profiles.Any(profile => profile.UserId == total.StatsProfileUserId && profile.IsPublic))
+            .InFacilities(storage, facilityId, facilities, total => total.FacilityKey);
         var rows = await totals.GroupBy(total => total.StatsProfileUserId)
             .Select(group => new
             {
@@ -133,7 +132,7 @@ internal static class LapDistance
         var fixedMode = item.DistanceMode == StatisticsDistanceMode.Fixed;
         var distance = Fallback(item);
         var hours = window.Hours(storage, item.Id, facilityId);
-        if (facilities.Visible is { } visible) hours = hours.Where(hour => visible.Contains(hour.FacilityId));
+        hours = hours.InFacilities(storage, null, facilities, hour => hour.FacilityKey);
         var rows = await hours.GroupBy(hour => hour.StatsProfileUserId)
             .Select(group => new
             {

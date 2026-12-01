@@ -364,14 +364,17 @@ AsNoTracking IQueryable, applying only supplied optional predicates (do not impl
 `@param IS NULL OR ...` catch-all predicates). The logical parameterized SQL is:
 
 ```sql
-SELECT e.id, p.profile_name, e.statistics_item_id, e.statistics_item_config_id,
-       e.facility_id, e.duration, e.speed * 3.6 AS speed_kmh, e.time_end
+SELECT e.id, p.profile_name, i.id, c.id, f.id, e.duration, e.speed * 3.6 AS speed_kmh, e.time_end
 FROM statistics.statistics_entry AS e
 JOIN statistics.stats_profile AS p ON p.user_id = e.stats_profile_user_id
+JOIN statistics.statistics_item AS i ON i.key = e.statistics_item_key
+JOIN statistics.statistics_item_config AS c ON c.key = e.statistics_item_config_key
+JOIN statistics.statistics_facility AS f ON f.key = e.facility_key
 WHERE p.is_public = TRUE
-  AND e.facility_id = @facility_id::uuid
-  AND e.statistics_item_id = @item_id::uuid
-  AND e.statistics_item_config_id = @configuration_id::uuid
+  -- Entries store integer keys; the UUIDs resolve through scalar subqueries so the index is probed directly.
+  AND e.facility_key = (SELECT key FROM statistics.statistics_facility WHERE id = @facility_id::uuid)
+  AND e.statistics_item_key = (SELECT key FROM statistics.statistics_item WHERE id = @item_id::uuid)
+  AND e.statistics_item_config_key = (SELECT key FROM statistics.statistics_item_config WHERE id = @configuration_id::uuid)
   -- only append each following predicate when its bound/search is supplied:
   AND p.profile_name ILIKE @escaped_contains_pattern ESCAPE '\'
   AND e.duration >= @min_duration::interval
@@ -423,7 +426,7 @@ Anchor timestamps must originate from persisted PostgreSQL values.
 ### Index ownership/prerequisite
 
 Data owner: evaluate/create the focused B-tree
-`(facility_id, statistics_item_id, statistics_item_config_id, time_end DESC, id DESC)`.
+`(facility_key, statistics_item_key, statistics_item_config_key, time_end DESC, id DESC)`.
 It serves the equality prefix and both scan directions. Consider covering the
 profile foreign key/duration/speed only on measured evidence, not as new data fields.
 For name search evaluate a partial GIN trigram index on `profile_name gin_trgm_ops

@@ -1,3 +1,4 @@
+using VeloTime.TestSupport;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service;
@@ -33,7 +34,7 @@ public sealed partial class StatisticsServiceTests
         Assert.Equal(TimeSpan.FromSeconds(25), entry.Duration);
         Assert.Equal(333.33, entry.DistanceMetres);
         Assert.Equal(333.33 / 25, entry.Speed, 8);
-        Assert.Equal(facility, entry.FacilityId);
+        Assert.Equal(StatisticsTestKeys.FacilityKey(facility), entry.FacilityKey);
         Assert.True(entry.IsValid);
 
         // Deriving the same facts again yields the same row.

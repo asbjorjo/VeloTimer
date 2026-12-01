@@ -267,16 +267,16 @@ internal static class RiderSessionEndpoints
             .Where(e => e.SessionId == id && e.StatsProfileUserId == rider)
             .Select(e => new
             {
-                e.Id, e.StatisticsItemId, Name = e.StatisticsItem.Name, ItemDistance = e.StatisticsItem.Distance,
+                e.Id, StatisticsItemId = e.StatisticsItem.Id, Name = e.StatisticsItem.Name, ItemDistance = e.StatisticsItem.Distance,
                 e.TimeEnd, e.Duration, e.Speed, e.IsValid
             })
             .ToListAsync(cancellationToken);
         var itemIds = entries.Select(e => e.StatisticsItemId).Distinct().ToList();
         var riderValid = storage.Set<StatisticsEntry>().AsNoTracking()
-            .Where(e => e.StatsProfileUserId == rider && e.IsValid && itemIds.Contains(e.StatisticsItemId)).Visible(scope);
-        var allTime = (await riderValid.GroupBy(e => e.StatisticsItemId)
+            .Where(e => e.StatsProfileUserId == rider && e.IsValid && itemIds.Contains(e.StatisticsItem.Id)).Visible(scope);
+        var allTime = (await riderValid.GroupBy(e => e.StatisticsItem.Id)
                 .Select(g => g.OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id)
-                    .Select(e => new { e.StatisticsItemId, e.Id }).First())
+                    .Select(e => new { StatisticsItemId = e.StatisticsItem.Id, e.Id }).First())
                 .ToListAsync(cancellationToken))
             .ToDictionary(b => b.StatisticsItemId, b => b.Id);
         var previous = await PreviousBestsAsync(storage, rider, scope, session, itemIds, cancellationToken);
@@ -310,8 +310,11 @@ internal static class RiderSessionEndpoints
         if (await SessionFacilityAsync(storage, rider, id, cancellationToken) is not { } facility) return TypedResults.NotFound();
         if (!scope.Allows(facility)) return FacilityInactive.Problem();
         var query = storage.Set<StatisticsEntry>().AsNoTracking().Where(e => e.SessionId == id && e.StatsProfileUserId == rider);
-        if (statisticsItemId is { } item) query = query.Where(e => e.StatisticsItemId == item);
-        var entries = await query.ToListAsync(cancellationToken);
+        if (statisticsItemId is { } item) query = query.Where(e => e.StatisticsItem.Id == item);
+        var entries = await query
+            .Select(e => new { e.Id, StatisticsItemId = e.StatisticsItem.Id, e.TimeStart, e.TimeEnd, e.Duration, e.Speed,
+                e.DistanceMetres, e.IsValid, e.InvalidReason })
+            .ToListAsync(cancellationToken);
         return TypedResults.Ok<IReadOnlyList<RiderSessionEntryDTO>>(entries
             .OrderBy(e => e.TimeEnd).ThenBy(e => e.TimeStart).ThenBy(e => e.Id)
             .Select(e => new RiderSessionEntryDTO(e.Id, e.StatisticsItemId, Utc(e.TimeStart), Utc(e.TimeEnd), e.Duration, e.Speed,
@@ -350,8 +353,8 @@ internal static class RiderSessionEndpoints
         if (itemIds.Count == 0) return [];
         var earlier = Owned(storage, rider, scope).Where(s => s.TimeStart < session.TimeStart && s.Id != session.Id);
         var bests = await storage.Set<StatisticsEntry>().AsNoTracking()
-            .Where(e => e.StatsProfileUserId == rider && e.IsValid && itemIds.Contains(e.StatisticsItemId))
-            .Join(earlier, e => e.SessionId, s => s.Id, (e, s) => new { e.StatisticsItemId, e.SessionId, s.TimeStart, e.Duration, e.TimeEnd, e.Id })
+            .Where(e => e.StatsProfileUserId == rider && e.IsValid && itemIds.Contains(e.StatisticsItem.Id))
+            .Join(earlier, e => e.SessionId, s => s.Id, (e, s) => new { StatisticsItemId = e.StatisticsItem.Id, e.SessionId, s.TimeStart, e.Duration, e.TimeEnd, e.Id })
             .GroupBy(e => new { e.StatisticsItemId, e.SessionId, e.TimeStart })
             .Select(g => g.OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id)
                 .Select(e => new { e.StatisticsItemId, e.SessionId, e.TimeStart, e.Duration }).First())
@@ -377,7 +380,7 @@ internal static class RiderSessionEndpoints
                 detail: $"Use a nonempty statistics item ID and a limit of 1-{MaxTrendSessions}.");
         http.Response.Headers.CacheControl = "no-store";
         var points = await storage.Set<StatisticsEntry>().AsNoTracking()
-            .Where(e => e.StatsProfileUserId == rider && e.IsValid && e.StatisticsItemId == statisticsItemId)
+            .Where(e => e.StatsProfileUserId == rider && e.IsValid && e.StatisticsItem.Id == statisticsItemId)
             .Join(Owned(storage, rider, scope), e => e.SessionId, s => s.Id, (e, s) => new { e.SessionId, s.TimeStart, e.Duration, e.Speed, e.TimeEnd, e.Id })
             .GroupBy(e => new { e.SessionId, e.TimeStart })
             .Select(g => g.OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id)
@@ -402,7 +405,7 @@ internal static class RiderSessionEndpoints
         if (sessionIds.Count == 0) return [];
         var rows = await storage.Set<StatisticsEntry>().AsNoTracking()
             .Where(e => sessionIds.Contains(e.SessionId) && e.StatsProfileUserId == rider)
-            .Select(e => new { e.SessionId, e.StatisticsItemId, e.StatisticsItem.Name, e.StatisticsItem.Distance })
+            .Select(e => new { e.SessionId, StatisticsItemId = e.StatisticsItem.Id, e.StatisticsItem.Name, e.StatisticsItem.Distance })
             .Distinct()
             .ToListAsync(cancellationToken);
         return rows.GroupBy(r => r.SessionId).ToDictionary(g => g.Key, g => g

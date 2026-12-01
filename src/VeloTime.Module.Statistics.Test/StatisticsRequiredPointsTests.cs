@@ -1,3 +1,4 @@
+using VeloTime.TestSupport;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service;
@@ -76,7 +77,7 @@ public sealed partial class StatisticsServiceTests
         }
         // Deliberately reverse input order; timestamps/chain, never row/message order, decide.
         var entry = Assert.Single(Derive(config, edges.AsEnumerable().Reverse()),
-            e => e.TimeEnd == time.AddSeconds(30) && e.TransponderId == rider && e.FacilityId == facility);
+            e => e.TimeEnd == time.AddSeconds(30) && e.TransponderId == rider && e.FacilityKey == StatisticsTestKeys.FacilityKey(facility));
         Assert.Equal(expected, entry.RequiredCoursePointsSatisfied);
         Assert.Equal(scenario == "unbounded", entry.IsValid);
         Assert.Equal(scenario == "unbounded" ? null : expected ? StatisticsEntryInvalidReason.BelowMinimumDuration
@@ -141,14 +142,14 @@ public sealed partial class StatisticsServiceTests
         var entries = Derive(config, facilities.Select(facility => CreateSample(rider, config.CoursePointStart,
             config.CoursePointEnd, time, time.AddSeconds(10), facility)));
 
-        Assert.Equal(facilities.Order(), entries.Select(e => e.FacilityId).Order());
+        Assert.Equal(facilities.Select(StatisticsTestKeys.FacilityKey).Order(), entries.Select(e => e.FacilityKey).Order());
         Assert.All(entries, e => Assert.Equal(StatisticsEntryInvalidReason.RequiredCoursePointsNotSatisfied, e.InvalidReason));
     }
 
     private static Sample Duplicate(Sample sample) => new()
     {
         Id = sample.Id, StartPassingId = sample.StartPassingId, EndPassingId = sample.EndPassingId,
-        TransponderId = sample.TransponderId, FacilityId = sample.FacilityId,
+        TransponderId = sample.TransponderId, FacilityKey = sample.FacilityKey,
         CoursePointStartId = sample.CoursePointStartId, CoursePointEndId = sample.CoursePointEndId,
         TimeStart = sample.TimeStart, TimeEnd = sample.TimeEnd, Duration = sample.Duration,
         Distance = sample.Distance, Speed = sample.Speed

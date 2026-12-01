@@ -65,17 +65,24 @@ internal static class AdminStatisticsEntryEndpoints
         http.Response.Headers.CacheControl = "no-store";
         var entry = await storage.Set<StatisticsEntry>().AsNoTracking()
             .Where(value => value.Id == id)
-            .Select(value => new { value.Id, value.TransponderId, value.TimeStart, value.TimeEnd, value.FacilityId })
+            .Select(value => new { value.Id, value.TransponderId, value.TimeStart, value.TimeEnd, FacilityId = value.Facility.Id })
             .SingleOrDefaultAsync(cancellationToken);
         if (entry is null) return TypedResults.NotFound();
         if (!Moderates(await ModeratedFacilities(user, access, cancellationToken), entry.FacilityId)) return NotModerated();
 
         const int limit = 500;
+        var facilities = storage.Set<StatisticsFacility>();
         var samples = await storage.Set<Sample>().AsNoTracking()
             .Where(sample => sample.TransponderId == entry.TransponderId &&
                 sample.TimeStart >= entry.TimeStart && sample.TimeEnd <= entry.TimeEnd)
             .OrderBy(sample => sample.TimeStart).ThenBy(sample => sample.TimeEnd).ThenBy(sample => sample.Id)
             .Take(limit + 1)
+            .Select(sample => new
+            {
+                sample.Id, sample.TimeStart, sample.TimeEnd, sample.CoursePointStartId, sample.CoursePointEndId,
+                sample.Distance, sample.Duration, sample.Speed,
+                FacilityId = facilities.Where(f => f.Key == sample.FacilityKey).Select(f => f.Id).FirstOrDefault()
+            })
             .ToListAsync(cancellationToken);
         var truncated = samples.Count > limit;
         if (truncated) samples.RemoveAt(limit);
@@ -125,10 +132,10 @@ internal static class AdminStatisticsEntryEndpoints
         CancellationToken cancellationToken)
     {
         var filtered = storage.Set<StatisticsEntry>().AsNoTracking().AsQueryable();
-        if (moderated is not null) filtered = filtered.Where(entry => moderated.Contains(entry.FacilityId));
-        if (request.FacilityId is { } facilityId) filtered = filtered.Where(entry => entry.FacilityId == facilityId);
-        if (request.StatisticsItemId is { } itemId) filtered = filtered.Where(entry => entry.StatisticsItemId == itemId);
-        if (request.StatisticsItemConfigId is { } configId) filtered = filtered.Where(entry => entry.StatisticsItemConfigId == configId);
+        if (moderated is not null) filtered = filtered.Where(entry => moderated.Contains(entry.Facility.Id));
+        if (request.FacilityId is { } facilityId) filtered = filtered.Where(entry => entry.Facility.Id == facilityId);
+        if (request.StatisticsItemId is { } itemId) filtered = filtered.Where(entry => entry.StatisticsItem.Id == itemId);
+        if (request.StatisticsItemConfigId is { } configId) filtered = filtered.Where(entry => entry.StatisticsItemConfig.Id == configId);
         if (request.TransponderId is { } transponderId) filtered = filtered.Where(entry => entry.TransponderId == transponderId);
         if (request.IsValid is { } isValid) filtered = filtered.Where(entry => entry.IsValid == isValid);
 
@@ -147,9 +154,9 @@ internal static class AdminStatisticsEntryEndpoints
         var ordered = Order(pageQuery, request.Sort, descending != previousDirection);
         var rows = await ordered.Take(request.PageSize + 1)
             .Select(entry => new EntryPageRow(entry.Id, entry.TimeStart, entry.TimeEnd,
-                entry.StatisticsItemId, entry.StatisticsItem.Name, entry.StatisticsItemConfigId,
+                entry.StatisticsItem.Id, entry.StatisticsItem.Name, entry.StatisticsItemConfig.Id,
                 entry.StatisticsItemConfig is MultiStatisticsItemConfig,
-                entry.FacilityId, entry.TransponderId, entry.StatsProfileUserId,
+                entry.Facility.Id, entry.TransponderId, entry.StatsProfileUserId,
                 entry.StatsProfile == null ? null : entry.StatsProfile.ProfileName,
                 entry.Duration, entry.Speed, entry.IsValid, entry.InvalidReason,
                 entry.InvalidReason == StatisticsEntryInvalidReason.ManuallyInvalidated,
@@ -269,7 +276,11 @@ internal static class AdminStatisticsEntryEndpoints
             {
                 var target = await storage.Set<StatisticsEntry>().AsNoTracking()
                     .Where(entry => entry.Id == id)
-                    .Select(entry => new { entry.StatisticsItemId, entry.StatisticsItemConfigId, entry.TransponderId, entry.FacilityId })
+                    .Select(entry => new
+                    {
+                        entry.StatisticsItemKey, entry.StatisticsItemConfigKey, entry.TransponderId, entry.FacilityKey,
+                        FacilityId = entry.Facility.Id
+                    })
                     .SingleOrDefaultAsync(cancellationToken);
                 if (target is null) return TypedResults.NotFound();
                 if (!Moderates(moderated, target.FacilityId)) return NotModerated();
@@ -281,10 +292,11 @@ internal static class AdminStatisticsEntryEndpoints
                     .Include(value => value.StatisticsItem)
                     .Include(value => value.StatisticsItemConfig)
                     .Include(value => value.StatsProfile)
+                    .Include(value => value.Facility)
                     .SingleOrDefaultAsync(value => value.Id == id, cancellationToken);
                 if (entry is null) return TypedResults.NotFound();
-                if (entry.StatisticsItemId != target.StatisticsItemId || entry.StatisticsItemConfigId != target.StatisticsItemConfigId ||
-                    entry.FacilityId != target.FacilityId)
+                if (entry.StatisticsItemKey != target.StatisticsItemKey || entry.StatisticsItemConfigKey != target.StatisticsItemConfigKey ||
+                    entry.FacilityKey != target.FacilityKey)
                     throw new InvalidOperationException($"Statistics entry {id} changed identity while acquiring its transponder lock.");
 
                 if (!request.IsManuallyInvalidated &&
@@ -310,7 +322,7 @@ internal static class AdminStatisticsEntryEndpoints
                     }
                     // Bounds of the configuration version the entry was derived with (dated limits, plan §6.1).
                     var version = await storage.Set<StatisticsConfigVersion>().AsNoTracking()
-                        .SingleOrDefaultAsync(value => value.Id == entry.StatisticsConfigVersionId, cancellationToken);
+                        .SingleOrDefaultAsync(value => value.Key == entry.StatisticsConfigVersionKey, cancellationToken);
                     var bounds = version?.Bounds() ?? StatisticsDurationBounds.Effective(entry.StatisticsItem, entry.StatisticsItemConfig);
                     var reason = StatisticsValidityEvaluator.Evaluate(entry.Duration, contributorsValid, bounds,
                         entry.RequiredCoursePointsSatisfied);
@@ -335,10 +347,10 @@ internal static class AdminStatisticsEntryEndpoints
     {
         var hidden = hidePrivateRiders && entry.StatsProfile is { IsPublic: false };
         return new(
-            entry.Id, Utc(entry.TimeStart), Utc(entry.TimeEnd), entry.StatisticsItemId, entry.StatisticsItem.Name,
-            entry.StatisticsItemConfigId,
+            entry.Id, Utc(entry.TimeStart), Utc(entry.TimeEnd), entry.StatisticsItem.Id, entry.StatisticsItem.Name,
+            entry.StatisticsItemConfig.Id,
             entry.StatisticsItemConfig is MultiStatisticsItemConfig ? StatisticsConfigurationType.Multi : StatisticsConfigurationType.Simple,
-            entry.FacilityId, entry.TransponderId, hidden ? null : entry.StatsProfileUserId, hidden ? null : entry.StatsProfile?.ProfileName,
+            entry.Facility.Id, entry.TransponderId, hidden ? null : entry.StatsProfileUserId, hidden ? null : entry.StatsProfile?.ProfileName,
             entry.Duration, double.IsFinite(entry.Speed) ? entry.Speed : null, entry.IsValid, entry.InvalidReason,
             entry.InvalidReason == StatisticsEntryInvalidReason.ManuallyInvalidated,
             entry.ManualInvalidationChangedByUserId, entry.ManualInvalidationChangedAtUtc, entry.ManualInvalidationNote, hidden);
