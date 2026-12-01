@@ -43,10 +43,10 @@ jobs:
             printf "%s\n\n" "$PREAMBLE"
             echo "$CHANGELOG"
             echo "EOF"
-          } >> $GITHUB_ENV
+          } >> "$GITHUB_ENV"
 
       - name: Get latest tag
-        run: echo "VERSION_TAG=$(git describe --tags --exclude=alpha --abbrev=0)" >> $GITHUB_ENV
+        run: echo "VERSION_TAG=$(git describe --tags --exclude=alpha --abbrev=0)" >> "$GITHUB_ENV"
 
       - name: Create a Release
         uses: softprops/action-gh-release@v2

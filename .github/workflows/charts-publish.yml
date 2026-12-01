@@ -50,7 +50,7 @@ jobs:
             echo "::error ::Unable to read <Version> from VeloTime.AppHost.csproj"
             exit 1
           fi
-          echo "APP_VERSION=$APP_VERSION" >> $GITHUB_ENV
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
 
       - name: Update image tag and appVersion
         run: |
@@ -76,9 +76,9 @@ jobs:
           if [[ -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]] && ! git diff --quiet "$BEFORE" HEAD -- charts/velotime-library; then
             LIB_VERSION=$(bump velotime-library)
             export LIB_VERSION
-            for file in $(grep -rl --include=Chart.yaml 'name: velotime-library' charts); do
+            while IFS= read -r file; do
               yq -i '(.dependencies[] | select(.name == "velotime-library") | .version) = strenv(LIB_VERSION)' "$file"
-            done
+            done < <(grep -rl --include=Chart.yaml 'name: velotime-library' charts)
           fi
 
           for chart in $APP_CHARTS; do
