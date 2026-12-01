@@ -268,6 +268,8 @@ namespace VeloTime.Module.Displays.Migrations
                             b1.PrimitiveCollection<string>("SponsorAssetIds")
                                 .IsRequired();
 
+                            b1.Property<int?>("Style");
+
                             b1.Property<string>("Text");
 
                             b1.HasKey("DisplayId");
@@ -294,6 +296,8 @@ namespace VeloTime.Module.Displays.Migrations
                             b1.Property<Guid?>("RightAssetId");
 
                             b1.Property<bool>("ShowClock");
+
+                            b1.Property<int?>("Style");
 
                             b1.Property<string>("Subtitle");
 

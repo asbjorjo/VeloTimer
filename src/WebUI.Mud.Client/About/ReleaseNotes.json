@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-01",
+      "title": {
+        "en": "Light headers on info screens",
+        "nb": "Lys topptekst for infoskjermer"
+      },
+      "items": [
+        {
+          "audience": "admins",
+          "en": "Info screens can now have a light header, so dark logos stay visible. Choose the header background under Header and footer in the screen editor, and the footer background too, independent of the screen's light or dark theme.",
+          "nb": "Infoskjermer kan nå ha lys topptekst, slik at mørke logoer synes. Velg bakgrunn for topptekst under Topp- og bunntekst i skjermredigeringen, og bakgrunn for bunntekst også, uavhengig av om skjermen har lyst eller mørkt tema."
+        }
+      ]
+    },
+    {
       "date": "2026-11-30",
       "title": {
         "en": "Coaches, info screens and your own settings",

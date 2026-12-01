@@ -115,6 +115,10 @@
                             @if (_draft.Header.Enabled)
                             {
                                 <div class="vt-display-form-grid mt-2">
+                                    <MudSelect T="DisplayBarStyle" @bind-Value="_draft.Header.Style" @bind-Value:after="Changed" Label="@L["DisplaysHeaderStyle"]" Variant="Variant.Outlined"
+                                               Disabled="_saving" Error="@Has("header.style")" ErrorText="@Err("header.style")" HelperText="@L["DisplaysBarStyleHelp"]" data-testid="display-header-style">
+                                        @foreach (var style in Enum.GetValues<DisplayBarStyle>()) { <MudSelectItem Value="style">@L["DisplaysHeaderStyle" + style]</MudSelectItem> }
+                                    </MudSelect>
                                     <DisplayAssetPicker Value="_draft.Header.LeftAssetId" ValueChanged="v => Set(() => _draft.Header.LeftAssetId = v)" Images="_assets" Label="@L["DisplaysLeftImage"]"
                                                         Disabled="_saving" ErrorText="@Err("header.leftAssetId")" />
                                     <DisplayAssetPicker Value="_draft.Header.RightAssetId" ValueChanged="v => Set(() => _draft.Header.RightAssetId = v)" Images="_assets" Label="@L["DisplaysRightImage"]"
@@ -136,6 +140,10 @@
                             @if (_draft.Footer.Enabled)
                             {
                                 <div class="vt-editor-group mt-2">
+                                    <MudSelect T="DisplayBarStyle" @bind-Value="_draft.Footer.Style" @bind-Value:after="Changed" Label="@L["DisplaysFooterStyle"]" Variant="Variant.Outlined"
+                                               Disabled="_saving" Error="@Has("footer.style")" ErrorText="@Err("footer.style")" data-testid="display-footer-style">
+                                        @foreach (var style in Enum.GetValues<DisplayBarStyle>()) { <MudSelectItem Value="style">@L["DisplaysFooterStyle" + style]</MudSelectItem> }
+                                    </MudSelect>
                                     <MudTextField T="string" @bind-Value="_draft.Footer.Text" @bind-Value:after="Changed" Immediate="true" Label="@L["DisplaysFooterText"]" Variant="Variant.Outlined"
                                                   MaxLength="DisplayLimits.MaximumFooterTextLength" Counter="DisplayLimits.MaximumFooterTextLength" Disabled="_saving"
                                                   Error="@Has("footer.text")" ErrorText="@Err("footer.text")" />

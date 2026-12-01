@@ -53,6 +53,28 @@ public sealed class DisplayScreenTests
     }
 
     [Fact]
+    public async Task Frame_BarStylesFollowTheHeaderAndFooterSettings()
+    {
+        var content = DisplaySamples.Content(Now, DisplayTheme.Dark);
+        var standard = await RenderFrame(content);
+        Assert.Contains("<header class=\"vt-display-header vt-display-bar-standard\">", standard);
+        Assert.Contains("<footer class=\"vt-display-footer vt-display-bar-standard\">", standard);
+
+        var styled = await RenderFrame(content with
+        {
+            Header = content.Header with { Style = DisplayBarStyle.Light },
+            Footer = content.Footer with { Style = DisplayBarStyle.Dark }
+        });
+        Assert.Contains("<header class=\"vt-display-header vt-display-bar-light\">", styled);
+        Assert.Contains("<footer class=\"vt-display-footer vt-display-bar-dark\">", styled);
+        Assert.Contains("vt-display-theme-dark", styled);
+
+        var css = await File.ReadAllTextAsync(Path.Combine(FindRepository(), "src", "Ui.Tokens", "wwwroot", "velotime-display.css"));
+        Assert.Contains(".vt-display-header.vt-display-bar-light {", css);
+        Assert.Contains(".vt-display-footer.vt-display-bar-light {", css);
+    }
+
+    [Fact]
     public async Task Frame_PageTitleReplacesTheHeaderTitleAndPagesWrap()
     {
         var content = DisplaySamples.Content(Now);

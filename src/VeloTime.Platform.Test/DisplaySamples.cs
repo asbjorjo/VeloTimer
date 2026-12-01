@@ -17,6 +17,8 @@ internal static class DisplaySamples
     public static readonly Guid DisplayId = Guid.Parse("0000d15a-0000-0000-0000-000000000001");
     public static readonly Guid LeftLogo = Guid.Parse("0000a55e-0000-0000-0000-000000000001");
     public static readonly Guid RightLogo = Guid.Parse("0000a55e-0000-0000-0000-000000000002");
+    /// <summary>A black logo on a transparent background: invisible on the standard dark header.</summary>
+    public static readonly Guid DarkLogo = Guid.Parse("0000a55e-0000-0000-0000-000000000003");
     public static readonly Guid Poster = Guid.Parse("0000a55e-0000-0000-0000-000000000003");
     public static readonly Guid[] Sponsors =
     [
@@ -105,6 +107,7 @@ internal static class DisplaySamples
     {
         _ when id == LeftLogo => Badge("SOLA ARENA", "#1F4FE0", 360, 120),
         _ when id == RightLogo => Badge("VELO CLUB", "#E5322D", 300, 120),
+        _ when id == DarkLogo => """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120"><circle cx="60" cy="60" r="44" fill="none" stroke="#111" stroke-width="12"/><circle cx="60" cy="60" r="10" fill="#111"/><text x="122" y="76" fill="#111" font-family="sans-serif" font-size="44" font-weight="800">SOLA CK</text></svg>""",
         _ when id == Poster => """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600"><rect width="800" height="600" fill="#111827"/><rect y="540" width="267" height="60" fill="#1F4FE0"/><rect x="267" y="540" width="266" height="60" fill="#E5322D"/><rect x="533" y="540" width="267" height="60" fill="#12A5D6"/><text x="400" y="250" fill="#fff" font-family="sans-serif" font-size="96" font-weight="700" text-anchor="middle">JULE 200</text><text x="400" y="350" fill="#C3CAD6" font-family="sans-serif" font-size="44" text-anchor="middle">24.–31. desember</text></svg>""",
         _ => Badge("SPONSOR " + (Array.IndexOf(Sponsors, id) + 1), "#12A5D6", 300, 100)
     };
@@ -145,7 +148,7 @@ internal static class DisplaySamples
             }
             if (path.StartsWith("/api/displays/assets/", StringComparison.Ordinal) && Guid.TryParse(path["/api/displays/assets/".Length..], out var id))
             {
-                var known = id == LeftLogo || id == RightLogo || id == Poster || Sponsors.Contains(id);
+                var known = id == LeftLogo || id == RightLogo || id == DarkLogo || id == Poster || Sponsors.Contains(id);
                 var extra = known ? null : ExtraAssets?.Invoke(id);
                 if (!known && extra is null) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
                 var bytes = extra?.Bytes ?? Encoding.UTF8.GetBytes(Svg(id));
