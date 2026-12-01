@@ -210,9 +210,14 @@ public sealed class HallOfFameTests
         Assert.Equal(333.33, Assert.Single(facilityLaps, row => row.ProfileName == "Second").TotalDistanceMetres, 8);
         Assert.All(facilityLaps, row => Assert.Equal(1, row.LapCount));
         if (postgres)
-            Assert.Contains(host.Sql.Commands, command => command.Text.Contains("GROUP BY", StringComparison.OrdinalIgnoreCase)
-                && command.Text.Contains("SUM(", StringComparison.OrdinalIgnoreCase)
-                && command.Text.Contains("COUNT(", StringComparison.OrdinalIgnoreCase));
+        {
+            // All-time lap totals read the trigger-kept running totals, never a pass over every lap entry.
+            Assert.Contains(host.Sql.Commands, command => command.Text.Contains("statistics_entry_total", StringComparison.Ordinal)
+                && command.Text.Contains("GROUP BY", StringComparison.OrdinalIgnoreCase)
+                && command.Text.Contains("SUM(", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(host.Sql.Commands, command => command.Text.Contains("FROM statistics.statistics_entry AS", StringComparison.Ordinal)
+                && command.Text.Contains("GROUP BY", StringComparison.OrdinalIgnoreCase));
+        }
     }
 
     [Fact]
@@ -297,6 +302,68 @@ public sealed class HallOfFameTests
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<HallOfFameDTO>())!;
     }
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task PostgreSql_RunningTotalsFollowEveryEntryWrite()
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres: true);
+        var config = Config("Lap");
+        var first = Profile("First");
+        var second = Profile("Second");
+        Guid moved = Guid.NewGuid(), invalidated = Guid.NewGuid(), reassigned = Guid.NewGuid(), deleted = Guid.NewGuid();
+        await host.SeedAsync(
+            Entry(config, first, 20),
+            Entry(config, first, 21, distance: 250),
+            Entry(config, first, 22, id: moved, distance: 260.5),
+            Entry(config, first, 23, id: invalidated, distance: 0),
+            Entry(config, second, 24, id: reassigned, distance: 333.33),
+            Entry(config, second, 25, id: deleted),
+            Entry(config, null, 26));
+        await AssertTotalsMatchEntriesAsync(host);
+
+        // Set-based and single-row writes of every kind the recompute, validity and ownership paths make.
+        await host.MutateAsync(async storage =>
+        {
+            await storage.Database.ExecuteSqlRawAsync(
+                "UPDATE statistics.statistics_entry SET facility_id = {0}, distance_metres = 300 WHERE id = {1}",
+                PublicStatisticsTestHost.OtherFacility, moved);
+            await storage.Database.ExecuteSqlRawAsync(
+                "UPDATE statistics.statistics_entry SET is_valid = FALSE, invalid_reason = 0 WHERE id = {0}", invalidated);
+            await storage.Database.ExecuteSqlRawAsync(
+                "UPDATE statistics.statistics_entry SET stats_profile_user_id = {0} WHERE id = {1}", first.UserId, reassigned);
+            await storage.Database.ExecuteSqlRawAsync("DELETE FROM statistics.statistics_entry WHERE id = {0}", deleted);
+            await storage.Database.ExecuteSqlRawAsync("UPDATE statistics.statistics_entry SET distance_metres = distance_metres");
+        });
+        await AssertTotalsMatchEntriesAsync(host);
+
+        var laps = (await Get(host.App.CreateClient(), "category=laps")).Laps;
+        var lapper = Assert.Single(laps);
+        Assert.Equal(("First", 4L), (lapper.ProfileName, lapper.LapCount));
+        Assert.Equal(250 + 250 + 300 + 333.33, lapper.TotalDistanceMetres, 8);
+
+        await host.MutateAsync(storage => storage.Database.ExecuteSqlRawAsync("DELETE FROM statistics.statistics_entry"));
+        await AssertTotalsMatchEntriesAsync(host);
+    }
+
+    /// <summary>The trigger-kept totals equal a fresh aggregate of the valid, profile-linked entries.</summary>
+    private static Task AssertTotalsMatchEntriesAsync(PublicStatisticsTestHost host) => host.MutateAsync(async storage =>
+    {
+        var entries = await storage.Set<StatisticsEntry>().AsNoTracking()
+            .Where(entry => entry.IsValid && entry.StatsProfileUserId != null).ToListAsync();
+        var expected = entries
+            .GroupBy(entry => (entry.StatisticsItemId, User: entry.StatsProfileUserId!.Value, entry.FacilityId))
+            .Select(group => (group.Key.StatisticsItemId, group.Key.User, group.Key.FacilityId, (long)group.Count(),
+                (long)group.Count(entry => entry.DistanceMetres is null),
+                (long)group.Count(entry => entry.DistanceMetres is > 0 and <= double.MaxValue),
+                Math.Round(group.Where(entry => entry.DistanceMetres is > 0 and <= double.MaxValue).Sum(entry => entry.DistanceMetres!.Value), 6),
+                (long)group.Count(entry => entry.DistanceMetres is { } d && !(d > 0 && d <= double.MaxValue))))
+            .OrderBy(row => row.Item1).ThenBy(row => row.Item2).ThenBy(row => row.Item3).ToList();
+        var actual = (await storage.Set<StatisticsEntryTotal>().AsNoTracking().Where(total => total.EntryCount != 0).ToListAsync())
+            .Select(total => (total.StatisticsItemId, total.StatsProfileUserId, total.FacilityId, total.EntryCount,
+                total.NullDistanceCount, total.PositiveDistanceCount, Math.Round((double)total.PositiveDistanceSum, 6), total.BadDistanceCount))
+            .OrderBy(row => row.Item1).ThenBy(row => row.Item2).ThenBy(row => row.Item3).ToList();
+        Assert.Equal(expected, actual);
+    });
 
     private static StatsProfile Profile(string name, bool isPublic = true) =>
         new() { UserId = Guid.NewGuid(), ProfileName = name, IsPublic = isPublic };

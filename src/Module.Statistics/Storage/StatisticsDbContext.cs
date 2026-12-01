@@ -235,6 +235,13 @@ public class StatisticsDbContext : BaseDbContext
                 .IsCreatedConcurrently()
                 .HasDatabaseName("ix_statistics_entry_facility_item_config_time_end_id");
         });
+        modelBuilder.Entity<StatisticsEntryTotal>(e =>
+        {
+            // Maintained by triggers on statistics_entry (StatisticsEntryTotals); no foreign keys, so deletes that
+            // cascade to entries only need the triggers to subtract them.
+            e.HasKey(t => new { t.StatisticsItemId, t.StatsProfileUserId, t.FacilityId });
+            e.Property(t => t.PositiveDistanceSum).HasColumnType("numeric");
+        });
         modelBuilder.Entity<StatsProfile>(p =>
         {
             p.HasKey(k => k.UserId);

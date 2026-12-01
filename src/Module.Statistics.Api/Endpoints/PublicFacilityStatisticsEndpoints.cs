@@ -182,8 +182,9 @@ internal static class PublicFacilityStatisticsEndpoints
     }
 
     /// <summary>
-    /// One grouped pass over the window's valid public laps (<see cref="LapDistance.PerProfileAsync"/>), which
-    /// also detects uncountable snapshots; ranking happens in memory over one row per public profile.
+    /// One grouped pass over the window's valid public laps (<see cref="LapDistance.PerProfileAsync"/>), or the
+    /// running totals when there is no window (<see cref="LapDistance.AllTimePerProfileAsync"/>); both also detect
+    /// uncountable snapshots. Ranking happens in memory over one row per public profile.
     /// </summary>
     private static async Task<LapTotalsSnapshot> LapTotalsAsync(StatisticsDbContext storage, PublicLapTotalsRequest request,
         FacilityScope facilities, ILogger logger, CancellationToken cancellationToken)
@@ -199,7 +200,9 @@ internal static class PublicFacilityStatisticsEndpoints
         var item = items[0];
         var entries = Window(PublicEntries(storage, request.FacilityId)
             .Where(entry => entry.StatisticsItemId == item.Id), request.From, request.To).Visible(facilities);
-        var totals = await LapDistance.PerProfileAsync(entries, item, cancellationToken);
+        var totals = request.From is null && request.To is null
+            ? await LapDistance.AllTimePerProfileAsync(storage, entries, item, request.FacilityId, facilities, cancellationToken)
+            : await LapDistance.PerProfileAsync(entries, item, cancellationToken);
         if (totals.Any(row => row.Uncountable != 0))
         {
             logger.LogWarning("Lap entries at facility {FacilityId} (none: all facilities) have missing or invalid distance snapshots.", request.FacilityId);

@@ -45,8 +45,14 @@ cached leaderboards immediately.
 
 Each timed leaderboard selects every public profile's best entry with a correlated `LIMIT 1` probe on
 the partial per-profile indexes `ix_statistics_entry_hall_of_fame_duration` and
-`ix_statistics_entry_hall_of_fame_speed`, never a window over the item's whole history. Lap totals
-are one grouped index-only pass that also counts uncountable distance snapshots.
+`ix_statistics_entry_hall_of_fame_speed`, never a window over the item's whole history. All-time lap
+totals never pass over the laps: on PostgreSQL they sum `statistics.statistics_entry_total`, one row per item,
+profile and facility of valid profile-linked entries (count, null-snapshot count, positive finite snapshot count and
+exact sum, bad-snapshot count). AFTER statement triggers on `statistics_entry` keep it in the writer's transaction
+(`Storage/StatisticsEntryTotals.cs`, installed and backfilled by migration `AddStatisticsEntryTotals`). The read
+joins public profiles and keeps only the selected or visible facilities, so profile visibility and facility
+Website changes apply on the next read. The item's Fixed or CourseLayout rule is applied when reading, and the
+uncountable check uses the same counts. SQLite test hosts have no triggers and fall back to one grouped pass.
 
 The WebUI server maps generated NSwag types to `HallOfFameView`, resolving each
 distinct timed-row facility through the existing Facilities client/cache and
@@ -107,8 +113,9 @@ entry's `TimeEnd`; an omitted bound is open. An unknown item at the facility ret
   item's null snapshot counts the configured distance. `PublicLapTotalsRowDTO` has `Rank` (competition rank by the
   selected measure), `ProfileName`, `LapCount` (64-bit) and `TotalDistanceMetres`. `laps` orders by count
   descending, then distance descending; `distance` orders by distance descending, then count descending; both then
-  by profile name and internal profile UUID. Counts, sums and the uncountable-snapshot check run as one grouped SQL
-  pass per profile; ranking and the limit run in memory over the per-profile totals.
+  by profile name and internal profile UUID. Windowed counts, sums and the uncountable-snapshot check run as one
+  grouped SQL pass per profile; all-time requests read the running totals described under Hall of Fame. Ranking and
+  the limit run in memory over the per-profile totals.
 
 All-time requests (neither `from` nor `to`) for `leaderboard` and `lap-totals` reuse the computed result per
 facility, item or measure, and limit for `Statistics:PublicLeaderboardCacheSeconds` (default 300; 0 disables), the

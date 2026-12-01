@@ -77,7 +77,9 @@ internal sealed class PublicStatisticsTestHost : IAsyncDisposable
                 configureServices?.Invoke(services);
             }));
             await using var scope = host.App.Services.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<StatisticsDbContext>().Database.EnsureCreatedAsync();
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            await storage.Database.EnsureCreatedAsync();
+            await StatisticsEntryTotals.InstallAsync(storage);
             return host;
         }
         catch

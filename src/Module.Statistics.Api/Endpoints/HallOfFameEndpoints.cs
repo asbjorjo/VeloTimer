@@ -72,7 +72,7 @@ internal static class HallOfFameEndpoints
         entries = entries.Visible(facilities);
 
         if (request.Category == "laps")
-            return await ComputeLapsAsync(storage, entries, item, logger, cancellationToken);
+            return await ComputeLapsAsync(storage, entries, item, request.FacilityId, facilities, logger, cancellationToken);
 
         // Each public profile's best entry id comes from a correlated LIMIT 1 subquery, which
         // PostgreSQL answers with one short index probe per profile on the per-profile indexes
@@ -116,13 +116,14 @@ internal static class HallOfFameEndpoints
     }
 
     /// <summary>
-    /// One grouped pass over the item's valid public laps (<see cref="LapDistance.PerProfileAsync"/>);
-    /// ranking and the top-ten cut happen in memory over one row per public profile.
+    /// Per-profile all-time totals from the trigger-kept running totals (<see cref="LapDistance.AllTimePerProfileAsync"/>),
+    /// not a pass over every lap; ranking and the top-ten cut happen in memory over one row per public profile.
     /// </summary>
     private static async Task<HallOfFameSnapshot> ComputeLapsAsync(StatisticsDbContext storage,
-        IQueryable<StatisticsEntry> entries, StatisticsItem item, ILogger logger, CancellationToken cancellationToken)
+        IQueryable<StatisticsEntry> entries, StatisticsItem item, Guid? facilityId, FacilityScope facilities,
+        ILogger logger, CancellationToken cancellationToken)
     {
-        var totals = await LapDistance.PerProfileAsync(entries, item, cancellationToken);
+        var totals = await LapDistance.AllTimePerProfileAsync(storage, entries, item, facilityId, facilities, cancellationToken);
         if (totals.Any(row => row.Uncountable != 0))
         {
             logger.LogWarning("Lap entries have missing or invalid distance snapshots.");

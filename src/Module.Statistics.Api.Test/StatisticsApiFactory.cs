@@ -125,6 +125,7 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
             if (!postgresSchemaCreated)
             {
                 await storage.Database.EnsureCreatedAsync();
+                await StatisticsEntryTotals.InstallAsync(storage);
                 postgresSchemaCreated = true;
             }
             else

@@ -699,6 +699,46 @@ namespace VeloTime.Module.Statistics.Migrations
                         });
                 });
 
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.StatisticsEntryTotal", b =>
+                {
+                    b.Property<Guid>("StatisticsItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("statistics_item_id");
+
+                    b.Property<Guid>("StatsProfileUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stats_profile_user_id");
+
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
+                    b.Property<long>("BadDistanceCount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bad_distance_count");
+
+                    b.Property<long>("EntryCount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("entry_count");
+
+                    b.Property<long>("NullDistanceCount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("null_distance_count");
+
+                    b.Property<long>("PositiveDistanceCount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("positive_distance_count");
+
+                    b.Property<decimal>("PositiveDistanceSum")
+                        .HasColumnType("numeric")
+                        .HasColumnName("positive_distance_sum");
+
+                    b.HasKey("StatisticsItemId", "StatsProfileUserId", "FacilityId")
+                        .HasName("pk_statistics_entry_total");
+
+                    b.ToTable("statistics_entry_total", "statistics");
+                });
+
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.StatisticsItem", b =>
                 {
                     b.Property<Guid>("Id")
