@@ -1,6 +1,7 @@
 # Facility subscriptions (manual)
 
-Status: approved plan; decisions confirmed by the owner on 2026-12-01. Surveyed `v2` at 2.1.0-alpha.119 on 2026-12-01.
+Status: approved plan; decisions confirmed by the owner on 2026-12-01. Phase 1 implemented (see
+[api/facility-subscription-contract.md](../api/facility-subscription-contract.md)). Surveyed `v2` at 2.1.0-alpha.119 on 2026-12-01.
 
 ## Summary
 
