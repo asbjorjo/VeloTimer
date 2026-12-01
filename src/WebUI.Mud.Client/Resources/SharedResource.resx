@@ -1702,6 +1702,7 @@
   <data name="AccessAuditKind_token_created" xml:space="preserve"><value>Token created</value></data>
   <data name="AccessAuditKind_token_revoked" xml:space="preserve"><value>Token revoked</value></data>
   <data name="AccessAuditKind_token_used" xml:space="preserve"><value>Token last used</value></data>
+  <data name="StatisticsSortNeedsItem" xml:space="preserve"><value>Select a statistics item to sort by duration or speed.</value></data>
   <data name="DatabaseStorage" xml:space="preserve"><value>Database storage</value></data>
   <data name="DatabaseStorageHelp" xml:space="preserve"><value>Disk used by the database, its tables and their indexes, as PostgreSQL reports it.</value></data>
   <data name="DatabaseStorageDatabase" xml:space="preserve"><value>Database</value></data>
