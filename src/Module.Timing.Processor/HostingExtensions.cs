@@ -56,7 +56,7 @@ public static class StartupExtensions
                     //s.MaxConcurrentSessions(1);
                 }));
             // PassingRecordedV1 is enqueued in the passing's transaction and dispatched from timing.smb_outbox.
-            mbb.AddTimingEventsWithOutbox();
+            mbb.AddTimingEventsWithOutbox(configuration.GetValue(TimingOutboxExtensions.PollBatchSizeKey, TimingOutboxExtensions.DefaultPollBatchSize));
             mbb.Consume<InstallationLayoutEvent>(x => x
                 .Topic("velotime-agent")
                 .SubscriptionName("infrastructure")

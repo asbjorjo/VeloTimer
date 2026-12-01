@@ -13,6 +13,7 @@ using SlimMessageBus.Host;
 using SlimMessageBus.Host.AzureServiceBus;
 using SlimMessageBus.Host.Outbox.PostgreSql.Configuration;
 using VeloTime.Module.Timing.Interface.Messages;
+using VeloTime.Module.Timing.Messaging;
 using VeloTime.Module.Timing.Model;
 using VeloTime.Module.Timing.Service;
 using VeloTime.Module.Timing.Storage;
@@ -114,6 +115,39 @@ public sealed class PassingOutboxTests : IAsyncLifetime
         Assert.Equal(1, await Scalar("SELECT count(*)::int FROM timing.smb_outbox"));
     }
 
+    [PostgreSqlOutboxFact]
+    public async Task BacklogOfPassingEventsIsSentInOrderedBatchesAndCounted()
+    {
+        var sender = new TestSender { Available = false };
+        var host = await StartHost(sender);
+        Assert.Equal(TimingOutboxExtensions.DefaultPollBatchSize, host.Services.GetRequiredService<PostgreSqlOutboxSettings>().PollBatchSize);
+        var factory = host.Services.GetRequiredService<System.Diagnostics.Metrics.IMeterFactory>();
+        long sent = 0;
+        using var listener = new System.Diagnostics.Metrics.MeterListener();
+        listener.InstrumentPublished = (instrument, l) =>
+        {
+            if (ReferenceEquals(instrument.Meter.Scope, factory) && instrument.Name == "velotime.messaging.outbox.sent") l.EnableMeasurementEvents(instrument);
+        };
+        listener.SetMeasurementEventCallback<long>((_, value, tags, _) =>
+        {
+            foreach (var tag in tags)
+                if (tag.Key == "outbox" && Equals(tag.Value, "timing")) Interlocked.Add(ref sent, value);
+        });
+        listener.Start();
+
+        var start = DateTime.UtcNow.AddMinutes(-10);
+        var registered = new List<PassingRegistration>();
+        for (var i = 0; i < 40; i++)
+            registered.Add(await Register(host, new PassingObservation("batch-agent", Guid.NewGuid(), $"10618{i:D4}", "ProChip", "finish", start.AddSeconds(i))));
+        var failedCalls = sender.SendCalls;
+        sender.Available = true;
+        await WaitUntil(async () => await Scalar("SELECT count(*)::int FROM timing.smb_outbox WHERE delivery_complete") == 40);
+
+        Assert.Equal(registered.Select(r => r.Passing.Id.ToString()), sender.TransportMessages.Select(m => m.MessageId));
+        Assert.True(sender.SendCalls - failedCalls <= 2, $"Expected one batched send, saw {sender.SendCalls - failedCalls}.");
+        Assert.Equal(40, Interlocked.Read(ref sent));
+    }
+
     private static async Task<PassingRegistration> Register(IHost host, PassingObservation observation)
     {
         await using var scope = host.Services.CreateAsyncScope();
@@ -198,8 +232,12 @@ public sealed class PassingOutboxTests : IAsyncLifetime
             return ValueTask.FromResult(batch);
         }
 
+        private int sendCalls;
+        public int SendCalls => Volatile.Read(ref sendCalls);
+
         public override Task SendMessagesAsync(ServiceBusMessageBatch messageBatch, CancellationToken cancellationToken = default)
         {
+            Interlocked.Increment(ref sendCalls);
             if (!Available) throw new ServiceBusException("Simulated broker outage.", ServiceBusFailureReason.ServiceBusy);
             foreach (var message in batches[messageBatch]) TransportMessages.Enqueue(message);
             batches.TryRemove(messageBatch, out _);
