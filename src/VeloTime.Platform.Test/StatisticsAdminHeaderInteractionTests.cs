@@ -48,7 +48,7 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         await test.ClickText("Refresh");
         Assert.Equal(paged, test.Last);
         await test.Edit(0, "-00:00:02");
-        await test.Settle();
+        await test.WaitForLast(request => request.MinDuration == TimeSpan.FromSeconds(-2));
         criteria = criteria with { MinDuration = TimeSpan.FromSeconds(-2) };
         Assert.Equal(criteria, test.Last); // header edit also resets a previous-page cursor
         await test.ClickSort("duration");

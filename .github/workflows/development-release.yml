@@ -5,8 +5,10 @@ on:
     branches:
       - v2
 
+# A newer run replaces a pending one in the same group. The release bot's own pushes do nothing
+# here, so they get a group of their own and can't replace a pending release.
 concurrency:
-  group: development-release-v2
+  group: development-release-v2${{ github.actor == 'velotime-release-bot[bot]' && '-bot' || '' }}
   cancel-in-progress: false
 
 permissions:
