@@ -183,7 +183,7 @@ public sealed class StatisticsEndpointTests(StatisticsApiFactory factory) : ICla
             storage.Add(new StatisticsEntry
             {
                 Id = Guid.NewGuid(), StatisticsItem = item, StatisticsItemConfig = config, TransponderId = Guid.NewGuid(),
-                FacilityId = Guid.NewGuid(), TimeStart = DateTime.UtcNow.AddMinutes(-1), TimeEnd = DateTime.UtcNow,
+                Facility = new() { Id = Guid.NewGuid() }, TimeStart = DateTime.UtcNow.AddMinutes(-1), TimeEnd = DateTime.UtcNow,
                 Duration = TimeSpan.FromMinutes(1), Speed = 250d / 60
             });
             await storage.SaveChangesAsync();

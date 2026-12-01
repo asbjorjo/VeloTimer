@@ -31,10 +31,11 @@ internal sealed record EntryHourWindow(DateTime From, DateTime? To, DateTime Hou
     {
         var profiles = storage.Set<StatsProfile>();
         var hourFrom = HourFrom;
+        var itemKey = storage.Set<StatisticsItem>().Where(item => item.Id == itemId).Select(item => item.Key);
         var hours = storage.Set<StatisticsEntryHour>().AsNoTracking()
-            .Where(hour => hour.StatisticsItemId == itemId && hour.HourStart >= hourFrom &&
-                profiles.Any(profile => profile.UserId == hour.StatsProfileUserId && profile.IsPublic));
-        if (facilityId is { } facility) hours = hours.Where(hour => hour.FacilityId == facility);
+            .Where(hour => hour.StatisticsItemKey == itemKey.First() && hour.HourStart >= hourFrom &&
+                profiles.Any(profile => profile.UserId == hour.StatsProfileUserId && profile.IsPublic))
+            .InFacilities(storage, facilityId, FacilityScope.All, hour => hour.FacilityKey);
         if (HourTo is { } hourTo) hours = hours.Where(hour => hour.HourStart < hourTo);
         return hours;
     }

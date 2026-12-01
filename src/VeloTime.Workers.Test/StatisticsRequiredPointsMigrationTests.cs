@@ -14,7 +14,8 @@ public sealed partial class StatisticsValidityPostgreSqlTests
     {
         const string previousMigration = "20261104085927_statistics_remove_contributor_lineage";
         await RecreateAtMigrationAsync(previousMigration);
-        await using var db = PreVersionDb();
+        // The current model maps columns from later migrations, so this historical schema is read and written in SQL.
+        await using var db = Db();
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(previousMigration);
 
@@ -37,12 +38,11 @@ public sealed partial class StatisticsValidityPostgreSqlTests
             """);
 
         await migrator.MigrateAsync(LapDistanceStorageMigration);
-        db.ChangeTracker.Clear();
-        var config = await db.Set<SimpleStatisticsItemConfig>().SingleAsync(x => x.Id == configId);
-        var entry = await db.Set<StatisticsEntry>().SingleAsync(x => x.Id == entryId);
-        Assert.Null(config.RequiredCourseLayoutId);
-        Assert.Empty(config.RequiredCoursePointIds);
-        Assert.True(entry.RequiredCoursePointsSatisfied);
+        var config = await ConfigAsync();
+        var entry = await EntryAsync();
+        Assert.Null(config.Layout);
+        Assert.Empty(config.Points);
+        Assert.True(entry.Satisfied);
         Assert.True(entry.IsValid);
         Assert.Equal(Start, entry.TimeStart);
         Assert.Equal(Start.AddMinutes(1), entry.TimeEnd);
@@ -51,13 +51,10 @@ public sealed partial class StatisticsValidityPostgreSqlTests
         var layoutId = Guid.NewGuid();
         var firstRequiredPoint = Guid.NewGuid();
         var secondRequiredPoint = Guid.NewGuid();
-        config.RequiredCourseLayoutId = layoutId;
-        config.RequiredCoursePointIds = [firstRequiredPoint, secondRequiredPoint];
-        await db.SaveChangesAsync();
-        db.ChangeTracker.Clear();
-        config = await db.Set<SimpleStatisticsItemConfig>().SingleAsync(x => x.Id == configId);
-        Assert.Equal(layoutId, config.RequiredCourseLayoutId);
-        Assert.Equal(new[] { firstRequiredPoint, secondRequiredPoint }, config.RequiredCoursePointIds);
+        await SetRequiredAsync(layoutId, [firstRequiredPoint, secondRequiredPoint]);
+        config = await ConfigAsync();
+        Assert.Equal(layoutId, config.Layout);
+        Assert.Equal(new[] { firstRequiredPoint, secondRequiredPoint }, config.Points);
 
         var invalidReason = (int)StatisticsEntryInvalidReason.BelowMinimumDuration;
         var unsupportedReason = await Assert.ThrowsAsync<PostgresException>(() =>
@@ -68,9 +65,7 @@ public sealed partial class StatisticsValidityPostgreSqlTests
                 """));
         Assert.Equal("ck_statistics_entry_validity", unsupportedReason.ConstraintName);
 
-        config.RequiredCourseLayoutId = null;
-        config.RequiredCoursePointIds = [];
-        await db.SaveChangesAsync();
+        await SetRequiredAsync(null, []);
         await db.Database.ExecuteSqlAsync($"""
             UPDATE statistics.statistics_entry
             SET is_valid = FALSE, invalid_reason = {invalidReason}, required_course_points_satisfied = FALSE
@@ -81,15 +76,11 @@ public sealed partial class StatisticsValidityPostgreSqlTests
         // EF commits each successful Down migration separately. Restore the later schema
         // before querying with the current model after the guarded downgrade fails.
         await migrator.MigrateAsync(LapDistanceStorageMigration);
-        db.ChangeTracker.Clear();
-        entry = await db.Set<StatisticsEntry>().SingleAsync(x => x.Id == entryId);
-        Assert.False(entry.RequiredCoursePointsSatisfied);
-        Assert.Equal(StatisticsEntryInvalidReason.BelowMinimumDuration, entry.InvalidReason);
+        entry = await EntryAsync();
+        Assert.False(entry.Satisfied);
+        Assert.Equal(invalidReason, entry.InvalidReason);
 
-        config = await db.Set<SimpleStatisticsItemConfig>().SingleAsync(x => x.Id == configId);
-        config.RequiredCourseLayoutId = layoutId;
-        config.RequiredCoursePointIds = [firstRequiredPoint];
-        await db.SaveChangesAsync();
+        await SetRequiredAsync(layoutId, [firstRequiredPoint]);
         await db.Database.ExecuteSqlAsync($"""
             UPDATE statistics.statistics_entry
             SET is_valid = TRUE, invalid_reason = NULL, required_course_points_satisfied = TRUE
@@ -99,9 +90,7 @@ public sealed partial class StatisticsValidityPostgreSqlTests
         Assert.Contains("Cannot downgrade required course points", guard.MessageText);
         await migrator.MigrateAsync(LapDistanceStorageMigration);
 
-        config.RequiredCourseLayoutId = null;
-        config.RequiredCoursePointIds = [];
-        await db.SaveChangesAsync();
+        await SetRequiredAsync(null, []);
         await migrator.MigrateAsync(previousMigration);
         var legacyConstraint = await Assert.ThrowsAsync<PostgresException>(() =>
             db.Database.ExecuteSqlAsync($"""
@@ -112,12 +101,45 @@ public sealed partial class StatisticsValidityPostgreSqlTests
         Assert.Equal("ck_statistics_entry_validity", legacyConstraint.ConstraintName);
 
         await migrator.MigrateAsync(LapDistanceStorageMigration);
-        db.ChangeTracker.Clear();
-        config = await db.Set<SimpleStatisticsItemConfig>().SingleAsync(x => x.Id == configId);
-        entry = await db.Set<StatisticsEntry>().SingleAsync(x => x.Id == entryId);
-        Assert.Empty(config.RequiredCoursePointIds);
-        Assert.True(entry.RequiredCoursePointsSatisfied);
+        config = await ConfigAsync();
+        entry = await EntryAsync();
+        Assert.Empty(config.Points);
+        Assert.True(entry.Satisfied);
         Assert.True(entry.IsValid);
         Assert.Null(entry.InvalidReason);
+
+        Task SetRequiredAsync(Guid? layout, Guid[] points) => db.Database.ExecuteSqlAsync($"""
+            UPDATE statistics.statistics_item_config
+            SET required_course_layout_id = {layout}, required_course_point_ids = {points}
+            WHERE id = {configId}
+            """);
+
+        async Task<(Guid? Layout, Guid[] Points)> ConfigAsync()
+        {
+            await using var raw = new NpgsqlConnection(connection);
+            await raw.OpenAsync();
+            await using var command = new NpgsqlCommand("""
+                SELECT required_course_layout_id, required_course_point_ids FROM statistics.statistics_item_config WHERE id = @id
+                """, raw);
+            command.Parameters.AddWithValue("id", configId);
+            await using var reader = await command.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            return (reader.IsDBNull(0) ? null : reader.GetGuid(0), reader.GetFieldValue<Guid[]>(1));
+        }
+
+        async Task<(bool Satisfied, bool IsValid, int? InvalidReason, DateTime TimeStart, DateTime TimeEnd)> EntryAsync()
+        {
+            await using var raw = new NpgsqlConnection(connection);
+            await raw.OpenAsync();
+            await using var command = new NpgsqlCommand("""
+                SELECT required_course_points_satisfied, is_valid, invalid_reason, time_start, time_end
+                FROM statistics.statistics_entry WHERE id = @id
+                """, raw);
+            command.Parameters.AddWithValue("id", entryId);
+            await using var reader = await command.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            return (reader.GetBoolean(0), reader.GetBoolean(1), reader.IsDBNull(2) ? null : reader.GetInt32(2),
+                reader.GetDateTime(3), reader.GetDateTime(4));
+        }
     }
 }

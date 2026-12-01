@@ -98,6 +98,8 @@ What happens next:
 
 **Admin → Statistics → Database storage** (`/admin/statistics/storage`, Statistics admins) shows the database size and every application table with its heap, TOAST, index total and planner row estimate, largest first; select a table for its indexes. It reads `pg_database_size`, `pg_total_relation_size`, `pg_relation_size` and `pg_indexes_size` from the catalog, through `GET /api/statistics/admin/storage`, and is never cached. Use it before and after a replay or a full recompute to measure growth per passing; one synthetic year was ~29 GB of Statistics data (review 2026-12-01).
 
+Derived rows (entries, samples, hour and total rollups, manual decision reviews) store small integer keys for the item, configuration, configuration version (`integer`) and facility (`smallint`, from `statistics.statistics_facility`) instead of UUIDs; APIs still take and return UUIDs. Join on `key` when querying these tables by hand. The release that introduced the keys deleted derived data, kept manual invalidations and reviews, and queued a full recompute.
+
 ## Procedures
 
 ### Recompute backlog is old or growing
@@ -140,8 +142,10 @@ The table is filled as each transponder is recomputed. **After deploying the rel
 When a recompute changes or removes an entry that an administrator invalidated, the decision is kept in `statistics.manual_decision_review`. There is no admin page for these yet ([#144](https://github.com/asbjorjo/VeloTimer/issues/144)). Until there is, review them in the database:
 
 ```sql
-SELECT created_at_utc, outcome, transponder_id, statistics_item_id, time_start, time_end, duration, note, changed_by_user_id
-FROM statistics.manual_decision_review ORDER BY created_at_utc;
+SELECT r.created_at_utc, r.outcome, r.transponder_id, i.name AS item, r.time_start, r.time_end, r.duration, r.note, r.changed_by_user_id
+FROM statistics.manual_decision_review AS r
+JOIN statistics.statistics_item AS i ON i.key = r.statistics_item_key
+ORDER BY r.created_at_utc;
 ```
 
 Re-apply the invalidation to the replacing entry on *Statistics entries* if it still applies, then delete the review row.

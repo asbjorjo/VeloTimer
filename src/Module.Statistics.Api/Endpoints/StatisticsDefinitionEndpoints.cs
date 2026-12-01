@@ -132,7 +132,7 @@ internal static class StatisticsDefinitionEndpoints
         var item = await storage.Set<StatisticsItem>().FindAsync([id], cancellationToken);
         if (item is null) return TypedResults.NotFound();
         var configs = await storage.Set<StatisticsItemConfig>().CountAsync(config => config.StatisticsItemId == id, cancellationToken);
-        var results = await storage.Set<StatisticsEntry>().CountAsync(entry => entry.StatisticsItemId == id, cancellationToken);
+        var results = await storage.Set<StatisticsEntry>().CountAsync(entry => entry.StatisticsItem.Id == id, cancellationToken);
         if (configs > 0 || results > 0) return Conflict($"This item is referenced by {configs} configuration(s) and {results} result(s).");
         storage.Remove(item);
         await storage.SaveChangesAsync(cancellationToken);
@@ -340,7 +340,7 @@ internal static class StatisticsDefinitionEndpoints
         var config = await storage.Set<StatisticsItemConfig>().FindAsync([id], cancellationToken);
         if (config is null) return TypedResults.NotFound();
         var children = await storage.Set<MultiStatisticsItemConfig>().CountAsync(child => child.ParentConfigId == id, cancellationToken);
-        var results = await storage.Set<StatisticsEntry>().CountAsync(entry => entry.StatisticsItemConfigId == id, cancellationToken);
+        var results = await storage.Set<StatisticsEntry>().CountAsync(entry => entry.StatisticsItemConfig.Id == id, cancellationToken);
         if (children > 0 || results > 0) return Conflict($"This configuration is referenced by {children} child configuration(s) and {results} result(s).");
         var cacheKeys = CacheKeysFor(config).ToArray();
         storage.Remove(config);

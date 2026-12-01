@@ -76,10 +76,14 @@ internal static class PublicStatisticsEndpoints
     internal static async Task<PublicStatisticsResultsPageDTO> QueryPage(
         StatisticsDbContext storage, GetPublicStatisticsResultsRequest request, CancellationToken cancellationToken)
     {
+        // Keys as scalar subqueries, so the (facility, item, configuration, time) index is probed directly.
+        var facilityKey = storage.Set<StatisticsFacility>().Where(f => f.Id == request.FacilityId).Select(f => f.Key);
+        var itemKey = storage.Set<StatisticsItem>().Where(i => i.Id == request.StatisticsItemId).Select(i => i.Key);
+        var configKey = storage.Set<StatisticsItemConfig>().Where(c => c.Id == request.StatisticsItemConfigId).Select(c => c.Key);
         var filtered = storage.Set<StatisticsEntry>().AsNoTracking()
             .Where(entry => entry.IsValid && entry.StatsProfile != null && entry.StatsProfile.IsPublic &&
-                entry.FacilityId == request.FacilityId && entry.StatisticsItemId == request.StatisticsItemId &&
-                entry.StatisticsItemConfigId == request.StatisticsItemConfigId);
+                entry.FacilityKey == facilityKey.First() && entry.StatisticsItemKey == itemKey.First() &&
+                entry.StatisticsItemConfigKey == configKey.First());
         if (request.Name is not null)
         {
             var pattern = "%" + request.Name.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
@@ -103,7 +107,7 @@ internal static class PublicStatisticsEndpoints
             : pageQuery.OrderByDescending(entry => entry.TimeEnd).ThenByDescending(entry => entry.Id);
         var rows = await ordered.Take(PublicStatisticsQuery.FetchSize)
             .Select(entry => new PublicStatisticsResultDTO(entry.Id, entry.StatsProfile!.ProfileName,
-                entry.StatisticsItemId, entry.StatisticsItemConfigId, entry.FacilityId,
+                entry.StatisticsItem.Id, entry.StatisticsItemConfig.Id, entry.Facility.Id,
                 entry.Duration, entry.Speed * 3.6d, new DateTimeOffset(entry.TimeEnd)))
             .ToListAsync(cancellationToken);
         var lookahead = rows.Count > PublicStatisticsQuery.PageSize;

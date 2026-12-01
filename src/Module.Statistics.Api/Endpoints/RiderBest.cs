@@ -20,8 +20,10 @@ internal static class RiderBest
     internal static IQueryable<StatisticsEntry> PerRiderAndFacility(StatisticsDbContext storage, Guid itemId,
         Guid? facilityId, FacilityScope facilities, DateTime? from = null, DateTime? to = null)
     {
+        // Keys as scalar subqueries, so the probe compares the index columns directly.
+        var itemKey = storage.Set<StatisticsItem>().Where(item => item.Id == itemId).Select(item => item.Key);
         var entries = storage.Set<StatisticsEntry>().AsNoTracking()
-            .Where(entry => entry.StatisticsItemId == itemId && entry.IsValid);
+            .Where(entry => entry.StatisticsItemKey == itemKey.First() && entry.IsValid);
         if (from is { } start) entries = entries.Where(entry => entry.TimeEnd >= start);
         if (to is { } end) entries = entries.Where(entry => entry.TimeEnd < end);
 
@@ -30,12 +32,11 @@ internal static class RiderBest
         if (storage.Database.IsNpgsql())
         {
             var pairs = storage.Set<StatisticsEntryTotal>().AsNoTracking().Where(total =>
-                total.StatisticsItemId == itemId && total.EntryCount > 0 &&
-                profiles.Any(profile => profile.UserId == total.StatsProfileUserId && profile.IsPublic));
-            if (facilityId is { } facility) pairs = pairs.Where(total => total.FacilityId == facility);
-            if (facilities.Visible is { } visible) pairs = pairs.Where(total => visible.Contains(total.FacilityId));
+                total.StatisticsItemKey == itemKey.First() && total.EntryCount > 0 &&
+                profiles.Any(profile => profile.UserId == total.StatsProfileUserId && profile.IsPublic))
+                .InFacilities(storage, facilityId, facilities, total => total.FacilityKey);
             bestIds = pairs.Select(pair => entries
-                .Where(entry => entry.StatsProfileUserId == pair.StatsProfileUserId && entry.FacilityId == pair.FacilityId)
+                .Where(entry => entry.StatsProfileUserId == pair.StatsProfileUserId && entry.FacilityKey == pair.FacilityKey)
                 .OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
                 .Select(entry => (Guid?)entry.Id)
                 .FirstOrDefault());
@@ -43,10 +44,10 @@ internal static class RiderBest
         else
         {
             var scoped = entries.Where(entry => entry.StatsProfile != null && entry.StatsProfile.IsPublic).Visible(facilities);
-            if (facilityId is { } facility) scoped = scoped.Where(entry => entry.FacilityId == facility);
-            var pairs = scoped.Select(entry => new { UserId = entry.StatsProfileUserId, entry.FacilityId }).Distinct();
+            if (facilityId is { } facility) scoped = scoped.Where(entry => entry.Facility.Id == facility);
+            var pairs = scoped.Select(entry => new { UserId = entry.StatsProfileUserId, entry.FacilityKey }).Distinct();
             bestIds = pairs.Select(pair => entries
-                .Where(entry => entry.StatsProfileUserId == pair.UserId && entry.FacilityId == pair.FacilityId)
+                .Where(entry => entry.StatsProfileUserId == pair.UserId && entry.FacilityKey == pair.FacilityKey)
                 .OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
                 .Select(entry => (Guid?)entry.Id)
                 .FirstOrDefault());
@@ -68,7 +69,7 @@ internal static class RiderBest
     {
         var candidates = await PerRiderAndFacility(storage, itemId, facilityId, facilities, from, to)
             .Select(entry => new Best(entry.Id, entry.StatsProfileUserId!.Value, entry.StatsProfile!.ProfileName,
-                entry.Duration, entry.Speed, entry.TimeEnd, entry.FacilityId))
+                entry.Duration, entry.Speed, entry.TimeEnd, entry.Facility.Id))
             .ToListAsync(cancellationToken);
         return candidates
             .GroupBy(best => best.UserId)

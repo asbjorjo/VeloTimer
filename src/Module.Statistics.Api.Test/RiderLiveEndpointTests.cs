@@ -407,7 +407,7 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
     private static Sample Sample(RidingSession session, DateTime start, double seconds) => new()
     {
         Id = Guid.NewGuid(), StartPassingId = Guid.NewGuid(), EndPassingId = Guid.NewGuid(), SessionId = session.Id,
-        TransponderId = session.TransponderId, FacilityId = session.FacilityId, CoursePointStartId = Guid.NewGuid(),
+        TransponderId = session.TransponderId, CoursePointStartId = Guid.NewGuid(),
         CoursePointEndId = Guid.NewGuid(), TimeStart = start, TimeEnd = start.AddSeconds(seconds),
         Duration = TimeSpan.FromSeconds(seconds), Distance = 250, Speed = 250 / seconds, ClosedLoopDistanceMetres = 250
     };
@@ -415,7 +415,7 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
     private StatisticsEntry Entry(RidingSession session, DateTime end, double seconds) => new()
     {
         Id = Guid.NewGuid(), StatisticsItem = lap, StatisticsItemConfig = config, StatsProfile = profile,
-        TransponderId = session.TransponderId, FacilityId = session.FacilityId, SessionId = session.Id,
+        TransponderId = session.TransponderId, Facility = new() { Id = session.FacilityId }, SessionId = session.Id,
         TimeStart = end.AddSeconds(-seconds), TimeEnd = end, Duration = TimeSpan.FromSeconds(seconds),
         Speed = 250 / seconds, DistanceMetres = 250, IsValid = true
     };

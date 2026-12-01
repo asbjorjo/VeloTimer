@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -136,8 +137,11 @@ public sealed class StatisticsRequiredPointsTests : IAsyncLifetime
             var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
             storage.Add(new StatisticsEntry
             {
-                Id = Guid.NewGuid(), StatisticsItemId = itemId, StatisticsItemConfigId = resultConfigId,
-                TransponderId = Guid.NewGuid(), FacilityId = layouts.Layout!.FacilityId,
+                Id = Guid.NewGuid(),
+                StatisticsItemKey = await storage.Set<StatisticsItem>().Where(i => i.Id == itemId).Select(i => i.Key).SingleAsync(),
+                StatisticsItemConfigKey = await storage.Set<StatisticsItemConfig>().Where(c => c.Id == resultConfigId)
+                    .Select(c => c.Key).SingleAsync(),
+                TransponderId = Guid.NewGuid(), Facility = new() { Id = layouts.Layout!.FacilityId },
                 TimeStart = DateTime.UtcNow.AddMinutes(-1), TimeEnd = DateTime.UtcNow,
                 Duration = TimeSpan.FromMinutes(1), Speed = 250d / 60
             });

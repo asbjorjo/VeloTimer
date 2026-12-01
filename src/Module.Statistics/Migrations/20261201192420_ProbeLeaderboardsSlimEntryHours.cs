@@ -31,7 +31,7 @@ namespace VeloTime.Module.Statistics.Migrations
             // One transaction under the entry write lock: the delta triggers replace the recompute triggers before the
             // best columns they wrote go away. The counters are already exact, so no rebuild is needed.
             migrationBuilder.Sql(StatisticsEntryTotals.LockSql);
-            migrationBuilder.Sql(StatisticsEntryHours.InstallSql);
+            migrationBuilder.Sql(StatisticsEntryHoursDeltaV1.InstallSql);
             migrationBuilder.Sql("""
                 ALTER TABLE statistics.statistics_entry_hour
                     DROP COLUMN IF EXISTS best_entry_id,

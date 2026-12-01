@@ -29,11 +29,11 @@ public class StatisticsService(
         var counts = await (
             from multi in storage.Set<StatisticsEntry>().AsNoTracking()
             where ids.Contains(multi.Id)
-            join config in storage.Set<MultiStatisticsItemConfig>() on multi.StatisticsItemConfigId equals config.Id
-            join parent in storage.Set<StatisticsEntry>() on config.ParentConfigId equals parent.StatisticsItemConfigId
-            where parent.StatisticsItemId == config.ParentConfig.StatisticsItemId
+            join config in storage.Set<MultiStatisticsItemConfig>() on multi.StatisticsItemConfigKey equals config.Key
+            join parent in storage.Set<StatisticsEntry>() on config.ParentConfig.Key equals parent.StatisticsItemConfigKey
+            where parent.StatisticsItemKey == config.ParentConfig.StatisticsItem.Key
                 && parent.TransponderId == multi.TransponderId
-                && parent.FacilityId == multi.FacilityId
+                && parent.FacilityKey == multi.FacilityKey
                 && parent.TimeStart >= multi.TimeStart && parent.TimeEnd <= multi.TimeEnd
             group parent by new { multi.Id, config.Repetitions } into contributors
             select new

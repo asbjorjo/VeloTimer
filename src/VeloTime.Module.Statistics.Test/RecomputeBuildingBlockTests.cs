@@ -71,7 +71,7 @@ public sealed class RecomputeBuildingBlockTests
             SessionBuilder.DefaultSessionGap));
         var rejections = new List<DerivationRejection>();
 
-        var sample = Assert.Single(SessionBuilder.Samples(session, Course(), rejections));
+        var sample = Assert.Single(SessionBuilder.Samples(session, Course(), FacilityKey, rejections));
 
         Assert.Equal(DeterministicId.Sample(sample.StartPassingId, sample.EndPassingId), sample.Id);
         Assert.Equal(125, sample.Distance);
@@ -86,7 +86,7 @@ public sealed class RecomputeBuildingBlockTests
         var session = Assert.Single(SessionBuilder.Sessions([
             Passing(0, FinishLoop, Finish, id: Id(1)), Passing(10, PursuitLoop, Pursuit, id: Id(2)),
             Passing(20, FinishLoop, Finish, id: Id(3))], SessionBuilder.DefaultSessionGap));
-        var samples = SessionBuilder.Samples(session, Course());
+        var samples = SessionBuilder.Samples(session, Course(), FacilityKey);
 
         var row = session.ToRow(samples);
 
@@ -168,7 +168,7 @@ public sealed class RecomputeBuildingBlockTests
         var stored = Entry(0, 10);
         var derived = new StatisticsEntry
         {
-            Id = stored.Id, TransponderId = Guid.NewGuid(), StatisticsItemId = ItemId, StatisticsItemConfigId = ConfigId,
+            Id = stored.Id, TransponderId = Guid.NewGuid(), StatisticsItemKey = ItemKey, StatisticsItemConfigKey = ConfigKey,
             TimeStart = stored.TimeStart, TimeEnd = stored.TimeEnd, Duration = stored.Duration, Speed = stored.Speed
         };
 
@@ -216,16 +216,17 @@ public sealed class RecomputeBuildingBlockTests
         ]
     };
 
-    private static readonly Guid ConfigId = Guid.NewGuid();
-    private static readonly Guid ItemId = Guid.NewGuid();
+    private const int ConfigKey = 7;
+    private const int ItemKey = 3;
+    private const short FacilityKey = 1;
 
     private static StatisticsEntry Entry(int startSeconds, int endSeconds, Guid? id = null) => new()
     {
         Id = id ?? Guid.NewGuid(),
         TransponderId = Rider,
-        FacilityId = Facility,
-        StatisticsItemId = ItemId,
-        StatisticsItemConfigId = ConfigId,
+        FacilityKey = FacilityKey,
+        StatisticsItemKey = ItemKey,
+        StatisticsItemConfigKey = ConfigKey,
         TimeStart = T0.AddSeconds(startSeconds),
         TimeEnd = T0.AddSeconds(endSeconds),
         Duration = TimeSpan.FromSeconds(endSeconds - startSeconds),

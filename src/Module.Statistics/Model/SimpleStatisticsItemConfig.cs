@@ -3,6 +3,8 @@
 public abstract class StatisticsItemConfig
 {
     public Guid Id { get; set; }
+    /// <summary>Compact surrogate key that entries store instead of <see cref="Id"/>. Database-generated.</summary>
+    public int Key { get; set; }
     public required StatisticsItem StatisticsItem { get; set; }
     public Guid StatisticsItemId { get; set; }
     public TimeSpan? MinDuration { get; set; }

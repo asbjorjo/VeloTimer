@@ -578,19 +578,19 @@ public sealed class PublicFacilityStatisticsTests
     private static StatisticsEntry Entry(SimpleStatisticsItemConfig config, StatsProfile? profile, int seconds, DateTime timeEnd,
         Guid? facility = null, Guid? id = null, double? distance = null, Guid? transponder = null) => new()
     {
-        Id = id ?? Guid.NewGuid(), StatisticsItem = config.StatisticsItem, StatisticsItemId = config.StatisticsItem.Id,
+        Id = id ?? Guid.NewGuid(), StatisticsItem = config.StatisticsItem,
         StatisticsItemConfig = config, StatsProfile = profile, TransponderId = transponder ?? Guid.NewGuid(),
         Duration = TimeSpan.FromSeconds(seconds), Speed = (distance ?? config.StatisticsItem.Distance) / seconds,
-        DistanceMetres = distance, FacilityId = facility ?? Facility,
+        DistanceMetres = distance, Facility = new() { Id = facility ?? Facility },
         TimeStart = timeEnd.AddSeconds(-seconds), TimeEnd = timeEnd
     };
 
     private static StatisticsEntry MultiEntry(MultiStatisticsItemConfig config, StatsProfile profile, Guid transponder,
         DateTime timeStart, DateTime timeEnd) => new()
     {
-        Id = Guid.NewGuid(), StatisticsItem = config.StatisticsItem, StatisticsItemId = config.StatisticsItem.Id,
+        Id = Guid.NewGuid(), StatisticsItem = config.StatisticsItem,
         StatisticsItemConfig = config, StatsProfile = profile, TransponderId = transponder,
         Duration = timeEnd - timeStart, Speed = config.StatisticsItem.Distance / (timeEnd - timeStart).TotalSeconds,
-        FacilityId = Facility, TimeStart = timeStart, TimeEnd = timeEnd
+        Facility = new() { Id = Facility }, TimeStart = timeStart, TimeEnd = timeEnd
     };
 }

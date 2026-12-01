@@ -36,9 +36,11 @@ public sealed class TestFacilityVisibility(TestFacilityVisibilityState state, IS
     {
         await using var scope = services.CreateAsyncScope();
         var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
-        return (await storage.Set<StatisticsEntry>().TagWith(Tag).Select(entry => entry.FacilityId).Distinct().ToListAsync(cancellationToken))
+        return (await storage.Set<StatisticsEntry>().TagWith(Tag).Select(entry => entry.Facility.Id).Distinct().ToListAsync(cancellationToken))
             .Concat(await storage.Set<RidingSession>().TagWith(Tag).Select(session => session.FacilityId).Distinct().ToListAsync(cancellationToken))
-            .Concat(await storage.Set<Sample>().TagWith(Tag).Select(sample => sample.FacilityId).Distinct().ToListAsync(cancellationToken))
+            .Concat(await storage.Set<StatisticsFacility>().TagWith(Tag)
+                .Where(facility => storage.Set<Sample>().Any(sample => sample.FacilityKey == facility.Key))
+                .Select(facility => facility.Id).ToListAsync(cancellationToken))
             .Distinct().ToList();
     }
 }

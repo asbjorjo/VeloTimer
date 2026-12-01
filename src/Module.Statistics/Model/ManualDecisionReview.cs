@@ -11,9 +11,9 @@ public class ManualDecisionReview
     public Guid EntryId { get; init; }
     public ManualDecisionReviewOutcome Outcome { get; init; }
     public Guid TransponderId { get; init; }
-    public Guid StatisticsItemId { get; init; }
-    public Guid StatisticsItemConfigId { get; init; }
-    public Guid FacilityId { get; init; }
+    public int StatisticsItemKey { get; init; }
+    public int StatisticsItemConfigKey { get; init; }
+    public short FacilityKey { get; init; }
     public DateTime TimeStart { get; init; }
     public DateTime TimeEnd { get; init; }
     public TimeSpan Duration { get; init; }

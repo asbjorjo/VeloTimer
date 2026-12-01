@@ -98,15 +98,11 @@ internal static class FacilityScopeQueries
 {
     public static IQueryable<VeloTime.Module.Statistics.Model.StatisticsEntry> Visible(
         this IQueryable<VeloTime.Module.Statistics.Model.StatisticsEntry> entries, FacilityScope scope) =>
-        scope.Visible is { } visible ? entries.Where(entry => visible.Contains(entry.FacilityId)) : entries;
+        scope.Visible is { } visible ? entries.Where(entry => visible.Contains(entry.Facility.Id)) : entries;
 
     public static IQueryable<VeloTime.Module.Statistics.Model.RidingSession> Visible(
         this IQueryable<VeloTime.Module.Statistics.Model.RidingSession> sessions, FacilityScope scope) =>
         scope.Visible is { } visible ? sessions.Where(session => visible.Contains(session.FacilityId)) : sessions;
-
-    public static IQueryable<VeloTime.Module.Statistics.Model.Sample> Visible(
-        this IQueryable<VeloTime.Module.Statistics.Model.Sample> samples, FacilityScope scope) =>
-        scope.Visible is { } visible ? samples.Where(sample => visible.Contains(sample.FacilityId)) : samples;
 }
 
 /// <summary>

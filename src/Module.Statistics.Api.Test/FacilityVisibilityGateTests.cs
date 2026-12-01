@@ -223,7 +223,7 @@ public sealed class FacilityVisibilityGateTests(StatisticsApiFactory factory) : 
             Id = Guid.NewGuid(), StatisticsItem = item, CoursePointStart = Guid.NewGuid(), CoursePointEnd = Guid.NewGuid()
         },
         StatsProfile = new StatsProfile { UserId = Guid.NewGuid(), ProfileName = rider, IsPublic = true },
-        TransponderId = Guid.NewGuid(), FacilityId = facility, IsValid = true,
+        TransponderId = Guid.NewGuid(), Facility = new() { Id = facility }, IsValid = true,
         TimeStart = Now.AddSeconds(-seconds), TimeEnd = Now,
         Duration = TimeSpan.FromSeconds(seconds), Speed = item.Distance / seconds
     };

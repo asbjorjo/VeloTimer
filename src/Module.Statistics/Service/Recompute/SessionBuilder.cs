@@ -80,9 +80,10 @@ public static class SessionBuilder
 
     /// <summary>
     /// One sample per pair of consecutive passings. A zero-duration pair (equal instants at different
-    /// loops) and a pair whose distance the layout cannot resolve produce no sample.
+    /// loops) and a pair whose distance the layout cannot resolve produce no sample. <paramref name="facilityKey"/> is
+    /// the <see cref="StatisticsFacility.Key"/> of the session's facility.
     /// </summary>
-    public static IReadOnlyList<Sample> Samples(SessionPassings session, FacilityCourseHistory course,
+    public static IReadOnlyList<Sample> Samples(SessionPassings session, FacilityCourseHistory course, short facilityKey,
         ICollection<DerivationRejection>? rejections = null)
     {
         var samples = new List<Sample>();
@@ -111,7 +112,7 @@ public static class SessionBuilder
                 StartPassingId = start.PassingId,
                 EndPassingId = end.PassingId,
                 TransponderId = session.TransponderId,
-                FacilityId = session.FacilityId,
+                FacilityKey = facilityKey,
                 CoursePointStartId = start.CoursePointId,
                 CoursePointEndId = end.CoursePointId,
                 TimeStart = start.Time,

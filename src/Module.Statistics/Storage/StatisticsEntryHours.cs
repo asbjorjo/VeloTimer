@@ -17,10 +17,10 @@ public static class StatisticsEntryHours
     private const string Table = "statistics.statistics_entry_hour";
     private const string PositiveFinite = "distance_metres > 0 AND distance_metres <= 1.7976931348623157e308";
     private const string Hour = "date_trunc('hour', time_end, 'UTC')";
-    private const string Key = "statistics_item_id, facility_id, hour_start, stats_profile_user_id";
+    private const string Key = "statistics_item_key, facility_key, hour_start, stats_profile_user_id";
 
     private static string Aggregate(string source) => $"""
-        SELECT statistics_item_id, facility_id, {Hour} AS hour_start, stats_profile_user_id,
+        SELECT statistics_item_key, facility_key, {Hour} AS hour_start, stats_profile_user_id,
                sum(sign)::bigint,
                coalesce(sum(sign) FILTER (WHERE distance_metres IS NULL), 0)::bigint,
                coalesce(sum(sign) FILTER (WHERE {PositiveFinite}), 0)::bigint,
@@ -49,15 +49,15 @@ public static class StatisticsEntryHours
         -- Hours emptied by this statement (an entry moved, was invalidated or deleted). A concurrent writer that
         -- incremented the row first holds its lock; the delete then re-checks the committed count and keeps it.
         DELETE FROM {Table} t
-        USING (SELECT DISTINCT statistics_item_id, facility_id, {Hour} AS hour_start, stats_profile_user_id
+        USING (SELECT DISTINCT statistics_item_key, facility_key, {Hour} AS hour_start, stats_profile_user_id
                FROM ({source}) AS changed
                WHERE is_valid AND stats_profile_user_id IS NOT NULL) AS touched
-        WHERE t.statistics_item_id = touched.statistics_item_id AND t.facility_id = touched.facility_id
+        WHERE t.statistics_item_key = touched.statistics_item_key AND t.facility_key = touched.facility_key
             AND t.hour_start = touched.hour_start AND t.stats_profile_user_id = touched.stats_profile_user_id
             AND t.entry_count = 0;
         """;
 
-    private const string Columns = "statistics_item_id, facility_id, stats_profile_user_id, is_valid, time_end, distance_metres";
+    private const string Columns = "statistics_item_key, facility_key, stats_profile_user_id, is_valid, time_end, distance_metres";
 
     /// <summary>Creates (or replaces) the trigger functions and triggers. Idempotent.</summary>
     public static readonly string InstallSql = $"""
