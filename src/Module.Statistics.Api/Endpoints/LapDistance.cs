@@ -54,10 +54,11 @@ internal static class LapDistance
     internal sealed record ProfileTotals(Guid UserId, long Count, double Distance, long Uncountable);
 
     /// <summary>
-    /// One pass over the given (already filtered) lap entries, grouped by profile key alone so PostgreSQL
-    /// can stream the per-profile index (ix_statistics_entry_hall_of_fame_duration) as an index-only scan
-    /// without sorting every lap by name. The same pass counts uncountable snapshots, so the snapshot
-    /// check needs no second scan. Returns one row per profile; callers rank in memory.
+    /// One pass over the given (already filtered) lap entries, grouped by profile key alone rather than sorted by
+    /// name. On PostgreSQL callers only pass short ranges (a window's partial edge hours, or a window shorter than an
+    /// hour), read through the time index; longer windows sum <see cref="StatisticsEntryHour"/> rows and all time sums
+    /// <see cref="StatisticsEntryTotal"/>. The same pass counts uncountable snapshots, so the snapshot check needs no
+    /// second scan. Returns one row per profile; callers rank in memory.
     /// </summary>
     internal static async Task<List<ProfileTotals>> PerProfileAsync(IQueryable<StatisticsEntry> entries, StatisticsItem item,
         CancellationToken cancellationToken)

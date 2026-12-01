@@ -74,44 +74,43 @@ internal static class HallOfFameEndpoints
         if (request.Category == "laps")
             return await ComputeLapsAsync(storage, entries, item, request.FacilityId, facilities, logger, cancellationToken);
 
-        // Each public profile's best entry id comes from a correlated LIMIT 1 subquery, which
-        // PostgreSQL answers with one short index probe per profile on the per-profile indexes
-        // (ix_statistics_entry_hall_of_fame_duration / _speed). A window over every entry of the
-        // item (what GroupBy(...).First() or SelectMany(...Take(1)) translate to) reads and sorts
-        // the item's whole history on every request. The facility filter already sits in
-        // `entries`, so a profile's best is its best at that facility.
-        var bySpeed = request.Category == "lap" && !request.FacilityId.HasValue;
-        var profiles = storage.Set<StatsProfile>().Where(profile => profile.IsPublic);
-        IQueryable<Guid?> bestIds;
-        if (bySpeed)
+        // Correlated LIMIT 1 probes, never a window over every entry of the item (what GroupBy(...).First() or
+        // SelectMany(...Take(1)) over the entries translate to), which reads and sorts the item's whole history on every
+        // request. Time categories probe each (rider, facility) on ix_statistics_entry_rider_best (RiderBest); the
+        // all-facility lap category ranks by speed, because lap lengths differ between facilities, and probes each
+        // rider on ix_statistics_entry_hall_of_fame_speed.
+        List<HallOfFameTimeRow> times;
+        if (request.Category == "lap" && !request.FacilityId.HasValue)
         {
+            var profiles = storage.Set<StatsProfile>().Where(profile => profile.IsPublic);
             var speedEntries = entries.Where(entry => entry.Speed > 0 && entry.Speed <= double.MaxValue);
-            bestIds = profiles.Select(profile => speedEntries.Where(entry => entry.StatsProfileUserId == profile.UserId)
+            var bestIds = profiles.Select(profile => speedEntries.Where(entry => entry.StatsProfileUserId == profile.UserId)
                 .OrderByDescending(entry => entry.Speed).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
                 .Select(entry => (Guid?)entry.Id)
                 .FirstOrDefault());
+            times = await storage.Set<StatisticsEntry>().AsNoTracking().Where(entry => bestIds.Contains(entry.Id))
+                .OrderByDescending(entry => entry.Speed).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
+                .Take(HallOfFameQuery.Limit)
+                .Select(entry => new HallOfFameTimeRow
+                {
+                    ProfileName = entry.StatsProfile!.ProfileName,
+                    Duration = entry.Duration,
+                    SpeedMetresPerSecond = entry.Speed,
+                    FacilityId = entry.FacilityId
+                })
+                .ToListAsync(cancellationToken);
         }
         else
         {
-            bestIds = profiles.Select(profile => entries.Where(entry => entry.StatsProfileUserId == profile.UserId)
-                .OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
-                .Select(entry => (Guid?)entry.Id)
-                .FirstOrDefault());
+            times = (await RiderBest.PerRiderAsync(storage, itemId, request.FacilityId, facilities, HallOfFameQuery.Limit,
+                    cancellationToken))
+                .Select(best => new HallOfFameTimeRow
+                {
+                    ProfileName = best.ProfileName, Duration = best.Duration, SpeedMetresPerSecond = best.Speed,
+                    FacilityId = best.FacilityId
+                })
+                .ToList();
         }
-
-        var winners = storage.Set<StatisticsEntry>().AsNoTracking().Where(entry => bestIds.Contains(entry.Id));
-        winners = bySpeed
-            ? winners.OrderByDescending(entry => entry.Speed).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
-            : winners.OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id);
-        var times = await winners.Take(HallOfFameQuery.Limit)
-            .Select(entry => new HallOfFameTimeRow
-            {
-                ProfileName = entry.StatsProfile!.ProfileName,
-                Duration = entry.Duration,
-                SpeedMetresPerSecond = entry.Speed,
-                FacilityId = entry.FacilityId
-            })
-            .ToListAsync(cancellationToken);
         return new HallOfFameSnapshot { IsAvailable = true, Times = times };
     }
 

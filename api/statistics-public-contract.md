@@ -43,9 +43,11 @@ computed leaderboard (per category and facility selection) for `Statistics:Publi
 appear. Statistics definition edits and stats-profile updates or deletes (name, visibility) evict the
 cached leaderboards immediately.
 
-Each timed leaderboard selects every public profile's best entry with a correlated `LIMIT 1` probe on
-the partial per-profile indexes `ix_statistics_entry_hall_of_fame_duration` and
-`ix_statistics_entry_hall_of_fame_speed`, never a window over the item's whole history. All-time lap
+Each timed leaderboard selects every public profile's best entry with correlated `LIMIT 1` probes, never a window
+over the item's whole history. Time categories (and the lap category at one facility) probe each (profile,
+facility) pair of `statistics_entry_total` on the partial index `ix_statistics_entry_rider_best` (item, profile,
+facility, duration, end, id) and keep each profile's best across the selected or visible facilities in memory; the
+all-facility lap category ranks by speed and probes each profile on `ix_statistics_entry_hall_of_fame_speed`. All-time lap
 totals never pass over the laps: on PostgreSQL they sum `statistics.statistics_entry_total`, one row per item,
 profile and facility of valid profile-linked entries (count, null-snapshot count, positive finite snapshot count and
 exact sum, bad-snapshot count). AFTER statement triggers on `statistics_entry` keep it in the writer's transaction
@@ -101,11 +103,11 @@ entry's `TimeEnd`; an omitted bound is open. An unknown item at the facility ret
   earliest `TimeEnd`, then entry UUID, grouped by profile identity across configurations and transponders. Rows are
   ordered the same way and cut at the limit without expanding ties. `PublicLeaderboardRowDTO` has `Rank`
   (competition rank by duration: 1, 1, 3), `EntryId`, `ProfileName`, `Duration`, `SpeedMetresPerSecond` and
-  `TimeEnd`. Selection and the limit run in SQL. Without `from`, each public profile's best entry is a
-  correlated `LIMIT 1` probe on `ix_statistics_entry_hall_of_fame_duration` (which includes `facility_id`), as in the
-  Hall of Fame; with `from`, the window's whole UTC hours come from the hourly rollup (below) and only the partial
-  hours at its edges from the entries, each with a per-profile `ROW_NUMBER()`, merged per profile in memory. A
-  window without a whole hour (and SQLite test hosts) uses one per-profile `ROW_NUMBER()` over the windowed rows.
+  `TimeEnd`. Every window, open or bounded, is one correlated `LIMIT 1` probe per public profile with entries at the
+  facility, on `ix_statistics_entry_rider_best` in duration order with the window checked inside the probe, as in the
+  Hall of Fame; the cost grows with profiles, not with the window or the item's history (synthetic 24M entries:
+  6-month window 190-530 ms to ~7 ms, today ~16 ms). The cut at the limit runs in memory over one row per profile.
+  SQLite test hosts take the (profile, facility) pairs from the entries.
 - `GET lap-totals?from&to&limit&measure` (operation `GetPublicFacilityLapTotals`, default limit 10, `measure` is
   `laps` (default) or `distance`) returns `PublicLapTotalsDTO(IsAvailable, StatisticsItemId, Rows)` for the default
   lap item. Until the multi-sport default-lap flag exists that is the single item named `Lap`, with the Hall of Fame
@@ -121,13 +123,11 @@ entry's `TimeEnd`; an omitted bound is open. An unknown item at the facility ret
   under Hall of Fame. Ranking and the limit run in memory over the per-profile totals.
 
 Hourly rollup: `statistics.statistics_entry_hour` holds one row per item, facility, UTC hour (of `TimeEnd`) and
-profile of valid profile-linked entries, with the hour's best entry (id, duration, end; same order as the
-leaderboard) and the lap-total counters of `statistics_entry_total`. AFTER statement triggers on `statistics_entry`
-(`Storage/StatisticsEntryHours.cs`, installed and backfilled by migration `AddStatisticsEntryHours`) recompute every
-touched hour from the entries in the writer's transaction, under a per-hour transaction advisory lock, reading
-`ix_statistics_entry_profile_facility_time`. A season or custom period then reads rider-hours instead of every
-entry (synthetic 7M entries, laps over a seven-month season: leaderboard 0.5-1.4 s to 31 ms, lap totals 250 ms to
-15 ms).
+profile of valid profile-linked entries with the lap-total counters of `statistics_entry_total`. AFTER statement
+triggers on `statistics_entry` (`Storage/StatisticsEntryHours.cs`, migration `ProbeLeaderboardsSlimEntryHours`)
+add each statement's deltas in the writer's transaction and delete hours that reach zero; they never read the
+entries. A season or custom period's lap totals then read rider-hours instead of every entry (synthetic 7M entries,
+laps over a seven-month season: 250 ms to 15 ms). Leaderboards do not use it.
 
 All-time requests (neither `from` nor `to`) for `leaderboard` and `lap-totals` reuse the computed result per
 facility, item or measure, and limit for `Statistics:PublicLeaderboardCacheSeconds` (default 300; 0 disables), the

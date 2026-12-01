@@ -82,100 +82,21 @@ internal static class PublicFacilityStatisticsEndpoints
             row.Rank, row.EntryId, row.ProfileName, row.Duration, FiniteSpeed(row.Speed), Utc(row.TimeEnd))).ToList()));
     }
 
+    /// <summary>
+    /// Each public rider's best at the facility, all time or in the window, from one probe per rider
+    /// (<see cref="RiderBest"/>): the same cost for today, a custom period, a season or all time.
+    /// </summary>
     private static async Task<List<LeaderboardRow>> LeaderboardAsync(StatisticsDbContext storage,
         PublicLeaderboardRequest request, CancellationToken cancellationToken)
     {
-        var itemEntries = PublicEntries(storage, request.FacilityId)
-            .Where(entry => entry.StatisticsItemId == request.StatisticsItemId);
-        if (request.From is { } windowStart && EntryHourWindow.For(storage, windowStart, request.To) is { } window)
-            return await HourlyLeaderboardAsync(storage, request, itemEntries, window, cancellationToken);
-
-        var entries = Window(itemEntries, request.From, request.To);
-        IQueryable<StatisticsEntry> winners;
-        if (request.From is null)
+        var bests = await RiderBest.PerRiderAsync(storage, request.StatisticsItemId, request.FacilityId, FacilityScope.All,
+            request.Limit, cancellationToken, request.From?.UtcDateTime, request.To?.UtcDateTime);
+        return Ranked(bests.Select(best => new LeaderboardRow
         {
-            // Open start (all time): one correlated LIMIT 1 probe per public profile on
-            // ix_statistics_entry_hall_of_fame_duration, as in Hall of Fame, instead of a window over the
-            // item's whole history.
-            var bestIds = storage.Set<StatsProfile>().Where(profile => profile.IsPublic)
-                .Select(profile => entries.Where(entry => entry.StatsProfileUserId == profile.UserId)
-                    .OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
-                    .Select(entry => (Guid?)entry.Id)
-                    .FirstOrDefault());
-            winners = storage.Set<StatisticsEntry>().AsNoTracking().Where(entry => bestIds.Contains(entry.Id));
-        }
-        else
-        {
-            // A window shorter than a whole hour (or SQLite, without the hourly rollup) reads only the window
-            // (time_end range): the correlated per-profile Take(1) translates to ROW_NUMBER() OVER (PARTITION BY
-            // profile ...) over the window's entries.
-            winners = storage.Set<StatsProfile>().AsNoTracking()
-                .Where(profile => profile.IsPublic)
-                .SelectMany(profile => entries.Where(entry => entry.StatsProfileUserId == profile.UserId)
-                        .OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
-                        .Take(1),
-                    (profile, entry) => entry);
-        }
-
-        var rows = await winners.OrderBy(entry => entry.Duration)
-            .ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
-            .Take(request.Limit)
-            .Select(entry => new LeaderboardRow
-            {
-                EntryId = entry.Id, ProfileName = entry.StatsProfile!.ProfileName, Duration = entry.Duration,
-                Speed = entry.Speed, TimeEnd = entry.TimeEnd
-            })
-            .ToListAsync(cancellationToken);
-        return Ranked(rows);
+            EntryId = best.EntryId, ProfileName = best.ProfileName, Duration = best.Duration, Speed = best.Speed,
+            TimeEnd = best.TimeEnd
+        }).ToList());
     }
-
-    /// <summary>
-    /// A bounded window on PostgreSQL: each public profile's best over the whole hours (one rollup row per
-    /// rider-hour, <see cref="StatisticsEntryHour"/>) and over the partial edge hours (entries), merged in memory
-    /// with the same order (duration, end, id). A season or custom period then reads rider-hours instead of ranking
-    /// every entry in the window, which timed out info-screen panels.
-    /// </summary>
-    private static async Task<List<LeaderboardRow>> HourlyLeaderboardAsync(StatisticsDbContext storage,
-        PublicLeaderboardRequest request, IQueryable<StatisticsEntry> itemEntries, EntryHourWindow window,
-        CancellationToken cancellationToken)
-    {
-        var hours = window.Hours(storage, request.StatisticsItemId, request.FacilityId);
-        var fromHours = await storage.Set<StatsProfile>().AsNoTracking()
-            .Where(profile => profile.IsPublic)
-            .SelectMany(profile => hours.Where(hour => hour.StatsProfileUserId == profile.UserId)
-                    .OrderBy(hour => hour.BestDuration).ThenBy(hour => hour.BestTimeEnd).ThenBy(hour => hour.BestEntryId)
-                    .Take(1),
-                (profile, hour) => new Candidate(profile.UserId, hour.BestEntryId, hour.BestDuration, hour.BestTimeEnd))
-            .ToListAsync(cancellationToken);
-        var edges = window.Edges(itemEntries);
-        var fromEdges = await storage.Set<StatsProfile>().AsNoTracking()
-            .Where(profile => profile.IsPublic)
-            .SelectMany(profile => edges.Where(entry => entry.StatsProfileUserId == profile.UserId)
-                    .OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
-                    .Take(1),
-                (profile, entry) => new Candidate(profile.UserId, entry.Id, entry.Duration, entry.TimeEnd))
-            .ToListAsync(cancellationToken);
-
-        var winners = fromHours.Concat(fromEdges)
-            .GroupBy(candidate => candidate.UserId)
-            .Select(group => group.OrderBy(c => c.Duration).ThenBy(c => c.TimeEnd).ThenBy(c => c.EntryId).First())
-            .OrderBy(c => c.Duration).ThenBy(c => c.TimeEnd).ThenBy(c => c.EntryId)
-            .Take(request.Limit)
-            .Select(c => c.EntryId)
-            .ToList();
-        var details = await storage.Set<StatisticsEntry>().AsNoTracking()
-            .Where(entry => winners.Contains(entry.Id))
-            .Select(entry => new LeaderboardRow
-            {
-                EntryId = entry.Id, ProfileName = entry.StatsProfile!.ProfileName, Duration = entry.Duration,
-                Speed = entry.Speed, TimeEnd = entry.TimeEnd
-            })
-            .ToDictionaryAsync(row => row.EntryId, cancellationToken);
-        // A winner changed between the reads (recompute) drops out rather than showing a stale row.
-        return Ranked(winners.Where(details.ContainsKey).Select(id => details[id]).ToList());
-    }
-
-    private sealed record Candidate(Guid UserId, Guid EntryId, TimeSpan Duration, DateTime TimeEnd);
 
     /// <summary>
     /// Every row with a shorter duration precedes a row in this order, so ranks computed over the returned prefix

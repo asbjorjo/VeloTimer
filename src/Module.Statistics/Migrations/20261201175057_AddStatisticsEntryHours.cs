@@ -55,14 +55,14 @@ namespace VeloTime.Module.Statistics.Migrations
             // One transaction: writers wait while the triggers are installed and the hours are rebuilt from the
             // entries, so the hours start exact. A failed run rolls back whole and can be re-run.
             migrationBuilder.Sql(StatisticsEntryTotals.LockSql);
-            migrationBuilder.Sql(StatisticsEntryHours.InstallSql);
-            migrationBuilder.Sql(StatisticsEntryHours.RebuildSql);
+            migrationBuilder.Sql(StatisticsEntryHoursRecomputeV1.InstallSql);
+            migrationBuilder.Sql(StatisticsEntryHoursRecomputeV1.RebuildSql);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql(StatisticsEntryHours.UninstallSql);
+            migrationBuilder.Sql(StatisticsEntryHoursRecomputeV1.UninstallSql);
             migrationBuilder.DropTable(
                 name: "statistics_entry_hour",
                 schema: "statistics");

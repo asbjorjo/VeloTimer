@@ -672,13 +672,6 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasDatabaseName("ix_statistics_entry_item_speed_id")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
-                    b.HasIndex("StatisticsItemId", "StatsProfileUserId", "FacilityId", "TimeEnd")
-                        .HasDatabaseName("ix_statistics_entry_profile_facility_time")
-                        .HasFilter("is_valid")
-                        .HasAnnotation("Npgsql:CreatedConcurrently", true);
-
-                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("StatisticsItemId", "StatsProfileUserId", "FacilityId", "TimeEnd"), new[] { "Duration", "Id", "DistanceMetres" });
-
                     b.HasIndex("StatisticsItemId", "TransponderId", "TimeStart", "TimeEnd")
                         .HasDatabaseName("ix_statistics_entry_statistics_item_id_transponder_id_time_sta");
 
@@ -687,16 +680,14 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasDatabaseName("ix_statistics_entry_facility_item_config_time_end_id")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
-                    b.HasIndex("StatisticsItemId", "StatsProfileUserId", "Duration", "TimeEnd", "Id")
-                        .HasDatabaseName("ix_statistics_entry_hall_of_fame_duration")
-                        .HasFilter("is_valid")
-                        .HasAnnotation("Npgsql:CreatedConcurrently", true);
-
-                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("StatisticsItemId", "StatsProfileUserId", "Duration", "TimeEnd", "Id"), new[] { "DistanceMetres", "FacilityId" });
-
                     b.HasIndex("StatisticsItemId", "StatsProfileUserId", "Speed", "TimeEnd", "Id")
                         .IsDescending(false, false, true, false, false)
                         .HasDatabaseName("ix_statistics_entry_hall_of_fame_speed")
+                        .HasFilter("is_valid")
+                        .HasAnnotation("Npgsql:CreatedConcurrently", true);
+
+                    b.HasIndex("StatisticsItemId", "StatsProfileUserId", "FacilityId", "Duration", "TimeEnd", "Id")
+                        .HasDatabaseName("ix_statistics_entry_rider_best")
                         .HasFilter("is_valid")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
@@ -727,18 +718,6 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.Property<long>("BadDistanceCount")
                         .HasColumnType("bigint")
                         .HasColumnName("bad_distance_count");
-
-                    b.Property<TimeSpan>("BestDuration")
-                        .HasColumnType("interval")
-                        .HasColumnName("best_duration");
-
-                    b.Property<Guid>("BestEntryId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("best_entry_id");
-
-                    b.Property<DateTime>("BestTimeEnd")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("best_time_end");
 
                     b.Property<long>("EntryCount")
                         .HasColumnType("bigint")
