@@ -134,8 +134,10 @@ html.vt-display-document, html.vt-display-document > body { margin: 0; height: 1
 .vt-display-sponsors { flex: 0 1 auto; min-width: 0; overflow: hidden; display: flex; align-items: center; gap: 2.4vmin; gap: 2.4cqmin; height: 100%; }
 .vt-display-sponsor { display: block; flex: none; height: 4.2vmin; height: 4.2cqmin; width: auto; max-width: 14vw; max-width: 14cqw; object-fit: contain; }
 .vt-display-footer-status { flex: none; display: flex; align-items: center; gap: 2.4vmin; gap: 2.4cqmin; white-space: nowrap; }
+/* Nothing to show (updated time off, screen online): drop the group so the footer text starts at the edge. */
+.vt-display-footer-status:not(:has(> :not([hidden]))) { display: none; }
 .vt-display-updated time { font-variant-numeric: tabular-nums; }
-.vt-display-mark { position: relative; padding-bottom: 0.25em; font-family: var(--vt-font-display); font-weight: 700; font-size: 1.25em; letter-spacing: -0.01em; color: var(--vt-display-text); }
+.vt-display-mark { flex: none; position: relative; padding-bottom: 0.25em; font-family: var(--vt-font-display); font-weight: 700; font-size: 1.25em; letter-spacing: -0.01em; color: var(--vt-display-text); }
 .vt-display-mark::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 0.14em; background: var(--vt-stripe); }
 .vt-display-offline { padding: 0.2em 0.8em; border-radius: 999px; font-weight: 700; color: #FFFFFF; background: var(--vt-sprint-red); }
 .vt-display-offline[hidden] { display: none; }

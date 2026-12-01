@@ -66,6 +66,15 @@
     @if (Content.Footer.Enabled)
     {
         <footer class="vt-display-footer vt-display-bar-@DisplayFormat.Code(Content.Footer.Style)">
+            @* Updated time and the offline marker sit on the left; text, sponsors and the VeloTime mark follow. *@
+            <div class="vt-display-footer-status">
+                <span class="vt-display-offline" data-display-offline data-format="@Format["ScreenOfflineSince"]" hidden></span>
+                @if (Content.Footer.ShowUpdatedTime)
+                {
+                    var parts = Format["ScreenUpdated"].Split("{0}", 2);
+                    <span class="vt-display-updated">@parts[0]<time data-display-updated>@Format.ClockWithSeconds(Content.GeneratedAtUtc)</time>@(parts.Length > 1 ? parts[1] : "")</span>
+                }
+            </div>
             <div class="vt-display-footer-text">@Content.Footer.Text</div>
             @if (Sponsors.Count > 0)
             {
@@ -76,18 +85,10 @@
                     }
                 </div>
             }
-            <div class="vt-display-footer-status">
-                <span class="vt-display-offline" data-display-offline data-format="@Format["ScreenOfflineSince"]" hidden></span>
-                @if (Content.Footer.ShowUpdatedTime)
-                {
-                    var parts = Format["ScreenUpdated"].Split("{0}", 2);
-                    <span class="vt-display-updated">@parts[0]<time data-display-updated>@Format.ClockWithSeconds(Content.GeneratedAtUtc)</time>@(parts.Length > 1 ? parts[1] : "")</span>
-                }
-                @if (Content.Footer.ShowVeloTimeMark)
-                {
-                    <span class="vt-display-mark">VeloTime</span>
-                }
-            </div>
+            @if (Content.Footer.ShowVeloTimeMark)
+            {
+                <span class="vt-display-mark">VeloTime</span>
+            }
         </footer>
     }
     else

@@ -35,6 +35,10 @@ public sealed class DisplayScreenTests
         Assert.Contains("/bff/displays/assets/" + DisplaySamples.LeftLogo, html);
         Assert.Equal(3, Count(html, "class=\"vt-display-sponsor\""));
         Assert.Contains("class=\"vt-display-mark\">VeloTime<", html);
+        // The updated time leads the footer, before the footer text, sponsors and the VeloTime mark.
+        var footer = html[html.IndexOf("<footer", StringComparison.Ordinal)..];
+        Assert.True(footer.IndexOf("data-display-updated", StringComparison.Ordinal) < footer.IndexOf("vt-display-footer-text", StringComparison.Ordinal));
+        Assert.True(footer.IndexOf("vt-display-sponsors", StringComparison.Ordinal) < footer.IndexOf("vt-display-mark", StringComparison.Ordinal));
         Assert.Contains("data-display-offline", html);
         // Latest results: configured columns, splits, new rows, km/h from m/s (250 m in 17.2 s = 52.3 km/h).
         Assert.Contains(">Rider<", html);
