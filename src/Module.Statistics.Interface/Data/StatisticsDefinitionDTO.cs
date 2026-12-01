@@ -68,6 +68,12 @@ public sealed record StatisticsConfigurationDTO(
     /// inherits its Simple parent. An absent property in an older response also means none known.
     /// </summary>
     public StatisticsRequiredCoursePoints? RequiredCoursePoints { get; init; }
+
+    /// <summary>
+    /// Multi only (null for Simple): true keeps only each riding session's best window instead of every sliding
+    /// window of the parent's entries.
+    /// </summary>
+    public bool? SessionBestOnly { get; init; }
 }
 
 
@@ -90,6 +96,13 @@ public sealed record SaveStatisticsConfigurationRequest(
     /// omit this property or set it to null; Multi inherits its parent.
     /// </summary>
     public StatisticsRequiredCoursePoints? RequiredCoursePoints { get; init; }
+
+    /// <summary>
+    /// Multi only: true keeps only each riding session's best window (fastest valid, else fastest) instead of every
+    /// sliding window. On create, omitted or null means false; on update it preserves the current value. Simple
+    /// requests must omit it or set it to null.
+    /// </summary>
+    public bool? SessionBestOnly { get; init; }
 
     /// <summary>POST only: UTC instant from which the new configuration counts results. Omitted means all recorded history.</summary>
     public DateTime? ValidFromUtc { get; init; }
@@ -123,4 +136,8 @@ public sealed record StatisticsConfigurationVersionDTO(
     Guid? CoursePointEnd,
     StatisticsRequiredCoursePoints? RequiredCoursePoints,
     Guid? ParentConfigId,
-    int? Repetitions);
+    int? Repetitions)
+{
+    /// <summary>Multi only (null for Simple): whether the version keeps only each session's best window.</summary>
+    public bool? SessionBestOnly { get; init; }
+}

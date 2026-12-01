@@ -1720,4 +1720,6 @@
   <data name="DatabaseStorageNoIndexes" xml:space="preserve"><value>This table has no indexes</value></data>
   <data name="DatabaseStorageSize" xml:space="preserve"><value>Size</value></data>
   <data name="DatabaseStorageLoadFailed" xml:space="preserve"><value>Could not load database storage.</value></data>
+  <data name="SessionBestOnly" xml:space="preserve"><value>Only each session's best window</value></data>
+  <data name="SessionBestOnlyHelp" xml:space="preserve"><value>Keep only the fastest window of each riding session instead of every sliding window. Use it for long efforts such as 3000 m and 4000 m; leaderboards and the Hall of Fame only read the best.</value></data>
 </root>

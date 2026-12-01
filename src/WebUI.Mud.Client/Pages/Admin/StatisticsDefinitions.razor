@@ -121,6 +121,10 @@
                         </MudSelect>
                     </MudItem>
                     <MudItem xs="12" md="4"><MudNumericField T="int" @bind-Value="_repetitions" Min="1" Label="@L["Repetitions"]" Required="true" RequiredError="@L["RequiredError"]" /></MudItem>
+                    <MudItem xs="12">
+                        <MudCheckBox T="bool" @bind-Value="_sessionBestOnly" Label="@L["SessionBestOnly"]" Color="Color.Primary" />
+                        <MudText Typo="Typo.caption" Class="d-block">@L["SessionBestOnlyHelp"]</MudText>
+                    </MudItem>
                 }
             }
             <MudItem xs="12">
@@ -227,11 +231,12 @@ else
         ? SelectedItem is { DistanceMode: null or StatisticsDistanceMode.Fixed } item ? item.Distance : 0
         : _distanceMode == StatisticsDistanceMode.Fixed && FixedDistanceValid && float.IsFinite((float)FixedDistance) ? FixedDistance : 0;
     private int _repetitions = 2;
+    private bool _sessionBestOnly;
     private StatisticsConfigurationType _type;
     private string _formStart = "";
     private string FormState => FormSnapshot.Of(_name, _description, _distanceMode, _requireNewFixedDistance, _newFixedDistance,
         _distanceDraft?.Value, _thresholds?.Minimum, _thresholds?.Maximum, _thresholds?.LowerValid, _thresholds?.UpperValid,
-        _itemId, _type, _parentId, _repetitions, _facilityId, _layoutId, _startId, _endId, _requiredPoints.Selected);
+        _itemId, _type, _parentId, _repetitions, _sessionBestOnly, _facilityId, _layoutId, _startId, _endId, _requiredPoints.Selected);
     private bool Dirty => _editing && FormState != _formStart;
     private bool IsConfigurations => Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("admin/statistics/configurations", StringComparison.OrdinalIgnoreCase);
 
@@ -290,6 +295,7 @@ else
         _distanceDraft = new(250, Display);
         _thresholds = new(null, null, ThresholdDistance, Display);
         _repetitions = 2;
+        _sessionBestOnly = false;
         _layouts = [];
         _points = [];
         _editing = true;
@@ -321,6 +327,7 @@ else
         _type = config.Type;
         _parentId = config.ParentConfigId;
         _repetitions = config.Repetitions ?? 2;
+        _sessionBestOnly = config.SessionBestOnly ?? false;
         _thresholds = new(config.MinDuration, config.MaxDuration, ThresholdDistance, Display);
         _startId = _originalStartId = config.CoursePointStart;
         _endId = _originalEndId = config.CoursePointEnd;
@@ -467,7 +474,10 @@ else
                     _type == StatisticsConfigurationType.Simple ? _startId : null, _type == StatisticsConfigurationType.Simple ? _endId : null,
                     _type == StatisticsConfigurationType.Multi ? _parentId : null, _type == StatisticsConfigurationType.Multi ? _repetitions : null,
                     _thresholds.Minimum, _thresholds.Maximum)
-                    { RequiredCoursePoints = _type == StatisticsConfigurationType.Simple ? _requiredPoints.Replacement(_layoutId) : null }, _lifetime.Token);
+                    {
+                        RequiredCoursePoints = _type == StatisticsConfigurationType.Simple ? _requiredPoints.Replacement(_layoutId) : null,
+                        SessionBestOnly = _type == StatisticsConfigurationType.Multi ? _sessionBestOnly : null
+                    }, _lifetime.Token);
             else
                 await Administration.SaveItemAsync(_id, new(_name, _description, _distanceMode == StatisticsDistanceMode.Fixed ? (float)FixedDistance : 0, _thresholds.Minimum, _thresholds.Maximum) { DistanceMode = _distanceMode }, _lifetime.Token);
             _editing = false;

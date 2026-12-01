@@ -518,6 +518,10 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("uuid[]")
                         .HasColumnName("required_course_point_ids");
 
+                    b.Property<bool>("SessionBestOnly")
+                        .HasColumnType("boolean")
+                        .HasColumnName("session_best_only");
+
                     b.Property<Guid>("StatisticsItemConfigId")
                         .HasColumnType("uuid")
                         .HasColumnName("statistics_item_config_id");
@@ -944,6 +948,10 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.Property<int>("Repetitions")
                         .HasColumnType("integer")
                         .HasColumnName("repetitions");
+
+                    b.Property<bool>("SessionBestOnly")
+                        .HasColumnType("boolean")
+                        .HasColumnName("session_best_only");
 
                     b.HasIndex("ParentConfigId")
                         .HasDatabaseName("ix_statistics_item_config_parent_config_id");

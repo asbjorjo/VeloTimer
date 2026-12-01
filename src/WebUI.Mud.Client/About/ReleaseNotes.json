@@ -9,6 +9,11 @@
       },
       "items": [
         {
+          "audience": "riders",
+          "en": "Your sessions now list only your fastest 3000 m and 4000 m efforts of each session instead of one for every lap. Hall of Fame and leaderboards are unchanged, since they always showed your best.",
+          "nb": "Øktene dine viser nå bare de raskeste dragene på 3000 m og 4000 m i hver økt i stedet for ett for hver runde. Æresgalleri og ledertavler er uendret, siden de alltid viste ditt beste."
+        },
+        {
           "audience": "admins",
           "en": "Info screen leaderboards and lap totals for a season or a custom period load quickly instead of timing out. If results cannot be loaded for a moment, a screen keeps showing the last results it had instead of an error.",
           "nb": "Ledertavler og rundetotaler for en sesong eller en egendefinert periode på infoskjermer lastes raskt i stedet for å tidsavbrytes. Hvis resultatene ikke kan lastes et øyeblikk, viser skjermen de siste resultatene den hadde i stedet for en feil."

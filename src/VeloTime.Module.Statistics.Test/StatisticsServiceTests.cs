@@ -229,6 +229,41 @@ public sealed partial class StatisticsServiceTests
         Assert.Equal(facilityId, entry.FacilityId);
     }
 
+    [Fact]
+    public void SessionBest_KeepsFastestValidWindowPerFacilityAndManualDecisions()
+    {
+        var transponderId = Guid.NewGuid();
+        var facilityId = Guid.NewGuid();
+        var parent = CreateSimpleConfig(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Parent", 100);
+        var aggregate = CreateMultiConfig(parent, 2, "Two laps", 200);
+        var time = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        // Laps of 12, 10, 9 and 11 s: windows of 22, 19 and 20 s. The 19 s window is manually invalidated.
+        var laps = new[] { 12, 10, 9, 11 }.Aggregate(new List<StatisticsEntry>(), (list, seconds) =>
+        {
+            var start = list.Count == 0 ? time : list[^1].TimeEnd;
+            list.Add(CreateEntry(transponderId, parent, start, start.AddSeconds(seconds), facilityId));
+            return list;
+        });
+        var elsewhere = CreateEntry(transponderId, parent, time.AddMinutes(5), time.AddMinutes(5).AddSeconds(30), Guid.NewGuid());
+        var elsewhereSecond = CreateEntry(transponderId, parent, elsewhere.TimeEnd, elsewhere.TimeEnd.AddSeconds(30), elsewhere.FacilityId);
+        elsewhereSecond.IsValid = false;
+        var windows = EntryDerivation.Multi(aggregate, StatisticsDurationBounds.Unbounded, [.. laps, elsewhere, elsewhereSecond]);
+        Assert.Equal(4, windows.Count);
+        var manual = windows.Single(window => window.Duration == TimeSpan.FromSeconds(19));
+        manual.IsValid = false;
+        manual.InvalidReason = Interface.Data.StatisticsEntryInvalidReason.ManuallyInvalidated;
+
+        var kept = EntryDerivation.SessionBest(windows);
+
+        Assert.Equal(3, kept.Count);
+        Assert.Contains(manual, kept);
+        Assert.Contains(kept, window => window.FacilityId == facilityId && window.IsValid && window.Duration == TimeSpan.FromSeconds(20));
+        // No valid window at the other facility: its fastest window still stands for the session.
+        Assert.False(Assert.Single(kept, window => window.FacilityId == elsewhere.FacilityId).IsValid);
+        Assert.Equal(kept.OrderBy(window => window.TimeEnd).ThenBy(window => window.Id), kept);
+        Assert.Equal(kept, EntryDerivation.SessionBest(windows.Reverse()));
+    }
+
     private static IReadOnlyList<StatisticsEntry> Derive(SimpleStatisticsItemConfig config, params IEnumerable<Sample> samples) =>
         Derive(config, null, samples);
 

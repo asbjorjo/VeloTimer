@@ -160,6 +160,7 @@ internal static class StatisticsDefinitionEndpoints
             if (request.CoursePointStart.GetValueOrDefault() == Guid.Empty ||
                 request.CoursePointEnd.GetValueOrDefault() == Guid.Empty) return "Start and end coursepoints are required.";
             if (request.ParentConfigId is not null || request.Repetitions is not null) return "Simple configurations cannot have a parent or repetitions.";
+            if (request.SessionBestOnly is not null) return "Only Multi configurations can keep only each session's best window.";
             if (item.DistanceMode == StatisticsDistanceMode.CourseLayout)
             {
                 if (request.CoursePointStart != request.CoursePointEnd) return "CourseLayout requires a Simple loop with identical start and end.";
@@ -228,7 +229,8 @@ internal static class StatisticsDefinitionEndpoints
                 ? new SimpleStatisticsItemConfig { StatisticsItem = null!, CoursePointStart = request.CoursePointStart!.Value, CoursePointEnd = request.CoursePointEnd!.Value,
                     RequiredCourseLayoutId = request.RequiredCoursePoints?.CourseLayoutId,
                     RequiredCoursePointIds = request.RequiredCoursePoints?.CoursePointIds?.ToArray() ?? [] }
-                : new MultiStatisticsItemConfig { StatisticsItem = null!, ParentConfig = null!, ParentConfigId = request.ParentConfigId!.Value, Repetitions = request.Repetitions!.Value };
+                : new MultiStatisticsItemConfig { StatisticsItem = null!, ParentConfig = null!, ParentConfigId = request.ParentConfigId!.Value, Repetitions = request.Repetitions!.Value,
+                    SessionBestOnly = request.SessionBestOnly ?? false };
             config.Id = Guid.NewGuid();
             config.StatisticsItemId = request.StatisticsItemId;
             config.MinDuration = request.MinDuration;
@@ -291,6 +293,7 @@ internal static class StatisticsDefinitionEndpoints
             {
                 multi.ParentConfigId = request.ParentConfigId!.Value;
                 multi.Repetitions = request.Repetitions!.Value;
+                if (request.SessionBestOnly is { } sessionBestOnly) multi.SessionBestOnly = sessionBestOnly;
             }
             cacheKeys = oldCacheKeys.Concat(CacheKeysFor(config)).ToArray();
             // Without an effective date, changed course points apply to all history and other values from now.
@@ -316,7 +319,8 @@ internal static class StatisticsDefinitionEndpoints
                 version.CoursePointStart == Guid.Empty ? null : version.CoursePointStart,
                 version.CoursePointEnd == Guid.Empty ? null : version.CoursePointEnd,
                 version.RequiredCoursePointIds.Length == 0 ? null : new(version.RequiredCourseLayoutId, version.RequiredCoursePointIds.ToArray()),
-                version.ParentConfigId, version.Repetitions))
+                version.ParentConfigId, version.Repetitions)
+            { SessionBestOnly = version.ParentConfigId is null ? null : version.SessionBestOnly })
             .ToList());
 
     /// <summary>Serializes definition edits of one item (and its configurations' version histories).</summary>
@@ -364,7 +368,8 @@ internal static class StatisticsDefinitionEndpoints
     {
         SimpleStatisticsItemConfig simple => new(simple.Id, simple.StatisticsItemId, StatisticsConfigurationType.Simple, simple.CoursePointStart, simple.CoursePointEnd, null, null, simple.MinDuration, simple.MaxDuration)
         { RequiredCoursePoints = simple.RequiredCoursePointIds.Length == 0 ? null : new(simple.RequiredCourseLayoutId, simple.RequiredCoursePointIds.ToArray()) },
-        MultiStatisticsItemConfig multi => new(multi.Id, multi.StatisticsItemId, StatisticsConfigurationType.Multi, null, null, multi.ParentConfigId, multi.Repetitions, multi.MinDuration, multi.MaxDuration),
+        MultiStatisticsItemConfig multi => new(multi.Id, multi.StatisticsItemId, StatisticsConfigurationType.Multi, null, null, multi.ParentConfigId, multi.Repetitions, multi.MinDuration, multi.MaxDuration)
+        { SessionBestOnly = multi.SessionBestOnly },
         _ => throw new InvalidOperationException("Unknown configuration type.")
     };
     private static ProblemHttpResult Invalid(string detail) => TypedResults.Problem(detail: detail, statusCode: StatusCodes.Status400BadRequest);

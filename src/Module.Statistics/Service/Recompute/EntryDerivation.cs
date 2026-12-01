@@ -177,6 +177,27 @@ public static class EntryDerivation
         return [.. entries.Values.OrderBy(e => e.TimeEnd).ThenBy(e => e.Id)];
     }
 
+    /// <summary>
+    /// The windows a <see cref="MultiStatisticsItemConfig.SessionBestOnly"/> configuration keeps from one session's
+    /// <see cref="Multi"/> windows (with manual decisions already carried): per transponder and facility, the
+    /// fastest valid window, or the fastest window when none is valid. Manually invalidated windows are kept too,
+    /// so their decisions survive and the next fastest valid window takes over as the session's best.
+    /// Ties go to the earlier end, then the lower ID, so a recompute keeps the same window.
+    /// </summary>
+    public static IReadOnlyList<StatisticsEntry> SessionBest(IEnumerable<StatisticsEntry> windows)
+    {
+        var kept = new List<StatisticsEntry>();
+        foreach (var group in windows.GroupBy(e => (e.TransponderId, e.FacilityId)))
+        {
+            var manual = group.Where(e => e.InvalidReason == StatisticsEntryInvalidReason.ManuallyInvalidated).ToList();
+            var best = group.Where(e => e.IsValid).OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).FirstOrDefault()
+                ?? group.Except(manual).OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).FirstOrDefault();
+            kept.AddRange(manual);
+            if (best is not null) kept.Add(best);
+        }
+        return [.. kept.OrderBy(e => e.TimeEnd).ThenBy(e => e.Id)];
+    }
+
     private readonly record struct AttemptStartPoint(DateTime Time, Guid PassingId);
 
     /// <summary>
