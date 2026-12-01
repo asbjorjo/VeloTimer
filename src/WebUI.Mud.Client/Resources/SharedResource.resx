@@ -1586,6 +1586,12 @@
   <data name="TodayMostLaps" xml:space="preserve"><value>Most laps</value></data>
   <data name="TodayMostLapsUnit" xml:space="preserve"><value>laps</value></data>
   <data name="TodayMostLapsTied" xml:space="preserve"><value>{0} +{1}</value></data>
+  <data name="TodayShowingYesterday" xml:space="preserve"><value>No activity yet today, so this shows yesterday. Today’s results appear here as soon as someone rides.</value></data>
+  <data name="YesterdayFastest" xml:space="preserve"><value>Fastest yesterday</value></data>
+  <data name="YesterdayRiders" xml:space="preserve"><value>Riders yesterday</value></data>
+  <data name="YesterdaySessions" xml:space="preserve"><value>Sessions yesterday</value></data>
+  <data name="YesterdayDistance" xml:space="preserve"><value>Distance yesterday</value></data>
+  <data name="YesterdayBest" xml:space="preserve"><value>Yesterday’s best</value></data>
   <data name="LiveTitle" xml:space="preserve"><value>Live</value></data>
   <data name="LiveDescription" xml:space="preserve"><value>Your lap times as you ride. Open this page on your phone or let a coach hold it trackside.</value></data>
   <data name="LiveSince" xml:space="preserve"><value>riding since {0}</value></data>

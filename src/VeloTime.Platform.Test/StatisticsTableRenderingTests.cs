@@ -195,7 +195,9 @@ public sealed class StatisticsTableRenderingTests
             return root.ToHtmlString();
         });
 
-        Assert.Equal(signedIn && knownFacility ? arena : null, Assert.Single(activityFacilities));
+        // Nothing today, so yesterday is read too, for the same facility.
+        Assert.Equal(2, activityFacilities.Count);
+        Assert.All(activityFacilities, facility => Assert.Equal(signedIn && knownFacility ? arena : null, facility));
         Assert.Contains("today-hero", html);
     }
 
@@ -210,7 +212,7 @@ public sealed class StatisticsTableRenderingTests
                 return new VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsDTO(true, Guid.NewGuid(), []);
             if (method.Name == nameof(IStatisticsService.GetActivityAsync))
             {
-                activityFrom = Assert.IsType<DateTimeOffset>(args[0]);
+                activityFrom ??= Assert.IsType<DateTimeOffset>(args[0]);
                 Assert.Equal(rink, (Guid?)args[2]);
                 return new VeloTime.Module.Statistics.Interface.Data.ActivitySummaryDTO(0, 0, 0, 0, TimeSpan.FromMinutes(2), DateTimeOffset.UtcNow);
             }
@@ -252,6 +254,137 @@ public sealed class StatisticsTableRenderingTests
         // The subtitle names the facility's zone because it is not the visitor's.
         var subtitle = System.Net.WebUtility.HtmlDecode(html);
         Assert.Contains(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, auckland).ToString("D", display.DateTimeCulture) + " · Pacific/Auckland", subtitle);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Home_ShowsYesterdayWithANoteUntilTodayHasActivity(bool todayHasActivity)
+    {
+        var rink = Guid.NewGuid();
+        // The facility is in Auckland and the visitor in UTC, so yesterday is counted in the facility's zone.
+        var auckland = TimeZoneInfo.FindSystemTimeZoneById("Pacific/Auckland");
+        var todayStart = IanaTimeZones.StartOfDay(DateTimeOffset.UtcNow, auckland);
+        var yesterdayStart = IanaTimeZones.StartOfDay(todayStart.AddTicks(-1), auckland);
+        var bestCalls = new List<(DateTimeOffset From, DateTimeOffset To)>();
+        var activityCalls = new List<(DateTimeOffset From, DateTimeOffset? To)>();
+        var lapCalls = new List<VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsRequest>();
+        var service = PlatformServiceTests.TestProxy.Create<IStatisticsService>((method, args) =>
+        {
+            if (method.Name == nameof(IStatisticsService.GetLapTotalsAsync))
+            {
+                var request = Assert.IsType<VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsRequest>(args[0]);
+                lapCalls.Add(request);
+                return new VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsDTO(true, Guid.NewGuid(), request.From == yesterdayStart
+                    ? [new(1, "Yesterday lapper", 321, 80_250)]
+                    : []);
+            }
+            if (method.Name == nameof(IStatisticsService.GetActivityAsync))
+            {
+                var from = Assert.IsType<DateTimeOffset>(args[0]);
+                activityCalls.Add((from, (DateTimeOffset?)args[1]));
+                return from == yesterdayStart
+                    ? new VeloTime.Module.Statistics.Interface.Data.ActivitySummaryDTO(7, 6, 0, 210_000, TimeSpan.FromMinutes(2), DateTimeOffset.UtcNow)
+                    : new VeloTime.Module.Statistics.Interface.Data.ActivitySummaryDTO(todayHasActivity ? 1 : 0, todayHasActivity ? 1 : 0, 0,
+                        todayHasActivity ? 2_000 : 0, TimeSpan.FromMinutes(2), DateTimeOffset.UtcNow);
+            }
+            var bestFrom = Assert.IsType<DateTimeOffset>(args[1]);
+            bestCalls.Add((bestFrom, Assert.IsType<DateTimeOffset>(args[2])));
+            return bestFrom == yesterdayStart
+                ? (IReadOnlyList<BestStatisticsResultView>)[new(Guid.NewGuid(), "Lap", "Yesterday rider", "Rink", TimeSpan.FromSeconds(19.25), 46.8)]
+                : [];
+        });
+        var facilities = PlatformServiceTests.TestProxy.Create<IFacilityService>((_, _) =>
+            (IEnumerable<FacilityView>)[new FacilityView { Id = rink, Name = "Rink", TimeZone = "Pacific/Auckland" }]);
+        var home = new DisplaySettingsBrowserHostTests.FakeHomeFacilityService();
+        await home.SaveAsync(rink);
+        var services = Services(service).AddSingleton(facilities);
+        services.AddSingleton<IHomeFacilityService>(home);
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        var user = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim("sub", "rider")], "Test"));
+        var display = EffectiveDisplaySettings.Create(new("m", "km/h", "utc", null), "Europe/Oslo", "en-US");
+        RenderFragment page = b =>
+        {
+            b.OpenComponent<CascadingValue<Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>>>(0);
+            b.AddComponentParameter(1, "Value", Task.FromResult(new Microsoft.AspNetCore.Components.Authorization.AuthenticationState(user)));
+            b.AddComponentParameter(2, "ChildContent", (RenderFragment)(c => { c.OpenComponent<Home>(0); c.CloseComponent(); }));
+            b.CloseComponent();
+        };
+        var html = System.Net.WebUtility.HtmlDecode(await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<CascadingValue<EffectiveDisplaySettings>>(ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                [nameof(CascadingValue<EffectiveDisplaySettings>.Value)] = display,
+                [nameof(CascadingValue<EffectiveDisplaySettings>.ChildContent)] = page
+            }));
+            await root.QuiescenceTask;
+            return root.ToHtmlString();
+        }));
+
+        var todayLocal = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, auckland).Date;
+        if (todayHasActivity)
+        {
+            // Today has a session, so yesterday is never read and the page stays on today.
+            Assert.Equal(todayStart, Assert.Single(activityCalls).From);
+            Assert.Single(bestCalls);
+            Assert.Single(lapCalls);
+            Assert.DoesNotContain("today-showing-yesterday", html);
+            Assert.Contains("Today’s best", html);
+            Assert.Contains("Riders today", html);
+            Assert.Contains(todayLocal.ToString("D", display.DateTimeCulture) + " · Pacific/Auckland", html);
+            return;
+        }
+
+        // Yesterday is the previous calendar day in the facility's zone, closed at today's start.
+        Assert.Equal([(todayStart, (DateTimeOffset?)null), (yesterdayStart, todayStart)], activityCalls);
+        Assert.Equal((yesterdayStart, todayStart), bestCalls[1]);
+        Assert.Equal(new VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsRequest(rink, yesterdayStart, todayStart, 10,
+            VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsMeasure.Laps), lapCalls[1]);
+        Assert.Equal(TimeSpan.Zero, TimeZoneInfo.ConvertTime(yesterdayStart, auckland).TimeOfDay);
+        Assert.Equal(todayLocal.AddDays(-1), TimeZoneInfo.ConvertTime(yesterdayStart, auckland).Date);
+
+        // The note says why yesterday is shown, and the headings and date follow it.
+        Assert.Contains("data-testid=\"today-showing-yesterday\"", html);
+        Assert.Contains("No activity yet today, so this shows yesterday.", html);
+        Assert.Contains("Fastest yesterday", html);
+        Assert.Contains("Yesterday’s best", html);
+        Assert.Contains("Riders yesterday", html);
+        Assert.Contains("Yesterday rider", html);
+        Assert.Contains("<div class=\"vt-hero-time\">19.250</div>", html);
+        Assert.Contains("Yesterday lapper", html);
+        Assert.Contains("210.0<span class=\"vt-stat-unit\">km</span>", html);
+        Assert.Contains(todayLocal.AddDays(-1).ToString("D", display.DateTimeCulture) + " · Pacific/Auckland", html);
+        Assert.DoesNotContain("Today’s best", html);
+    }
+
+    [Fact]
+    public async Task Home_StaysOnTodayWhenYesterdayWasQuietToo()
+    {
+        var service = PlatformServiceTests.TestProxy.Create<IStatisticsService>((method, _) =>
+            method.Name == nameof(IStatisticsService.GetLapTotalsAsync)
+                ? new VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsDTO(true, Guid.NewGuid(), [])
+                : method.Name == nameof(IStatisticsService.GetActivityAsync)
+                    ? new VeloTime.Module.Statistics.Interface.Data.ActivitySummaryDTO(0, 0, 0, 0, TimeSpan.FromMinutes(2), DateTimeOffset.UtcNow)
+                    : (object)(IReadOnlyList<BestStatisticsResultView>)[]);
+        var facilities = PlatformServiceTests.TestProxy.Create<IFacilityService>((_, _) => (IEnumerable<FacilityView>)[]);
+        var display = EffectiveDisplaySettings.Create(new("m", "km/h", "utc", null), "Europe/Oslo", "en-US");
+        await using var provider = Services(service).AddSingleton(facilities).BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        var html = System.Net.WebUtility.HtmlDecode(await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<CascadingValue<EffectiveDisplaySettings>>(ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                [nameof(CascadingValue<EffectiveDisplaySettings>.Value)] = display,
+                [nameof(CascadingValue<EffectiveDisplaySettings>.ChildContent)] = (RenderFragment)(b => { b.OpenComponent<Home>(0); b.CloseComponent(); })
+            }));
+            await root.QuiescenceTask;
+            return root.ToHtmlString();
+        }));
+
+        Assert.DoesNotContain("today-showing-yesterday", html);
+        Assert.Contains("No public results yet today", html);
+        Assert.Contains("Today’s best", html);
     }
 
     [Fact]
