@@ -63,6 +63,14 @@ public sealed class AccessAdministrationHttpService(HttpClient http) : IAccessAd
     public async Task<IReadOnlyList<AccessAuditView>> MyCoachHistoryAsync(CancellationToken ct) =>
         await Request<List<AccessAuditView>>(HttpMethod.Get, $"{UserRoot}/me/coach-history", null, ct);
 
+    public async Task<IReadOnlyList<PersonalTokenDTO>> MyTokensAsync(CancellationToken ct) =>
+        await Request<List<PersonalTokenDTO>>(HttpMethod.Get, $"{UserRoot}/me/tokens", null, ct);
+
+    public Task<PersonalTokenCreatedDTO> CreateTokenAsync(CreatePersonalTokenRequest request, CancellationToken ct) =>
+        Request<PersonalTokenCreatedDTO>(HttpMethod.Post, $"{UserRoot}/me/tokens", request, ct);
+
+    public Task RevokeTokenAsync(Guid tokenId, CancellationToken ct) => Send(HttpMethod.Delete, $"{UserRoot}/me/tokens/{tokenId}", null, ct);
+
     private static string Query(string objectType, Guid? objectId) =>
         $"?objectType={Uri.EscapeDataString(objectType)}{(objectId is { } id ? $"&objectId={id}" : "")}";
 

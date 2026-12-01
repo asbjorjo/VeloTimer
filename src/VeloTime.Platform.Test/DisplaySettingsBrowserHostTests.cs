@@ -427,6 +427,20 @@ public sealed class DisplaySettingsBrowserHostTests
                 [Invite(null) with { Role = AccessRoles.FacilityTimingViewer, ObjectType = AccessObjectTypes.Facility, ObjectId = FacilityId }],
             nameof(IAccessAdministrationService.ListAuditAsync) => HarnessAudit(now, AccessObjectTypes.Facility, FacilityId),
             nameof(IAccessAdministrationService.MyCoachHistoryAsync) => HarnessAudit(now, AccessObjectTypes.Rider, UserId, coach: true),
+            // Account → Security: a used token, an unused one with an end date, and a revoked one.
+            nameof(IAccessAdministrationService.MyTokensAsync) => (IReadOnlyList<VeloTime.Module.Access.Interface.Data.PersonalTokenDTO>)
+            [
+                new(Guid.Parse("0000000c-0000-0000-0000-0000000000c1"), "Pacing watch", [VeloTime.Module.Access.Interface.Data.PersonalTokenScopes.LiveRead],
+                    now.AddDays(-9), null, now.AddMinutes(-20), null),
+                new(Guid.Parse("0000000c-0000-0000-0000-0000000000c2"), "Coach dashboard", [VeloTime.Module.Access.Interface.Data.PersonalTokenScopes.LiveRead],
+                    now.AddDays(-1), now.AddDays(89), null, null),
+                new(Guid.Parse("0000000c-0000-0000-0000-0000000000c3"), "Old laptop script", [VeloTime.Module.Access.Interface.Data.PersonalTokenScopes.LiveRead],
+                    now.AddDays(-60), null, now.AddDays(-31), now.AddDays(-30)),
+            ],
+            nameof(IAccessAdministrationService.CreateTokenAsync) => new VeloTime.Module.Access.Interface.Data.PersonalTokenCreatedDTO(
+                new(Guid.NewGuid(), "Pacing app", [VeloTime.Module.Access.Interface.Data.PersonalTokenScopes.LiveRead], now, null, null, null),
+                "vt_pat_0000000c00000000000000000000c4a1_q9Xh2vR7LmP4tK8wZc3NbF6yJd1SgA5eUo0iTr2kLx"),
+            nameof(IAccessAdministrationService.RevokeTokenAsync) => null,
             _ => throw new NotSupportedException(method.Name)
         });
     }

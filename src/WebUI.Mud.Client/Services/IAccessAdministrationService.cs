@@ -66,6 +66,14 @@ public interface IAccessAdministrationService
     Task RevokeCoachInviteAsync(Guid inviteId, CancellationToken ct);
     /// <summary>The access changes on the caller's own rider object (coach history), newest first (at most 100).</summary>
     Task<IReadOnlyList<AccessAuditView>> MyCoachHistoryAsync(CancellationToken ct);
+
+    // Personal access tokens for apps and scripts (api/access-contract.md "Personal access tokens").
+
+    /// <summary>The caller's personal access tokens, newest first, revoked ones included.</summary>
+    Task<IReadOnlyList<PersonalTokenDTO>> MyTokensAsync(CancellationToken ct);
+    /// <summary>Creates a token; its value is in the answer only.</summary>
+    Task<PersonalTokenCreatedDTO> CreateTokenAsync(CreatePersonalTokenRequest request, CancellationToken ct);
+    Task RevokeTokenAsync(Guid tokenId, CancellationToken ct);
 }
 
 /// <summary>A coach invite on the caller's own rider object; <paramref name="GrantExpiresAt"/> optionally ends the coach access (decision 6).</summary>
@@ -107,6 +115,8 @@ public sealed class AccessUiException(int status, string code) : Exception(code)
         AccessProblemCodes.InviteUnavailable => "AccessInviteUnavailable",
         AccessUiCodes.UserNotFound => "AccessUserNotFound",
         AccessUiCodes.CoachIsSelf => "CoachIsSelf",
+        AccessProblemCodes.TokenLimit => "TokenLimitReached",
+        AccessProblemCodes.TokenNotFound => "TokenNotFound",
         _ => Status switch
         {
             401 => "SignInRequired",

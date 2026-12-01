@@ -1674,4 +1674,32 @@
   <data name="FacilitySubscriptionHistory" xml:space="preserve"><value>Historikk</value></data>
   <data name="FacilitySubscriptionNoHistory" xml:space="preserve"><value>Ingen endringer ennå.</value></data>
   <data name="FacilitySubscriptionLoadFailed" xml:space="preserve"><value>Kunne ikke laste abonnementet.</value></data>
+  <data name="TokensTitle" xml:space="preserve"><value>Personlige tilgangsnøkler</value></data>
+  <data name="TokensHelp" xml:space="preserve"><value>Nøkler lar dine egne apper og skript lese de direkte rundetidene dine, og rundetidene til utøvere du er trener for. Alle som har en nøkkel kan lese disse dataene, så hold den hemmelig.</value></data>
+  <data name="TokenCreate" xml:space="preserve"><value>Ny nøkkel</value></data>
+  <data name="TokenCreateHelp" xml:space="preserve"><value>Gi nøkkelen navn etter appen eller skriptet som skal bruke den. Den kan bare lese direkteøkter.</value></data>
+  <data name="TokenName" xml:space="preserve"><value>Navn</value></data>
+  <data name="TokenCreateSubmit" xml:space="preserve"><value>Lag nøkkel</value></data>
+  <data name="TokenCreated" xml:space="preserve"><value>Nøkkelen «{0}» er laget.</value></data>
+  <data name="TokenCopy" xml:space="preserve"><value>Kopier nøkkelen</value></data>
+  <data name="TokenCopied" xml:space="preserve"><value>Nøkkelen er kopiert.</value></data>
+  <data name="TokenCopyFailed" xml:space="preserve"><value>Kunne ikke kopiere. Merk nøkkelen og kopier den selv.</value></data>
+  <data name="TokenShownOnce" xml:space="preserve"><value>Kopier den nå: nøkkelen vises bare én gang.</value></data>
+  <data name="TokensEmpty" xml:space="preserve"><value>Ingen nøkler ennå</value></data>
+  <data name="TokenRevoke" xml:space="preserve"><value>Trekk tilbake</value></data>
+  <data name="TokenRevokeQuestion" xml:space="preserve"><value>Trekke tilbake nøkkelen?</value></data>
+  <data name="TokenRevokeConfirm" xml:space="preserve"><value>Apper som bruker «{0}», slutter å virke med en gang.</value></data>
+  <data name="TokenRevokedNotice" xml:space="preserve"><value>Nøkkelen «{0}» er trukket tilbake.</value></data>
+  <data name="TokenRevoked" xml:space="preserve"><value>Trukket tilbake</value></data>
+  <data name="TokenExpired" xml:space="preserve"><value>Utløpt</value></data>
+  <data name="TokenCreatedOn" xml:space="preserve"><value>Laget {0}</value></data>
+  <data name="TokenLastUsed" xml:space="preserve"><value>sist brukt {0}</value></data>
+  <data name="TokenNeverUsed" xml:space="preserve"><value>aldri brukt</value></data>
+  <data name="TokenRevokedOn" xml:space="preserve"><value>trukket tilbake {0}</value></data>
+  <data name="TokenEnds" xml:space="preserve"><value>utløper {0}</value></data>
+  <data name="TokenLimitReached" xml:space="preserve"><value>Du har så mange aktive nøkler som en konto kan ha. Trekk tilbake én for å lage en ny.</value></data>
+  <data name="TokenNotFound" xml:space="preserve"><value>Den nøkkelen finnes ikke lenger.</value></data>
+  <data name="AccessAuditKind_token_created" xml:space="preserve"><value>Nøkkel laget</value></data>
+  <data name="AccessAuditKind_token_revoked" xml:space="preserve"><value>Nøkkel trukket tilbake</value></data>
+  <data name="AccessAuditKind_token_used" xml:space="preserve"><value>Nøkkel sist brukt</value></data>
 </root>

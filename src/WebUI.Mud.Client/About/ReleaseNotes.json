@@ -9,6 +9,11 @@
       },
       "items": [
         {
+          "audience": "riders",
+          "en": "Make a personal access token under Account, Security to let your own apps and scripts read your live lap times, and those of riders you coach. Each token is shown once, and you can revoke it at any time.",
+          "nb": "Lag en personlig tilgangsnøkkel under Konto, Sikkerhet for å la dine egne apper og skript lese de direkte rundetidene dine, og rundetidene til utøvere du er trener for. Hver nøkkel vises bare én gang, og du kan trekke den tilbake når som helst."
+        },
+        {
           "audience": "everyone",
           "en": "Distances over 10 km now show in kilometres, such as 12.4 km, instead of a long number of metres, and without decimals over 100 km, such as 123 km. Shorter distances, like laps and pursuits, still show in metres. If you use feet, distances over 10 miles show in miles, the same way.",
           "nb": "Distanser over 10 km vises nå i kilometer, for eksempel 12,4 km, i stedet for et langt tall i meter, og uten desimaler over 100 km, for eksempel 123 km. Kortere distanser, som runder og forfølgelser, vises fortsatt i meter. Bruker du fot, vises distanser over 10 miles i miles på samme måte."

@@ -91,6 +91,18 @@ internal static class AccessBffEndpoints
         });
         // The history of the caller's own rider object only; the object never comes from the request.
         user.MapGet("/me/coach-history", (IAccessAdministrationService service, CancellationToken ct) => service.MyCoachHistoryAsync(ct));
+        // Personal access tokens: always the caller's own (the Access API keys them to the token's user).
+        user.MapGet("/me/tokens", (IAccessAdministrationService service, CancellationToken ct) => service.MyTokensAsync(ct));
+        user.MapPost("/me/tokens", async (CreatePersonalTokenRequest body, IAccessAdministrationService service, CancellationToken ct) =>
+        {
+            var created = await service.CreateTokenAsync(body, ct);
+            return Results.Created($"{UserRoot}/me/tokens/{created.Token.Id}", created);
+        });
+        user.MapDelete("/me/tokens/{id:guid}", async (Guid id, IAccessAdministrationService service, CancellationToken ct) =>
+        {
+            await service.RevokeTokenAsync(id, ct);
+            return Results.NoContent();
+        });
         user.MapPost("/invites/preview", (AccessInviteTokenRequest body, IAccessAdministrationService service, CancellationToken ct) =>
             service.PreviewInviteAsync(body.Token, ct));
         user.MapPost("/invites/accept", (AccessInviteTokenRequest body, IAccessAdministrationService service, CancellationToken ct) =>

@@ -188,8 +188,17 @@ public sealed class ServerAccessAdministrationService(
         // Always rider/{the caller}: Access lets the rider read their own object's history without Access.Admin.
         var self = await SelfAsync();
         return (await ListAuditAsync(AccessObjectTypes.Rider, self, ct))
-            .Where(view => view.Event.ObjectType == AccessObjectTypes.Rider && view.Event.ObjectId == self).ToList();
+            .Where(view => view.Event.ObjectType == AccessObjectTypes.Rider && view.Event.ObjectId == self
+                           && !AccessAuditKinds.IsTokenEvent(view.Event.Kind)).ToList();
     }
+
+    public async Task<IReadOnlyList<PersonalTokenDTO>> MyTokensAsync(CancellationToken ct) =>
+        (await Call(() => access.ListMyPersonalTokensAsync(ct))).ToList();
+
+    public Task<PersonalTokenCreatedDTO> CreateTokenAsync(CreatePersonalTokenRequest request, CancellationToken ct) =>
+        Call(() => access.CreateMyPersonalTokenAsync(request, ct));
+
+    public Task RevokeTokenAsync(Guid tokenId, CancellationToken ct) => Call(() => access.RevokeMyPersonalTokenAsync(tokenId, ct));
 
     /// <summary>The Keycloak account's display name for the grant: first and last name, else the username (at most 200 characters).</summary>
     internal static string? SubjectName(Directory.UserRepresentation account)
