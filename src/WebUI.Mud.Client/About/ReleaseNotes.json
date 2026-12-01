@@ -4,10 +4,15 @@
     {
       "date": "2026-12-01",
       "title": {
-        "en": "Yesterday on Today, adding people without a link, and light headers on info screens",
-        "nb": "I går på I dag, legge til personer uten lenke, og lys topptekst for infoskjermer"
+        "en": "Yesterday on Today, adding people without a link, light headers on info screens and distances in km",
+        "nb": "I går på I dag, legge til personer uten lenke, lys topptekst for infoskjermer og distanser i km"
       },
       "items": [
+        {
+          "audience": "everyone",
+          "en": "Distances over 10 km now show in kilometres, such as 12.4 km, instead of a long number of metres. Shorter distances, like laps and pursuits, still show in metres. If you use feet, distances over 10 miles show in miles.",
+          "nb": "Distanser over 10 km vises nå i kilometer, for eksempel 12,4 km, i stedet for et langt tall i meter. Kortere distanser, som runder og forfølgelser, vises fortsatt i meter. Bruker du fot, vises distanser over 10 miles i miles."
+        },
         {
           "audience": "everyone",
           "en": "Before anyone has ridden today, the Today page shows yesterday's fastest times, most laps and activity instead of an empty page, with a note saying so. It switches to today as soon as someone rides.",

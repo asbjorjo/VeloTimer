@@ -169,4 +169,25 @@ public sealed class DisplayPresentationTests
         Assert.Throws<PresentationValidationException>(() => EffectiveDisplaySettings.Unresolved.Local(instant));
         Assert.Equal("-", browser.Timestamp((DateTimeOffset?)null));
     }
+
+    [Theory]
+    [InlineData("m", "en-GB", 250, "250 m")]
+    [InlineData("m", "en-GB", 4000, "4,000 m")]
+    [InlineData("m", "en-GB", 10000, "10,000 m")]
+    [InlineData("m", "en-GB", 10040, "10,040 m")]
+    [InlineData("m", "en-GB", 10060, "10.1 km")]
+    [InlineData("m", "en-GB", 12345, "12.3 km")]
+    [InlineData("m", "en-GB", 1234567, "1,234.6 km")]
+    [InlineData("m", "nb-NO", 9876, "9\u00a0876 m")]
+    [InlineData("m", "nb-NO", 12345, "12,3 km")]
+    [InlineData("ft", "en-US", 3000, "9,843 ft")]
+    [InlineData("ft", "en-US", 20000, "12.4 mi")]
+    public void Distance_SwitchesToKilometresOrMiles_OverTen(string unit, string culture, double metres, string expected)
+    {
+        var settings = EffectiveDisplaySettings.Create(new(unit, "km/h", "utc", null), "UTC", culture);
+        var text = settings.Distance(metres, "N0").Replace('\u202f', '\u00a0');
+        Assert.Equal(System.Text.RegularExpressions.Regex.Unescape(expected), text);
+        var (value, shown) = settings.DistanceParts(metres, "N0");
+        Assert.Equal(settings.Distance(metres, "N0"), $"{value} {shown}");
+    }
 }

@@ -63,8 +63,8 @@
                   Caption="@(_live is { } a ? L["TodayOnTrackHelp", (int)a.ActiveWindow.TotalMinutes].Value : null)" />
         <StatTile Label="@L[_showingYesterday ? "YesterdayRiders" : "TodayRiders"]" Value="@Count(_activity?.Riders)" Loading="@(_activity is null)" Tone="StatusTone.Info" />
         <StatTile Label="@L[_showingYesterday ? "YesterdaySessions" : "TodaySessions"]" Value="@Count(_activity?.Sessions)" Loading="@(_activity is null)" Tone="StatusTone.Info" />
-        <StatTile Label="@L[_showingYesterday ? "YesterdayDistance" : "TodayDistance"]" Value="@(_activity is { } d ? LongDistance(d.DistanceMetres).Value : null)"
-                  Unit="@(_activity is { } u ? LongDistance(u.DistanceMetres).Unit : null)" Loading="@(_activity is null)" />
+        <StatTile Label="@L[_showingYesterday ? "YesterdayDistance" : "TodayDistance"]" Value="@(_activity is { } d ? Display.DistanceParts(d.DistanceMetres, "N0").Value : null)"
+                  Unit="@(_activity is { } u ? Display.DistanceParts(u.DistanceMetres, "N0").Unit : null)" Loading="@(_activity is null)" />
     </div>
 
     <PageSection Title="@L[_showingYesterday ? "YesterdayBest" : "TodayBest"]" Subtitle="@L["FastestPublicResult"]" TestId="today-best">
@@ -255,7 +255,7 @@
             if (_laps?.Rows is not { Count: > 0 } rows) return null;
             var leader = rows[0];
             var tied = rows.Count(row => row.Rank == leader.Rank) - 1;
-            var (value, unit) = LongDistance(leader.TotalDistanceMetres);
+            var (value, unit) = Display.DistanceParts(leader.TotalDistanceMetres, "N0");
             var name = tied > 0 ? L["TodayMostLapsTied", leader.ProfileName, tied].Value : leader.ProfileName;
             return (leader.LapCount.ToString("N0", Display.NumberCulture), $"{name} · {value} {unit}");
         }
@@ -304,11 +304,6 @@
         catch (OperationCanceledException) { }
         finally { timer.Dispose(); }
     }
-
-    /// <summary>Kilometres, or miles when the rider shows distances in feet.</summary>
-    private (string Value, string Unit) LongDistance(double metres) => Display.DistanceUnit == "ft"
-        ? ((metres / 1609.344).ToString("N1", Display.NumberCulture), "mi")
-        : ((metres / 1000).ToString("N1", Display.NumberCulture), "km");
 
     private string? Count(int? value) => value?.ToString("N0", Display.NumberCulture);
 
