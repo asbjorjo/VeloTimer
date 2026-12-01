@@ -388,6 +388,14 @@ public sealed class DisplaySettingsBrowserHostTests
                 "q9Xh2vR7LmP4tK8wZc3NbF6yJd1SgA5eUo0iTr"),
             nameof(IAccessAdministrationService.RevokeCoachAsync) or nameof(IAccessAdministrationService.RevokeCoachInviteAsync)
                 or nameof(IAccessAdministrationService.RevokeGrantAsync) => null,
+            nameof(IAccessAdministrationService.AddCoachByEmailAsync) => Grant(Guid.NewGuid(), UserId, "Ola Coach", now),
+            nameof(IAccessAdministrationService.SearchUsersAsync) => new VeloTime.WebUI.Mud.Client.ViewModel.TransponderOwnerPage(
+            [
+                new(Guid.Parse("0000000c-0000-0000-0000-0000000000f1"), "Kari Rask", "Kari", "Nordmann", true),
+                new(Guid.Parse("0000000c-0000-0000-0000-0000000000f2"), null, "Karl", "Hansen", true),
+            ], null, null),
+            nameof(IAccessAdministrationService.GrantAsync) => new AccessGrantView(Grant(Guid.Parse("0000000c-0000-0000-0000-0000000000f1"), UserId, "Kari Nordmann", now) with
+                { Role = AccessRoles.FacilityDisplayAdmin, ObjectType = AccessObjectTypes.Facility, ObjectId = FacilityId }, "Kari Rask"),
             // Admin → Access: a few grants and invites and the access history of the selected scope.
             nameof(IAccessAdministrationService.ListGrantsAsync) => (IReadOnlyList<AccessGrantView>)
             [

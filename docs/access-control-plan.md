@@ -162,8 +162,10 @@ Confirmed by the owner on 2026-11-30.
 2. **Platform admins and private data:** private riders' data is visible to platform admins only in existing admin
    tools (entries list, recompute), not in the rider pages; a platform admin who wants the coach view needs an
    invite like anyone else.
-3. **Finding people when granting a role:** single-use invite links (7 days) for both facility roles and coaches; no
-   user search. Platform admins may also grant by exact email.
+3. **Finding people when granting a role:** single-use invite links (7 days) for both facility roles and coaches, or a
+   direct grant to an existing account (owner, 2026-12-01): admins on `/admin/access` search people by name, username
+   or email (results show names only), and riders add a coach by exact email. Anyone who may invite may grant
+   directly.
 4. **Transponder owner for timing viewers:** profile name if the profile is public, otherwise "Private rider"; never
    email or user id.
 5. **What coaches see:** the same as the rider's own My riding pages, read-only; no editing of statistics items or

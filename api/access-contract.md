@@ -16,7 +16,7 @@ Access always sees the real user.
 | `GET /api/access/me/snapshot` | any user | `AccessSnapshotDTO` from the caller's live grants only (realm roles are merged by the calling service) |
 | `GET /api/access/grants?objectType=&objectId=&includeRevoked=` | managers of the object | `AccessGrantDTO[]` on one object, newest first (at most 200). `objectType` defaults to `platform`, which takes no `objectId` |
 | `GET /api/access/grants?mine=true` | any user | the caller's own live grants |
-| `POST /api/access/grants` | platform admins | 201 `AccessGrantDTO`; body `CreateAccessGrantRequest(userId, role, objectType, objectId?, expiresAt?, subjectName?)` |
+| `POST /api/access/grants` | managers of the object (the same callers who may invite) | 201 `AccessGrantDTO`; body `CreateAccessGrantRequest(userId, role, objectType, objectId?, expiresAt?, subjectName?)` |
 | `DELETE /api/access/grants/{id}` | managers of the object, or the holder | `AccessGrantDTO` (revoked). Idempotent |
 | `GET /api/access/invites?objectType=&objectId=` | managers of the object | `AccessInviteDTO[]`, newest first (at most 200) |
 | `POST /api/access/invites` | managers of the object | 201 `AccessInviteCreatedDTO(invite, token)`; body `CreateAccessInviteRequest(role, objectType, objectId?, grantExpiresAt?)`. The token is returned only here |
@@ -69,15 +69,27 @@ so there is no topic or subscription for Access.
 
 The BFF exposes `GET /api/access/me` (snapshot), `GET /api/access/me/grants`, `DELETE /api/access/grants/{id}`,
 `POST /api/access/invites/preview` and `POST /api/access/invites/accept` to signed-in users, and
-`/api/admin/access/grants` (list, grant by exact email), `/api/admin/access/invites` (list, create, revoke) and
+`/api/admin/access/grants` (list, grant to a user picked from `GET /api/admin/access/users?query=&offset=`), `/api/admin/access/invites` (list, create, revoke) and
 `GET /api/admin/access/audit?objectType=&objectId=` (the [audit](#audit)) behind `Access.Admin`. The server adds the snapshot to the signed-in user as `velotime_access` claims (`AccessClaims`), so
 the WebAssembly client evaluates the same `AccessPolicies`. The coach routes and pages are described under
 [Coach access (phase 3)](#coach-access-phase-3).
 
+### Direct grants
+
+Anyone who may invite to an object may also grant directly to an existing account (`POST /api/access/grants`): platform
+admins on the platform and any facility, facility admins on their own facility, and riders (the `coach` role) on
+themselves. Platform admins still cannot hand out coach access to someone else's data (decision 2). On `/admin/access`
+the "Add person" form searches people with `GET /api/admin/access/users?query=&offset=` (`Access.Admin`, 2 to 100
+characters, 10 enabled accounts per page from Keycloak's `search` over name, username and email). Results carry the
+user id, the Statistics profile name when the caller may resolve it (platform admins) and the Keycloak first and last
+name, never the email. `POST /api/admin/access/grants` takes `GrantAccessRequest(userId, role, objectType, objectId?,
+expiresAt?)`, checks that the account exists and is enabled, and records its name on the grant. Riders add a coach by
+exact email on Account → Privacy instead of searching, so riders cannot browse the user directory.
+
 ### User directory
 
-Owner names on the transponder pages (`POST /admin/timing/transponder-owners/resolve`, `GET .../search`) and grant by
-email read Keycloak's admin API with the frontend's own service account, client `velotime.webui.directory` (realm role
+Owner names on the transponder pages (`POST /admin/timing/transponder-owners/resolve`, `GET .../search`), the Access
+user search and direct grants, and adding a coach by email read Keycloak's admin API with the frontend's own service account, client `velotime.webui.directory` (realm role
 `velotime-user-directory`: realm-management `view-users` and `query-users`, secret `USER_DIRECTORY_CLIENT_SECRET`).
 The BFF checks the route's `AccessPolicies` first, so administrators need no Keycloak roles. Without the secret the
 lookups fail and sign-in is unaffected.
@@ -130,7 +142,7 @@ Statistics adds rider-scoped reads with the same shapes as the `/me` routes:
 | `GET /api/statistics/riders/{riderId}/riding-sessions/{id}` (+ `/entries`, `/samples`) | the `/me` session routes |
 
 Anyone else gets 403. Access records a display name for each grant's holder (`subjectName`, from the `name` or
-`preferred_username` claim of the token that accepted the invite or, for grants by email, the looked-up account), so
+`preferred_username` claim of the token that accepted the invite or, for direct grants, the looked-up account), so
 riders see who coaches them without a profile lookup.
 
 ### WebUI
@@ -141,6 +153,7 @@ The BFF serves the signed-in rider's coach access under `/api/access` (cookie au
 | Route | Result |
 | --- | --- |
 | `GET /api/access/me/coaches` | `AccessGrantDTO[]`: live `coach` grants on the caller, newest first |
+| `POST /api/access/me/coaches` | 201 `AccessGrantDTO`; body `AddCoachByEmailRequest(email, grantExpiresAt?)`. Grants `coach` on the caller directly to the one enabled account with exactly this email (no link to accept); 404 `access.user_not_found` when none matches, 400 `access.coach_is_self` for the caller's own account, 409 `already_granted` |
 | `DELETE /api/access/me/coaches/{grantId}` | 204; revokes one of those grants, 404 `grant_not_found` for any other |
 | `GET /api/access/me/coach-invites` | `AccessInviteDTO[]`: open `coach` invites on the caller, newest first |
 | `POST /api/access/me/coach-invites` | 201 `AccessInviteCreatedDTO`; body `CreateCoachInviteRequest(grantExpiresAt?)` |

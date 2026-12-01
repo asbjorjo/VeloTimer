@@ -298,6 +298,7 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-coach-invite-form { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; padding: 12px 16px; border: 1px dashed var(--vt-line); border-radius: var(--vt-radius-card); }
 .vt-coach-invite-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .vt-coach-invite-date { flex: 0 1 260px; }
+.vt-coach-invite-email { flex: 1 1 260px; }
 /* Access history: the coach history on Account → Privacy and the audit table on Admin → Access. */
 .vt-coach-history { display: grid; gap: 8px; margin-top: 16px; justify-items: start; }
 .vt-coach-history > div { width: 100%; }

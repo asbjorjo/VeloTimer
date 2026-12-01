@@ -45,6 +45,8 @@
     [Parameter] public Variant Variant { get; set; } = Variant.Text;
     [Parameter] public bool Error { get; set; }
     [Parameter] public string? ErrorText { get; set; }
+    /// <summary>Replaces the transponder owner search (for example the Access grant form's user search).</summary>
+    [Parameter] public Func<string, int?, int?, CancellationToken, Task<TransponderOwnerPage>>? SearchFunc { get; set; }
 
     private readonly CancellationTokenSource _lifetime = new();
     private CancellationTokenSource? _request;
@@ -84,7 +86,9 @@
         _error = null;
         try
         {
-            var page = await Owners.SearchAsync(_activeQuery, _profileOffset, _keycloakOffset, cancellation);
+            var page = SearchFunc is { } search
+                ? await search(_activeQuery, _profileOffset, _keycloakOffset, cancellation)
+                : await Owners.SearchAsync(_activeQuery, _profileOffset, _keycloakOffset, cancellation);
             if (version != _version || !string.Equals(_query.Trim(), _activeQuery, StringComparison.Ordinal)) return;
             foreach (var owner in page.Owners)
                 if (_results.All(existing => existing.UserId != owner.UserId)) _results.Add(owner);

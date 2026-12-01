@@ -4,14 +4,24 @@
     {
       "date": "2026-12-01",
       "title": {
-        "en": "Yesterday on Today, and light headers on info screens",
-        "nb": "I går på I dag, og lys topptekst for infoskjermer"
+        "en": "Yesterday on Today, adding people without a link, and light headers on info screens",
+        "nb": "I går på I dag, legge til personer uten lenke, og lys topptekst for infoskjermer"
       },
       "items": [
         {
           "audience": "everyone",
           "en": "Before anyone has ridden today, the Today page shows yesterday's fastest times, most laps and activity instead of an empty page, with a note saying so. It switches to today as soon as someone rides.",
           "nb": "Før noen har syklet i dag, viser I dag-siden gårsdagens raskeste tider, flest runder og aktivitet i stedet for en tom side, med en merknad om det. Den bytter til i dag så snart noen sykler."
+        },
+        {
+          "audience": "riders",
+          "en": "Add a coach straight away under Account, Privacy: enter the email your coach signs in with and they get access at once, without a link. Invite links still work for coaches who don't have an account yet.",
+          "nb": "Legg til en trener med en gang under Konto, Personvern: skriv inn e-postadressen treneren logger inn med, så får treneren tilgang med en gang, uten lenke. Invitasjonslenker fungerer fortsatt for trenere som ikke har konto ennå."
+        },
+        {
+          "audience": "admins",
+          "en": "Facility admins can now give people access to their facility directly. Choose Add person on the Access page and search by name or email instead of sending an invite link.",
+          "nb": "Anleggsadministratorer kan nå gi personer tilgang til anlegget sitt direkte. Velg Legg til person på Tilgang-siden og søk etter navn eller e-post i stedet for å sende en invitasjonslenke."
         },
         {
           "audience": "admins",

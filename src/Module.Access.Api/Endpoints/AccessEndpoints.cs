@@ -20,7 +20,7 @@ public static class AccessEndpoints
             .WithSummary("Grants on one object (objectType, objectId), or the caller's own live grants with mine=true")
             .ProducesProblem(400);
         api.MapPost(AccessRoutes.Grants, CreateGrant).WithName("CreateAccessGrant")
-            .WithSummary("Grants a role to a user id directly (platform admins only)")
+            .WithSummary("Grants a role to a user id directly (managers of the object, the same callers who may invite)")
             .ProducesProblem(400).ProducesProblem(409);
         api.MapDelete(AccessRoutes.Grant, RevokeGrant).WithName("RevokeAccessGrant")
             .WithSummary("Revokes a grant; holders may drop their own").ProducesProblem(404).ProducesProblem(409);

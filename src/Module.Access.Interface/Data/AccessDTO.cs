@@ -25,7 +25,7 @@ public sealed record AccessGrantDTO(
     string? SubjectName = null);
 
 /// <summary>
-/// Grants a role directly to a known user id (platform admins; the WebUI resolves an exact email first).
+/// Grants a role directly to a known user id (managers of the object; the WebUI resolves the user by search or exact email first).
 /// <paramref name="SubjectName"/> is the account's display name to record on the grant (at most 200 characters).
 /// </summary>
 public sealed record CreateAccessGrantRequest(Guid UserId, string Role, string ObjectType, Guid? ObjectId, DateTimeOffset? ExpiresAt = null,
