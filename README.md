@@ -300,8 +300,11 @@ not a deployment-wide freshness guarantee.
 ## Publishing
 
 Pushes to `v2` automatically run the
-[Development Release workflow](.github/workflows/development-release.yml), which
-calls the reusable [Publish workflow](.github/workflows/publish.yml) with the
+[Development Release workflow](.github/workflows/development-release.yml). It first
+runs the full [CI workflow](.github/workflows/ci.yml) (checks, unit, charts,
+PostgreSQL/Valkey integration and the Release publish test) on the pushed commit;
+only when that passes does it call the reusable
+[Publish workflow](.github/workflows/publish.yml) with the
 `alpha` prerelease identifier. Versionize retains its
 `--exit-insignificant-commits` behavior: pushes without significant commits do not
 publish a new version and leave the rolling prerelease unchanged. Such runs stop
@@ -322,8 +325,8 @@ pushes may replace pending runs. Version commits, chart tag commits and version
 tags are pushed with the release bot GitHub App's token when the repository has
 it configured, so they can bypass branch rulesets; otherwise with `GITHUB_TOKEN`.
 See [release bot setup](docs/release-bot-setup.md). The Development Release
-workflow skips its own push-back (head commit `chore(charts): set image tag to
-...`), so publishing does not trigger itself. Packages, images and the `alpha`
+workflow skips pushes made by the release bot (`velotime-release-bot[bot]`), so
+publishing does not trigger itself. Packages, images and the `alpha`
 tag still use `GITHUB_TOKEN`, which must be allowed to write packages and move
 the `alpha` tag.
 

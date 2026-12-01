@@ -100,7 +100,7 @@ The old guard was `CiWorkflowTests` checking the workflow file. Replace it with 
 
 1. **Fail instead of skip.** Add `TestSupport/IntegrationEnvironment.cs` with `Get(string name)`: returns the variable, or, when `VELOTIME_TEST_REQUIRE_INTEGRATION=true` and it is missing, throws. Move every `GetEnvironmentVariable("..._TEST_...")`, every `Skip = "Set ..."` attribute and every early `return;` onto it. Local runs and the unit job keep today's opt-in behaviour.
 2. **Audit skips after the run.** A small script (successor to `summarize-test-results.py`) reads the TRX files. In `integration` it fails if any test was skipped for a reason other than an allowlisted one: `Pending Phase N` requirement tests (see [replay-safe statistics plan](replay-safe-statistics-plan.md)), the Playwright browser tests, and the publish test (run by its own job). It also writes the per-project pass/fail/skip table and slowest tests to the job summary, as before.
-3. **Floor on executed tests.** The same script fails if the integration job ran fewer tests than the unit job plus the gated count, which catches a project silently dropping out of the solution.
+3. **Floor on executed tests.** The same script (`audit-skipped-tests.py`) fails if a test project produced no executed tests in the integration job, which catches a project silently dropping out of the solution.
 
 ## Version consistency
 
@@ -121,10 +121,10 @@ Expected wall time per PR: ~5 min for a PR into a feature branch, ~12-14 min for
 
 ## Rollout
 
-0. Done: release workflows can push with a GitHub App token (#254). The app still has to be created and added as a bypass actor before step 3 adds the `v2` ruleset.
-1. `ci.yml` with `checks`, `unit`, `charts`, `ci-ok`. Make `ci-ok` required on `v2`.
-2. `IntegrationEnvironment` helper and test refactor; `integration` + `release-publish` jobs with the skip audit. Fix whatever the newly enabled Redis/Profiles/public-statistics tests turn up.
-3. Gate `development-release.yml` on `ci.yml`; add the `v2` ruleset with the release bot app as bypass actor.
+0. Done: release workflows push with a GitHub App token (#254, #271). The app still has to be added as a bypass actor when step 3 adds the `v2` ruleset.
+1. Done (#266): `ci.yml` with `checks`, `unit`, `charts`, `ci-ok`. Make `ci-ok` required on `v2`.
+2. Done (#268): `IntegrationEnvironment` helper and test refactor; `integration` + `release-publish` jobs with the skip audit. Fix whatever the newly enabled Redis/Profiles/public-statistics tests turn up.
+3. Gate `development-release.yml` on `ci.yml` (CI no longer runs separately on pushes to `v2`); add the `v2` ruleset requiring `ci-ok` and `pr-title`, with the release bot app as bypass actor.
 4. At cutover: branch rename, `production-release.yml`, `master` ruleset changes, production Flux on OCI charts.
 
 Each step is one PR. Steps 1 and 2 can land before the owner decides anything about production.

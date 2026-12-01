@@ -14,11 +14,19 @@ permissions:
   packages: write
 
 jobs:
+  # The full CI run (checks, unit, charts, integration, release publish test) on the pushed
+  # commit. Nothing is built or deployed unless it passes (docs/ci-plan.md, decision 1).
+  # Pushes made with the release bot token trigger workflows (GITHUB_TOKEN pushes don't), so
+  # the publish's own push-back is skipped by its author: the release bot app
+  # (docs/release-bot-setup.md). Rename the app and this name must follow.
+  ci:
+    if: github.actor != 'velotime-release-bot[bot]'
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
   publish:
-    # Pushes made with the release bot token trigger workflows (GITHUB_TOKEN pushes don't).
-    # Skip the publish's own push-back, whose head commit is the chart image tag update.
-    if: >-
-      ${{ !startsWith(github.event.head_commit.message, 'chore(charts): set image tag to ') }}
+    needs: ci
     uses: ./.github/workflows/publish.yml
     # Called workflows only see secrets that are passed on (RELEASE_BOT_PRIVATE_KEY).
     secrets: inherit

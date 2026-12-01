@@ -64,10 +64,11 @@ Only the bot bypasses the ruleset. Your own pushes and pull requests stay under 
 On the next `feat`/`fix` merge into `v2`:
 
 - The **Publish** job's *Create release bot token* step runs instead of being skipped, and *Push changes to GitHub* succeeds.
-- The pushed commits trigger **Development Release** again (pushes made with an app token trigger workflows, unlike `GITHUB_TOKEN` pushes). That run's `publish` job is skipped because the head commit is the chart image tag update, so publishing doesn't loop.
+- The pushed commits trigger **Development Release** again (pushes made with an app token trigger workflows, unlike `GITHUB_TOKEN` pushes). That run is skipped because the pusher is the release bot (`github.actor` is `velotime-release-bot[bot]`), so publishing doesn't loop. If you give the app another name, update the check in development-release.yml.
 
 ## Maintenance
 
 - **Rotate the key**: generate a new private key, update `RELEASE_BOT_PRIVATE_KEY`, then delete the old key on the app page.
+- **`privateKey option is required`** in *Create release bot token*: the variable is set but the job can't see the secret. Check that `RELEASE_BOT_PRIVATE_KEY` is under the **Secrets** tab (not Variables), and that a workflow calling `publish.yml` passes `secrets: inherit` (a called workflow gets no secrets otherwise). Then re-run the failed Development Release.
 - **Turn it off**: delete the `RELEASE_BOT_APP_ID` variable. The workflows go back to `GITHUB_TOKEN`, and pushes to protected branches fail again.
 - **Scope**: anyone who can edit workflows in this repository can use the key, so keep the app installed on this repository only, with Contents permission only. Workflows triggered by pull requests from forks never see the secret.
