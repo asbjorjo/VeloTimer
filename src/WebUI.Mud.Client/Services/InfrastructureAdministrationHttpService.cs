@@ -14,6 +14,14 @@ public sealed class InfrastructureAdministrationHttpService(HttpClient httpClien
         await client.SendAsync<Facilities.FacilityDTO>(id.HasValue ? HttpMethod.Put : HttpMethod.Post, $"api/admin/facilities{Suffix(id)}", request, cancellationToken) ?? throw new HttpRequestException("Missing facility response.");
     public Task DeleteFacilityAsync(Guid id, CancellationToken cancellationToken = default) =>
         client.SendAsync<object>(HttpMethod.Delete, $"api/admin/facilities/{id}", null, cancellationToken);
+    public async Task<Facilities.FacilityVisibilitySnapshot> GetFacilityVisibilityAsync(CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Facilities.FacilityVisibilitySnapshot>(HttpMethod.Get, "api/admin/facilities/visibility", null, cancellationToken) ?? new();
+    public async Task<Facilities.FacilitySubscriptionDTO> GetFacilitySubscriptionAsync(Guid facilityId, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Facilities.FacilitySubscriptionDTO>(HttpMethod.Get, $"api/admin/facilities/{facilityId}/subscription", null, cancellationToken)
+        ?? throw new HttpRequestException("Missing subscription response.");
+    public async Task<Facilities.FacilitySubscriptionDTO> SetFacilitySubscriptionAsync(Guid facilityId, string feature, Facilities.SetFacilitySubscriptionRequest request, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Facilities.FacilitySubscriptionDTO>(HttpMethod.Put, $"api/admin/facilities/{facilityId}/subscription/{Uri.EscapeDataString(feature)}", request, cancellationToken)
+        ?? throw new HttpRequestException("Missing subscription response.");
     public async Task<Facilities.CourseLayoutDTO> CreateLayoutAsync(Guid facilityId, Facilities.SaveCourseLayoutRequest request, CancellationToken cancellationToken = default) =>
         await client.SendAsync<Facilities.CourseLayoutDTO>(HttpMethod.Post, $"api/admin/facilities/{facilityId}/layouts", request, cancellationToken) ?? throw new HttpRequestException("Missing layout response.");
     public async Task<Facilities.CourseLayoutHistoryDTO> GetLayoutHistoryAsync(Guid facilityId, Guid id, CancellationToken cancellationToken = default) =>

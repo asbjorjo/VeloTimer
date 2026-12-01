@@ -108,6 +108,7 @@ route group or page when the permission is held on any facility, and the handler
 | `Timing.View` | Anywhere | `timing.view`, `timing.manage` | loop health and installation reads for the installation's current facility |
 | `Transponders.Seen` | Anywhere | `transponders.view` | "Transponders seen here" for one facility |
 | `Statistics.Entries.Moderate` | Anywhere | `entries.moderate` | the entry's facility; facility moderators see private riders' entries with the rider hidden (`riderHidden`). `Statistics.Admin` no longer opens entry moderation |
+| `Facilities.Subscriptions.Admin` | Platform | `facility.subscription.manage` | switching a facility's Website and Info screens on or off ([facility-subscription-contract.md](facility-subscription-contract.md)); held by platform admins only, no role grants it |
 | `Timing.Admin`, `Transponder.Status.Admin`, `Statistics.Admin`, `Notifications.Admin` | Platform | unchanged | transponder register, ownerships, rejected passings, definitions, recompute and notices stay platform-wide |
 
 A failed object check returns 403 (object ids are not secret, so there is no 404 masking). Lists are filtered with

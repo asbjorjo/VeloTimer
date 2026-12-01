@@ -1649,4 +1649,24 @@
   <data name="CoachAddSubmit" xml:space="preserve"><value>Add coach</value></data>
   <data name="CoachAdded" xml:space="preserve"><value>{0} is now your coach.</value></data>
   <data name="CoachIsSelf" xml:space="preserve"><value>You can't add yourself as your coach.</value></data>
+  <data name="FacilitySubscription" xml:space="preserve"><value>Subscription</value></data>
+  <data name="FacilitySubscriptionAction" xml:space="preserve"><value>Subscription</value></data>
+  <data name="FacilitySubscriptionTitle" xml:space="preserve"><value>Subscription: {0}</value></data>
+  <data name="FacilitySubscriptionHelp" xml:space="preserve"><value>Agents at the facility keep sending passings while a feature is off; riders see nothing from the facility until Website is on.</value></data>
+  <data name="FacilitySubscriptionWebsite" xml:space="preserve"><value>Website</value></data>
+  <data name="FacilitySubscriptionWebsiteHelp" xml:space="preserve"><value>The facility's results, sessions, live laps and Hall of fame are visible in VeloTime.</value></data>
+  <data name="FacilitySubscriptionDisplays" xml:space="preserve"><value>Info screens</value></data>
+  <data name="FacilitySubscriptionDisplaysHelp" xml:space="preserve"><value>The facility's info screens show content. Needs Website.</value></data>
+  <data name="FacilitySubscriptionOn" xml:space="preserve"><value>On</value></data>
+  <data name="FacilitySubscriptionOff" xml:space="preserve"><value>Off</value></data>
+  <data name="FacilitySubscriptionActive" xml:space="preserve"><value>Switched on</value></data>
+  <data name="FacilitySubscriptionWebsiteRequired" xml:space="preserve"><value>Switch on Website first.</value></data>
+  <data name="FacilitySubscriptionEndDate" xml:space="preserve"><value>Last day (optional)</value></data>
+  <data name="FacilitySubscriptionEndDateHelp" xml:space="preserve"><value>The feature switches off by itself after this day.</value></data>
+  <data name="FacilitySubscriptionNote" xml:space="preserve"><value>Note for the history (optional)</value></data>
+  <data name="FacilitySubscriptionUntil" xml:space="preserve"><value>Until {0}</value></data>
+  <data name="FacilitySubscriptionNoEnd" xml:space="preserve"><value>On, no end date</value></data>
+  <data name="FacilitySubscriptionHistory" xml:space="preserve"><value>History</value></data>
+  <data name="FacilitySubscriptionNoHistory" xml:space="preserve"><value>No changes yet.</value></data>
+  <data name="FacilitySubscriptionLoadFailed" xml:space="preserve"><value>The subscription could not be loaded.</value></data>
 </root>

@@ -1649,4 +1649,24 @@
   <data name="CoachAddSubmit" xml:space="preserve"><value>Legg til trener</value></data>
   <data name="CoachAdded" xml:space="preserve"><value>{0} er nå treneren din.</value></data>
   <data name="CoachIsSelf" xml:space="preserve"><value>Du kan ikke legge til deg selv som trener.</value></data>
+  <data name="FacilitySubscription" xml:space="preserve"><value>Abonnement</value></data>
+  <data name="FacilitySubscriptionAction" xml:space="preserve"><value>Abonnement</value></data>
+  <data name="FacilitySubscriptionTitle" xml:space="preserve"><value>Abonnement: {0}</value></data>
+  <data name="FacilitySubscriptionHelp" xml:space="preserve"><value>Agentene på anlegget sender fortsatt passeringer når en funksjon er av; ryttere ser ingenting fra anlegget før Nettsted er på.</value></data>
+  <data name="FacilitySubscriptionWebsite" xml:space="preserve"><value>Nettsted</value></data>
+  <data name="FacilitySubscriptionWebsiteHelp" xml:space="preserve"><value>Anleggets resultater, økter, direkterunder og Hall of fame vises i VeloTime.</value></data>
+  <data name="FacilitySubscriptionDisplays" xml:space="preserve"><value>Infoskjermer</value></data>
+  <data name="FacilitySubscriptionDisplaysHelp" xml:space="preserve"><value>Anleggets infoskjermer viser innhold. Krever Nettsted.</value></data>
+  <data name="FacilitySubscriptionOn" xml:space="preserve"><value>På</value></data>
+  <data name="FacilitySubscriptionOff" xml:space="preserve"><value>Av</value></data>
+  <data name="FacilitySubscriptionActive" xml:space="preserve"><value>Slått på</value></data>
+  <data name="FacilitySubscriptionWebsiteRequired" xml:space="preserve"><value>Slå på Nettsted først.</value></data>
+  <data name="FacilitySubscriptionEndDate" xml:space="preserve"><value>Siste dag (valgfritt)</value></data>
+  <data name="FacilitySubscriptionEndDateHelp" xml:space="preserve"><value>Funksjonen slår seg av selv etter denne dagen.</value></data>
+  <data name="FacilitySubscriptionNote" xml:space="preserve"><value>Notat til historikken (valgfritt)</value></data>
+  <data name="FacilitySubscriptionUntil" xml:space="preserve"><value>Til {0}</value></data>
+  <data name="FacilitySubscriptionNoEnd" xml:space="preserve"><value>På, uten sluttdato</value></data>
+  <data name="FacilitySubscriptionHistory" xml:space="preserve"><value>Historikk</value></data>
+  <data name="FacilitySubscriptionNoHistory" xml:space="preserve"><value>Ingen endringer ennå.</value></data>
+  <data name="FacilitySubscriptionLoadFailed" xml:space="preserve"><value>Kunne ikke laste abonnementet.</value></data>
 </root>
