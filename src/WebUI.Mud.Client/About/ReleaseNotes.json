@@ -9,6 +9,11 @@
       },
       "items": [
         {
+          "audience": "admins",
+          "en": "Info screen leaderboards and lap totals for a season or a custom period load quickly instead of timing out. If results cannot be loaded for a moment, a screen keeps showing the last results it had instead of an error.",
+          "nb": "Ledertavler og rundetotaler for en sesong eller en egendefinert periode på infoskjermer lastes raskt i stedet for å tidsavbrytes. Hvis resultatene ikke kan lastes et øyeblikk, viser skjermen de siste resultatene den hadde i stedet for en feil."
+        },
+        {
           "audience": "everyone",
           "en": "All results and Hall of Fame are easier to read on phones. Speeds, dates and facility names no longer get squeezed into dots: the speed unit is shown once in the column header, and on All results the time of day sits under the date.",
           "nb": "Alle resultater og Æresgalleri er lettere å lese på mobil. Hastigheter, datoer og anleggsnavn blir ikke lenger klemt sammen til prikker: enheten for hastighet vises én gang i kolonneoverskriften, og på Alle resultater står klokkeslettet under datoen."

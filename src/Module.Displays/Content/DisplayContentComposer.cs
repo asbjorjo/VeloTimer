@@ -23,6 +23,15 @@ public static class DisplayContentCache
     /// <summary>Bound on each Statistics or Facilities call, below the screens' shortest refresh.</summary>
     public static readonly TimeSpan DependencyTimeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// How long a panel's last good data stays available to stand in for a failed or timed-out read. Screens are
+    /// public: stale data is better than an unavailable panel. The key carries the period bounds, so a new day or
+    /// season never shows the previous one's data.
+    /// </summary>
+    public static readonly TimeSpan LastGoodLifetime = TimeSpan.FromHours(12);
+
+    public static string LastGood(string panelKey) => panelKey + ":last-good";
+
     public static TimeSpan PanelLifetime(int refreshSeconds) =>
         TimeSpan.FromSeconds(Math.Clamp(refreshSeconds, 1, (int)MaximumPanelLifetime.TotalSeconds));
 
@@ -298,8 +307,46 @@ public sealed class DisplayContentComposer(
         return (await CachedCoreAsync(key, DisplayContentCache.ReferenceLifetime, Guarded, r => r.Failed, ct)).Value;
     }
 
-    private Task<PanelData> CachedAsync(string key, TimeSpan lifetime, Func<CancellationToken, Task<PanelData>> load, CancellationToken ct) =>
-        CachedCoreAsync(key, lifetime, load, data => data.Failed, ct);
+    /// <summary>
+    /// A panel load that keeps the last good data (<see cref="DisplayContentCache.LastGoodLifetime"/>) and serves it
+    /// when a later load fails or times out; only a panel that never loaded shows as unavailable.
+    /// </summary>
+    private Task<PanelData> CachedAsync(string key, TimeSpan lifetime, Func<CancellationToken, Task<PanelData>> load, CancellationToken ct)
+    {
+        var lastGood = DisplayContentCache.LastGood(key);
+        async Task<PanelData> LoadWithFallback(CancellationToken token)
+        {
+            var value = await load(token);
+            try
+            {
+                if (!value.Failed)
+                {
+                    await cache.SetAsync(lastGood, JsonSerializer.Serialize(value, DisplayContentCache.Json),
+                        DisplayContentCache.Lifetime(DisplayContentCache.LastGoodLifetime), cancellationToken: token);
+                    return value;
+                }
+                var json = await cache.GetOrCreateAsync(lastGood, _ => ValueTask.FromResult<string?>(null), ReadOnly,
+                    cancellationToken: token);
+                if (json is not null && JsonSerializer.Deserialize<PanelData>(json, DisplayContentCache.Json) is { } stale)
+                {
+                    logger.LogWarning("Serving the last good data for display panel {Key} after a failed read.", key);
+                    return stale;
+                }
+            }
+            catch (Exception e) when (!token.IsCancellationRequested)
+            {
+                logger.LogWarning(e, "The last good display content {Key} could not be read or written.", lastGood);
+            }
+            return value;
+        }
+        return CachedCoreAsync(key, lifetime, LoadWithFallback, data => data.Failed, ct);
+    }
+
+    /// <summary>Reads an entry without creating one: the factory's null is never stored.</summary>
+    private static readonly HybridCacheEntryOptions ReadOnly = new()
+    {
+        Flags = HybridCacheEntryFlags.DisableLocalCacheWrite | HybridCacheEntryFlags.DisableDistributedCacheWrite
+    };
 
     /// <summary>
     /// Shares one load per key across screens (HybridCache stampede protection, local and distributed). A failed
