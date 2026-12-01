@@ -38,6 +38,8 @@ public sealed class DisplayHeader
     public string? Subtitle { get; set; }
     public Guid? RightAssetId { get; set; }
     public bool ShowClock { get; set; }
+    /// <summary>Null (rows saved before the setting existed) reads as standard.</summary>
+    public DisplayBarStyle? Style { get; set; }
 }
 
 /// <summary>Owned JSON column.</summary>
@@ -48,6 +50,8 @@ public sealed class DisplayFooter
     public List<Guid> SponsorAssetIds { get; set; } = [];
     public bool ShowUpdatedTime { get; set; } = true;
     public bool ShowVeloTimeMark { get; set; } = true;
+    /// <summary>Null (rows saved before the setting existed) reads as standard.</summary>
+    public DisplayBarStyle? Style { get; set; }
 }
 
 public sealed class DisplayPage

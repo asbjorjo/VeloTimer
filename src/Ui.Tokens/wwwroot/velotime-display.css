@@ -42,6 +42,12 @@ html.vt-display-document, html.vt-display-document > body { margin: 0; height: 1
     flex: none; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
     gap: 2vmin; gap: 2cqmin; height: 11vmin; height: 11cqmin; padding: 0 2.5vmin 0.5vmin; padding: 0 2.5cqmin 0.5cqmin; background: var(--vt-display-head); color: var(--vt-display-head-text);
 }
+/* Bar styles (display.header.style, display.footer.style): light or dark whatever the theme, e.g. so a dark logo stays
+   visible. Standard keeps the dark header and the theme-coloured footer. */
+.vt-display-header.vt-display-bar-light { --vt-display-head: #FFFFFF; --vt-display-head-text: #111827; }
+.vt-display-header.vt-display-bar-dark { --vt-display-head: #050814; --vt-display-head-text: #FFFFFF; }
+.vt-display-footer.vt-display-bar-light { --vt-display-surface: #FFFFFF; --vt-display-text: #111827; --vt-display-muted: #5B6475; --vt-display-line: #E3E6EF; }
+.vt-display-footer.vt-display-bar-dark { --vt-display-surface: #050814; --vt-display-text: #E6E9F2; --vt-display-muted: #9AA3B8; --vt-display-line: #252D45; }
 .vt-display-header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 0.5vmin; height: 0.5cqmin; background: var(--vt-stripe); }
 .vt-display-header-side { display: flex; align-items: center; gap: 2vmin; gap: 2cqmin; height: 100%; min-width: 0; }
 .vt-display-header-left { justify-content: flex-start; }

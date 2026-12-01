@@ -4,8 +4,8 @@
     {
       "date": "2026-12-01",
       "title": {
-        "en": "Yesterday on Today, and adding people without a link",
-        "nb": "I går på I dag, og legge til personer uten lenke"
+        "en": "Yesterday on Today, adding people without a link, and light headers on info screens",
+        "nb": "I går på I dag, legge til personer uten lenke, og lys topptekst for infoskjermer"
       },
       "items": [
         {
@@ -22,6 +22,11 @@
           "audience": "admins",
           "en": "Facility admins can now give people access to their facility directly. Choose Add person on the Access page and search by name or email instead of sending an invite link.",
           "nb": "Anleggsadministratorer kan nå gi personer tilgang til anlegget sitt direkte. Velg Legg til person på Tilgang-siden og søk etter navn eller e-post i stedet for å sende en invitasjonslenke."
+        },
+        {
+          "audience": "admins",
+          "en": "Info screens can now have a light header, so dark logos stay visible. Choose the header background under Header and footer in the screen editor, and the footer background too, independent of the screen's light or dark theme.",
+          "nb": "Infoskjermer kan nå ha lys topptekst, slik at mørke logoer synes. Velg bakgrunn for topptekst under Topp- og bunntekst i skjermredigeringen, og bakgrunn for bunntekst også, uavhengig av om skjermen har lyst eller mørkt tema."
         }
       ]
     },

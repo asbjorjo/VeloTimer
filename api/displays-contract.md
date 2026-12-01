@@ -79,8 +79,12 @@ update:
 | `timeZone` | IANA id; Windows ids are refused. The admin UI starts a new screen in its facility's time zone (`Europe/Oslo` when unknown) and follows the facility when it changes, unless the zone was changed by hand |
 | `seasonStartMonth`, `seasonEndMonth` | 1–12 (defaults 9 and 3) |
 | `refreshSeconds` | 5–120 (default 10) |
-| `header` | `enabled`, `leftAssetId?`, `title?` (≤100), `titleAssetId?`, `subtitle?` (≤200), `rightAssetId?`, `showClock` |
-| `footer` | `enabled`, `text?` (≤200), `sponsorAssetIds` (≤6), `showUpdatedTime`, `showVeloTimeMark` |
+| `header` | `enabled`, `leftAssetId?`, `title?` (≤100), `titleAssetId?`, `subtitle?` (≤200), `rightAssetId?`, `showClock`, `style` |
+| `footer` | `enabled`, `text?` (≤200), `sponsorAssetIds` (≤6), `showUpdatedTime`, `showVeloTimeMark`, `style` |
+
+`style` (header and footer) is `standard` (default: a dark header in both themes, a footer in the theme's surface
+colour), `light` or `dark`; the last two fix the bar's background whatever the display `theme` is, e.g. a light header
+so dark logos stay visible.
 | `pages` | 0–20, shown in list order. Each: `layout`, `durationSeconds` 5–300, `title?` (≤100, replaces the header title), `panels`, `id?` |
 | `pages[].panels` | 1 to the layout's slot count (single 1, twoColumns 2, threeColumns 3, grid2x2 4); `slot` is zero-based, unique and below the slot count; `kind`, `title?` (≤100), `settings`, `id?` |
 

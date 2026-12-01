@@ -32,6 +32,19 @@ public enum DisplayTheme
     [JsonStringEnumMemberName("dark")] Dark = 2
 }
 
+/// <summary>
+/// Background of the header or footer bar. <c>standard</c> keeps the bar's usual look (a dark header in both themes; a
+/// footer in the theme's surface colour); <c>light</c> and <c>dark</c> fix it regardless of the display theme, e.g. so
+/// a dark logo stays visible on a light bar.
+/// </summary>
+[JsonConverter(typeof(DisplayEnumConverter<DisplayBarStyle>))]
+public enum DisplayBarStyle
+{
+    [JsonStringEnumMemberName("standard")] Standard = 1,
+    [JsonStringEnumMemberName("light")] Light = 2,
+    [JsonStringEnumMemberName("dark")] Dark = 3
+}
+
 [JsonConverter(typeof(DisplayEnumConverter<DisplayLanguage>))]
 public enum DisplayLanguage
 {

@@ -79,6 +79,25 @@ public sealed class DisplayRulesTests
         Assert.Equal([DisplayRules.Invalid], Errors(Draft() with { TimeZone = "Mars/Olympus" })["timeZone"]);
     }
 
+    [Fact]
+    public void BarStylesAreValidated()
+    {
+        var draft = Draft();
+        var errors = Errors(draft with
+        {
+            Header = draft.Header with { Style = (DisplayBarStyle)9 }, Footer = draft.Footer with { Style = (DisplayBarStyle)0 }
+        });
+        Assert.Equal([DisplayRules.Invalid], errors["header.style"]);
+        Assert.Equal([DisplayRules.Invalid], errors["footer.style"]);
+        var light = DisplayRules.Normalize(draft with
+        {
+            Header = draft.Header with { Style = DisplayBarStyle.Light }, Footer = draft.Footer with { Style = DisplayBarStyle.Dark }
+        }, out _);
+        Assert.Equal(DisplayBarStyle.Light, light!.Header.Style);
+        Assert.Equal(DisplayBarStyle.Dark, light.Footer.Style);
+        Assert.Equal(DisplayBarStyle.Standard, DisplayRules.Normalize(draft, out _)!.Header.Style);
+    }
+
     [Theory]
     [InlineData(DisplayPageLayout.Single, 1)]
     [InlineData(DisplayPageLayout.TwoColumns, 2)]

@@ -9,7 +9,7 @@
      lang="@Format.LanguageTag" data-display-frame data-page="@PageNumber" data-version="@Content.Version">
     @if (Content.Header.Enabled)
     {
-        <header class="vt-display-header">
+        <header class="vt-display-header vt-display-bar-@DisplayFormat.Code(Content.Header.Style)">
             <div class="vt-display-header-side vt-display-header-left">
                 @if (Content.Header.LeftAssetId is { } left)
                 {
@@ -65,7 +65,7 @@
     </main>
     @if (Content.Footer.Enabled)
     {
-        <footer class="vt-display-footer">
+        <footer class="vt-display-footer vt-display-bar-@DisplayFormat.Code(Content.Footer.Style)">
             <div class="vt-display-footer-text">@Content.Footer.Text</div>
             @if (Sponsors.Count > 0)
             {

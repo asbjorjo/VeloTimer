@@ -1,4 +1,5 @@
 using System.Text.Json;
+using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
 using VeloTime.Module.Displays.Model;
 
@@ -31,10 +32,10 @@ public static class DisplayMapper
         new(a.Id, a.Name, a.ContentType, a.Bytes.Length, a.Width, a.Height, a.Sha256, a.UploadedAtUtc);
 
     public static DisplayHeaderDTO ToDto(this DisplayHeader h) =>
-        new(h.Enabled, h.LeftAssetId, h.Title, h.TitleAssetId, h.Subtitle, h.RightAssetId, h.ShowClock);
+        new(h.Enabled, h.LeftAssetId, h.Title, h.TitleAssetId, h.Subtitle, h.RightAssetId, h.ShowClock, h.Style ?? DisplayBarStyle.Standard);
 
     public static DisplayFooterDTO ToDto(this DisplayFooter f) =>
-        new(f.Enabled, f.Text, f.SponsorAssetIds.ToArray(), f.ShowUpdatedTime, f.ShowVeloTimeMark);
+        new(f.Enabled, f.Text, f.SponsorAssetIds.ToArray(), f.ShowUpdatedTime, f.ShowVeloTimeMark, f.Style ?? DisplayBarStyle.Standard);
 
     private static IReadOnlyList<DisplayPageDTO> ToDtos(this IEnumerable<DisplayPage> pages) =>
         pages.OrderBy(p => p.Order).Select(p => new DisplayPageDTO(p.Layout, p.DurationSeconds,
@@ -59,13 +60,15 @@ public static class DisplayMapper
         {
             Enabled = draft.Header.Enabled, LeftAssetId = draft.Header.LeftAssetId, Title = draft.Header.Title,
             TitleAssetId = draft.Header.TitleAssetId, Subtitle = draft.Header.Subtitle,
-            RightAssetId = draft.Header.RightAssetId, ShowClock = draft.Header.ShowClock
+            RightAssetId = draft.Header.RightAssetId, ShowClock = draft.Header.ShowClock,
+            Style = draft.Header.Style
         };
         d.Footer = new()
         {
             Enabled = draft.Footer.Enabled, Text = draft.Footer.Text,
             SponsorAssetIds = (draft.Footer.SponsorAssetIds ?? []).ToList(),
-            ShowUpdatedTime = draft.Footer.ShowUpdatedTime, ShowVeloTimeMark = draft.Footer.ShowVeloTimeMark
+            ShowUpdatedTime = draft.Footer.ShowUpdatedTime, ShowVeloTimeMark = draft.Footer.ShowVeloTimeMark,
+            Style = draft.Footer.Style
         };
     }
 
