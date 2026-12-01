@@ -43,5 +43,29 @@ snapshot in HybridCache under `velotime:facilities:subscriptions:v1` for at most
 after every change, and the backplane reaches every replica. End dates travel in the snapshot and are checked against
 the clock on every read, so a cached copy never shows a feature past its end. A failed read is not cached.
 
-Nothing checks the snapshot yet; phases 2 and 3 gate Statistics reads and info screens with it. Ingestion and
-statistics processing never check it.
+While Facilities cannot be reached, a reader keeps using the last snapshot it read; a process that never read one
+fails closed (Statistics then hides every facility except from platform admins). Ingestion and statistics processing
+never check the snapshot.
+
+## Statistics reads (phase 2)
+
+Statistics shows a facility's data only while Website is in effect there. Platform admins (Access snapshot
+`PlatformAdministrator`) see everything. Routes keep their shapes and status codes, so clients need no change:
+
+| Route | Facility hidden |
+| --- | --- |
+| `GET /public/facilities/{id}/latest`, `/leaderboard`, `/lap-totals` | `200` with no rows, as for a facility with no results (lap totals keep their definition states) |
+| `GET /public/lap-totals`, `/hall-of-fame` (no facility) | rows from hidden facilities are left out; with `facilityId` of a hidden facility, empty |
+| `GET /public/discovery` | configurations at hidden facilities are left out |
+| `GET /public/results` | `200` with an empty page (a bad selection is still `400`) |
+| `GET /best-results`, `/activity` | rows and sessions from hidden facilities are left out |
+| `GET /me/sessions...`, `/riders/{id}/riding-sessions...`, session-best trends | sessions at hidden facilities are left out of lists and trends; reading one by id is `404` |
+| `GET /me/live/session`, `/riders/{id}/live/session` | a live session at a hidden facility is not live (`204`) |
+| `GET /me/live`, `/riders/{id}/live`, `/coach/live` (streams) | visibility is read again on every refresh; a session at a hidden facility reads as ended |
+
+Cached all-time boards and totals carry a fingerprint of the visible set in their cache key, so a cached answer never
+crosses a subscription change. FIT and TCX downloads go through the session reads, so they follow the same rule.
+
+The WebUI BFF lists the facilities rider-facing pickers show at `GET /api/facilities/visible` (Website in effect, or all
+of them for platform admins; all of them if the snapshot cannot be read, since Statistics enforces the rule on the data).
+Facility admin pages keep listing every facility they manage, and the facility page shows a banner while Website is off.
