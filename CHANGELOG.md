@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.119"></a>
+## [2.1.0-alpha.119](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.119) (2026-12-01)
+
+### Features
+
+* **statistics:** serve Swagger UI on the dev cluster ([#262](https://www.github.com/asbjorjo/VeloTimer/issues/262)) ([6520582](https://www.github.com/asbjorjo/VeloTimer/commit/6520582a16ff01cea117f86082f90c3bef99166f))
+
 <a name="2.1.0-alpha.118"></a>
 ## [2.1.0-alpha.118](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.118) (2026-12-01)
 
