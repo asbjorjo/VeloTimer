@@ -9,6 +9,11 @@
       },
       "items": [
         {
+          "audience": "everyone",
+          "en": "Linked accounts have moved to Account, Security, next to your password and access tokens. The separate Linked accounts tab is gone, and old links to it open Security.",
+          "nb": "Tilknyttede kontoer er flyttet til Konto, Sikkerhet, ved siden av passordet og tilgangsnøklene dine. Den egne fanen Tilknyttede kontoer er borte, og gamle lenker til den åpner Sikkerhet."
+        },
+        {
           "audience": "riders",
           "en": "Make a personal access token under Account, Security to let your own apps and scripts read your live lap times, and those of riders you coach. Each token is shown once, and you can revoke it at any time.",
           "nb": "Lag en personlig tilgangsnøkkel under Konto, Sikkerhet for å la dine egne apper og skript lese de direkte rundetidene dine, og rundetidene til utøvere du er trener for. Hver nøkkel vises bare én gang, og du kan trekke den tilbake når som helst."

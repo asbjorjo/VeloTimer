@@ -27,8 +27,14 @@
             <HomeFacilitySetting />
             <DisplaySettings />
         </MudTabPanel>
-        <MudTabPanel Text="@L["AccountTabLinked"]" ID="@("linked")">
-            <PageSection Title="@L["AccountTabLinked"]" Subtitle="@L["LinkedAccountsHelp"]" TestId="linked-accounts">
+        <MudTabPanel Text="@L["AccountTabPrivacy"]" ID="@("privacy")">
+            <CoachAccessSettings />
+        </MudTabPanel>
+        <MudTabPanel Text="@L["AccountTabSecurity"]" ID="@("security")">
+            <PageSection Title="@L["ChangePassword"]" Subtitle="@L["SecurityPasswordHelp"]" TestId="security">
+                <MudButton Href="/authentication/changepass" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Key">@L["ChangePassword"]</MudButton>
+            </PageSection>
+            <PageSection Title="@L["LinkedAccounts"]" Subtitle="@L["LinkedAccountsHelp"]" TestId="linked-accounts">
                 @if (_loading) { <LoadState Loading="true" Rows="2" /> }
                 else if (_error is not null) { <ErrorState Message="@L[_error]" OnRetry="Load" /> }
                 else if (!linkedAccounts.Any()) { <EmptyState Title="@L["NoLinkedAccounts"]" Icon="@Icons.Material.Outlined.Link" /> }
@@ -39,21 +45,13 @@
                     </div>
                 }
             </PageSection>
-        </MudTabPanel>
-        <MudTabPanel Text="@L["AccountTabPrivacy"]" ID="@("privacy")">
-            <CoachAccessSettings />
-        </MudTabPanel>
-        <MudTabPanel Text="@L["AccountTabSecurity"]" ID="@("security")">
-            <PageSection Title="@L["ChangePassword"]" Subtitle="@L["SecurityPasswordHelp"]" TestId="security">
-                <MudButton Href="/authentication/changepass" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Key">@L["ChangePassword"]</MudButton>
-            </PageSection>
             <PersonalTokenSettings />
         </MudTabPanel>
     </MudTabs>
 </MudContainer>
 
 @code {
-    private static readonly string[] Tabs = ["display", "linked", "privacy", "security"];
+    private static readonly string[] Tabs = ["display", "privacy", "security"];
 
     [Parameter, SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
 
@@ -66,15 +64,18 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        _tab = Math.Max(0, Array.IndexOf(Tabs, TabQuery?.ToLowerInvariant()));
-        if (Tabs[_tab] == "linked" && !_linkedLoaded) await Load();
+        var tab = TabQuery?.ToLowerInvariant();
+        // Linked accounts used to have their own tab; old links open Security, where they live now.
+        if (tab == "linked") tab = "security";
+        _tab = Math.Max(0, Array.IndexOf(Tabs, tab));
+        if (Tabs[_tab] == "security" && !_linkedLoaded) await Load();
     }
 
     private async Task TabChanged(int index)
     {
         _tab = index;
         Navigation.NavigateTo(index == 0 ? "profile" : QueryHelpers.AddQueryString("profile", "tab", Tabs[index]), replace: true);
-        if (Tabs[index] == "linked" && !_linkedLoaded) await Load();
+        if (Tabs[index] == "security" && !_linkedLoaded) await Load();
     }
 
     private async Task Load()
