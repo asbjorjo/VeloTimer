@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.133"></a>
+## [2.1.0-alpha.133](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.133) (2026-12-01)
+
+### Features
+
+* **statistics:** raise the riding session gap to one hour ([#295](https://www.github.com/asbjorjo/VeloTimer/issues/295)) ([aadb77c](https://www.github.com/asbjorjo/VeloTimer/commit/aadb77c613c30f42dedba9d68f486a48411ec332))
+
 <a name="2.1.0-alpha.132"></a>
 ## [2.1.0-alpha.132](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.132) (2026-12-01)
 
