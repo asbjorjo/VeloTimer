@@ -953,7 +953,7 @@ Idle polling defaults to five seconds. Set `MessageBus:OutboxPollIdleSleep`
 to a positive duration. Azure SDK sends use exponential retries with two retries,
 one-second initial delay, five-second maximum delay, and a ten-second timeout per
 try. These bounded transport attempts run in the background, not hardware callbacks.
-Delivered messages are cleaned hourly after three days; pending messages are kept.
+Delivered messages are deleted every ten minutes once they are an hour old (in batches of 1,000 until none are left); pending messages are kept.
 Monitor PostgreSQL disk capacity and error logs during prolonged outages.
 
 The agent reports its outbox on the `VeloTime.Agent` meter, with the same instrument

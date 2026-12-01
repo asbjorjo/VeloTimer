@@ -84,12 +84,15 @@ public static class TimingOutboxExtensions
             options.PollBatchSize = pollBatchSize;
             options.PollIdleSleep = TimeSpan.FromSeconds(5);
             options.MaxDeliveryAttempts = int.MaxValue;
+            // Delivered messages are purged an hour after they were written; pending ones are never touched. Each run
+            // deletes in batches until nothing old is left. A short age matters during replays, which write millions of
+            // rows within hours (after the dev legacy replays, three-day retention held 1.2M delivered rows, 1.1 GiB, in timing).
             options.MessageCleanup = new OutboxMessageCleanupSettings
             {
                 Enabled = true,
-                BatchSize = 100,
-                Age = TimeSpan.FromDays(3),
-                Interval = TimeSpan.FromHours(1)
+                BatchSize = 1000,
+                Age = TimeSpan.FromHours(1),
+                Interval = TimeSpan.FromMinutes(10)
             };
         });
         mbb.AddOutboxDeliveryMetrics("timing");
