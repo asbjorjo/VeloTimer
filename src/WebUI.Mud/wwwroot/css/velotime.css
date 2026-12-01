@@ -145,7 +145,7 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-results-table .rider-column { width: auto; }
 .vt-results-table .value-column { width: 20%; }
 .vt-results-table .facility-column { width: 22%; }
-.vt-results-table .date-column { width: 16%; }
+.vt-results-table .date-column { width: 14rem; }
 .vt-results-table tr { height: 48px; }
 .vt-results-table th, .vt-results-table td { padding: 8px 14px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid var(--vt-line); }
 .vt-results-table thead th { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--vt-text-muted); background: var(--vt-bg-gray); }
@@ -158,6 +158,28 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-results-table .placeholder-row td { border-bottom-color: transparent; }
 .vt-results-table .result-row:hover { background: var(--vt-hover); }
 .vt-results-table .result-row.highlight { background: color-mix(in srgb, var(--vt-track-blue) 10%, transparent); box-shadow: inset 4px 0 0 var(--vt-track-blue); }
+.vt-results-table td.date .time-part { color: var(--vt-text-muted); }
+.vt-results-table .facility-inline { display: none; }
+/* Below desktop width the fixed percentage columns squeeze values into ellipses: size the number and date columns to their
+   content instead, let the rider and facility columns take what is left (truncating with a title), and wrap long headers. */
+@media (max-width: 959.98px) {
+    .vt-results-table { table-layout: auto; min-width: 0; }
+    .vt-results-table col { width: auto; }
+    .vt-results-table thead th { white-space: normal; vertical-align: bottom; overflow-wrap: normal; }
+    .vt-results-table td.numeric, .vt-results-table td.date { width: 1%; }
+    .vt-results-table tbody th, .vt-results-table td.facility { width: auto; max-width: 0; min-width: 4.5rem; }
+    .vt-results-table th, .vt-results-table td { padding: 8px 10px; }
+}
+@media (max-width: 599.98px) {
+    .vt-results-table th, .vt-results-table td { padding: 6px 6px; }
+    .vt-results-table thead th { letter-spacing: 0.02em; }
+    .vt-results-table td.primary { font-size: 1rem; }
+    .vt-results-table td.date { line-height: 1.25; font-size: 0.875rem; }
+    .vt-results-table td.date .time-part { display: block; font-size: 0.8125rem; }
+    /* The facility moves under the rider name so rank, rider, time and speed fit without scrolling. */
+    .vt-results-table .facility-column, .vt-results-table .facility-header, .vt-results-table td.facility { display: none; }
+    .vt-results-table .facility-inline { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 0.8125rem; font-weight: 400; color: var(--vt-text-muted); line-height: 1.25; }
+}
 /* Wide tables scroll inside their own region, never the page. */
 .table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
 /* Edge shadows hint that more columns are off to the side; the covers scroll with the content and hide them at each end. */

@@ -10,6 +10,11 @@
       "items": [
         {
           "audience": "everyone",
+          "en": "All results and Hall of Fame are easier to read on phones. Speeds, dates and facility names no longer get squeezed into dots: the speed unit is shown once in the column header, and on All results the time of day sits under the date.",
+          "nb": "Alle resultater og Æresgalleri er lettere å lese på mobil. Hastigheter, datoer og anleggsnavn blir ikke lenger klemt sammen til prikker: enheten for hastighet vises én gang i kolonneoverskriften, og på Alle resultater står klokkeslettet under datoen."
+        },
+        {
+          "audience": "everyone",
           "en": "Linked accounts have moved to Account, Security, next to your password and access tokens. The separate Linked accounts tab is gone, and old links to it open Security.",
           "nb": "Tilknyttede kontoer er flyttet til Konto, Sikkerhet, ved siden av passordet og tilgangsnøklene dine. Den egne fanen Tilknyttede kontoer er borte, og gamle lenker til den åpner Sikkerhet."
         },

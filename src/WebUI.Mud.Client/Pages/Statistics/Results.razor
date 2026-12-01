@@ -686,9 +686,15 @@
 
     private string FormatResultDuration(TimeSpan duration) => Display.Duration(duration);
 
-    private IReadOnlyList<ResultsTableRow> ResultRows => _results?.Items.Select(result => new ResultsTableRow(result.ProfileName,
-        FormatResultDuration(result.Duration), Display.StatisticsSpeed(result.SpeedKmh), Date: Display.ShortTimestamp(result.TimeEnd),
-        DateTitle: Display.Timestamp(result.TimeEnd))).ToList() ?? [];
+    private IReadOnlyList<ResultsTableRow> ResultRows => _results?.Items.Select(ResultRow).ToList() ?? [];
+
+    // The speed header names the unit, so cells carry only the number; date and time stack on phones.
+    private ResultsTableRow ResultRow(PublicStatisticsResultDTO result)
+    {
+        var (date, time) = Display.ShortDateAndTime(result.TimeEnd);
+        return new ResultsTableRow(result.ProfileName, FormatResultDuration(result.Duration), Display.StatisticsSpeedValue(result.SpeedKmh),
+            Date: date, Time: time, DateTitle: Display.Timestamp(result.TimeEnd));
+    }
 
     private bool HasRangeFilters => _activeRequest is { } request &&
         (request.MinDuration.HasValue || request.MaxDuration.HasValue || request.MinSpeedKmh.HasValue || request.MaxSpeedKmh.HasValue);
