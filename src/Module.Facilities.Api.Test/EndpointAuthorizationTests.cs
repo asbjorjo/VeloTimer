@@ -23,6 +23,8 @@ public sealed class EndpointAuthorizationTests
         "GET /api/facilities/facility/{id:guid}/course-history",
         "GET /api/facilities/facility/{id}",
         "GET /api/facilities/facility/{id}/layouts",
+        // Facility visibility snapshot (facility ids and features only), cached by every reader of facility data.
+        "GET /api/facilities/subscriptions",
         "GET /api/facilities/layouts/{id}",
         "GET /api/facilities/timingpoint/{id}",
         "GET /api/facilities/timingpoint/{start:guid}/distance/{end:guid}",
