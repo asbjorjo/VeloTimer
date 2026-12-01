@@ -1343,7 +1343,7 @@ python3 -m pip install -r charts/tests/requirements.txt
 python3 -m unittest discover -s charts/tests -v
 ```
 
-Run the chart dependency updates from [Charts CI](.github/workflows/charts-ci.yml)
+Run the chart dependency updates from the `charts` job in [CI](.github/workflows/ci.yml)
 first. These tests do not replace a disposable-cluster acceptance test: exercise a
 fresh install, no-op/pending upgrade, failed migration, timeout, and retry; confirm
 failed pre-upgrade hooks leave application Deployment image/spec updates unapplied.
