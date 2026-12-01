@@ -13,6 +13,15 @@
           "description": "Message bus connection string emitted as ConnectionStrings__MessageBus; unused when existingSecret is set."
         }
       }
+    },
+    "openApi": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Serve the OpenAPI document and Swagger UI under /api/statistics."
+        }
+      }
     }
   }
 }

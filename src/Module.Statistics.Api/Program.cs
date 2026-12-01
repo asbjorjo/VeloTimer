@@ -20,9 +20,8 @@ builder.Services.AddScoped<PublicStatisticsDiscovery>();
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("Statistics.Read", policy => policy.RequireAuthenticatedUser());
 
-// Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.AddStatisticsOpenApi();
 
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
@@ -42,16 +41,10 @@ app.UseAuthorization();
 app.MapDefaultEndpoints();
 app.MapStatisticsEndpoints();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-
-    app.UseSwaggerUI(options =>
-    {
-        options.SwaggerEndpoint("/openapi/v1.json", "VeloTime API V1");
-    });
-}
+// API docs: always on in Development; elsewhere only when OpenApi:Enabled is true (the dev cluster). They live under
+// /api/statistics so the gateway route that already serves the API also serves them.
+if (app.Configuration.GetValue("OpenApi:Enabled", app.Environment.IsDevelopment()))
+    app.MapStatisticsApiDocs();
 
 app.UseHttpsRedirection();
 

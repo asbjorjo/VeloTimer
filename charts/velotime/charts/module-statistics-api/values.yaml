@@ -1,6 +1,10 @@
 module: statistics
 existingSecret: ""
 oidcAudience: ""
+# Serve the OpenAPI document (/api/statistics/openapi/v1.json) and Swagger UI (/api/statistics/swagger/). The
+# document is public; keep it off in production.
+openApi:
+  enabled: false
 cache:
   host: cache-service
   port: 1234
