@@ -146,7 +146,7 @@
         "tags": [
           "Access"
         ],
-        "summary": "Grants a role to a user id directly (platform admins only)",
+        "summary": "Grants a role to a user id directly (managers of the object, the same callers who may invite)",
         "operationId": "CreateAccessGrant",
         "requestBody": {
           "content": {

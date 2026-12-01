@@ -120,8 +120,8 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
     public async Task<AccessGrantDTO> GrantAsync(AccessActor actor, CreateAccessGrantRequest request, CancellationToken cancellationToken)
     {
         var role = ValidateTarget(request.Role, request.ObjectType, request.ObjectId);
-        // Direct grants by user id are for platform admins (decision 3); everyone else uses invites.
-        if (!actor.IsPlatformAdministrator || !CanManage(actor, role, request.ObjectId)) throw Forbidden();
+        // Anyone who manages the object may grant directly to an existing user, like an invite (decision 3).
+        if (!CanManage(actor, role, request.ObjectId)) throw Forbidden();
         if (request.UserId == Guid.Empty) throw new AccessException(AccessProblemCodes.ScopeMismatch, 400, "A user id is required.");
         if (role.ObjectType == AccessObjectTypes.Rider && request.UserId == request.ObjectId)
             throw new AccessException(AccessProblemCodes.ScopeMismatch, 400, "Riders always see their own data.");

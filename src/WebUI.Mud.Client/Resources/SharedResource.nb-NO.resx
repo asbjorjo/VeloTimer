@@ -1436,7 +1436,6 @@
   <data name="AdminAccessGroup" xml:space="preserve"><value>Tilgang</value></data>
   <data name="AccessTitle" xml:space="preserve"><value>Tilgang</value></data>
   <data name="AccessSubtitle" xml:space="preserve"><value>Hvem som kan administrere plattformen, et anlegg eller en rytters data. Gi roller med invitasjonslenker som kan brukes én gang.</value></data>
-  <data name="AccessGrantByEmail" xml:space="preserve"><value>Gi tilgang via e-post</value></data>
   <data name="AccessInvite" xml:space="preserve"><value>Inviter</value></data>
   <data name="AccessScope" xml:space="preserve"><value>Omfang</value></data>
   <data name="AccessShowRevoked" xml:space="preserve"><value>Vis tilbakekalte</value></data>
@@ -1459,7 +1458,6 @@
   <data name="AccessInviteExpires" xml:space="preserve"><value>Gyldig til</value></data>
   <data name="AccessFormScope" xml:space="preserve"><value>Omfang: {0}</value></data>
   <data name="Email" xml:space="preserve"><value>E-post</value></data>
-  <data name="AccessEmailHelp" xml:space="preserve"><value>Nøyaktig e-postadresse til en eksisterende konto.</value></data>
   <data name="AccessEndsOptional" xml:space="preserve"><value>Sluttdato (valgfritt)</value></data>
   <data name="AccessGrant" xml:space="preserve"><value>Gi tilgang</value></data>
   <data name="AccessCreateInvite" xml:space="preserve"><value>Lag invitasjonslenke</value></data>
@@ -1625,4 +1623,15 @@
   <data name="LiveSquadAgo" xml:space="preserve"><value>{0} siden</value></data>
   <data name="LiveSquadCount" xml:space="preserve"><value>{0} tider</value></data>
   <data name="LiveSquadBest" xml:space="preserve"><value>Beste {0}</value></data>
+  <data name="AccessGrantDirect" xml:space="preserve"><value>Legg til person</value></data>
+  <data name="AccessUser" xml:space="preserve"><value>Person</value></data>
+  <data name="AccessUserSearch" xml:space="preserve"><value>Søk etter personer</value></data>
+  <data name="AccessUserSearchHelp" xml:space="preserve"><value>Navn, brukernavn eller e-post til en eksisterende konto. Treffene viser bare navn.</value></data>
+  <data name="AccessUserRequired" xml:space="preserve"><value>Velg en person</value></data>
+  <data name="CoachAdd" xml:space="preserve"><value>Legg til en trener</value></data>
+  <data name="CoachAddHelp" xml:space="preserve"><value>Skriv inn e-postadressen treneren din logger inn med. Treneren får tilgang med en gang, uten lenke. Velg en sluttdato hvis trenertilgangen skal opphøre av seg selv.</value></data>
+  <data name="CoachEmail" xml:space="preserve"><value>Trenerens e-post</value></data>
+  <data name="CoachAddSubmit" xml:space="preserve"><value>Legg til trener</value></data>
+  <data name="CoachAdded" xml:space="preserve"><value>{0} er nå treneren din.</value></data>
+  <data name="CoachIsSelf" xml:space="preserve"><value>Du kan ikke legge til deg selv som trener.</value></data>
 </root>

@@ -1436,7 +1436,6 @@
   <data name="AdminAccessGroup" xml:space="preserve"><value>Access</value></data>
   <data name="AccessTitle" xml:space="preserve"><value>Access</value></data>
   <data name="AccessSubtitle" xml:space="preserve"><value>Who may manage the platform, a facility or a rider's data. Grant roles with single-use invite links.</value></data>
-  <data name="AccessGrantByEmail" xml:space="preserve"><value>Grant by email</value></data>
   <data name="AccessInvite" xml:space="preserve"><value>Invite</value></data>
   <data name="AccessScope" xml:space="preserve"><value>Scope</value></data>
   <data name="AccessShowRevoked" xml:space="preserve"><value>Show revoked</value></data>
@@ -1459,7 +1458,6 @@
   <data name="AccessInviteExpires" xml:space="preserve"><value>Valid until</value></data>
   <data name="AccessFormScope" xml:space="preserve"><value>Scope: {0}</value></data>
   <data name="Email" xml:space="preserve"><value>Email</value></data>
-  <data name="AccessEmailHelp" xml:space="preserve"><value>The exact email of an existing account.</value></data>
   <data name="AccessEndsOptional" xml:space="preserve"><value>End date (optional)</value></data>
   <data name="AccessGrant" xml:space="preserve"><value>Grant</value></data>
   <data name="AccessCreateInvite" xml:space="preserve"><value>Create invite link</value></data>
@@ -1625,4 +1623,15 @@
   <data name="LiveSquadAgo" xml:space="preserve"><value>{0} ago</value></data>
   <data name="LiveSquadCount" xml:space="preserve"><value>{0} times</value></data>
   <data name="LiveSquadBest" xml:space="preserve"><value>Best {0}</value></data>
+  <data name="AccessGrantDirect" xml:space="preserve"><value>Add person</value></data>
+  <data name="AccessUser" xml:space="preserve"><value>Person</value></data>
+  <data name="AccessUserSearch" xml:space="preserve"><value>Search people</value></data>
+  <data name="AccessUserSearchHelp" xml:space="preserve"><value>Name, username or email of an existing account. Results show names only.</value></data>
+  <data name="AccessUserRequired" xml:space="preserve"><value>Choose a person</value></data>
+  <data name="CoachAdd" xml:space="preserve"><value>Add a coach</value></data>
+  <data name="CoachAddHelp" xml:space="preserve"><value>Enter the email your coach signs in with. They get access right away, without a link. Choose an end date if the coach access should stop on its own.</value></data>
+  <data name="CoachEmail" xml:space="preserve"><value>Coach email</value></data>
+  <data name="CoachAddSubmit" xml:space="preserve"><value>Add coach</value></data>
+  <data name="CoachAdded" xml:space="preserve"><value>{0} is now your coach.</value></data>
+  <data name="CoachIsSelf" xml:space="preserve"><value>You can't add yourself as your coach.</value></data>
 </root>

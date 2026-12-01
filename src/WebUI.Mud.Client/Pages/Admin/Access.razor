@@ -2,6 +2,7 @@
 @attribute [Authorize(Policy = AdministrationPolicies.Access)]
 @using VeloTime.Module.Access.Interface
 @using VeloTime.Module.Access.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
 @inherits PresentationComponentBase
 @inject IAccessAdministrationService AccessService
 @inject IFacilityService Facilities
@@ -15,10 +16,7 @@
     <PageHeader Title="@L["AccessTitle"]" Subtitle="@L["AccessSubtitle"]">
         <Actions>
             <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_loading" aria-label="@L["Refresh"]" /></MudTooltip>
-            @if (_snapshot.PlatformAdministrator)
-            {
-                <MudButton StartIcon="@Icons.Material.Filled.PersonAdd" Variant="Variant.Outlined" OnClick="BeginGrant" Disabled="_loading" data-testid="access-grant">@L["AccessGrantByEmail"]</MudButton>
-            }
+            <MudButton StartIcon="@Icons.Material.Filled.PersonAdd" Variant="Variant.Outlined" OnClick="BeginGrant" Disabled="@(_loading || Roles.Count == 0)" data-testid="access-grant">@L["AccessGrantDirect"]</MudButton>
             <MudButton StartIcon="@Icons.Material.Filled.Link" Color="Color.Primary" Variant="Variant.Filled" OnClick="BeginInvite" Disabled="@(_loading || Roles.Count == 0)" data-testid="access-invite">@L["AccessInvite"]</MudButton>
         </Actions>
     </PageHeader>
@@ -102,17 +100,17 @@
         </ChildContent>
     </PageSection>
 
-    <EditorDrawer Open="_formOpen" Title="@L[_grantByEmail ? "AccessGrantByEmail" : "AccessInvite"]" Busy="_busy" OnClose="CloseForm">
+    <EditorDrawer Open="_formOpen" Title="@L[_grantDirect ? "AccessGrantDirect" : "AccessInvite"]" Busy="_busy" OnClose="CloseForm">
         <ChildContent>
             @if (_formOpen)
             {
                 @if (_formError is not null) { <MudAlert Severity="Severity.Error" Class="mb-4" role="alert">@L[_formError]</MudAlert> }
                 <div class="vt-editor-group">
                     <MudText Typo="Typo.body2">@L["AccessFormScope", ScopeName(_scopeKey)]</MudText>
-                    @if (_grantByEmail)
+                    @if (_grantDirect)
                     {
-                        <MudTextField T="string" @bind-Value="_email" Label="@L["Email"]" InputType="InputType.Email" Variant="Variant.Outlined" Disabled="_busy"
-                                      HelperText="@L["AccessEmailHelp"]" data-testid="access-form-email" />
+                        <TransponderOwnerPicker Value="_user" ValueChanged="SelectUser" Disabled="_busy" Variant="Variant.Outlined" SearchFunc="SearchUsers"
+                                                LabelKey="AccessUser" SearchLabelKey="AccessUserSearch" HelperTextKey="AccessUserSearchHelp" RequiredErrorKey="AccessUserRequired" />
                     }
                     <MudSelect T="string" @bind-Value="_role" Label="@L["AccessRole"]" Variant="Variant.Outlined" Disabled="_busy" ToStringFunc="RoleName" data-testid="access-form-role">
                         @foreach (var role in Roles) { <MudSelectItem T="string" Value="@role.Name">@RoleName(role.Name)</MudSelectItem> }
@@ -127,8 +125,8 @@
         </ChildContent>
         <Actions>
             <MudButton OnClick="CloseForm" Disabled="_busy">@L["Cancel"]</MudButton>
-            <MudButton StartIcon="@(_grantByEmail ? Icons.Material.Filled.PersonAdd : Icons.Material.Filled.Link)" Color="Color.Primary" Variant="Variant.Filled"
-                       OnClick="Submit" Disabled="@(_busy || _role is null)" data-testid="access-form-submit">@L[_grantByEmail ? "AccessGrant" : "AccessCreateInvite"]</MudButton>
+            <MudButton StartIcon="@(_grantDirect ? Icons.Material.Filled.PersonAdd : Icons.Material.Filled.Link)" Color="Color.Primary" Variant="Variant.Filled"
+                       OnClick="Submit" Disabled="@(_busy || _role is null || (_grantDirect && _user is null))" data-testid="access-form-submit">@L[_grantDirect ? "AccessGrant" : "AccessCreateInvite"]</MudButton>
         </Actions>
     </EditorDrawer>
 </MudContainer>
@@ -143,11 +141,12 @@
     private IReadOnlyList<AccessGrantView> _grants = [];
     private IReadOnlyList<AccessInviteDTO> _invites = [];
     private string _scopeKey = PlatformKey;
-    private bool _loading = true, _busy, _formOpen, _grantByEmail, _includeRevoked;
-    private string? _error, _formError, _role, _email;
+    private bool _loading = true, _busy, _formOpen, _grantDirect, _includeRevoked;
+    private string? _error, _formError, _role;
+    private TransponderOwnerView? _user;
     private DateTime? _ends;
     private string _formStart = "";
-    private string FormState => FormSnapshot.Of(_email, _role, _ends);
+    private string FormState => FormSnapshot.Of(_user?.UserId, _role, _ends);
     private bool FormDirty => _formOpen && FormState != _formStart;
     private AccessInviteCreatedDTO? _created;
     // The audit loads on demand (the Show history button) and again for each scope while it is open.
@@ -244,12 +243,21 @@
         _ => StatusTone.Neutral
     };
 
+    private void SelectUser(TransponderOwnerView? user) { _user = user; _formError = null; }
+
+    /// <summary>The Access user search for the picker; failures surface as HTTP status codes like the owner search.</summary>
+    private async Task<TransponderOwnerPage> SearchUsers(string query, int? profileOffset, int? keycloakOffset, CancellationToken ct)
+    {
+        try { return await AccessService.SearchUsersAsync(query, keycloakOffset ?? 0, ct); }
+        catch (AccessUiException e) { throw new HttpRequestException(e.Code, null, (System.Net.HttpStatusCode)e.Status); }
+    }
+
     private void BeginInvite() => Begin(false);
     private void BeginGrant() => Begin(true);
 
-    private void Begin(bool byEmail)
+    private void Begin(bool direct)
     {
-        _grantByEmail = byEmail; _role = Roles.Count == 1 ? Roles[0].Name : null; _email = ""; _ends = null; _formError = null; _formStart = FormState; _formOpen = true;
+        _grantDirect = direct; _role = Roles.Count == 1 ? Roles[0].Name : null; _user = null; _ends = null; _formError = null; _formStart = FormState; _formOpen = true;
     }
 
     /// <summary>The grant ends at the start of the chosen day, UTC.</summary>
@@ -260,13 +268,13 @@
         if (_busy || _role is null) return;
         _formError = null;
         var (type, id) = Scope;
-        if (_grantByEmail && string.IsNullOrWhiteSpace(_email)) { _formError = "AccessUserNotFound"; return; }
+        if (_grantDirect && _user is null) { _formError = "AccessUserRequired"; return; }
         _busy = true;
         try
         {
-            if (_grantByEmail)
+            if (_grantDirect)
             {
-                await AccessService.GrantByEmailAsync(new GrantAccessByEmailRequest(_email!.Trim(), _role, type, id, EndsUtc), _lifetime.Token);
+                await AccessService.GrantAsync(new GrantAccessRequest(_user!.UserId, _role, type, id, EndsUtc), _lifetime.Token);
                 Snackbar.Add(L["AccessGranted"], Severity.Success);
             }
             else

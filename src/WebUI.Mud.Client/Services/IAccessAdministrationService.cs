@@ -1,5 +1,6 @@
 using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Access.Interface.Data;
+using VeloTime.WebUI.Mud.Client.ViewModel;
 
 namespace VeloTime.WebUI.Mud.Client.Services;
 
@@ -14,8 +15,14 @@ public sealed record AccessGrantView(AccessGrantDTO Grant, string? DisplayName);
 /// </summary>
 public sealed record AccessAuditView(AccessAuditEventDTO Event, string? ActorName, string? SubjectDisplayName);
 
-/// <summary>Grants a role to the account with exactly this email (platform admins; docs/access-control-plan.md decision 3).</summary>
-public sealed record GrantAccessByEmailRequest(string Email, string Role, string ObjectType, Guid? ObjectId, DateTimeOffset? ExpiresAt = null);
+/// <summary>
+/// Grants a role directly to an existing account, picked with <see cref="IAccessAdministrationService.SearchUsersAsync"/>
+/// (managers of the object; docs/access-control-plan.md decision 3).
+/// </summary>
+public sealed record GrantAccessRequest(Guid UserId, string Role, string ObjectType, Guid? ObjectId, DateTimeOffset? ExpiresAt = null);
+
+/// <summary>Adds the account with exactly this email as a coach on the caller's own rider object; <paramref name="GrantExpiresAt"/> optionally ends it.</summary>
+public sealed record AddCoachByEmailRequest(string Email, DateTimeOffset? GrantExpiresAt = null);
 
 /// <summary>
 /// Access management (docs/access-control-plan.md). Server rendering calls the Access API directly; WebAssembly goes
@@ -28,7 +35,13 @@ public interface IAccessAdministrationService
     Task<IReadOnlyList<AccessInviteDTO>> ListInvitesAsync(string objectType, Guid? objectId, CancellationToken ct);
     Task<AccessInviteCreatedDTO> CreateInviteAsync(CreateAccessInviteRequest request, CancellationToken ct);
     Task RevokeInviteAsync(Guid id, CancellationToken ct);
-    Task<AccessGrantView> GrantByEmailAsync(GrantAccessByEmailRequest request, CancellationToken ct);
+    /// <summary>Grants a role to an existing account; the account's name is recorded on the grant.</summary>
+    Task<AccessGrantView> GrantAsync(GrantAccessRequest request, CancellationToken ct);
+    /// <summary>
+    /// Accounts matching <paramref name="query"/> (2 to 100 characters; name, username or email) for the grant form, at
+    /// most 10 per page. Callers must manage access somewhere. Results carry names only, never emails.
+    /// </summary>
+    Task<TransponderOwnerPage> SearchUsersAsync(string query, int offset, CancellationToken ct);
     Task RevokeGrantAsync(Guid id, CancellationToken ct);
     /// <summary>The access changes on one object, newest first (at most 100); the caller must manage the object.</summary>
     Task<IReadOnlyList<AccessAuditView>> ListAuditAsync(string objectType, Guid? objectId, CancellationToken ct);
@@ -45,6 +58,8 @@ public interface IAccessAdministrationService
     /// <summary>The caller's open coach invites, newest first.</summary>
     Task<IReadOnlyList<AccessInviteDTO>> MyCoachInvitesAsync(CancellationToken ct);
     Task<AccessInviteCreatedDTO> CreateCoachInviteAsync(CreateCoachInviteRequest request, CancellationToken ct);
+    /// <summary>Adds an existing account as the caller's coach by exact email; 404 <c>access.user_not_found</c> when none matches.</summary>
+    Task<AccessGrantDTO> AddCoachByEmailAsync(AddCoachByEmailRequest request, CancellationToken ct);
     /// <summary>Removes one of the caller's coaches; 404 for any other grant.</summary>
     Task RevokeCoachAsync(Guid grantId, CancellationToken ct);
     /// <summary>Withdraws one of the caller's open coach invites; 404 for any other invite.</summary>
@@ -75,6 +90,7 @@ public static class AccessUiCodes
     public const string RequestFailed = "access.request_failed";
     public const string AuthenticationRequired = "access.authentication_required";
     public const string UserNotFound = "access.user_not_found";
+    public const string CoachIsSelf = "access.coach_is_self";
 }
 
 public sealed class AccessUiException(int status, string code) : Exception(code)
@@ -90,6 +106,7 @@ public sealed class AccessUiException(int status, string code) : Exception(code)
         AccessProblemCodes.InviteNotFound => "AccessInviteNotFound",
         AccessProblemCodes.InviteUnavailable => "AccessInviteUnavailable",
         AccessUiCodes.UserNotFound => "AccessUserNotFound",
+        AccessUiCodes.CoachIsSelf => "CoachIsSelf",
         _ => Status switch
         {
             401 => "SignInRequired",

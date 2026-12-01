@@ -1,9 +1,11 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
 using VeloTime.Module.Access.Client;
 using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Access.Interface.Data;
 using VeloTime.Module.Statistics.Client;
 using VeloTime.WebUI.Mud.Client.Services;
+using VeloTime.WebUI.Mud.Client.ViewModel;
 using Directory = VeloTime.WebUI.KeycloakAdmin;
 using ProblemDetails = VeloTime.Module.Access.Client.ProblemDetails;
 
@@ -11,7 +13,8 @@ namespace VeloTime.WebUI.Mud.Access;
 
 /// <summary>
 /// Server rendering and the BFF: the Access API with the user's token. Holder names come from Statistics profile names
-/// (when the caller may resolve them); a grant by email looks the account up in Keycloak by exact email.
+/// (when the caller may resolve them). Direct grants look the account up in Keycloak (by id from the user search, or
+/// by exact email for coaches) through the WebUI's user directory service account.
 /// </summary>
 public sealed class ServerAccessAdministrationService(
     IAccessClient access,
@@ -19,8 +22,11 @@ public sealed class ServerAccessAdministrationService(
     Directory.IKeycloakAdminClient keycloak,
     IHttpContextAccessor httpContextAccessor,
     AuthenticationStateProvider authenticationStateProvider,
+    IAuthorizationService authorization,
     ILogger<ServerAccessAdministrationService> logger) : IAccessAdministrationService
 {
+    private const int UserSearchPageSize = 10;
+
     public async Task<IReadOnlyList<AccessGrantView>> ListGrantsAsync(string objectType, Guid? objectId, bool includeRevoked, CancellationToken ct)
     {
         var grants = (await Call(() => access.ListAccessGrantsAsync(objectType, objectId, false, includeRevoked, ct))).ToList();
@@ -36,17 +42,75 @@ public sealed class ServerAccessAdministrationService(
 
     public Task RevokeInviteAsync(Guid id, CancellationToken ct) => Call(() => access.RevokeAccessInviteAsync(id, ct));
 
-    public async Task<AccessGrantView> GrantByEmailAsync(GrantAccessByEmailRequest request, CancellationToken ct)
+    public async Task<AccessGrantView> GrantAsync(GrantAccessRequest request, CancellationToken ct)
     {
-        var email = request.Email?.Trim() ?? "";
+        if (request.UserId == Guid.Empty) throw new AccessUiException(404, AccessUiCodes.UserNotFound);
+        // The account must exist; its name is recorded on the grant. Access decides whether the caller may grant.
+        var account = await Directory(() => FindAccountAsync(request.UserId, ct)) ?? throw new AccessUiException(404, AccessUiCodes.UserNotFound);
+        var grant = await Call(() => access.CreateAccessGrantAsync(
+            new CreateAccessGrantRequest(request.UserId, request.Role, request.ObjectType, request.ObjectId, request.ExpiresAt, SubjectName(account)), ct));
+        var names = await NamesAsync([request.UserId], ct);
+        return new AccessGrantView(grant, names.GetValueOrDefault(request.UserId));
+    }
+
+    public async Task<TransponderOwnerPage> SearchUsersAsync(string query, int offset, CancellationToken ct)
+    {
+        // The Access API never sees this lookup, so the caller's right to manage access is checked here.
+        if (!(await authorization.AuthorizeAsync(await UserAsync(), null, AccessPolicies.Access)).Succeeded)
+            throw new AccessUiException(403, AccessProblemCodes.Forbidden);
+        query = query?.Trim() ?? "";
+        if (query.Length is < 2 or > 100 || offset is < 0 or > 10_000) throw new AccessUiException(400, AccessUiCodes.RequestFailed);
+        var accounts = await Directory(() => keycloak.UsersAll3Async(briefRepresentation: true, createdAfter: null, createdBefore: null,
+            email: null, emailVerified: null, enabled: true, exact: false, first: offset, firstName: null, idpAlias: null, idpUserId: null,
+            lastName: null, max: UserSearchPageSize + 1, q: null, search: query, username: null, realm: "velotime", cancellationToken: ct));
+        var found = (accounts ?? []).Take(UserSearchPageSize)
+            .Select(a => (Account: a, Id: Guid.TryParse(a.Id, out var id) ? id : Guid.Empty))
+            .Where(a => a.Id != Guid.Empty).ToList();
+        // Profile names when the caller may resolve them (platform admins); otherwise the directory names alone.
+        var names = await NamesAsync(found.Select(a => a.Id), ct);
+        var users = found.Select(a => new TransponderOwnerView(a.Id, names.GetValueOrDefault(a.Id), a.Account.FirstName, a.Account.LastName, true))
+            .OrderBy(u => u.ProfileName ?? $"{u.FirstName} {u.LastName}", StringComparer.CurrentCultureIgnoreCase).ToList();
+        return new TransponderOwnerPage(users, null, accounts?.Count > UserSearchPageSize ? offset + UserSearchPageSize : null);
+    }
+
+    public async Task<AccessGrantDTO> AddCoachByEmailAsync(AddCoachByEmailRequest request, CancellationToken ct)
+    {
+        var self = await SelfAsync();
+        var account = await FindByEmailAsync(request?.Email, ct);
+        var userId = Guid.Parse(account.Id!);
+        if (userId == self) throw new AccessUiException(400, AccessUiCodes.CoachIsSelf);
+        return await Call(() => access.CreateAccessGrantAsync(
+            new CreateAccessGrantRequest(userId, AccessRoles.Coach, AccessObjectTypes.Rider, self, request!.GrantExpiresAt, SubjectName(account)), ct));
+    }
+
+    /// <summary>The one enabled account with exactly this email; 404 <c>access.user_not_found</c> otherwise.</summary>
+    private async Task<Directory.UserRepresentation> FindByEmailAsync(string? email, CancellationToken ct)
+    {
+        email = email?.Trim() ?? "";
         if (email.Length is < 3 or > 254 || !email.Contains('@')) throw new AccessUiException(400, AccessUiCodes.UserNotFound);
-        ICollection<Directory.UserRepresentation> accounts;
+        var accounts = await Directory(() => keycloak.UsersAll3Async(briefRepresentation: true, createdAfter: null, createdBefore: null,
+            email: email, emailVerified: null, enabled: null, exact: true, first: 0, firstName: null, idpAlias: null,
+            idpUserId: null, lastName: null, max: 2, q: null, search: null, username: null, realm: "velotime", cancellationToken: ct));
+        var matches = accounts?.Where(a => string.Equals(a.Email, email, StringComparison.OrdinalIgnoreCase) && a.Enabled).ToList() ?? [];
+        if (matches.Count != 1 || !Guid.TryParse(matches[0].Id, out var userId) || userId == Guid.Empty)
+            throw new AccessUiException(404, AccessUiCodes.UserNotFound);
+        return matches[0];
+    }
+
+    private async Task<Directory.UserRepresentation?> FindAccountAsync(Guid id, CancellationToken ct)
+    {
         try
         {
-            accounts = await keycloak.UsersAll3Async(briefRepresentation: true, createdAfter: null, createdBefore: null,
-                email: email, emailVerified: null, enabled: null, exact: true, first: 0, firstName: null, idpAlias: null,
-                idpUserId: null, lastName: null, max: 2, q: null, search: null, username: null, realm: "velotime", cancellationToken: ct);
+            var account = await keycloak.UsersGET2Async(false, "velotime", id.ToString(), ct);
+            return account is not null && Guid.TryParse(account.Id, out var found) && found == id && account.Enabled ? account : null;
         }
+        catch (Directory.ApiException exception) when (exception.StatusCode == 404) { return null; }
+    }
+
+    /// <summary>Runs a user directory call; directory failures become 403 (not allowed) or 503.</summary>
+    private static async Task<T> Directory<T>(Func<Task<T>> call)
+    {
+        try { return await call(); }
         catch (Directory.ApiException exception)
         {
             throw new AccessUiException(exception.StatusCode is 401 or 403 ? 403 : 503, AccessUiCodes.RequestFailed);
@@ -55,13 +119,6 @@ public sealed class ServerAccessAdministrationService(
         {
             throw new AccessUiException(503, AccessUiCodes.RequestFailed);
         }
-        var matches = accounts?.Where(a => string.Equals(a.Email, email, StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
-        if (matches.Count != 1 || !Guid.TryParse(matches[0].Id, out var userId) || userId == Guid.Empty)
-            throw new AccessUiException(404, AccessUiCodes.UserNotFound);
-        var grant = await Call(() => access.CreateAccessGrantAsync(
-            new CreateAccessGrantRequest(userId, request.Role, request.ObjectType, request.ObjectId, request.ExpiresAt, SubjectName(matches[0])), ct));
-        var names = await NamesAsync([userId], ct);
-        return new AccessGrantView(grant, names.GetValueOrDefault(userId));
     }
 
     public Task RevokeGrantAsync(Guid id, CancellationToken ct) => Call(() => access.RevokeAccessGrantAsync(id, ct));
@@ -143,10 +200,13 @@ public sealed class ServerAccessAdministrationService(
     }
 
     /// <summary>The signed-in user's id (<c>sub</c>, else the name identifier); 403 without one.</summary>
+    private async Task<System.Security.Claims.ClaimsPrincipal> UserAsync() =>
+        httpContextAccessor.HttpContext?.User is { Identity.IsAuthenticated: true } current
+            ? current : (await authenticationStateProvider.GetAuthenticationStateAsync()).User;
+
     private async Task<Guid> SelfAsync()
     {
-        var user = httpContextAccessor.HttpContext?.User is { Identity.IsAuthenticated: true } current
-            ? current : (await authenticationStateProvider.GetAuthenticationStateAsync()).User;
+        var user = await UserAsync();
         return user.Identity?.IsAuthenticated == true &&
                Guid.TryParse(user.FindFirst("sub")?.Value ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id) && id != Guid.Empty
             ? id : throw new AccessUiException(403, AccessProblemCodes.Forbidden);

@@ -2,6 +2,25 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-01",
+      "title": {
+        "en": "Add people without an invite link",
+        "nb": "Legg til personer uten invitasjonslenke"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "Add a coach straight away under Account, Privacy: enter the email your coach signs in with and they get access at once, without a link. Invite links still work for coaches who don't have an account yet.",
+          "nb": "Legg til en trener med en gang under Konto, Personvern: skriv inn e-postadressen treneren logger inn med, så får treneren tilgang med en gang, uten lenke. Invitasjonslenker fungerer fortsatt for trenere som ikke har konto ennå."
+        },
+        {
+          "audience": "admins",
+          "en": "Facility admins can now give people access to their facility directly. Choose Add person on the Access page and search by name or email instead of sending an invite link.",
+          "nb": "Anleggsadministratorer kan nå gi personer tilgang til anlegget sitt direkte. Velg Legg til person på Tilgang-siden og søk etter navn eller e-post i stedet for å sende en invitasjonslenke."
+        }
+      ]
+    },
+    {
       "date": "2026-11-30",
       "title": {
         "en": "Coaches, info screens and your own settings",
