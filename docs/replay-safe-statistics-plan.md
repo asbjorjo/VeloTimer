@@ -73,7 +73,7 @@ Statistics API (definition edits) ──────────▶ same, in-pro
 
 ### 3.2 Recompute unit: the riding session
 
-A **session** is a maximal run of one transponder's passings at one facility in which consecutive passings are less than `SessionGap` apart. `SessionGap` is configurable, defaulting to 30 minutes. Sessions are small (tens to a few hundred passings), and no lap, required-point attempt or Multi window spans one. So "recompute the session(s) overlapping [t₀, t₁)" is cheap, and it is always correct.
+A **session** is a maximal run of one transponder's passings at one facility in which consecutive passings are less than `SessionGap` apart. `SessionGap` is configurable, defaulting to 1 hour (30 minutes until 2026-12-01). Sessions are small (tens to a few hundred passings), and no lap, required-point attempt or Multi window spans one. So "recompute the session(s) overlapping [t₀, t₁)" is cheap, and it is always correct.
 
 - In-order live passing: only the tail of the current session changes. The worker recomputes from the previous passing onward, which keeps latency low.
 - Late passing: it may fall inside a session, extend one, or join two sessions. The worker recomputes the merged session.
@@ -157,7 +157,7 @@ Statistics does not copy config into its own tables. It reads each owner's time-
 ## 6. Decisions (all decided 2026-11-27)
 
 1. ~~Threshold versioning~~ **Decided 2026-11-27: dated limits.** Duration/speed thresholds are versioned like all other config. A new limit applies from its `ValidFrom`. Applying a limit to older history needs an explicitly backdated start, which triggers a recompute from that date.
-2. ~~`SessionGap` default~~ **Decided 2026-11-27: 30 min, configurable.**
+2. ~~`SessionGap` default~~ **Decided 2026-11-27: 30 min, configurable. Raised to 1 hour on 2026-12-01.**
 3. **Decided: Multi windows stay within one session**; no cross-session chaining.
 4. **Decided: do not merge #132.** Close it once Phase 2 lands, reusing its precision helper, fixtures and test scenarios.
 5. **Decided: no outbound result-change events** until a consumer exists.

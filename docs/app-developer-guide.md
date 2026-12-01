@@ -57,7 +57,7 @@ For scripts and your own tools, a rider can skip the sign-in flow and make a per
 ## Reading the live session
 
 `GET /me/live/session` returns the rider's live session, or `204 No Content` when they are not riding. A session is
-live until 30 minutes after the last passing. The response has the session summary, every sample (split or lap) and
+live until an hour after the last passing. The response has the session summary, every sample (split or lap) and
 every result, all in end-time order, plus `latest`. Pass `since=<latest>` to get only newer rows. The response has an
 ETag; send `If-None-Match` and you get `304` while nothing has changed. This is the simplest client: poll it every few
 seconds.

@@ -78,7 +78,7 @@ public static class Velodrome
         string agent = Agent)
     {
         var first = Session(rider, Day.AddHours(10), laps, firstSourceId, agent);
-        var second = Session(rider, Day.AddHours(11), laps, firstSourceId + first.Count, agent);
+        var second = Session(rider, Day.AddHours(12), laps, firstSourceId + first.Count, agent);
         return [.. first, .. second];
     }
 

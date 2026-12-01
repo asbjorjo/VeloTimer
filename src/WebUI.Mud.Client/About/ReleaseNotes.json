@@ -10,6 +10,11 @@
       "items": [
         {
           "audience": "riders",
+          "en": "A riding session now continues until you have been off the track for an hour, instead of half an hour, so a long break no longer splits one visit into two sessions.",
+          "nb": "En treningsøkt varer nå til du har vært ute av banen i en time, i stedet for en halvtime, så en lang pause deler ikke lenger ett besøk i to økter."
+        },
+        {
+          "audience": "riders",
           "en": "Your sessions now list only your fastest 3000 m and 4000 m efforts of each session instead of one for every lap. Hall of Fame and leaderboards are unchanged, since they always showed your best.",
           "nb": "Øktene dine viser nå bare de raskeste dragene på 3000 m og 4000 m i hver økt i stedet for ett for hver runde. Æresgalleri og ledertavler er uendret, siden de alltid viste ditt beste."
         },
