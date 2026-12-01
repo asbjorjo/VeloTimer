@@ -69,5 +69,6 @@ On the next `feat`/`fix` merge into `v2`:
 ## Maintenance
 
 - **Rotate the key**: generate a new private key, update `RELEASE_BOT_PRIVATE_KEY`, then delete the old key on the app page.
+- **`privateKey option is required`** in *Create release bot token*: the variable is set but the secret is missing or misnamed. Add `RELEASE_BOT_PRIVATE_KEY` under the **Secrets** tab (not Variables), then re-run the failed Development Release.
 - **Turn it off**: delete the `RELEASE_BOT_APP_ID` variable. The workflows go back to `GITHUB_TOKEN`, and pushes to protected branches fail again.
 - **Scope**: anyone who can edit workflows in this repository can use the key, so keep the app installed on this repository only, with Contents permission only. Workflows triggered by pull requests from forks never see the secret.

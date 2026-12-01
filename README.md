@@ -300,8 +300,11 @@ not a deployment-wide freshness guarantee.
 ## Publishing
 
 Pushes to `v2` automatically run the
-[Development Release workflow](.github/workflows/development-release.yml), which
-calls the reusable [Publish workflow](.github/workflows/publish.yml) with the
+[Development Release workflow](.github/workflows/development-release.yml). It first
+runs the full [CI workflow](.github/workflows/ci.yml) (checks, unit, charts,
+PostgreSQL/Valkey integration and the Release publish test) on the pushed commit;
+only when that passes does it call the reusable
+[Publish workflow](.github/workflows/publish.yml) with the
 `alpha` prerelease identifier. Versionize retains its
 `--exit-insignificant-commits` behavior: pushes without significant commits do not
 publish a new version and leave the rolling prerelease unchanged. Such runs stop
