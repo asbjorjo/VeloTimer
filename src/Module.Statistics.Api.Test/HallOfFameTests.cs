@@ -333,7 +333,7 @@ public sealed class HallOfFameTests
             await storage.Database.ExecuteSqlRawAsync(
                 "UPDATE statistics.statistics_entry SET stats_profile_user_id = {0} WHERE id = {1}", first.UserId, reassigned);
             await storage.Database.ExecuteSqlRawAsync("DELETE FROM statistics.statistics_entry WHERE id = {0}", deleted);
-            // The best of an hour leaves it: both hours are recomputed.
+            // An entry moves to another hour: one hour loses it, the other gains it.
             await storage.Database.ExecuteSqlRawAsync(
                 "UPDATE statistics.statistics_entry SET time_end = time_end + interval '2 hours' WHERE duration = interval '20 seconds'");
             await storage.Database.ExecuteSqlRawAsync("UPDATE statistics.statistics_entry SET distance_metres = distance_metres");
@@ -382,19 +382,16 @@ public sealed class HallOfFameTests
                 User: entry.StatsProfileUserId!.Value))
             .Select(group =>
             {
-                var best = group.OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id).First();
                 return (group.Key.StatisticsItemId, group.Key.FacilityId, group.Key.Hour, group.Key.User, (long)group.Count(),
                     (long)group.Count(entry => entry.DistanceMetres is null),
                     (long)group.Count(entry => entry.DistanceMetres is > 0 and <= double.MaxValue),
                     Math.Round(group.Where(entry => entry.DistanceMetres is > 0 and <= double.MaxValue).Sum(entry => entry.DistanceMetres!.Value), 6),
-                    (long)group.Count(entry => entry.DistanceMetres is { } d && !(d > 0 && d <= double.MaxValue)),
-                    best.Id, best.Duration, best.TimeEnd);
+                    (long)group.Count(entry => entry.DistanceMetres is { } d && !(d > 0 && d <= double.MaxValue)));
             })
             .OrderBy(row => row.Item1).ThenBy(row => row.Item2).ThenBy(row => row.Item3).ThenBy(row => row.Item4).ToList();
         var actual = (await storage.Set<StatisticsEntryHour>().AsNoTracking().ToListAsync())
             .Select(hour => (hour.StatisticsItemId, hour.FacilityId, hour.HourStart.ToUniversalTime(), hour.StatsProfileUserId, hour.EntryCount,
-                hour.NullDistanceCount, hour.PositiveDistanceCount, Math.Round((double)hour.PositiveDistanceSum, 6), hour.BadDistanceCount,
-                hour.BestEntryId, hour.BestDuration, hour.BestTimeEnd.ToUniversalTime()))
+                hour.NullDistanceCount, hour.PositiveDistanceCount, Math.Round((double)hour.PositiveDistanceSum, 6), hour.BadDistanceCount))
             .OrderBy(row => row.Item1).ThenBy(row => row.Item2).ThenBy(row => row.Item3).ThenBy(row => row.Item4).ToList();
         Assert.Equal(expected, actual);
     });

@@ -206,9 +206,11 @@ public sealed class PublicFacilityStatisticsTests
         if (postgres)
         {
             var sql = string.Join("\n", host.Sql.Commands.Select(command => command.Text));
-            // A bounded window ranks within the window; an open start probes each profile's best.
-            Assert.Contains("ROW_NUMBER() OVER(PARTITION BY", sql, StringComparison.OrdinalIgnoreCase);
+            // Every window, bounded or open, probes each (rider, facility) pair's best with LIMIT 1; nothing ranks the
+            // window's entries.
+            Assert.DoesNotContain("ROW_NUMBER()", sql, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("LIMIT 1", sql, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("statistics_entry_total", sql, StringComparison.OrdinalIgnoreCase);
         }
     }
 

@@ -176,29 +176,22 @@ public class StatisticsDbContext : BaseDbContext
                 })
                 .IsCreatedConcurrently()
                 .HasDatabaseName("ix_statistics_entry_time_end_id");
-            // Hall of Fame: one short probe per public profile finds its best valid entry
-            // (time categories by duration, all-facility lap by speed), and the lap totals
-            // aggregate streams per profile as an index-only scan, also when filtered to one facility
-            // (info-screen leaderboards and lap totals). PostgreSQL-only: the
-            // partial-index filter uses the snake_case column name.
+            // Best per rider: leaderboards and Hall of Fame time categories probe one (item, rider, facility) at a
+            // time in duration order with LIMIT 1, for any window (time_end is checked inside the probe) and per
+            // visible facility, taking the rider's minimum across facilities; the cost grows with riders, not history.
+            // The speed index serves the all-facility lap category. PostgreSQL-only: the partial-index filter uses
+            // the snake_case column name.
             if (Database.IsNpgsql())
             {
-                e.HasIndex(s => new { s.StatisticsItemId, s.StatsProfileUserId, s.Duration, s.TimeEnd, s.Id })
-                    .IncludeProperties(s => new { s.DistanceMetres, s.FacilityId })
+                e.HasIndex(s => new { s.StatisticsItemId, s.StatsProfileUserId, s.FacilityId, s.Duration, s.TimeEnd, s.Id })
                     .HasFilter("is_valid")
                     .IsCreatedConcurrently()
-                    .HasDatabaseName("ix_statistics_entry_hall_of_fame_duration");
+                    .HasDatabaseName("ix_statistics_entry_rider_best");
                 e.HasIndex(s => new { s.StatisticsItemId, s.StatsProfileUserId, s.Speed, s.TimeEnd, s.Id })
                     .IsDescending(false, false, true, false, false)
                     .HasFilter("is_valid")
                     .IsCreatedConcurrently()
                     .HasDatabaseName("ix_statistics_entry_hall_of_fame_speed");
-                // StatisticsEntryHours: the triggers recompute one (item, profile, facility, hour) from this range.
-                e.HasIndex(s => new { s.StatisticsItemId, s.StatsProfileUserId, s.FacilityId, s.TimeEnd })
-                    .IncludeProperties(s => new { s.Duration, s.Id, s.DistanceMetres })
-                    .HasFilter("is_valid")
-                    .IsCreatedConcurrently()
-                    .HasDatabaseName("ix_statistics_entry_profile_facility_time");
             }
             // One non-partial B-tree per sort supports both directions and UUID ties.
             e.HasIndex(s => new { s.Duration, s.Id })
