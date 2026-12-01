@@ -25,13 +25,15 @@ internal static class StartupExtensions
             tracer.AddSource("Azure.Messaging.*");
         });
 
+        var sessions = SessionConsumerSettings.From(configuration);
         services.AddSlimMessageBus(mbb =>
         {
             mbb.WithProviderServiceBus(options =>
             {
                 options.ConnectionString = configuration.GetConnectionString("MessageBus");
-                options.MaxConcurrentSessions = 10;
-                options.SessionIdleTimeout = TimeSpan.FromSeconds(5);
+                // One session per transponder: enough slots for a busy track, released quickly between passings.
+                options.MaxConcurrentSessions = sessions.MaxConcurrentSessions;
+                options.SessionIdleTimeout = sessions.SessionIdleTimeout;
                 // Topics, subscriptions and filter rules are owned by the VeloTime.MessageBus.Topology
                 // deployment job so its declared rules stay authoritative.
                 options.TopologyProvisioning.Enabled = false;
