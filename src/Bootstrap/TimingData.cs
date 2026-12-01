@@ -2,8 +2,10 @@
 
 public static class TimingData
 {
-    public static Installation Installation = new Installation { AgentId = "x2-sola-dev" , TimingSystem = TimingSystem.MyLaps_X2 };
-    public static List<TimingPoint> timingPoints = new List<TimingPoint>
+    // New instances on every read: EF tracks and fills in the entities it is given, so shared
+    // static ones would carry one database's ids and relations into the next seeding.
+    public static Installation Installation => new Installation { AgentId = "x2-sola-dev" , TimingSystem = TimingSystem.MyLaps_X2 };
+    public static List<TimingPoint> timingPoints => new List<TimingPoint>
     {
         new TimingPoint{ Description = "Finish", SystemId = "0" },
         new TimingPoint{ Description = "200m", SystemId = "1" },

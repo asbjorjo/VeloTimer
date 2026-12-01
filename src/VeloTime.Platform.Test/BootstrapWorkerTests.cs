@@ -64,6 +64,31 @@ public sealed class BootstrapWorkerTests
         }
     }
 
+    [Fact]
+    public async Task BootstrapWorker_SeedsSeparateDatabasesConcurrently()
+    {
+        // The worker used to add shared static entities, so seedings in the same process shared ids, relations and
+        // lists; in CI, saving then failed with a concurrency exception.
+        for (var round = 0; round < 20; round++)
+        {
+            var databases = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => BootstrapDatabase.CreateAsync()));
+            try
+            {
+                await Task.WhenAll(databases.Select(database => Task.Run(() => RunWorkerAsync(database.Services))));
+                foreach (var database in databases)
+                {
+                    var counts = await database.ReadCountsAsync();
+                    Assert.Equal(1, counts.Installations);
+                    Assert.Equal(5, counts.TimingPoints);
+                }
+            }
+            finally
+            {
+                foreach (var database in databases) await database.DisposeAsync();
+            }
+        }
+    }
+
     private static async Task RunWorkerAsync(IServiceProvider services)
     {
         var lifetime = new TestHostApplicationLifetime();
