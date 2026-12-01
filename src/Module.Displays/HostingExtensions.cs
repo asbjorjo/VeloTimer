@@ -17,6 +17,8 @@ public static class HostingExtensions
         // Anonymous Statistics and Facilities reads: no access token, the service defaults' resilience and discovery.
         builder.Services.AddStatisticsClient();
         builder.Services.AddFacilitiesClient();
+        // Facility subscriptions: screens show content only while Info screens (and Website) are in effect.
+        builder.Services.AddFacilityVisibility();
         builder.Services.AddScoped<DisplayContentComposer>();
         builder.Services.AddSingleton<DisplayLastSeen>();
         builder.Services.AddScoped<DisplayService>();

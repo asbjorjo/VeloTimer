@@ -1212,6 +1212,9 @@
   <data name="ScreenNotFoundText" xml:space="preserve"><value>Denne infoskjermen finnes ikke eller er slått av.</value></data>
   <data name="ScreenUnavailableTitle" xml:space="preserve"><value>Skjermen er utilgjengelig</value></data>
   <data name="ScreenUnavailableText" xml:space="preserve"><value>VeloTime kunne ikke laste denne skjermen. Den prøver igjen om litt.</value></data>
+  <data name="ScreenInactiveTitle" xml:space="preserve"><value>Skjermen er ikke aktiv</value></data>
+  <data name="ScreenInactiveText" xml:space="preserve"><value>Denne infoskjermen er ikke aktiv nå. Den starter av seg selv når den slås på.</value></data>
+  <data name="DisplayInactiveBanner" xml:space="preserve"><value>Infoskjermer er slått av for dette anlegget, så skjermene viser en «ikke aktiv»-side. Forhåndsvisningen viser fortsatt innholdet.</value></data>
   <data name="AdminDisplaysGroup" xml:space="preserve"><value>Infoskjermer</value></data>
   <data name="DisplaysTitle" xml:space="preserve"><value>Infoskjermer</value></data>
   <data name="DisplaysListSubtitle" xml:space="preserve"><value>Skjermer for anleggets vestibyle og banekant: topptekst, bunntekst og roterende sider med direkte resultater.</value></data>

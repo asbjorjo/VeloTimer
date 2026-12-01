@@ -646,6 +646,11 @@ banner. Statistics API reads the snapshot through the Facilities API (`module-fa
 deploy Facilities before Statistics API. If Facilities is down, Statistics keeps its last snapshot; a freshly started
 Statistics API that never read one hides every facility until Facilities answers.
 
+While Info screens (or Website) is off, the facility's screens show a "Screen not active" page (`402`) with no data and
+check back every minute or so, so they come back by themselves when it is switched on; the editor's preview still
+works and shows a banner. Displays reads the same snapshot through the Facilities API it already uses; while no
+snapshot was ever read, screens show the usual "unavailable" page and retry.
+
 #### Access control
 
 Keycloak handles sign-in only. Who may do what comes from the Access module (`Module.Access`, schema `access`;

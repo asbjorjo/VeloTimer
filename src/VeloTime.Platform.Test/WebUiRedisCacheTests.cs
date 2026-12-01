@@ -122,11 +122,11 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         Assert.NotNull(ttl);
         Assert.InRange(ttl.Value.TotalSeconds, 27, 30);
         upstream.SetDisplay(user, "ft");
-        // Start the cold host now: its start-up takes seconds on a busy runner and would
-        // otherwise push the L2 read past the 30s expiry.
+        // Start the cold host before the wait: its start-up takes seconds on a loaded runner and would push its first
+        // read past the 30s expiry.
         using (var cold = new UiHost(upstream))
         {
-            _ = cold.Services; // WebApplicationFactory starts the host lazily
+            _ = cold.Services;
             await Task.Delay(TimeSpan.FromSeconds(27) - started.Elapsed);
             Assert.Equal("m", (await ReadDisplay(first, user)).DistanceUnit); // real L1 still warm
             Assert.Equal("m", (await ReadDisplay(cold, user)).DistanceUnit); // real L2 still warm

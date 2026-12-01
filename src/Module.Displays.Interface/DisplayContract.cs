@@ -231,4 +231,9 @@ public static class DisplayErrorCodes
     public const string DependencyUnavailable = "displays.dependency_unavailable";
     /// <summary>The caller lacks <c>displays.manage</c> on the display's facility (or on the platform, for shared images in use elsewhere).</summary>
     public const string Forbidden = "displays.forbidden";
+    /// <summary>
+    /// Info screens (or Website) is not in effect at the display's facility: 402 Payment Required on public screen
+    /// routes, the same code Statistics uses (owner decision 2026-12-01: never 404 for a switched-off facility).
+    /// </summary>
+    public const string FacilityInactive = "facility.subscription_inactive";
 }

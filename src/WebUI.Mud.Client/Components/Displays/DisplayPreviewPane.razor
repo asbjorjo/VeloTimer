@@ -54,6 +54,10 @@
             <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="RefreshAsync" Disabled="_loading">@L["Retry"]</MudButton>
         </MudAlert>
     }
+    @if (_content?.IsInactive == true)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2" data-testid="display-inactive">@L["DisplayInactiveBanner"]</MudAlert>
+    }
     @if (FallsBackToEnglish)
     {
         <MudText Typo="Typo.caption" Class="vt-muted d-block mb-2">@L["DisplaysPreviewLanguageNote"]</MudText>
