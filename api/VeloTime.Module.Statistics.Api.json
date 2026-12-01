@@ -397,6 +397,42 @@
         ]
       }
     },
+    "/api/statistics/admin/storage": {
+      "get": {
+        "tags": [
+          "StatisticsStorage"
+        ],
+        "summary": "Get the database size and the size of every application table and index, in bytes",
+        "description": "Tables are largest first; total = heap + indexes + TOAST. Rows are planner estimates (-1 before the first ANALYZE). Responses are no-store.",
+        "operationId": "GetDatabaseStorage",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatabaseStorageDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/statistics/public/discovery": {
       "get": {
         "tags": [
@@ -3620,6 +3656,88 @@
           }
         }
       },
+      "DatabaseIndexSizeDTO": {
+        "required": [
+          "name",
+          "bytes"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "DatabaseStorageDTO": {
+        "required": [
+          "databaseBytes",
+          "tables"
+        ],
+        "type": "object",
+        "properties": {
+          "databaseBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DatabaseTableSizeDTO"
+            }
+          }
+        }
+      },
+      "DatabaseTableSizeDTO": {
+        "required": [
+          "schema",
+          "table",
+          "totalBytes",
+          "heapBytes",
+          "indexBytes",
+          "toastBytes",
+          "estimatedRows",
+          "indexes"
+        ],
+        "type": "object",
+        "properties": {
+          "schema": {
+            "type": "string"
+          },
+          "table": {
+            "type": "string"
+          },
+          "totalBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "heapBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "indexBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "toastBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "estimatedRows": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "indexes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DatabaseIndexSizeDTO"
+            }
+          }
+        }
+      },
       "DependencySummary": {
         "required": [
           "count",
@@ -5524,6 +5642,9 @@
     },
     {
       "name": "RiderLive"
+    },
+    {
+      "name": "StatisticsStorage"
     },
     {
       "name": "StatsProfiles"

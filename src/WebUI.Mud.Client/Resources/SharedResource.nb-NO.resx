@@ -1702,4 +1702,21 @@
   <data name="AccessAuditKind_token_created" xml:space="preserve"><value>Nøkkel laget</value></data>
   <data name="AccessAuditKind_token_revoked" xml:space="preserve"><value>Nøkkel trukket tilbake</value></data>
   <data name="AccessAuditKind_token_used" xml:space="preserve"><value>Nøkkel sist brukt</value></data>
+  <data name="DatabaseStorage" xml:space="preserve"><value>Databaselagring</value></data>
+  <data name="DatabaseStorageHelp" xml:space="preserve"><value>Diskplass brukt av databasen, tabellene og indeksene deres, slik PostgreSQL rapporterer det.</value></data>
+  <data name="DatabaseStorageDatabase" xml:space="preserve"><value>Database</value></data>
+  <data name="DatabaseStorageStatistics" xml:space="preserve"><value>Statistikkskjema</value></data>
+  <data name="DatabaseStorageIndexes" xml:space="preserve"><value>Indekser</value></data>
+  <data name="DatabaseStorageIndexShare" xml:space="preserve"><value>{0} % av alle tabeller</value></data>
+  <data name="DatabaseStorageTables" xml:space="preserve"><value>Tabeller</value></data>
+  <data name="DatabaseStorageNoTables" xml:space="preserve"><value>Ingen tabeller</value></data>
+  <data name="DatabaseStorageTable" xml:space="preserve"><value>Tabell</value></data>
+  <data name="DatabaseStorageRows" xml:space="preserve"><value>Rader (anslag)</value></data>
+  <data name="DatabaseStorageHeap" xml:space="preserve"><value>Data</value></data>
+  <data name="DatabaseStorageTotal" xml:space="preserve"><value>Totalt</value></data>
+  <data name="DatabaseStorageRowsHelp" xml:space="preserve"><value>Antall rader er anslag fra PostgreSQL og oppdateres av ANALYZE. Velg en tabell for å se indeksene.</value></data>
+  <data name="DatabaseStorageIndexesOf" xml:space="preserve"><value>Indekser for {0}</value></data>
+  <data name="DatabaseStorageNoIndexes" xml:space="preserve"><value>Tabellen har ingen indekser</value></data>
+  <data name="DatabaseStorageSize" xml:space="preserve"><value>Størrelse</value></data>
+  <data name="DatabaseStorageLoadFailed" xml:space="preserve"><value>Kunne ikke laste databaselagring.</value></data>
 </root>

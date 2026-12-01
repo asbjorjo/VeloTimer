@@ -36,6 +36,11 @@ internal static class StatisticsAdministrationEndpoints
             http.Response.Headers.CacheControl = "no-store";
             return Results.Ok(await service.GetRecomputeOverviewAsync(cancellationToken));
         });
+        statistics.MapGet("/storage", async (HttpContext http, IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await service.GetDatabaseStorageAsync(cancellationToken));
+        });
         statistics.MapPost("/recompute/jobs", async (CreateRecomputeJobRequest request, IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.CreateRecomputeJobAsync(request, cancellationToken)));
         statistics.MapGet("/items", async (IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
