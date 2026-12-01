@@ -17,7 +17,7 @@ internal static class BestStatisticsResultsEndpoints
     }
 
     private static async Task<Results<Ok<IReadOnlyList<BestStatisticsResultDTO>>, ProblemHttpResult>> GetBestResults(
-        StatisticsDbContext storage, CancellationToken cancellationToken,
+        StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken,
         Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null)
     {
         if (facilityId == Guid.Empty || (from.HasValue && to.HasValue && from >= to))
@@ -27,6 +27,7 @@ internal static class BestStatisticsResultsEndpoints
             .Where(entry => entry.IsValid && entry.StatsProfile != null && entry.StatsProfile.IsPublic);
         if (facilityId.HasValue)
             entries = entries.Where(entry => entry.FacilityId == facilityId.Value);
+        entries = entries.Visible(await gate.ScopeAsync(cancellationToken));
         if (from.HasValue)
         {
             var start = from.Value.UtcDateTime;

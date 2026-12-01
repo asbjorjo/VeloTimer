@@ -35,13 +35,16 @@ internal static class PublicFacilityStatisticsEndpoints
     // Explicit string parameters document the wire contract in OpenAPI/NSwag; parsing uses the raw
     // single-valued query so malformed or duplicate values produce a 400 ValidationProblem.
     private static async Task<Results<Ok<PublicLatestEntriesDTO>, ValidationProblem>> GetLatest(
-        HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken,
         string facilityId, string? itemId = null, string? limit = null)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (Duplicates(http) is { } duplicates) return duplicates;
         if (!PublicFacilityStatisticsQuery.TryParseLatest(facilityId, Query(http), out var request, out var errors))
             return TypedResults.ValidationProblem(errors);
+        // A facility without Website in effect answers like one with no results, so screens and pages stay calm.
+        if (!await gate.AllowsAsync(request!.FacilityId, cancellationToken))
+            return TypedResults.Ok(new PublicLatestEntriesDTO([]));
 
         var rows = await PublicEntries(storage, request!.FacilityId)
             .Where(entry => entry.StatisticsItemId == request.StatisticsItemId)
@@ -60,7 +63,7 @@ internal static class PublicFacilityStatisticsEndpoints
     }
 
     private static async Task<Results<Ok<PublicLeaderboardDTO>, ValidationProblem>> GetLeaderboard(
-        HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
+        HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration, FacilityGate gate,
         CancellationToken cancellationToken,
         string facilityId, string? itemId = null, string? from = null, string? to = null, string? limit = null)
     {
@@ -68,6 +71,8 @@ internal static class PublicFacilityStatisticsEndpoints
         if (Duplicates(http) is { } duplicates) return duplicates;
         if (!PublicFacilityStatisticsQuery.TryParseLeaderboard(facilityId, Query(http), out var request, out var errors))
             return TypedResults.ValidationProblem(errors);
+        if (!await gate.AllowsAsync(request!.FacilityId, cancellationToken))
+            return TypedResults.Ok(new PublicLeaderboardDTO([]));
 
         // All-time boards change slowly and are polled by every screen showing them; windowed boards
         // (today, this season) stay live.
@@ -128,17 +133,17 @@ internal static class PublicFacilityStatisticsEndpoints
 
     private static Task<Results<Ok<PublicLapTotalsDTO>, ValidationProblem, ProblemHttpResult>> GetLapTotals(
         HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
-        ILoggerFactory loggerFactory, CancellationToken cancellationToken,
+        ILoggerFactory loggerFactory, FacilityGate gate, CancellationToken cancellationToken,
         string facilityId, string? from = null, string? to = null, string? limit = null, string? measure = null) =>
-        LapTotalsResponseAsync(http, storage, cache, configuration, loggerFactory, cancellationToken,
+        LapTotalsResponseAsync(http, storage, cache, configuration, loggerFactory, gate, cancellationToken,
             (out PublicLapTotalsRequest? request, out Dictionary<string, string[]> errors) =>
                 PublicFacilityStatisticsQuery.TryParseLapTotals(facilityId, Query(http), out request, out errors));
 
     private static Task<Results<Ok<PublicLapTotalsDTO>, ValidationProblem, ProblemHttpResult>> GetAllFacilityLapTotals(
         HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
-        ILoggerFactory loggerFactory, CancellationToken cancellationToken,
+        ILoggerFactory loggerFactory, FacilityGate gate, CancellationToken cancellationToken,
         string? from = null, string? to = null, string? limit = null, string? measure = null) =>
-        LapTotalsResponseAsync(http, storage, cache, configuration, loggerFactory, cancellationToken,
+        LapTotalsResponseAsync(http, storage, cache, configuration, loggerFactory, gate, cancellationToken,
             (out PublicLapTotalsRequest? request, out Dictionary<string, string[]> errors) =>
                 PublicFacilityStatisticsQuery.TryParseAllFacilityLapTotals(Query(http), out request, out errors));
 
@@ -146,28 +151,33 @@ internal static class PublicFacilityStatisticsEndpoints
 
     private static async Task<Results<Ok<PublicLapTotalsDTO>, ValidationProblem, ProblemHttpResult>> LapTotalsResponseAsync(
         HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
-        ILoggerFactory loggerFactory, CancellationToken cancellationToken, LapTotalsParser parse)
+        ILoggerFactory loggerFactory, FacilityGate gate, CancellationToken cancellationToken, LapTotalsParser parse)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (Duplicates(http) is { } duplicates) return duplicates;
         if (!parse(out var request, out var errors))
             return TypedResults.ValidationProblem(errors);
 
+        // A hidden facility answers like one with no laps; all-facility totals cover only the visible facilities. The
+        // cache keys carry the visibility, so a cached answer never outlives a subscription change.
+        var visible = await gate.ScopeAsync(cancellationToken);
+        var (facilities, scope) = request!.FacilityId is { } facility
+            ? visible.Allows(facility) ? (FacilityScope.All, facility.ToString("N")) : (FacilityScope.Of([]), $"{facility:N}:hidden")
+            : (visible, $"all:{visible.Fingerprint}");
         var logger = loggerFactory.CreateLogger("PublicFacilityStatistics");
-        var scope = request!.FacilityId is { } facility ? facility.ToString("N") : "all";
         var snapshot = request.To is not null
-            ? await LapTotalsAsync(storage, request, logger, cancellationToken)
+            ? await LapTotalsAsync(storage, request, facilities, logger, cancellationToken)
             : request.From is { } from
                 // Windows running up to now (today, this season) are polled by Today and info screens; a short
                 // reuse keeps one grouped pass per window, not one per viewer.
                 ? await PublicLeaderboardCache.GetOrComputeLiveAsync(cache, configuration,
                     $"lap-totals:{scope}:{from.UtcTicks}:{request.Measure}:{request.Limit}",
-                    token => LapTotalsAsync(storage, request, logger, token), cancellationToken)
+                    token => LapTotalsAsync(storage, request, facilities, logger, token), cancellationToken)
                 : await PublicLeaderboardCache.GetOrComputeAsync(cache, configuration,
                     request.FacilityId is null
-                        ? $"lap-totals:all:{request.Measure}:{request.Limit}"
+                        ? $"lap-totals:{scope}:{request.Measure}:{request.Limit}"
                         : $"facility-lap-totals:{scope}:{request.Measure}:{request.Limit}",
-                    token => LapTotalsAsync(storage, request, logger, token), cancellationToken);
+                    token => LapTotalsAsync(storage, request, facilities, logger, token), cancellationToken);
         if (snapshot.Problem is { } problem) return TypedResults.Problem(problem, statusCode: 409);
         return TypedResults.Ok(new PublicLapTotalsDTO(snapshot.IsAvailable, snapshot.StatisticsItemId,
             snapshot.Rows.Select(row => new PublicLapTotalsRowDTO(row.Rank, row.ProfileName, row.LapCount, row.TotalDistanceMetres)).ToList()));
@@ -178,7 +188,7 @@ internal static class PublicFacilityStatisticsEndpoints
     /// also detects uncountable snapshots; ranking happens in memory over one row per public profile.
     /// </summary>
     private static async Task<LapTotalsSnapshot> LapTotalsAsync(StatisticsDbContext storage, PublicLapTotalsRequest request,
-        ILogger logger, CancellationToken cancellationToken)
+        FacilityScope facilities, ILogger logger, CancellationToken cancellationToken)
     {
         var items = await LapDistance.FindByNameAsync(storage, LapDistance.DefaultItemName, cancellationToken);
         if (items.Count == 0) return new LapTotalsSnapshot { IsAvailable = false };
@@ -190,7 +200,7 @@ internal static class PublicFacilityStatisticsEndpoints
 
         var item = items[0];
         var entries = Window(PublicEntries(storage, request.FacilityId)
-            .Where(entry => entry.StatisticsItemId == item.Id), request.From, request.To);
+            .Where(entry => entry.StatisticsItemId == item.Id), request.From, request.To).Visible(facilities);
         var totals = await LapDistance.PerProfileAsync(entries, item, cancellationToken);
         if (totals.Any(row => row.Uncountable != 0))
         {

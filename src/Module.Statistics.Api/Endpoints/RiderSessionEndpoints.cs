@@ -146,38 +146,38 @@ internal static class RiderSessionEndpoints
 
     private static async Task<Results<Ok<RiderItemTrendDTO>, ProblemHttpResult, ForbidHttpResult>> RiderTrend(
         Guid riderId, Guid statisticsItemId, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access,
-        StatisticsDbContext storage, CancellationToken cancellationToken, int limit = 30) =>
+        StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken, int limit = 30) =>
         await MayViewAsync(riderId, user, access, cancellationToken)
-            ? await TrendOf(riderId, statisticsItemId, http, storage, cancellationToken, limit)
+            ? await TrendOf(riderId, await gate.ScopeAsync(cancellationToken), statisticsItemId, http, storage, cancellationToken, limit)
             : TypedResults.Forbid();
 
     private static async Task<Results<Ok<RiderSessionsPageDTO>, ProblemHttpResult, ForbidHttpResult>> RiderList(
-        Guid riderId, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage,
+        Guid riderId, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage, FacilityGate gate,
         CancellationToken cancellationToken, Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null,
         int offset = 0, int pageSize = 20) =>
         await MayViewAsync(riderId, user, access, cancellationToken)
-            ? await ListOf(riderId, http, storage, cancellationToken, facilityId, from, to, offset, pageSize)
+            ? await ListOf(riderId, await gate.ScopeAsync(cancellationToken), http, storage, cancellationToken, facilityId, from, to, offset, pageSize)
             : TypedResults.Forbid();
 
     private static async Task<Results<Ok<RiderSessionDetailDTO>, NotFound, ForbidHttpResult>> RiderGet(
-        Guid riderId, Guid id, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage,
+        Guid riderId, Guid id, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage, FacilityGate gate,
         CancellationToken cancellationToken) =>
         await MayViewAsync(riderId, user, access, cancellationToken)
-            ? await GetOf(riderId, id, http, storage, cancellationToken)
+            ? await GetOf(riderId, await gate.ScopeAsync(cancellationToken), id, http, storage, cancellationToken)
             : TypedResults.Forbid();
 
     private static async Task<Results<Ok<IReadOnlyList<RiderSessionEntryDTO>>, NotFound, ForbidHttpResult>> RiderListEntries(
-        Guid riderId, Guid id, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage,
+        Guid riderId, Guid id, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage, FacilityGate gate,
         CancellationToken cancellationToken, Guid? statisticsItemId = null) =>
         await MayViewAsync(riderId, user, access, cancellationToken)
-            ? await EntriesOf(riderId, id, http, storage, cancellationToken, statisticsItemId)
+            ? await EntriesOf(riderId, await gate.ScopeAsync(cancellationToken), id, http, storage, cancellationToken, statisticsItemId)
             : TypedResults.Forbid();
 
     private static async Task<Results<Ok<RiderSessionSamplesDTO>, NotFound, ForbidHttpResult>> RiderListSamples(
-        Guid riderId, Guid id, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage,
+        Guid riderId, Guid id, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage, FacilityGate gate,
         CancellationToken cancellationToken) =>
         await MayViewAsync(riderId, user, access, cancellationToken)
-            ? await SamplesOf(riderId, id, http, storage, cancellationToken)
+            ? await SamplesOf(riderId, await gate.ScopeAsync(cancellationToken), id, http, storage, cancellationToken)
             : TypedResults.Forbid();
 
     private static async Task<Results<Ok<RiderSessionItemsDTO>, ForbidHttpResult>> GetSelectedItems(
@@ -212,14 +212,14 @@ internal static class RiderSessionEndpoints
     }
 
     private static async Task<Results<Ok<RiderSessionsPageDTO>, ProblemHttpResult, ForbidHttpResult>> List(
-        ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken,
         Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, int offset = 0, int pageSize = 20) =>
         Rider(user) is { } rider
-            ? await ListOf(rider, http, storage, cancellationToken, facilityId, from, to, offset, pageSize)
+            ? await ListOf(rider, await gate.ScopeAsync(cancellationToken), http, storage, cancellationToken, facilityId, from, to, offset, pageSize)
             : TypedResults.Forbid();
 
     private static async Task<Results<Ok<RiderSessionsPageDTO>, ProblemHttpResult, ForbidHttpResult>> ListOf(
-        Guid rider, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        Guid rider, FacilityScope scope, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
         Guid? facilityId, DateTimeOffset? from, DateTimeOffset? to, int offset, int pageSize)
     {
         if (offset < 0 || pageSize is < 1 or > MaxPageSize || offset > int.MaxValue - pageSize || facilityId == Guid.Empty
@@ -228,7 +228,7 @@ internal static class RiderSessionEndpoints
                 detail: $"Use a nonnegative offset, a page size of 1-{MaxPageSize}, a nonempty facility ID and from before to.");
         http.Response.Headers.CacheControl = "no-store";
 
-        var query = Owned(storage, rider).Where(s => s.ValidEntryCount > 0);
+        var query = Owned(storage, rider, scope).Where(s => s.ValidEntryCount > 0);
         if (facilityId is { } facility) query = query.Where(s => s.FacilityId == facility);
         if (from is { } start) { var utc = start.UtcDateTime; query = query.Where(s => s.TimeEnd >= utc); }
         if (to is { } end) { var utc = end.UtcDateTime; query = query.Where(s => s.TimeStart < utc); }
@@ -242,14 +242,14 @@ internal static class RiderSessionEndpoints
     }
 
     private static async Task<Results<Ok<RiderSessionDetailDTO>, NotFound, ForbidHttpResult>> Get(
-        Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken) =>
-        Rider(user) is { } rider ? await GetOf(rider, id, http, storage, cancellationToken) : TypedResults.Forbid();
+        Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken) =>
+        Rider(user) is { } rider ? await GetOf(rider, await gate.ScopeAsync(cancellationToken), id, http, storage, cancellationToken) : TypedResults.Forbid();
 
     private static async Task<Results<Ok<RiderSessionDetailDTO>, NotFound, ForbidHttpResult>> GetOf(
-        Guid rider, Guid id, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
+        Guid rider, FacilityScope scope, Guid id, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
     {
         http.Response.Headers.CacheControl = "no-store";
-        if (await Owned(storage, rider).SingleOrDefaultAsync(s => s.Id == id, cancellationToken) is not { } session)
+        if (await Owned(storage, rider, scope).SingleOrDefaultAsync(s => s.Id == id, cancellationToken) is not { } session)
             return TypedResults.NotFound();
 
         var entries = await storage.Set<StatisticsEntry>().AsNoTracking()
@@ -262,13 +262,13 @@ internal static class RiderSessionEndpoints
             .ToListAsync(cancellationToken);
         var itemIds = entries.Select(e => e.StatisticsItemId).Distinct().ToList();
         var riderValid = storage.Set<StatisticsEntry>().AsNoTracking()
-            .Where(e => e.StatsProfileUserId == rider && e.IsValid && itemIds.Contains(e.StatisticsItemId));
+            .Where(e => e.StatsProfileUserId == rider && e.IsValid && itemIds.Contains(e.StatisticsItemId)).Visible(scope);
         var allTime = (await riderValid.GroupBy(e => e.StatisticsItemId)
                 .Select(g => g.OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id)
                     .Select(e => new { e.StatisticsItemId, e.Id }).First())
                 .ToListAsync(cancellationToken))
             .ToDictionary(b => b.StatisticsItemId, b => b.Id);
-        var previous = await PreviousBestsAsync(storage, rider, session, itemIds, cancellationToken);
+        var previous = await PreviousBestsAsync(storage, rider, scope, session, itemIds, cancellationToken);
         var bests = entries.GroupBy(e => e.StatisticsItemId)
             .Select(group =>
             {
@@ -287,16 +287,16 @@ internal static class RiderSessionEndpoints
     }
 
     private static async Task<Results<Ok<IReadOnlyList<RiderSessionEntryDTO>>, NotFound, ForbidHttpResult>> ListEntries(
-        Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken,
         Guid? statisticsItemId = null) =>
-        Rider(user) is { } rider ? await EntriesOf(rider, id, http, storage, cancellationToken, statisticsItemId) : TypedResults.Forbid();
+        Rider(user) is { } rider ? await EntriesOf(rider, await gate.ScopeAsync(cancellationToken), id, http, storage, cancellationToken, statisticsItemId) : TypedResults.Forbid();
 
     private static async Task<Results<Ok<IReadOnlyList<RiderSessionEntryDTO>>, NotFound, ForbidHttpResult>> EntriesOf(
-        Guid rider, Guid id, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        Guid rider, FacilityScope scope, Guid id, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
         Guid? statisticsItemId)
     {
         http.Response.Headers.CacheControl = "no-store";
-        if (!await Owned(storage, rider).AnyAsync(s => s.Id == id, cancellationToken)) return TypedResults.NotFound();
+        if (!await Owned(storage, rider, scope).AnyAsync(s => s.Id == id, cancellationToken)) return TypedResults.NotFound();
         var query = storage.Set<StatisticsEntry>().AsNoTracking().Where(e => e.SessionId == id && e.StatsProfileUserId == rider);
         if (statisticsItemId is { } item) query = query.Where(e => e.StatisticsItemId == item);
         var entries = await query.ToListAsync(cancellationToken);
@@ -308,14 +308,14 @@ internal static class RiderSessionEndpoints
     }
 
     private static async Task<Results<Ok<RiderSessionSamplesDTO>, NotFound, ForbidHttpResult>> ListSamples(
-        Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken) =>
-        Rider(user) is { } rider ? await SamplesOf(rider, id, http, storage, cancellationToken) : TypedResults.Forbid();
+        Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken) =>
+        Rider(user) is { } rider ? await SamplesOf(rider, await gate.ScopeAsync(cancellationToken), id, http, storage, cancellationToken) : TypedResults.Forbid();
 
     private static async Task<Results<Ok<RiderSessionSamplesDTO>, NotFound, ForbidHttpResult>> SamplesOf(
-        Guid rider, Guid id, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
+        Guid rider, FacilityScope scope, Guid id, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
     {
         http.Response.Headers.CacheControl = "no-store";
-        if (!await Owned(storage, rider).AnyAsync(s => s.Id == id, cancellationToken)) return TypedResults.NotFound();
+        if (!await Owned(storage, rider, scope).AnyAsync(s => s.Id == id, cancellationToken)) return TypedResults.NotFound();
         var samples = await storage.Set<Sample>().AsNoTracking().Where(s => s.SessionId == id)
             .OrderBy(s => s.TimeStart).ThenBy(s => s.Id).Take(MaxSamples + 1).ToListAsync(cancellationToken);
         var truncated = samples.Count > MaxSamples;
@@ -332,10 +332,10 @@ internal static class RiderSessionEndpoints
     /// result for the item. Sessions of one rider do not overlap, so earlier sessions start before this one.
     /// </summary>
     private static async Task<Dictionary<Guid, PreviousBest>> PreviousBestsAsync(StatisticsDbContext storage, Guid rider,
-        RidingSession session, List<Guid> itemIds, CancellationToken cancellationToken)
+        FacilityScope scope, RidingSession session, List<Guid> itemIds, CancellationToken cancellationToken)
     {
         if (itemIds.Count == 0) return [];
-        var earlier = Owned(storage, rider).Where(s => s.TimeStart < session.TimeStart && s.Id != session.Id);
+        var earlier = Owned(storage, rider, scope).Where(s => s.TimeStart < session.TimeStart && s.Id != session.Id);
         var bests = await storage.Set<StatisticsEntry>().AsNoTracking()
             .Where(e => e.StatsProfileUserId == rider && e.IsValid && itemIds.Contains(e.StatisticsItemId))
             .Join(earlier, e => e.SessionId, s => s.Id, (e, s) => new { e.StatisticsItemId, e.SessionId, s.TimeStart, e.Duration, e.TimeEnd, e.Id })
@@ -351,12 +351,12 @@ internal static class RiderSessionEndpoints
     }
 
     private static async Task<Results<Ok<RiderItemTrendDTO>, ProblemHttpResult, ForbidHttpResult>> Trend(
-        Guid statisticsItemId, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        Guid statisticsItemId, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken,
         int limit = 30) =>
-        Rider(user) is { } rider ? await TrendOf(rider, statisticsItemId, http, storage, cancellationToken, limit) : TypedResults.Forbid();
+        Rider(user) is { } rider ? await TrendOf(rider, await gate.ScopeAsync(cancellationToken), statisticsItemId, http, storage, cancellationToken, limit) : TypedResults.Forbid();
 
     private static async Task<Results<Ok<RiderItemTrendDTO>, ProblemHttpResult, ForbidHttpResult>> TrendOf(
-        Guid rider, Guid statisticsItemId, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        Guid rider, FacilityScope scope, Guid statisticsItemId, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
         int limit)
     {
         if (statisticsItemId == Guid.Empty || limit is < 1 or > MaxTrendSessions)
@@ -365,7 +365,7 @@ internal static class RiderSessionEndpoints
         http.Response.Headers.CacheControl = "no-store";
         var points = await storage.Set<StatisticsEntry>().AsNoTracking()
             .Where(e => e.StatsProfileUserId == rider && e.IsValid && e.StatisticsItemId == statisticsItemId)
-            .Join(Owned(storage, rider), e => e.SessionId, s => s.Id, (e, s) => new { e.SessionId, s.TimeStart, e.Duration, e.Speed, e.TimeEnd, e.Id })
+            .Join(Owned(storage, rider, scope), e => e.SessionId, s => s.Id, (e, s) => new { e.SessionId, s.TimeStart, e.Duration, e.Speed, e.TimeEnd, e.Id })
             .GroupBy(e => new { e.SessionId, e.TimeStart })
             .Select(g => g.OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id)
                 .Select(e => new { e.SessionId, e.TimeStart, e.Duration, e.Speed }).First())
@@ -375,8 +375,9 @@ internal static class RiderSessionEndpoints
             .Select(p => new RiderSessionBestPointDTO(p.SessionId, Utc(p.TimeStart), p.Duration, p.Speed)).ToList()));
     }
 
-    private static IQueryable<RidingSession> Owned(StatisticsDbContext storage, Guid rider) =>
-        storage.Set<RidingSession>().AsNoTracking().Where(s => s.StatsProfileUserId == rider);
+    /// <summary>The rider's sessions at facilities in <paramref name="scope"/>; others answer as if they did not exist.</summary>
+    private static IQueryable<RidingSession> Owned(StatisticsDbContext storage, Guid rider, FacilityScope scope) =>
+        storage.Set<RidingSession>().AsNoTracking().Where(s => s.StatsProfileUserId == rider).Visible(scope);
 
     internal static async Task<Dictionary<Guid, List<RiderSessionItemDTO>>> ItemsAsync(StatisticsDbContext storage, Guid rider,
         List<Guid> sessionIds, CancellationToken cancellationToken)

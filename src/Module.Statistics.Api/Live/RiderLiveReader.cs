@@ -6,15 +6,18 @@ using VeloTime.Module.Statistics.Storage;
 
 namespace VeloTime.Module.Statistics.Api.Live;
 
-/// <summary>Reads a rider's live session: their latest owned session whose last passing is less than the gap ago.</summary>
+/// <summary>
+/// Reads a rider's live session: their latest owned session whose last passing is less than the gap ago, at a facility
+/// in <c>scope</c> (sessions at facilities without Website in effect are not live for anyone but platform admins).
+/// </summary>
 internal static class RiderLiveReader
 {
-    internal static async Task<RiderLiveSessionDTO?> ReadAsync(StatisticsDbContext storage, Guid rider, TimeSpan gap,
-        DateTime nowUtc, DateTime? sinceUtc, CancellationToken cancellationToken)
+    internal static async Task<RiderLiveSessionDTO?> ReadAsync(StatisticsDbContext storage, Guid rider, FacilityScope scope,
+        TimeSpan gap, DateTime nowUtc, DateTime? sinceUtc, CancellationToken cancellationToken)
     {
         var openSince = nowUtc - gap;
         var session = await storage.Set<RidingSession>().AsNoTracking()
-            .Where(s => s.StatsProfileUserId == rider && s.TimeEnd >= openSince)
+            .Where(s => s.StatsProfileUserId == rider && s.TimeEnd >= openSince).Visible(scope)
             .OrderByDescending(s => s.TimeEnd).ThenByDescending(s => s.Id)
             .FirstOrDefaultAsync(cancellationToken);
         if (session is null) return null;

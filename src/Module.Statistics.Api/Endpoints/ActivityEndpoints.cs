@@ -20,7 +20,7 @@ internal static class ActivityEndpoints
     }
 
     private static async Task<Results<Ok<ActivitySummaryDTO>, ProblemHttpResult>> GetActivity(
-        HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken,
         DateTimeOffset from, DateTimeOffset? to = null, Guid? facilityId = null)
     {
         var now = (http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
@@ -37,6 +37,7 @@ internal static class ActivityEndpoints
                 .Any(profile => profile.UserId == session.StatsProfileUserId && profile.IsPublic));
         if (facilityId.HasValue)
             sessions = sessions.Where(session => session.FacilityId == facilityId.Value);
+        sessions = sessions.Visible(await gate.ScopeAsync(cancellationToken));
 
         var rows = await sessions
             .Select(session => new { session.StatsProfileUserId, session.TimeEnd, session.DistanceMetres })

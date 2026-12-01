@@ -31,6 +31,7 @@ internal sealed class PublicStatisticsTestHost : IAsyncDisposable
     public readonly PointDependencies Points = new();
     public readonly SqlCapture Sql = new();
     private StatisticsApiFactory root = null!;
+    public TestFacilityVisibilityState Visibility => root.Visibility;
     public WebApplicationFactory<Program> App { get; private set; } = null!;
     private string? adminConnection;
     private string? database;
@@ -63,6 +64,7 @@ internal sealed class PublicStatisticsTestHost : IAsyncDisposable
             host.Points.Names[Start] = "Start";
             host.Points.Names[End] = "Finish";
             host.root = new StatisticsApiFactory { PostgreSqlConnectionString = connection, PublicLeaderboardCacheSeconds = hallOfFameCacheSeconds };
+            host.root.Visibility.Known = () => host.Points.Facilities.Values.OfType<Guid>().ToList();
             host.App = host.root.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             {
                 foreach (var descriptor in services.Where(service =>
@@ -157,6 +159,9 @@ internal sealed class PublicStatisticsTestHost : IAsyncDisposable
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
             CancellationToken cancellationToken = default)
         {
+            // The visibility stand-in's own lookups are not part of the endpoint under test.
+            if (command.CommandText.Contains(TestFacilityVisibility.Tag, StringComparison.Ordinal))
+                return ValueTask.FromResult(result);
             Commands.Enqueue((command.CommandText,
                 command.Parameters.Cast<DbParameter>().Select(parameter => parameter.Value).ToArray()));
             return ValueTask.FromResult(result);

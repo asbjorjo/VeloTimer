@@ -85,30 +85,30 @@ internal static class RiderLiveEndpoints
     }
 
     private static Results<ServerSentEventsResult<string>, ForbidHttpResult, StatusCodeHttpResult> Stream(
-        ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, RiderLiveBroker broker,
+        ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, RiderLiveBroker broker,
         IOptions<RiderLiveOptions> options, IOptions<JsonOptions> json, Metrics metrics, TimeProvider time,
         CancellationToken cancellationToken)
     {
         if (RiderSessionEndpoints.Rider(user) is not { } rider) return TypedResults.Forbid();
-        return Open([rider], rider, coach: false, null, http, storage, broker, options, json, metrics, time, cancellationToken);
+        return Open([rider], rider, coach: false, null, http, storage, gate, broker, options, json, metrics, time, cancellationToken);
     }
 
     private static async Task<Results<ServerSentEventsResult<string>, ForbidHttpResult, StatusCodeHttpResult>> StreamRider(
         Guid riderId, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage,
-        RiderLiveBroker broker, IOptions<RiderLiveOptions> options, IOptions<JsonOptions> json, Metrics metrics, TimeProvider time,
+        FacilityGate gate, RiderLiveBroker broker, IOptions<RiderLiveOptions> options, IOptions<JsonOptions> json, Metrics metrics, TimeProvider time,
         CancellationToken cancellationToken)
     {
         if (RiderSessionEndpoints.Rider(user) is not { } caller) return TypedResults.Forbid();
         if (!await MayViewAllAsync([riderId], user, caller, access.GetAsync, cancellationToken)) return TypedResults.Forbid();
         // The rider watching themself here is an own stream; anyone else's is a coach stream that re-checks the grant.
         var coach = caller != riderId;
-        return Open([riderId], caller, coach, coach ? Recheck([riderId], user, caller, access) : null, http, storage, broker,
+        return Open([riderId], caller, coach, coach ? Recheck([riderId], user, caller, access) : null, http, storage, gate, broker,
             options, json, metrics, time, cancellationToken);
     }
 
     private static async Task<Results<ServerSentEventsResult<string>, ProblemHttpResult, ForbidHttpResult, StatusCodeHttpResult>> StreamSquad(
-        ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage, RiderLiveBroker broker,
-        IOptions<RiderLiveOptions> options, IOptions<JsonOptions> json, Metrics metrics, TimeProvider time,
+        ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage, FacilityGate gate,
+        RiderLiveBroker broker, IOptions<RiderLiveOptions> options, IOptions<JsonOptions> json, Metrics metrics, TimeProvider time,
         CancellationToken cancellationToken, string? riders = null)
     {
         if (RiderSessionEndpoints.Rider(user) is not { } caller) return TypedResults.Forbid();
@@ -116,7 +116,7 @@ internal static class RiderLiveEndpoints
             return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
                 detail: $"Pass riders as 1-{RiderLiveOptions.MaxSquadRiders} comma-separated rider ids.");
         if (!await MayViewAllAsync(ids, user, caller, access.GetAsync, cancellationToken)) return TypedResults.Forbid();
-        var result = Open(ids, caller, coach: true, Recheck(ids, user, caller, access), http, storage, broker, options, json,
+        var result = Open(ids, caller, coach: true, Recheck(ids, user, caller, access), http, storage, gate, broker, options, json,
             metrics, time, cancellationToken);
         return result.Result switch
         {
@@ -128,7 +128,7 @@ internal static class RiderLiveEndpoints
 
     private static Results<ServerSentEventsResult<string>, ForbidHttpResult, StatusCodeHttpResult> Open(
         IReadOnlyList<Guid> riders, Guid caller, bool coach, Func<CancellationToken, Task<bool>>? stillAllowed, HttpContext http,
-        StatisticsDbContext storage, RiderLiveBroker broker, IOptions<RiderLiveOptions> options, IOptions<JsonOptions> json,
+        StatisticsDbContext storage, FacilityGate gate, RiderLiveBroker broker, IOptions<RiderLiveOptions> options, IOptions<JsonOptions> json,
         Metrics metrics, TimeProvider time, CancellationToken cancellationToken)
     {
         if (broker.TryOpen(riders, caller, coach) is not { } subscription)
@@ -138,8 +138,9 @@ internal static class RiderLiveEndpoints
         http.Response.Headers["X-Accel-Buffering"] = "no";
         var resume = DateTimeOffset.TryParse(http.Request.Headers["Last-Event-ID"].ToString(), CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var after) ? after : (DateTimeOffset?)null;
-        var stream = new RiderLiveStream(storage, riders, subscription, options.Value, json.Value.SerializerOptions, metrics, time,
-            stillAllowed);
+        var user = http.User;
+        var stream = new RiderLiveStream(storage, token => gate.RecheckAsync(user, token), riders, subscription, options.Value,
+            json.Value.SerializerOptions, metrics, time, stillAllowed);
         return TypedResults.ServerSentEvents(stream.RunAsync(resume, cancellationToken));
     }
 
@@ -193,30 +194,30 @@ internal static class RiderLiveEndpoints
     }
 
     private static async Task<Results<Ok<RiderLiveSessionDTO>, NoContent, StatusCodeHttpResult, ForbidHttpResult>> GetSession(
-        ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, IOptions<RiderLiveOptions> options,
+        ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, IOptions<RiderLiveOptions> options,
         IOptions<JsonOptions> json, TimeProvider time, CancellationToken cancellationToken, DateTimeOffset? since = null)
     {
         if (RiderSessionEndpoints.Rider(user) is not { } rider) return TypedResults.Forbid();
-        return await ReadAsync(rider, http, storage, options, json, time, since, cancellationToken);
+        return await ReadAsync(rider, http, storage, await gate.ScopeAsync(cancellationToken), options, json, time, since, cancellationToken);
     }
 
     private static async Task<Results<Ok<RiderLiveSessionDTO>, NoContent, StatusCodeHttpResult, ForbidHttpResult>> GetRiderSession(
         Guid riderId, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage,
-        IOptions<RiderLiveOptions> options, IOptions<JsonOptions> json, TimeProvider time, CancellationToken cancellationToken,
-        DateTimeOffset? since = null)
+        FacilityGate gate, IOptions<RiderLiveOptions> options, IOptions<JsonOptions> json, TimeProvider time,
+        CancellationToken cancellationToken, DateTimeOffset? since = null)
     {
         if (RiderSessionEndpoints.Rider(user) is not { } caller
             || !await MayViewAllAsync([riderId], user, caller, access.GetAsync, cancellationToken))
             return TypedResults.Forbid();
-        return await ReadAsync(riderId, http, storage, options, json, time, since, cancellationToken);
+        return await ReadAsync(riderId, http, storage, await gate.ScopeAsync(cancellationToken), options, json, time, since, cancellationToken);
     }
 
     private static async Task<Results<Ok<RiderLiveSessionDTO>, NoContent, StatusCodeHttpResult, ForbidHttpResult>> ReadAsync(
-        Guid rider, HttpContext http, StatisticsDbContext storage, IOptions<RiderLiveOptions> options, IOptions<JsonOptions> json,
-        TimeProvider time, DateTimeOffset? since, CancellationToken cancellationToken)
+        Guid rider, HttpContext http, StatisticsDbContext storage, FacilityScope scope, IOptions<RiderLiveOptions> options,
+        IOptions<JsonOptions> json, TimeProvider time, DateTimeOffset? since, CancellationToken cancellationToken)
     {
         http.Response.Headers.CacheControl = "no-store";
-        var live = await RiderLiveReader.ReadAsync(storage, rider, options.Value.SessionGap, time.GetUtcNow().UtcDateTime,
+        var live = await RiderLiveReader.ReadAsync(storage, rider, scope, options.Value.SessionGap, time.GetUtcNow().UtcDateTime,
             since?.UtcDateTime, cancellationToken);
         if (live is null) return TypedResults.NoContent();
 

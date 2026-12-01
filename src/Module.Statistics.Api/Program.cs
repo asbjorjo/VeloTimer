@@ -17,6 +17,10 @@ builder.Services.AddHttpClient<ICourseLayoutReferences, CourseLayoutReferences>(
 builder.Services.AddHttpClient<IPublicCoursePointNames, PublicCoursePointNames>(client =>
     client.BaseAddress = new Uri("https+http://module-facilities-api"));
 builder.Services.AddScoped<PublicStatisticsDiscovery>();
+// Facility subscriptions (docs/facility-subscription-plan.md): reads show only facilities with Website in effect.
+builder.Services.AddFacilitiesClient();
+builder.Services.AddFacilityVisibility();
+builder.Services.AddScoped<FacilityGate>();
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("Statistics.Read", policy => policy.RequireAuthenticatedUser());
 

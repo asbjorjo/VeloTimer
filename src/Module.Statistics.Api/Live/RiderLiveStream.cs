@@ -1,6 +1,7 @@
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using VeloTime.Module.Statistics.Api.Endpoints;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Service.Live;
 using VeloTime.Module.Statistics.Storage;
@@ -16,8 +17,11 @@ namespace VeloTime.Module.Statistics.Api.Live;
 /// </summary>
 /// <param name="stillAllowed">Coach streams: re-checks the caller's grants every
 /// <see cref="RiderLiveOptions.GrantRecheckInterval"/>; the stream ends when it returns false.</param>
+/// <param name="scope">The facilities whose sessions may be shown, read again on every refresh so a facility switched off
+/// drops out of the stream (its session reads as ended) and one switched on appears.</param>
 internal sealed class RiderLiveStream(
     StatisticsDbContext storage,
+    Func<CancellationToken, Task<FacilityScope>> scope,
     IReadOnlyList<Guid> riders,
     RiderLiveSubscription subscription,
     RiderLiveOptions options,
@@ -85,13 +89,14 @@ internal sealed class RiderLiveStream(
     {
         storage.ChangeTracker.Clear();
         var now = time.GetUtcNow().UtcDateTime;
+        var visible = await scope(cancellationToken);
         var events = new List<SseItem<string>>();
         // Changed rows of every rider in end-time order, so the last event id a client saw is a safe resume point.
         var changed = new List<(DateTimeOffset TimeEnd, SseItem<string> Item)>();
         foreach (var rider in refresh)
         {
             if (!states.TryGetValue(rider, out var state)) continue;
-            var live = await RiderLiveReader.ReadAsync(storage, rider, options.SessionGap, now, null, cancellationToken);
+            var live = await RiderLiveReader.ReadAsync(storage, rider, visible, options.SessionGap, now, null, cancellationToken);
             state.Diff(live, resumeAfter, json, events, changed);
         }
         events.AddRange(changed.OrderBy(c => c.TimeEnd).Select(c => c.Item));
