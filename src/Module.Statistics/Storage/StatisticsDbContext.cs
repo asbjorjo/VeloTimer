@@ -193,6 +193,12 @@ public class StatisticsDbContext : BaseDbContext
                     .HasFilter("is_valid")
                     .IsCreatedConcurrently()
                     .HasDatabaseName("ix_statistics_entry_hall_of_fame_speed");
+                // StatisticsEntryHours: the triggers recompute one (item, profile, facility, hour) from this range.
+                e.HasIndex(s => new { s.StatisticsItemId, s.StatsProfileUserId, s.FacilityId, s.TimeEnd })
+                    .IncludeProperties(s => new { s.Duration, s.Id, s.DistanceMetres })
+                    .HasFilter("is_valid")
+                    .IsCreatedConcurrently()
+                    .HasDatabaseName("ix_statistics_entry_profile_facility_time");
             }
             // One non-partial B-tree per sort supports both directions and UUID ties.
             e.HasIndex(s => new { s.Duration, s.Id })
@@ -241,6 +247,14 @@ public class StatisticsDbContext : BaseDbContext
             // cascade to entries only need the triggers to subtract them.
             e.HasKey(t => new { t.StatisticsItemId, t.StatsProfileUserId, t.FacilityId });
             e.Property(t => t.PositiveDistanceSum).HasColumnType("numeric");
+        });
+        modelBuilder.Entity<StatisticsEntryHour>(e =>
+        {
+            // Maintained by triggers on statistics_entry (StatisticsEntryHours); no foreign keys, like the totals.
+            // The key serves one facility's window; the item index serves all-facility windows.
+            e.HasKey(h => new { h.StatisticsItemId, h.FacilityId, h.HourStart, h.StatsProfileUserId });
+            e.HasIndex(h => new { h.StatisticsItemId, h.HourStart }).HasDatabaseName("ix_statistics_entry_hour_item_hour");
+            e.Property(h => h.PositiveDistanceSum).HasColumnType("numeric");
         });
         modelBuilder.Entity<StatsProfile>(p =>
         {

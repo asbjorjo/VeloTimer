@@ -103,7 +103,9 @@ entry's `TimeEnd`; an omitted bound is open. An unknown item at the facility ret
   (competition rank by duration: 1, 1, 3), `EntryId`, `ProfileName`, `Duration`, `SpeedMetresPerSecond` and
   `TimeEnd`. Selection and the limit run in SQL. Without `from`, each public profile's best entry is a
   correlated `LIMIT 1` probe on `ix_statistics_entry_hall_of_fame_duration` (which includes `facility_id`), as in the
-  Hall of Fame; with `from`, a per-profile `ROW_NUMBER()` window over the windowed rows.
+  Hall of Fame; with `from`, the window's whole UTC hours come from the hourly rollup (below) and only the partial
+  hours at its edges from the entries, each with a per-profile `ROW_NUMBER()`, merged per profile in memory. A
+  window without a whole hour (and SQLite test hosts) uses one per-profile `ROW_NUMBER()` over the windowed rows.
 - `GET lap-totals?from&to&limit&measure` (operation `GetPublicFacilityLapTotals`, default limit 10, `measure` is
   `laps` (default) or `distance`) returns `PublicLapTotalsDTO(IsAvailable, StatisticsItemId, Rows)` for the default
   lap item. Until the multi-sport default-lap flag exists that is the single item named `Lap`, with the Hall of Fame
@@ -114,8 +116,18 @@ entry's `TimeEnd`; an omitted bound is open. An unknown item at the facility ret
   selected measure), `ProfileName`, `LapCount` (64-bit) and `TotalDistanceMetres`. `laps` orders by count
   descending, then distance descending; `distance` orders by distance descending, then count descending; both then
   by profile name and internal profile UUID. Windowed counts, sums and the uncountable-snapshot check run as one
-  grouped SQL pass per profile; all-time requests read the running totals described under Hall of Fame. Ranking and
-  the limit run in memory over the per-profile totals.
+  grouped SQL pass per profile over the partial edge hours, added to the hourly rollup's sums for the whole hours
+  (a window without a whole hour is one pass over its entries); all-time requests read the running totals described
+  under Hall of Fame. Ranking and the limit run in memory over the per-profile totals.
+
+Hourly rollup: `statistics.statistics_entry_hour` holds one row per item, facility, UTC hour (of `TimeEnd`) and
+profile of valid profile-linked entries, with the hour's best entry (id, duration, end; same order as the
+leaderboard) and the lap-total counters of `statistics_entry_total`. AFTER statement triggers on `statistics_entry`
+(`Storage/StatisticsEntryHours.cs`, installed and backfilled by migration `AddStatisticsEntryHours`) recompute every
+touched hour from the entries in the writer's transaction, under a per-hour transaction advisory lock, reading
+`ix_statistics_entry_profile_facility_time`. A season or custom period then reads rider-hours instead of every
+entry (synthetic 7M entries, laps over a seven-month season: leaderboard 0.5-1.4 s to 31 ms, lap totals 250 ms to
+15 ms).
 
 All-time requests (neither `from` nor `to`) for `leaderboard` and `lap-totals` reuse the computed result per
 facility, item or measure, and limit for `Statistics:PublicLeaderboardCacheSeconds` (default 300; 0 disables), the

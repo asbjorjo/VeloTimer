@@ -80,6 +80,7 @@ internal sealed class PublicStatisticsTestHost : IAsyncDisposable
             var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
             await storage.Database.EnsureCreatedAsync();
             await StatisticsEntryTotals.InstallAsync(storage);
+            await StatisticsEntryHours.InstallAsync(storage);
             return host;
         }
         catch
