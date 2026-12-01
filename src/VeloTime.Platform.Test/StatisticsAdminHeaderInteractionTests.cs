@@ -27,16 +27,17 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         await test.ClickSort("duration");
         Assert.Equal(AdminStatisticsEntriesSort.Duration, test.Last.Sort);
         Assert.Equal(AdminStatisticsEntriesSortOrder.Ascending, test.Last.Order);
+        // Each header edit applies after its 350 ms debounce; wait for it rather than a fixed delay.
         await test.Edit(0, "-00:00:01.0000001");
         await test.WaitForLast(request => request.MinDuration == TimeSpan.FromTicks(-10000001));
-        Assert.Equal(TimeSpan.FromTicks(-10000001), test.Last.MinDuration);
         await test.Edit(1, "00:00:02");
         await test.WaitForLast(request => request.MaxDuration == TimeSpan.FromSeconds(2));
         await test.Validity(false);
         await test.Edit(2, "10");
-        await test.WaitForLast(request => request.MinSpeedMetresPerSecond is not null);
+        await test.WaitForLast(request => request.MinSpeedMetresPerSecond.HasValue);
         await test.Edit(3, "20");
-        await test.WaitForLast(request => request.MaxSpeedMetresPerSecond is not null);
+        await test.WaitForLast(request => request.MaxSpeedMetresPerSecond.HasValue);
+        await test.Settle();
         var criteria = test.Last;
         await test.ClickText("Next results");
         Assert.NotNull(test.Last.Cursor);
@@ -47,7 +48,7 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         await test.ClickText("Refresh");
         Assert.Equal(paged, test.Last);
         await test.Edit(0, "-00:00:02");
-        await test.WaitForLast(request => request.MinDuration == TimeSpan.FromSeconds(-2));
+        await test.Settle();
         criteria = criteria with { MinDuration = TimeSpan.FromSeconds(-2) };
         Assert.Equal(criteria, test.Last); // header edit also resets a previous-page cursor
         await test.ClickSort("duration");
@@ -83,7 +84,7 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         await test.Edit(2, draft);
         Assert.Equal(count, test.Queries.Count); // oninput is not an immediate request
         await test.WaitForQueries(count + 1);
-        await test.Settle(); // no second request follows
+        await test.Settle();
         Assert.Equal(count + 1, test.Queries.Count);
         Assert.Equal(si, test.Last.MinSpeedMetresPerSecond!.Value, 9);
         Assert.Null(test.Last.StatisticsItemId); // unapplied toolbar selection is separate
@@ -115,6 +116,7 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         await test.WaitForLast(request => request.MinSpeedMetresPerSecond is null && request.MaxSpeedMetresPerSecond is null);
         await test.Edit(0, "00:00:02");
         await test.WaitForLast(request => request.MinDuration == TimeSpan.FromSeconds(2));
+        await test.Settle();
         var validRange = test.Last;
         var beforeInvalidDuration = test.Queries.Count;
         foreach (var invalid in new[] { "-00:00:01", "00:", "bad" })
@@ -128,7 +130,7 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         await test.Edit(1, "");
         await test.WaitForLast(request => request.MinDuration is null && request.MaxDuration is null);
         await test.Edit(0, "-00:00:01");
-        await test.Settle();
+        await test.WaitForLast(request => request.MinDuration == TimeSpan.FromSeconds(-1));
         await test.ClickSort("speed");
         var headers = test.Last;
         await test.ClickText("Apply filters");
@@ -381,10 +383,6 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
             Assert.Equal(new bool?[] { null, true, false }, Renderer.Components<MudSelectItem<bool?>>().Select(item => item.Value));
             await select.ValueChanged.InvokeAsync(value);
         });
-        /// <summary>
-        /// Waits past the 350 ms debounce. Use it only to show that no request follows; a fixed wait for an expected
-        /// request is flaky on loaded runners, so wait for that with <see cref="WaitForLast"/> or <see cref="WaitForQueries"/>.
-        /// </summary>
         public async Task Settle() { await Task.Delay(500); await Renderer.Dispatcher.InvokeAsync(Renderer.Check); }
         public async Task WaitForContributionRequests(int count)
         {

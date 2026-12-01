@@ -34,7 +34,10 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
     public static readonly TimeSpan InviteLifetime = TimeSpan.FromDays(7);
     private const int TokenBytes = 32;
 
-    private DateTime Now => time.GetUtcNow().UtcDateTime;
+    /// <summary>The current UTC time at PostgreSQL precision (1 µs), so responses carry the stored value.</summary>
+    private DateTime Now => Microseconds(time.GetUtcNow().UtcDateTime);
+
+    private static DateTime Microseconds(DateTime utc) => new(utc.Ticks - utc.Ticks % TimeSpan.TicksPerMicrosecond, DateTimeKind.Utc);
 
     /// <summary>The permissions <paramref name="userId"/> holds through live grants (realm roles are added by the caller's host).</summary>
     public async Task<AccessSnapshotDTO> SnapshotAsync(Guid userId, CancellationToken cancellationToken)
@@ -125,7 +128,7 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
         if (request.UserId == Guid.Empty) throw new AccessException(AccessProblemCodes.ScopeMismatch, 400, "A user id is required.");
         if (role.ObjectType == AccessObjectTypes.Rider && request.UserId == request.ObjectId)
             throw new AccessException(AccessProblemCodes.ScopeMismatch, 400, "Riders always see their own data.");
-        var expires = request.ExpiresAt?.UtcDateTime;
+        var expires = request.ExpiresAt is { } requested ? Microseconds(requested.UtcDateTime) : (DateTime?)null;
         if (expires is { } end && end <= Now) throw new AccessException(AccessProblemCodes.ScopeMismatch, 400, "The end date is in the past.");
         var name = string.IsNullOrWhiteSpace(request.SubjectName) ? null : request.SubjectName.Trim();
         if (name?.Length > AccessGrantLimits.SubjectNameMaxLength)
@@ -289,7 +292,7 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
         var role = ValidateTarget(request.Role, request.ObjectType, request.ObjectId);
         if (!CanManage(actor, role, request.ObjectId)) throw Forbidden();
         var now = Now;
-        var grantExpires = request.GrantExpiresAt?.UtcDateTime;
+        var grantExpires = request.GrantExpiresAt is { } requested ? Microseconds(requested.UtcDateTime) : (DateTime?)null;
         if (grantExpires is { } end && end <= now) throw new AccessException(AccessProblemCodes.ScopeMismatch, 400, "The end date is in the past.");
 
         var token = Base64Url(RandomNumberGenerator.GetBytes(TokenBytes));
