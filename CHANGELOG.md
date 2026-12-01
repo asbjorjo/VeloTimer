@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.130"></a>
+## [2.1.0-alpha.130](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.130) (2026-12-01)
+
+### Bug Fixes
+
+* **statistics:** probe leaderboards per rider and keep only lap counters per hour ([#291](https://www.github.com/asbjorjo/VeloTimer/issues/291)) ([c957307](https://www.github.com/asbjorjo/VeloTimer/commit/c95730717cc1150bd6373f271318e13bcb559f36))
+
 <a name="2.1.0-alpha.129"></a>
 ## [2.1.0-alpha.129](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.129) (2026-12-01)
 
