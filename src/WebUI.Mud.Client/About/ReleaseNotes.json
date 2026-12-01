@@ -4,14 +4,19 @@
     {
       "date": "2026-12-01",
       "title": {
-        "en": "Yesterday on Today, until the day gets going",
-        "nb": "I går på I dag, til dagen kommer i gang"
+        "en": "Yesterday on Today, and light headers on info screens",
+        "nb": "I går på I dag, og lys topptekst for infoskjermer"
       },
       "items": [
         {
           "audience": "everyone",
           "en": "Before anyone has ridden today, the Today page shows yesterday's fastest times, most laps and activity instead of an empty page, with a note saying so. It switches to today as soon as someone rides.",
           "nb": "Før noen har syklet i dag, viser I dag-siden gårsdagens raskeste tider, flest runder og aktivitet i stedet for en tom side, med en merknad om det. Den bytter til i dag så snart noen sykler."
+        },
+        {
+          "audience": "admins",
+          "en": "Info screens can now have a light header, so dark logos stay visible. Choose the header background under Header and footer in the screen editor, and the footer background too, independent of the screen's light or dark theme.",
+          "nb": "Infoskjermer kan nå ha lys topptekst, slik at mørke logoer synes. Velg bakgrunn for topptekst under Topp- og bunntekst i skjermredigeringen, og bakgrunn for bunntekst også, uavhengig av om skjermen har lyst eller mørkt tema."
         }
       ]
     },

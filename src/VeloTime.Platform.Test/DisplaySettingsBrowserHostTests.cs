@@ -39,6 +39,18 @@ public sealed class DisplaySettingsBrowserHostTests
     public static readonly Guid OtherOwnerId = Guid.Parse("0000000b-0000-0000-0000-00000000000b");
     public const string HarnessIssuer = "https://harness.invalid/realms/velotime";
 
+    private static VeloTime.Module.Displays.Interface.Data.DisplayContentDTO DarkLogoSample(string slug)
+    {
+        var content = DisplaySamples.Content(DateTimeOffset.UtcNow, VeloTime.Module.Displays.Interface.DisplayTheme.Dark, slug: slug);
+        var style = slug == "sample-light-header"
+            ? VeloTime.Module.Displays.Interface.DisplayBarStyle.Light : VeloTime.Module.Displays.Interface.DisplayBarStyle.Standard;
+        return content with
+        {
+            Header = content.Header with { LeftAssetId = DisplaySamples.DarkLogo, Style = style },
+            Footer = content.Footer with { Style = style }
+        };
+    }
+
     [DisplaySettingsBrowserHostFact]
     public async Task HostRealProfileDisplaySettings_ForExternalBrowserControl()
     {
@@ -175,6 +187,8 @@ public sealed class DisplaySettingsBrowserHostTests
             "sample" => DisplaySamples.Content(displayStart),
             "sample-dark" => DisplaySamples.Content(displayStart, VeloTime.Module.Displays.Interface.DisplayTheme.Dark,
                 VeloTime.Module.Displays.Interface.DisplayLanguage.NorwegianBokmal, slug: "sample-dark"),
+            // A dark club logo on the standard (dark) header and on a light header and footer.
+            "sample-dark-logo" or "sample-light-header" => DarkLogoSample(slug),
             _ => null
         });
         builder.Services.AddHttpClient(VeloTime.WebUI.Mud.Displays.DisplayContentReader.ClientName,

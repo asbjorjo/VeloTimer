@@ -1562,6 +1562,15 @@
           "showVeloTimeMark": {
             "type": "boolean",
             "default": true
+          },
+          "style": {
+            "enum": [
+              "standard",
+              "light",
+              "dark"
+            ],
+            "type": "string",
+            "default": "standard"
           }
         }
       },
@@ -1608,6 +1617,15 @@
           "showClock": {
             "type": "boolean",
             "default": false
+          },
+          "style": {
+            "enum": [
+              "standard",
+              "light",
+              "dark"
+            ],
+            "type": "string",
+            "default": "standard"
           }
         }
       },

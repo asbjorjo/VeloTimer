@@ -113,6 +113,7 @@ public static partial class DisplayRules
         Asset(e, "header.leftAssetId", header.LeftAssetId);
         Asset(e, "header.titleAssetId", header.TitleAssetId);
         Asset(e, "header.rightAssetId", header.RightAssetId);
+        if (!Enum.IsDefined(header.Style)) e["header.style"] = [Invalid];
         return header with { Title = title, Subtitle = subtitle };
     }
 
@@ -124,6 +125,7 @@ public static partial class DisplayRules
             return null;
         }
         var text = Text(e, "footer.text", footer.Text, DisplayLimits.MaximumFooterTextLength, required: false);
+        if (!Enum.IsDefined(footer.Style)) e["footer.style"] = [Invalid];
         var sponsors = footer.SponsorAssetIds ?? [];
         if (sponsors.Count > DisplayLimits.MaximumSponsorAssets) e["footer.sponsorAssetIds"] = [TooMany];
         for (var i = 0; i < sponsors.Count; i++) Asset(e, $"footer.sponsorAssetIds[{i}]", sponsors[i]);

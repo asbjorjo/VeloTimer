@@ -1295,6 +1295,15 @@
   <data name="DisplaysTitleImageHelp" xml:space="preserve"><value>Vises i stedet for tittelteksten.</value></data>
   <data name="DisplaysSubtitle" xml:space="preserve"><value>Undertittel</value></data>
   <data name="DisplaysShowClock" xml:space="preserve"><value>Vis klokke</value></data>
+  <data name="DisplaysHeaderStyle" xml:space="preserve"><value>Bakgrunn for topptekst</value></data>
+  <data name="DisplaysHeaderStyleStandard" xml:space="preserve"><value>Standard (mørk)</value></data>
+  <data name="DisplaysHeaderStyleLight" xml:space="preserve"><value>Lys</value></data>
+  <data name="DisplaysHeaderStyleDark" xml:space="preserve"><value>Mørk</value></data>
+  <data name="DisplaysFooterStyle" xml:space="preserve"><value>Bakgrunn for bunntekst</value></data>
+  <data name="DisplaysFooterStyleStandard" xml:space="preserve"><value>Standard (følger temaet)</value></data>
+  <data name="DisplaysFooterStyleLight" xml:space="preserve"><value>Lys</value></data>
+  <data name="DisplaysFooterStyleDark" xml:space="preserve"><value>Mørk</value></data>
+  <data name="DisplaysBarStyleHelp" xml:space="preserve"><value>Velg Lys hvis logoene er mørke og ikke synes mot den mørke topplinjen</value></data>
   <data name="DisplaysFooter" xml:space="preserve"><value>Bunntekst</value></data>
   <data name="DisplaysShowFooter" xml:space="preserve"><value>Vis bunntekst</value></data>
   <data name="DisplaysFooterText" xml:space="preserve"><value>Bunntekst</value></data>

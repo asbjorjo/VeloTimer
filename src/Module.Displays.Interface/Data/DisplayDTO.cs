@@ -1,6 +1,9 @@
 namespace VeloTime.Module.Displays.Interface.Data;
 
-/// <summary>Top bar. Asset ids reference <see cref="DisplayAssetDTO"/>; a title asset replaces the title text.</summary>
+/// <summary>
+/// Top bar. Asset ids reference <see cref="DisplayAssetDTO"/>; a title asset replaces the title text. Style sets the
+/// bar's background independent of the display theme.
+/// </summary>
 public sealed record DisplayHeaderDTO(
     bool Enabled = true,
     Guid? LeftAssetId = null,
@@ -8,14 +11,16 @@ public sealed record DisplayHeaderDTO(
     Guid? TitleAssetId = null,
     string? Subtitle = null,
     Guid? RightAssetId = null,
-    bool ShowClock = false);
+    bool ShowClock = false,
+    DisplayBarStyle Style = DisplayBarStyle.Standard);
 
 public sealed record DisplayFooterDTO(
     bool Enabled = true,
     string? Text = null,
     IReadOnlyList<Guid>? SponsorAssetIds = null,
     bool ShowUpdatedTime = true,
-    bool ShowVeloTimeMark = true);
+    bool ShowVeloTimeMark = true,
+    DisplayBarStyle Style = DisplayBarStyle.Standard);
 
 /// <summary>
 /// A period resolved at request time in the display's time zone. <c>Days</c> is used only by <c>lastNDays</c>;
