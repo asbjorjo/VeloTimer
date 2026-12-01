@@ -35,6 +35,7 @@ using ZiggyCreatures.Caching.Fusion.Serialization.SystemTextJson;
 using StatisticsMetrics = VeloTime.Module.Statistics.Metrics;
 using TimingMetrics = VeloTime.Module.Timing.Metrics;
 using StatisticsSample = VeloTime.Module.Statistics.Model.Sample;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Workers.Test.ReplaySafe;
 
@@ -104,7 +105,7 @@ internal sealed class CurrentPipelineWorld : IPipelineWorld
 
     public static async Task<IPipelineWorld> CreateAsync(Redelivery redelivery)
     {
-        var admin = Environment.GetEnvironmentVariable(RequirementFactAttribute.PostgresVariable)
+        var admin = IntegrationEnvironment.Get(RequirementFactAttribute.PostgresVariable)
                     ?? throw new InvalidOperationException($"{RequirementFactAttribute.PostgresVariable} is not set.");
         var world = new CurrentPipelineWorld(admin, redelivery);
         world.timing = await world.CreateDatabaseAsync("timing");

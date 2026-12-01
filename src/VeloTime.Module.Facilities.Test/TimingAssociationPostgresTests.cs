@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 using VeloTime.Module.Facilities.Model;
 using VeloTime.Module.Facilities.Storage;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Facilities.Test;
 
@@ -11,7 +12,7 @@ public sealed class FacilitiesPostgresFactAttribute : FactAttribute
 {
     public FacilitiesPostgresFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(FacilitiesAssociationDatabase.ConfigurationKey)))
+        if (IntegrationEnvironment.IsMissing(FacilitiesAssociationDatabase.ConfigurationKey))
             Skip = $"Requires {FacilitiesAssociationDatabase.ConfigurationKey} targeting Database=postgres.";
     }
 }
@@ -28,7 +29,7 @@ internal sealed class FacilitiesAssociationDatabase : IAsyncDisposable
 
     public FacilitiesAssociationDatabase()
     {
-        var admin = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable(ConfigurationKey)) { Pooling = false };
+        var admin = new NpgsqlConnectionStringBuilder(IntegrationEnvironment.Get(ConfigurationKey)) { Pooling = false };
         if (admin.Database != "postgres")
             throw new InvalidOperationException($"{ConfigurationKey} must target Database=postgres.");
         adminConnection = admin.ConnectionString;

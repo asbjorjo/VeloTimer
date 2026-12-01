@@ -14,6 +14,7 @@ using VeloTime.Module.Statistics.Service.Recompute;
 using VeloTime.Module.Statistics.Storage;
 using VeloTime.Module.Timing.Interface.Messages;
 using StatisticsMetrics = VeloTime.Module.Statistics.Metrics;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Workers.Test;
 
@@ -48,7 +49,7 @@ public sealed class StatisticsRecomputeOperationsPostgreSqlTests : IAsyncLifetim
 
     public async Task InitializeAsync()
     {
-        admin = Environment.GetEnvironmentVariable("VELOTIME_TEST_STATISTICS_POSTGRES") ?? "";
+        admin = IntegrationEnvironment.Get("VELOTIME_TEST_STATISTICS_POSTGRES") ?? "";
         if (string.IsNullOrWhiteSpace(admin)) return;
         await Sql(admin, $"CREATE DATABASE \"{database}\"");
         connection = new NpgsqlConnectionStringBuilder(admin) { Database = database }.ConnectionString;

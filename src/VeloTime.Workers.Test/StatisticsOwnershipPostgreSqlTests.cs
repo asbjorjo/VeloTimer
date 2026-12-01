@@ -6,6 +6,7 @@ using VeloTime.Module.Statistics.Service;
 using VeloTime.Module.Statistics.Storage;
 using VeloTime.Module.Timing.Interface.Data;
 using VeloTime.Module.Timing.Interface.Messages;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Workers.Test;
 
@@ -13,7 +14,7 @@ public sealed class PostgreSqlStatisticsFactAttribute : FactAttribute
 {
     public PostgreSqlStatisticsFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOTIME_TEST_STATISTICS_POSTGRES")))
+        if (IntegrationEnvironment.IsMissing("VELOTIME_TEST_STATISTICS_POSTGRES"))
             Skip = "Set VELOTIME_TEST_STATISTICS_POSTGRES to run PostgreSQL statistics ownership tests.";
     }
 }
@@ -29,7 +30,7 @@ public sealed class StatisticsOwnershipPostgreSqlTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        adminConnectionString = Environment.GetEnvironmentVariable("VELOTIME_TEST_STATISTICS_POSTGRES") ?? "";
+        adminConnectionString = IntegrationEnvironment.Get("VELOTIME_TEST_STATISTICS_POSTGRES") ?? "";
         if (string.IsNullOrWhiteSpace(adminConnectionString)) return;
         await ExecuteAsync(adminConnectionString, $"CREATE DATABASE \"{databaseName}\"");
         connectionString = new NpgsqlConnectionStringBuilder(adminConnectionString) { Database = databaseName }.ConnectionString;

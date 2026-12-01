@@ -72,7 +72,7 @@ public sealed class TransponderOwnershipService(TimingDbContext storage, IMessag
         var transponder = await FindOrCreateAsync(systemId, cancellationToken);
         if (storage.Entry(transponder).State == EntityState.Detached) storage.Add(transponder);
 
-        var now = DateTime.UtcNow;
+        var now = UtcNowMicroseconds();
         if (!transponder.Owners.Any(owner => owner.OwnerId == ownerId && owner.OwnedFrom <= now && (owner.OwnedTo is null || owner.OwnedTo > now)))
         {
             Validate(transponder, null, ownerId, now, null);
@@ -122,7 +122,7 @@ public sealed class TransponderOwnershipService(TimingDbContext storage, IMessag
         var before = ToDto(owner);
         if (end)
         {
-            var now = DateTime.UtcNow;
+            var now = UtcNowMicroseconds();
             if (owner.OwnedFrom >= now || owner.OwnedTo.HasValue && owner.OwnedTo <= now)
                 throw new ArgumentException("Only an active ownership period can be ended.");
             owner.OwnedTo = now;
@@ -211,4 +211,11 @@ public sealed class TransponderOwnershipService(TimingDbContext storage, IMessag
 
     public static TransponderOwnershipDTO ToDto(TransponderOwner owner) => new(owner.Id, owner.TransponderId, owner.OwnerId,
         new DateTimeOffset(DateTime.SpecifyKind(owner.OwnedFrom, DateTimeKind.Utc)), owner.OwnedTo.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(owner.OwnedTo.Value, DateTimeKind.Utc)) : null);
+
+    /// <summary>PostgreSQL keeps microseconds; truncate so the outbox event carries the stored value.</summary>
+    private static DateTime UtcNowMicroseconds()
+    {
+        var now = DateTime.UtcNow;
+        return new DateTime(now.Ticks - now.Ticks % 10, DateTimeKind.Utc);
+    }
 }

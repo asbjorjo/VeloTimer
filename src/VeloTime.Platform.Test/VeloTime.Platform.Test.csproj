@@ -45,4 +45,8 @@
     <None Include="..\Ui.Tokens\wwwroot\theme.js" Link="Fixtures\theme.js" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\TestSupport\IntegrationEnvironment.cs" Link="TestSupport\IntegrationEnvironment.cs" />
+  </ItemGroup>
+
 </Project>

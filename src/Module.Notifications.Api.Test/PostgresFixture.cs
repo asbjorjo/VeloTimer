@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using VeloTime.Module.Notifications.Storage;
 using Xunit.Sdk;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Notifications.Api.Test;
 
@@ -9,7 +10,7 @@ public sealed class PostgresFactAttribute : FactAttribute
 {
     public PostgresFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(PostgresFixture.ConfigurationKey)))
+        if (IntegrationEnvironment.IsMissing(PostgresFixture.ConfigurationKey))
             Skip = $"Requires {PostgresFixture.ConfigurationKey}; see src/Module.Notifications.Api/README.md.";
     }
 }
@@ -25,7 +26,7 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        var configured = Environment.GetEnvironmentVariable(ConfigurationKey);
+        var configured = IntegrationEnvironment.Get(ConfigurationKey);
         if (string.IsNullOrWhiteSpace(configured)) return;
 
         var admin = new NpgsqlConnectionStringBuilder(configured) { Pooling = false };

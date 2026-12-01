@@ -7,6 +7,7 @@ using VeloTime.Module.Statistics.Model;
 using Npgsql;
 using VeloTime.Module.Statistics.Migrations;
 using VeloTime.Module.Statistics.Storage;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Statistics.Test;
 
@@ -15,7 +16,7 @@ public sealed class StatisticsAdminIndexMigrationTests
     [StatisticsIndexPostgreSqlFact]
     public async Task ConcurrentMigrationBuildsUsableBidirectionalIndexesAndRollsBackOutsideTransactions()
     {
-        var adminString = Environment.GetEnvironmentVariable("VELOTIMER_PUBLIC_STATISTICS_POSTGRES")!;
+        var adminString = IntegrationEnvironment.Get("VELOTIMER_PUBLIC_STATISTICS_POSTGRES")!;
         var database = "velotimer_index_test_" + Guid.NewGuid().ToString("N");
         await using var admin = new NpgsqlConnection(adminString);
         await admin.OpenAsync();
@@ -94,7 +95,7 @@ public sealed class StatisticsIndexPostgreSqlFactAttribute : FactAttribute
 {
     public StatisticsIndexPostgreSqlFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOTIMER_PUBLIC_STATISTICS_POSTGRES")))
+        if (IntegrationEnvironment.IsMissing("VELOTIMER_PUBLIC_STATISTICS_POSTGRES"))
             Skip = "Requires disposable PostgreSQL via VELOTIMER_PUBLIC_STATISTICS_POSTGRES; SQLite cannot validate concurrent indexes.";
     }
 }

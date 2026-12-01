@@ -47,7 +47,7 @@ public sealed class FacilitiesApiFactory : WebApplicationFactory<Program>
         // Satisfy production's required setting; replace publisher/startup below.
         // This is a test credential, never used to connect to a broker.
         builder.UseSetting("ConnectionStrings:MessageBus", "Endpoint=sb://localhost/;SharedAccessKeyName=test;SharedAccessKey=dGVzdA==");
-        var redis = RedisConnectionString ?? Environment.GetEnvironmentVariable("VELOTIME_TEST_REDIS");
+        var redis = RedisConnectionString ?? IntegrationEnvironment.Get("VELOTIME_TEST_REDIS");
         if (UseProductionRedisCache)
         {
             if (string.IsNullOrWhiteSpace(redis))
@@ -116,7 +116,7 @@ public sealed class FacilitiesApiFactory : WebApplicationFactory<Program>
         References.Dependencies = 0;
         References.Unavailable = false;
         References.FacilityId = Guid.Empty;
-        var postgres = Environment.GetEnvironmentVariable("FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION");
+        var postgres = IntegrationEnvironment.Get("FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION");
         if (SqliteFilePath is null && !string.IsNullOrWhiteSpace(postgres) && postgresTestDatabase is null)
         {
             var adminSettings = new NpgsqlConnectionStringBuilder(postgres);

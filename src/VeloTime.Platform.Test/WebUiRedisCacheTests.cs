@@ -42,7 +42,7 @@ public sealed class WebUiRedisFactAttribute : FactAttribute
 {
     public WebUiRedisFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOTIME_TEST_REDIS")))
+        if (IntegrationEnvironment.IsMissing("VELOTIME_TEST_REDIS"))
             Skip = "Requires actual Redis: set VELOTIME_TEST_REDIS.";
     }
 }
@@ -274,9 +274,9 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
     [WebUiRedisFact]
     public async Task RealFacilitiesMutation_ComposedOutputFreshnessIsSeparateFromHealthyBackplanePropagation()
     {
-        Assert.False(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOTIME_TEST_POSTGRES")),
+        Assert.False(IntegrationEnvironment.IsMissing("VELOTIME_TEST_POSTGRES"),
             "This regression requires PostgreSQL; it must not silently run with SQLite.");
-        var redis = Environment.GetEnvironmentVariable("VELOTIME_TEST_REDIS")!;
+        var redis = IntegrationEnvironment.Get("VELOTIME_TEST_REDIS")!;
         using var apiA = new FacilitiesApiFactory { UseProductionRedisCache = true, RedisConnectionString = redis };
         await apiA.InitializeDatabaseAsync();
         string connection;
@@ -293,13 +293,13 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
                              d.ServiceType == typeof(IDbContextOptionsConfiguration<FacilityDbContext>) ||
                              d.ServiceType == typeof(IOutputCacheStore)).ToArray())
                     services.Remove(descriptor);
-                services.AddDbContext<FacilityDbContext>(options => options.UseNpgsql(connection));
+                services.AddDbContext<FacilityDbContext>(options => options.UseNpgsql(connection).UseSnakeCaseNamingConvention());
                 services.AddOutputCache(); // actual time-based per-host output store, not fixture clock
             }
         };
         using var writer = apiA.CreateClient();
         using var rawB = apiB.CreateClient();
-        using var created = await writer.PostAsJsonAsync("/api/facilities/facility", new { name = "Before" });
+        using var created = await writer.PostAsJsonAsync("/api/facilities/facility", new { name = "Before", timeZone = "Europe/Oslo" });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var facility = (await created.Content.ReadFromJsonAsync<VeloTime.Module.Facilities.Interface.Data.FacilityDTO>())!;
         var start = Guid.NewGuid();
@@ -468,16 +468,16 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Development");
-            builder.UseSetting("ConnectionStrings:cache", Environment.GetEnvironmentVariable("VELOTIME_TEST_REDIS")!);
+            builder.UseSetting("ConnectionStrings:cache", IntegrationEnvironment.Get("VELOTIME_TEST_REDIS")!);
             builder.ConfigureTestServices(services =>
             {
                 // These fixtures exercise actual Redis caching and delegated HTTP clients,
-                // not broker delivery. Retain cache/Redis hosted services; exclude only
-                // the unrelated notification transport consumer requiring a live broker.
-                var transport = Assert.Single(services, descriptor =>
+                // not broker delivery. Retain cache/Redis hosted services; exclude only a
+                // message bus consumer requiring a live broker, if WebUI registers one.
+                foreach (var transport in services.Where(descriptor =>
                     descriptor.ServiceType == typeof(IHostedService)
-                    && descriptor.ImplementationType?.Name == "MessageBusHostedService");
-                services.Remove(transport);
+                    && descriptor.ImplementationType?.Name == "MessageBusHostedService").ToArray())
+                    services.Remove(transport);
                 // Access snapshots from the test principal, not the Access API.
                 services.UseLegacyTestAccess();
                 foreach (var descriptor in services.Where(d => d.ServiceType == typeof(AuthenticationStateProvider)).ToArray())
@@ -593,13 +593,13 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
             else if (path.Contains("coursepoint"))
                 response = new { id = CoursePointId, name = Name, timingPointId = (Guid?)null };
             else if (kind == "admin")
-                response = new[] { new { id = FacilityId, name = Name, layouts = new[] { LayoutId } } };
+                response = new[] { new { id = FacilityId, name = Name, timeZone = "Europe/Oslo", layouts = new[] { LayoutId } } };
             else if (path.Contains("layouts"))
             {
                 response = new { id = LayoutId, facilityId = FacilityId, segments = new[] { new { id = SegmentId, order = 1,
                     length = Length, start = new { id = StartPointId, name = Name }, end = new { id = EndPointId, name = "End" } } } };
             }
-            else if (path.Contains("facility")) response = new { id = FacilityId, name = Name, layouts = new[] { LayoutId } };
+            else if (path.Contains("facility")) response = new { id = FacilityId, name = Name, timeZone = "Europe/Oslo", layouts = new[] { LayoutId } };
             else throw new NotSupportedException(path);
             return new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(response), Encoding.UTF8, "application/json") };
         }

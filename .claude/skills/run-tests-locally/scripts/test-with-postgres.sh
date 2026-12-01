@@ -1,52 +1,72 @@
 #!/usr/bin/env bash
-# Run `dotnet test` with the PostgreSQL environment CI provides.
+# Run `dotnet test` with the PostgreSQL and Valkey environment of the CI integration job.
 #
-#   test-with-postgres.sh [dotnet test args...]   start (or reuse) the test server, then run tests
-#   test-with-postgres.sh --env                   start the server and print export lines only
-#   test-with-postgres.sh --stop                  remove the test server container
+#   test-with-postgres.sh [dotnet test args...]   start (or reuse) the test servers, then run tests
+#   test-with-postgres.sh --env                   start the servers and print export lines only
+#   test-with-postgres.sh --stop                  remove the test server containers
 #
-# The container is disposable and test-only. Override the host port with
-# VELOTIME_TEST_PG_PORT (default 55432, chosen to avoid an AppHost PostgreSQL on 5432).
+# The containers are disposable and test-only. Override the host ports with
+# VELOTIME_TEST_PG_PORT (default 55432) and VELOTIME_TEST_REDIS_PORT (default 56379),
+# chosen to avoid an AppHost PostgreSQL/Redis. Keep the variable list in sync with the
+# integration job in .github/workflows/ci.yml.
 set -euo pipefail
 
-container=velotime-test-postgres
-port="${VELOTIME_TEST_PG_PORT:-55432}"
+pg_container=velotime-test-postgres
+redis_container=velotime-test-valkey
+pg_port="${VELOTIME_TEST_PG_PORT:-55432}"
+redis_port="${VELOTIME_TEST_REDIS_PORT:-56379}"
 password=outbox-tests
-image=postgres:17-alpine
+pg_image=postgres:18-alpine
+redis_image=valkey/valkey:8-alpine
 
 if [[ "${1:-}" == "--stop" ]]; then
-  docker rm -f "$container" >/dev/null 2>&1 || true
-  echo "Removed $container"
+  docker rm -f "$pg_container" "$redis_container" >/dev/null 2>&1 || true
+  echo "Removed $pg_container and $redis_container"
   exit 0
 fi
 
-if [[ -z "$(docker ps -q --filter "name=^${container}$")" ]]; then
-  docker rm -f "$container" >/dev/null 2>&1 || true
-  docker run -d --rm --name "$container" -p "127.0.0.1:${port}:5432" \
-    -e POSTGRES_PASSWORD="$password" "$image" >/dev/null
-fi
+start() {
+  local name=$1; shift
+  if [[ -z "$(docker ps -q --filter "name=^${name}$")" ]]; then
+    docker rm -f "$name" >/dev/null 2>&1 || true
+    docker run -d --rm --name "$name" "$@" >/dev/null
+  fi
+}
+start "$pg_container" -p "127.0.0.1:${pg_port}:5432" -e POSTGRES_PASSWORD="$password" "$pg_image"
+start "$redis_container" -p "127.0.0.1:${redis_port}:6379" "$redis_image"
 
 for _ in $(seq 1 60); do
-  if docker exec "$container" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+  if docker exec "$pg_container" pg_isready -U postgres >/dev/null 2>&1; then break; fi
   sleep 1
 done
-docker exec "$container" pg_isready -U postgres >/dev/null
+docker exec "$pg_container" pg_isready -U postgres >/dev/null
+docker exec "$redis_container" valkey-cli ping >/dev/null
 
-connection="Host=localhost;Port=${port};Database=postgres;Username=postgres;Password=${password}"
+connection="Host=localhost;Port=${pg_port};Database=postgres;Username=postgres;Password=${password}"
 vars=(
+  VELOTIME_TEST_POSTGRES
   VELOTIME_TEST_OUTBOX_POSTGRES
   VELOTIME_TEST_STATISTICS_POSTGRES
+  VELOTIMER_PUBLIC_STATISTICS_POSTGRES
   FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION
+  PROFILES_TEST_POSTGRES_ADMIN_CONNECTION
   NOTIFICATIONS_API_TEST_ADMIN_CONNECTION
+  DISPLAYS_API_TEST_ADMIN_CONNECTION
+  ACCESS_API_TEST_ADMIN_CONNECTION
 )
 
 if [[ "${1:-}" == "--env" ]]; then
   echo "export OIDC_AUDIENCE=https://build.invalid"
+  echo "export VELOTIME_TEST_REQUIRE_INTEGRATION=true"
+  echo "export VELOTIME_TEST_REDIS='localhost:${redis_port}'"
   for v in "${vars[@]}"; do echo "export $v='$connection'"; done
   exit 0
 fi
 
 export OIDC_AUDIENCE=https://build.invalid
+# Missing integration variables fail tests instead of skipping them, as in CI.
+export VELOTIME_TEST_REQUIRE_INTEGRATION=true
+export VELOTIME_TEST_REDIS="localhost:${redis_port}"
 for v in "${vars[@]}"; do export "$v=$connection"; done
 
 exec dotnet test "$@"

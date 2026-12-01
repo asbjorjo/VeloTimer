@@ -6,13 +6,14 @@ using VeloTime.Module.Timing.Interface.Data;
 using VeloTime.Module.Timing.Model;
 using VeloTime.Module.Timing.Storage;
 using Assert = Xunit.Assert;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Timing.Api.Test;
 
 /// <summary>A Timing API host on a disposable PostgreSQL database (the CI outbox server), for raw-SQL reads.</summary>
 public sealed class PostgreSqlTimingApiFactory : TimingApiFactory
 {
-    protected override string? PostgresAdminConnectionString => Environment.GetEnvironmentVariable("VELOTIME_TEST_OUTBOX_POSTGRES");
+    protected override string? PostgresAdminConnectionString => IntegrationEnvironment.Get("VELOTIME_TEST_OUTBOX_POSTGRES");
 }
 
 internal static class FacilityScopeFixtures
@@ -251,7 +252,7 @@ public sealed class TranspondersSeenPostgreSqlTests(PostgreSqlTimingApiFactory f
     private static readonly Guid FacilityB = FacilityScopeFixtures.FacilityB;
 
     public Task InitializeAsync() =>
-        string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOTIME_TEST_OUTBOX_POSTGRES")) ? Task.CompletedTask : factory.InitializeDatabaseAsync();
+        IntegrationEnvironment.IsMissing("VELOTIME_TEST_OUTBOX_POSTGRES") ? Task.CompletedTask : factory.InitializeDatabaseAsync();
 
     public Task DisposeAsync() => Task.CompletedTask;
 

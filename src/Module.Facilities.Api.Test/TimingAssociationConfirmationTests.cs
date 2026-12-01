@@ -8,6 +8,7 @@ using VeloTime.Module.Facilities.Interface.Messages;
 using VeloTime.Module.Facilities.Model;
 using VeloTime.Module.Facilities.Service;
 using VeloTime.Module.Facilities.Storage;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Facilities.Api.Test;
 
@@ -15,7 +16,7 @@ public sealed class TimingAssociationPostgresFactAttribute : FactAttribute
 {
     public TimingAssociationPostgresFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION")))
+        if (IntegrationEnvironment.IsMissing("FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION"))
             Skip = "Set FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION to a disposable test-only PostgreSQL server; SQLite cannot prove interval constraints.";
     }
 }
@@ -28,7 +29,7 @@ public sealed class TimingAssociationConfirmationTests : IAsyncLifetime
 {
     private static readonly DateTimeOffset T0 = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private readonly SqliteConnection connection = new("Data Source=:memory:");
-    private readonly string? postgresAdmin = Environment.GetEnvironmentVariable("FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION");
+    private readonly string? postgresAdmin = IntegrationEnvironment.Get("FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION");
     private string? postgresDatabase;
     private string? postgres;
     private readonly IDataProtectionProvider protection = new EphemeralDataProtectionProvider();
