@@ -16,18 +16,25 @@ internal static class PublicStatisticsEndpoints
         group.MapGet("/discovery", GetDiscovery).WithName("GetPublicStatisticsDiscovery")
             .ProducesProblem(400).ProducesProblem(502).ProducesProblem(503);
         group.MapGet("/results", GetResults).WithName("GetPublicStatisticsResults")
-            .ProducesProblem(400).ProducesProblem(502).ProducesProblem(503);
+            .ProducesProblem(400).ProducesProblem(402).ProducesProblem(502).ProducesProblem(503);
     }
 
     private static async Task<Results<Ok<PublicStatisticsDiscoveryDTO>, ProblemHttpResult>> GetDiscovery(
-        HttpContext http, PublicStatisticsDiscovery discovery, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
+        HttpContext http, PublicStatisticsDiscovery discovery, FacilityGate gate, ILoggerFactory loggerFactory,
+        CancellationToken cancellationToken)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (http.Request.Query.Count != 0)
             return TypedResults.Problem("Discovery does not accept query parameters.", statusCode: 400);
         try
         {
-            return TypedResults.Ok(await discovery.GetAsync(cancellationToken));
+            // Configurations at facilities without Website in effect are left out, as if they did not exist.
+            var visible = await gate.ScopeAsync(cancellationToken);
+            var found = await discovery.GetAsync(cancellationToken);
+            return TypedResults.Ok(visible.IsUnrestricted ? found : found with
+            {
+                Configurations = found.Configurations.Where(configuration => visible.Allows(configuration.FacilityId)).ToList()
+            });
         }
         catch (Exception exception) when (IsDependencyFailure(exception, cancellationToken))
         {
@@ -38,7 +45,7 @@ internal static class PublicStatisticsEndpoints
     // Explicit wire parameters expose the shared query contract in generated OpenAPI/NSwag.
     // Parsing uses raw single-valued query strings so malformed/duplicate values produce 400.
     private static async Task<Results<Ok<PublicStatisticsResultsPageDTO>, ValidationProblem, ProblemHttpResult>> GetResults(
-        HttpContext http, StatisticsDbContext storage, PublicStatisticsDiscovery discovery,
+        HttpContext http, StatisticsDbContext storage, PublicStatisticsDiscovery discovery, FacilityGate gate,
         ILoggerFactory loggerFactory, CancellationToken cancellationToken,
         string? facilityId = null, string? itemId = null, string? configurationId = null,
         string? name = null, string? minTime = null, string? maxTime = null,
@@ -62,7 +69,8 @@ internal static class PublicStatisticsEndpoints
             return DependencyProblem(exception, loggerFactory);
         }
 
-        return TypedResults.Ok(await QueryPage(storage, request!, cancellationToken));
+        if (!await gate.AllowsAsync(request!.FacilityId, cancellationToken)) return FacilityInactive.Problem();
+        return TypedResults.Ok(await QueryPage(storage, request, cancellationToken));
     }
 
     internal static async Task<PublicStatisticsResultsPageDTO> QueryPage(

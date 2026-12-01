@@ -1661,6 +1661,7 @@
   <data name="FacilitySubscriptionOff" xml:space="preserve"><value>Off</value></data>
   <data name="FacilitySubscriptionActive" xml:space="preserve"><value>Switched on</value></data>
   <data name="FacilitySubscriptionWebsiteRequired" xml:space="preserve"><value>Switch on Website first.</value></data>
+  <data name="FacilityWebsiteOffBanner" xml:space="preserve"><value>Website is off for this facility. Riders cannot see its results, sessions or live timing yet. Passings are still recorded and appear once Website is switched on.</value></data>
   <data name="FacilitySubscriptionEndDate" xml:space="preserve"><value>Last day (optional)</value></data>
   <data name="FacilitySubscriptionEndDateHelp" xml:space="preserve"><value>The feature switches off by itself after this day.</value></data>
   <data name="FacilitySubscriptionNote" xml:space="preserve"><value>Note for the history (optional)</value></data>

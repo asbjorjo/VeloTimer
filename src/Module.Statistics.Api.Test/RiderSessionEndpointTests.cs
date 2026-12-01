@@ -46,7 +46,9 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         Assert.Equal(1, paged.NextOffset);
         var since = Uri.EscapeDataString(Now.AddDays(-1).ToString("O"));
         Assert.Equal(today.Id, Assert.Single((await client.GetFromJsonAsync<RiderSessionsPageDTO>($"{Root}?from={since}"))!.Sessions).Id);
-        Assert.Empty((await client.GetFromJsonAsync<RiderSessionsPageDTO>($"{Root}?facilityId={Guid.NewGuid()}"))!.Sessions);
+        var empty = Guid.NewGuid();
+        factory.Visibility.WebsiteUntil[empty] = DateTimeOffset.UtcNow.AddDays(1);
+        Assert.Empty((await client.GetFromJsonAsync<RiderSessionsPageDTO>($"{Root}?facilityId={empty}"))!.Sessions);
     }
 
     [Fact]

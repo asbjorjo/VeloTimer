@@ -1,4 +1,4 @@
-﻿using VeloTime.Module.Facilities.Client;
+using VeloTime.Module.Facilities.Client;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -17,6 +17,8 @@ public static class Extensions
     /// </summary>
     public static IServiceCollection AddFacilityVisibility(this IServiceCollection services)
     {
+        if (!System.Linq.Enumerable.Any(services, service => service.ServiceType == typeof(FacilityVisibilityLastKnown)))
+            services.AddSingleton<FacilityVisibilityLastKnown>();
         services.AddTransient<VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility, FacilityVisibility>();
         return services;
     }

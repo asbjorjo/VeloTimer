@@ -322,7 +322,7 @@ public sealed class FacilityScopedAdministrationTests
         services.AddSingleton<UnsavedChangesTracker>();
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((method, _) => method.Name switch
         {
-            nameof(IFacilityService.GetFacilitiesAsync) => (IEnumerable<FacilityView>)
+            nameof(IFacilityService.GetFacilitiesAsync) or nameof(IFacilityService.GetVisibleFacilitiesAsync) => (IEnumerable<FacilityView>)
                 [new FacilityView { Id = FacilityA, Name = "Alpha arena" }, new FacilityView { Id = FacilityB, Name = "Bravo track" }],
             _ => throw new NotSupportedException(method.Name)
         }));

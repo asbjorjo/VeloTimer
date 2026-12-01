@@ -42,7 +42,7 @@
         _busy = true; _loadError = false;
         try
         {
-            var facilities = Facilities.GetFacilitiesAsync(_lifetime.Token);
+            var facilities = Facilities.GetVisibleFacilitiesAsync(_lifetime.Token);
             var home = HomeFacility.GetAsync(_lifetime.Token);
             _facilities = (await facilities).OrderBy(facility => facility.Name, StringComparer.CurrentCulture).ToArray();
             var selected = await home;

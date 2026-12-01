@@ -21,6 +21,7 @@
             }
         </Actions>
     </PageHeader>
+    <FacilityWebsiteBanner FacilityId="FacilityId" />
     @if (_error is not null) { <ErrorState Message="@_error" OnRetry="Load" Retrying="_loading" /> }
     @if (_loading && _facility is null) { <LoadState Loading="true" Rows="4" /> }
     else if (_facility is not null)

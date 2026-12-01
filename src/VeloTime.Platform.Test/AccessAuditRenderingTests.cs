@@ -271,7 +271,7 @@ public sealed class AccessAuditRenderingTests
             services.AddSingleton(access);
             services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((method, _) => method.Name switch
             {
-                nameof(IFacilityService.GetFacilitiesAsync) => (IEnumerable<FacilityView>)[new FacilityView { Id = Facility, Name = "Arena" }],
+                nameof(IFacilityService.GetFacilitiesAsync) or nameof(IFacilityService.GetVisibleFacilitiesAsync) => (IEnumerable<FacilityView>)[new FacilityView { Id = Facility, Name = "Arena" }],
                 _ => throw new NotSupportedException(method.Name)
             }));
             services.AddSingleton(PlatformServiceTests.TestProxy.Create<IRiderSessionService>((method, _) => throw new NotSupportedException(method.Name)));

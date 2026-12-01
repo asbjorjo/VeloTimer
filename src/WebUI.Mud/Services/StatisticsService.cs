@@ -124,10 +124,11 @@ public class StatisticsService(
         }
         catch (Module.Statistics.Client.ApiException exception)
         {
-            var status = exception.StatusCode is 400 or 401 or 403 or 404 or 409 or 503
+            var status = exception.StatusCode is 400 or 401 or 402 or 403 or 404 or 409 or 503
                 ? (HttpStatusCode)exception.StatusCode : HttpStatusCode.BadGateway;
             throw new HttpRequestException(exception.StatusCode == 400
                 ? "Select an available configuration and valid public statistics filters."
+                : exception.StatusCode == 402 ? "This facility's results are not published."
                 : "Public statistics could not be loaded.", exception, status);
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)

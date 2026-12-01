@@ -1,6 +1,6 @@
 # Facility subscriptions (manual)
 
-Status: approved plan; decisions confirmed by the owner on 2026-12-01. Phase 1 implemented (see
+Status: approved plan; decisions confirmed by the owner on 2026-12-01. Phases 1 and 2 implemented (see
 [api/facility-subscription-contract.md](../api/facility-subscription-contract.md)). Surveyed `v2` at 2.1.0-alpha.119 on 2026-12-01.
 
 ## Summary
@@ -81,9 +81,10 @@ A shared `IFacilityVisibility` in `Module.Facilities.Client` (`IsVisible(facilit
 `VisibleFacilities(feature)`) reads the cached snapshot. Checks run in the API that owns the data, never only in the
 WebUI:
 
-- **Statistics** filters every read in the table above by `website`: a facility route for a hidden facility answers
-  404, lists drop rows from hidden facilities (in SQL, with the visible facility ids), live streams skip events from
-  hidden facilities, and a session at a hidden facility answers 404.
+- **Statistics** filters every read in the table above by `website`: a read of one hidden facility, or of a session
+  there, answers `402 Payment Required` with problem code `facility.subscription_inactive` (owner decision
+  2026-12-01: not `404`, which reads as "does not exist"), lists across facilities drop rows from hidden facilities
+  (in SQL, with the visible facility ids), and live streams skip sessions at hidden facilities.
 - **Displays** answers the public display and content routes with an "inactive" state when `displays` or `website`
   is off at the screen's facility. The screen shows a neutral VeloTime page with no data and keeps polling, so a TV
   comes back by itself when the feature is switched on.
@@ -95,8 +96,8 @@ Timing ingestion, Statistics processing and recomputes do not check visibility.
 
 - Admin Facilities page: a Subscription section per facility with two switches (Website, Info screens), an optional
   end date and note, and the change history. Only platform admins can change it.
-- Facility pickers (Today, Hall of fame, public statistics, info screen editor) list only visible facilities for
-  everyone except platform admins.
+- Facility pickers (Today, Hall of fame, public statistics, sessions) list only visible facilities for everyone
+  except platform admins. The info screen editor keeps every facility the admin manages (decision 4).
 - Facility admins see a banner on their admin pages when a feature is off, saying riders cannot see the data yet.
 - A What's new item is not needed for phase 1 (admin-only), but the first rider-visible change gets one.
 

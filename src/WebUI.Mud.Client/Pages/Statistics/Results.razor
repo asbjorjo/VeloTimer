@@ -241,7 +241,7 @@
         try
         {
             var discoveryTask = Statistics.GetPublicDiscoveryAsync(request.Token);
-            var facilitiesTask = FacilityService.GetFacilitiesAsync(request.Token);
+            var facilitiesTask = FacilityService.GetVisibleFacilitiesAsync(request.Token);
             await Task.WhenAll(discoveryTask, facilitiesTask);
             if (_disposed || request.IsCancellationRequested || !ReferenceEquals(_discoveryRequest, request))
                 return;

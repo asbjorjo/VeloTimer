@@ -142,7 +142,7 @@
         if (!_loaded)
         {
             _loaded = true;
-            try { _facilities = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).OrderBy(f => f.Name, StringComparer.CurrentCulture).ToList(); }
+            try { _facilities = (await Facilities.GetVisibleFacilitiesAsync(_lifetime.Token)).OrderBy(f => f.Name, StringComparer.CurrentCulture).ToList(); }
             catch (HttpRequestException) { _facilities = []; } // Names are a convenience; the list still works.
             var coached = CoachedRiders.Ids(AuthenticationState is null ? null : (await AuthenticationState).User);
             if (coached.Count > 0 || _rider is not null)

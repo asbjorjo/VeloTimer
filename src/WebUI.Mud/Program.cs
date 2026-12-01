@@ -149,6 +149,7 @@ builder.Services
     .AddFacilitiesClient()
     .AddDefaultAccessTokenResiliency()
     .AddUserAccessTokenHandler();
+builder.Services.AddFacilityVisibility();
 builder.Services
     .AddStatisticsClient()
     .AddDefaultAccessTokenResiliency()
