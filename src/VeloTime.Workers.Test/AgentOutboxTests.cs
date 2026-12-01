@@ -188,6 +188,27 @@ public sealed class AgentOutboxTests : IAsyncLifetime
     }
 
     [PostgreSqlOutboxFact]
+    public async Task CleanupDeletesOldDeliveredMessagesAndKeepsAbortedAndRecentOnes()
+    {
+        // Only the interval is shortened; age and batch size are the production values.
+        await StartHost(new TestSender(), configure: settings => settings.MessageCleanup.Interval = TimeSpan.FromSeconds(1));
+        await Execute(connectionString, """
+            INSERT INTO agent.smb_outbox (id, timestamp, bus_name, message_type, message_payload, path,
+                delivery_attempt, delivery_complete, delivery_aborted, lock_expires_on)
+            SELECT gen_random_uuid(), now() - interval '2 hours', 'old', 'x', '\x00'::bytea, 'x', 1, true, false, now()
+            FROM generate_series(1, 2500);
+            INSERT INTO agent.smb_outbox (id, timestamp, bus_name, message_type, message_payload, path,
+                delivery_attempt, delivery_complete, delivery_aborted, lock_expires_on)
+            VALUES (gen_random_uuid(), now() - interval '10 minutes', 'recent', 'x', '\x00'::bytea, 'x', 1, true, false, now()),
+                   (gen_random_uuid(), now() - interval '2 hours', 'aborted', 'x', '\x00'::bytea, 'x', 1, true, true, now());
+            """);
+        // 2,500 rows are more than two batches of 1,000.
+        await WaitUntil(async () => await Scalar("SELECT count(*)::int FROM agent.smb_outbox WHERE bus_name = 'old'") == 0);
+        Assert.Equal(1, await Scalar("SELECT count(*)::int FROM agent.smb_outbox WHERE bus_name = 'recent'"));
+        Assert.Equal(1, await Scalar("SELECT count(*)::int FROM agent.smb_outbox WHERE bus_name = 'aborted'"));
+    }
+
+    [PostgreSqlOutboxFact]
     public async Task OldestFailureBlocksLaterEventsAndRecoversAfterRestart()
     {
         var sender = new TestSender { Available = true, RejectedLoop = "first" };
@@ -197,6 +218,10 @@ public sealed class AgentOutboxTests : IAsyncLifetime
         Assert.Equal(100, settings.PollBatchSize);
         Assert.Equal(int.MaxValue, settings.MaxDeliveryAttempts);
         Assert.Equal(TimeSpan.FromMilliseconds(50), settings.PollIdleSleep);
+        Assert.True(settings.MessageCleanup.Enabled);
+        Assert.Equal(TimeSpan.FromHours(1), settings.MessageCleanup.Age);
+        Assert.Equal(TimeSpan.FromMinutes(10), settings.MessageCleanup.Interval);
+        Assert.Equal(1000, settings.MessageCleanup.BatchSize);
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var storage = scope.ServiceProvider.GetRequiredService<AgentDbContext>();
@@ -679,7 +704,7 @@ public sealed class AgentOutboxTests : IAsyncLifetime
     private static LoopConfig Loop(string id) => new() { LoopId = id, Name = id, SystemId = "system", Order = 1 };
 
     private async Task<IHost> StartHost(TestSender sender, bool reportCapabilities = false,
-        VeloTime.Agent.Replay.IPassingReplaySource? replaySource = null)
+        VeloTime.Agent.Replay.IPassingReplaySource? replaySource = null, Action<PostgreSqlOutboxSettings>? configure = null)
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Logging.ClearProviders();
@@ -703,6 +728,7 @@ public sealed class AgentOutboxTests : IAsyncLifetime
         hosts.Add(host);
         var bus = Assert.IsType<ServiceBusMessageBus>(((IMessageBusTarget)host.Services.GetRequiredService<IMessageBus>()).Target);
         bus.ProviderSettings.SenderFactory = (_, _) => sender;
+        configure?.Invoke(host.Services.GetRequiredService<PostgreSqlOutboxSettings>());
         await host.StartAsync();
         await bus.Start();
         await WaitUntil(async () => await Scalar("SELECT (to_regclass($$agent.smb_outbox$$) IS NOT NULL)::int") == 1);

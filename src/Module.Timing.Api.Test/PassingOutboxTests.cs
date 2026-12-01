@@ -120,7 +120,12 @@ public sealed class PassingOutboxTests : IAsyncLifetime
     {
         var sender = new TestSender { Available = false };
         var host = await StartHost(sender);
-        Assert.Equal(TimingOutboxExtensions.DefaultPollBatchSize, host.Services.GetRequiredService<PostgreSqlOutboxSettings>().PollBatchSize);
+        var outbox = host.Services.GetRequiredService<PostgreSqlOutboxSettings>();
+        Assert.Equal(TimingOutboxExtensions.DefaultPollBatchSize, outbox.PollBatchSize);
+        // Replays write millions of events: delivered ones go after an hour, not days.
+        Assert.True(outbox.MessageCleanup.Enabled);
+        Assert.Equal(TimeSpan.FromHours(1), outbox.MessageCleanup.Age);
+        Assert.Equal(TimeSpan.FromMinutes(10), outbox.MessageCleanup.Interval);
         var factory = host.Services.GetRequiredService<System.Diagnostics.Metrics.IMeterFactory>();
         long sent = 0;
         using var listener = new System.Diagnostics.Metrics.MeterListener();
