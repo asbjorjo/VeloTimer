@@ -75,7 +75,8 @@ public sealed class ReleaseNotesTests
         Assert.Contains(adminLabel, html);
         var latest = ReleaseNotes.All[0];
         Assert.Contains($"data-testid=\"release-{latest.Date:yyyy-MM-dd}\"", html);
-        Assert.Contains(WebUtility.HtmlEncode(latest.Title.For(CultureInfo.GetCultureInfo(culture))), html);
+        // Decode: the renderer and WebUtility encode non-ASCII letters (å) differently.
+        Assert.Contains(latest.Title.For(CultureInfo.GetCultureInfo(culture)), WebUtility.HtmlDecode(html));
         // "Everyone" items carry no audience label.
         Assert.Contains("data-audience=\"everyone\"", html);
         Assert.Equal(ReleaseNotes.All.Sum(r => r.Items.Count(i => i.Audience != ReleaseNoteAudience.Everyone)),

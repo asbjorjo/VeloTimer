@@ -4,10 +4,15 @@
     {
       "date": "2026-12-01",
       "title": {
-        "en": "Add people without an invite link",
-        "nb": "Legg til personer uten invitasjonslenke"
+        "en": "Yesterday on Today, and adding people without a link",
+        "nb": "I går på I dag, og legge til personer uten lenke"
       },
       "items": [
+        {
+          "audience": "everyone",
+          "en": "Before anyone has ridden today, the Today page shows yesterday's fastest times, most laps and activity instead of an empty page, with a note saying so. It switches to today as soon as someone rides.",
+          "nb": "Før noen har syklet i dag, viser I dag-siden gårsdagens raskeste tider, flest runder og aktivitet i stedet for en tom side, med en merknad om det. Den bytter til i dag så snart noen sykler."
+        },
         {
           "audience": "riders",
           "en": "Add a coach straight away under Account, Privacy: enter the email your coach signs in with and they get access at once, without a link. Invite links still work for coaches who don't have an account yet.",
