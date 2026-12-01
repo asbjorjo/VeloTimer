@@ -27,7 +27,7 @@ public static class MessagingExtensions
             });
             mbb.AddJsonSerializer();
             mbb.WithHeaderModifier((headers, message) => headers["MessageName"] = message.GetType().Name);
-            mbb.AddTimingEventsWithOutbox();
+            mbb.AddTimingEventsWithOutbox(builder.Configuration.GetValue(TimingOutboxExtensions.PollBatchSizeKey, TimingOutboxExtensions.DefaultPollBatchSize));
         });
         builder.Services.AddHostedService<OwnershipOutboxStartup>();
         return builder;

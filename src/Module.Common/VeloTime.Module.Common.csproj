@@ -20,6 +20,7 @@
 	<PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" />
 	<PackageReference Include="Newtonsoft.Json" />
 	<PackageReference Include="SlimMessageBus.Host" />
+	<PackageReference Include="SlimMessageBus.Host.Outbox.PostgreSql.DbContext" />
 	<PackageReference Include="ZiggyCreatures.FusionCache" />
 	<PackageReference Include="ZiggyCreatures.FusionCache.Backplane.StackExchangeRedis" />
 	<PackageReference Include="ZiggyCreatures.FusionCache.OpenTelemetry" />

@@ -194,7 +194,7 @@ public sealed class AgentOutboxTests : IAsyncLifetime
         var host = await StartHost(sender);
         var settings = host.Services.GetRequiredService<PostgreSqlOutboxSettings>();
         Assert.True(settings.MaintainSequence);
-        Assert.Equal(1, settings.PollBatchSize);
+        Assert.Equal(100, settings.PollBatchSize);
         Assert.Equal(int.MaxValue, settings.MaxDeliveryAttempts);
         Assert.Equal(TimeSpan.FromMilliseconds(50), settings.PollIdleSleep);
         await using (var scope = host.Services.CreateAsyncScope())
@@ -536,6 +536,121 @@ public sealed class AgentOutboxTests : IAsyncLifetime
         Assert.False(host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.IsCancellationRequested);
     }
 
+    [PostgreSqlOutboxFact]
+    public async Task BacklogIsSentInOrderedBatchesAndCountedInMetrics()
+    {
+        var sender = new TestSender();
+        var host = await StartHost(sender);
+        using var meters = new AgentMeterReader(host);
+        var loops = Enumerable.Range(0, 150).Select(i => Loop($"loop-{i:D3}")).ToArray();
+        await using (var scope = host.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<MessagingService>().SendEventsAsync(loops);
+        await host.Services.GetServices<IHostedService>().OfType<VeloTime.Agent.Messaging.OutboxMonitor>().Single().SampleAsync(CancellationToken.None);
+        Assert.Equal(150, meters.Gauge("velotime.messaging.outbox.pending"));
+        Assert.True(meters.Gauge("velotime.messaging.outbox.oldest_age") >= 0);
+
+        sender.Available = true;
+        await WaitUntil(async () => await Scalar("SELECT count(*)::int FROM agent.smb_outbox WHERE delivery_complete") == 150);
+
+        Assert.Equal(loops.Select(l => l.LoopId), sender.Delivered.Select(m => JsonSerializer.Deserialize<LoopConfigEvent>(m.Body, JsonOptions)!.LoopId));
+        // 150 messages in polls of at most 100; failed attempts while unavailable add a few more calls, never one per message.
+        Assert.True(sender.SendCalls < 75, $"Expected batched sends, saw {sender.SendCalls} send calls.");
+        Assert.Equal(150, meters.Sum("velotime.messaging.outbox.enqueued"));
+        Assert.Equal(150, meters.Sum("velotime.messaging.outbox.sent"));
+        Assert.Contains(meters.Tags("velotime.messaging.outbox.enqueued"), t => t["message_type"] == nameof(LoopConfigEvent) && t["outbox"] == "agent");
+        await host.Services.GetServices<IHostedService>().OfType<VeloTime.Agent.Messaging.OutboxMonitor>().Single().SampleAsync(CancellationToken.None);
+        Assert.Equal(0, meters.Gauge("velotime.messaging.outbox.pending"));
+        Assert.Equal(0, meters.Gauge("velotime.messaging.outbox.oldest_age"));
+    }
+
+    [PostgreSqlOutboxFact]
+    public async Task FailedBatchInsideAPollKeepsLaterMessagesPendingInOrder()
+    {
+        // Two messages per Service Bus batch, so the poll of six is sent as [a b] [c d] [e f]; [c d] is rejected.
+        var sender = new TestSender { Available = true, RejectedLoop = "c", MaxPerBatch = 2 };
+        var host = await StartHost(sender);
+        using var meters = new AgentMeterReader(host);
+        await using (var scope = host.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<MessagingService>().SendEventsAsync(
+                new[] { "a", "b", "c", "d", "e", "f" }.Select(Loop));
+        await WaitUntil(async () => await Scalar($"SELECT delivery_attempt FROM agent.smb_outbox WHERE coalesce(convert_from(message_payload, 'UTF8')::jsonb->>'LoopId', convert_from(message_payload, 'UTF8')::jsonb->>'loopId') = 'c'") >= 3);
+
+        Assert.Equal(new[] { "a", "b" }, sender.Delivered.Select(m => JsonSerializer.Deserialize<LoopConfigEvent>(m.Body, JsonOptions)!.LoopId));
+        Assert.Equal(4, await Scalar("SELECT count(*)::int FROM agent.smb_outbox WHERE NOT delivery_complete AND NOT delivery_aborted"));
+        Assert.True(meters.Sum("velotime.messaging.outbox.send_failures") >= 8, "Each failed poll counts its four undelivered messages.");
+
+        sender.RejectedLoop = null;
+        await WaitUntil(async () => await Scalar("SELECT count(*)::int FROM agent.smb_outbox WHERE delivery_complete") == 6);
+        Assert.Equal(new[] { "a", "b", "c", "d", "e", "f" },
+            sender.Delivered.Select(m => JsonSerializer.Deserialize<LoopConfigEvent>(m.Body, JsonOptions)!.LoopId));
+    }
+
+    [Fact]
+    public void OutboxPollBatchSizeIsConfigurableAndBoundedByOneServiceBusBatch()
+    {
+        Assert.Equal(1, BuildPollSettings("1").PollBatchSize);
+        Assert.Equal(100, BuildPollSettings(null).PollBatchSize);
+        Assert.Throws<ArgumentOutOfRangeException>(() => BuildPollSettings("101"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => BuildPollSettings("0"));
+    }
+
+    private static PostgreSqlOutboxSettings BuildPollSettings(string? batchSize)
+    {
+        var builder = Host.CreateApplicationBuilder();
+        var settings = new Dictionary<string, string?>
+        {
+            ["VELOTIME_AGENT"] = "test-agent",
+            ["ConnectionStrings:AgentDb"] = "Host=localhost;Database=unused",
+            ["ConnectionStrings:MessageBus"] = "Endpoint=sb://localhost/;SharedAccessKeyName=test;SharedAccessKey=dGVzdA=="
+        };
+        if (batchSize is not null) settings["MessageBus:OutboxPollBatchSize"] = batchSize;
+        builder.Configuration.AddInMemoryCollection(settings);
+        builder.Services.AddSingleton<IControlService, TestControl>();
+        builder.ConfigureAgent();
+        using var host = builder.Build(); // Not started: no database or bus.
+        return host.Services.GetRequiredService<PostgreSqlOutboxSettings>();
+    }
+
+    /// <summary>Reads the VeloTime.Agent meter of one host only (meters are scoped to the host's meter factory).</summary>
+    private sealed class AgentMeterReader : IDisposable
+    {
+        private readonly System.Diagnostics.Metrics.MeterListener listener = new();
+        private readonly ConcurrentQueue<(string Name, double Value, Dictionary<string, string?> Tags)> measurements = new();
+
+        public AgentMeterReader(IHost host)
+        {
+            var factory = host.Services.GetRequiredService<System.Diagnostics.Metrics.IMeterFactory>();
+            listener.InstrumentPublished = (instrument, l) =>
+            {
+                if (instrument.Meter.Name == "VeloTime.Agent" && ReferenceEquals(instrument.Meter.Scope, factory)) l.EnableMeasurementEvents(instrument);
+            };
+            listener.SetMeasurementEventCallback<long>((i, v, t, _) => Add(i.Name, v, t));
+            listener.SetMeasurementEventCallback<int>((i, v, t, _) => Add(i.Name, v, t));
+            listener.SetMeasurementEventCallback<double>((i, v, t, _) => Add(i.Name, v, t));
+            listener.Start();
+        }
+
+        public double Sum(string name) => measurements.Where(m => m.Name == name).Sum(m => m.Value);
+
+        public IEnumerable<Dictionary<string, string?>> Tags(string name) => measurements.Where(m => m.Name == name).Select(m => m.Tags);
+
+        public double Gauge(string name)
+        {
+            var before = measurements.Count;
+            listener.RecordObservableInstruments();
+            return measurements.Skip(before).Last(m => m.Name == name).Value;
+        }
+
+        private void Add(string name, double value, ReadOnlySpan<KeyValuePair<string, object?>> tags)
+        {
+            var copy = new Dictionary<string, string?>();
+            foreach (var tag in tags) copy[tag.Key] = tag.Value?.ToString();
+            measurements.Enqueue((name, value, copy));
+        }
+
+        public void Dispose() => listener.Dispose();
+    }
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private static Passing Passing(string id, bool lowBattery = false, DateTime? time = null, string? hardwarePassingId = null) => new()
@@ -621,11 +736,15 @@ public sealed class AgentOutboxTests : IAsyncLifetime
         private readonly ConcurrentDictionary<ServiceBusMessageBatch, List<ServiceBusMessage>> batches = new();
         public bool Available { get; set; }
         public string? RejectedLoop { get; set; }
+        /// <summary>Simulates the Service Bus batch size limit; the bulk producer then splits a poll into several sends.</summary>
+        public int MaxPerBatch { get; set; } = int.MaxValue;
+        private int sendCalls;
+        public int SendCalls => Volatile.Read(ref sendCalls);
         public ConcurrentQueue<ServiceBusMessage> Delivered { get; } = new();
         public override ValueTask<ServiceBusMessageBatch> CreateMessageBatchAsync(CancellationToken cancellationToken = default)
         {
             var messages = new List<ServiceBusMessage>();
-            var batch = ServiceBusModelFactory.ServiceBusMessageBatch(0, messages, tryAddCallback: _ => true);
+            var batch = ServiceBusModelFactory.ServiceBusMessageBatch(0, messages, tryAddCallback: _ => messages.Count < MaxPerBatch);
             batches[batch] = messages;
             return ValueTask.FromResult(batch);
         }
@@ -633,6 +752,7 @@ public sealed class AgentOutboxTests : IAsyncLifetime
         {
             var messages = batches[messageBatch];
             batches.TryRemove(messageBatch, out _);
+            Interlocked.Increment(ref sendCalls);
             await Task.Delay(100, cancellationToken);
             if (!Available || messages.Any(m => RejectedLoop != null && JsonSerializer.Deserialize<LoopConfigEvent>(m.Body, JsonOptions)?.LoopId == RejectedLoop)) throw new ServiceBusException("Simulated outage.", ServiceBusFailureReason.ServiceCommunicationProblem);
             foreach (var message in messages) Delivered.Enqueue(message);

@@ -16,6 +16,10 @@ public sealed class MessagingMetrics
     private readonly ConcurrentDictionary<(string Topic, string Subscription), DeadLetterSample> deadLetters = new();
     private readonly Counter<long> deadLettered;
     private readonly Counter<long> sampleFailures;
+    private readonly Counter<long> outboxSent;
+    private readonly Counter<long> outboxSendFailures;
+    private readonly Histogram<int> outboxDispatchSize;
+    private readonly Histogram<double> outboxDispatchDuration;
 
     public MessagingMetrics(IMeterFactory meterFactory)
     {
@@ -39,10 +43,37 @@ public sealed class MessagingMetrics
             unit: "{message}", description: "Dead-lettered messages first seen by the monitor");
         sampleFailures = meter.CreateCounter<long>("velotime.messaging.monitor.failures",
             description: "Failed outbox or dead-letter samples, by monitor");
+        outboxSent = meter.CreateCounter<long>("velotime.messaging.outbox.sent",
+            unit: "{message}", description: "Outbox messages delivered to Service Bus");
+        outboxSendFailures = meter.CreateCounter<long>("velotime.messaging.outbox.send_failures",
+            unit: "{message}", description: "Outbox messages whose delivery attempt failed and that stay pending");
+        outboxDispatchSize = meter.CreateHistogram<int>("velotime.messaging.outbox.dispatch.size",
+            unit: "{message}", description: "Messages locked by one outbox poll");
+        outboxDispatchDuration = meter.CreateHistogram<double>("velotime.messaging.outbox.dispatch.duration",
+            unit: "s", description: "Time from locking an outbox poll's messages to recording their delivery outcome");
     }
 
     public void ObserveOutbox(string outbox, long pending, long aborted, DateTime? oldestUtc, DateTime observedAtUtc) =>
         outboxes[outbox] = new(pending, aborted, oldestUtc, observedAtUtc);
+
+    public void OutboxPolled(string outbox, int count)
+    {
+        if (count > 0) outboxDispatchSize.Record(count, Outbox(outbox));
+    }
+
+    public void OutboxSent(string outbox, int count, TimeSpan? sincePoll)
+    {
+        if (count <= 0) return;
+        outboxSent.Add(count, Outbox(outbox));
+        if (sincePoll is { } elapsed) outboxDispatchDuration.Record(elapsed.TotalSeconds, new KeyValuePair<string, object?>("outbox", outbox), new KeyValuePair<string, object?>("outcome", "sent"));
+    }
+
+    public void OutboxSendFailed(string outbox, int count, TimeSpan? sincePoll)
+    {
+        if (count <= 0) return;
+        outboxSendFailures.Add(count, Outbox(outbox));
+        if (sincePoll is { } elapsed) outboxDispatchDuration.Record(elapsed.TotalSeconds, new KeyValuePair<string, object?>("outbox", outbox), new KeyValuePair<string, object?>("outcome", "failed"));
+    }
 
     public void ObserveDeadLetters(string topic, string subscription, long count, DateTime? oldestUtc, DateTime observedAtUtc) =>
         deadLetters[(topic, subscription)] = new(count, oldestUtc, observedAtUtc);

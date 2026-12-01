@@ -34,6 +34,8 @@ All gauges are sampled from the database by a background monitor, so every repli
 | `velotime.module.statistics.manual_decision_reviews.backlog` and `.oldest_age` (s) | Manual invalidations a recompute could not keep (plan §5.4). | Warn when the oldest is more than 7 days old. |
 | `velotime.messaging.outbox.oldest_age` `{outbox=timing\|facility}` (s) (VeloTime.Messaging) | Age of the oldest undelivered outbox message. | Warn above 5 min, page above 30 min. |
 | `velotime.messaging.outbox.pending` and `.aborted` `{outbox}` | Undelivered and aborted outbox messages. | Any aborted message. |
+| `velotime.messaging.outbox.sent` and `.send_failures` (counters) `{outbox=timing\|agent}` | Messages delivered, and messages left pending by a failed send. | `send_failures` rate above 0 for 10 min. |
+| `velotime.messaging.outbox.dispatch.size` and `.dispatch.duration` (s) `{outbox, outcome}` | Messages per outbox poll (up to the poll batch size, default 100) and time from lock to outcome. | Informational. Polls that stay full mean the outbox is catching up. |
 | `velotime.messaging.dead_letter.messages` `{topic, subscription}` | Messages in a subscription's DLQ, capped at the peek limit (default 1000). | Any value above 0. |
 | `velotime.messaging.dead_letter.new` (counter) `{topic, subscription}` | Dead letters first seen since the host started. | Rate above 0. |
 
@@ -46,6 +48,16 @@ Which host reports what:
 | Statistics.Processor | Statistics backlog gauges; DLQs `velotime-timing/statistics` and `velotime-facilities/statistics` |
 | Timing.Processor | Outbox `timing` (shared with Timing.Api); DLQs `velotime-agent/timing` and `velotime-agent/infrastructure`; loop health gauges (see [timing-loop-health-runbook.md](timing-loop-health-runbook.md)) |
 | Facilities.Api | Outbox `facility` |
+| Agents (meter VeloTime.Agent) | Outbox `agent`: the gauges above plus `velotime.messaging.outbox.enqueued` `{message_type}`; one series per agent host |
+
+### Statistics falls behind during track sessions
+
+Passings travel agent outbox → `velotime-agent/timing` → Timing outbox → `velotime-timing/statistics` → recompute queue. Find the first hop whose backlog grows:
+
+1. **Agent outbox** (`outbox=agent`): `pending` growing while `sent` keeps up with nothing failing means sends are too slow; check `dispatch.size` (polls of 1 mean `MessageBus:OutboxPollBatchSize` is 1).
+2. **Timing outbox** (`outbox=timing`): the same, for `Messaging:Outbox:PollBatchSize` on Timing.Api and Timing.Processor.
+3. **Processor sessions**: passings are sessioned per transponder, and a session processor keeps a session until no message arrives for `SessionIdleTimeout`. With too few slots, the first riders hold them and the rest wait. Timing.Processor and Statistics.Processor read `Messaging:Consumer:MaxConcurrentSessions` (default 32) and `Messaging:Consumer:SessionIdleTimeout` (default 1 s). Raise the slots when more riders than that are on track at once; each slot can hold a database connection.
+4. **Recompute queue**: `recompute.oldest_request_age` growing means derivation is the bottleneck.
 
 With an OTLP-to-Prometheus pipeline, dots become underscores and the unit is appended, for example `velotime_module_statistics_recompute_oldest_request_age_seconds`. An example rule:
 

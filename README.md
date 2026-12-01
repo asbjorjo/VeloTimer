@@ -934,8 +934,15 @@ Use a DI scope per operation and do not call a scoped service concurrently.
 
 Delivery is **at least once**, in the background, and pending events resume after
 restart. Consumers must tolerate duplicate delivery; acceptance does not guarantee
-exactly-once processing. The outbox maintains sequence with a poll batch size of
-one so later events cannot overtake a failed oldest event. Delivery attempts use
+exactly-once processing. The outbox maintains sequence: each poll locks the oldest
+pending events (`MessageBus:OutboxPollBatchSize`, default 100, at most 100) in
+timestamp order and sends them as Service Bus batches. The bulk send stops at the
+first failed batch and only the delivered prefix is marked sent, so the failed event
+and every later one stay pending and a later event cannot overtake a failed oldest
+event. Set the batch size to 1 for one send per event. The limit of 100 is one
+Service Bus bulk chunk: SlimMessageBus sends a larger poll in several chunks and keeps
+going after a failed chunk, which would break the order. Batches mix sessions, which
+needs non-partitioned topics (the topology job does not enable partitioning). Delivery attempts use
 `int.MaxValue` rather than the three-attempt default. A permanent transport error
 or an unresolvable event type blocks the backlog with logged errors, rather than
 dropping or quarantining the event; operators must repair the underlying cause.
@@ -948,6 +955,17 @@ one-second initial delay, five-second maximum delay, and a ten-second timeout pe
 try. These bounded transport attempts run in the background, not hardware callbacks.
 Delivered messages are cleaned hourly after three days; pending messages are kept.
 Monitor PostgreSQL disk capacity and error logs during prolonged outages.
+
+The agent reports its outbox on the `VeloTime.Agent` meter, with the same instrument
+names as the server outboxes and the tag `outbox=agent`:
+`velotime.messaging.outbox.pending`, `.oldest_age` (s) and `.aborted` (sampled from
+AgentDb every `MessageBus:OutboxSampleInterval`, default 15 s),
+`velotime.messaging.outbox.enqueued` (by `message_type`), `.sent`, `.send_failures`,
+`.dispatch.size` (messages per poll) and `.dispatch.duration` (s, lock to outcome,
+by `outcome`). Under track traffic, compare the enqueue and send rates: a pending
+count that grows while sends succeed means delivery is too slow; a growing oldest age
+with `send_failures` rising means delivery is blocked. See
+[statistics-operations-runbook.md](docs/statistics-operations-runbook.md#signals).
 
 Inspect the backlog in the AgentDb database (`ConnectionStrings__AgentDb`):
 

@@ -2,6 +2,7 @@ using Azure.Messaging.ServiceBus;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
@@ -9,6 +10,7 @@ using SlimMessageBus;
 using SlimMessageBus.Host;
 using SlimMessageBus.Host.AzureServiceBus;
 using SlimMessageBus.Host.Outbox;
+using SlimMessageBus.Host.Outbox.PostgreSql;
 using SlimMessageBus.Host.Outbox.PostgreSql.DbContext;
 using SlimMessageBus.Host.Serialization.SystemTextJson;
 using VeloTime.Agent.Capabilities;
@@ -71,6 +73,11 @@ public static class StartupExtensions
         var settings = mbconfig.Get<MessageBusOptions>() ?? new MessageBusOptions();
         if (settings.OutboxPollIdleSleep <= TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(settings.OutboxPollIdleSleep));
+        if (settings.OutboxPollBatchSize is < 1 or > MessageBusOptions.MaxOutboxPollBatchSize)
+            throw new ArgumentOutOfRangeException(nameof(settings.OutboxPollBatchSize),
+                $"MessageBus:OutboxPollBatchSize must be between 1 and {MessageBusOptions.MaxOutboxPollBatchSize}.");
+        if (settings.OutboxSampleInterval <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(settings.OutboxSampleInterval));
         settings.ConnectionString = configuration.GetConnectionString(MessageBusOptions.ConnectionStringProperty) ?? string.Empty;
 
         services.AddSlimMessageBus(mbb =>
@@ -161,8 +168,10 @@ public static class StartupExtensions
                 options.MaxDeliveryAttempts = int.MaxValue;
                 options.MessageTypeResolver = new OutboxMessageTypeResolver(options.MessageTypeResolver);
                 options.PollIdleSleep = settings.OutboxPollIdleSleep;
-                // A failed oldest message must not let later messages in the same batch advance.
-                options.PollBatchSize = 1;
+                // Each poll locks the oldest messages in timestamp order and sends them as Service Bus batches.
+                // The bulk send reports only a delivered prefix: the first failed batch stops the rest, and the failed
+                // messages and every later one stay pending, so a failed oldest message is never overtaken.
+                options.PollBatchSize = settings.OutboxPollBatchSize;
                 options.MessageCleanup = new OutboxMessageCleanupSettings
                 {
                     Enabled = true,
@@ -172,6 +181,12 @@ public static class StartupExtensions
                 };
             });
         });
+        // Count deliveries and failures per poll; registered after AddSlimMessageBus so it replaces the outbox's own registration.
+        services.TryAddSingleton(TimeProvider.System);
+        services.Replace(ServiceDescriptor.Scoped<IOutboxMessageRepository<PostgreSqlOutboxMessage>>(provider =>
+            new InstrumentedOutboxRepository(provider.GetRequiredService<IPostgreSqlMessageOutboxRepository>(),
+                provider.GetRequiredService<Metrics>(), provider.GetRequiredService<TimeProvider>())));
+        services.AddHostedService(provider => ActivatorUtilities.CreateInstance<OutboxMonitor>(provider, settings.OutboxSampleInterval));
 
         services.AddDbContextFactory<AgentDbContext>(options =>
         {
