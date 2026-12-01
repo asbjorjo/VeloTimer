@@ -185,9 +185,14 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
         source.NeverEnds = true;
         var command = Command(T0, T0.AddMinutes(5));
         var accepted = (await Replays.AcceptAsync(command, CancellationToken.None))!;
-        using var shutdown = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        // Shut down once the read hangs. A fixed 200ms timer could fire before the replay had
+        // even started on a busy runner, leaving it Accepted rather than Running.
+        using var shutdown = new CancellationTokenSource();
+        var run = Replays.RunAsync(accepted, shutdown.Token);
+        await source.Hanging.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        shutdown.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Replays.RunAsync(accepted, shutdown.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
 
         await using var scope = provider.CreateAsyncScope();
         var stored = await scope.ServiceProvider.GetRequiredService<AgentDbContext>().Set<ReplayRequest>().SingleAsync();
@@ -367,6 +372,8 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
         public Exception? ThrowAfter { get; set; }
         /// <summary>After the items, wait for cancellation instead of ending (a source with no end signal).</summary>
         public bool NeverEnds { get; set; }
+        /// <summary>Completes when a <see cref="NeverEnds"/> read has delivered its items and starts to hang.</summary>
+        public TaskCompletionSource Hanging { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         /// <summary>After the items, hang and ignore the token (a buggy source).</summary>
         public bool IgnoresCancellation { get; set; }
         public List<PassingReplayRange> Ranges { get; } = [];
@@ -393,7 +400,11 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
                 yield return item;
             }
             if (ThrowAfter is { } exception) throw exception;
-            if (NeverEnds) await Task.Delay(Timeout.Infinite, cancellationToken);
+            if (NeverEnds)
+            {
+                Hanging.TrySetResult();
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
             if (IgnoresCancellation) await new TaskCompletionSource().Task;
             await Task.CompletedTask;
         }
