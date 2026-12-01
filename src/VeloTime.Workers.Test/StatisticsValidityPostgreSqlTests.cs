@@ -206,50 +206,17 @@ public sealed partial class StatisticsValidityPostgreSqlTests : IAsyncLifetime
             WHERE table_schema = 'statistics' AND table_name = 'statistics_entry'
               AND column_name = 'required_course_points_satisfied' AND is_nullable = 'NO'
             """).SingleAsync());
-        var config = Simple();
-        db.Add(config);
-        db.AddRange(Enumerable.Range(1, 127).Select(i => Entry(config, i)));
-        // A one-item table can legitimately favor the PK. Include other item scopes to
-        // exercise the item-equality selectivity that the composite worker index serves.
-        foreach (var other in Enumerable.Range(1, 32).Select(_ => Simple()))
-        {
-            db.Add(other);
-            db.AddRange(Enumerable.Range(1, 512).Select(i => new StatisticsEntry
-            {
-                Id = Guid.NewGuid(), StatisticsItemId = other.StatisticsItemId, StatisticsItemConfigId = other.Id,
-                TransponderId = Guid.NewGuid(), FacilityId = Guid.NewGuid(), TimeStart = Start,
-                TimeEnd = Start.AddSeconds(10), Duration = TimeSpan.FromSeconds(10), Speed = 25
-            }));
-        }
-        await db.SaveChangesAsync();
-        var index = await db.Database.SqlQueryRaw<string>("""
-            SELECT indexdef AS "Value" FROM pg_indexes
-            WHERE schemaname = 'statistics' AND indexname = 'ix_statistics_entry_statistics_item_id_id'
-            """).SingleAsync();
-        Assert.Contains("(statistics_item_id, id)", index);
+        // The item keyset index served the old revalidation worker; the recompute worker replaced it and the
+        // admin-only global sort indexes went with it.
+        Assert.Empty(await db.Database.SqlQueryRaw<string>("""
+            SELECT indexname AS "Value" FROM pg_indexes
+            WHERE schemaname = 'statistics' AND indexname IN ('ix_statistics_entry_statistics_item_id_id',
+                'ix_statistics_entry_duration_id', 'ix_statistics_entry_speed_id')
+            """).ToListAsync());
         var validated = await db.Database.SqlQueryRaw<bool>("""
             SELECT convalidated AS "Value" FROM pg_constraint WHERE conname = 'ck_statistics_entry_validity'
             """).SingleAsync();
         Assert.False(validated);
-        await db.Database.ExecuteSqlRawAsync("ANALYZE statistics.statistics_entry");
-        await using var raw = new NpgsqlConnection(connection);
-        await raw.OpenAsync();
-        await using var command = new NpgsqlCommand("""
-            EXPLAIN (ANALYZE, FORMAT TEXT) SELECT id, statistics_item_config_id, transponder_id,
-            time_start, time_end, duration, is_valid, invalid_reason
-            FROM statistics.statistics_entry
-            WHERE statistics_item_id = @item AND id > @cursor ORDER BY id LIMIT 16
-            """, raw);
-        command.Parameters.AddWithValue("item", config.StatisticsItemId);
-        command.Parameters.AddWithValue("cursor", Guid.Empty);
-        await using var reader = await command.ExecuteReaderAsync();
-        var lines = new List<string>();
-        while (await reader.ReadAsync()) lines.Add(reader.GetString(0));
-        var plan = string.Join("\n", lines);
-        Console.WriteLine(plan);
-        Assert.Contains("ix_statistics_entry_statistics_item_id_id", plan);
-        Assert.DoesNotContain("Seq Scan", plan);
-        Assert.DoesNotContain("Sort", plan);
     }
 
     private StatisticsDbContext Db() => new(new DbContextOptionsBuilder<StatisticsDbContext>()
