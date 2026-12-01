@@ -43,6 +43,34 @@ public client `velotime-apps`. There is no client secret, and riders see a conse
 
 Personal access tokens for scripts are planned (phase 5 of the plan).
 
+## Local live-feed test viewer
+
+The standalone .NET 10 console viewer signs in with the development `velotime-apps` client and displays raw SSE
+events from the development API. Run it on a machine with a browser, a VeloTime account, and a loopback interface:
+
+```sh
+dotnet run --project src/LiveFeed.TestApp -- me
+dotnet run --project src/LiveFeed.TestApp -- coached
+dotnet run --project src/LiveFeed.TestApp -- rider 12345678-1234-1234-1234-123456789abc
+dotnet run --project src/LiveFeed.TestApp -- squad 12345678-1234-1234-1234-123456789abc,23456789-1234-1234-1234-123456789abc
+```
+
+Replace the example GUIDs with real rider IDs. For coaches, `coached` lists rider IDs (`userId`) from
+`GET /me/coached-riders`; every selected rider must have granted you access.
+The squad accepts 1-20 distinct IDs. Follow the browser sign-in (or open the printed URL on the same machine), and
+stop with Ctrl+C. Each line shows the receipt time, SSE event type, optional event ID, and JSON data. Tokens are held
+only in memory. Treat console output as private: event data can contain rider information.
+
+For temporary troubleshooting of certificate errors, add `--ignore-ssl-errors`, for example
+`dotnet run --project src/LiveFeed.TestApp -- --ignore-ssl-errors me`. This disables certificate validation for the
+development API and sign-in requests made by the viewer, exposing tokens and data to interception; prefer fixing the
+system certificate trust instead. The flag does not change certificate checks in the browser used for sign-in.
+
+The viewer refreshes its sign-in and reconnects on interruptions, with backoff for throttling or server errors.
+Each connection starts a fresh snapshot, so previously printed rows can appear again. A `session` event with a null
+session and subsequent heartbeats verify the connection, but a real live ride is needed to verify new sample or entry
+events. This tool does not generate passings.
+
 ## Reading the live session
 
 `GET /me/live/session` returns the rider's live session, or `204 No Content` when they are not riding. A session is
