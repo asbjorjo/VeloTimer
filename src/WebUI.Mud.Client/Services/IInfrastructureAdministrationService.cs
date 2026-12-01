@@ -9,6 +9,11 @@ public interface IInfrastructureAdministrationService
     Task<IReadOnlyList<Facilities.CourseLayoutDTO>> GetLayoutsAsync(Guid facilityId, CancellationToken cancellationToken = default);
     Task<Facilities.FacilityDTO> SaveFacilityAsync(Guid? id, Facilities.SaveFacilityRequest request, CancellationToken cancellationToken = default);
     Task DeleteFacilityAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>Which facilities have Website and Info screens in effect now (docs/facility-subscription-plan.md).</summary>
+    Task<Facilities.FacilityVisibilitySnapshot> GetFacilityVisibilityAsync(CancellationToken cancellationToken = default);
+    Task<Facilities.FacilitySubscriptionDTO> GetFacilitySubscriptionAsync(Guid facilityId, CancellationToken cancellationToken = default);
+    /// <summary>Platform admins only. A refused change throws an HttpRequestException carrying the reason.</summary>
+    Task<Facilities.FacilitySubscriptionDTO> SetFacilitySubscriptionAsync(Guid facilityId, string feature, Facilities.SetFacilitySubscriptionRequest request, CancellationToken cancellationToken = default);
     Task<Facilities.CourseLayoutDTO> CreateLayoutAsync(Guid facilityId, Facilities.SaveCourseLayoutRequest request, CancellationToken cancellationToken = default);
     Task<Facilities.CourseLayoutHistoryDTO> GetLayoutHistoryAsync(Guid facilityId, Guid id, CancellationToken cancellationToken = default);
     /// <summary>Throws <see cref="CourseLayoutRevisionConflictException"/> when the interval overlaps revisions that need confirmation.</summary>

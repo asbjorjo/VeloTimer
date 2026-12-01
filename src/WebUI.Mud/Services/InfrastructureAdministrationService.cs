@@ -50,6 +50,22 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
         await cache.InvalidateTagAsync(FacilitiesCacheTags.Relationships, "deleting a facility");
         return true;
     });
+    public Task<Facilities.FacilityVisibilitySnapshot> GetFacilityVisibilityAsync(CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
+        return FacilitySubscriptionMapping.ToContract(await facilities.GetFacilityVisibilityAsync(cancellationToken));
+    });
+    public Task<Facilities.FacilitySubscriptionDTO> GetFacilitySubscriptionAsync(Guid facilityId, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
+        return FacilitySubscriptionMapping.ToContract(await facilities.GetFacilitySubscriptionAsync(facilityId, cancellationToken), facilityId);
+    });
+    public Task<Facilities.FacilitySubscriptionDTO> SetFacilitySubscriptionAsync(Guid facilityId, string feature, Facilities.SetFacilitySubscriptionRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.FacilitySubscriptions, cancellationToken);
+        var body = new SetFacilitySubscriptionRequest { Active = request.Active, ValidUntilUtc = request.ValidUntilUtc, Note = request.Note, Version = request.Version };
+        return FacilitySubscriptionMapping.ToContract(await facilities.SetFacilitySubscriptionAsync(facilityId, feature, body, cancellationToken), facilityId);
+    });
     public Task<Facilities.CourseLayoutDTO> CreateLayoutAsync(Guid facilityId, Facilities.SaveCourseLayoutRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
