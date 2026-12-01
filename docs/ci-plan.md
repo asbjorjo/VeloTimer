@@ -70,7 +70,7 @@ Jobs:
 
 A single aggregating check avoids the usual trap where a path- or branch-filtered job never reports and blocks a PR forever, and lets jobs change without editing branch rules.
 
-`unit` runs on draft PRs because it is cheap and free. `integration` starts when the PR is marked ready (`ready_for_review` is in the trigger types).
+`unit` runs on draft PRs because it is cheap and free. `integration` starts when the PR is marked ready (`ready_for_review` is in the trigger types). The exception is the long-lived draft `v2` → `master` PR: every push to `v2` (the release bot's included) updates it, and Development Release has already run the full suite on that commit, so `checks`, `unit` and `charts` skip it until it is marked ready.
 
 `charts-ci.yml` folds into `ci.yml`. `charts-publish.yml` stays.
 
