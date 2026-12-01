@@ -1,6 +1,6 @@
 # Facility subscriptions (manual)
 
-Status: approved plan; decisions confirmed by the owner on 2026-12-01. Phases 1 and 2 implemented (see
+Status: approved plan; decisions confirmed by the owner on 2026-12-01. Phases 1, 2 and 3 implemented (see
 [api/facility-subscription-contract.md](../api/facility-subscription-contract.md)). Surveyed `v2` at 2.1.0-alpha.119 on 2026-12-01.
 
 ## Summary
@@ -85,9 +85,10 @@ WebUI:
   there, answers `402 Payment Required` with problem code `facility.subscription_inactive` (owner decision
   2026-12-01: not `404`, which reads as "does not exist"), lists across facilities drop rows from hidden facilities
   (in SQL, with the visible facility ids), and live streams skip sessions at hidden facilities.
-- **Displays** answers the public display and content routes with an "inactive" state when `displays` or `website`
-  is off at the screen's facility. The screen shows a neutral VeloTime page with no data and keeps polling, so a TV
-  comes back by itself when the feature is switched on.
+- **Displays** answers the content route with an "inactive" state when `displays` or `website` is off at the
+  screen's facility. The WebUI screen answers `402` with a neutral VeloTime page with no data and keeps checking
+  back, so a TV comes back by itself when the feature is switched on; a running screen's frame request gets a `402`
+  problem (`facility.subscription_inactive`) and reloads onto that page.
 - **Platform admins** see everything, with an "Inactive" badge, so they can check a facility before switching it on.
 
 Timing ingestion, Statistics processing and recomputes do not check visibility.

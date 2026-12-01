@@ -40,6 +40,8 @@ internal static class DisplayScreenEndpoints
         "base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
     internal const int UnavailableRetrySeconds = 30;
     internal const int NotFoundRetrySeconds = 300;
+    /// <summary>How often an inactive screen checks whether it was switched on.</summary>
+    internal const int InactiveRetrySeconds = 60;
 
 
     /// <summary>Changes with every WebUI build, so a deployment re-renders frames whose content did not change.</summary>
@@ -92,6 +94,15 @@ internal static class DisplayScreenEndpoints
         }
         if (result.Outcome != DisplayContentReader.Outcome.Ok || result.Content is not { } content)
             return await NotFoundPage(http, retryUrl);
+        // Info screens off at the facility: a plain VeloTime page that checks back, so the TV recovers by itself.
+        if (content.IsInactive)
+            return await Html(http, StatusCodes.Status402PaymentRequired, await Render<DisplayScreenMessage>(http, new()
+            {
+                [nameof(DisplayScreenMessage.Language)] = content.Language,
+                [nameof(DisplayScreenMessage.Inactive)] = true,
+                [nameof(DisplayScreenMessage.RetrySeconds)] = Math.Max(InactiveRetrySeconds, content.RefreshSeconds),
+                [nameof(DisplayScreenMessage.RefreshUrl)] = retryUrl
+            }));
         var html = await Render<DisplayScreen>(http, basicPage is { } index
             ? new()
             {
@@ -158,6 +169,8 @@ internal static class DisplayScreenEndpoints
         if (result.Outcome == DisplayContentReader.Outcome.NotModified)
             return Results.StatusCode(StatusCodes.Status304NotModified);
         var content = result.Content!;
+        // A running screen whose facility was switched off reloads (display.js does so on this 402) onto the inactive page.
+        if (content.IsInactive) return Problem(StatusCodes.Status402PaymentRequired, DisplayErrorCodes.FacilityInactive);
         http.Response.Headers[VersionHeader] = content.Version.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var html = await Render<DisplayFrame>(http, new()
         {

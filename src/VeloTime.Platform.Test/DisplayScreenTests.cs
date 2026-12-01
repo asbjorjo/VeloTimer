@@ -367,6 +367,29 @@ public sealed class DisplayScreenTests
     }
 
     [Fact]
+    public async Task InactiveScreen_IsAPaymentRequiredPageThatChecksBackAndItsFrameAsksForAReload()
+    {
+        var inactive = DisplaySamples.Content(Now) with { Pages = [], IsInactive = true, RefreshSeconds = 10 };
+        var (app, _) = await App(new DisplaySamples.FakeDisplaysApi(slug => slug == "sample" ? inactive : null));
+        await using var _app = app;
+        var client = app.GetTestClient();
+
+        using (var screen = await client.GetAsync("/display/sample"))
+        {
+            var html = await screen.Content.ReadAsStringAsync();
+            Assert.Equal(HttpStatusCode.PaymentRequired, screen.StatusCode);
+            Assert.Equal("1", screen.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
+            Assert.Contains($"http-equiv=\"refresh\" content=\"{DisplayScreenEndpoints.InactiveRetrySeconds}\"", html);
+            Assert.DoesNotContain("display.js", html);
+            Assert.DoesNotContain("Screen not found", html);
+        }
+        using var frame = await client.GetAsync("/bff/displays/sample/frame?page=0");
+        Assert.Equal(HttpStatusCode.PaymentRequired, frame.StatusCode);
+        Assert.Equal("application/problem+json", frame.Content.Headers.ContentType!.MediaType);
+        Assert.Contains($"\"code\":\"{DisplayErrorCodes.FacilityInactive}\"", await frame.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task AnonymousReaderDoesNotRetryAFailedUpstreamRead()
     {
         var api = new DisplaySamples.FakeDisplaysApi(_ => null)

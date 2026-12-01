@@ -1212,6 +1212,9 @@
   <data name="ScreenNotFoundText" xml:space="preserve"><value>This info screen does not exist or is turned off.</value></data>
   <data name="ScreenUnavailableTitle" xml:space="preserve"><value>Screen unavailable</value></data>
   <data name="ScreenUnavailableText" xml:space="preserve"><value>VeloTime could not load this screen. It tries again shortly.</value></data>
+  <data name="ScreenInactiveTitle" xml:space="preserve"><value>Screen not active</value></data>
+  <data name="ScreenInactiveText" xml:space="preserve"><value>This info screen is not active at the moment. It starts by itself when it is switched on.</value></data>
+  <data name="DisplayInactiveBanner" xml:space="preserve"><value>Info screens are off for this facility, so its screens show a "not active" page. The preview still shows the content.</value></data>
   <data name="AdminDisplaysGroup" xml:space="preserve"><value>Info screens</value></data>
   <data name="DisplaysTitle" xml:space="preserve"><value>Info screens</value></data>
   <data name="DisplaysListSubtitle" xml:space="preserve"><value>Screens for facility lobbies and tracksides: header, footer and rotating pages of live results.</value></data>

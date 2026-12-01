@@ -5,7 +5,9 @@ namespace VeloTime.Module.Displays.Interface.Data;
 /// admin preview. Times are UTC and quantities SI (durations as TimeSpan, distances in metres, speeds in metres per
 /// second); the UI converts and localizes. A preview has <c>Id = Guid.Empty</c>, <c>Version = 0</c> and
 /// <c>IsPreview = true</c>; its pages and panels without an id get placeholder ids (see api/displays-contract.md).
-/// <c>GeneratedAtUtc</c> is the composition time and is excluded from the public ETag.
+/// <c>GeneratedAtUtc</c> is the composition time and is excluded from the public ETag. <c>IsInactive</c> is true when
+/// Info screens (or Website) are not in effect at the facility: a saved screen then has no pages and no facility name,
+/// and a preview keeps its pages so editors can keep working (docs/facility-subscription-plan.md).
 /// </summary>
 public sealed record DisplayContentDTO(
     Guid Id,
@@ -21,7 +23,8 @@ public sealed record DisplayContentDTO(
     DisplayFooterDTO Footer,
     IReadOnlyList<DisplayContentPageDTO> Pages,
     DateTimeOffset GeneratedAtUtc,
-    bool IsPreview = false);
+    bool IsPreview = false,
+    bool IsInactive = false);
 
 /// <summary>Name is null when Facilities could not be reached or no longer knows the facility.</summary>
 public sealed record DisplayContentFacilityDTO(Guid Id, string? Name);

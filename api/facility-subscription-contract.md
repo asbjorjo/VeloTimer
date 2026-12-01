@@ -76,3 +76,17 @@ crosses a subscription change. FIT and TCX downloads go through the session read
 The WebUI BFF lists the facilities rider-facing pickers show at `GET /api/facilities/visible` (Website in effect, or all
 of them for platform admins; all of them if the snapshot cannot be read, since Statistics enforces the rule on the data).
 Facility admin pages keep listing every facility they manage, and the facility page shows a banner while Website is off.
+
+## Info screens (phase 3)
+
+Displays shows a screen's content only while Info screens (and so Website) is in effect at its facility:
+
+| Route | Info screens off |
+| --- | --- |
+| `GET /api/displays/slug/{slug}/content` | `200` with `isInactive: true`: the display's settings (theme, language, refresh, zone, header, footer), no pages and no facility name, so the screen learns nothing about the facility's data. Statistics and Facilities are not read. `503 displays.dependency_unavailable` while the snapshot cannot be read |
+| `POST /api/admin/displays/preview` | composed as usual, with `isInactive: true` so the editor shows a banner; an unreadable snapshot does not block it |
+| WebUI `GET /display/{slug}` (and `/basic`) | `402` HTML page "Screen not active" with the `X-VeloTime-Display` marker and a meta refresh every `max(60, refreshSeconds)` seconds, so a TV comes back by itself |
+| WebUI `GET /bff/displays/{slug}/frame` | `402` problem with code `facility.subscription_inactive`; `display.js` then reloads onto the screen page above |
+
+The Displays API keeps `200` for the content route because the WebUI needs the screen's settings to render the
+inactive page; the public answers are `402`, never `404` (owner decision 2026-12-01).
