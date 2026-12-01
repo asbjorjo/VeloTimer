@@ -16,7 +16,8 @@ internal static class ActivityEndpoints
         endpoints.MapGet("/activity", GetActivity)
             .AllowAnonymous()
             .WithName("GetActivitySummary")
-            .WithSummary("Count public riding sessions, riders and distance in a time range, and riders on track now; distance is in metres");
+            .WithSummary("Count public riding sessions, riders and distance in a time range, and riders on track now; distance is in metres")
+            .ProducesProblem(400).ProducesProblem(402);
     }
 
     private static async Task<Results<Ok<ActivitySummaryDTO>, ProblemHttpResult>> GetActivity(
@@ -35,9 +36,11 @@ internal static class ActivityEndpoints
             .Where(session => session.TimeEnd >= start && session.TimeStart < stop)
             .Where(session => session.StatsProfileUserId != null && storage.Set<StatsProfile>()
                 .Any(profile => profile.UserId == session.StatsProfileUserId && profile.IsPublic));
+        var visible = await gate.ScopeAsync(cancellationToken);
+        if (facilityId is { } single && !visible.Allows(single)) return FacilityInactive.Problem();
         if (facilityId.HasValue)
             sessions = sessions.Where(session => session.FacilityId == facilityId.Value);
-        sessions = sessions.Visible(await gate.ScopeAsync(cancellationToken));
+        sessions = sessions.Visible(visible);
 
         var rows = await sessions
             .Select(session => new { session.StatsProfileUserId, session.TimeEnd, session.DistanceMetres })

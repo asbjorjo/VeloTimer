@@ -16,7 +16,7 @@ internal static class PublicStatisticsEndpoints
         group.MapGet("/discovery", GetDiscovery).WithName("GetPublicStatisticsDiscovery")
             .ProducesProblem(400).ProducesProblem(502).ProducesProblem(503);
         group.MapGet("/results", GetResults).WithName("GetPublicStatisticsResults")
-            .ProducesProblem(400).ProducesProblem(502).ProducesProblem(503);
+            .ProducesProblem(400).ProducesProblem(402).ProducesProblem(502).ProducesProblem(503);
     }
 
     private static async Task<Results<Ok<PublicStatisticsDiscoveryDTO>, ProblemHttpResult>> GetDiscovery(
@@ -69,9 +69,7 @@ internal static class PublicStatisticsEndpoints
             return DependencyProblem(exception, loggerFactory);
         }
 
-        // A facility without Website in effect answers like one with no results.
-        if (!await gate.AllowsAsync(request!.FacilityId, cancellationToken))
-            return TypedResults.Ok(new PublicStatisticsResultsPageDTO([], null, null));
+        if (!await gate.AllowsAsync(request!.FacilityId, cancellationToken)) return FacilityInactive.Problem();
         return TypedResults.Ok(await QueryPage(storage, request, cancellationToken));
     }
 

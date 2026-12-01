@@ -19,13 +19,13 @@ internal static class PublicFacilityStatisticsEndpoints
         var group = endpoints.MapGroup("/public/facilities/{facilityId}").AllowAnonymous();
         group.MapGet("/latest", GetLatest).WithName("GetPublicFacilityLatestEntries")
             .WithSummary("Get the newest valid public entries for an item at a facility; speed in m/s, distance in metres")
-            .ProducesProblem(400);
+            .ProducesProblem(400).ProducesProblem(402);
         group.MapGet("/leaderboard", GetLeaderboard).WithName("GetPublicFacilityLeaderboard")
             .WithSummary("Get each public rider's best entry for an item at a facility in a UTC window, with competition ranks")
-            .ProducesProblem(400);
+            .ProducesProblem(400).ProducesProblem(402);
         group.MapGet("/lap-totals", GetLapTotals).WithName("GetPublicFacilityLapTotals")
             .WithSummary("Get valid default-lap counts and summed distance in metres per public rider at a facility in a UTC window")
-            .ProducesProblem(400).ProducesProblem(409);
+            .ProducesProblem(400).ProducesProblem(402).ProducesProblem(409);
 
         endpoints.MapGet("/public/lap-totals", GetAllFacilityLapTotals).AllowAnonymous().WithName("GetPublicLapTotals")
             .WithSummary("Get valid default-lap counts and summed distance in metres per public rider across all facilities in a UTC window")
@@ -34,7 +34,7 @@ internal static class PublicFacilityStatisticsEndpoints
 
     // Explicit string parameters document the wire contract in OpenAPI/NSwag; parsing uses the raw
     // single-valued query so malformed or duplicate values produce a 400 ValidationProblem.
-    private static async Task<Results<Ok<PublicLatestEntriesDTO>, ValidationProblem>> GetLatest(
+    private static async Task<Results<Ok<PublicLatestEntriesDTO>, ValidationProblem, ProblemHttpResult>> GetLatest(
         HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken,
         string facilityId, string? itemId = null, string? limit = null)
     {
@@ -42,9 +42,7 @@ internal static class PublicFacilityStatisticsEndpoints
         if (Duplicates(http) is { } duplicates) return duplicates;
         if (!PublicFacilityStatisticsQuery.TryParseLatest(facilityId, Query(http), out var request, out var errors))
             return TypedResults.ValidationProblem(errors);
-        // A facility without Website in effect answers like one with no results, so screens and pages stay calm.
-        if (!await gate.AllowsAsync(request!.FacilityId, cancellationToken))
-            return TypedResults.Ok(new PublicLatestEntriesDTO([]));
+        if (!await gate.AllowsAsync(request!.FacilityId, cancellationToken)) return FacilityInactive.Problem();
 
         var rows = await PublicEntries(storage, request!.FacilityId)
             .Where(entry => entry.StatisticsItemId == request.StatisticsItemId)
@@ -62,7 +60,7 @@ internal static class PublicFacilityStatisticsEndpoints
             splits.GetValueOrDefault(row.Id, []))).ToList()));
     }
 
-    private static async Task<Results<Ok<PublicLeaderboardDTO>, ValidationProblem>> GetLeaderboard(
+    private static async Task<Results<Ok<PublicLeaderboardDTO>, ValidationProblem, ProblemHttpResult>> GetLeaderboard(
         HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration, FacilityGate gate,
         CancellationToken cancellationToken,
         string facilityId, string? itemId = null, string? from = null, string? to = null, string? limit = null)
@@ -71,8 +69,7 @@ internal static class PublicFacilityStatisticsEndpoints
         if (Duplicates(http) is { } duplicates) return duplicates;
         if (!PublicFacilityStatisticsQuery.TryParseLeaderboard(facilityId, Query(http), out var request, out var errors))
             return TypedResults.ValidationProblem(errors);
-        if (!await gate.AllowsAsync(request!.FacilityId, cancellationToken))
-            return TypedResults.Ok(new PublicLeaderboardDTO([]));
+        if (!await gate.AllowsAsync(request!.FacilityId, cancellationToken)) return FacilityInactive.Problem();
 
         // All-time boards change slowly and are polled by every screen showing them; windowed boards
         // (today, this season) stay live.
@@ -158,11 +155,12 @@ internal static class PublicFacilityStatisticsEndpoints
         if (!parse(out var request, out var errors))
             return TypedResults.ValidationProblem(errors);
 
-        // A hidden facility answers like one with no laps; all-facility totals cover only the visible facilities. The
-        // cache keys carry the visibility, so a cached answer never outlives a subscription change.
+        // A hidden facility answers 402; all-facility totals cover only the visible facilities, and their cache keys
+        // carry the visibility, so a cached answer never outlives a subscription change.
         var visible = await gate.ScopeAsync(cancellationToken);
-        var (facilities, scope) = request!.FacilityId is { } facility
-            ? visible.Allows(facility) ? (FacilityScope.All, facility.ToString("N")) : (FacilityScope.Of([]), $"{facility:N}:hidden")
+        if (request!.FacilityId is { } single && !visible.Allows(single)) return FacilityInactive.Problem();
+        var (facilities, scope) = request.FacilityId is { } facility
+            ? (FacilityScope.All, facility.ToString("N"))
             : (visible, $"all:{visible.Fingerprint}");
         var logger = loggerFactory.CreateLogger("PublicFacilityStatistics");
         var snapshot = request.To is not null

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http.HttpResults;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -106,4 +107,19 @@ internal static class FacilityScopeQueries
     public static IQueryable<VeloTime.Module.Statistics.Model.Sample> Visible(
         this IQueryable<VeloTime.Module.Statistics.Model.Sample> samples, FacilityScope scope) =>
         scope.Visible is { } visible ? samples.Where(sample => visible.Contains(sample.FacilityId)) : samples;
+}
+
+/// <summary>
+/// The answer to a read of one facility, or of a session, at a facility without Website in effect: 402 Payment Required
+/// with problem code <see cref="Code"/> (owner decision 2026-12-01: not 404, which would read as "does not exist").
+/// </summary>
+public static class FacilityInactive
+{
+    public const string Code = "facility.subscription_inactive";
+
+    public static ProblemHttpResult Problem() => TypedResults.Problem(
+        statusCode: StatusCodes.Status402PaymentRequired,
+        title: "Facility subscription inactive",
+        detail: "This facility's timing data is not published: its Website subscription is not active.",
+        extensions: new Dictionary<string, object?> { ["code"] = Code });
 }

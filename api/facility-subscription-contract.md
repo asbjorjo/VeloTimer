@@ -50,18 +50,25 @@ never check the snapshot.
 ## Statistics reads (phase 2)
 
 Statistics shows a facility's data only while Website is in effect there. Platform admins (Access snapshot
-`PlatformAdministrator`) see everything. Routes keep their shapes and status codes, so clients need no change:
+`PlatformAdministrator`) see everything. A read of one facility, or of one session, at a hidden facility answers
+`402 Payment Required` with a problem body whose `code` is `facility.subscription_inactive` (owner decision
+2026-12-01: never `404`, which would read as "does not exist"). Reads across facilities keep their `200` and leave
+the hidden facilities' rows out:
 
 | Route | Facility hidden |
 | --- | --- |
-| `GET /public/facilities/{id}/latest`, `/leaderboard`, `/lap-totals` | `200` with no rows, as for a facility with no results (lap totals keep their definition states) |
-| `GET /public/lap-totals`, `/hall-of-fame` (no facility) | rows from hidden facilities are left out; with `facilityId` of a hidden facility, empty |
+| `GET /public/facilities/{id}/latest`, `/leaderboard`, `/lap-totals` | `402` |
+| `GET /public/lap-totals`, `/hall-of-fame` | rows from hidden facilities are left out; with `facilityId` of a hidden facility, `402` |
 | `GET /public/discovery` | configurations at hidden facilities are left out |
-| `GET /public/results` | `200` with an empty page (a bad selection is still `400`) |
-| `GET /best-results`, `/activity` | rows and sessions from hidden facilities are left out |
-| `GET /me/sessions...`, `/riders/{id}/riding-sessions...`, session-best trends | sessions at hidden facilities are left out of lists and trends; reading one by id is `404` |
-| `GET /me/live/session`, `/riders/{id}/live/session` | a live session at a hidden facility is not live (`204`) |
+| `GET /public/results` | `402` for a selection at a hidden facility (a bad selection is still `400`) |
+| `GET /best-results`, `/activity` | rows and sessions from hidden facilities are left out; with `facilityId` of a hidden facility, `402` |
+| `GET /me/sessions`, `/riders/{id}/riding-sessions`, session-best trends | sessions at hidden facilities are left out; with `facilityId` of a hidden facility, `402` |
+| `GET /me/sessions/{id}` and its `/entries`, `/samples` (and the rider routes) | `402` for a session at a hidden facility; an unknown session is still `404` |
+| `GET /me/live/session`, `/riders/{id}/live/session` | `402` while the live session is at a hidden facility |
 | `GET /me/live`, `/riders/{id}/live`, `/coach/live` (streams) | visibility is read again on every refresh; a session at a hidden facility reads as ended |
+
+The visibility snapshot lists only facilities with Website in effect, so a `facilityId` Statistics cannot find there
+(an unknown facility too) answers `402` to everyone but platform admins.
 
 Cached all-time boards and totals carry a fingerprint of the visible set in their cache key, so a cached answer never
 crosses a subscription change. FIT and TCX downloads go through the session reads, so they follow the same rule.

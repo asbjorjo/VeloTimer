@@ -13,7 +13,8 @@ internal static class BestStatisticsResultsEndpoints
         endpoints.MapGet("/best-results", GetBestResults)
             .AllowAnonymous()
             .WithName("GetBestStatisticsResults")
-            .WithSummary("Get the fastest public result per statistics item; speed is in km/h");
+            .WithSummary("Get the fastest public result per statistics item; speed is in km/h")
+            .ProducesProblem(400).ProducesProblem(402);
     }
 
     private static async Task<Results<Ok<IReadOnlyList<BestStatisticsResultDTO>>, ProblemHttpResult>> GetBestResults(
@@ -25,9 +26,11 @@ internal static class BestStatisticsResultsEndpoints
 
         var entries = storage.Set<StatisticsEntry>().AsNoTracking()
             .Where(entry => entry.IsValid && entry.StatsProfile != null && entry.StatsProfile.IsPublic);
+        var visible = await gate.ScopeAsync(cancellationToken);
+        if (facilityId is { } single && !visible.Allows(single)) return FacilityInactive.Problem();
         if (facilityId.HasValue)
             entries = entries.Where(entry => entry.FacilityId == facilityId.Value);
-        entries = entries.Visible(await gate.ScopeAsync(cancellationToken));
+        entries = entries.Visible(visible);
         if (from.HasValue)
         {
             var start = from.Value.UtcDateTime;

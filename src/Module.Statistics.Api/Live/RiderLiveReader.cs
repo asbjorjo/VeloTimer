@@ -12,6 +12,18 @@ namespace VeloTime.Module.Statistics.Api.Live;
 /// </summary>
 internal static class RiderLiveReader
 {
+    /// <summary>The facility of the rider's live session, whatever its visibility; null when the rider is not riding.</summary>
+    internal static Task<Guid?> LiveFacilityAsync(StatisticsDbContext storage, Guid rider, TimeSpan gap, DateTime nowUtc,
+        CancellationToken cancellationToken)
+    {
+        var openSince = nowUtc - gap;
+        return storage.Set<RidingSession>().AsNoTracking()
+            .Where(s => s.StatsProfileUserId == rider && s.TimeEnd >= openSince)
+            .OrderByDescending(s => s.TimeEnd).ThenByDescending(s => s.Id)
+            .Select(s => (Guid?)s.FacilityId)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     internal static async Task<RiderLiveSessionDTO?> ReadAsync(StatisticsDbContext storage, Guid rider, FacilityScope scope,
         TimeSpan gap, DateTime nowUtc, DateTime? sinceUtc, CancellationToken cancellationToken)
     {

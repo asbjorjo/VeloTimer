@@ -46,6 +46,7 @@ internal static class RiderLiveEndpoints
             .Produces<RiderLiveSessionDTO>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status304NotModified)
+            .ProducesProblem(StatusCodes.Status402PaymentRequired)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
 
@@ -70,6 +71,7 @@ internal static class RiderLiveEndpoints
             .Produces<RiderLiveSessionDTO>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status304NotModified)
+            .ProducesProblem(StatusCodes.Status402PaymentRequired)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
 
@@ -193,7 +195,7 @@ internal static class RiderLiveEndpoints
         return ids.Count is > 0 and <= RiderLiveOptions.MaxSquadRiders ? ids : null;
     }
 
-    private static async Task<Results<Ok<RiderLiveSessionDTO>, NoContent, StatusCodeHttpResult, ForbidHttpResult>> GetSession(
+    private static async Task<Results<Ok<RiderLiveSessionDTO>, NoContent, StatusCodeHttpResult, ProblemHttpResult, ForbidHttpResult>> GetSession(
         ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, IOptions<RiderLiveOptions> options,
         IOptions<JsonOptions> json, TimeProvider time, CancellationToken cancellationToken, DateTimeOffset? since = null)
     {
@@ -201,7 +203,7 @@ internal static class RiderLiveEndpoints
         return await ReadAsync(rider, http, storage, await gate.ScopeAsync(cancellationToken), options, json, time, since, cancellationToken);
     }
 
-    private static async Task<Results<Ok<RiderLiveSessionDTO>, NoContent, StatusCodeHttpResult, ForbidHttpResult>> GetRiderSession(
+    private static async Task<Results<Ok<RiderLiveSessionDTO>, NoContent, StatusCodeHttpResult, ProblemHttpResult, ForbidHttpResult>> GetRiderSession(
         Guid riderId, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage,
         FacilityGate gate, IOptions<RiderLiveOptions> options, IOptions<JsonOptions> json, TimeProvider time,
         CancellationToken cancellationToken, DateTimeOffset? since = null)
@@ -212,11 +214,15 @@ internal static class RiderLiveEndpoints
         return await ReadAsync(riderId, http, storage, await gate.ScopeAsync(cancellationToken), options, json, time, since, cancellationToken);
     }
 
-    private static async Task<Results<Ok<RiderLiveSessionDTO>, NoContent, StatusCodeHttpResult, ForbidHttpResult>> ReadAsync(
+    private static async Task<Results<Ok<RiderLiveSessionDTO>, NoContent, StatusCodeHttpResult, ProblemHttpResult, ForbidHttpResult>> ReadAsync(
         Guid rider, HttpContext http, StatisticsDbContext storage, FacilityScope scope, IOptions<RiderLiveOptions> options,
         IOptions<JsonOptions> json, TimeProvider time, DateTimeOffset? since, CancellationToken cancellationToken)
     {
         http.Response.Headers.CacheControl = "no-store";
+        // A live session at a facility without Website in effect answers 402, not "no live session".
+        if (!scope.IsUnrestricted && await RiderLiveReader.LiveFacilityAsync(storage, rider, options.Value.SessionGap,
+                time.GetUtcNow().UtcDateTime, cancellationToken) is { } facility && !scope.Allows(facility))
+            return FacilityInactive.Problem();
         var live = await RiderLiveReader.ReadAsync(storage, rider, scope, options.Value.SessionGap, time.GetUtcNow().UtcDateTime,
             since?.UtcDateTime, cancellationToken);
         if (live is null) return TypedResults.NoContent();

@@ -633,7 +633,8 @@ and [docs/facility-subscription-plan.md](docs/facility-subscription-plan.md). Af
 facility has both features on; new facilities start with both off.
 
 While Website is off, Statistics hides the facility's results, sessions, Hall of fame rows and live timing from
-everyone but platform admins, and rider pickers leave the facility out; facility admin pages keep working and show a
+everyone but platform admins (reads of that facility answer `402` with problem code
+`facility.subscription_inactive`), and rider pickers leave the facility out; facility admin pages keep working and show a
 banner. Statistics API reads the snapshot through the Facilities API (`module-facilities-api`, already configured), so
 deploy Facilities before Statistics API. If Facilities is down, Statistics keeps its last snapshot; a freshly started
 Statistics API that never read one hides every facility until Facilities answers.

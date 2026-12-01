@@ -15,7 +15,7 @@ internal static class HallOfFameEndpoints
             .AllowAnonymous()
             .WithName("GetHallOfFame")
             .WithSummary("Get ten all-time public personal bests or lap totals; quantities use SI units")
-            .ProducesProblem(400).ProducesProblem(409);
+            .ProducesProblem(400).ProducesProblem(402).ProducesProblem(409);
 
     private static async Task<Results<Ok<HallOfFameDTO>, ValidationProblem, ProblemHttpResult>> Get(
         HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
@@ -30,11 +30,12 @@ internal static class HallOfFameEndpoints
         if (!HallOfFameQuery.TryParse(values, out var request, out var errors))
             return TypedResults.ValidationProblem(errors);
 
-        // A hidden facility's board is empty; the all-facility board covers only the visible facilities. The cache keys
-        // carry the visibility, so a cached board never outlives a subscription change.
+        // A hidden facility answers 402; the all-facility board covers only the visible facilities, and its cache key
+        // carries the visibility, so a cached board never outlives a subscription change.
         var visible = await gate.ScopeAsync(cancellationToken);
+        if (request.FacilityId is { } single && !visible.Allows(single)) return FacilityInactive.Problem();
         var (facilities, scope) = request.FacilityId is { } facility
-            ? visible.Allows(facility) ? (FacilityScope.All, facility.ToString("N")) : (FacilityScope.Of([]), $"{facility:N}:hidden")
+            ? (FacilityScope.All, facility.ToString("N"))
             : (visible, $"all:{visible.Fingerprint}");
         var logger = loggerFactory.CreateLogger("HallOfFame");
         var snapshot = await PublicLeaderboardCache.GetOrComputeAsync(cache, configuration,

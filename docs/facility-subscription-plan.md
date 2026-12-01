@@ -81,10 +81,10 @@ A shared `IFacilityVisibility` in `Module.Facilities.Client` (`IsVisible(facilit
 `VisibleFacilities(feature)`) reads the cached snapshot. Checks run in the API that owns the data, never only in the
 WebUI:
 
-- **Statistics** filters every read in the table above by `website`: a facility route for a hidden facility answers
-  like a facility with no results (an empty `200`, so info screens and pages need no new state), lists drop rows from
-  hidden facilities (in SQL, with the visible facility ids), live streams skip sessions at hidden facilities, and a
-  session at a hidden facility answers 404.
+- **Statistics** filters every read in the table above by `website`: a read of one hidden facility, or of a session
+  there, answers `402 Payment Required` with problem code `facility.subscription_inactive` (owner decision
+  2026-12-01: not `404`, which reads as "does not exist"), lists across facilities drop rows from hidden facilities
+  (in SQL, with the visible facility ids), and live streams skip sessions at hidden facilities.
 - **Displays** answers the public display and content routes with an "inactive" state when `displays` or `website`
   is off at the screen's facility. The screen shows a neutral VeloTime page with no data and keeps polling, so a TV
   comes back by itself when the feature is switched on.

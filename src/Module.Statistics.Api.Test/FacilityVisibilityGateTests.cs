@@ -41,7 +41,7 @@ public sealed class FacilityVisibilityGateTests(StatisticsApiFactory factory) : 
         await Seed(hiddenWinner, visibleWinner);
 
         Assert.Equal(visibleWinner.Id, Assert.Single(await Best(Anonymous(), "")).Id);
-        Assert.Empty(await Best(Anonymous(), $"facilityId={closed}"));
+        await AssertInactive(Anonymous(), $"/api/statistics/best-results?facilityId={closed}");
         Assert.Equal(hiddenWinner.Id, Assert.Single(await Best(Admin(), "")).Id);
         Assert.Equal(hiddenWinner.Id, Assert.Single(await Best(Admin(), $"facilityId={closed}")).Id);
     }
@@ -56,7 +56,8 @@ public sealed class FacilityVisibilityGateTests(StatisticsApiFactory factory) : 
         Assert.Single(await Best(Anonymous(), $"facilityId={open}"));
 
         factory.Visibility.WebsiteUntil[open] = DateTimeOffset.UtcNow.AddSeconds(-1);
-        Assert.Empty(await Best(Anonymous(), $"facilityId={open}"));
+        await AssertInactive(Anonymous(), $"/api/statistics/best-results?facilityId={open}");
+        Assert.Empty(await Best(Anonymous(), ""));
     }
 
     [Fact]
@@ -77,23 +78,22 @@ public sealed class FacilityVisibilityGateTests(StatisticsApiFactory factory) : 
 
         using var anonymous = Anonymous();
         Assert.Equal(1, (await anonymous.GetFromJsonAsync<ActivitySummaryDTO>($"/api/statistics/activity?{range}"))!.Sessions);
-        Assert.Equal(0, (await anonymous.GetFromJsonAsync<ActivitySummaryDTO>($"/api/statistics/activity?{range}&facilityId={closed}"))!.Sessions);
+        await AssertInactive(Anonymous(), $"/api/statistics/activity?{range}&facilityId={closed}");
         using var admin = Admin();
         Assert.Equal(2, (await admin.GetFromJsonAsync<ActivitySummaryDTO>($"/api/statistics/activity?{range}"))!.Sessions);
     }
 
     [Fact]
-    public async Task PublicFacilityRoutes_AnswerEmptyForHiddenFacilities()
+    public async Task PublicFacilityRoutes_AnswerPaymentRequiredForHiddenFacilities()
     {
         var item = Item("Lap");
         var hidden = Entry(item, 10, closed);
         await Seed(hidden, Entry(item, 12, open));
 
         using var anonymous = Anonymous();
-        var latest = await anonymous.GetFromJsonAsync<PublicLatestEntriesDTO>($"/api/statistics/public/facilities/{closed}/latest?itemId={item.Id}");
-        Assert.Empty(latest!.Entries);
-        var board = await anonymous.GetFromJsonAsync<PublicLeaderboardDTO>($"/api/statistics/public/facilities/{closed}/leaderboard?itemId={item.Id}");
-        Assert.Empty(board!.Rows);
+        await AssertInactive(Anonymous(), $"/api/statistics/public/facilities/{closed}/latest?itemId={item.Id}");
+        await AssertInactive(Anonymous(), $"/api/statistics/public/facilities/{closed}/leaderboard?itemId={item.Id}");
+        await AssertInactive(Anonymous(), $"/api/statistics/public/facilities/{closed}/lap-totals");
         Assert.Single((await anonymous.GetFromJsonAsync<PublicLatestEntriesDTO>($"/api/statistics/public/facilities/{open}/latest?itemId={item.Id}"))!.Entries);
 
         using var admin = Admin();
@@ -110,7 +110,7 @@ public sealed class FacilityVisibilityGateTests(StatisticsApiFactory factory) : 
         using var anonymous = Anonymous();
         var board = await anonymous.GetFromJsonAsync<HallOfFameDTO>("/api/statistics/hall-of-fame?category=lap");
         Assert.Equal(["Visible rider"], board!.Times.Select(row => row.ProfileName));
-        Assert.Empty((await anonymous.GetFromJsonAsync<HallOfFameDTO>($"/api/statistics/hall-of-fame?category=lap&facilityId={closed}"))!.Times);
+        await AssertInactive(Anonymous(), $"/api/statistics/hall-of-fame?category=lap&facilityId={closed}");
 
         // Switching the facility on shows its results at once: the cached board is keyed by the visibility.
         factory.Visibility.Reset();
@@ -119,7 +119,7 @@ public sealed class FacilityVisibilityGateTests(StatisticsApiFactory factory) : 
     }
 
     [Fact]
-    public async Task RiderSessions_AtHiddenFacilitiesAreNotFoundForTheRider()
+    public async Task RiderSessions_AtHiddenFacilitiesAreLeftOutOfListsAndPaymentRequiredById()
     {
         var visible = Session(open, Now.AddHours(-3));
         var hidden = Session(closed, Now.AddHours(-1));
@@ -128,9 +128,11 @@ public sealed class FacilityVisibilityGateTests(StatisticsApiFactory factory) : 
         using var rider = RiderClient();
         var page = (await rider.GetFromJsonAsync<RiderSessionsPageDTO>("/api/statistics/me/sessions"))!;
         Assert.Equal([visible.Id], page.Sessions.Select(session => session.Id));
-        Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync($"/api/statistics/me/sessions/{hidden.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync($"/api/statistics/me/sessions/{hidden.Id}/samples")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync($"/api/statistics/me/sessions/{hidden.Id}/entries")).StatusCode);
+        await AssertInactive(RiderClient(), $"/api/statistics/me/sessions/{hidden.Id}");
+        await AssertInactive(RiderClient(), $"/api/statistics/me/sessions/{hidden.Id}/samples");
+        await AssertInactive(RiderClient(), $"/api/statistics/me/sessions/{hidden.Id}/entries");
+        await AssertInactive(RiderClient(), $"/api/statistics/me/sessions?facilityId={closed}");
+        Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync($"/api/statistics/me/sessions/{Guid.NewGuid()}")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await rider.GetAsync($"/api/statistics/me/sessions/{visible.Id}")).StatusCode);
 
         // Back on reactivation, with nothing recomputed.
@@ -139,13 +141,13 @@ public sealed class FacilityVisibilityGateTests(StatisticsApiFactory factory) : 
     }
 
     [Fact]
-    public async Task LiveSession_AtAHiddenFacilityIsNotLive()
+    public async Task LiveSession_AtAHiddenFacilityIsPaymentRequired()
     {
         var now = DateTime.UtcNow;
         await Seed(Session(closed, now.AddMinutes(-5), now.AddSeconds(-10)));
 
         using var rider = RiderClient();
-        Assert.Equal(HttpStatusCode.NoContent, (await rider.GetAsync("/api/statistics/me/live/session")).StatusCode);
+        await AssertInactive(RiderClient(), "/api/statistics/me/live/session");
 
         factory.Visibility.Reset();
         Assert.Equal(HttpStatusCode.OK, (await rider.GetAsync("/api/statistics/me/live/session")).StatusCode);
@@ -161,6 +163,18 @@ public sealed class FacilityVisibilityGateTests(StatisticsApiFactory factory) : 
         Assert.NotEqual(FacilityScope.All.Fingerprint, FacilityScope.Of([]).Fingerprint);
         Assert.True(FacilityScope.All.Allows(first));
         Assert.False(FacilityScope.Of([second]).Allows(first));
+    }
+
+    /// <summary>402 with the inactive problem code, never 404 (owner decision 2026-12-01).</summary>
+    private static async Task AssertInactive(HttpClient client, string path)
+    {
+        using (client)
+        {
+            using var response = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.PaymentRequired, response.StatusCode);
+            var problem = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            Assert.Equal(FacilityInactive.Code, problem.GetProperty("code").GetString());
+        }
     }
 
     private HttpClient Anonymous()
