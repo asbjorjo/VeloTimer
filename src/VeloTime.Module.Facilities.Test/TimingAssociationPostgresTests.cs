@@ -229,7 +229,8 @@ public class TimingAssociationPostgresTests
         })
         {
             var error = await Assert.ThrowsAsync<PostgresException>(() => storage.Database.ExecuteSqlRawAsync(sql));
-            Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, error.SqlState);
+            // PostgreSQL 18 reports ON DELETE RESTRICT as restrict_violation (23001); older versions as 23503.
+            Assert.Contains(error.SqlState, new[] { PostgresErrorCodes.ForeignKeyViolation, PostgresErrorCodes.RestrictViolation });
         }
         Assert.Equal(1, await storage.Set<VeloTime.Module.Facilities.Model.CoursePointTimingAssociation>().CountAsync());
     }

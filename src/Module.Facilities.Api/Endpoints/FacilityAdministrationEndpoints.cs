@@ -312,6 +312,7 @@ internal static class FacilityAdministrationEndpoints
             if (current is Npgsql.PostgresException postgres &&
                 postgres.SqlState is Npgsql.PostgresErrorCodes.ExclusionViolation or
                     Npgsql.PostgresErrorCodes.CheckViolation or Npgsql.PostgresErrorCodes.ForeignKeyViolation or
+                    Npgsql.PostgresErrorCodes.RestrictViolation or
                     Npgsql.PostgresErrorCodes.DeadlockDetected or Npgsql.PostgresErrorCodes.SerializationFailure)
                 return true;
         }
