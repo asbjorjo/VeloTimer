@@ -33,14 +33,13 @@ public sealed class StatisticsAdminIndexMigrationTests
             await using var db = new StatisticsDbContext(new DbContextOptionsBuilder<StatisticsDbContext>().UseNpgsql(settings.ConnectionString).UseSnakeCaseNamingConvention().Options);
             var migration = new statistics_entry_admin_duration_speed_indexes { ActiveProvider = db.Database.ProviderName! };
             var model = db.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(StatisticsEntry))!;
-            foreach (var operation in migration.UpOperations.OfType<CreateIndexOperation>())
-            {
-                var index = model.GetIndexes().Single(index => index.GetDatabaseName() == operation.Name);
-                var table = StoreObjectIdentifier.Table(operation.Table, operation.Schema);
-                Assert.Equal(operation.Columns, index.Properties.Select(property => property.GetColumnName(table)));
-                Assert.Equal(index.FindAnnotation("Npgsql:CreatedConcurrently")?.Value,
-                    operation.FindAnnotation("Npgsql:CreatedConcurrently")?.Value);
-            }
+            // DropAdminGlobalSortIndexes removed these global sorts (admin sorts now need an item filter), so the
+            // current model no longer has them; the historical migration must still build and roll back cleanly.
+            var created = migration.UpOperations.OfType<CreateIndexOperation>().Select(operation => operation.Name).ToList();
+            Assert.Equal(["ix_statistics_entry_duration_id", "ix_statistics_entry_speed_id"], created.Order());
+            Assert.DoesNotContain(model.GetIndexes(), index => created.Contains(index.GetDatabaseName()));
+            Assert.All(migration.UpOperations.OfType<CreateIndexOperation>(), operation =>
+                Assert.Equal(true, operation.FindAnnotation("Npgsql:CreatedConcurrently")?.Value));
             var generator = db.GetService<IMigrationsSqlGenerator>();
             var up = generator.Generate(migration.UpOperations);
             var down = generator.Generate(migration.DownOperations);
