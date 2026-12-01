@@ -63,7 +63,7 @@ Only the bot bypasses the ruleset. Your own pushes and pull requests stay under 
 
 On the next `feat`/`fix` merge into `v2`:
 
-- The **Publish** job's *Create release bot token* step runs instead of being skipped, and *Push changes to GitHub* succeeds.
+- The **Publish** job's *Create release bot token* step runs instead of being skipped, and *Push version commit and tag* and *Push chart image tag* succeed.
 - The pushed commits trigger **Development Release** again (pushes made with an app token trigger workflows, unlike `GITHUB_TOKEN` pushes). That run is skipped because the pusher is the release bot (`github.actor` is `velotime-release-bot[bot]`), so publishing doesn't loop. If you give the app another name, update the check in development-release.yml.
 
 ## Maintenance
