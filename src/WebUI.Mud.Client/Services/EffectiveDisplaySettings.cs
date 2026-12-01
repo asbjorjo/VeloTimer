@@ -43,16 +43,20 @@ public sealed record EffectiveDisplaySettings(DisplayPreferenceDTO Preference, T
     public double SpeedToKilometresPerHour(double value) => (SpeedUnit switch { "mph" => Speed.FromMilesPerHour(value), "m/s" => Speed.FromMetersPerSecond(value), _ => Speed.FromKilometersPerHour(value) }).KilometersPerHour;
     /// <summary>Distances over 10 km (10 mi when the rider shows feet) read in kilometres (miles) with one decimal; shorter ones stay in metres (feet).</summary>
     public const double LongDistanceThreshold = 10;
+    /// <summary>Over 100 km (100 mi) the kilometres (miles) show without decimals.</summary>
+    public const double WholeDistanceThreshold = 100;
     /// <summary>A distance as value and unit, for tiles that show the unit apart. See <see cref="Distance"/>.</summary>
     public (string Value, string Unit) DistanceParts(double metres, string format = "G")
     {
         var length = Length.FromMeters(metres);
-        var (large, largeUnit) = DistanceUnit == "ft" ? (length.Miles, "mi") : (length.Kilometers, "km");
+        var (large, largeUnit) = DistanceUnit == "ft" ? (length.Miles, "mi") : (metres / 1000, "km");
         // Decide on the rounded value so the text never reads "10.0 km" while the number shown in metres would be over 10,000.
-        if (double.IsFinite(large) && Math.Abs(Math.Round(large, 1)) > LongDistanceThreshold) return (large.ToString("N1", NumberCulture), largeUnit);
+        var rounded = double.IsFinite(large) ? Math.Abs(Math.Round(large, 1)) : 0;
+        if (rounded > WholeDistanceThreshold) return (Math.Round(large, MidpointRounding.AwayFromZero).ToString("N0", NumberCulture), largeUnit);
+        if (rounded > LongDistanceThreshold) return (large.ToString("N1", NumberCulture), largeUnit);
         return (DistanceFromMetres(metres).ToString(format, NumberCulture), DistanceUnit);
     }
-    /// <summary>A distance in the rider's unit; over 10 km (10 mi) it switches to kilometres (miles).</summary>
+    /// <summary>A distance in the rider's unit; over 10 km (10 mi) it switches to kilometres (miles), whole numbers over 100.</summary>
     public string Distance(double metres, string format = "G") => DistanceParts(metres, format) is var (value, unit) ? $"{value} {unit}" : "";
     public string Duration(TimeSpan duration, int decimals = 3) => TimeFormat.Duration(duration, NumberCulture, decimals);
     public string StatisticsSpeed(double kmh) => $"{SpeedFromKilometresPerHour(kmh).ToString("N3", NumberCulture)} {SpeedUnit}";
