@@ -15,6 +15,10 @@ permissions:
 
 jobs:
   publish:
+    # Pushes made with the release bot token trigger workflows (GITHUB_TOKEN pushes don't).
+    # Skip the publish's own push-back, whose head commit is the chart image tag update.
+    if: >-
+      ${{ !startsWith(github.event.head_commit.message, 'chore(charts): set image tag to ') }}
     uses: ./.github/workflows/publish.yml
     with:
       prerelease: alpha
