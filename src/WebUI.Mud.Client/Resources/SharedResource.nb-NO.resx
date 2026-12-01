@@ -1702,4 +1702,5 @@
   <data name="AccessAuditKind_token_created" xml:space="preserve"><value>Nøkkel laget</value></data>
   <data name="AccessAuditKind_token_revoked" xml:space="preserve"><value>Nøkkel trukket tilbake</value></data>
   <data name="AccessAuditKind_token_used" xml:space="preserve"><value>Nøkkel sist brukt</value></data>
+  <data name="StatisticsSortNeedsItem" xml:space="preserve"><value>Velg et statistikkelement for å sortere etter varighet eller fart.</value></data>
 </root>

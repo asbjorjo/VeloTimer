@@ -24,6 +24,10 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
     {
         await using var test = new Harness();
         await test.Start();
+        Assert.All(test.SortButtons("duration", "speed"), button => Assert.True(button.Disabled)); // need an item filter
+        Assert.False(Assert.Single(test.SortButtons("completion")).Disabled);
+        await test.ApplyItem();
+        Assert.All(test.SortButtons("duration", "speed"), button => Assert.False(button.Disabled));
         await test.ClickSort("duration");
         Assert.Equal(AdminStatisticsEntriesSort.Duration, test.Last.Sort);
         Assert.Equal(AdminStatisticsEntriesSortOrder.Ascending, test.Last.Order);
@@ -146,11 +150,12 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         await test.Start();
         test.AssertResponsiveHeader();
         test.AssertHeaderControls();
+        await test.ApplyItem();
 
         var pending = new TaskCompletionSource<AdminStatisticsEntriesPageDTO>(TaskCreationOptions.RunContinuationsAsynchronously);
         test.Respond = (_, _) => pending.Task;
         var loading = test.ClickSort("duration");
-        await test.WaitForQueries(2);
+        await test.WaitForQueries(3);
         test.AssertResponsiveHeader();
         test.AssertHeaderControls();
         Assert.All(test.Renderer.Components<MudTextField<string>>(), field => Assert.False(field.Disabled));
@@ -211,17 +216,18 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
     {
         await using var test = new Harness();
         await test.Start();
+        await test.ApplyItem();
         var fields = test.Renderer.Components<MudTextField<string>>().ToArray();
         var old = new TaskCompletionSource<AdminStatisticsEntriesPageDTO>(TaskCreationOptions.RunContinuationsAsynchronously);
         var latest = new TaskCompletionSource<AdminStatisticsEntriesPageDTO>(TaskCreationOptions.RunContinuationsAsynchronously);
         test.Respond = (_, _) => old.Task;
         var oldEvent = test.ClickSort("duration");
-        await test.WaitForQueries(2);
+        await test.WaitForQueries(3);
         Assert.Equal(fields, test.Renderer.Components<MudTextField<string>>());
         Assert.All(fields, field => Assert.False(field.Disabled));
         test.Respond = (_, _) => latest.Task;
         await test.Edit(0, "-00:00:02");
-        await test.WaitForQueries(3);
+        await test.WaitForQueries(4);
         Assert.True(test.Tokens[^2].IsCancellationRequested);
         Assert.Equal(TimeSpan.FromSeconds(-2), test.Last.MinDuration);
         latest.SetResult(new([], null, null));
@@ -229,7 +235,7 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         Assert.Equal(fields, test.Renderer.Components<MudTextField<string>>()); // empty result keeps controls mounted
         if (oldOutcome == "failure") old.SetException(new HttpRequestException("stale failure must not appear"));
         else if (oldOutcome == "cancellation") old.SetCanceled();
-        else old.SetResult(test.Page(test.Queries[1]));
+        else old.SetResult(test.Page(test.Queries[2]));
         await oldEvent;
         await test.Settle();
         Assert.Empty(test.Renderer.Components<MudTable<AdminStatisticsEntryDTO>>().Single().Items);
@@ -361,6 +367,16 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
                     value.ToString()!.Contains(label, StringComparison.OrdinalIgnoreCase));
                 Assert.True(Renderer.IsNativeButton(button));
             }
+        }
+        public IReadOnlyList<MudButton> SortButtons(params string[] labels) => Renderer.Components<MudButton>().Where(button =>
+            button.UserAttributes?.TryGetValue("aria-label", out var value) == true &&
+            labels.Any(label => value.ToString()!.Contains(label, StringComparison.OrdinalIgnoreCase))).ToList();
+        // Duration and speed sorts need an applied item filter.
+        public async Task ApplyItem()
+        {
+            await Renderer.Dispatcher.InvokeAsync(() => Renderer.Components<MudSelect<Guid?>>().First().ValueChanged.InvokeAsync(Guid.NewGuid()));
+            await ClickText("Apply filters");
+            await Settle();
         }
         public Task ClickSort(string label) => Renderer.Dispatcher.InvokeAsync(() =>
         {

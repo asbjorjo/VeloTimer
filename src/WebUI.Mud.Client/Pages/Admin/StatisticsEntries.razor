@@ -71,7 +71,8 @@
             <MudTh aria-sort="@AriaSort(AdminStatisticsEntriesSort.Duration)">
                 <MudStack Spacing="1" Class="statistics-entry-header-filter">
                     <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Default"
-                               OnClick="() => SortBy(AdminStatisticsEntriesSort.Duration)"
+                               OnClick="() => SortBy(AdminStatisticsEntriesSort.Duration)" Disabled="@(_request.StatisticsItemId is null)"
+                               title="@(_request.StatisticsItemId is null ? L["StatisticsSortNeedsItem"].Value : null)"
                                aria-label="@L["StatisticsSortByDuration"]">
                         @L["Duration"] @if (IsActiveSort(AdminStatisticsEntriesSort.Duration)) { <MudIcon Icon="@SortIcon" /> }
                     </MudButton>
@@ -88,7 +89,8 @@
             <MudTh aria-sort="@AriaSort(AdminStatisticsEntriesSort.Speed)">
                 <MudStack Spacing="1" Class="statistics-entry-header-filter">
                     <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Default"
-                               OnClick="() => SortBy(AdminStatisticsEntriesSort.Speed)"
+                               OnClick="() => SortBy(AdminStatisticsEntriesSort.Speed)" Disabled="@(_request.StatisticsItemId is null)"
+                               title="@(_request.StatisticsItemId is null ? L["StatisticsSortNeedsItem"].Value : null)"
                                aria-label="@L["StatisticsSortBySpeed"]">
                         @L["SpeedInUnit", Display.SpeedUnit] @if (IsActiveSort(AdminStatisticsEntriesSort.Speed)) { <MudIcon Icon="@SortIcon" /> }
                     </MudButton>
@@ -602,8 +604,12 @@
     private Task ApplyFilters()
     {
         if (Busy) return Task.CompletedTask;
+        // Duration and speed sorts need an item (they only compare within one); clearing the item falls back to time.
+        var keepSort = _itemId is not null || _request.Sort == AdminStatisticsEntriesSort.TimeEnd;
         return Load(_request with
         {
+            Sort = keepSort ? _request.Sort : AdminStatisticsEntriesSort.TimeEnd,
+            Order = keepSort ? _request.Order : AdminStatisticsEntriesSortOrder.Descending,
             FacilityId = _facilityId,
             StatisticsItemId = _itemId,
             StatisticsItemConfigId = _configurationId,

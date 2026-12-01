@@ -1702,4 +1702,5 @@
   <data name="AccessAuditKind_token_created" xml:space="preserve"><value>Token created</value></data>
   <data name="AccessAuditKind_token_revoked" xml:space="preserve"><value>Token revoked</value></data>
   <data name="AccessAuditKind_token_used" xml:space="preserve"><value>Token last used</value></data>
+  <data name="StatisticsSortNeedsItem" xml:space="preserve"><value>Select a statistics item to sort by duration or speed.</value></data>
 </root>

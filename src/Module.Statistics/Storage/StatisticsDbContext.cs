@@ -163,8 +163,6 @@ public class StatisticsDbContext : BaseDbContext
                     "(manual_invalidation_changed_by_user_id IS NOT NULL AND " +
                     "manual_invalidation_changed_at_utc IS NOT NULL))"));
             }
-            e.HasIndex(s => new { s.StatisticsItemId, s.Id })
-                .IsCreatedConcurrently();
             // Unfiltered administrative pages need time-first ordering without equality prefixes.
             // One B-tree supports newest-first backward and previous-page forward scans.
             // The included columns let the public best-results window (Today, best in the last
@@ -193,16 +191,9 @@ public class StatisticsDbContext : BaseDbContext
                     .IsCreatedConcurrently()
                     .HasDatabaseName("ix_statistics_entry_hall_of_fame_speed");
             }
-            // One non-partial B-tree per sort supports both directions and UUID ties.
-            e.HasIndex(s => new { s.Duration, s.Id })
-                .IsCreatedConcurrently()
-                .HasDatabaseName("ix_statistics_entry_duration_id");
-            e.HasIndex(s => new { s.Speed, s.Id })
-                .IsCreatedConcurrently()
-                .HasDatabaseName("ix_statistics_entry_speed_id");
-            // Admin entries filtered by statistics item and sorted by duration or speed: keyset
-            // pages scan only that item's entries in order, instead of walking the global sort
-            // index and fetching rows from every other item to discard them.
+            // Admin entries sorted by duration or speed, which requires an item filter (durations of different items
+            // do not compare): keyset pages scan only that item's entries in order. One non-partial B-tree per sort
+            // supports both directions and UUID ties.
             e.HasIndex(s => new { s.StatisticsItemId, s.Duration, s.Id })
                 .IsCreatedConcurrently()
                 .HasDatabaseName("ix_statistics_entry_item_duration_id");
