@@ -50,6 +50,12 @@ public sealed class InfrastructureAdministrationHttpService(HttpClient httpClien
         await client.SendAsync<Timing.InstallationDTO>(id.HasValue ? HttpMethod.Put : HttpMethod.Post, $"api/admin/timing/installations{Suffix(id)}", request, cancellationToken) ?? throw new HttpRequestException("Missing installation response.");
     public Task DeleteInstallationAsync(Guid id, CancellationToken cancellationToken = default) =>
         client.SendAsync<object>(HttpMethod.Delete, $"api/admin/timing/installations/{id}", null, cancellationToken);
+    public async Task<Timing.EnrollmentCodeDTO> IssueAgentEnrollmentCodeAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Timing.EnrollmentCodeDTO>(HttpMethod.Post, $"api/admin/timing/installations/{id}/enrollment-code", null, cancellationToken) ?? throw new HttpRequestException("Missing enrollment code response.");
+    public async Task<Timing.InstallationDTO> RevokeAgentAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Timing.InstallationDTO>(HttpMethod.Post, $"api/admin/timing/installations/{id}/revoke", null, cancellationToken) ?? throw new HttpRequestException("Missing installation response.");
+    public async Task<Timing.EnrollmentCodeDTO> ReactivateAgentAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Timing.EnrollmentCodeDTO>(HttpMethod.Post, $"api/admin/timing/installations/{id}/reactivate", null, cancellationToken) ?? throw new HttpRequestException("Missing enrollment code response.");
     public Task RefreshInstallationCapabilitiesAsync(Guid id, CancellationToken cancellationToken = default) =>
         client.SendAsync<object>(HttpMethod.Post, $"api/admin/timing/installations/{id}/capabilities/refresh", null, cancellationToken);
     public async Task<IReadOnlyList<Timing.PassingReplayRequestDTO>> GetPassingReplaysAsync(Guid installationId, CancellationToken cancellationToken = default) =>

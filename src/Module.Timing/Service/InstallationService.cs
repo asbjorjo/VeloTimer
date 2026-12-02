@@ -120,6 +120,20 @@ public class InstallationService(TimingDbContext storage, HybridCache cache, ILo
         }
     }
 
+    /// <summary>
+    /// The installation of an agent that may send messages: registered and not revoked. Installations are never
+    /// created from agent messages; an administrator registers them (docs/agent-onboarding-plan.md).
+    /// </summary>
+    /// <exception cref="AgentNotAllowedException">The agent is unknown or revoked.</exception>
+    public async Task<Installation> GetAllowedInstallationForAgent(string agentId, CancellationToken cancellationToken = default)
+    {
+        var installation = await GetInstallationForAgent(agentId, cancellationToken)
+            ?? throw new AgentNotAllowedException(agentId, AgentRejection.UnknownAgent);
+        return installation.AgentStatus == AgentStatus.Revoked
+            ? throw new AgentNotAllowedException(agentId, AgentRejection.RevokedAgent)
+            : installation;
+    }
+
     public async Task<Installation?> GetInstallationForAgent(string agentId, CancellationToken cancellationToken = default)
     {
         return await cache.GetOrCreateAsync(

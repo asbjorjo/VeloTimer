@@ -9,6 +9,7 @@ public class Metrics
     private readonly Counter<int> _passingProcessed;
     private readonly Histogram<double> _passingProcessingTime;
     private readonly UpDownCounter<int> _timingPointCacheHits;
+    private readonly Counter<long> _agentMessagesRejected;
     private LoopHealthObservation? _loopHealth;
 
     private sealed record LoopHealthObservation(IReadOnlyList<LoopHealthSnapshot> Loops, DateTime ObservedAtUtc);
@@ -18,6 +19,8 @@ public class Metrics
         var meter = meterFactory.Create("VeloTime.Module.Timing");
         _passingProcessed = meter.CreateCounter<int>("velotime.module.timing.passing_processed", description: "Number of passing events processed");
         _passingProcessingTime = meter.CreateHistogram<double>("velotime.module.timing.passing_processing_time", description: "Processing time for passing events in seconds");
+        _agentMessagesRejected = meter.CreateCounter<long>("velotime.module.timing.agent.rejected_messages", unit: "{message}",
+            description: "Agent messages dead-lettered because the agent is unknown or revoked, by reason");
         _timingPointCacheHits = meter.CreateUpDownCounter<int>("velotime.module.timing.timing_point_cache_hits", description: "Number of timing point cache hits");
 
         // Loop health gauges (docs/loop-health-plan.md Phase 3) report the processor's latest sample; nothing before the first.
@@ -47,6 +50,10 @@ public class Metrics
                 .Select(l => new Measurement<double>(l.TimeSynchronised == false ? 1 : 0, Tags(l)))),
             description: "1 when the loop's latest status sample reports no decoder time sync");
     }
+
+    /// <summary>Counts an agent message dead-lettered by the agent gate (docs/agent-onboarding-plan.md).</summary>
+    public void AgentMessageRejected(AgentRejection reason) =>
+        _agentMessagesRejected.Add(1, new KeyValuePair<string, object?>("reason", reason.ToString()));
 
     /// <summary>Records the latest loop health sample for the loop gauges.</summary>
     public void ObserveLoopHealth(IReadOnlyList<LoopHealthSnapshot> loops, DateTime observedAtUtc) =>

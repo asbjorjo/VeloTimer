@@ -29,6 +29,10 @@ public class AgentService(InstallationService installationService, TimingDbConte
             throw new ArgumentException("A passing observation must carry the agent's SourcePassingId UUID.", nameof(observation));
         activity?.SetTag("SourcePassingId", observation.SourcePassingId);
 
+        // Only registered, non-revoked agents record anything (docs/agent-onboarding-plan.md); checked first, so an
+        // unknown agent leaves no transponder or rejection behind.
+        var installation = await installationService.GetAllowedInstallationForAgent(observation.AgentId, cancellationToken);
+
         // Resolve the transponder from the observation alone, before creating any configuration rows, so a rejected
         // observation leaves nothing behind except its RejectedPassing record.
         if (!TransponderFactory.TryParseType(observation.TransponderType, out var transponderType))
@@ -43,10 +47,6 @@ public class AgentService(InstallationService installationService, TimingDbConte
 
         // Identity resolution creates configuration rows idempotently and outside the fact transaction,
         // so the cache never holds entities from a rolled-back transaction.
-        var installation =
-            await installationService.GetInstallationForAgent(observation.AgentId, cancellationToken: cancellationToken) ??
-            await installationService.CreateInstallationForAgent(observation.AgentId, cancellationToken: cancellationToken);
-
         var timingPoint =
             await installationService.GetTimingPoint(installation, observation.LoopId, cancellationToken: cancellationToken) ??
             await installationService.CreateTimingPoint(installation, observation.LoopId, cancellationToken: cancellationToken);

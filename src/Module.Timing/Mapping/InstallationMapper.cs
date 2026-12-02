@@ -13,6 +13,7 @@ public static class InstallationMapper
             Id = installation.Id,
             FacilityId = installation.Facility,
             AgentId = installation.AgentId,
+            AgentStatus = installation.AgentStatus.ToString(),
             LastSeen = installation.LastSeen,
             TimingPoints = [.. installation.TimingPoints.Select(tp => tp.ToDto())],
             TimingSystem = installation.TimingSystem.ToDto(),
@@ -20,6 +21,13 @@ public static class InstallationMapper
             Capabilities = installation.ToCapabilitiesDto()
         };
     }
+
+    public static EnrollmentCodeDTO ToDto(this Service.IssuedEnrollmentCode issued) => new()
+    {
+        AgentId = issued.AgentId,
+        Code = issued.Code,
+        ExpiresAtUtc = issued.ExpiresAtUtc
+    };
 
     /// <summary>The latest agent capability report, or null when the agent never sent one.</summary>
     public static AgentCapabilitiesDTO? ToCapabilitiesDto(this Installation installation) =>

@@ -1,3 +1,4 @@
+using VeloTime.TestSupport;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +27,7 @@ public sealed class RejectedPassingEndpointTests(TimingApiFactory factory) : ICl
             var storage = scope.ServiceProvider.GetRequiredService<TimingDbContext>();
             storage.AddRange(fixable, broken, other);
             await storage.SaveChangesAsync();
+            await TimingTestAgents.RegisterAsync(storage, "reprocess-agent", "other-agent");
         }
         using var client = factory.CreateClient();
 

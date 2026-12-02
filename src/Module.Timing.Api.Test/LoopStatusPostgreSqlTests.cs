@@ -210,6 +210,7 @@ public sealed class LoopStatusPostgreSqlTests : IAsyncLifetime
     private async Task Record(LoopStatusObservation observation)
     {
         await using var scope = services!.CreateAsyncScope();
+        await TimingTestAgents.RegisterAsync(scope.ServiceProvider.GetRequiredService<TimingDbContext>(), observation.AgentId);
         await scope.ServiceProvider.GetRequiredService<LoopStatusService>().RecordAsync(observation);
     }
 

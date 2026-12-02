@@ -37,6 +37,7 @@ public sealed class DisplaySettingsBrowserHostTests
     public const string AuthenticationScheme = "BrowserHarness";
     public static readonly Guid UserId = Guid.Parse("0000000a-0000-0000-0000-00000000000a");
     public static readonly Guid OtherOwnerId = Guid.Parse("0000000b-0000-0000-0000-00000000000b");
+    public static readonly Guid PendingInstallationId = Guid.Parse("0000000c-0000-0000-0000-00000000000c");
     public const string HarnessIssuer = "https://harness.invalid/realms/velotime";
 
     private static VeloTime.Module.Displays.Interface.Data.DisplayContentDTO DarkLogoSample(string slug)
@@ -171,8 +172,16 @@ public sealed class DisplaySettingsBrowserHostTests
                 new InstallationDTO { AgentId = "x2-finish", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddSeconds(-20), TimingSystem = new() { Name = "MyLaps_X2" } },
                 new InstallationDTO { AgentId = "p3-backstretch", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddMinutes(-25), TimingSystem = new() { Name = "MyLaps_P3" } },
                 new InstallationDTO { AgentId = "velotimer-v1", LastSeen = DateTime.UtcNow.AddDays(-3), TimingSystem = new() { Name = "Unknown" } },
-                new InstallationDTO { AgentId = "dummy", TimingSystem = new() { Name = "Unknown" } }
+                new InstallationDTO { AgentId = "dummy", TimingSystem = new() { Name = "Unknown" } },
+                // Agent onboarding (docs/agent-onboarding-plan.md): one waiting for enrollment, one revoked.
+                new InstallationDTO { Id = PendingInstallationId, AgentId = "p3-new-venue", AgentStatus = "Pending", Description = "New venue",
+                    EnrollmentCodeExpiresAtUtc = DateTime.UtcNow.AddHours(47), TimingSystem = new() { Name = "MyLaps_P3" } },
+                new InstallationDTO { AgentId = "x2-old-hall", AgentStatus = "Revoked", LastSeen = DateTime.UtcNow.AddDays(-40), TimingSystem = new() { Name = "MyLaps_X2" } }
             ],
+            nameof(IInfrastructureAdministrationService.IssueAgentEnrollmentCodeAsync) or nameof(IInfrastructureAdministrationService.ReactivateAgentAsync) =>
+                new EnrollmentCodeDTO { AgentId = "p3-new-venue", Code = "VT-K7Q2M-XB4TD-9RZ3W-HN6PA", ExpiresAtUtc = DateTime.UtcNow.AddHours(48) },
+            nameof(IInfrastructureAdministrationService.RevokeAgentAsync) => new InstallationDTO { Id = PendingInstallationId, AgentId = "p3-new-venue", AgentStatus = "Revoked", TimingSystem = new() { Name = "MyLaps_P3" } },
+            nameof(IInfrastructureAdministrationService.GetPassingReplaysAsync) => (IReadOnlyList<PassingReplayRequestDTO>)[],
             _ => throw new NotSupportedException(method.Name)
         }));
         builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<IStatisticsAdministrationService>((method, _) => method.Name switch

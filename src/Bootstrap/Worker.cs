@@ -35,6 +35,12 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
         }
 
 
+        if (!await timingContext.Set<Installation>().AnyAsync(i => i.AgentId == TimingData.LegacyInstallation.AgentId))
+        {
+            await timingContext.AddAsync(TimingData.LegacyInstallation);
+            await timingContext.SaveChangesAsync();
+        }
+
         var sola = await timingContext.Set<Installation>()
             .Include(i => i.TimingPoints)
             .SingleAsync(i => i.AgentId == TimingData.Installation.AgentId);

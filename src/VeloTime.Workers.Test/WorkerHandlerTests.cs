@@ -1,3 +1,5 @@
+using VeloTime.Module.Timing.Messaging;
+using VeloTime.TestSupport;
 ﻿using System.Reflection;
 using System.Diagnostics.Metrics;
 using System.Text.Json;
@@ -79,7 +81,34 @@ public sealed class WorkerHandlerTests
     }
 
     [Fact]
-    public async Task AgentCapabilitiesHandler_StoresLatestReportCreatesInstallationAndIgnoresOlderReports()
+    public async Task AgentGate_DeadLettersUnknownAndRevokedAgentsAndLeavesOtherFailuresAlone()
+    {
+        await using var database = await TimingTestDatabase.CreateAsync();
+        await TimingTestAgents.RegisterAsync(database.Storage, "gate-agent");
+        var gate = new AgentGateInterceptor<LoopStatusV1>(database.InstallationService);
+        var message = new LoopStatusV1(DateTime.UtcNow, "loop-1", 1);
+        var calls = 0;
+        Task<object> Next() { calls++; return Task.FromResult<object>(true); }
+
+        await gate.OnHandle(message, Next, TestConsumerContext.Create(new Dictionary<string, object> { ["AgentId"] = "gate-agent" }));
+        // A message without an AgentId is left to its handler, which rejects it as before.
+        await gate.OnHandle(message, Next, TestConsumerContext.Create(new Dictionary<string, object>()));
+        Assert.Equal(2, calls);
+        var refused = await Assert.ThrowsAsync<AgentNotAllowedException>(() =>
+            gate.OnHandle(message, Next, TestConsumerContext.Create(new Dictionary<string, object> { ["AgentId"] = "stranger" })));
+        Assert.Equal(2, calls);
+
+        using var meters = new ServiceCollection().AddMetrics().BuildServiceProvider();
+        var errors = new AgentGateErrorHandler<LoopStatusV1>(new VeloTime.Module.Timing.Metrics(meters.GetRequiredService<IMeterFactory>()),
+            NullLogger<AgentGateErrorHandler<LoopStatusV1>>.Instance);
+        var context = TestConsumerContext.Create(new Dictionary<string, object> { ["AgentId"] = "stranger" });
+        var deadLetter = Assert.IsType<ServiceBusProcessResult.DeadLetterState>(await errors.OnHandleError(message, context, refused, 1));
+        Assert.Equal("UnknownAgent", deadLetter.Reason);
+        Assert.Equal(SlimMessageBus.Host.ProcessResult.Failure, await errors.OnHandleError(message, context, new InvalidOperationException("boom"), 1));
+    }
+
+    [Fact]
+    public async Task AgentCapabilitiesHandler_StoresLatestReportOfRegisteredAgentsAndIgnoresOlderReports()
     {
         await using var database = await TimingTestDatabase.CreateAsync();
         var handler = new AgentCapabilitiesHandler(database.InstallationService, NullLogger<AgentCapabilitiesHandler>.Instance)
@@ -92,6 +121,11 @@ public sealed class WorkerHandlerTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => handler.OnHandle(Report(reportedAt, "1"), CancellationToken.None));
 
+        // Reports never create installations: an unregistered agent is refused (docs/agent-onboarding-plan.md).
+        handler.Context = TestConsumerContext.Create(new Dictionary<string, object> { ["AgentId"] = "stranger" });
+        Assert.Equal(AgentRejection.UnknownAgent, (await Assert.ThrowsAsync<AgentNotAllowedException>(() =>
+            handler.OnHandle(Report(reportedAt, "1"), CancellationToken.None))).Reason);
+        await TimingTestAgents.RegisterAsync(database.Storage, "caps-agent");
         handler.Context = TestConsumerContext.Create(new Dictionary<string, object> { ["AgentId"] = "caps-agent" });
         var oldest = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc);
         await handler.OnHandle(Report(reportedAt, "2",
@@ -300,6 +334,7 @@ public sealed class WorkerHandlerTests
     public async Task LoopStatusHandler_StoresEveryFieldOnceAndRedeliveryKeepsTheRollup()
     {
         await using var database = await TimingTestDatabase.CreateAsync();
+        await TimingTestAgents.RegisterAsync(database.Storage, "agent-status");
         var handler = new LoopStatusHandler(new LoopStatusService(database.InstallationService, database.Storage), database.InstallationService)
         {
             Context = TestConsumerContext.Create(new Dictionary<string, object> { ["AgentId"] = "agent-status" })
@@ -341,6 +376,7 @@ public sealed class WorkerHandlerTests
         async Task<List<LoopStatusRollup>> Rollups(IEnumerable<LoopStatusObservation> order)
         {
             await using var database = await TimingTestDatabase.CreateAsync();
+            await TimingTestAgents.RegisterAsync(database.Storage, "agent-shuffle");
             var service = new LoopStatusService(database.InstallationService, database.Storage);
             foreach (var sample in order) await service.RecordAsync(sample);
             Assert.Equal(samples.Length, await database.Storage.Set<LoopStatusSample>().CountAsync());
@@ -371,6 +407,7 @@ public sealed class WorkerHandlerTests
     public async Task LoopHealthMonitor_PublishesStatusAgeNoiseLowSignalAndSyncPerLoop()
     {
         await using var database = await TimingTestDatabase.CreateAsync();
+        await TimingTestAgents.RegisterAsync(database.Storage, "agent-health");
         var now = new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Utc);
         var status = new LoopStatusService(database.InstallationService, database.Storage);
         // loop-a: fresh, noisy-ish, synchronised; loop-b: last sample 10 minutes ago and unsynchronised.
@@ -668,6 +705,7 @@ public sealed class WorkerHandlerTests
             {
                 "get_Headers" => headers,
                 "get_Properties" => properties,
+                "get_CancellationToken" => CancellationToken.None,
                 _ => null
             };
         }

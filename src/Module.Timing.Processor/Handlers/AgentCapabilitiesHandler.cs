@@ -32,8 +32,7 @@ public class AgentCapabilitiesHandler(InstallationService installationService, I
         activity?.SetTag("AgentId", agentId);
 
         var installation =
-            await installationService.GetInstallationForAgent(agentId, cancellationToken) ??
-            await installationService.CreateInstallationForAgent(agentId, cancellationToken: cancellationToken);
+            await installationService.GetAllowedInstallationForAgent(agentId, cancellationToken);
 
         var capabilities = (message.Capabilities ?? []).Select(capability => new AgentCapabilityEntry
         {

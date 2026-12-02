@@ -35,7 +35,7 @@
         <HeaderContent><MudTh>@L["Agent"]</MudTh><MudTh>@L["Status"]</MudTh><MudTh>@L["Facility"]</MudTh><MudTh>@L["System"]</MudTh><MudTh>@L["TimingPoints"]</MudTh><MudTh>@L["LastSeen"]</MudTh></HeaderContent>
         <RowTemplate>
             <MudTd DataLabel="@L["Agent"]" Class="vt-wrap"><MudLink Href="@($"/admin/timing/installations/{context.Id}")" Typo="Typo.body2" Class="font-weight-medium">@context.AgentId</MudLink></MudTd>
-            <MudTd DataLabel="@L["Status"]">@{ var (tone, text) = Status(context.LastSeen); }<StatusChip Tone="tone" Text="@text" State="@tone.ToString().ToLowerInvariant()" /></MudTd>
+            <MudTd DataLabel="@L["Status"]">@{ var (tone, text) = Status(context); }<StatusChip Tone="tone" Text="@text" State="@tone.ToString().ToLowerInvariant()" /></MudTd>
             <MudTd DataLabel="@L["Facility"]">@FacilityName(context.FacilityId)</MudTd><MudTd DataLabel="@L["System"]">@TimingSystemName(context.TimingSystem.Name)</MudTd>
             <MudTd DataLabel="@L["TimingPoints"]" Class="vt-num">@context.TimingPoints.Count</MudTd><MudTd DataLabel="@L["LastSeen"]">@Display.Timestamp(context.LastSeen)</MudTd>
         </RowTemplate>
@@ -88,10 +88,15 @@
     private string TimingSystemName(string value) => value == "Unknown" ? L["UnknownSystem"].Value : value == "MyLaps_X2" ? "MyLaps X2" : value == "MyLaps_P3" ? "MyLaps P3" : value;
     private bool Matches(InstallationDTO installation) => (!_facilityId.HasValue || installation.FacilityId == _facilityId) &&
         $"{installation.AgentId} {installation.Description} {FacilityName(installation.FacilityId)}".Contains(_search, StringComparison.OrdinalIgnoreCase);
-    /// <summary>Agent reachability from its last message: online within two minutes, idle within an hour.</summary>
-    private (StatusTone, string) Status(DateTime? lastSeen)
+    /// <summary>
+    /// A revoked agent shows as revoked, one waiting for enrollment as pending (docs/agent-onboarding-plan.md); otherwise
+    /// reachability from its last message: online within two minutes, idle within an hour.
+    /// </summary>
+    private (StatusTone, string) Status(InstallationDTO installation)
     {
-        if (lastSeen is not { } seen) return (StatusTone.Neutral, L["NeverSeen"]);
+        if (installation.AgentStatus == "Revoked") return (StatusTone.Error, L["AgentStatusRevoked"]);
+        if (installation.LastSeen is not { } seen)
+            return installation.AgentStatus == "Pending" ? (StatusTone.Warning, L["AgentStatusPending"]) : (StatusTone.Neutral, L["NeverSeen"]);
         var age = DateTime.UtcNow - DateTime.SpecifyKind(seen, DateTimeKind.Utc);
         return age <= TimeSpan.FromMinutes(2) ? (StatusTone.Success, L["Online"])
             : age <= TimeSpan.FromHours(1) ? (StatusTone.Warning, L["Idle"])
