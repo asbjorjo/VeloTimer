@@ -1,0 +1,210 @@
+# Plan: agent onboarding
+
+Status: draft for review (2026-12-02). Planning only; nothing is built until the owner approves.
+
+## Goal
+
+Bringing a new timing agent (X2, P3, the `velotimer-v1` legacy agent, the dummy agent) online should be a short,
+safe routine: no hand-edited Service Bus topology, no namespace credential copied onto a venue PC, and an
+administrator who can see, and switch off, every agent that is allowed to talk to VeloTime.
+
+The owner asked to compare two shapes:
+
+- **(a) Self-registration.** The agent starts for the first time, calls a service, and the service creates the
+  control plane and the agent record.
+- **(b) Admin registration.** An administrator registers the agent in Admin and hands the operator a secret.
+
+## Recommendation
+
+**Option (b), with the service doing all the provisioning.** The administrator registers the agent in
+Admin → Timing installations and gets a one-time **enrollment code**. The operator puts the API address and that code
+into the agent's configuration. On first start the agent trades the code for its own long-lived credential, and from
+then on it asks the Timing API for **short-lived Service Bus tokens** that only let it send to the agent topic and
+read its own control subscription. The Timing processor creates and deletes the per-agent control subscriptions.
+
+So the agent never holds a namespace key or Manage rights, a leaked enrollment code is worthless after first use
+or 48 hours, revoking an agent takes effect within the token lifetime (one hour), and the operator copies one value.
+This is the "security token service" pattern Microsoft recommends for Service Bus clients that are not trusted
+services ([Service Bus SAS](https://learn.microsoft.com/azure/service-bus-messaging/service-bus-sas)).
+
+## What happens today
+
+- Every agent is configured with `VELOTIME_AGENT` (its ID) and `ConnectionStrings__MessageBus`, the runtime
+  namespace connection string (`velotime-messagebus` in Key Vault).
+- The agent provisions its own control subscription on `velotime-agent-control`, named after its agent ID with an
+  `AgentId` correlation filter (`src/Agent/HostingExtensions.cs`, `ConsumeControl`). Creating a subscription needs
+  **Manage** rights, so every agent, including one on a PC at a velodrome, holds a credential that can delete or
+  rewrite any topic in the namespace.
+- The agent's identity is just the `AgentId` application property it stamps on its own messages. Nothing checks it.
+- Timing creates an `Installation` the first time it sees an unknown `AgentId`
+  (`InstallationLayoutHandler`, `GetInstallationForAgent ?? CreateInstallationForAgent`). Admins can also create an
+  installation with an agent ID in Admin.
+- The dev topology patch in velotime-infra still declares `x2-sola-dev` and `velotimer-v1` control subscriptions by
+  hand, though the comment above them says agents provision their own.
+- The research note `docs/research/messaging-infrastructure-provisioning.md` §6 already flagged that dynamic agents
+  need an explicit onboarding owner and that agent-side provisioning should be narrow and deliberate.
+
+## Options compared
+
+| | (a) Self-registration on first start | (b) Admin registers, operator gets a code (recommended) |
+|---|---|---|
+| Operator steps | Install, set API URL and a bootstrap secret, start | Install, set API URL and enrollment code, start |
+| Admin steps | Approve the pending agent afterwards (needed, see below) | Register first, copy the code to the operator |
+| What proves the agent is legitimate | A shared bootstrap secret plus admin approval | A one-time code bound to one registration |
+| Leaked secret | A shared bootstrap secret lets anyone queue registrations until it is rotated for every venue | Useless after first use or expiry; affects one agent |
+| Agent ID | Chosen by the operator, collisions and typos land in Timing | Chosen by the admin, checked unique at registration |
+| Matching a pending agent to a venue | Admin guesses from host name, agent type, first loop layout | Not needed: the admin created it for that venue |
+| Facility assignment | After approval | Can be set at registration, so the first passing lands in the right facility |
+| Control plane provisioning | Service, on approval | Service, on registration |
+| Extra moving parts | Pending queue, approval UI, spam limits on an anonymous endpoint | Enrollment code issue and show-once UI |
+
+Without an approval step, (a) means anyone who can reach the API and knows the bootstrap secret can feed passings into
+statistics. With approval, (a) becomes (b) with the steps in the other order, plus a matching problem and an
+anonymous endpoint to protect. The venues are few and every agent is set up deliberately by someone talking to the
+owner, so the extra step in (b) costs little.
+
+Two other shapes were considered and set aside:
+
+- **Agents as Keycloak clients** (client credentials). Standard, but Admin would have to drive the Keycloak admin
+  API, and the agent still needs a Service Bus token, so the token service is needed anyway. Our own agent
+  credential, stored hashed like personal access tokens, is less to run.
+- **Keep shared connection strings, but Send/Listen only.** Removes Manage, but every agent can still read every
+  other agent's commands and nothing can be revoked per agent.
+
+## Design
+
+### 1. Agent registration (Timing)
+
+`Installation` gains an enrollment lifecycle. The agent record stays the installation: Timing already owns it, Admin
+already lists it, and capabilities, loop health and facility assignments hang off it.
+
+- `Status`: `Pending` (registered, not enrolled), `Active`, `Revoked`.
+- `AgentId` becomes required, unique and admin-chosen at registration: lowercase slug, 3 to 50 characters, the same
+  shape as today's IDs (`x2-sola-dev`, `velotimer-v1`). It names the control subscription, so it must stay within
+  Service Bus subscription name rules.
+- New table `timing.agent_credential`: installation ID, kind (`Enrollment` or `Agent`), SHA-256 hash of the secret,
+  created, expires (enrollment only), used/last used, revoked. At most one live enrollment code and one live agent
+  credential per installation.
+- Timing **stops creating installations from messages**. A message whose `AgentId` is not an `Active` installation is
+  dead-lettered with reason `UnknownAgent` or `RevokedAgent` and counted (`timing.agent.rejected_messages`), so a
+  misconfigured agent shows up in metrics instead of as a stray installation.
+
+### 2. Admin flow (WebUI, Admin → Timing installations)
+
+- **Register agent**: agent ID, description, timing system, optional facility (with the usual dated assignment).
+  Saves a `Pending` installation and shows the enrollment code once, with a copy button and the two configuration
+  lines the operator needs.
+- **New enrollment code** on an existing installation: for re-installs or a wiped agent database. Using it replaces
+  the agent credential, so the old copy stops working.
+- **Revoke**: marks the installation `Revoked`, revokes its credentials, deletes its control subscription. History
+  (passings, statistics) stays. **Reactivate** issues a fresh enrollment code.
+- The installation list shows the status, when the agent last fetched a token, and its last capability report.
+- Gated by the existing `AccessPolicies.Installations` policy.
+
+### 3. Enrollment and tokens (Timing API, public route)
+
+Two anonymous-but-secret-protected endpoints on the Timing API's existing HTTPRoute, rate limited per IP:
+
+- `POST /agents/enroll` with `{ enrollmentCode }`. Returns `{ agentId, agentSecret, namespace, topics }`. Marks the
+  code used and the installation `Active`. The agent secret is 32 random bytes, returned once, stored hashed.
+- `POST /agents/token` with the agent secret as a bearer header. Returns two SAS tokens and their expiry:
+  - **send**: `sr = sb://<ns>/velotime-agent`, signed with a namespace rule that has **Send** only;
+  - **listen**: `sr = sb://<ns>/velotime-agent-control/subscriptions/<agentId>`, signed with a namespace rule that
+    has **Listen** only. The `sr` scope limits it to the agent's own subscription.
+
+  Token lifetime one hour, the agent refreshes at half-life. The response also says whether the control subscription
+  exists yet, so the agent can log "waiting for provisioning" instead of failing.
+
+Enrollment codes: 20 base32 characters in groups (`VT-XXXXX-XXXXX-XXXXX-XXXXX`), 100 bits, 48 hour expiry, hashed
+at rest. Easy to read over the phone, impossible to guess within the rate limit.
+
+The two signing rules (`agent-token-send`, `agent-token-listen`) live on the namespace, and only the Timing API gets
+their keys. Rotating a rule's key cuts every agent off within seconds for new connections and within the hour for
+open ones, and agents recover by themselves on their next token request: a cheap emergency stop.
+
+### 4. Control plane provisioning (Timing processor)
+
+A `AgentSubscriptionReconciler` hosted service in the Timing processor, with the management connection string
+(`velotime-messagebus-management`, already used by the topology job):
+
+- on an `AgentRegistrationChanged` outbox event, and on a five-minute sweep, makes the set of subscriptions on
+  `velotime-agent-control` match the `Active` installations: creates `<agentId>` with the `AgentId` correlation
+  filter, deletes subscriptions of revoked or deleted installations;
+- leaves subscriptions it does not recognise alone, but logs them, so a hand-made subscription is noticed.
+
+The topology job keeps owning the static topology (topics, service subscriptions). Per-agent subscriptions are
+the reconciler's alone, and come out of the dev topology patch in velotime-infra.
+
+### 5. Agent library (`VeloTime.Agent`)
+
+- New configuration: `Agent:ApiUrl` and `Agent:EnrollmentCode` (environment `VELOTIME_Agent__ApiUrl`,
+  `VELOTIME_Agent__EnrollmentCode`). `VELOTIME_AGENT` and `ConnectionStrings__MessageBus` go away in this mode; the
+  agent ID comes from enrollment.
+- On start: if `agent.identity` (new table in the agent's own database, next to its outbox) holds no credential,
+  enroll with the code and store the result. A used or expired code fails start-up with a clear message telling the
+  operator to ask for a new code.
+- `AgentTokenProvider` fetches and refreshes tokens; the bus is built with `AzureSasCredential` and updates it in
+  place on refresh (`ServiceBusClient(fullyQualifiedNamespace, AzureSasCredential)`). Publishing and the control
+  consumer use separate SlimMessageBus child buses, because one SAS token cannot cover both entities.
+- The agent **no longer provisions** its control subscription (`SubscriptionName` stays, the topology call goes).
+- **Static mode** stays for local development and tests: if `ConnectionStrings__MessageBus` is set and no
+  `ApiUrl`, the agent behaves as today. AppHost and Workers.Test use it; the chart and production do not.
+- Agents not built on the library follow the same contract: two HTTP calls, then plain Service Bus with SAS. The
+  contract goes into `docs/app-developer-guide.md`.
+
+### 6. In-cluster agents
+
+The legacy agent (`velotime-agent-legacy`) enrolls like any other: its Secret carries `Agent__ApiUrl` (the internal
+Timing API service) and an enrollment code instead of `ConnectionStrings__MessageBus`. Its credential lives in its
+agent schema in `velotimedb`, so restarts don't need a new code. Dropping that schema means issuing a new code.
+
+### 7. Infra (velotime-infra)
+
+- Namespace SAS rules `agent-token-send` (Send) and `agent-token-listen` (Listen) per environment, keys in Key Vault,
+  synced to the Timing API secret. Hand-made for now; they move into Terraform with the namespaces (production
+  cluster plan, phase 6).
+- Remove the hand-declared `x2-sola-dev` and `velotimer-v1` control subscriptions from the dev topology patch.
+- `velotime-agent-legacy` Secret: drop the message bus connection string, add the enrollment code.
+- After rollout, rotate the namespace key that agents held (`velotime-messagebus`) so old copies on venue PCs stop
+  working, and confirm only cluster services use it.
+
+### 8. Runbook
+
+`docs/agent-onboarding.md` for operators: register, send code, configure, start, check the installation turns
+`Active` and reports capabilities; re-installing; revoking; the emergency key rotation.
+
+## Phases
+
+1. **Registration and gate.** Installation status, `agent_credential`, Admin register / new code / revoke, Timing
+   stops auto-creating installations and dead-letters unknown and revoked agents. Existing installations migrate to
+   `Active` (alpha: no other compatibility).
+2. **Enrollment and token service.** `/agents/enroll`, `/agents/token`, rate limits, SAS signing, metrics. Infra: the
+   two namespace rules and Timing API secret keys.
+3. **Subscription reconciler.** Timing processor reconciler and event; infra removes the hand-declared control
+   subscriptions.
+4. **Agent library.** Identity table, enrollment, token refresh, child buses, no self-provisioning, static mode for
+   dev. Legacy agent and its chart move to enrollment; infra Secret change.
+5. **Cut-over.** Enroll `x2-sola-dev` and `velotimer-v1` in dev, rotate the runtime key away from agents, runbook,
+   app developer guide, "What's new" not needed (admin-only).
+
+### Tests
+
+- Enrollment: single use under concurrency, expiry, replacing a credential, revoked installation.
+- Token service: `sr` scopes and rights (unit, against the documented signing format), refresh, revoked credential
+  gets 401.
+- Timing gate: unknown and revoked agents dead-lettered, active passes.
+- Reconciler: creates, deletes, leaves unknown subscriptions alone (fake administration client).
+- Agent: enroll-once, restart reuses credential, refresh updates the credential in place, static mode unchanged.
+
+## Questions for the owner
+
+1. **Option (b) as recommended**, or do you want (a) self-registration with an approval queue?
+2. **Who runs the X2 and P3 agents**, and do they all use the `VeloTime.Agent` library? If some don't, the HTTP plus
+   SAS contract in the app developer guide is what they implement.
+3. **Token lifetime**: one hour (revocation within the hour) is suggested. Shorter means more token calls; longer
+   means slower revocation.
+4. **Spoofing between enrolled agents.** The send token covers the whole agent topic, so an enrolled agent could
+   still stamp another agent's `AgentId`. Closing that needs per-agent ingest entities or signed messages, which is a
+   lot for a handful of trusted venues. Suggested: accept it for now and note it.
+5. **Enrollment code expiry**: 48 hours suggested.
+6. **Signing rules by hand now**, then Terraform with the production namespace work, or wait for Terraform?
