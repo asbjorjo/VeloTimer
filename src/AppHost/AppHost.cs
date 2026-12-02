@@ -202,6 +202,29 @@ var timingproc = builder.AddProject<Projects.VeloTime_Module_Timing_Processor>("
     .WithEnvironment("CLIENT_SECRET", timingprocsecret)
     .WaitFor(velotimedb)
     .WithExplicitStart();
+// Replay lanes (docs/production-cluster-plan.md Part 3): the same processors consuming only replayed passings.
+var timingreplayproc = builder.AddProject<Projects.VeloTime_Module_Timing_Processor>("module-timing-replay-processor")
+    .WithReference(cache)
+    .WithReference(velotimedb)
+    .WithReference(servicebusconnection)
+    .WithReference(keycloak)
+    .WithEnvironment("CLIENT_SECRET", timingprocsecret)
+    .WithEnvironment("Timing__Processor__Mode", "Replay")
+    .WaitFor(velotimedb)
+    .WithExplicitStart();
+var statsreplayproc = builder.AddProject<Projects.VeloTime_Module_Statistics_Processor>("module-statistics-replay-processor")
+    .WithReference(cache)
+    .WithReference(velotimedb)
+    .WithReference(servicebusconnection)
+    .WithReference(facilityapi)
+    .WithReference(timingapi)
+    .WithReference(keycloak)
+    .WithEnvironment("CLIENT_SECRET", statisticsprocsecret)
+    .WithEnvironment("Statistics__Processor__Mode", "Replay")
+    .WaitFor(velotimedb)
+    .WaitFor(facilityapi)
+    .WaitFor(timingapi)
+    .WithExplicitStart();
 
 // The topology job needs a Manage-rights connection string distinct from the runtime MessageBus
 // connection. Without it, local development relies on topology that already exists.
@@ -215,6 +238,8 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["ConnectionStrings:MessageB
     timingapi.WaitForCompletion(messagebustopology);
     statsproc.WaitForCompletion(messagebustopology);
     timingproc.WaitForCompletion(messagebustopology);
+    statsreplayproc.WaitForCompletion(messagebustopology);
+    timingreplayproc.WaitForCompletion(messagebustopology);
 }
 
 if (seed)

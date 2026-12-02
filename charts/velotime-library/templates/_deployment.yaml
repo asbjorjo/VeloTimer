@@ -67,6 +67,11 @@ spec:
           {{- toYaml . | nindent 8 }}
         {{- end }}
         envFrom:
+          {{- range .Values.extraConfigMaps }}
+          - configMapRef:
+              name: {{ . }}
+              optional: true
+          {{- end }}
           - configMapRef:
               name: {{ include "velotime.fullname" . }}
               optional: true

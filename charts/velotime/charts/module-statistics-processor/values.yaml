@@ -5,6 +5,15 @@ messaging:
   consumer:
     maxConcurrentSessions: ""
 replicaCount: 1
+# Replay lane: a second Deployment of this image consuming only replayed passings, without sessions, so replays
+# never hold up live riders (docs/production-cluster-plan.md Part 3). Empty consumers/prefetch keep the app defaults
+# (4 and 0); resources default to this chart's.
+replay:
+  enabled: true
+  replicaCount: 1
+  consumers: ""
+  prefetch: ""
+  resources: {}
 cache:
   host: cache-service
   port: 1234

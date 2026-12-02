@@ -501,6 +501,25 @@ public sealed class TimingServiceTests
     }
 
     [Fact]
+    public async Task ReplayedPassings_CarryTheReplayHeaderAndLivePassingsDoNot()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var replay = await SeedReplayAsync(database, "replay-agent");
+        var time = new DateTime(2026, 11, 20, 12, 0, 0, DateTimeKind.Utc);
+        database.Bus.Published.Clear();
+        database.Bus.PublishedHeaders.Clear();
+
+        await database.AgentService.RegisterPassingAsync(Observation("replay-agent", "live-1", "106187718", "loop-1", time));
+        await database.AgentService.RegisterPassingAsync(
+            Observation("replay-agent", "replay-1", "106187718", "loop-1", time.AddMinutes(1)) with { ReplayRequestId = replay.Id });
+
+        Assert.Equal(2, database.Bus.Published.OfType<PassingRecordedV1>().Count());
+        Assert.Null(database.Bus.PublishedHeaders[0]);
+        var headers = Assert.IsAssignableFrom<IDictionary<string, object>>(database.Bus.PublishedHeaders[1]);
+        Assert.Equal(replay.Id.ToString(), headers[PassingRecordedV1.ReplayHeader]);
+    }
+
+    [Fact]
     public async Task ReplayedPassings_CountEachOutcomeOnTheirReplayRequest()
     {
         await using var database = await TestDatabase.CreateAsync();
@@ -583,6 +602,7 @@ public sealed class TimingServiceTests
     public class RecordingBus : DispatchProxy
     {
         public List<object?> Published { get; } = [];
+        public List<IDictionary<string, object>?> PublishedHeaders { get; } = [];
         public List<bool> PublishedInTransaction { get; } = [];
         public Exception? Failure { get; set; }
         public TimingDbContext? Storage { get; set; }
@@ -592,6 +612,7 @@ public sealed class TimingServiceTests
             if (targetMethod?.Name != "Publish") throw new NotSupportedException(targetMethod?.Name);
             if (Failure is not null) return Task.FromException(Failure);
             Published.Add(args?.FirstOrDefault());
+            PublishedHeaders.Add(args?.OfType<IDictionary<string, object>>().FirstOrDefault());
             PublishedInTransaction.Add(Storage?.Database.CurrentTransaction is not null);
             return Task.CompletedTask;
         }

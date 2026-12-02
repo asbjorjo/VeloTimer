@@ -8,7 +8,14 @@
             "name": "timing",
             "requiresSession": true,
             "rules": [
-              { "name": "PassingObservedV1", "sqlFilter": "MessageName = 'PassingObservedV1'" }
+              { "name": "PassingObservedV1", "sqlFilter": "MessageName = 'PassingObservedV1' AND ReplayRequestId IS NULL" }
+            ]
+          },
+          {
+            "name": "timing-replay",
+            "requiresSession": false,
+            "rules": [
+              { "name": "PassingObservedV1", "sqlFilter": "MessageName = 'PassingObservedV1' AND ReplayRequestId IS NOT NULL" }
             ]
           },
           {
@@ -34,9 +41,16 @@
             "name": "statistics",
             "requiresSession": true,
             "rules": [
-              { "name": "PassingRecordedV1", "sqlFilter": "MessageName = 'PassingRecordedV1'" },
+              { "name": "PassingRecordedV1", "sqlFilter": "MessageName = 'PassingRecordedV1' AND Replay IS NULL" },
               { "name": "TransponderOwnershipChanged", "sqlFilter": "MessageName = 'TransponderOwnershipChanged'" },
               { "name": "InstallationFacilityChangedV1", "sqlFilter": "MessageName = 'InstallationFacilityChangedV1'" }
+            ]
+          },
+          {
+            "name": "statistics-replay",
+            "requiresSession": false,
+            "rules": [
+              { "name": "PassingRecordedV1", "sqlFilter": "MessageName = 'PassingRecordedV1' AND Replay IS NOT NULL" }
             ]
           }
         ]
