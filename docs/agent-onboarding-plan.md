@@ -1,6 +1,6 @@
 # Plan: agent onboarding
 
-Status: draft for review (2026-12-02). Planning only; nothing is built until the owner approves.
+Status: questions answered by the owner 2026-12-02 (see "Confirmed decisions"). Planning only; nothing is built until the owner approves.
 
 ## Goal
 
@@ -115,6 +115,17 @@ Two anonymous-but-secret-protected endpoints on the Timing API's existing HTTPRo
   Token lifetime one hour, the agent refreshes at half-life. The response also says whether the control subscription
   exists yet, so the agent can log "waiting for provisioning" instead of failing.
 
+**When the token service is unavailable.** Nothing is lost; delivery is delayed:
+
+- The agent refreshes at half-life (30 minutes before expiry) and retries with backoff until it gets a token, so the
+  Timing API can be down for 30 minutes without any effect on the agent.
+- Past expiry, Service Bus closes the agent's links. Passings keep landing in the agent's local outbox, exactly as
+  during a Service Bus or network outage today ([agent messaging and outage recovery](../README.md#agent-messaging-and-outage-recovery)),
+  and are sent in order once a token arrives. The control consumer reconnects at the same time.
+- An agent whose credential is fine but whose last token has expired logs a warning and reports
+  `velotime.agent.token.expired` (gauge), so a long outage is visible.
+- Upgrades don't cause this: the Timing API runs with the zero-downtime settings from the production cluster plan.
+
 Enrollment codes: 20 base32 characters in groups (`VT-XXXXX-XXXXX-XXXXX-XXXXX`), 100 bits, 48 hour expiry, hashed
 at rest. Easy to read over the phone, impossible to guess within the rate limit.
 
@@ -196,15 +207,15 @@ agent schema in `velotimedb`, so restarts don't need a new code. Dropping that s
 - Reconciler: creates, deletes, leaves unknown subscriptions alone (fake administration client).
 - Agent: enroll-once, restart reuses credential, refresh updates the credential in place, static mode unchanged.
 
-## Questions for the owner
+## Confirmed decisions (owner, 2026-12-02)
 
-1. **Option (b) as recommended**, or do you want (a) self-registration with an approval queue?
-2. **Who runs the X2 and P3 agents**, and do they all use the `VeloTime.Agent` library? If some don't, the HTTP plus
-   SAS contract in the app developer guide is what they implement.
-3. **Token lifetime**: one hour (revocation within the hour) is suggested. Shorter means more token calls; longer
-   means slower revocation.
-4. **Spoofing between enrolled agents.** The send token covers the whole agent topic, so an enrolled agent could
-   still stamp another agent's `AgentId`. Closing that needs per-agent ingest entities or signed messages, which is a
-   lot for a handful of trusted venues. Suggested: accept it for now and note it.
-5. **Enrollment code expiry**: 48 hours suggested.
-6. **Signing rules by hand now**, then Terraform with the production namespace work, or wait for Terraform?
+1. **Option (b)**: admin registers the agent and hands the operator a one-time enrollment code.
+2. **X2 and P3 agents use the `VeloTime.Agent` library**, so enrollment and token refresh live there. The HTTP plus SAS
+   contract is still written down in the app developer guide.
+3. **Token lifetime one hour**, refreshed at half-life. The owner asked what happens when the service is unavailable
+   before the agent can refresh: see "When the token service is unavailable" under section 3 (outbox buffers, nothing
+   is lost).
+4. **Spoofing between enrolled agents is accepted for now** and noted here; revisit with more venues or unknown
+   operators.
+5. **Enrollment codes expire after 48 hours.**
+6. **Signing rules by hand in dev now**, moved into Terraform with the namespace work (production cluster plan, phase 6).
