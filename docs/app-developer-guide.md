@@ -109,3 +109,8 @@ access token they were opened with expires, so reconnect with a fresh token. A c
 - Don't poll faster than every 2 seconds.
 - Back off on `429` and `5xx`.
 - Show riders only their own data, or data of riders who invited the signed-in coach.
+
+## Timing agents
+
+This guide is about apps that read lap times. Software that sends passings from a decoder is a timing agent; it
+enrolls with a one-time code instead of signing in. See the [agent onboarding runbook](agent-onboarding.md#agents-not-built-on-the-library).

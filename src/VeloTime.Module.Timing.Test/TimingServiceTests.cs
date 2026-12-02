@@ -36,14 +36,20 @@ public sealed class TimingServiceTests
     }
 
     [Fact]
-    public async Task AgentService_RecordsForPendingAgentsAndRefusesRevokedOnes()
+    public async Task AgentService_RecordsOnlyForEnrolledAgents()
     {
         await using var database = await TestDatabase.CreateAsync();
         var installation = new Installation { Id = Guid.NewGuid(), AgentId = "registered" };
         database.Storage.Add(installation);
         await database.Storage.SaveChangesAsync();
 
-        // Phase 1 lets Pending agents through: they run with a connection string until enrollment exists.
+        // Registered but not enrolled: refused.
+        var pending = await Assert.ThrowsAsync<AgentNotAllowedException>(() =>
+            database.GatedAgentService.RegisterPassingAsync(Observation("registered", "p-1", "106187718", "loop-1", DateTime.UtcNow)));
+        Assert.Equal(AgentRejection.PendingAgent, pending.Reason);
+
+        var code = await database.Registrations.IssueEnrollmentCodeAsync(installation.Id, CancellationToken.None);
+        Assert.NotNull(await database.Registrations.EnrollAsync(code.Code, CancellationToken.None));
         var recorded = await database.GatedAgentService.RegisterPassingAsync(Observation("registered", "p-1", "106187718", "loop-1", DateTime.UtcNow));
         Assert.Equal(PassingRegistrationOutcome.Recorded, recorded.Outcome);
 

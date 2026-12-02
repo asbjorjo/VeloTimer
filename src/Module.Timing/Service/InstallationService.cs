@@ -25,6 +25,10 @@ public class InstallationService(TimingDbContext storage, HybridCache cache, ILo
         return await storage.Set<Installation>().AsNoTracking().ToListAsync(cancellationToken: cancellationToken);
     }
 
+    /// <summary>
+    /// Finds the agent's installation or creates it as an enrolled (<see cref="AgentStatus.Active"/>) one. For tests and
+    /// tools only: deployed agents are registered in Admin and enroll with a code (docs/agent-onboarding.md).
+    /// </summary>
     public async Task<Installation> CreateInstallationForAgent(string agentId, TimingSystem timingSystem = TimingSystem.Unknown, CancellationToken cancellationToken = default)
     {
         using var activity = Instrumentation.Source.StartActivity("FindOrCreateInstallationForAgent");
@@ -40,7 +44,8 @@ public class InstallationService(TimingDbContext storage, HybridCache cache, ILo
                 installation = new()
                 {
                     AgentId = agentId,
-                    TimingSystem = timingSystem
+                    TimingSystem = timingSystem,
+                    AgentStatus = AgentStatus.Active
                 };
                 await storage.AddAsync(installation, cancellationToken: cancellationToken);
                 await storage.SaveChangesAsync(cancellationToken: cancellationToken);
@@ -129,9 +134,13 @@ public class InstallationService(TimingDbContext storage, HybridCache cache, ILo
     {
         var installation = await GetInstallationForAgent(agentId, cancellationToken)
             ?? throw new AgentNotAllowedException(agentId, AgentRejection.UnknownAgent);
-        return installation.AgentStatus == AgentStatus.Revoked
-            ? throw new AgentNotAllowedException(agentId, AgentRejection.RevokedAgent)
-            : installation;
+        // Only enrolled agents get through (docs/agent-onboarding-plan.md, phase 5 cut-over).
+        return installation.AgentStatus switch
+        {
+            AgentStatus.Active => installation,
+            AgentStatus.Pending => throw new AgentNotAllowedException(agentId, AgentRejection.PendingAgent),
+            _ => throw new AgentNotAllowedException(agentId, AgentRejection.RevokedAgent)
+        };
     }
 
     public async Task<Installation?> GetInstallationForAgent(string agentId, CancellationToken cancellationToken = default)
