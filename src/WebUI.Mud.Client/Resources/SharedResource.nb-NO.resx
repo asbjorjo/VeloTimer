@@ -1722,4 +1722,19 @@
   <data name="DatabaseStorageLoadFailed" xml:space="preserve"><value>Kunne ikke laste databaselagring.</value></data>
   <data name="SessionBestOnly" xml:space="preserve"><value>Bare beste vindu per økt</value></data>
   <data name="SessionBestOnlyHelp" xml:space="preserve"><value>Behold bare det raskeste vinduet i hver økt i stedet for alle glidende vinduer. Bruk det for lange drag som 3000 m og 4000 m; ledertavler og Æresgalleri leser bare det beste.</value></data>
+  <data name="PersonalBestsTitle" xml:space="preserve"><value>Personlige rekorder</value></data>
+  <data name="PersonalBestsDescription" xml:space="preserve"><value>Din beste tid på hver distanse, og hvor mange runder du har kjørt. Åpne en distanse for å se topp 10 med når og hvor.</value></data>
+  <data name="CoachPersonalBests" xml:space="preserve"><value>Personlige rekorder for {0}</value></data>
+  <data name="CoachPersonalBestsDescription" xml:space="preserve"><value>Beste tider og antall runder for en rytter du er trener for.</value></data>
+  <data name="PersonalLapCount" xml:space="preserve"><value>Runder kjørt</value></data>
+  <data name="PersonalLapDistance" xml:space="preserve"><value>Rundedistanse</value></data>
+  <data name="PersonalBestItems" xml:space="preserve"><value>Distanser med tid</value></data>
+  <data name="PersonalBestsEmpty" xml:space="preserve"><value>Ingen gyldige resultater ennå. Kjør en økt, så dukker rekordene dine opp her.</value></data>
+  <data name="CoachPersonalBestsEmpty" xml:space="preserve"><value>Denne rytteren har ingen gyldige resultater ennå.</value></data>
+  <data name="PersonalBestsNote" xml:space="preserve"><value>Gjennom tidene på alle anlegg. Åpne en distanse for topp {0}, der ett drag teller én gang; tidspunkter er lokal tid på anlegget.</value></data>
+  <data name="PersonalBestResults" xml:space="preserve"><value>{0} resultater</value></data>
+  <data name="PersonalTopResults" xml:space="preserve"><value>Topp {0}: {1}</value></data>
+  <data name="PersonalTopLoadFailed" xml:space="preserve"><value>Kunne ikke laste toppresultatene.</value></data>
+  <data name="PersonalBestRankBySpeed" xml:space="preserve"><value>Rundelengden varierer mellom baner, så runder rangeres etter fart.</value></data>
+  <data name="PersonalBestsLoadFailed" xml:space="preserve"><value>Kunne ikke laste de personlige rekordene dine.</value></data>
 </root>

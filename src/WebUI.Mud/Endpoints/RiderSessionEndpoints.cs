@@ -127,6 +127,19 @@ internal static class RiderSessionEndpoints
             http.Response.Headers.CacheControl = "no-store";
             return Results.Ok(await sessions.GetSamplesAsync(Rider(http), id, cancellationToken));
         });
+        group.MapGet("/personal-bests", async (HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await sessions.GetPersonalBestsAsync(Rider(http), cancellationToken));
+        });
+        group.MapGet("/items/{statisticsItemId:guid}/personal-bests", async (Guid statisticsItemId, HttpContext http,
+            [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken, int limit = RiderSessionRoutes.TopResults) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            if (limit is < 1 or > RiderSessionRoutes.MaxTopResults)
+                return Results.Problem(statusCode: 400, detail: $"Use a limit of 1-{RiderSessionRoutes.MaxTopResults}.");
+            return Results.Ok(await sessions.GetTopResultsAsync(Rider(http), statisticsItemId, limit, cancellationToken));
+        });
         group.MapGet("/session-items", async (HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
         {
             http.Response.Headers.CacheControl = "no-store";

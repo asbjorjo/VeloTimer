@@ -764,6 +764,37 @@ public sealed class DisplaySettingsBrowserHostTests
             return Task.FromResult<IReadOnlyList<Guid>>(_selected.ToList());
         }
 
+        /// <summary>Personal bests over a season of sessions: each item's top results, a few weeks apart, best first.</summary>
+        private static readonly (Guid Id, string Name, double Metres, double Seconds, bool BySpeed, long Count)[] Bests =
+        [
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000b0"), "Lap", 0, 17.982, true, 4812),
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000b1"), "200m", 200, 11.412, false, 318),
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000b2"), "500m", 500, 31.207, false, 1260),
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000b3"), "1000m", 1000, 64.25, false, 1034),
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000b4"), "3000m", 3000, 203.884, false, 41),
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000b5"), "4000m", 4000, 272.8, false, 12),
+        ];
+
+        private IReadOnlyList<Stats.RiderPersonalResultDTO> Top(Guid item, int limit)
+        {
+            var best = Bests.Single(b => b.Id == item);
+            var metres = best.BySpeed ? 250 : best.Metres;
+            return Enumerable.Range(0, (int)Math.Min(limit, best.Count)).Select(rank =>
+            {
+                var seconds = best.Seconds * (1 + rank * 0.0041 + (rank % 3) * 0.0007);
+                var end = _start.AddDays(-(rank * 11 + (int)(best.Seconds % 7))).AddMinutes(rank * 37 % 120);
+                return new Stats.RiderPersonalResultDTO(Guid.NewGuid(), rank == 0 ? SampleSessionId : Guid.NewGuid(), FacilityId, end,
+                    TimeSpan.FromSeconds(Math.Round(seconds, 3)), metres / seconds, metres);
+            }).ToList();
+        }
+
+        public Task<Stats.RiderPersonalBestsDTO> GetPersonalBestsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new Stats.RiderPersonalBestsDTO(Bests.Select(b => new Stats.RiderPersonalBestDTO(b.Id, b.Name, b.Metres, b.BySpeed,
+                b.Count, Top(b.Id, 1)[0])).ToList(), 4812, 4812 * 250));
+
+        public Task<Stats.RiderItemTopResultsDTO> GetTopResultsAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new Stats.RiderItemTopResultsDTO(statisticsItemId, Bests.Single(b => b.Id == statisticsItemId).BySpeed, Top(statisticsItemId, limit)));
+
         public Task<Stats.RiderProfileDTO?> GetRiderProfileAsync(Guid riderId, CancellationToken cancellationToken = default) =>
             Task.FromResult(SquadRiders.Where(r => r.Id == riderId).Select(r => new Stats.RiderProfileDTO(r.Id, r.Name, false)).FirstOrDefault());
     }

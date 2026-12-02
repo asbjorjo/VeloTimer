@@ -54,6 +54,10 @@ public sealed partial class WebUiBffTests
                 nameof(Wire.IStatisticsClient.ListRiderRidingSessionSamplesAsync) => new Wire.RiderSessionSamplesDTO { Samples = [], Truncated = false },
                 nameof(Wire.IStatisticsClient.GetRiderItemSessionTrendAsync) => new Wire.RiderItemTrendDTO { StatisticsItemId = (Guid)args[1]!, Sessions = [] },
                 nameof(Wire.IStatisticsClient.GetRiderSessionItemsAsync) => new Wire.RiderSessionItemsDTO { StatisticsItemIds = [CoachSession] },
+                nameof(Wire.IStatisticsClient.GetRiderPersonalBestsAsync) or nameof(Wire.IStatisticsClient.GetOwnPersonalBestsAsync) =>
+                    new Wire.RiderPersonalBestsDTO { Bests = [new() { StatisticsItemId = CoachSession, Name = "Lap", ValidCount = 3, Best = WireResult() }], LapCount = 3, LapDistanceMetres = 750 },
+                nameof(Wire.IStatisticsClient.GetRiderItemTopResultsAsync) =>
+                    new Wire.RiderItemTopResultsDTO { StatisticsItemId = (Guid)args[1]!, RankBySpeed = true, Results = [WireResult()] },
                 nameof(Wire.IStatisticsClient.GetRiderProfileAsync) => (Guid)args[0]! == CoachNoProfile
                     ? throw new Wire.ApiException("not found", 404, "", new Dictionary<string, IEnumerable<string>>(), null)
                     : new Wire.RiderProfileDTO { UserId = (Guid)args[0]!, ProfileName = "Kari Rider", IsPublic = false },
@@ -122,7 +126,29 @@ public sealed partial class WebUiBffTests
         await sessions.ListAsync(null, null, null, null, 0, 20);
         Assert.Equal(nameof(Wire.IStatisticsClient.ListOwnRidingSessionsAsync), calls[^1].Method.Name);
         Assert.DoesNotContain(calls, call => call.Method.Name == nameof(Wire.IStatisticsClient.SaveOwnSessionItemsAsync));
+
+        // Personal bests: the coach reads the rider's, the rider their own.
+        var bests = await sessions.GetPersonalBestsAsync(CoachRider);
+        Assert.Equal((3L, 750d), (bests.LapCount!.Value, bests.LapDistanceMetres!.Value));
+        Assert.Equal(TimeSpan.FromSeconds(18), Assert.Single(bests.Bests).Best.Duration);
+        Assert.Equal((nameof(Wire.IStatisticsClient.GetRiderPersonalBestsAsync), (object?)CoachRider), (calls[^1].Method.Name, calls[^1].Arguments[0]));
+        var top = await sessions.GetTopResultsAsync(CoachRider, item, 10);
+        Assert.True(top.RankBySpeed);
+        Assert.Equal(CoachSession, Assert.Single(top.Results).SessionId);
+        Assert.Equal(10, calls[^1].Arguments[2]);
+        await sessions.GetPersonalBestsAsync(null);
+        Assert.Equal(nameof(Wire.IStatisticsClient.GetOwnPersonalBestsAsync), calls[^1].Method.Name);
+        using (var badLimit = await client.GetAsync(RiderSessionRoutes.TopResultsUrl(item, 51, CoachRider)))
+            Assert.Equal(HttpStatusCode.BadRequest, badLimit.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await Assert.ThrowsAsync<HttpRequestException>(() => sessions.GetPersonalBestsAsync(CoachStranger))).StatusCode);
     }
+
+    private static Wire.RiderPersonalResultDTO WireResult() => new()
+    {
+        EntryId = Guid.NewGuid(), SessionId = CoachSession, FacilityId = Guid.NewGuid(), TimeEnd = CoachStart.AddSeconds(18),
+        Duration = "00:00:18", Speed = 13.9, DistanceMetres = 250
+    };
 
     [Fact]
     public async Task RiderRoutes_RequireSignIn()

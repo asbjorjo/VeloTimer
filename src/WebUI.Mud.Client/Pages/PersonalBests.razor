@@ -1,0 +1,231 @@
+@page "/personal-bests"
+@attribute [Authorize]
+@inherits PresentationComponentBase
+@using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inject IRiderSessionService Sessions
+@inject IFacilityService Facilities
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<PageTitle>@Title</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
+    <PageHeader Title="@Title" Subtitle="@(_rider is null ? L["PersonalBestsDescription"] : L["CoachPersonalBestsDescription"])">
+        <Actions>
+            <CoachRiderSwitcher Riders="_coached" Selected="_rider" SelectedChanged="RiderChanged" />
+        </Actions>
+    </PageHeader>
+    @if (_rider is not null && !_forbidden)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4" data-testid="coach-read-only">@L["CoachReadOnlyNotice", RiderName]</MudAlert>
+    }
+    @if (_forbidden)
+    {
+        <div data-testid="coach-forbidden">
+            <EmptyState Title="@L["CoachNoAccess"]" Message="@L["CoachNoAccessHelp"]" Icon="@Icons.Material.Outlined.Lock">
+                <Action><MudButton Href="personal-bests" Variant="Variant.Outlined">@L["PersonalBestsTitle"]</MudButton></Action>
+            </EmptyState>
+        </div>
+    }
+    else if (_error is not null)
+    {
+        <ErrorState Message="@L[_error]" OnRetry="LoadAsync" />
+    }
+    else if (!Display.IsReady || _bests is null)
+    {
+        <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="4" />
+    }
+    else
+    {
+        <div class="vt-tiles" data-testid="personal-totals">
+            <StatTile Label="@L["PersonalLapCount"]" TestId="lap-count"
+                      Value="@(_bests.LapCount is { } laps ? laps.ToString("N0", Display.NumberCulture) : "-")" />
+            <StatTile Label="@L["PersonalLapDistance"]" TestId="lap-distance"
+                      Value="@(_bests.LapDistanceMetres is { } metres ? Display.Distance(metres, "N0") : "-")" />
+            <StatTile Label="@L["PersonalBestItems"]" Value="@_bests.Bests.Count.ToString(Display.NumberCulture)" />
+        </div>
+
+        @if (_bests.Bests.Count == 0)
+        {
+            <EmptyState Title="@L[_rider is null ? "PersonalBestsEmpty" : "CoachPersonalBestsEmpty"]" Icon="@Icons.Material.Outlined.EmojiEvents" />
+        }
+        else
+        {
+            <PageSection Title="@L["PersonalBestsTitle"]" Subtitle="@L["PersonalBestsNote", RiderSessionRoutes.TopResults]" TestId="personal-bests">
+                <ol class="vt-set-list vt-pb-list" data-list="personal-bests">
+                    @foreach (var best in _bests.Bests)
+                    {
+                        var open = _expanded.Contains(best.StatisticsItemId);
+                        var panelId = $"pb-{best.StatisticsItemId:N}";
+                        var (date, time) = When(best.Best);
+                        <li class="vt-set @(open ? "open" : null)" data-item="@best.Name">
+                            <button type="button" class="vt-set-toggle" aria-expanded="@(open ? "true" : "false")" aria-controls="@panelId"
+                                    @onclick="() => ToggleAsync(best)">
+                                <MudIcon Icon="@Icons.Material.Filled.EmojiEvents" Class="vt-pb-icon" aria-hidden="true" />
+                                <span class="vt-set-summary">
+                                    <span class="vt-pb-head">
+                                        <span class="vt-set-title">@best.Name</span>
+                                        <span class="vt-pb-time">@RiderSessionFormat.Result(best.Best.Duration)</span>
+                                    </span>
+                                    <span class="vt-set-stats">
+                                        <span class="vt-set-stat">@RiderSessionFormat.Speed(Display, best.Best.Speed)</span>
+                                        <span class="vt-set-stat">@date @time</span>
+                                        <span class="vt-set-stat">@FacilityName(best.Best.FacilityId)</span>
+                                        <span class="vt-set-stat vt-muted">@L["PersonalBestResults", best.ValidCount.ToString("N0", Display.NumberCulture)]</span>
+                                    </span>
+                                </span>
+                                <MudIcon Icon="@(open ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" Class="vt-set-chevron" aria-hidden="true" />
+                            </button>
+                            @if (open)
+                            {
+                                <div class="vt-set-body" id="@panelId" role="region" aria-label="@L["PersonalTopResults", RiderSessionRoutes.TopResults, best.Name]">
+                                    @if (_topErrors.Contains(best.StatisticsItemId))
+                                    {
+                                        <ErrorState Message="@L["PersonalTopLoadFailed"]" OnRetry="@(() => LoadTopAsync(best.StatisticsItemId))" />
+                                    }
+                                    else
+                                    {
+                                        var top = _top.GetValueOrDefault(best.StatisticsItemId);
+                                        <ResultsTable Rows="@(top is null ? [] : Rows(top))" Loading="@(top is null)" FixedRows="@(top is null ? 3 : null)"
+                                                      RiderHeader="@L["Facility"]" PrimaryHeader="@L["Time"]"
+                                                      SecondaryHeader="@($"{L["Speed"]} ({Display.SpeedUnit})")" DateHeader="@L["Date"]"
+                                                      PrimarySort="@(top?.RankBySpeed == true ? null : "ascending")"
+                                                      SecondarySort="@(top?.RankBySpeed == true ? "descending" : null)"
+                                                      RegionLabel="@L["PersonalTopResults", RiderSessionRoutes.TopResults, best.Name]"
+                                                      LoadingText="@L["Loading"]" Class="vt-pb-top" />
+                                        @if (best.RankBySpeed)
+                                        {
+                                            <MudText Typo="Typo.caption" Class="vt-muted">@L["PersonalBestRankBySpeed"]</MudText>
+                                        }
+                                    }
+                                </div>
+                            }
+                        </li>
+                    }
+                </ol>
+            </PageSection>
+        }
+    }
+</MudContainer>
+
+@code {
+    [Parameter, SupplyParameterFromQuery(Name = RiderSessionRoutes.RiderQuery)] public string? RiderQuery { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly HashSet<Guid> _expanded = [];
+    private readonly Dictionary<Guid, RiderItemTopResultsDTO> _top = [];
+    private readonly HashSet<Guid> _topErrors = [];
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private IReadOnlyList<CoachedRider> _coached = [];
+    private RiderPersonalBestsDTO? _bests;
+    private Guid? _rider;
+    private bool _loaded, _forbidden;
+    private string? _error;
+
+    private string Title => _rider is null ? L["PersonalBestsTitle"] : L["CoachPersonalBests", RiderName];
+
+    private string RiderName => _coached.FirstOrDefault(r => r.Id == _rider)?.Name ?? L["CoachRiderUnnamed"];
+
+    /// <summary>Loads on first render and again when <c>?rider=</c> changes (the coach switcher navigates).</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        var rider = RiderSessionRoutes.ParseRider(RiderQuery);
+        if (_loaded && rider == _rider) return;
+        _rider = rider;
+        if (!_loaded)
+        {
+            _loaded = true;
+            try { _facilities = (await Facilities.GetVisibleFacilitiesAsync(_lifetime.Token)).ToList(); }
+            catch (HttpRequestException) { _facilities = []; } // Names are a convenience; the list still works.
+            var coached = CoachedRiders.Ids(AuthenticationState is null ? null : (await AuthenticationState).User);
+            if (coached.Count > 0 || _rider is not null)
+                _coached = await CoachedRiders.LoadAsync(coached, _rider, Sessions, _lifetime.Token);
+        }
+        else if (_rider is { } selected && _coached.All(r => r.Id != selected))
+        {
+            _coached = await CoachedRiders.LoadAsync(_coached.Select(r => r.Id).ToList(), selected, Sessions, _lifetime.Token);
+        }
+        await LoadAsync();
+    }
+
+    private void RiderChanged(Guid? rider) => Navigation.NavigateTo(RiderSessionRoutes.PersonalBestsPage(rider));
+
+    private async Task LoadAsync()
+    {
+        _bests = null;
+        _error = null;
+        _forbidden = false;
+        _expanded.Clear();
+        _top.Clear();
+        _topErrors.Clear();
+        try
+        {
+            _bests = await Sessions.GetPersonalBestsAsync(_rider, _lifetime.Token);
+        }
+        catch (HttpRequestException exception) when (_rider is not null && exception.StatusCode == System.Net.HttpStatusCode.Forbidden)
+        {
+            _forbidden = true; // Not (or no longer) this rider's coach.
+        }
+        catch (HttpRequestException exception)
+        {
+            _error = exception.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Unauthorized => "SignInRequired",
+                System.Net.HttpStatusCode.Forbidden => "NoPermission",
+                _ => "PersonalBestsLoadFailed"
+            };
+        }
+    }
+
+    private async Task ToggleAsync(RiderPersonalBestDTO best)
+    {
+        if (!_expanded.Remove(best.StatisticsItemId))
+        {
+            _expanded.Add(best.StatisticsItemId);
+            if (!_top.ContainsKey(best.StatisticsItemId)) await LoadTopAsync(best.StatisticsItemId);
+        }
+    }
+
+    private async Task LoadTopAsync(Guid item)
+    {
+        _topErrors.Remove(item);
+        try { _top[item] = await Sessions.GetTopResultsAsync(_rider, item, RiderSessionRoutes.TopResults, _lifetime.Token); }
+        catch (HttpRequestException) { _topErrors.Add(item); }
+    }
+
+    private IReadOnlyList<ResultsTableRow> Rows(RiderItemTopResultsDTO top) => top.Results.Select((result, index) =>
+    {
+        var (date, time) = When(result);
+        return new ResultsTableRow(FacilityName(result.FacilityId), RiderSessionFormat.Result(result.Duration),
+            Display.StatisticsSpeedValue(result.Speed * 3.6), Date: date, Time: time, Rank: index + 1,
+            Href: RiderSessionRoutes.DetailPage(result.SessionId, _rider), DateTitle: WhenTitle(result));
+    }).ToList();
+
+    /// <summary>
+    /// The result's date and clock time where it was ridden: in the facility's time zone (the visitor's display zone
+    /// when the facility is unknown), with the visitor's date format and 12/24-hour clock.
+    /// </summary>
+    private (string Date, string Time) When(RiderPersonalResultDTO result)
+    {
+        var local = TimeZoneInfo.ConvertTime(result.TimeEnd, Zone(result.FacilityId));
+        return (local.ToString("d", Display.DateTimeCulture), local.ToString("t", Display.DateTimeCulture));
+    }
+
+    private string WhenTitle(RiderPersonalResultDTO result)
+    {
+        var zone = Zone(result.FacilityId);
+        return $"{TimeZoneInfo.ConvertTime(result.TimeEnd, zone).ToString("G", Display.DateTimeCulture)} [{zone.Id}]";
+    }
+
+    private TimeZoneInfo Zone(Guid facilityId) =>
+        IanaTimeZones.Find(_facilities.FirstOrDefault(f => f.Id == facilityId)?.TimeZone) ?? Display.Zone ?? TimeZoneInfo.Utc;
+
+    private string FacilityName(Guid id) => _facilities.FirstOrDefault(f => f.Id == id)?.Name ?? "-";
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

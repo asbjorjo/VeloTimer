@@ -1722,4 +1722,19 @@
   <data name="DatabaseStorageLoadFailed" xml:space="preserve"><value>Could not load database storage.</value></data>
   <data name="SessionBestOnly" xml:space="preserve"><value>Only each session's best window</value></data>
   <data name="SessionBestOnlyHelp" xml:space="preserve"><value>Keep only the fastest window of each riding session instead of every sliding window. Use it for long efforts such as 3000 m and 4000 m; leaderboards and the Hall of Fame only read the best.</value></data>
+  <data name="PersonalBestsTitle" xml:space="preserve"><value>Personal bests</value></data>
+  <data name="PersonalBestsDescription" xml:space="preserve"><value>Your best time for every distance, and how many laps you have ridden. Open a distance to see your top 10 with when and where.</value></data>
+  <data name="CoachPersonalBests" xml:space="preserve"><value>Personal bests of {0}</value></data>
+  <data name="CoachPersonalBestsDescription" xml:space="preserve"><value>Best times and lap count of a rider you coach.</value></data>
+  <data name="PersonalLapCount" xml:space="preserve"><value>Laps ridden</value></data>
+  <data name="PersonalLapDistance" xml:space="preserve"><value>Lap distance</value></data>
+  <data name="PersonalBestItems" xml:space="preserve"><value>Distances with a time</value></data>
+  <data name="PersonalBestsEmpty" xml:space="preserve"><value>No valid results yet. Ride a session and your personal bests show up here.</value></data>
+  <data name="CoachPersonalBestsEmpty" xml:space="preserve"><value>This rider has no valid results yet.</value></data>
+  <data name="PersonalBestsNote" xml:space="preserve"><value>All time at every facility. Open a distance for your top {0}, where one effort counts once; times are local to the facility.</value></data>
+  <data name="PersonalBestResults" xml:space="preserve"><value>{0} results</value></data>
+  <data name="PersonalTopResults" xml:space="preserve"><value>Top {0}: {1}</value></data>
+  <data name="PersonalTopLoadFailed" xml:space="preserve"><value>The top results could not be loaded.</value></data>
+  <data name="PersonalBestRankBySpeed" xml:space="preserve"><value>Lap length differs between tracks, so laps rank by speed.</value></data>
+  <data name="PersonalBestsLoadFailed" xml:space="preserve"><value>Your personal bests could not be loaded.</value></data>
 </root>

@@ -2,6 +2,25 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-02",
+      "title": {
+        "en": "Personal bests",
+        "nb": "Personlige rekorder"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "New Personal bests page under My riding: your best time for every distance, how many laps you have ridden and how far. Open a distance to see your top 10 with the date, time and facility of each, and jump to the session it came from.",
+          "nb": "Ny side for personlige rekorder under Min sykling: din beste tid på hver distanse, hvor mange runder du har kjørt og hvor langt. Åpne en distanse for å se topp 10 med dato, klokkeslett og anlegg for hver, og gå til økten den kom fra."
+        },
+        {
+          "audience": "coaches",
+          "en": "Coaches can open the personal bests of the riders they coach with the rider switcher.",
+          "nb": "Trenere kan åpne de personlige rekordene til rytterne de trener med rytterbytteren."
+        }
+      ]
+    },
+    {
       "date": "2026-12-01",
       "title": {
         "en": "Yesterday on Today, adding people without a link, light headers on info screens and distances in km",

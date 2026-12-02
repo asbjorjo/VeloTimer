@@ -30,6 +30,12 @@ public interface IRiderSessionService
 
     /// <summary>A coached rider's profile name for the switcher, or null when the rider has no statistics profile.</summary>
     Task<RiderProfileDTO?> GetRiderProfileAsync(Guid riderId, CancellationToken cancellationToken = default);
+
+    /// <summary>The rider's all-time best per statistics item and their lap count.</summary>
+    Task<RiderPersonalBestsDTO> GetPersonalBestsAsync(Guid? riderId, CancellationToken cancellationToken = default);
+
+    /// <summary>The rider's best results for one item that do not overlap in time, best first.</summary>
+    Task<RiderItemTopResultsDTO> GetTopResultsAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Shared routes and query building for the BFF and its browser client.</summary>
@@ -39,6 +45,8 @@ public static class RiderSessionRoutes
     public const string SelectedItems = "api/me/session-items";
     public const int TrendSessions = 30;
     public const int PageSize = 20;
+    public const int TopResults = 10;
+    public const int MaxTopResults = 50;
 
     /// <summary>The query parameter that carries a coached rider on the My riding pages.</summary>
     public const string RiderQuery = "rider";
@@ -54,6 +62,14 @@ public static class RiderSessionRoutes
 
     public static string TrendUrl(Guid statisticsItemId, int limit, Guid? riderId = null) =>
         $"{Root(riderId)}/items/{statisticsItemId:D}/session-bests?limit={limit}";
+
+    public static string PersonalBestsUrl(Guid? riderId) => $"{Root(riderId)}/personal-bests";
+
+    public static string TopResultsUrl(Guid statisticsItemId, int limit, Guid? riderId = null) =>
+        $"{Root(riderId)}/items/{statisticsItemId:D}/personal-bests?limit={limit}";
+
+    /// <summary>The personal bests page, for the signed-in rider or a coached rider.</summary>
+    public static string PersonalBestsPage(Guid? riderId) => riderId is { } rider ? $"personal-bests?{RiderQuery}={rider:D}" : "personal-bests";
 
     /// <summary>The session's results as CSV, served by the BFF as a file download.</summary>
     public static string CsvUrl(Guid sessionId, Guid? riderId = null) => $"{SessionsUrl(riderId)}/{sessionId:D}/entries.csv";
