@@ -101,6 +101,12 @@ public static class StartupExtensions
         });
 
         services.AddScoped<IAgentService, AgentService>();
+        // Only registered, non-revoked agents get through; others are dead-lettered (docs/agent-onboarding-plan.md).
+        services.AddAgentGate<PassingObservedV1>();
+        services.AddAgentGate<InstallationLayoutEvent>();
+        services.AddAgentGate<LoopStatusV1>();
+        services.AddAgentGate<AgentCapabilitiesV1>();
+        services.AddAgentGate<PassingReplayStatusV1>();
         builder.AddModuleTiming();
 
         if (lane.IsReplay)
@@ -125,6 +131,16 @@ public static class StartupExtensions
             new DeadLetterSubscription("velotime-agent", "infrastructure"));
 
         return builder;
+    }
+}
+
+internal static class AgentGateRegistration
+{
+    public static IServiceCollection AddAgentGate<TMessage>(this IServiceCollection services)
+    {
+        services.AddScoped<SlimMessageBus.Host.Interceptor.IConsumerInterceptor<TMessage>, AgentGateInterceptor<TMessage>>();
+        services.AddScoped<IServiceBusConsumerErrorHandler<TMessage>, AgentGateErrorHandler<TMessage>>();
+        return services;
     }
 }
 

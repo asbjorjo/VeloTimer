@@ -33,6 +33,21 @@ internal static class TimingAdministrationEndpoints
             Results.Accepted(value: new CapabilityReportRequestedDTO { RequestId = await service.RequestCapabilityReportAsync(id, cancellationToken) }))
             .WithName("RefreshInstallationCapabilities").Produces<CapabilityReportRequestedDTO>(StatusCodes.Status202Accepted)
             .Produces(StatusCodes.Status404NotFound).RequireInstallationManage();
+        // Agent onboarding (docs/agent-onboarding-plan.md): one-time enrollment codes, revoke and reactivate.
+        admin.MapPost("/{id:guid}/enrollment-code", async (Guid id, AgentRegistrationService registrations, CancellationToken cancellationToken) =>
+                Results.Ok((await registrations.IssueEnrollmentCodeAsync(id, cancellationToken)).ToDto()))
+            .WithName("IssueAgentEnrollmentCode").WithSummary("Issues a one-time enrollment code for the installation's agent, replacing any earlier one")
+            .Produces<EnrollmentCodeDTO>().Produces(StatusCodes.Status404NotFound).Produces(StatusCodes.Status409Conflict)
+            .RequireInstallationManage();
+        admin.MapPost("/{id:guid}/revoke", async (Guid id, AgentRegistrationService registrations, CancellationToken cancellationToken) =>
+                Results.Ok((await registrations.RevokeAsync(id, cancellationToken)).ToDto()))
+            .WithName("RevokeAgent").WithSummary("Revokes the installation's agent: its messages are dead-lettered and its credentials stop working")
+            .Produces<InstallationDTO>().Produces(StatusCodes.Status404NotFound).RequireInstallationManage();
+        admin.MapPost("/{id:guid}/reactivate", async (Guid id, AgentRegistrationService registrations, CancellationToken cancellationToken) =>
+                Results.Ok((await registrations.ReactivateAsync(id, cancellationToken)).ToDto()))
+            .WithName("ReactivateAgent").WithSummary("Brings a revoked agent back as pending with a fresh enrollment code")
+            .Produces<EnrollmentCodeDTO>().Produces(StatusCodes.Status404NotFound).Produces(StatusCodes.Status409Conflict)
+            .RequireInstallationManage();
         admin.MapPost("/{id:guid}/passing-replays", CreatePassingReplay)
             .WithName("CreatePassingReplay").Produces<PassingReplayRequestDTO>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity).Produces(StatusCodes.Status404NotFound).RequireInstallationManage();
@@ -102,7 +117,20 @@ internal static class TimingAdministrationEndpoints
         if (facilities is not null) installations = installations.Where(i => facilities.Contains(i.Facility));
         if (facilityId is { } facility && facility != Guid.Empty) installations = installations.Where(i => i.Facility == facility);
         var result = await installations.Include(i => i.TimingPoints).OrderBy(i => i.AgentId).ToListAsync(cancellationToken);
-        return TypedResults.Ok(result.Select(i => i.ToDto()).ToList());
+        var ids = result.Select(i => i.Id).ToList();
+        var now = DateTime.UtcNow;
+        var codes = await storage.Set<AgentCredential>().AsNoTracking()
+            .Where(c => ids.Contains(c.InstallationId) && c.Kind == AgentCredentialKind.Enrollment
+                && c.RevokedAt == null && c.UsedAt == null && c.ExpiresAt > now)
+            .GroupBy(c => c.InstallationId)
+            .Select(g => new { InstallationId = g.Key, ExpiresAt = g.Max(c => c.ExpiresAt) })
+            .ToDictionaryAsync(c => c.InstallationId, c => c.ExpiresAt, cancellationToken);
+        return TypedResults.Ok(result.Select(i =>
+        {
+            var dto = i.ToDto();
+            dto.EnrollmentCodeExpiresAtUtc = codes.GetValueOrDefault(i.Id);
+            return dto;
+        }).ToList());
     }
 
     private static async Task<IResult> CreatePassingReplay(Guid id, CreatePassingReplayRequest request, ClaimsPrincipal user,

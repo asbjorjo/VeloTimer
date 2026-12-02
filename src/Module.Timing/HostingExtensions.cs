@@ -37,6 +37,7 @@ public static class StartupExtensions
         services.AddScoped<TranspondersSeenService>();
         services.AddScoped<TransponderService>();
         services.AddScoped<PassingReplayRequestService>();
+        services.AddScoped<AgentRegistrationService>();
         
         services.AddSingleton<Metrics>();
 

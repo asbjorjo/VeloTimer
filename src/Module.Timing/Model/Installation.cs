@@ -9,6 +9,8 @@ public class Installation {
     /// </summary>
     public Guid Facility { get; set; } = Guid.Empty;
     public required string AgentId { get; set; }
+    /// <summary>Onboarding state of the agent (docs/agent-onboarding-plan.md).</summary>
+    public AgentStatus AgentStatus { get; set; } = AgentStatus.Pending;
     public TimingSystem TimingSystem { get; set; } = TimingSystem.Unknown;
     public string Description { get; set; } = string.Empty;
     public DateTime? LastSeen { get; set; }

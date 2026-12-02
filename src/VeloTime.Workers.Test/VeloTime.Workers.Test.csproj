@@ -39,6 +39,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\TestSupport\TimingTestAgents.cs" Link="TestSupport\TimingTestAgents.cs" />
     <Compile Include="..\TestSupport\IntegrationEnvironment.cs" Link="TestSupport\IntegrationEnvironment.cs" />
     <Compile Include="..\TestSupport\StatisticsTestKeys.cs" Link="TestSupport\StatisticsTestKeys.cs" />
   </ItemGroup>

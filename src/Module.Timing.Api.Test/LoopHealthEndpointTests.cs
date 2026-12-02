@@ -1,3 +1,4 @@
+using VeloTime.TestSupport;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,6 +36,7 @@ public sealed class LoopHealthEndpointTests(TimingApiFactory factory) : IClassFi
         factory.Clock.UtcNow = now;
         await using (var scope = factory.Services.CreateAsyncScope())
         {
+            await TimingTestAgents.RegisterAsync(scope.ServiceProvider.GetRequiredService<TimingDbContext>(), "overview-agent");
             var status = scope.ServiceProvider.GetRequiredService<LoopStatusService>();
             await status.RecordAsync(new LoopStatusObservation("overview-agent", "start", now.AddMinutes(-7), 30));
             await status.RecordAsync(new LoopStatusObservation("overview-agent", "start", now.AddSeconds(-10), 12, TimeSynchronised: false));

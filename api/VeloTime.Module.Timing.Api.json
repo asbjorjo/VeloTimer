@@ -1449,6 +1449,126 @@
         }
       }
     },
+    "/api/timing/admin/installations/{id}/enrollment-code": {
+      "post": {
+        "tags": [
+          "Timing"
+        ],
+        "summary": "Issues a one-time enrollment code for the installation's agent, replacing any earlier one",
+        "operationId": "IssueAgentEnrollmentCode",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentCodeDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/timing/admin/installations/{id}/revoke": {
+      "post": {
+        "tags": [
+          "Timing"
+        ],
+        "summary": "Revokes the installation's agent: its messages are dead-lettered and its credentials stop working",
+        "operationId": "RevokeAgent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstallationDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/timing/admin/installations/{id}/reactivate": {
+      "post": {
+        "tags": [
+          "Timing"
+        ],
+        "summary": "Brings a revoked agent back as pending with a fresh enrollment code",
+        "operationId": "ReactivateAgent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentCodeDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
     "/api/timing/admin/installations/{id}/passing-replays": {
       "post": {
         "tags": [
@@ -2186,6 +2306,25 @@
           }
         }
       },
+      "EnrollmentCodeDTO": {
+        "required": [
+          "agentId",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "expiresAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "EntityReference": {
         "required": [
           "id",
@@ -2266,6 +2405,16 @@
           },
           "agentId": {
             "type": "string"
+          },
+          "agentStatus": {
+            "type": "string"
+          },
+          "enrollmentCodeExpiresAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           },
           "lastSeen": {
             "type": [

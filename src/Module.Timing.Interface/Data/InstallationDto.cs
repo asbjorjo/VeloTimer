@@ -5,10 +5,23 @@ public class InstallationDTO
     public Guid Id { get; init; } = Guid.NewGuid();
     public Guid FacilityId { get; set; } = Guid.Empty;
     public string AgentId { get; set; } = string.Empty;
+    /// <summary>Onboarding state of the agent: <c>Pending</c>, <c>Active</c> or <c>Revoked</c>.</summary>
+    public string AgentStatus { get; set; } = "Pending";
+    /// <summary>When the installation's unused enrollment code expires; null when it has none.</summary>
+    public DateTime? EnrollmentCodeExpiresAtUtc { get; set; }
     public DateTime? LastSeen { get; set; }
     public List<TimingPointDTO> TimingPoints { get; init; } = new();
     public required TimingSystemDTO TimingSystem { get; set; }
     public string Description { get; set; } = string.Empty;
     /// <summary>The agent's latest capability report; null when the agent has never sent one.</summary>
     public AgentCapabilitiesDTO? Capabilities { get; set; }
+}
+
+/// <summary>A one-time enrollment code for an agent (docs/agent-onboarding-plan.md). Shown once; only its hash is kept.</summary>
+public class EnrollmentCodeDTO
+{
+    public required string AgentId { get; init; }
+    /// <summary>The code to give the operator, e.g. <c>VT-ABCDE-FGHIJ-KLMNO-PQRS2</c>.</summary>
+    public required string Code { get; init; }
+    public DateTime ExpiresAtUtc { get; init; }
 }

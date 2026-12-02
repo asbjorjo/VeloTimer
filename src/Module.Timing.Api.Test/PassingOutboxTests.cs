@@ -156,6 +156,7 @@ public sealed class PassingOutboxTests : IAsyncLifetime
     private static async Task<PassingRegistration> Register(IHost host, PassingObservation observation)
     {
         await using var scope = host.Services.CreateAsyncScope();
+        await TimingTestAgents.RegisterAsync(scope.ServiceProvider.GetRequiredService<TimingDbContext>(), observation.AgentId);
         return await scope.ServiceProvider.GetRequiredService<IAgentService>().RegisterPassingAsync(observation);
     }
 
