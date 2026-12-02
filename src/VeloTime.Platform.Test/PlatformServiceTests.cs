@@ -412,10 +412,13 @@ public sealed class PlatformServiceTests
         Assert.Equal("ix_snake_case_entity_created_at", entityType.GetIndexes().Single().GetDatabaseName());
     }
 
-    [Fact]
-    public async Task ServiceDefaults_MapsHealthAndAlivenessEndpointsInDevelopment()
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public async Task ServiceDefaults_MapsHealthAndAlivenessEndpointsInEveryEnvironment(string environment)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        // Kubernetes readiness and liveness probes need them in production (docs/production-cluster-plan.md Part 2).
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment });
         builder.WebHost.UseTestServer();
         builder.AddDefaultHealthChecks();
         await using var app = builder.Build();
