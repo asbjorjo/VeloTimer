@@ -1384,6 +1384,32 @@ reverts Kubernetes resources, **not database changes**, and hook side effects ar
 not transactional with the release. Rolling back to an older chart may restore
 its per-pod init containers against the already-upgraded database.
 
+### Maintenance releases
+
+Every release must run against the schema and topology of the release after it (see
+[the compatibility rule](docs/production-cluster-plan.md#compatibility-rule-for-migrations-and-topology)).
+The `release-compat` check on pull requests into `v2` fails when a new migration drops or
+renames a table, column or schema, makes a column `NOT NULL` (EF calls or raw SQL in
+`Up()`), or when `topology.json` removes or changes a subscription or rule. The pull
+request then ticks one box under **Release compatibility**:
+
+- **Contract step**: the release before already stopped using what this removes, so the
+  old pods are safe.
+- **Maintenance release**: the change breaks the running release and is shipped with
+  downtime instead of two steps.
+
+A maintenance release runs like this:
+
+1. Announce it beforehand as a notice with the start time.
+2. Say so in the infra promotion PR that moves the cluster to the release.
+3. Suspend the release and scale the APIs, processors and WebUI to 0, for example
+   `flux suspend helmrelease velotime -n velotime` and
+   `kubectl -n velotime scale deployment --all --replicas=0`. Agents keep buffering in
+   Service Bus, so no passings are lost.
+4. Merge the promotion PR and `flux resume helmrelease velotime -n velotime`. The hooks
+   migrate, then the Deployments come back at their configured replicas.
+5. Check the readiness of every Deployment and that the processors drain their backlog.
+
 Chart regression tests exercise rendered install/upgrade resources:
 
 ```bash

@@ -315,6 +315,13 @@ Phase 1 status: health endpoints and chart rollout settings are in the Phase 1 P
 measured requests go in the cluster overlays (Phase 2 for development, Phase 6 for production), and the Blazor
 circuit check runs on development.
 
+Phase 3 status: the rule is in `AGENTS.md` and the pull request template; the
+[release-compat workflow](../.github/workflows/release-compat.yml) runs
+[check-release-compat.py](../.github/scripts/check-release-compat.py) on pull requests into `v2`, including description
+edits, so ticking a box re-runs it. It reads `Up()` of new migrations only, so editing an old migration is not caught.
+It is a separate workflow (not part of `ci-ok`) so a description edit does not re-run the whole suite; add
+`release-compat` as a required check in the `v2` branch rules. The runbook is [Maintenance releases](../README.md#maintenance-releases).
+
 Phase 4 status: as designed above, with these details. Both lanes run the same image; `{Timing,Statistics}:Processor:Mode`
 (`Live` default, `Replay`) picks the consumers, and `ReplayConsumers` (4) and `ReplayPrefetch` (0) size the replay
 lane. The replay hosts run no loop-health, replay-expiry, outbox or backlog monitors (the live hosts keep them) and
