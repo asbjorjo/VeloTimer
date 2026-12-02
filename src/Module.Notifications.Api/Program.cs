@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using VeloTime.Module.Notifications;
@@ -19,11 +18,6 @@ app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapDefaultEndpoints();
-if (!app.Environment.IsDevelopment())
-{
-    app.MapHealthChecks("/health");
-    app.MapHealthChecks("/alive", new HealthCheckOptions { Predicate = c => c.Tags.Contains("live") });
-}
 app.MapNotificationEndpoints();
 if (app.Environment.IsDevelopment())
 {

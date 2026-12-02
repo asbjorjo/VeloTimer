@@ -231,6 +231,8 @@ app.UseRequestLocalization();
 app.UseAuthorization();
 app.UseAntiforgery();
 
+// Kubernetes readiness and liveness probes (docs/production-cluster-plan.md Part 2).
+app.MapDefaultEndpoints();
 app.MapStaticAssets();
 
 app.MapRazorComponents<App>()

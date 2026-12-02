@@ -26,6 +26,8 @@ public sealed class WebUiEndpointAuthorizationTests
         "GET /hall-of-fame", "POST /hall-of-fame",
         "GET /results", "POST /results",
         "GET /results/{FacilityId}/{ItemId}/{ConfigurationId}", "POST /results/{FacilityId}/{ItemId}/{ConfigurationId}",
+        // Kubernetes readiness and liveness probes (ServiceDefaults MapDefaultEndpoints), any method.
+        "* /alive", "* /health",
         // The Blazor circuit hub, needed by anonymous pages too.
         "* /_blazor", "* /_blazor/disconnect/", "* /_blazor/initializers/", "* /_blazor/negotiate",
         "GET /_framework/opaque-redirect",

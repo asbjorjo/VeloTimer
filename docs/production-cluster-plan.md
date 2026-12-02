@@ -144,13 +144,17 @@ already guarantees.
 
 **Health and probes (VeloTimer, chart).**
 
-- Map `/health` and `/alive` in every environment from `MapDefaultEndpoints()`, keeping the four services' own
-  mappings consistent with it. Readiness stays light: the process is up and startup finished. Do **not** make
-  readiness depend on PostgreSQL, Valkey or Service Bus: a short database blip would then take every pod out of the
-  gateway at once, which is worse than returning errors on the calls that need the database.
-- Add `startupProbe` (`/alive`, up to 60 s), `readinessProbe` (`/health`, every 5 s) and `livenessProbe` (`/alive`,
-  every 10 s, 3 failures) to `velotime.deployment` in `velotime-library`, on by default when the chart has an `http`
-  port, and move the four hand-written templates onto the library template.
+- Map `/health` and `/alive` in every environment from `MapDefaultEndpoints()`, and drop the four services' own
+  mappings. **As built (Phase 1):** readiness (`/health`) runs every registered check, as Access, Displays,
+  Notifications and Profiles already did in production: their storage checks and the Aspire PostgreSQL and Redis
+  client checks. This follows the existing convention instead of the lighter readiness first planned here: a pod
+  that cannot reach the database or cache is taken out of the gateway. To keep a short blip from emptying the
+  gateway, readiness needs 3 failures 5 s apart (15 s) before a pod leaves. Liveness (`/alive`) runs only checks
+  tagged `live`, so a dependency outage never restarts a process.
+- `startupProbe` (`/alive`, every 2 s, up to 60 s), `readinessProbe` (`/health`, every 5 s, 3 failures) and
+  `livenessProbe` (`/alive`, every 10 s, 3 failures) are in `velotime.deployment` in `velotime-library`, on when the
+  chart has an `http` port (`probes.enabled: false` turns them off), and the four hand-written templates now use the
+  library template.
 - `/health` is reachable through the WebUI route (`/`). The default response is the word `Healthy` with no details,
   so that is acceptable; API routes only match `/api/<domain>`, so the APIs' probes are not public.
 
@@ -306,6 +310,10 @@ sessions**. That is what makes it scale: plain competing consumers instead of on
   without anyone scaling by hand. Cap at 2: the database, not the pods, limits the rate.
 
 ## Phased steps
+
+Phase 1 status: health endpoints and chart rollout settings are in the Phase 1 PR; per-service replica values and
+measured requests go in the cluster overlays (Phase 2 for development, Phase 6 for production), and the Blazor
+circuit check runs on development.
 
 | Phase | Repo | Work | Depends on |
 | --- | --- | --- | --- |
