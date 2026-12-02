@@ -14,6 +14,18 @@ replay:
   consumers: ""
   prefetch: ""
   resources: {}
+  # KEDA scale-to-zero (needs the KEDA operator): 0 replicas while the replay subscription is empty, up to
+  # maxReplicas while a replay runs; replicaCount is then ignored. The Secret holds a Manage-rights Service Bus
+  # connection string (KEDA reads subscription message counts).
+  autoscaling:
+    enabled: false
+    maxReplicas: 2
+    messageCount: 500
+    cooldownSeconds: 600
+    pollingSeconds: 30
+    connectionSecret:
+      name: velotime-messagebus-management
+      key: ConnectionStrings__MessageBusManagement
 cache:
   host: cache-service
   port: 1234

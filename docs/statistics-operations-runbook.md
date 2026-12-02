@@ -210,7 +210,9 @@ while more than `Timing:Replay:MaxPendingOutbox` (default 500) events are undeli
 Statistics queues replayed passings with recompute reason `Replay`, claimed after live passings and configuration
 work. The agent sends at most `Agent:Replay:MaxPassingsPerSecond` (default 200) replayed passings per second. A replay
 that seems stuck usually means a replay Deployment is scaled to 0 or not running: check the two replay subscriptions'
-active message counts and the replay pods.
+active message counts and the replay pods. With KEDA autoscaling (`replay.autoscaling.enabled`) the replay pods are at
+0 while nothing is replayed and start within about 30 seconds of the first replayed passing; `kubectl -n velotime get
+scaledobject` shows whether KEDA can read the subscriptions.
 
 Inspect requests:
 
