@@ -51,7 +51,7 @@ Mirror `clusters/development` file by file so the layout test (`tests/flux_layou
 | Component | Production value | Why |
 | --- | --- | --- |
 | `infrastructure/cilium` | values captured from the production cluster's preinstalled Cilium release, as development did | UpCloud installs Cilium; Flux must adopt it with matching values |
-| `infrastructure/gateway` | certificate for `production.veloti.me`, `auth.production.veloti.me`, `api.production.veloti.me`; same Essentials LB annotations | production hostnames; `veloti.me` stays on v1 until the cut-over |
+| `infrastructure/gateway` | certificate for `production.veloti.me` (WebUI), `auth.veloti.me`, `api.veloti.me`; same Essentials LB annotations | production hostnames; the WebUI moves to `veloti.me` when v1 is replaced |
 | `infrastructure/cert-manager-issuer` | same Let's Encrypt production issuer | |
 | `infrastructure/external-secrets-crs` | store pointing at the production Key Vault from `terraform/keyvault` | one vault per environment |
 | `infrastructure/external-dns` | same zone, production records only (`txtOwnerId` per environment) | two clusters must not fight over records |
@@ -67,7 +67,7 @@ Mirror `clusters/development` file by file so the layout test (`tests/flux_layou
 HelmRelease values that differ from development:
 
 - `bootstrap.enabled: false` and no `velotime-bootstrap-secrets` Kustomization: production gets no seed data.
-- `module-statistics-api.openApi.enabled: false`; keep the `api.production.veloti.me` route for third-party live lap times.
+- `module-statistics-api.openApi.enabled: false`; keep the `api.veloti.me` route for third-party live lap times.
 - `valkey.replicaCount: 0` (managed Valkey from Terraform), as in development.
 - `messageBusTopology.topics`: the chart topology plus the production agents' control subscriptions (development lists
   `x2-sola-dev` and `velotimer-v1`). Keep the cluster patch in step with the chart, as for development.
@@ -315,7 +315,7 @@ sessions**. That is what makes it scale: plain competing consumers instead of on
 | 3 | VeloTimer | Migration/topology compatibility rule in `AGENTS.md` and the PR template; CI check for destructive migrations and removed rules; maintenance-release runbook section | |
 | 4 | VeloTimer + infra | Replay lane: topology, Timing and Statistics `Replay` modes, outbox back-pressure, `Replay` recompute reason, agent rate limit, two replay Deployments; development topology patch updated; test with an AgentStore replay during live dummy traffic | |
 | 5 | infra (+ chart) | KEDA in `infrastructure/keda`, ScaledObjects and TriggerAuthentication, replay Deployments at 0 replicas when idle | 4 |
-| 6 | infra | `clusters/production` overlay, production Service Bus namespace (both namespaces into Terraform) and Key Vault secrets, DNS for `production.veloti.me`, Keycloak 2 instances, pinned `GitRepository` tag, PostgreSQL maintenance window 23:00 Oslo; layout tests | 1 |
+| 6 | infra | `clusters/production` overlay, production Service Bus namespace (both namespaces into Terraform) and Key Vault secrets, DNS for `production.veloti.me`, `auth.veloti.me` and `api.veloti.me`, Keycloak 2 instances, pinned `GitRepository` tag, PostgreSQL maintenance window 23:00 Oslo; layout tests | 1 |
 | 7 | infra | **Owner-approved** production Terraform apply and Flux bootstrap; smoke test; then agents pointed at production, the legacy replay with `cutoverUtc`, and `veloti.me` moved from v1 to production | 6 |
 
 Phases 1, 3 and 4 can run in parallel. Production can go live after Phase 2 and 6 with the replay lane still pending,
@@ -325,9 +325,9 @@ but the legacy history import (Phase 7) should wait for Phase 4 so it does not h
 
 Answered in the open questions doc (https://claude.ai/artifact/CPaQB87ZbStVc8FaJn2mUB). "OK" means the recommendation.
 
-1. **Hostnames:** the site runs at `production.veloti.me` at first, because v1 still runs at `veloti.me`. Keycloak and
-   the third-party API follow the development pattern: `auth.production.veloti.me` and `api.production.veloti.me`
-   (assumed from the site name). Moving to `veloti.me` is part of the v1 cut-over.
+1. **Hostnames:** Keycloak at `auth.veloti.me` and the third-party API at `api.veloti.me` from the start. The WebUI
+   runs at `production.veloti.me` until v1 (which still serves `veloti.me`) is replaced; moving it to `veloti.me` is
+   part of the v1 cut-over (WebUI route, certificate, Keycloak redirect URIs and audience).
 2. **Release promotion:** pin production to a release tag and promote through a velotime-infra PR.
 3. **Service Bus:** a separate production namespace (Standard); move both namespaces into Terraform.
 4. **Capacity:** measure on development first; if the requests do not fit on two nodes, add a 4th node.
@@ -341,7 +341,7 @@ Answered in the open questions doc (https://claude.ai/artifact/CPaQB87ZbStVc8FaJ
 
 ## Open questions as asked
 
-1. **Production hostnames:** `veloti.me`, `auth.veloti.me` and `api.veloti.me`? (Answered: `production.veloti.me` first.)
+1. **Production hostnames:** `veloti.me`, `auth.veloti.me` and `api.veloti.me`? (Answered: WebUI at `production.veloti.me` until v1 is replaced; auth and api at `veloti.me`.)
 2. **Release promotion:** pin production to a tag and promote through an infra PR (recommended), or follow `master`
    automatically?
 3. **Service Bus:** a separate production namespace (recommended), and should both namespaces move into Terraform
