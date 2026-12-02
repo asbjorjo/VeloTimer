@@ -53,6 +53,28 @@ The rider's best valid result for the item in each of their latest `limit` owned
 as `RiderItemTrendDTO`. An item the rider never rode returns an empty list; an empty item ID or a bad limit
 returns 400.
 
+## Personal bests
+
+`GET /api/statistics/me/personal-bests` (`GetOwnPersonalBests`)
+
+The rider's all-time best valid result for every statistics item they have a valid result for, at facilities in the
+caller's scope (hidden facilities are left out), as `RiderPersonalBestsDTO`. Each `RiderPersonalBestDTO` carries the
+item, the rider's valid result count, `RankBySpeed` and the best result (`RiderPersonalResultDTO`: entry, session,
+facility, end time, duration, speed, distance), so the UI can say when and where. Fixed-distance items rank by
+duration; course-layout items (a lap, whose length differs between facilities) rank by speed and come first, then
+items by distance. `LapCount` and `LapDistanceMetres` are the rider's valid laps of the default lap item (named `Lap`)
+with the Hall of Fame lap rules, private profiles included; both are null when that item is missing, ambiguous or not
+countable.
+
+`GET /api/statistics/me/items/{statisticsItemId}/personal-bests?limit=10` (`GetOwnItemTopResults`)
+
+The rider's best valid results for one item, best first, as `RiderItemTopResultsDTO`, at most `limit` (1-50). Results
+that overlap in time with a better one are skipped, so the sliding windows of one effort count once; consecutive
+laps that only touch both count. Unknown item: 404; empty item ID or a bad limit: 400.
+
+Both read the rider's (item, facility) pairs from the trigger-kept `statistics_entry_total` rows and probe
+`ix_statistics_entry_rider_best` per pair (bests: LIMIT 1; top: LIMIT 300 per facility, merged in memory).
+
 ## Selected items
 
 `GET /api/statistics/me/session-items` (`GetOwnSessionItems`) returns the rider's saved selection as
@@ -74,6 +96,8 @@ selection is read only (no PUT).
 | `GET /riders/{riderId}/profile` | `GetRiderProfile` | `RiderProfileDTO(UserId, ProfileName, IsPublic)`, private or not; 404 when the rider has no statistics profile |
 | `GET /riders/{riderId}/session-items` | `GetRiderSessionItems` | `GetOwnSessionItems` |
 | `GET /riders/{riderId}/items/{statisticsItemId}/session-bests?limit=30` | `GetRiderItemSessionTrend` | `GetOwnItemSessionTrend` |
+| `GET /riders/{riderId}/personal-bests` | `GetRiderPersonalBests` | `GetOwnPersonalBests` |
+| `GET /riders/{riderId}/items/{statisticsItemId}/personal-bests?limit=10` | `GetRiderItemTopResults` | `GetOwnItemTopResults` |
 | `GET /riders/{riderId}/riding-sessions?facilityId&from&to&offset=0&pageSize=20` | `ListRiderRidingSessions` | `ListOwnRidingSessions` |
 | `GET /riders/{riderId}/riding-sessions/{id}` | `GetRiderRidingSession` | `GetOwnRidingSession` |
 | `GET /riders/{riderId}/riding-sessions/{id}/entries?statisticsItemId` | `ListRiderRidingSessionEntries` | `ListOwnRidingSessionEntries` |
