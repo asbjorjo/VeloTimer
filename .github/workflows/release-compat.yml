@@ -1,0 +1,38 @@
+name: Release compatibility
+
+# The previous release keeps serving while the pre-upgrade hooks apply the new schema and
+# topology. Fails when a new migration drops, renames or tightens schema, or when
+# topology.json removes or changes a rule, unless the pull request description ticks
+# Contract step or Maintenance release. Runs on description edits too, so ticking a box
+# re-runs it. See docs/production-cluster-plan.md#compatibility-rule-for-migrations-and-topology.
+
+on:
+  pull_request:
+    branches: [v2]
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+concurrency:
+  group: release-compat-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  release-compat:
+    name: release-compat
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: '0'
+
+      - name: Test the check
+        run: python3 -m unittest discover -s .github/scripts/tests -v
+
+      - name: Check migrations and topology
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_REF: origin/${{ github.base_ref }}
+        run: python3 .github/scripts/check-release-compat.py "$BASE_REF"

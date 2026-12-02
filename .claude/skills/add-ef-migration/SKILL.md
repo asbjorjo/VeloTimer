@@ -38,6 +38,7 @@ Migrations live in the **core** project, `src/Module.{Domain}/Migrations/` (or `
    - Columns are snake_case, timestamps are UTC (`timestamp with time zone`), and quantities are in base SI units.
    - Check data safety: new non-null columns need a default or a backfill, renames should not show up as drop-and-add, and indexes on large tables need a deployment note.
    - Hand-written SQL (`migrationBuilder.Sql`) must be idempotent where re-runs are possible.
+   - The previous release keeps running against this schema during the rollout. A drop, rename or `NOT NULL` change goes in the release after the code stopped using the column (expand/contract); otherwise it is a maintenance release. The `release-compat` PR check flags these, and the PR description must tick **Contract step** or **Maintenance release**. See [maintenance releases](../../../README.md#maintenance-releases).
 5. Run `has-pending-model-changes` again. It must report no changes.
 6. Build the core project and its `*.Migration` runner: `dotnet build src/Module.Timing.Migration`.
 7. Commit the migration, designer, snapshot, and model change together, for example `feat(timing): add transponder nickname column`.
