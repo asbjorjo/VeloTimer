@@ -315,7 +315,7 @@ sessions**. That is what makes it scale: plain competing consumers instead of on
 | 3 | VeloTimer | Migration/topology compatibility rule in `AGENTS.md` and the PR template; CI check for destructive migrations and removed rules; maintenance-release runbook section | |
 | 4 | VeloTimer + infra | Replay lane: topology, Timing and Statistics `Replay` modes, outbox back-pressure, `Replay` recompute reason, agent rate limit, two replay Deployments; development topology patch updated; test with an AgentStore replay during live dummy traffic | |
 | 5 | infra (+ chart) | KEDA in `infrastructure/keda`, ScaledObjects and TriggerAuthentication, replay Deployments at 0 replicas when idle | 4 |
-| 6 | infra | `clusters/production` overlay, production Service Bus namespace (both namespaces into Terraform) and Key Vault secrets, DNS for `production.veloti.me`, `auth.veloti.me` and `api.veloti.me`, Keycloak 2 instances, pinned `GitRepository` tag, PostgreSQL maintenance window 23:00 Oslo; layout tests | 1 |
+| 6 | infra | `clusters/production` overlay, production Service Bus namespace (both namespaces into Terraform) and Key Vault secrets, DNS for `production.veloti.me`, `auth.veloti.me` and `api.veloti.me`, Keycloak 2 instances, pinned `GitRepository` tag, PostgreSQL maintenance window 00:00 Oslo; layout tests | 1 |
 | 7 | infra | **Owner-approved** production Terraform apply and Flux bootstrap; smoke test; then agents pointed at production, the legacy replay with `cutoverUtc`, and `veloti.me` moved from v1 to production | 6 |
 
 Phases 1, 3 and 4 can run in parallel. Production can go live after Phase 2 and 6 with the replay lane still pending,
@@ -335,7 +335,7 @@ Answered in the open questions doc (https://claude.ai/artifact/CPaQB87ZbStVc8FaJ
 6. **Breaking releases:** expand/contract by default with the CI check; announced maintenance releases allowed.
 7. **Replay lane:** same topic with header routing to replay subscriptions and processors; KEDA (0 to 2) in a later
    phase.
-8. **Database maintenance window:** any weekday at 23:00 Oslo time.
+8. **Database maintenance window:** any weekday at 00:00 (midnight) Oslo time.
 9. **Telemetry:** not answered; the plan follows the recommendation (same destination as development, kept apart by
    `deployment.environment`) unless the owner says otherwise.
 
