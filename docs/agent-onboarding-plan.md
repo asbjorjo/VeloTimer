@@ -2,6 +2,24 @@
 
 Status: questions answered by the owner 2026-12-02 (see "Confirmed decisions"). Planning only; nothing is built until the owner approves.
 
+### Phase 1 as built
+
+- `Installation.AgentStatus` (`Pending`, `Active`, `Revoked`, stored as text) and a unique index on `agent_id`. The
+  migration defaults the column to `Active`, so existing installations, and any the previous release creates during
+  the rollout, stay in use. `timing.agent_credential` holds hashed enrollment codes; agent credentials arrive in phase 2.
+- `AgentRegistrationService` and admin routes `POST /admin/installations/{id}/enrollment-code`, `/revoke` and
+  `/reactivate`. A new code revokes the previous one; revoking revokes every credential. The admin list carries
+  `agentStatus` and `enrollmentCodeExpiresAtUtc`.
+- Timing never creates installations from agent messages any more. `InstallationService.GetAllowedInstallationForAgent`
+  throws `AgentNotAllowedException` for unknown and revoked agents, and the Timing processor runs `AgentGateInterceptor`
+  before every agent message handler; `AgentGateErrorHandler` dead-letters those messages with reason `UnknownAgent`
+  or `RevokedAgent` and counts them (`velotime.module.timing.agent.rejected_messages`).
+- **Deviation:** phase 1 lets `Pending` agents through as well as `Active` ones, because nothing can enroll before
+  phases 2 and 4. Phase 5 (cut-over) tightens the gate to `Active` only.
+- Admin → Timing installations shows the agent status; the installation's **Agent access** tab issues a code (shown
+  once, with copy), revokes and reactivates.
+- Bootstrap seeds `x2-sola-dev` and `velotimer-v1` as `Active`, so local AppHost agents keep working.
+
 ## Goal
 
 Bringing a new timing agent (X2, P3, the `velotimer-v1` legacy agent, the dummy agent) online should be a short,
