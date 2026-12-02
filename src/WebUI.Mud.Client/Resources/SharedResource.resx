@@ -1758,6 +1758,7 @@
   <data name="AgentReactivate" xml:space="preserve"><value>Reactivate</value></data>
   <data name="AgentCodeIssued" xml:space="preserve"><value>Enrollment code for {0}:</value></data>
   <data name="AgentCodeShownOnce" xml:space="preserve"><value>Copy it now: it is shown only once. It works once, until {0}.</value></data>
+  <data name="AgentTokenFetched" xml:space="preserve"><value>The agent last fetched its connection tokens: {0}.</value></data>
   <data name="AgentCodeOutstanding" xml:space="preserve"><value>An unused enrollment code is waiting, valid until {0}.</value></data>
   <data name="AgentCodeCopy" xml:space="preserve"><value>Copy code</value></data>
   <data name="AgentCodeCopied" xml:space="preserve"><value>Code copied.</value></data>

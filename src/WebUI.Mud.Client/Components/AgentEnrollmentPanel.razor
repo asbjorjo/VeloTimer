@@ -27,6 +27,10 @@
         }
     </MudStack>
     <MudText Typo="Typo.body2" Class="vt-muted mb-2">@StatusHelp(Installation.AgentStatus)</MudText>
+    @if (Installation.AgentTokenFetchedAtUtc is { } fetched)
+    {
+        <MudText Typo="Typo.body2" Class="mb-2" data-testid="agent-token-fetched">@L["AgentTokenFetched", Stamp(fetched)]</MudText>
+    }
     @if (_error is not null) { <MudAlert Severity="Severity.Error" role="alert" Class="mb-2">@_error</MudAlert> }
     @if (_issued is { } issued)
     {
