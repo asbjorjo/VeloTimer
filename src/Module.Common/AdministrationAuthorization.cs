@@ -171,7 +171,8 @@ public sealed class AccessSnapshotResolver(
     private async Task<AccessSnapshotDTO> GetAsync(ClaimsPrincipal user, bool reuseRequest, CancellationToken cancellationToken)
     {
         var snapshot = AdministrationAuthorization.RealmSnapshot(user);
-        if (snapshot.PlatformAdministrator || AdministrationAuthorization.IsServiceAccount(user)) return snapshot;
+        // Break-glass admins still load their grants: coach grants they gave themselves (testing) live in Access only.
+        if (AdministrationAuthorization.IsServiceAccount(user)) return snapshot;
         // sub, or NameIdentifier on hosts that map inbound claims (Timing, Statistics, Facilities).
         var subject = AdministrationAuthorization.UserId(user)?.ToString("N")
                       ?? user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier);

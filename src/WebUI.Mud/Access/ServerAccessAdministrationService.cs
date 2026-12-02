@@ -53,6 +53,20 @@ public sealed class ServerAccessAdministrationService(
         return new AccessGrantView(grant, names.GetValueOrDefault(request.UserId));
     }
 
+    public async Task<AccessGrantDTO> CoachRiderAsync(CoachRiderRequest request, CancellationToken ct)
+    {
+        var self = await SelfAsync();
+        if (request.RiderId == Guid.Empty) throw new AccessUiException(404, AccessUiCodes.UserNotFound);
+        if (request.RiderId == self) throw new AccessUiException(400, AccessUiCodes.CoachIsSelf);
+        // The rider must be an enabled account; the admin's own name is recorded on the grant for the rider's coach list.
+        _ = await Directory(() => FindAccountAsync(request.RiderId, ct)) ?? throw new AccessUiException(404, AccessUiCodes.UserNotFound);
+        var me = await Directory(() => FindAccountAsync(self, ct));
+        // Access allows this for platform admins only (AccessService.IsAdminSelfCoach).
+        return await Call(() => access.CreateAccessGrantAsync(
+            new CreateAccessGrantRequest(self, AccessRoles.Coach, AccessObjectTypes.Rider, request.RiderId, request.ExpiresAt,
+                me is null ? null : SubjectName(me)), ct));
+    }
+
     public async Task<TransponderOwnerPage> SearchUsersAsync(string query, int offset, CancellationToken ct)
     {
         // The Access API never sees this lookup, so the caller's right to manage access is checked here.

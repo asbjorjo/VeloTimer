@@ -33,6 +33,12 @@ internal static class AccessBffEndpoints
             var created = await service.GrantAsync(body, ct);
             return Results.Created($"{AdminRoot}/grants/{created.Grant.Id}", created);
         });
+        // A platform admin coaching a rider without an invite (testing); Access refuses everyone else.
+        admin.MapPost("/coached-riders", async (CoachRiderRequest body, IAccessAdministrationService service, CancellationToken ct) =>
+        {
+            var created = await service.CoachRiderAsync(body, ct);
+            return Results.Created($"{UserRoot}/grants/{created.Id}", created);
+        });
         // People to grant to: names only, never emails (the service checks Access.Admin again for server rendering).
         admin.MapGet("/users", (string? query, int? offset, IAccessAdministrationService service, CancellationToken ct) =>
             service.SearchUsersAsync(query ?? "", offset ?? 0, ct));

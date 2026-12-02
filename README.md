@@ -707,7 +707,8 @@ least one rider gets a "Showing" switcher (Me or a coached rider, by Statistics 
 rider is kept in the URL (`/sessions?rider={id}`, `/sessions/{id}?rider={id}`) and the same list, detail and charts
 are shown read-only, without the session item selection. The pages read through the BFF routes
 `/api/riders/{riderId}/…`, and Statistics refuses anyone who is not the rider or their coach, platform admins
-included (shown as "You do not have coach access to this rider"). An accepted coach invite continues to that
+included (shown as "You do not have coach access to this rider"). For testing, a platform admin can make themselves
+coach of any rider on `/admin/access` ("Coach a rider"), without an invite; the rider sees and can remove it. An accepted coach invite continues to that
 rider's sessions.
 
 Phase 4 closes the remaining anonymous Timing reads ([api/access-contract.md](api/access-contract.md#timing-reads-and-removed-routes)).

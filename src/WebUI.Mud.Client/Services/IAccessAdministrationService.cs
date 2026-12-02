@@ -21,6 +21,12 @@ public sealed record AccessAuditView(AccessAuditEventDTO Event, string? ActorNam
 /// </summary>
 public sealed record GrantAccessRequest(Guid UserId, string Role, string ObjectType, Guid? ObjectId, DateTimeOffset? ExpiresAt = null);
 
+/// <summary>
+/// A platform admin makes themselves coach of <paramref name="RiderId"/> without the rider's invite (for testing); the
+/// grant ends at <paramref name="ExpiresAt"/> when given. The rider sees it among their coaches and can remove it.
+/// </summary>
+public sealed record CoachRiderRequest(Guid RiderId, DateTimeOffset? ExpiresAt = null);
+
 /// <summary>Adds the account with exactly this email as a coach on the caller's own rider object; <paramref name="GrantExpiresAt"/> optionally ends it.</summary>
 public sealed record AddCoachByEmailRequest(string Email, DateTimeOffset? GrantExpiresAt = null);
 
@@ -37,6 +43,8 @@ public interface IAccessAdministrationService
     Task RevokeInviteAsync(Guid id, CancellationToken ct);
     /// <summary>Grants a role to an existing account; the account's name is recorded on the grant.</summary>
     Task<AccessGrantView> GrantAsync(GrantAccessRequest request, CancellationToken ct);
+    /// <summary>Makes the signed-in platform admin coach of a rider, with no invite (403 for anyone else).</summary>
+    Task<AccessGrantDTO> CoachRiderAsync(CoachRiderRequest request, CancellationToken ct);
     /// <summary>
     /// Accounts matching <paramref name="query"/> (2 to 100 characters; name, username or email) for the grant form, at
     /// most 10 per page. Callers must manage access somewhere. Results carry names only, never emails.

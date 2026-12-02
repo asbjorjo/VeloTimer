@@ -27,6 +27,9 @@ public sealed class AccessAdministrationHttpService(HttpClient http) : IAccessAd
     public Task<AccessGrantView> GrantAsync(GrantAccessRequest request, CancellationToken ct) =>
         Request<AccessGrantView>(HttpMethod.Post, $"{AdminRoot}/grants", request, ct);
 
+    public Task<AccessGrantDTO> CoachRiderAsync(CoachRiderRequest request, CancellationToken ct) =>
+        Request<AccessGrantDTO>(HttpMethod.Post, $"{AdminRoot}/coached-riders", request, ct);
+
     public Task<TransponderOwnerPage> SearchUsersAsync(string query, int offset, CancellationToken ct) =>
         Request<TransponderOwnerPage>(HttpMethod.Get, $"{AdminRoot}/users?query={Uri.EscapeDataString(query)}&offset={offset}", null, ct);
 

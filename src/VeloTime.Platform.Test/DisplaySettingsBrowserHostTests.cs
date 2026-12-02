@@ -407,6 +407,7 @@ public sealed class DisplaySettingsBrowserHostTests
                 "q9Xh2vR7LmP4tK8wZc3NbF6yJd1SgA5eUo0iTr"),
             nameof(IAccessAdministrationService.RevokeCoachAsync) or nameof(IAccessAdministrationService.RevokeCoachInviteAsync)
                 or nameof(IAccessAdministrationService.RevokeGrantAsync) => null,
+            nameof(IAccessAdministrationService.CoachRiderAsync) => Grant(Guid.NewGuid(), UserId, "Admin", now),
             nameof(IAccessAdministrationService.AddCoachByEmailAsync) => Grant(Guid.NewGuid(), UserId, "Ola Coach", now),
             nameof(IAccessAdministrationService.SearchUsersAsync) => new VeloTime.WebUI.Mud.Client.ViewModel.TransponderOwnerPage(
             [
