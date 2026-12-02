@@ -1115,9 +1115,9 @@
   <data name="NotificationsGroupMessage" xml:space="preserve"><value>Message</value></data>
   <data name="NotificationsGroupAudience" xml:space="preserve"><value>Who sees it</value></data>
   <data name="NotificationsGroupSchedule" xml:space="preserve"><value>When</value></data>
-  <data name="NotificationsSeverityHelpInfo" xml:space="preserve"><value>Shown in the bell only. Readers can hide it for good.</value></data>
-  <data name="NotificationsSeverityHelpWarning" xml:space="preserve"><value>Shown in the banner and the bell. Readers can hide it for a day or for good.</value></data>
-  <data name="NotificationsSeverityHelpError" xml:space="preserve"><value>Shown in the banner and the bell. Readers can hide it only until they close the browser.</value></data>
+  <data name="NotificationsSeverityHelpInfo" xml:space="preserve"><value>Shown in the bell only. Hidden for good once a reader has seen it.</value></data>
+  <data name="NotificationsSeverityHelpWarning" xml:space="preserve"><value>Shown in the banner and the bell. Hidden for a day once a reader has seen it; readers can also hide it for good.</value></data>
+  <data name="NotificationsSeverityHelpError" xml:space="preserve"><value>Shown in the banner and the bell. Once a reader has seen it, it is hidden only until they close the browser.</value></data>
   <data name="NotificationsFieldTooLong" xml:space="preserve"><value>Use at most {0} characters.</value></data>
   <data name="NotificationsFieldEndBeforeStart" xml:space="preserve"><value>The end must be after the start.</value></data>
   <data name="NotificationsFieldInvalid" xml:space="preserve"><value>Check this value.</value></data>

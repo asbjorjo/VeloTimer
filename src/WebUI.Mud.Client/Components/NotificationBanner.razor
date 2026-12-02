@@ -1,6 +1,7 @@
 @using VeloTime.Module.Notifications.Interface
 @using VeloTime.Module.Notifications.Interface.Data
 @inject NotificationsState State
+@inject TimeProvider Time
 @implements IDisposable
 
 @* The slot under the app bar. One row at most: the most severe warning or error; the bell lists the rest. *@
@@ -44,10 +45,21 @@
     private NotificationDTO? _top;
     private int _more;
 
+    private bool _interactive;
+    private Guid? _watching;
+    private CancellationTokenSource? _seen;
+
     protected override void OnInitialized()
     {
         State.Changed += Changed;
         Refresh();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender) return;
+        _interactive = true;
+        WatchSeen();
     }
 
     private void Refresh()
@@ -55,10 +67,39 @@
         var notices = State.BannerNotices();
         _top = notices.Count > 0 ? notices[0] : null;
         _more = Math.Max(0, State.UnhiddenCount() - 1);
+        WatchSeen();
+    }
+
+    // A banner that stays on screen in a visible tab for SeenAfter counts as seen: it is hidden for later page
+    // loads and leaves this page when the reader navigates or opens and closes the bell. Never during prerender.
+    private void WatchSeen()
+    {
+        if (!_interactive) return;
+        Guid? target = State.PageVisible ? _top?.Id : null;
+        if (target == _watching) return;
+        _seen?.Cancel();
+        _seen?.Dispose();
+        _seen = null;
+        _watching = target;
+        if (_top is not { } notice || target is null) return;
+        var seen = _seen = new CancellationTokenSource();
+        _ = MarkSeenLaterAsync(notice, seen.Token);
+    }
+
+    private async Task MarkSeenLaterAsync(NotificationDTO notice, CancellationToken cancellationToken)
+    {
+        try { await Task.Delay(NotificationsState.SeenAfter, Time, cancellationToken); }
+        catch (OperationCanceledException) { return; }
+        await State.MarkSeenAsync([notice]);
     }
 
     private void Changed() => _ = InvokeAsync(() => { Refresh(); StateHasChanged(); });
     private void Hide(NotificationDTO notice, NotificationHideOption option) => _ = State.HideAsync(notice, option);
 
-    public void Dispose() => State.Changed -= Changed;
+    public void Dispose()
+    {
+        State.Changed -= Changed;
+        _seen?.Cancel();
+        _seen?.Dispose();
+    }
 }

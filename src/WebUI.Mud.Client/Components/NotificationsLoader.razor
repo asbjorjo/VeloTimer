@@ -2,6 +2,7 @@
 @inject NotificationsState State
 @inject PersistentComponentState Persistent
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
 @implements IAsyncDisposable
 
 @code {
@@ -38,6 +39,7 @@
     {
         if (!firstRender) return;
         State.Start();
+        Navigation.LocationChanged += LocationChanged;
         try
         {
             _self = DotNetObjectReference.Create(this);
@@ -48,11 +50,22 @@
     }
 
     [JSInvokable]
-    public void Visible() => State.RefreshSoon();
+    public void Visible()
+    {
+        State.SetPageVisible(true);
+        State.RefreshSoon();
+    }
+
+    [JSInvokable]
+    public void Hidden() => State.SetPageVisible(false);
+
+    // Moving to another page settles notices seen on this one: they leave the banner and the badge.
+    private void LocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args) => State.SettleSeen();
 
     public async ValueTask DisposeAsync()
     {
         _persisting.Dispose();
+        Navigation.LocationChanged -= LocationChanged;
         try
         {
             if (_watch is not null) { await _watch.InvokeVoidAsync("dispose"); await _watch.DisposeAsync(); }

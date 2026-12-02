@@ -1115,9 +1115,9 @@
   <data name="NotificationsGroupMessage" xml:space="preserve"><value>Melding</value></data>
   <data name="NotificationsGroupAudience" xml:space="preserve"><value>Hvem ser det</value></data>
   <data name="NotificationsGroupSchedule" xml:space="preserve"><value>Når</value></data>
-  <data name="NotificationsSeverityHelpInfo" xml:space="preserve"><value>Vises bare i bjella. Lesere kan skjule det permanent.</value></data>
-  <data name="NotificationsSeverityHelpWarning" xml:space="preserve"><value>Vises i banneret og bjella. Lesere kan skjule det i et døgn eller permanent.</value></data>
-  <data name="NotificationsSeverityHelpError" xml:space="preserve"><value>Vises i banneret og bjella. Lesere kan bare skjule det til de lukker nettleseren.</value></data>
+  <data name="NotificationsSeverityHelpInfo" xml:space="preserve"><value>Vises bare i bjella. Skjules permanent når en leser har sett det.</value></data>
+  <data name="NotificationsSeverityHelpWarning" xml:space="preserve"><value>Vises i banneret og bjella. Skjules i et døgn når en leser har sett det; lesere kan også skjule det permanent.</value></data>
+  <data name="NotificationsSeverityHelpError" xml:space="preserve"><value>Vises i banneret og bjella. Når en leser har sett det, skjules det bare til de lukker nettleseren.</value></data>
   <data name="NotificationsFieldTooLong" xml:space="preserve"><value>Bruk høyst {0} tegn.</value></data>
   <data name="NotificationsFieldEndBeforeStart" xml:space="preserve"><value>Slutten må være etter starten.</value></data>
   <data name="NotificationsFieldInvalid" xml:space="preserve"><value>Kontroller denne verdien.</value></data>
