@@ -129,15 +129,16 @@ public static class StartupExtensions
             });
             if (identity is null)
             {
-                // Static mode, unchanged: one bus on the namespace connection string, which also provisions the agent's
-                // control subscription (needs Manage rights).
+                // Static mode, for local development and tests: one bus on the namespace connection string. Like an
+                // enrolled agent it provisions nothing; the Timing processor's reconciler owns the control subscription.
                 mbb.WithProviderServiceBus(config =>
                 {
                     config.ConnectionString = settings.ConnectionString;
+                    config.TopologyProvisioning.Enabled = false;
                     config.ClientFactory = (_, provider) => new ServiceBusClient(provider.ConnectionString, ClientOptions());
                 });
                 DeclareProducers(mbb, settings.TopicName, agentId);
-                DeclareControlConsumers(mbb, settings.ControlTopicName, agentId, agentId);
+                DeclareControlConsumers(mbb, settings.ControlTopicName, agentId);
             }
             else
             {
@@ -152,7 +153,7 @@ public static class StartupExtensions
                 mbb.AddChildBus(ControlBus, control =>
                 {
                     control.WithProviderServiceBus(config => UseTokens(config, identity, provider => provider.ListenCredential));
-                    DeclareControlConsumers(control, identity.ControlTopic, identity.ControlSubscription, agentId);
+                    DeclareControlConsumers(control, identity.ControlTopic, identity.ControlSubscription);
                 });
             }
             mbb.AddServicesFromAssemblyContaining<PauseAgentHandler>();
@@ -263,27 +264,23 @@ public static class StartupExtensions
             .DefaultTopic(topic)
             .WithModifier((_, sbMessage) => sbMessage.SessionId = agentId));
 
-    // Commands arrive on the control topic, on a subscription named after the agent with a correlation filter on the
-    // AgentId application property. In static mode the agent provisions it; enrolled agents only read it.
-    private static void DeclareControlConsumers(MessageBusBuilder mbb, string topic, string subscription, string agentId)
+    // Commands arrive on the control topic, on the agent's own subscription. The Timing processor's
+    // AgentSubscriptionReconciler creates it with a correlation filter on the AgentId application property; agents only read it.
+    private static void DeclareControlConsumers(MessageBusBuilder mbb, string topic, string subscription)
     {
-        ConsumeControl<PauseAgentCommand, PauseAgentHandler>(mbb, topic, subscription, agentId);
-        ConsumeControl<ResumeAgentCommand, ResumeAgentHandler>(mbb, topic, subscription, agentId);
-        ConsumeControl<ReportCapabilitiesCommandV1, ReportCapabilitiesHandler>(mbb, topic, subscription, agentId);
-        ConsumeControl<ReplayPassingsCommandV1, ReplayPassingsHandler>(mbb, topic, subscription, agentId);
+        ConsumeControl<PauseAgentCommand, PauseAgentHandler>(mbb, topic, subscription);
+        ConsumeControl<ResumeAgentCommand, ResumeAgentHandler>(mbb, topic, subscription);
+        ConsumeControl<ReportCapabilitiesCommandV1, ReportCapabilitiesHandler>(mbb, topic, subscription);
+        ConsumeControl<ReplayPassingsCommandV1, ReplayPassingsHandler>(mbb, topic, subscription);
     }
 
-    private static void ConsumeControl<TCommand, THandler>(MessageBusBuilder mbb, string topic, string subscription, string agentId)
+    private static void ConsumeControl<TCommand, THandler>(MessageBusBuilder mbb, string topic, string subscription)
         where THandler : class, IConsumer<TCommand>
     {
         mbb.Consume<TCommand>(x => x
             .Topic(topic)
             .WithConsumer<THandler>()
             .SubscriptionName(subscription)
-            .SubscriptionCorrelationFilter(applicationProperties: new Dictionary<string, object>
-            {
-                [AgentControl.AgentIdHeader] = agentId
-            })
             .Instances(1));
     }
 

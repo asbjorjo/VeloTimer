@@ -1090,7 +1090,7 @@ first start and stores the result in `agent.identity` next to its outbox; later 
 enrolls again. A used or expired code stops start-up with a message to ask for a new code. Tokens are refreshed at
 half-life with backoff capped at one minute; while they are missing or expired, messages wait in the outbox and the
 gauge `velotime.agent.token.expired` is 1. Publishing and the control consumer use separate buses, one token each,
-and an enrolled agent provisions no topology. Without `Agent:ApiUrl` the agent runs in static mode on
+and no agent provisions topology (the Timing processor creates each control subscription). Without `Agent:ApiUrl` the agent runs in static mode on
 `ConnectionStrings__MessageBus` and `VELOTIME_AGENT`, as AppHost and the tests do.
 
 ### Transponder Ownership Events

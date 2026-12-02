@@ -68,10 +68,10 @@ Status: approved by the owner 2026-12-02; phases 1 to 3 built (see the "as built
 - Two child buses: `agent-send` (producers, outbox) and `agent-control` (control consumers), each with its own
   `ServiceBusClient` and token, neither provisioning topology. Outbox messages are routed to `agent-send` when locked,
   so messages left pending from static mode are sent, not aborted for having no matching bus.
-- Static mode (`ConnectionStrings:MessageBus` and `VELOTIME_AGENT`, no `ApiUrl`) is unchanged, including
-  self-provisioning of the control subscription; AppHost and the tests use it. Until the phase 3 reconciler is
-  deployed, an enrolled agent's control subscription must exist already (the dev topology patch declares
-  `x2-sola-dev` and `velotimer-v1`).
+- Static mode (`ConnectionStrings:MessageBus` and `VELOTIME_AGENT`, no `ApiUrl`) keeps one bus on the connection
+  string for AppHost and the tests, but no longer provisions the control subscription: with phase 3 merged, the
+  Timing processor's reconciler owns it in every mode. AppHost passes `MessageBusManagement`, when configured, to the
+  Timing processor as well as the topology job.
 - The `velotime-migration` chart sets `Agent__ApiUrl` to `http://module-timing-api/` for the legacy agent, whose Secret
   now carries `Agent__EnrollmentCode` instead of the message bus connection string (velotime-infra).
 

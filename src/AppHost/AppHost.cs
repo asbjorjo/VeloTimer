@@ -226,13 +226,17 @@ var statsreplayproc = builder.AddProject<Projects.VeloTime_Module_Statistics_Pro
     .WaitFor(timingapi)
     .WithExplicitStart();
 
-// The topology job needs a Manage-rights connection string distinct from the runtime MessageBus
-// connection. Without it, local development relies on topology that already exists.
+// The topology job and the agent subscription reconciler need a Manage-rights connection string distinct from the
+// runtime MessageBus connection. Without it, local development relies on topology and agent subscriptions that
+// already exist.
 if (!string.IsNullOrWhiteSpace(builder.Configuration["ConnectionStrings:MessageBusManagement"]))
 {
     var servicebusmanagement = builder.AddConnectionString("MessageBusManagement");
     var messagebustopology = builder.AddProject<Projects.VeloTime_MessageBus_Topology>("messagebus-topology")
         .WithReference(servicebusmanagement);
+    // The Timing processor's AgentSubscriptionReconciler creates each active agent's control subscription; agents no
+    // longer provision their own (docs/agent-onboarding-plan.md, section 4).
+    timingproc.WithReference(servicebusmanagement);
     facilityapi.WaitForCompletion(messagebustopology);
     statisticsapi.WaitForCompletion(messagebustopology);
     timingapi.WaitForCompletion(messagebustopology);
