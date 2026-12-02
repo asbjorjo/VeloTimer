@@ -1737,4 +1737,5 @@
   <data name="PersonalTopLoadFailed" xml:space="preserve"><value>Kunne ikke laste toppresultatene.</value></data>
   <data name="PersonalBestRankBySpeed" xml:space="preserve"><value>Rundelengden varierer mellom baner, så runder rangeres etter fart.</value></data>
   <data name="PersonalBestsLoadFailed" xml:space="preserve"><value>Kunne ikke laste de personlige rekordene dine.</value></data>
+  <data name="PersonalBestsByDistance" xml:space="preserve"><value>Beste per distanse</value></data>
 </root>

@@ -51,7 +51,7 @@
         }
         else
         {
-            <PageSection Title="@L["PersonalBestsTitle"]" Subtitle="@L["PersonalBestsNote", RiderSessionRoutes.TopResults]" TestId="personal-bests">
+            <PageSection Title="@L["PersonalBestsByDistance"]" Subtitle="@L["PersonalBestsNote", RiderSessionRoutes.TopResults]" TestId="personal-bests">
                 <ol class="vt-set-list vt-pb-list" data-list="personal-bests">
                     @foreach (var best in _bests.Bests)
                     {
@@ -87,8 +87,8 @@
                                     {
                                         var top = _top.GetValueOrDefault(best.StatisticsItemId);
                                         <ResultsTable Rows="@(top is null ? [] : Rows(top))" Loading="@(top is null)" FixedRows="@(top is null ? 3 : null)"
-                                                      RiderHeader="@L["Facility"]" PrimaryHeader="@L["Time"]"
-                                                      SecondaryHeader="@($"{L["Speed"]} ({Display.SpeedUnit})")" DateHeader="@L["Date"]"
+                                                      RiderHeader="@L["Date"]" PrimaryHeader="@L["Time"]"
+                                                      SecondaryHeader="@($"{L["Speed"]} ({Display.SpeedUnit})")" FacilityHeader="@L["Facility"]"
                                                       PrimarySort="@(top?.RankBySpeed == true ? null : "ascending")"
                                                       SecondarySort="@(top?.RankBySpeed == true ? "descending" : null)"
                                                       RegionLabel="@L["PersonalTopResults", RiderSessionRoutes.TopResults, best.Name]"
@@ -197,9 +197,10 @@
     private IReadOnlyList<ResultsTableRow> Rows(RiderItemTopResultsDTO top) => top.Results.Select((result, index) =>
     {
         var (date, time) = When(result);
-        return new ResultsTableRow(FacilityName(result.FacilityId), RiderSessionFormat.Result(result.Duration),
-            Display.StatisticsSpeedValue(result.Speed * 3.6), Date: date, Time: time, Rank: index + 1,
-            Href: RiderSessionRoutes.DetailPage(result.SessionId, _rider), DateTitle: WhenTitle(result));
+        // The "rider" column holds when (linking to the session); where moves under it on phones.
+        return new ResultsTableRow($"{date} {time}", RiderSessionFormat.Result(result.Duration),
+            Display.StatisticsSpeedValue(result.Speed * 3.6), Facility: FacilityName(result.FacilityId), Rank: index + 1,
+            Href: RiderSessionRoutes.DetailPage(result.SessionId, _rider));
     }).ToList();
 
     /// <summary>
@@ -210,12 +211,6 @@
     {
         var local = TimeZoneInfo.ConvertTime(result.TimeEnd, Zone(result.FacilityId));
         return (local.ToString("d", Display.DateTimeCulture), local.ToString("t", Display.DateTimeCulture));
-    }
-
-    private string WhenTitle(RiderPersonalResultDTO result)
-    {
-        var zone = Zone(result.FacilityId);
-        return $"{TimeZoneInfo.ConvertTime(result.TimeEnd, zone).ToString("G", Display.DateTimeCulture)} [{zone.Id}]";
     }
 
     private TimeZoneInfo Zone(Guid facilityId) =>

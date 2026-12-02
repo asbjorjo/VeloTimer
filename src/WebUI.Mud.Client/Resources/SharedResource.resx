@@ -1737,4 +1737,5 @@
   <data name="PersonalTopLoadFailed" xml:space="preserve"><value>The top results could not be loaded.</value></data>
   <data name="PersonalBestRankBySpeed" xml:space="preserve"><value>Lap length differs between tracks, so laps rank by speed.</value></data>
   <data name="PersonalBestsLoadFailed" xml:space="preserve"><value>Your personal bests could not be loaded.</value></data>
+  <data name="PersonalBestsByDistance" xml:space="preserve"><value>Best per distance</value></data>
 </root>
