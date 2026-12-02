@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.139"></a>
+## [2.1.0-alpha.139](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.139) (2026-12-02)
+
+### Features
+
+* **access:** let platform admins coach any rider without an invite ([#306](https://www.github.com/asbjorjo/VeloTimer/issues/306)) ([56feda9](https://www.github.com/asbjorjo/VeloTimer/commit/56feda986c9bd0c30d49a291be67971dd2002a7f))
+* **timing:** route passing replays through a session-free replay lane ([#305](https://www.github.com/asbjorjo/VeloTimer/issues/305)) ([02f8a95](https://www.github.com/asbjorjo/VeloTimer/commit/02f8a95976dd6fdb0c53cc9eee7965b75dccd3b5))
+
 <a name="2.1.0-alpha.138"></a>
 ## [2.1.0-alpha.138](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.138) (2026-12-02)
 
