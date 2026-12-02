@@ -50,6 +50,31 @@ Status: approved by the owner 2026-12-02; phases 1 to 3 built (see the "as built
   its existing Secret) turns it on. Infra gives the dev and production processors the management connection and
   drops the hand-declared control subscriptions from the dev topology patch.
 
+### Phase 4 as built
+
+- `agent.identity` (one row, `id = 1`) in the agent's own database holds the agent ID, the agent secret, a SHA-256 of
+  the enrollment code it came from, the namespace and the topic and subscription names.
+- With `Agent:ApiUrl` set, `ConfigureAgent` applies the agent store migrations and enrolls before it configures the
+  bus, because the agent ID and entity names are part of the bus configuration. A restart reuses the stored identity
+  and calls nothing. A configured code that differs from the stored one (case, spaces and dashes ignored) enrolls
+  again, so a re-install or a reactivated agent needs only the new code, not a wiped database. A refused code, or no
+  code and no identity, fails start-up with a message for the operator. If `VELOTIME_AGENT` is also set it must match
+  the enrolled ID (the legacy agent chart keeps it as that check).
+- `AgentTokenProvider` (hosted, registered before the bus) fetches both tokens, waits up to 15 seconds for the first one
+  at start-up, then refreshes at half-life and backs off 1, 2, 4 … 60 seconds after failures. It updates two
+  `AzureSasCredential`s in place; until the first token they hold a placeholder that Service Bus refuses, so messages
+  wait in the outbox. `velotime.agent.token.expired` is 1 while tokens are missing or expired. A refused secret is
+  logged as an error and retried at the cap, since an administrator may reactivate the agent.
+- Two child buses: `agent-send` (producers, outbox) and `agent-control` (control consumers), each with its own
+  `ServiceBusClient` and token, neither provisioning topology. Outbox messages are routed to `agent-send` when locked,
+  so messages left pending from static mode are sent, not aborted for having no matching bus.
+- Static mode (`ConnectionStrings:MessageBus` and `VELOTIME_AGENT`, no `ApiUrl`) keeps one bus on the connection
+  string for AppHost and the tests, but no longer provisions the control subscription: with phase 3 merged, the
+  Timing processor's reconciler owns it in every mode. AppHost passes `MessageBusManagement`, when configured, to the
+  Timing processor as well as the topology job.
+- The `velotime-migration` chart sets `Agent__ApiUrl` to `http://module-timing-api/` for the legacy agent, whose Secret
+  now carries `Agent__EnrollmentCode` instead of the message bus connection string (velotime-infra).
+
 ## Goal
 
 Bringing a new timing agent (X2, P3, the `velotimer-v1` legacy agent, the dummy agent) online should be a short,

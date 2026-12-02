@@ -188,7 +188,7 @@ Each **domain service** consists of:
 **`src/Agent/`** is a **shared infrastructure library** for building concrete timing agent implementations. Concrete agents that integrate with specific hardware timing systems live **outside this solution** and reference `VeloTime.Agent` as a dependency.
 
 - `HostingExtensions.cs` exposes `ConfigureAgent()` — the entry point all concrete agents must call
-- Manages Azure Service Bus connection, outbox pattern, OTEL, and the `VELOTIME_AGENT` identity
+- Manages Azure Service Bus connection, enrollment and token refresh (`Enrollment/`), outbox pattern, OTEL, and the agent identity
 - `MessagingService` handles publishing `PassingObservedV1`, `InstallationLayoutEvent`, etc. to the message bus
 - `AgentDbContext` provides a local outbox store to prevent duplicate event delivery
 - `Handler/` contains the control command handlers (pause, resume, capability report requests, passing replays), consumed from `velotime-agent-control` on a per-agent subscription
@@ -210,4 +210,4 @@ var app = builder.Build();
 await app.RunAsync();
 ```
 
-The `VELOTIME_AGENT` environment variable **must** be set — it is injected as the `AgentId` header on every outbound message so downstream processors can correlate events to a specific installation.
+The agent's ID is injected as the `AgentId` header on every outbound message so downstream processors can correlate events to a specific installation. Deployed agents set `Agent:ApiUrl` and `Agent:EnrollmentCode` and get their ID and short-lived Service Bus tokens from the Timing API ([agent enrollment](README.md#agent-enrollment-and-tokens)); local development and tests use static mode, `VELOTIME_AGENT` plus `ConnectionStrings__MessageBus`.

@@ -29,6 +29,10 @@ spec:
           env:
             - name: VELOTIME_AGENT
               value: {{ required "agentId is required" .Values.agentId | quote }}
+            {{- with .Values.apiUrl }}
+            - name: Agent__ApiUrl
+              value: {{ . | quote }}
+            {{- end }}
             - name: Legacy__TrackSlug
               value: {{ .Values.trackSlug | quote }}
             {{- with .Values.cutoverUtc }}

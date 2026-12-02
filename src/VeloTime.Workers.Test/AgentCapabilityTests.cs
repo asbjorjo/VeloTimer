@@ -48,14 +48,13 @@ public sealed class AgentCapabilityTests
             control.Select(consumer => consumer.MessageType).OrderBy(type => type.Name));
         foreach (var consumer in control)
         {
-            // Subscription named after the agent, with a correlation filter on the AgentId header the platform sets.
+            // Subscription named after the agent; the Timing processor's reconciler creates it, so no rule is declared here.
             Assert.Contains(consumer.Properties.Values, value => Equals(value, "agent-a"));
             var rules = consumer.Properties.Values.OfType<System.Collections.IDictionary>().SelectMany(Values).ToList();
-            var rule = Assert.Single(rules, value => value?.GetType().Name == "SubscriptionCorrelationRule");
-            var properties = Assert.IsAssignableFrom<IDictionary<string, object>>(rule!.GetType()
-                .GetProperty("ApplicationProperties", BindingFlags.Public | BindingFlags.Instance)!.GetValue(rule));
-            Assert.Equal("agent-a", Assert.Single(properties, pair => pair.Key == AgentControl.AgentIdHeader).Value);
+            Assert.DoesNotContain(rules, value => value?.GetType().Name == "SubscriptionCorrelationRule");
         }
+        // Static mode provisions nothing either.
+        Assert.False(Assert.IsType<SlimMessageBus.Host.AzureServiceBus.ServiceBusMessageBus>(bus).ProviderSettings.TopologyProvisioning.Enabled);
         Assert.Contains(bus.Settings.Producers, producer => producer.MessageType == typeof(AgentCapabilitiesV1) &&
             producer.DefaultPath == "velotime-agent");
         Assert.Contains(bus.Settings.Producers, producer => producer.MessageType == typeof(PassingReplayStatusV1) &&

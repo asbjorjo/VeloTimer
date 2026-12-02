@@ -12,8 +12,11 @@ agent does and how to start a replay is in
    `clusters/development/applications/velotime-migration/helmrelease-patch.yaml`, or scale the deployment to 0.
    Let a running replay finish, or cancel it, before you stop it: replay progress and unsent outbox messages
    live in the agent store, and the new store starts empty.
-2. `cp .env.example .env` and fill in `VELOTIMER_V1_DB`, `MESSAGE_BUS` and `AGENT_DB_PASSWORD`. Pick an
-   `AGENT_TAG` that matches the deployed services.
+2. `cp .env.example .env` and fill in `VELOTIMER_V1_DB`, `VELOTIME_API_URL`, `ENROLLMENT_CODE` and
+   `AGENT_DB_PASSWORD`. Pick an `AGENT_TAG` that matches the deployed services (enrollment needs a release with
+   agent onboarding phase 4). Issue the code in **Admin > Timing installations > velotimer-v1 > Agent access**. It
+   works once and for 48 hours, and using it replaces the cluster agent's credential, so the cluster agent needs a
+   new code when it comes back.
 3. `docker login ghcr.io` with a token that can read `asbjorjo/velotime-agent-legacy`.
 4. `docker compose up -d`, then `docker compose logs -f agent-legacy`.
 

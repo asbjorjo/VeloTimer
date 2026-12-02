@@ -19,6 +19,7 @@ public class Metrics
     private readonly Histogram<double> _outboxDispatchDuration;
     private readonly Counter<long> _outboxSampleFailures;
     private volatile OutboxSample? _outbox;
+    private volatile Func<bool>? _tokenExpired;
 
     public Metrics(IMeterFactory meterFactory)
     {
@@ -54,6 +55,10 @@ public class Metrics
             unit: "s", description: "Time from locking an outbox poll's messages to recording their delivery outcome");
         _outboxSampleFailures = meter.CreateCounter<long>("velotime.messaging.monitor.failures",
             description: "Failed outbox samples, by monitor");
+        // Enrolled agents only (static mode has no tokens): 1 while the Service Bus tokens are missing or expired.
+        meter.CreateObservableGauge("velotime.agent.token.expired",
+            () => _tokenExpired is { } expired ? [new Measurement<int>(expired() ? 1 : 0)] : Array.Empty<Measurement<int>>(),
+            description: "1 while the agent's Service Bus tokens are missing or expired, else 0");
     }
 
     public void ProcessedPassing(int count, Activity? activity = default)
@@ -89,6 +94,8 @@ public class Metrics
 
     internal void ObserveOutbox(long pending, long aborted, DateTime? oldestUtc, DateTime observedAtUtc) =>
         _outbox = new(pending, aborted, oldestUtc is { } at ? Math.Max(0, (observedAtUtc - at).TotalSeconds) : 0);
+
+    internal void ObserveTokenExpired(Func<bool> expired) => _tokenExpired = expired;
 
     internal void OutboxSampleFailed() =>
         _outboxSampleFailures.Add(1, new KeyValuePair<string, object?>("monitor", $"outbox:{OutboxName}"));

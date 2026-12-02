@@ -197,7 +197,10 @@ What Phase 2 built, and how to use it:
 - **Settings** (defaults in `LegacyDefaults`, overridable by any configuration source): `Agent:Replay:AgentStoreEnabled=false`, `ChunkSize=500`, `ChunkPause=100ms`,
   `SourceMaxDuration=1 day`; `Legacy:TrackSlug=sola-arena`. Tune them in the dev run (Phase 3).
 - **Connections:** `ConnectionStrings:velotimerdb` (v1, read-only), `ConnectionStrings:AgentDb` (agent store; the
-  chart and AppHost use `velotimedb`, schema `agent`), `ConnectionStrings:MessageBus`. `VELOTIME_AGENT=velotimer-v1`.
+  chart and AppHost use `velotimedb`, schema `agent`). In the cluster the agent enrolls (`Agent:ApiUrl`, set by the
+  chart, and `Agent:EnrollmentCode` from the secret; see [agent-onboarding-plan.md](agent-onboarding-plan.md));
+  AppHost runs it in static mode with `ConnectionStrings:MessageBus`. `VELOTIME_AGENT=velotimer-v1`, which an
+  enrolled agent checks against its enrolled ID.
 - **Local:** AppHost resource `agent-legacy`, started by hand.
 - **Standalone:** [deploy/agent-legacy](../deploy/agent-legacy/README.md) runs the agent with Docker Compose and its own agent store database, outside the cluster.
 - **Cluster:** `velotime-migration` chart, `velotime-agent-legacy.enabled=true` (off by default), with the
