@@ -181,6 +181,7 @@ Each **domain service** consists of:
 - **Schemas**: each module owns a default schema (`timing`, `facility`, `statistics`, `profiles`, `notifications`, `displays`, `access`, `agent`); EF history is kept in `ef.__ef_migrations_history`
 - **Migrations path**: `src/Module.{Domain}/Migrations/`. The `src/Module.{Domain}.Migration/` projects only run them.
 - Migration runners apply pending migrations at startup through `MigrateAsync()`; see [MigrationWorker.cs](src/Module.Common/MigrationWorker.cs).
+- **Releases overlap**: the previous release keeps serving against new migrations and topology during a rollout. Expand in one release and contract in the next: drop or rename a column or table, make a column `NOT NULL`, or remove a topology rule only once the release before stopped using it. The `release-compat` check flags these; tick **Contract step** or **Maintenance release** in the PR description. See [the compatibility rule](docs/production-cluster-plan.md#compatibility-rule-for-migrations-and-topology) and [maintenance releases](README.md#maintenance-releases).
 
 ## Agent Infrastructure
 
