@@ -117,7 +117,7 @@ Two anonymous-but-secret-protected endpoints on the Timing API's existing HTTPRo
 
 **When the token service is unavailable.** Nothing is lost; delivery is delayed:
 
-- The agent refreshes at half-life (30 minutes before expiry) and retries with backoff until it gets a token, so the
+- The agent refreshes at half-life (30 minutes before expiry) and retries with backoff (capped at one minute) until it gets a token, using its long-lived agent credential, so the
   Timing API can be down for 30 minutes without any effect on the agent.
 - Past expiry, Service Bus closes the agent's links. Passings keep landing in the agent's local outbox, exactly as
   during a Service Bus or network outage today ([agent messaging and outage recovery](../README.md#agent-messaging-and-outage-recovery)),
