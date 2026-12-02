@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.143"></a>
+## [2.1.0-alpha.143](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.143) (2026-12-02)
+
+### Features
+
+* **agent:** enroll agents and connect with refreshed Service Bus tokens ([#312](https://www.github.com/asbjorjo/VeloTimer/issues/312)) ([40023d2](https://www.github.com/asbjorjo/VeloTimer/commit/40023d2057a7beea20d841b242a93c24f1a1fd86))
+* **timing:** enroll agents and issue scoped Service Bus tokens (agent onboarding phase 2) ([#310](https://www.github.com/asbjorjo/VeloTimer/issues/310)) ([30e990e](https://www.github.com/asbjorjo/VeloTimer/commit/30e990e20868285e76e2c2519271b381510192ba))
+
 <a name="2.1.0-alpha.142"></a>
 ## [2.1.0-alpha.142](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.142) (2026-12-02)
 

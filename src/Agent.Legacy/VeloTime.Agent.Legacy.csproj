@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <UserSecretsId>3d0f6c1e-8b55-4f43-9a51-5f0e0b6f2c11</UserSecretsId>
-    <Version>2.1.0-alpha.142</Version>
+    <Version>2.1.0-alpha.143</Version>
     <EnableSdkContainerDebugging>True</EnableSdkContainerDebugging>
     <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0</ContainerBaseImage>
     <IsPublishable>True</IsPublishable>
