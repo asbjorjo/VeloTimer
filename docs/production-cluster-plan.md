@@ -332,6 +332,14 @@ recompute claim order is `Passing`, then everything else, then `Replay`. The age
 `Agent:Replay:MaxPassingsPerSecond` (default 200). Lock duration stays at the Service Bus default (1 minute); the replay consumers renew a held message's lock for up to
 30 minutes, and prefetch is off by default because prefetched locks are not renewed. A second outbox table was not needed.
 
+Phase 5 status: `replay.autoscaling.enabled` on a processor chart renders a KEDA `ScaledObject` (0 to `maxReplicas` 2,
+one replica per 500 active messages on the replay subscription, `cooldownPeriod` 600 s, polling every 30 s) and a
+`TriggerAuthentication` on the Manage-rights `velotime-messagebus-management` Secret the topology job already uses
+(KEDA reads subscription runtime properties, which needs Manage). The replay Deployment then omits `replicas`. The
+Statistics replay lane scales on its subscription only: once it is empty and the pod scales down, the live Statistics
+worker drains the remaining `Replay` recomputes when it is idle, so the `postgresql` trigger was not needed. KEDA itself
+is installed by infra (`infrastructure/keda`).
+
 | Phase | Repo | Work | Depends on |
 | --- | --- | --- | --- |
 | 0 | — | Owner answers the open questions below | |

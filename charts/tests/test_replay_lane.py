@@ -54,6 +54,38 @@ class ReplayLaneTests(unittest.TestCase):
         config = self.named(documents, "ConfigMap", "velotime-module-statistics-processor-replay")
         self.assertEqual("8", config["data"]["Statistics__Processor__ReplayConsumers"])
 
+    def test_replay_lane_has_no_keda_objects_by_default(self):
+        kinds = {d["kind"] for d in self.documents}
+        self.assertNotIn("ScaledObject", kinds)
+        self.assertNotIn("TriggerAuthentication", kinds)
+
+    def test_autoscaling_scales_each_replay_lane_on_its_subscription(self):
+        documents = render("module-timing-processor.replay.autoscaling.enabled=true",
+                           "module-statistics-processor.replay.autoscaling.enabled=true",
+                           "module-statistics-processor.replay.autoscaling.maxReplicas=3", release="velotime")
+        lanes = {
+            "module-timing-processor": ("velotime-agent", "timing-replay", 2),
+            "module-statistics-processor": ("velotime-timing", "statistics-replay", 3),
+        }
+        for chart, (topic, subscription, max_replicas) in lanes.items():
+            with self.subTest(chart=chart):
+                name = f"velotime-{chart}-replay"
+                deployment = self.named(documents, "Deployment", name)
+                # KEDA owns the replica count, so an upgrade does not reset it.
+                self.assertNotIn("replicas", deployment["spec"])
+                scaled = self.named(documents, "ScaledObject", name)["spec"]
+                self.assertEqual(name, scaled["scaleTargetRef"]["name"])
+                self.assertEqual((0, max_replicas, 600), (scaled["minReplicaCount"], scaled["maxReplicaCount"], scaled["cooldownPeriod"]))
+                trigger = scaled["triggers"][0]
+                self.assertEqual("azure-servicebus", trigger["type"])
+                self.assertEqual((topic, subscription, "500"), (
+                    trigger["metadata"]["topicName"], trigger["metadata"]["subscriptionName"], trigger["metadata"]["messageCount"]))
+                self.assertEqual(name, trigger["authenticationRef"]["name"])
+                auth = self.named(documents, "TriggerAuthentication", name)["spec"]["secretTargetRef"]
+                self.assertEqual([{"parameter": "connection", "name": "velotime-messagebus-management",
+                                   "key": "ConnectionStrings__MessageBusManagement"}], auth)
+                self.assertNotIn(name, {d["metadata"]["name"] for d in documents if d["kind"] == "PodDisruptionBudget"})
+
     def test_topology_routes_replays_to_session_free_subscriptions(self):
         subscriptions = {
             (topic["name"], subscription["name"]): subscription

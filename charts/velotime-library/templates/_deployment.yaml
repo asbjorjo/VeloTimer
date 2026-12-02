@@ -18,7 +18,9 @@ metadata:
   labels:
     {{- include "velotime.labels" . | nindent 4 }}
 spec:
+  {{- if not .Values.externallyScaled }}
   replicas: {{ .Values.replicaCount | default 1 }}
+  {{- end }}
   {{- if $http }}
   minReadySeconds: {{ dig "minReadySeconds" 5 $rollout }}
   {{- end }}

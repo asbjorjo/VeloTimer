@@ -2,8 +2,15 @@
 Replay lane for a processor chart (docs/production-cluster-plan.md Part 3): a second Deployment of the same image,
 named <fullname>-replay, with <modeKey>=Replay so it consumes only replayed passings from its session-free
 subscription. It shares the processor's Secret and ConfigMap; its own ConfigMap (loaded last) sets the mode.
-Call with (dict "root" $ "modeKey" "Timing__Processor__Mode"). Values: replay.enabled, replay.replicaCount,
-replay.resources (defaults to the processor's), replay.consumers and replay.prefetch (app defaults 4 and 0).
+Call with (dict "root" $ "modeKey" "Timing__Processor__Mode" "topic" "velotime-agent" "subscription" "timing-replay").
+Values: replay.enabled, replay.replicaCount, replay.resources (defaults to the processor's), replay.consumers and
+replay.prefetch (app defaults 4 and 0).
+
+replay.autoscaling.enabled (needs KEDA, plan Phase 5) renders a KEDA ScaledObject that scales the Deployment from 0 to
+replay.autoscaling.maxReplicas (2) on the replay subscription's active messages (one replica per
+replay.autoscaling.messageCount, 500), back to 0 after replay.autoscaling.cooldownSeconds (600) without messages, and
+a TriggerAuthentication reading a Manage-rights Service Bus connection string from replay.autoscaling.connectionSecret.
+The Deployment then has no replicas field, so upgrades do not fight KEDA.
 */ -}}
 {{- define "velotime.replayLane" -}}
 {{- $root := .root }}
@@ -17,6 +24,9 @@ replay.resources (defaults to the processor's), replay.consumers and replay.pref
 {{- $_ := set $values "existingSecret" ($root.Values.existingSecret | default $main) }}
 {{- $_ := set $values "extraConfigMaps" (list $main) }}
 {{- $_ := set $values "replicaCount" (dig "replicaCount" 1 $replay) }}
+{{- $scaling := $replay.autoscaling | default dict }}
+{{- $scaled := eq (toString (dig "enabled" false $scaling)) "true" }}
+{{- $_ := set $values "externallyScaled" $scaled }}
 {{- with $replay.resources }}{{- $_ := set $values "resources" . }}{{- end }}
 {{- $ctx := dict "Values" $values "Chart" $root.Chart "Release" $root.Release "Capabilities" $root.Capabilities "Template" $root.Template }}
 {{ include "velotime.deployment" $ctx }}
@@ -35,9 +45,48 @@ data:
   {{- with $replay.prefetch }}
   {{ $prefix }}__ReplayPrefetch: {{ . | quote }}
   {{- end }}
+{{- if $scaled }}
+{{- $secret := $scaling.connectionSecret | default dict }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: {{ include "velotime.fullname" $ctx }}
+  labels:
+    {{- include "velotime.labels" $ctx | nindent 4 }}
+spec:
+  secretTargetRef:
+    - parameter: connection
+      name: {{ $secret.name | default "velotime-messagebus-management" }}
+      key: {{ $secret.key | default "ConnectionStrings__MessageBusManagement" }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "velotime.fullname" $ctx }}
+  labels:
+    {{- include "velotime.labels" $ctx | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ include "velotime.fullname" $ctx }}
+  minReplicaCount: 0
+  maxReplicaCount: {{ dig "maxReplicas" 2 $scaling }}
+  pollingInterval: {{ dig "pollingSeconds" 30 $scaling }}
+  cooldownPeriod: {{ dig "cooldownSeconds" 600 $scaling }}
+  triggers:
+    - type: azure-servicebus
+      metadata:
+        topicName: {{ .topic }}
+        subscriptionName: {{ .subscription }}
+        messageCount: {{ dig "messageCount" 500 $scaling | quote }}
+        activationMessageCount: "0"
+      authenticationRef:
+        name: {{ include "velotime.fullname" $ctx }}
+{{- else }}
 {{- with (include "velotime.pdb" $ctx) }}
 ---
 {{ . }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end -}}
