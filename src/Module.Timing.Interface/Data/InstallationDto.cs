@@ -9,6 +9,8 @@ public class InstallationDTO
     public string AgentStatus { get; set; } = "Pending";
     /// <summary>When the installation's unused enrollment code expires; null when it has none.</summary>
     public DateTime? EnrollmentCodeExpiresAtUtc { get; set; }
+    /// <summary>When the agent last fetched Service Bus tokens with its agent secret; null when it never has.</summary>
+    public DateTime? AgentTokenFetchedAtUtc { get; set; }
     public DateTime? LastSeen { get; set; }
     public List<TimingPointDTO> TimingPoints { get; init; } = new();
     public required TimingSystemDTO TimingSystem { get; set; }

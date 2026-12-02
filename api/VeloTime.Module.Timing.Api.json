@@ -2184,6 +2184,94 @@
           }
         }
       }
+    },
+    "/api/timing/agents/enroll": {
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Trades a one-time enrollment code for the agent's long-lived secret",
+        "operationId": "EnrollAgent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentEnrollRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentEnrollmentDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/timing/agents/token": {
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Service Bus tokens for an enrolled agent: send on the agent topic, listen on its control subscription. Send the agent secret as a bearer token.",
+        "operationId": "GetAgentTokens",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentTokensDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2232,6 +2320,100 @@
                 "$ref": "#/components/schemas/PassingReplayCapabilityDTO"
               }
             ]
+          }
+        }
+      },
+      "AgentEnrollmentDTO": {
+        "required": [
+          "agentId",
+          "agentSecret",
+          "agentTopic",
+          "controlTopic",
+          "controlSubscription"
+        ],
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "agentSecret": {
+            "type": "string"
+          },
+          "fullyQualifiedNamespace": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "agentTopic": {
+            "type": "string"
+          },
+          "controlTopic": {
+            "type": "string"
+          },
+          "controlSubscription": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentEnrollRequest": {
+        "required": [
+          "enrollmentCode"
+        ],
+        "type": "object",
+        "properties": {
+          "enrollmentCode": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentSasTokenDTO": {
+        "required": [
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "expiresAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AgentTokensDTO": {
+        "required": [
+          "agentId",
+          "fullyQualifiedNamespace",
+          "agentTopic",
+          "controlTopic",
+          "controlSubscription",
+          "send",
+          "listen"
+        ],
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "fullyQualifiedNamespace": {
+            "type": "string"
+          },
+          "agentTopic": {
+            "type": "string"
+          },
+          "controlTopic": {
+            "type": "string"
+          },
+          "controlSubscription": {
+            "type": "string"
+          },
+          "send": {
+            "$ref": "#/components/schemas/AgentSasTokenDTO"
+          },
+          "listen": {
+            "$ref": "#/components/schemas/AgentSasTokenDTO"
           }
         }
       },
@@ -2410,6 +2592,13 @@
             "type": "string"
           },
           "enrollmentCodeExpiresAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "agentTokenFetchedAtUtc": {
             "type": [
               "null",
               "string"
@@ -4321,6 +4510,9 @@
     },
     {
       "name": "RejectedPassings"
+    },
+    {
+      "name": "Agents"
     }
   ]
 }

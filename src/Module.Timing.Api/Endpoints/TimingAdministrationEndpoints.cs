@@ -125,10 +125,16 @@ internal static class TimingAdministrationEndpoints
             .GroupBy(c => c.InstallationId)
             .Select(g => new { InstallationId = g.Key, ExpiresAt = g.Max(c => c.ExpiresAt) })
             .ToDictionaryAsync(c => c.InstallationId, c => c.ExpiresAt, cancellationToken);
+        var tokens = await storage.Set<AgentCredential>().AsNoTracking()
+            .Where(c => ids.Contains(c.InstallationId) && c.Kind == AgentCredentialKind.Agent && c.RevokedAt == null && c.UsedAt != null)
+            .GroupBy(c => c.InstallationId)
+            .Select(g => new { InstallationId = g.Key, UsedAt = g.Max(c => c.UsedAt) })
+            .ToDictionaryAsync(c => c.InstallationId, c => c.UsedAt, cancellationToken);
         return TypedResults.Ok(result.Select(i =>
         {
             var dto = i.ToDto();
             dto.EnrollmentCodeExpiresAtUtc = codes.GetValueOrDefault(i.Id);
+            dto.AgentTokenFetchedAtUtc = tokens.GetValueOrDefault(i.Id);
             return dto;
         }).ToList());
     }

@@ -89,6 +89,21 @@ Two other shapes were considered and set aside:
 - **Keep shared connection strings, but Send/Listen only.** Removes Manage, but every agent can still read every
   other agent's commands and nothing can be revoked per agent.
 
+### Phase 2 as built
+
+- `POST /api/timing/agents/enroll` and `POST /api/timing/agents/token` on the Timing API (`AgentEndpoints`), anonymous
+  and rate limited per client address (last `X-Forwarded-For` entry; 10 and 60 requests a minute by default). They
+  live under the API's existing `/api/timing` route, so no gateway change is needed.
+- Enrollment uses the code with a conditional update, so it works once also under concurrency, revokes any earlier
+  agent secret, stores the new one hashed (`vta_` and 32 random bytes in base64url) and sets the installation
+  `Active`. Refusals are a plain 401 for the caller and are logged and counted by reason.
+- `AgentTokenIssuer` signs the two tokens with `ConnectionStrings:AgentTokenSend` and `ConnectionStrings:AgentTokenListen`
+  (both rules on the same namespace; the token route answers 503 until both are set). Each token use stamps the agent
+  credential, and Admin shows when the agent last fetched tokens.
+- Metrics `velotime.module.timing.agent.enrollments`, `agent.refused_credentials` and `agent.tokens_issued`.
+- **Not yet:** the token response does not say whether the control subscription exists; that comes with the
+  reconciler (phase 3), which can answer it without a management call per request.
+
 ## Design
 
 ### 1. Agent registration (Timing)

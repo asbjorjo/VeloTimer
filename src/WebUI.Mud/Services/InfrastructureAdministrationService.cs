@@ -365,6 +365,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
             Id = installation.Id, AgentId = installation.AgentId, FacilityId = installation.FacilityId, Description = installation.Description,
             AgentStatus = string.IsNullOrEmpty(installation.AgentStatus) ? "Pending" : installation.AgentStatus,
             EnrollmentCodeExpiresAtUtc = installation.EnrollmentCodeExpiresAtUtc?.UtcDateTime,
+            AgentTokenFetchedAtUtc = installation.AgentTokenFetchedAtUtc?.UtcDateTime,
             LastSeen = installation.LastSeen?.UtcDateTime, TimingSystem = new Timing.TimingSystemDTO { Name = installation.TimingSystem.Name },
             TimingPoints = installation.TimingPoints.Select(ToDto).ToList(),
             Capabilities = ToDto(installation.Capabilities)
