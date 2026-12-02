@@ -12,6 +12,10 @@ database:
   password: ""
 secrets:
   MessageBus: ""
+  # Agent token signing rules (Send only / Listen only); empty makes POST /api/timing/agents/token answer 503.
+  # With existingSecret, add ConnectionStrings__AgentTokenSend and ConnectionStrings__AgentTokenListen to it instead.
+  AgentTokenSend: ""
+  AgentTokenListen: ""
 image:
   tag: 3.0.0.alpha.11
   pullPolicy: Always
