@@ -573,6 +573,29 @@ public sealed class WorkerHandlerTests
     }
 
     [Fact]
+    public async Task ReplayHandler_WaitsForTheOutboxThenRecordsTheReplayedPassing()
+    {
+        var backlog = new ReplayLaneTests.Backlog(0);
+        var agentService = DispatchProxy.Create<IAgentService, RecordingAgentService>();
+        await using var database = await TimingTestDatabase.CreateAsync();
+        var replayId = Guid.NewGuid();
+        var handler = new ReplayPassingObservedHandler(
+            new PassingObservedHandler(agentService, database.InstallationService) { Context = null! },
+            ReplayLaneTests.BackPressure(backlog))
+        {
+            Context = TestConsumerContext.Create(new Dictionary<string, object>
+            {
+                ["AgentId"] = "agent-test", [VeloTime.Agent.Interface.AgentControl.ReplayRequestIdHeader] = replayId.ToString()
+            })
+        };
+
+        await handler.OnHandle(new PassingObservedV1(Guid.NewGuid(), DateTime.UtcNow, "ProChip", "106187718", "loop-1"), CancellationToken.None);
+
+        Assert.Single(backlog.Limits);
+        Assert.Equal(replayId, ((RecordingAgentService)(object)agentService).Observation!.ReplayRequestId);
+    }
+
+    [Fact]
     public async Task PassingObservedHandler_RequiresAgentId()
     {
         await using var database = await TimingTestDatabase.CreateAsync();

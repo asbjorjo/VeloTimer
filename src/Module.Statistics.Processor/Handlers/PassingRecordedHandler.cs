@@ -11,15 +11,20 @@ namespace VeloTime.Module.Statistics.Handlers;
 /// <summary>
 /// Stores Timing's passing fact idempotently on <see cref="PassingRecordedV1.PassingId"/> and marks its
 /// instant dirty in the same transaction (plan §3.1, §3.3). A redelivery inserts no fact and only marks the
-/// same range dirty again, which is harmless. Derivation happens in the recompute worker.
+/// same range dirty again, which is harmless. Derivation happens in the recompute worker. A passing with the
+/// <see cref="PassingRecordedV1.ReplayHeader"/> property (the replay lane, or one queued before the lanes split) is
+/// queued with <see cref="RecomputeReason.Replay"/>, which the worker claims after everything else.
 /// </summary>
 public sealed class PassingRecordedHandler(
     StatisticsDbContext storage,
     StatisticsRecomputeSignal signal,
     Metrics metrics,
     ILogger<PassingRecordedHandler> logger,
-    TimeProvider? timeProvider = null) : IConsumer<PassingRecordedV1>
+    TimeProvider? timeProvider = null) : IConsumer<PassingRecordedV1>, IConsumerWithContext
 {
+    /// <summary>Set by SlimMessageBus; null when the handler is called directly, which counts as live.</summary>
+    public IConsumerContext Context { get; set; } = null!;
+
     private readonly TimeProvider time = timeProvider ?? TimeProvider.System;
 
     public async Task OnHandle(PassingRecordedV1 message, CancellationToken cancellationToken)
@@ -42,7 +47,7 @@ public sealed class PassingRecordedHandler(
                 {message.LowBattery}, {message.LowStrength}, {message.LowHits}, {now})
             ON CONFLICT (passing_id) DO NOTHING
             """, cancellationToken) == 1;
-        StatisticsRecomputeScheduler.Transponder(storage, message.TransponderId, instant, instant, RecomputeReason.Passing, message.PassingId);
+        StatisticsRecomputeScheduler.Transponder(storage, message.TransponderId, instant, instant, Reason(), message.PassingId);
         await storage.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         storage.ChangeTracker.Clear();
@@ -53,4 +58,9 @@ public sealed class PassingRecordedHandler(
         if (!inserted)
             logger.LogDebug("Passing {PassingId} was already recorded; marked its range dirty again", message.PassingId);
     }
+
+    private RecomputeReason Reason() =>
+        Context?.Headers is { } headers && headers.TryGetValue(PassingRecordedV1.ReplayHeader, out var replay) && replay is not null
+            ? RecomputeReason.Replay
+            : RecomputeReason.Passing;
 }

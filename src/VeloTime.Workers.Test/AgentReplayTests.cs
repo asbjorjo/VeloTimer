@@ -22,7 +22,7 @@ public sealed class AgentReplayTests : IAsyncDisposable
     private readonly ServiceProvider provider;
     private readonly WorkerHandlerTests.RecordingMessageBus recorder;
     private readonly FakeBacklog backlog = new();
-    private readonly ReplayOptions options = new() { ChunkSize = 2, ChunkPause = TimeSpan.Zero, ProgressInterval = TimeSpan.Zero };
+    private readonly ReplayOptions options = new() { ChunkSize = 2, ChunkPause = TimeSpan.Zero, ProgressInterval = TimeSpan.Zero, MaxPassingsPerSecond = null };
 
     public AgentReplayTests()
     {
@@ -81,6 +81,22 @@ public sealed class AgentReplayTests : IAsyncDisposable
 
     private List<PassingReplayStatusV1> Statuses(Guid requestId) =>
         recorder.Published.Select(m => m.Payload).OfType<PassingReplayStatusV1>().Where(s => s.RequestId == requestId).ToList();
+
+    [Fact]
+    public async Task Replay_IsPacedToMaxPassingsPerSecond()
+    {
+        await StorePassingsAsync((0, "loop-1"), (1, "loop-1"), (2, "loop-1"), (3, "loop-1"), (4, "loop-1"), (5, "loop-1"));
+        options.MaxPassingsPerSecond = 4;
+        var command = Command(T0, T0.AddMinutes(6));
+        var accepted = Assert.IsType<ReplayRequest>(await Replays.AcceptAsync(command, CancellationToken.None));
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        await Replays.RunAsync(accepted, CancellationToken.None);
+
+        // Three chunks of two at four per second: the second and third chunk each wait half a second.
+        Assert.Equal(6, ReplayedPassings(command.RequestId).Count);
+        Assert.InRange(watch.Elapsed, TimeSpan.FromMilliseconds(900), TimeSpan.FromSeconds(10));
+    }
 
     [Fact]
     public async Task AgentStoreReplay_RepublishesEveryStoredPassingInRangeInChunksAndReportsProgress()

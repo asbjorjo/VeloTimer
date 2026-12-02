@@ -23,6 +23,13 @@ public sealed class ReplayOptions
     /// </summary>
     public int? MaxPendingOutbox { get; set; }
 
+    /// <summary>
+    /// Most replayed passings sent per second, averaged over chunks, so a long replay cannot fill the Service Bus topic
+    /// faster than the platform's replay lane drains it (production cluster plan, Part 3). At the default 200 the 15
+    /// million legacy passings take about 21 hours. Null or zero turns the limit off.
+    /// </summary>
+    public int? MaxPassingsPerSecond { get; set; } = 200;
+
     /// <summary>Pause between chunks, and between backlog checks while waiting.</summary>
     public TimeSpan ChunkPause { get; set; } = TimeSpan.FromMilliseconds(500);
 

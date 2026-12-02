@@ -65,6 +65,38 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     }
 
     [PostgreSqlStatisticsFact]
+    public async Task ReplayedPassingsAreQueuedAsReplayAndClaimedAfterLiveAndConfigurationWork()
+    {
+        await DefineLapAsync();
+        var (live, configured, replayed) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        // Oldest first: the replay, then configuration work, then the live passing.
+        await using (var db = Db())
+        {
+            await new PassingRecordedHandler(db, new StatisticsRecomputeSignal(), Metrics(), NullLogger<PassingRecordedHandler>.Instance, time)
+            {
+                Context = WorkerHandlerTests.TestConsumerContext.Create(new Dictionary<string, object>
+                    { [PassingRecordedV1.ReplayHeader] = Guid.NewGuid().ToString() })
+            }.OnHandle(new PassingRecordedV1(Guid.NewGuid(), Installation, FinishLoop, replayed, T0, false, false, false), CancellationToken.None);
+        }
+        await using (var db = Db())
+        {
+            StatisticsRecomputeScheduler.Transponder(db, configured, null, null, RecomputeReason.Configuration);
+            await db.SaveChangesAsync();
+        }
+        await RecordAsync(live, 0);
+
+        await using (var db = Db())
+        {
+            var reasons = await db.Set<RecomputeRequest>().ToDictionaryAsync(r => r.TransponderId!.Value, r => r.Reason);
+            Assert.Equal(RecomputeReason.Replay, reasons[replayed]);
+            Assert.Equal(RecomputeReason.Passing, reasons[live]);
+        }
+        Assert.Equal(live, (await StepAsync()).TransponderId);
+        Assert.Equal(configured, (await StepAsync()).TransponderId);
+        Assert.Equal(replayed, (await StepAsync()).TransponderId);
+    }
+
+    [PostgreSqlStatisticsFact]
     public async Task PassingsDeriveLapsAndAFullReplayChangesNoRowOrId()
     {
         var rider = Guid.NewGuid();

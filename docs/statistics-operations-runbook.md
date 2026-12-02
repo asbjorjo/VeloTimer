@@ -202,6 +202,16 @@ Timing counts its outcomes as the replayed passings arrive, so they can lag *Com
 conflicts with reason `DuplicateObservation` from a `Source` replay mean the agent derives passing IDs differently
 when it reads live and when it replays. Report that to the agent's implementer rather than replaying again.
 
+Replayed passings take their own lane, so a long replay does not hold up riders on track. Timing and Statistics route
+anything with the `ReplayRequestId` (Timing) or `Replay` (Statistics) message property to the session-free
+`velotime-agent / timing-replay` and `velotime-timing / statistics-replay` subscriptions, consumed by the
+`module-timing-processor-replay` and `module-statistics-processor-replay` Deployments. The Timing replay lane waits
+while more than `Timing:Replay:MaxPendingOutbox` (default 500) events are undelivered in `timing.smb_outbox`, and
+Statistics queues replayed passings with recompute reason `Replay`, claimed after live passings and configuration
+work. The agent sends at most `Agent:Replay:MaxPassingsPerSecond` (default 200) replayed passings per second. A replay
+that seems stuck usually means a replay Deployment is scaled to 0 or not running: check the two replay subscriptions'
+active message counts and the replay pods.
+
 Inspect requests:
 
 ```sql

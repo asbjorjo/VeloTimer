@@ -34,5 +34,7 @@ public enum RecomputeReason
     Passing = 0,
     Definition = 1,
     Configuration = 2,
-    Manual = 3
+    Manual = 3,
+    /// <summary>A passing that came through the replay lane; claimed after every other reason.</summary>
+    Replay = 4
 }

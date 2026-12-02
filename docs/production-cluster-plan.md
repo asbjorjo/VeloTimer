@@ -322,6 +322,16 @@ edits, so ticking a box re-runs it. It reads `Up()` of new migrations only, so e
 It is a separate workflow (not part of `ci-ok`) so a description edit does not re-run the whole suite; add
 `release-compat` as a required check in the `v2` branch rules. The runbook is [Maintenance releases](../README.md#maintenance-releases).
 
+Phase 4 status: as designed above, with these details. Both lanes run the same image; `{Timing,Statistics}:Processor:Mode`
+(`Live` default, `Replay`) picks the consumers, and `ReplayConsumers` (4) and `ReplayPrefetch` (0) size the replay
+lane. The replay hosts run no loop-health, replay-expiry, outbox or backlog monitors (the live hosts keep them) and
+watch only their own dead-letter queue. The Statistics replay host runs a recompute worker. Each processor chart
+renders `<processor>-replay` (Deployment, ConfigMap with the mode, PDB above one replica), sharing the processor's
+Secret and ConfigMap; `replay.enabled`, `replay.replicaCount`, `replay.consumers` and `replay.prefetch` tune it. The
+recompute claim order is `Passing`, then everything else, then `Replay`. The agent paces replays with
+`Agent:Replay:MaxPassingsPerSecond` (default 200). Lock duration stays at the Service Bus default (1 minute); the replay consumers renew a held message's lock for up to
+30 minutes, and prefetch is off by default because prefetched locks are not renewed. A second outbox table was not needed.
+
 | Phase | Repo | Work | Depends on |
 | --- | --- | --- | --- |
 | 0 | — | Owner answers the open questions below | |

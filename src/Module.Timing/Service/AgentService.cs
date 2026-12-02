@@ -69,7 +69,7 @@ public class AgentService(InstallationService installationService, TimingDbConte
         IDbContextTransaction? transaction = ownsTransaction ? await storage.Database.BeginTransactionAsync(cancellationToken) : null;
         try
         {
-            var result = await RegisterAsync(received, cancellationToken);
+            var result = await RegisterAsync(received, observation.ReplayRequestId, cancellationToken);
             if (observation.ReplayRequestId is { } replayId)
                 await PassingReplayRequestService.CountOutcomeAsync(storage, replayId, observation.AgentId, result.Outcome, cancellationToken);
             // A resolved observation supersedes an earlier rejection of the same passing.
@@ -160,7 +160,7 @@ public class AgentService(InstallationService installationService, TimingDbConte
         return new PassingRegistration(PassingRegistrationOutcome.Rejected, null, Rejection: rejection);
     }
 
-    private async Task<PassingRegistration> RegisterAsync(Passing received, CancellationToken cancellationToken)
+    private async Task<PassingRegistration> RegisterAsync(Passing received, Guid? replayRequestId, CancellationToken cancellationToken)
     {
         var sameSource = await storage.Set<Passing>().AsNoTracking()
             .SingleOrDefaultAsync(p => p.InstallationId == received.InstallationId && p.SourcePassingId == received.SourcePassingId, cancellationToken);
@@ -181,7 +181,11 @@ public class AgentService(InstallationService installationService, TimingDbConte
         await storage.SaveChangesAsync(cancellationToken);
         storage.Entry(received).State = EntityState.Detached;
 
-        // The Timing outbox writes on this context's connection inside the active transaction.
+        // The Timing outbox writes on this context's connection inside the active transaction. A replayed passing
+        // carries the Replay header, which routes it to Statistics' replay lane (production cluster plan, Part 3).
+        var headers = replayRequestId is { } replay
+            ? new Dictionary<string, object> { [PassingRecordedV1.ReplayHeader] = replay.ToString() }
+            : null;
         await messageBus.Publish(new PassingRecordedV1(
             PassingId: received.Id,
             InstallationId: received.InstallationId,
@@ -190,7 +194,7 @@ public class AgentService(InstallationService installationService, TimingDbConte
             Time: received.Time,
             LowBattery: received.LowBattery,
             LowStrength: received.LowStrength,
-            LowHits: received.LowHits), cancellationToken: cancellationToken);
+            LowHits: received.LowHits), headers: headers, cancellationToken: cancellationToken);
 
         return new PassingRegistration(PassingRegistrationOutcome.Recorded, received);
     }

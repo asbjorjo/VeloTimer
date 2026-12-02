@@ -26,6 +26,8 @@ internal static class StartupExtensions
         });
 
         var sessions = SessionConsumerSettings.From(configuration);
+        // Live (default) or Replay: the replay lane consumes only replayed passing facts; both run a recompute worker.
+        var lane = ProcessorLaneSettings.From(configuration, "Statistics:Processor");
         services.AddSlimMessageBus(mbb =>
         {
             mbb.WithProviderServiceBus(options =>
@@ -43,37 +45,53 @@ internal static class StartupExtensions
             {
                 headers["MessageName"] = message.GetType().Name;
             });
-            // Passing facts, ownership changes and installation facility changes share the session-enabled "statistics" subscription on the
-            // Timing topic; passings and ownership are keyed by transponder, facility changes by installation. Statistics no longer messages itself (plan §3.3).
-            mbb.Consume<PassingRecordedV1>(x => x
-                .Topic("velotime-timing")
-                .SubscriptionName("statistics")
-                .SubscriptionSqlFilter($"MessageName = '{nameof(PassingRecordedV1)}'")
-                .WithConsumer<PassingRecordedHandler>()
-                .Instances(1)
-                .EnableSession());
-            mbb.Consume<TransponderOwnershipChanged>(x => x
-                .Topic("velotime-timing")
-                .SubscriptionName("statistics")
-                .SubscriptionSqlFilter($"MessageName = '{nameof(TransponderOwnershipChanged)}'")
-                .WithConsumer<TransponderOwnershipChangedHandler>()
-                .Instances(1)
-                .EnableSession());
-            // Facilities course configuration changes, one session per facility so a facility's edits stay in order.
-            mbb.Consume<CourseConfigChangedV1>(x => x
-                .Topic("velotime-facilities")
-                .SubscriptionName("statistics")
-                .SubscriptionSqlFilter($"MessageName = '{nameof(CourseConfigChangedV1)}'")
-                .WithConsumer<CourseConfigChangedHandler>()
-                .Instances(1)
-                .EnableSession());
-            mbb.Consume<InstallationFacilityChangedV1>(x => x
-                .Topic("velotime-timing")
-                .SubscriptionName("statistics")
-                .SubscriptionSqlFilter($"MessageName = '{nameof(InstallationFacilityChangedV1)}'")
-                .WithConsumer<InstallationFacilityChangedHandler>()
-                .Instances(1)
-                .EnableSession());
+            if (lane.IsReplay)
+            {
+                // Replayed passing facts in any order: competing consumers without sessions (production cluster plan, Part 3).
+                mbb.Consume<PassingRecordedV1>(x => x
+                    .Topic("velotime-timing")
+                    .SubscriptionName(StatisticsSubscriptions.Replay)
+                    .SubscriptionSqlFilter($"MessageName = '{nameof(PassingRecordedV1)}' AND {PassingRecordedV1.ReplayHeader} IS NOT NULL")
+                    .WithConsumer<PassingRecordedHandler>()
+                    .Instances(lane.ReplayConsumers)
+                    .PrefetchCount(lane.ReplayPrefetch)
+                    // A message held by back-pressure keeps its lock instead of being redelivered towards dead-lettering.
+                    .MaxAutoLockRenewalDuration(ProcessorLaneSettings.ReplayLockRenewal));
+            }
+            else
+            {
+                // Passing facts, ownership changes and installation facility changes share the session-enabled "statistics" subscription on the
+                // Timing topic; passings and ownership are keyed by transponder, facility changes by installation. Statistics no longer messages itself (plan §3.3).
+                mbb.Consume<PassingRecordedV1>(x => x
+                    .Topic("velotime-timing")
+                    .SubscriptionName(StatisticsSubscriptions.Live)
+                    .SubscriptionSqlFilter($"MessageName = '{nameof(PassingRecordedV1)}' AND {PassingRecordedV1.ReplayHeader} IS NULL")
+                    .WithConsumer<PassingRecordedHandler>()
+                    .Instances(1)
+                    .EnableSession());
+                mbb.Consume<TransponderOwnershipChanged>(x => x
+                    .Topic("velotime-timing")
+                    .SubscriptionName("statistics")
+                    .SubscriptionSqlFilter($"MessageName = '{nameof(TransponderOwnershipChanged)}'")
+                    .WithConsumer<TransponderOwnershipChangedHandler>()
+                    .Instances(1)
+                    .EnableSession());
+                // Facilities course configuration changes, one session per facility so a facility's edits stay in order.
+                mbb.Consume<CourseConfigChangedV1>(x => x
+                    .Topic("velotime-facilities")
+                    .SubscriptionName("statistics")
+                    .SubscriptionSqlFilter($"MessageName = '{nameof(CourseConfigChangedV1)}'")
+                    .WithConsumer<CourseConfigChangedHandler>()
+                    .Instances(1)
+                    .EnableSession());
+                mbb.Consume<InstallationFacilityChangedV1>(x => x
+                    .Topic("velotime-timing")
+                    .SubscriptionName("statistics")
+                    .SubscriptionSqlFilter($"MessageName = '{nameof(InstallationFacilityChangedV1)}'")
+                    .WithConsumer<InstallationFacilityChangedHandler>()
+                    .Instances(1)
+                    .EnableSession());
+            }
             mbb.AddServicesFromAssemblyContaining<TransponderOwnershipChangedHandler>();
         });
 
@@ -93,21 +111,35 @@ internal static class StartupExtensions
         services.AddScoped<StatisticsConfigurationHistory>();
         services.AddScoped<StatisticsRecomputeService>();
         services.AddHostedService<StatisticsRecomputeWorker>();
-        services.AddOptions<StatisticsBacklogMonitorOptions>()
-            .Bind(configuration.GetSection(StatisticsBacklogMonitorOptions.Section))
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
-        services.AddHostedService<StatisticsBacklogMonitor>();
+        if (!lane.IsReplay)
+        {
+            // One host samples the shared backlog; the replay lane would only duplicate the gauges.
+            services.AddOptions<StatisticsBacklogMonitorOptions>()
+                .Bind(configuration.GetSection(StatisticsBacklogMonitorOptions.Section))
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+            services.AddHostedService<StatisticsBacklogMonitor>();
+        }
 
         services.AddFacilitiesClient()
             .AddDefaultAccessTokenResiliency()
             .AddClientCredentialsTokenHandler(ClientCredentialsClientName.Parse("velotime.statistics.processor"));
 
         builder.AddModuleStatistics();
-        builder.AddDeadLetterMonitor(
-            new DeadLetterSubscription("velotime-timing", "statistics"),
-            new DeadLetterSubscription("velotime-facilities", "statistics"));
+        if (lane.IsReplay)
+            builder.AddDeadLetterMonitor(new DeadLetterSubscription("velotime-timing", StatisticsSubscriptions.Replay));
+        else
+            builder.AddDeadLetterMonitor(
+                new DeadLetterSubscription("velotime-timing", StatisticsSubscriptions.Live),
+                new DeadLetterSubscription("velotime-facilities", "statistics"));
 
         return builder;
     }
+}
+
+/// <summary>The Statistics processor's passing subscriptions on <c>velotime-timing</c>.</summary>
+internal static class StatisticsSubscriptions
+{
+    public const string Live = "statistics";
+    public const string Replay = "statistics-replay";
 }

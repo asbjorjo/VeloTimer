@@ -72,10 +72,11 @@ public sealed class StatisticsRecomputeService(
 
         var now = time.GetUtcNow().UtcDateTime;
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+        // Live passings first, then configuration and admin work, then replays (production cluster plan, Part 3).
         var transponderId = (await storage.Database.SqlQuery<Guid>($"""
             SELECT transponder_id AS "Value" FROM statistics.recompute_request
             WHERE transponder_id IS NOT NULL AND (not_before_utc IS NULL OR not_before_utc <= {now})
-            ORDER BY (reason <> 'Passing'), id LIMIT 1 FOR UPDATE SKIP LOCKED
+            ORDER BY CASE reason WHEN 'Passing' THEN 0 WHEN 'Replay' THEN 2 ELSE 1 END, id LIMIT 1 FOR UPDATE SKIP LOCKED
             """).ToListAsync(cancellationToken)).Cast<Guid?>().FirstOrDefault();
         if (transponderId is not { } transponder)
         {

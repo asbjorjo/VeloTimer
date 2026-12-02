@@ -6,6 +6,7 @@ using OpenTelemetry.Trace;
 using SlimMessageBus.Host;
 using SlimMessageBus.Host.AzureServiceBus;
 using SlimMessageBus.Host.Serialization.SystemTextJson;
+using VeloTime.Agent.Interface;
 using VeloTime.Agent.Interface.Messages.Events;
 using VeloTime.Module.Timing;
 using VeloTime.Module.Timing.Handlers;
@@ -30,6 +31,9 @@ public static class StartupExtensions
         });
 
         var sessions = SessionConsumerSettings.From(configuration);
+        // Live (default) consumes live passings and every other agent event; Replay consumes only replayed passings
+        // (production cluster plan, Part 3). Both lanes run the same image.
+        var lane = ProcessorLaneSettings.From(configuration, "Timing:Processor");
         services.AddSlimMessageBus(mbb =>
         {
             mbb.WithProviderServiceBus(options =>
@@ -47,46 +51,67 @@ public static class StartupExtensions
             {
                 headers["MessageName"] = message.GetType().Name;
             });
-            mbb.Consume<PassingObservedV1>(x => x
-                .Topic("velotime-agent")
-                .SubscriptionName("timing")
-                .SubscriptionSqlFilter($"MessageName = '{nameof(PassingObservedV1)}'")
-                .WithConsumer<PassingObservedHandler>()
-                .Instances(1)
-                .EnableSession(s =>
-                {
-                    //s.MaxConcurrentSessions(1);
-                }));
             // PassingRecordedV1 is enqueued in the passing's transaction and dispatched from timing.smb_outbox.
             mbb.AddTimingEventsWithOutbox(configuration.GetValue(TimingOutboxExtensions.PollBatchSizeKey, TimingOutboxExtensions.DefaultPollBatchSize));
-            mbb.Consume<InstallationLayoutEvent>(x => x
-                .Topic("velotime-agent")
-                .SubscriptionName("infrastructure")
-                .SubscriptionSqlFilter($"MessageName = '{nameof(InstallationLayoutEvent)}'")
-                .WithConsumer<InstallationLayoutHandler>()
-                .Instances(1));
-            mbb.Consume<LoopStatusV1>(x => x
-                .Topic("velotime-agent")
-                .SubscriptionName("infrastructure")
-                .SubscriptionSqlFilter($"MessageName = '{nameof(LoopStatusV1)}'")
-                .WithConsumer<LoopStatusHandler>());
-            mbb.Consume<AgentCapabilitiesV1>(x => x
-                .Topic("velotime-agent")
-                .SubscriptionName("infrastructure")
-                .SubscriptionSqlFilter($"MessageName = '{nameof(AgentCapabilitiesV1)}'")
-                .WithConsumer<AgentCapabilitiesHandler>());
-            mbb.Consume<PassingReplayStatusV1>(x => x
-                .Topic("velotime-agent")
-                .SubscriptionName("infrastructure")
-                .SubscriptionSqlFilter($"MessageName = '{nameof(PassingReplayStatusV1)}'")
-                .WithConsumer<PassingReplayStatusHandler>());
+            if (lane.IsReplay)
+            {
+                // Replayed passings in any order: competing consumers without sessions, paced by the outbox backlog.
+                mbb.Consume<PassingObservedV1>(x => x
+                    .Topic("velotime-agent")
+                    .SubscriptionName(TimingSubscriptions.Replay)
+                    .SubscriptionSqlFilter($"MessageName = '{nameof(PassingObservedV1)}' AND {AgentControl.ReplayRequestIdHeader} IS NOT NULL")
+                    .WithConsumer<ReplayPassingObservedHandler>()
+                    .Instances(lane.ReplayConsumers)
+                    .PrefetchCount(lane.ReplayPrefetch)
+                    // A message held by back-pressure keeps its lock instead of being redelivered towards dead-lettering.
+                    .MaxAutoLockRenewalDuration(ProcessorLaneSettings.ReplayLockRenewal));
+            }
+            else
+            {
+                mbb.Consume<PassingObservedV1>(x => x
+                    .Topic("velotime-agent")
+                    .SubscriptionName(TimingSubscriptions.Live)
+                    .SubscriptionSqlFilter($"MessageName = '{nameof(PassingObservedV1)}' AND {AgentControl.ReplayRequestIdHeader} IS NULL")
+                    .WithConsumer<PassingObservedHandler>()
+                    .Instances(1)
+                    .EnableSession());
+                mbb.Consume<InstallationLayoutEvent>(x => x
+                    .Topic("velotime-agent")
+                    .SubscriptionName("infrastructure")
+                    .SubscriptionSqlFilter($"MessageName = '{nameof(InstallationLayoutEvent)}'")
+                    .WithConsumer<InstallationLayoutHandler>()
+                    .Instances(1));
+                mbb.Consume<LoopStatusV1>(x => x
+                    .Topic("velotime-agent")
+                    .SubscriptionName("infrastructure")
+                    .SubscriptionSqlFilter($"MessageName = '{nameof(LoopStatusV1)}'")
+                    .WithConsumer<LoopStatusHandler>());
+                mbb.Consume<AgentCapabilitiesV1>(x => x
+                    .Topic("velotime-agent")
+                    .SubscriptionName("infrastructure")
+                    .SubscriptionSqlFilter($"MessageName = '{nameof(AgentCapabilitiesV1)}'")
+                    .WithConsumer<AgentCapabilitiesHandler>());
+                mbb.Consume<PassingReplayStatusV1>(x => x
+                    .Topic("velotime-agent")
+                    .SubscriptionName("infrastructure")
+                    .SubscriptionSqlFilter($"MessageName = '{nameof(PassingReplayStatusV1)}'")
+                    .WithConsumer<PassingReplayStatusHandler>());
+            }
             mbb.AddServicesFromAssemblyContaining<PassingObservedHandler>();
         });
 
         services.AddScoped<IAgentService, AgentService>();
-        services.AddHostedService<PassingReplayExpiryWorker>();
-
         builder.AddModuleTiming();
+
+        if (lane.IsReplay)
+        {
+            services.AddSingleton<ITimingOutboxBacklog, TimingOutboxBacklog>();
+            services.AddSingleton<TimingReplayBackPressure>();
+            builder.AddDeadLetterMonitor(new DeadLetterSubscription("velotime-agent", TimingSubscriptions.Replay));
+            return builder;
+        }
+
+        services.AddHostedService<PassingReplayExpiryWorker>();
         // Loop health gauges (docs/loop-health-plan.md Phase 3).
         services.AddOptions<LoopHealthMonitorOptions>()
             .Bind(configuration.GetSection(LoopHealthMonitorOptions.Section))
@@ -96,9 +121,16 @@ public static class StartupExtensions
         // Delivery health (plan Phase 5): the shared Timing outbox and this host's dead-letter queues.
         builder.AddOutboxMonitor<TimingDbContext>("timing", "timing");
         builder.AddDeadLetterMonitor(
-            new DeadLetterSubscription("velotime-agent", "timing"),
+            new DeadLetterSubscription("velotime-agent", TimingSubscriptions.Live),
             new DeadLetterSubscription("velotime-agent", "infrastructure"));
 
         return builder;
     }
+}
+
+/// <summary>The Timing processor's passing subscriptions on <c>velotime-agent</c>.</summary>
+public static class TimingSubscriptions
+{
+    public const string Live = "timing";
+    public const string Replay = "timing-replay";
 }

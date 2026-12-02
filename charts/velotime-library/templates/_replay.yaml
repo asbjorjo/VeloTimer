@@ -1,0 +1,43 @@
+{{- /*
+Replay lane for a processor chart (docs/production-cluster-plan.md Part 3): a second Deployment of the same image,
+named <fullname>-replay, with <modeKey>=Replay so it consumes only replayed passings from its session-free
+subscription. It shares the processor's Secret and ConfigMap; its own ConfigMap (loaded last) sets the mode.
+Call with (dict "root" $ "modeKey" "Timing__Processor__Mode"). Values: replay.enabled, replay.replicaCount,
+replay.resources (defaults to the processor's), replay.consumers and replay.prefetch (app defaults 4 and 0).
+*/ -}}
+{{- define "velotime.replayLane" -}}
+{{- $root := .root }}
+{{- $replay := $root.Values.replay | default dict }}
+{{- if ne (toString (dig "enabled" true $replay)) "false" }}
+{{- $main := include "velotime.fullname" $root }}
+{{- $prefix := trimSuffix "__Mode" .modeKey }}
+{{- $values := deepCopy $root.Values }}
+{{- $_ := set $values "fullnameOverride" (printf "%s-replay" $main | trunc 63 | trimSuffix "-") }}
+{{- $_ := set $values "nameOverride" (printf "%s-replay" (include "velotime.name" $root)) }}
+{{- $_ := set $values "existingSecret" ($root.Values.existingSecret | default $main) }}
+{{- $_ := set $values "extraConfigMaps" (list $main) }}
+{{- $_ := set $values "replicaCount" (dig "replicaCount" 1 $replay) }}
+{{- with $replay.resources }}{{- $_ := set $values "resources" . }}{{- end }}
+{{- $ctx := dict "Values" $values "Chart" $root.Chart "Release" $root.Release "Capabilities" $root.Capabilities "Template" $root.Template }}
+{{ include "velotime.deployment" $ctx }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "velotime.fullname" $ctx }}
+  labels:
+    {{- include "velotime.labels" $ctx | nindent 4 }}
+data:
+  {{ .modeKey }}: "Replay"
+  {{- with $replay.consumers }}
+  {{ $prefix }}__ReplayConsumers: {{ . | quote }}
+  {{- end }}
+  {{- with $replay.prefetch }}
+  {{ $prefix }}__ReplayPrefetch: {{ . | quote }}
+  {{- end }}
+{{- with (include "velotime.pdb" $ctx) }}
+---
+{{ . }}
+{{- end }}
+{{- end }}
+{{- end -}}

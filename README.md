@@ -1025,8 +1025,10 @@ passing replays: on `ReplayPassingsCommandV1` it re-sends the stored passings of
 range with the `ReplayRequestId` header and reports progress with
 `PassingReplayStatusV1`. Set `Agent:Replay:AgentStoreEnabled=false` for an agent that
 publishes passings some other way, since its store is empty. Replays go through the
-same outbox in chunks and wait for it to drain, so live passings stay ahead. The
-operator procedure is in the
+same outbox in chunks and wait for it to drain, so live passings stay ahead, and are
+paced to `Agent:Replay:MaxPassingsPerSecond` (default 200). On the platform they take a
+separate replay lane (`timing-replay` and `statistics-replay` subscriptions and
+processors). The operator procedure is in the
 [operations runbook](docs/statistics-operations-runbook.md#replay-passings).
 
 An agent that can read history from its decoder, timing server or database registers

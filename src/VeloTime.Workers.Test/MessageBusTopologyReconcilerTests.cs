@@ -226,9 +226,13 @@ public sealed class MessageBusTopologyReconcilerTests
         var topology = configuration.GetSection(MessageBusTopologyOptions.Section).Get<MessageBusTopologyOptions>()!;
 
         Assert.Empty(MessageBusTopologyValidator.Validate(topology));
-        var timing = topology.Topics.Single(topic => topic.Name == "velotime-agent").Subscriptions.Single(s => s.Name == "timing");
+        var agent = topology.Topics.Single(topic => topic.Name == "velotime-agent").Subscriptions;
+        var timing = agent.Single(s => s.Name == "timing");
         Assert.True(timing.RequiresSession);
-        Assert.Equal("MessageName = 'PassingObservedV1'", timing.Rules.Single().SqlFilter);
+        Assert.Equal("MessageName = 'PassingObservedV1' AND ReplayRequestId IS NULL", timing.Rules.Single().SqlFilter);
+        var replay = agent.Single(s => s.Name == "timing-replay");
+        Assert.False(replay.RequiresSession);
+        Assert.Equal("MessageName = 'PassingObservedV1' AND ReplayRequestId IS NOT NULL", replay.Rules.Single().SqlFilter);
         Assert.All(topology.Topics.SelectMany(topic => topic.Subscriptions), subscription => Assert.NotEmpty(subscription.Rules));
     }
 

@@ -66,11 +66,18 @@ messageBusTopology:
   topics:
     - name: velotime-agent
       subscriptions:
+        # Live passings: one session per transponder. Replayed passings (ReplayRequestId set) go to the
+        # session-free replay lane so they never hold up live riders (production cluster plan, Part 3).
         - name: timing
           requiresSession: true
           rules:
             - name: PassingObservedV1
-              sqlFilter: MessageName = 'PassingObservedV1'
+              sqlFilter: MessageName = 'PassingObservedV1' AND ReplayRequestId IS NULL
+        - name: timing-replay
+          requiresSession: false
+          rules:
+            - name: PassingObservedV1
+              sqlFilter: MessageName = 'PassingObservedV1' AND ReplayRequestId IS NOT NULL
         - name: infrastructure
           requiresSession: false
           rules:
@@ -92,11 +99,16 @@ messageBusTopology:
           requiresSession: true
           rules:
             - name: PassingRecordedV1
-              sqlFilter: MessageName = 'PassingRecordedV1'
+              sqlFilter: MessageName = 'PassingRecordedV1' AND Replay IS NULL
             - name: TransponderOwnershipChanged
               sqlFilter: MessageName = 'TransponderOwnershipChanged'
             - name: InstallationFacilityChangedV1
               sqlFilter: MessageName = 'InstallationFacilityChangedV1'
+        - name: statistics-replay
+          requiresSession: false
+          rules:
+            - name: PassingRecordedV1
+              sqlFilter: MessageName = 'PassingRecordedV1' AND Replay IS NOT NULL
     - name: velotime-facilities
       subscriptions:
         - name: statistics
