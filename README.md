@@ -1084,6 +1084,15 @@ answers 503. Rotating a rule's key is the emergency stop: open links close withi
 and agents recover on their next token request. Metrics: `velotime.module.timing.agent.enrollments`,
 `…agent.refused_credentials` (by endpoint and reason) and `…agent.tokens_issued`.
 
+On the agent side, `VeloTime.Agent` does this when `Agent:ApiUrl` (the API root, for example
+`https://api.veloti.me/`; environment `VELOTIME_Agent__ApiUrl`) and `Agent:EnrollmentCode` are set. It enrolls on
+first start and stores the result in `agent.identity` next to its outbox; later starts reuse it, and a different code
+enrolls again. A used or expired code stops start-up with a message to ask for a new code. Tokens are refreshed at
+half-life with backoff capped at one minute; while they are missing or expired, messages wait in the outbox and the
+gauge `velotime.agent.token.expired` is 1. Publishing and the control consumer use separate buses, one token each,
+and an enrolled agent provisions no topology. Without `Agent:ApiUrl` the agent runs in static mode on
+`ConnectionStrings__MessageBus` and `VELOTIME_AGENT`, as AppHost and the tests do.
+
 ### Transponder Ownership Events
 
 The Timing API queues [TransponderOwnershipChanged](src/Module.Timing.Interface/Messages/TransponderOwnershipChanged.cs)

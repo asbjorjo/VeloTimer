@@ -23,6 +23,66 @@ namespace VeloTime.Agent.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("VeloTime.Agent.Enrollment.AgentIdentity", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AgentId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("agent_id");
+
+                    b.Property<string>("AgentSecret")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("agent_secret");
+
+                    b.Property<string>("AgentTopic")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)")
+                        .HasColumnName("agent_topic");
+
+                    b.Property<string>("ControlSubscription")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("control_subscription");
+
+                    b.Property<string>("ControlTopic")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)")
+                        .HasColumnName("control_topic");
+
+                    b.Property<DateTime>("EnrolledAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enrolled_at_utc");
+
+                    b.Property<string>("EnrollmentCodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("enrollment_code_hash");
+
+                    b.Property<string>("FullyQualifiedNamespace")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("fully_qualified_namespace");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity");
+
+                    b.ToTable("identity", "agent", t =>
+                        {
+                            t.HasCheckConstraint("ck_identity_single_row", "id = 1");
+                        });
+                });
+
             modelBuilder.Entity("VeloTime.Agent.Model.Passing", b =>
                 {
                     b.Property<Guid>("Id")

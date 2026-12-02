@@ -79,6 +79,26 @@ public sealed class AgentOutboxTests : IAsyncLifetime
     }
 
     [PostgreSqlOutboxFact]
+    public async Task EnrolledAgentSendsThroughItsSendBusIncludingMessagesLeftFromStaticMode()
+    {
+        // Written in static mode during an outage: the message names the single root bus.
+        var staticHost = await StartHost(new TestSender());
+        await using (var scope = staticHost.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<MessagingService>().SendEventsAsync([Loop("before")]);
+        await staticHost.StopAsync();
+
+        // After enrolling, the send child bus delivers it, then new messages, in order.
+        var sender = new TestSender { Available = true };
+        var host = await StartHost(sender, enrolled: true);
+        await using (var scope = host.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<MessagingService>().SendEventsAsync([Loop("after")]);
+        await WaitUntil(() => Task.FromResult(sender.Delivered.Count == 2));
+        Assert.Equal(["before", "after"], sender.Delivered.Select(m => JsonSerializer.Deserialize<LoopConfigEvent>(m.Body, JsonOptions)!.LoopId));
+        Assert.All(sender.Delivered, m => Assert.Equal("test-agent", m.ApplicationProperties["AgentId"]));
+        Assert.Equal(0, await Scalar("SELECT count(*)::int FROM agent.smb_outbox WHERE delivery_aborted"));
+    }
+
+    [PostgreSqlOutboxFact]
     public async Task StartupCapabilityReportIsDeliveredThroughTheOutbox()
     {
         var sender = new TestSender { Available = true };
@@ -704,7 +724,8 @@ public sealed class AgentOutboxTests : IAsyncLifetime
     private static LoopConfig Loop(string id) => new() { LoopId = id, Name = id, SystemId = "system", Order = 1 };
 
     private async Task<IHost> StartHost(TestSender sender, bool reportCapabilities = false,
-        VeloTime.Agent.Replay.IPassingReplaySource? replaySource = null, Action<PostgreSqlOutboxSettings>? configure = null)
+        VeloTime.Agent.Replay.IPassingReplaySource? replaySource = null, Action<PostgreSqlOutboxSettings>? configure = null,
+        bool enrolled = false)
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Logging.ClearProviders();
@@ -721,12 +742,21 @@ public sealed class AgentOutboxTests : IAsyncLifetime
             ["Agent:Replay:ChunkPause"] = "00:00:00.01"
         });
         builder.Services.AddSingleton<IControlService, TestControl>();
-        builder.ConfigureAgent();
+        if (enrolled)
+        {
+            builder.Configuration["Agent:ApiUrl"] = "http://timing.invalid/";
+            builder.ConfigureAgent(null, (_, _) => AgentEnrollmentTests.Identity("test-agent"));
+            builder.Services.AddSingleton<VeloTime.Agent.Enrollment.AgentEnrollmentClient>(new AgentEnrollmentTests.FakeEnrollmentClient());
+        }
+        else builder.ConfigureAgent();
         if (replaySource is not null) builder.Services.AddSingleton(replaySource);
         builder.Services.ConfigureDbContext<AgentDbContext>(options => options.AddInterceptors(commitFailure, insertGate), ServiceLifetime.Singleton);
         var host = builder.Build();
         hosts.Add(host);
-        var bus = Assert.IsType<ServiceBusMessageBus>(((IMessageBusTarget)host.Services.GetRequiredService<IMessageBus>()).Target);
+        var target = ((IMessageBusTarget)host.Services.GetRequiredService<IMessageBus>()).Target;
+        var bus = enrolled
+            ? Assert.IsType<ServiceBusMessageBus>(((ICompositeMessageBus)target).GetChildBus("agent-send"))
+            : Assert.IsType<ServiceBusMessageBus>(target);
         bus.ProviderSettings.SenderFactory = (_, _) => sender;
         configure?.Invoke(host.Services.GetRequiredService<PostgreSqlOutboxSettings>());
         await host.StartAsync();

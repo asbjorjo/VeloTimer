@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Options;
+using VeloTime.Agent.Enrollment;
 using VeloTime.Agent.Model;
 
 namespace VeloTime.Agent.Storage;
@@ -11,9 +12,25 @@ public class AgentDbContext : DbContext
     {
     }
 
+    public DbSet<AgentIdentity> Identities => Set<AgentIdentity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("agent");
+
+        modelBuilder.Entity<AgentIdentity>(e =>
+        {
+            e.ToTable("identity", t => t.HasCheckConstraint("ck_identity_single_row", "id = 1"));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.AgentId).HasMaxLength(50);
+            e.Property(x => x.AgentSecret).HasMaxLength(128);
+            e.Property(x => x.EnrollmentCodeHash).HasMaxLength(64);
+            e.Property(x => x.FullyQualifiedNamespace).HasMaxLength(256);
+            e.Property(x => x.AgentTopic).HasMaxLength(260);
+            e.Property(x => x.ControlTopic).HasMaxLength(260);
+            e.Property(x => x.ControlSubscription).HasMaxLength(50);
+        });
 
         modelBuilder.Entity<Passing>(e =>
         {
