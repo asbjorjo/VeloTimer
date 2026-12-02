@@ -3,7 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>2.1.0-alpha.134</Version>
+    <Version>2.1.0-alpha.135</Version>
     <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0</ContainerBaseImage>
     <ContainerRepository>asbjorjo/velotime-module-access-api</ContainerRepository>
     <ContainerImageTag>$(Version)</ContainerImageTag>
