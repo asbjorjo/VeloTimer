@@ -101,8 +101,23 @@ Two other shapes were considered and set aside:
   (both rules on the same namespace; the token route answers 503 until both are set). Each token use stamps the agent
   credential, and Admin shows when the agent last fetched tokens.
 - Metrics `velotime.module.timing.agent.enrollments`, `agent.refused_credentials` and `agent.tokens_issued`.
-- **Not yet:** the token response does not say whether the control subscription exists; that comes with the
-  reconciler (phase 3), which can answer it without a management call per request.
+- **Not built:** the token response does not say whether the control subscription exists. The reconciler (phase 3)
+  creates it within 30 seconds of enrollment, and the agent's control consumer retries until it is there.
+
+### Phase 3 as built
+
+- `AgentSubscriptionReconciler` runs in the live Timing processor when `ConnectionStrings:MessageBusManagement` is set
+  (`Timing:AgentSubscriptions:Enabled` turns it off). **Deviation:** instead of an `AgentRegistrationChanged` outbox
+  event it reads the installations' agent status every 30 seconds and reconciles when it changed, plus a full sweep
+  every 5 minutes. That keeps the reaction within 30 seconds without a new message, topic rule or subscription.
+- Active agents get a subscription with one rule, `default`, a correlation filter on `AgentId` (the same rule
+  SlimMessageBus makes, so self-provisioned subscriptions already match). Existing subscriptions of active agents are
+  adopted: marked with user metadata `velotime:agent-subscription` and their rules repaired (the agent filter is added
+  before catch-all or per-message rules are removed). Revoked agents and removed installations lose theirs; pending
+  agents and unknown, unmarked subscriptions are left alone (unknown ones are logged once).
+- The chart's `module-timing-processor.secrets.MessageBusManagement` (or `ConnectionStrings__MessageBusManagement` in
+  its existing Secret) turns it on. Infra gives the dev and production processors the management connection and
+  drops the hand-declared control subscriptions from the dev topology patch.
 
 ## Design
 

@@ -1002,12 +1002,24 @@ OIDC_AUDIENCE=https://build.invalid dotnet test src/VeloTime.Workers.Test --filt
 Commands to agents (`PauseAgentCommand`, `ResumeAgentCommand`,
 `ReportCapabilitiesCommandV1`, and `ReplayPassingsCommandV1`) travel on
 the `velotime-agent-control` topic, separate from the hardware traffic on
-`velotime-agent`. The topology job declares the topic only. Each agent provisions its
-own subscription at startup, named after `VELOTIME_AGENT`, with a correlation filter
-on the `AgentId` application property, so onboarding an agent needs no deploy. Timing
-publishes commands through its outbox with `AgentId` set and a 15-minute Service Bus
-time to live, so an agent that is offline longer does not act on stale commands.
-The agent's runtime connection therefore needs Manage rights on that topic.
+`velotime-agent`. The topology job declares the topic only. Each agent has its own
+subscription, named after its agent ID, with one rule (`default`): a correlation filter
+on the `AgentId` application property. Timing publishes commands through its outbox
+with `AgentId` set and a 15-minute Service Bus time to live, so an agent that is
+offline longer does not act on stale commands.
+
+The live Timing processor owns these subscriptions when it has a Manage-rights
+connection (`ConnectionStrings__MessageBusManagement`; chart value
+`module-timing-processor.secrets.MessageBusManagement`). Every 30 seconds it reads the
+agents' registration and, when it changed (and every 5 minutes anyway), makes the
+subscriptions match: an `Active` agent gets one (an existing one is adopted and its
+rules repaired), a revoked agent or a deleted installation loses it, `Pending` agents
+are left alone, and a subscription that matches no installation and was not made by
+the processor is logged and left alone. Subscriptions it made carry the user metadata
+`velotime:agent-subscription`. Settings: `Timing:AgentSubscriptions:Enabled`,
+`PollInterval`, `SweepInterval`. Without the connection, agents still provision their
+own subscription at startup, which needs Manage rights on their runtime connection
+(static mode, local development) ([agent-onboarding-plan.md](docs/agent-onboarding-plan.md)).
 
 Every agent sends `AgentCapabilitiesV1` on `velotime-agent` at startup, when a
 registered `IAgentCapabilityProvider` raises `CapabilityChanged`, and when asked with
