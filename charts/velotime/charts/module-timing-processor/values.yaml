@@ -1,5 +1,9 @@
 module: timing
 existingSecret: ""
+# Service Bus session consumer. Empty leaves the app default (MaxConcurrentSessions 32).
+messaging:
+  consumer:
+    maxConcurrentSessions: ""
 replicaCount: 1
 cache:
   host: cache-service
