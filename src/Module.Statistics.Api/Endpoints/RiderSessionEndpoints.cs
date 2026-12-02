@@ -127,7 +127,7 @@ internal static class RiderSessionEndpoints
     /// Whether the caller may read <paramref name="riderId"/>'s pages: the rider themself, or a holder of a
     /// <c>rider.view</c> grant on exactly that rider. Platform admin and platform entries do not count (decision 2).
     /// </summary>
-    private static async Task<bool> MayViewAsync(Guid riderId, ClaimsPrincipal user, IAccessSnapshotResolver access,
+    internal static async Task<bool> MayViewAsync(Guid riderId, ClaimsPrincipal user, IAccessSnapshotResolver access,
         CancellationToken cancellationToken)
     {
         if (Rider(user) is not { } caller) return false;

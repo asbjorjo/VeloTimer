@@ -74,6 +74,7 @@
                         <MudMenuItem Href="profile" Icon="@Icons.Material.Filled.AccountCircle">@L["AccountTitle"]</MudMenuItem>
                         <MudMenuItem Href="live" Icon="@Icons.Material.Filled.Timer">@L["LiveTitle"]</MudMenuItem>
                         <MudMenuItem Href="sessions" Icon="@Icons.Material.Filled.DirectionsBike">@L["MySessions"]</MudMenuItem>
+                        <MudMenuItem Href="personal-bests" Icon="@Icons.Material.Filled.EmojiEvents">@L["PersonalBestsTitle"]</MudMenuItem>
                         <MudMenuItem Href="transponders" Icon="@Icons.Material.Filled.Sensors">@L["MyTransponders"]</MudMenuItem>
                         <MudDivider />
                         <form action="authentication/logout" method="post">
@@ -174,6 +175,7 @@
     [
         new("live", "LiveTitle", NavLinkMatch.Prefix),
         new("sessions", "MySessions", NavLinkMatch.Prefix),
+        new("personal-bests", "PersonalBestsTitle", NavLinkMatch.Prefix),
         new("transponders", "MyTransponders", NavLinkMatch.Prefix),
     ];
     private static readonly (string Policy, string Home)[] AdminHomes =

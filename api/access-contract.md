@@ -143,6 +143,7 @@ Statistics adds rider-scoped reads with the same shapes as the `/me` routes:
 | `GET /api/statistics/riders/{riderId}/profile` | the rider's profile name and public flag (private or not) as `RiderProfileDTO`, for the coach switcher; 404 without a profile |
 | `GET /api/statistics/riders/{riderId}/session-items` | `GET /me/session-items` (read only; no PUT) |
 | `GET /api/statistics/riders/{riderId}/items/{statisticsItemId}/session-bests` | `GET /me/items/{id}/session-bests` |
+| `GET /api/statistics/riders/{riderId}/personal-bests` (+ `/items/{statisticsItemId}/personal-bests`) | `GET /me/personal-bests` and its per-item top list |
 | `GET /api/statistics/riders/{riderId}/riding-sessions` | `GET /me/sessions` |
 | `GET /api/statistics/riders/{riderId}/riding-sessions/{id}` (+ `/entries`, `/samples`) | the `/me` session routes |
 
@@ -168,7 +169,7 @@ The BFF serves the signed-in rider's coach access under `/api/access` (cookie au
 A coach leaves with the existing `DELETE /api/access/grants/{id}` on a grant from `GET /api/access/me/grants`. The
 session reads mirror the `/api/me` session routes under `/api/riders/{riderId}` (`sessions`, `sessions/{id}`,
 `sessions/{id}/entries`, `sessions/{id}/entries.csv`, `sessions/{id}/samples`, `items/{statisticsItemId}/session-bests`,
-`session-items`, plus `profile`), GET only, forwarding the Statistics 403 and 404. Pages take the coached riders from
+`personal-bests`, `items/{statisticsItemId}/personal-bests`, `session-items`, plus `profile`), GET only, forwarding the Statistics 403 and 404. Pages take the coached riders from
 `AccessSnapshotDTO.CoachedRiders()` over the `velotime_access` claims; Account → Privacy (`/profile?tab=privacy`)
 holds "Coaches" and "Riders I coach", and My sessions carries the rider as `?rider={id}`. The accept page names no
 rider before accepting ("coach for a rider"); after a coach invite, Continue opens `/sessions?rider={riderId}`. A grant

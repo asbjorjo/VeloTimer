@@ -226,6 +226,12 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-set-chevron { flex: none; color: var(--vt-text-muted); }
 .vt-set-body { padding: 4px 14px 16px; min-width: 0; }
 .vt-set-chart-switch { max-width: 24rem; }
+/* Personal bests: the set rows with a trophy, the item and its best time on one line. */
+.vt-pb-icon { flex: none; color: var(--vt-gold); }
+.vt-pb-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+/* The top list's first column is a date and time: let it wrap on narrow screens instead of truncating. */
+@media (max-width: 599.98px) { .vt-pb-top .vt-results-table tbody th { white-space: normal; min-width: 6.5rem; } }
+.vt-pb-time { font-family: var(--vt-font-display); font-weight: 700; font-size: 1.25rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 599.98px) {
     .vt-set-toggle { gap: 8px; padding: 10px 8px; align-items: flex-start; }
     .vt-set-toggle .vt-rank { min-width: 24px; height: 24px; }

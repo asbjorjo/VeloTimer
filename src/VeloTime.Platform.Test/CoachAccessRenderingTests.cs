@@ -236,6 +236,14 @@ public sealed class CoachAccessRenderingTests
         public Task<IReadOnlyList<Guid>> SaveSelectedItemsAsync(IReadOnlyList<Guid> statisticsItemIds, CancellationToken cancellationToken = default) =>
             Read(nameof(SaveSelectedItemsAsync), null, statisticsItemIds);
 
+        public Task<RiderPersonalBestsDTO> GetPersonalBestsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
+            Read(nameof(GetPersonalBestsAsync), riderId, new RiderPersonalBestsDTO(
+                [new(Lap, "Lap", 250, false, 2, new(Session.Bests[0].BestEntryId!.Value, SessionId, FacilityId, Start.AddMinutes(5),
+                    TimeSpan.FromSeconds(17.5), 250 / 17.5, 250))], 2, 500));
+
+        public Task<RiderItemTopResultsDTO> GetTopResultsAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
+            Read(nameof(GetTopResultsAsync), riderId, new RiderItemTopResultsDTO(statisticsItemId, false, []));
+
         public Task<RiderProfileDTO?> GetRiderProfileAsync(Guid riderId, CancellationToken cancellationToken = default)
         {
             Calls.Add((nameof(GetRiderProfileAsync), riderId));

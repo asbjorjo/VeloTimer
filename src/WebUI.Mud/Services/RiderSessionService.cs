@@ -101,6 +101,30 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
         }
     }
 
+    public Task<Contracts.RiderPersonalBestsDTO> GetPersonalBestsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            var bests = riderId is { } rider
+                ? await statistics.GetRiderPersonalBestsAsync(rider, cancellationToken)
+                : await statistics.GetOwnPersonalBestsAsync(cancellationToken);
+            return new Contracts.RiderPersonalBestsDTO(bests.Bests.Select(best => new Contracts.RiderPersonalBestDTO(
+                best.StatisticsItemId, best.Name, best.ItemDistanceMetres, best.RankBySpeed, best.ValidCount, Map(best.Best))).ToList(),
+                bests.LapCount, bests.LapDistanceMetres);
+        });
+
+    public Task<Contracts.RiderItemTopResultsDTO> GetTopResultsAsync(Guid? riderId, Guid statisticsItemId, int limit,
+        CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            var top = riderId is { } rider
+                ? await statistics.GetRiderItemTopResultsAsync(rider, statisticsItemId, limit, cancellationToken)
+                : await statistics.GetOwnItemTopResultsAsync(statisticsItemId, limit, cancellationToken);
+            return new Contracts.RiderItemTopResultsDTO(top.StatisticsItemId, top.RankBySpeed, top.Results.Select(Map).ToList());
+        });
+
+    private static Contracts.RiderPersonalResultDTO Map(RiderPersonalResultDTO result) => new(
+        result.EntryId, result.SessionId, result.FacilityId, result.TimeEnd, Duration(result.Duration), result.Speed, result.DistanceMetres);
+
     private static Contracts.RiderSessionSummaryDTO Map(RiderSessionSummaryDTO session) => new(
         session.Id, session.FacilityId, session.TimeStart, session.TimeEnd, Duration(session.TimeOnTrack), Duration(session.MovingTime),
         session.DistanceMetres, session.AverageSpeed, session.MaxSpeed, session.ValidEntryCount,
