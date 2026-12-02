@@ -1758,6 +1758,7 @@
   <data name="AgentReactivate" xml:space="preserve"><value>Aktiver igjen</value></data>
   <data name="AgentCodeIssued" xml:space="preserve"><value>Innrulleringskode for {0}:</value></data>
   <data name="AgentCodeShownOnce" xml:space="preserve"><value>Kopier den nå: den vises bare én gang. Den virker én gang, frem til {0}.</value></data>
+  <data name="AgentTokenFetched" xml:space="preserve"><value>Agenten hentet sist tilkoblingsnøkler: {0}.</value></data>
   <data name="AgentCodeOutstanding" xml:space="preserve"><value>En ubrukt innrulleringskode venter, gyldig til {0}.</value></data>
   <data name="AgentCodeCopy" xml:space="preserve"><value>Kopier kode</value></data>
   <data name="AgentCodeCopied" xml:space="preserve"><value>Koden er kopiert.</value></data>

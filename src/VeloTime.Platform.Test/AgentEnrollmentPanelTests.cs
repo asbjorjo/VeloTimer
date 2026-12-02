@@ -23,6 +23,7 @@ public sealed class AgentEnrollmentPanelTests
 
         Assert.Contains("Waiting for enrollment", html);
         Assert.Contains("An unused enrollment code is waiting", html);
+        Assert.DoesNotContain("data-testid=\"agent-token-fetched\"", html);
         Assert.Contains("data-testid=\"agent-issue-code\"", html);
         Assert.Contains("data-testid=\"agent-revoke\"", html);
         Assert.DoesNotContain("data-testid=\"agent-reactivate\"", html);
@@ -42,9 +43,12 @@ public sealed class AgentEnrollmentPanelTests
     [Fact]
     public async Task Panel_HidesActionsFromUsersWhoCannotManageTheInstallation()
     {
-        var html = await Render(Installation("Active", null), canManage: false);
+        var installation = Installation("Active", null);
+        installation.AgentTokenFetchedAtUtc = DateTime.UtcNow.AddMinutes(-10);
+        var html = await Render(installation, canManage: false);
 
         Assert.Contains("Enrolled", html);
+        Assert.Contains("data-testid=\"agent-token-fetched\"", html);
         Assert.DoesNotContain("data-testid=\"agent-issue-code\"", html);
         Assert.DoesNotContain("data-testid=\"agent-code-pending\"", html);
     }

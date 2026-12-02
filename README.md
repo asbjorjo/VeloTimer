@@ -1062,6 +1062,28 @@ the decoder or server drops, so the replay fails as `SourceUnavailable` rather t
 with a generic error. Passings read before a failure are always published. The dummy agent's fake
 source (`Dummy:ReplaySource:Enabled`, on in Development) shows both modes locally.
 
+### Agent Enrollment and Tokens
+
+Agents are registered by an administrator (Admin → Timing installations → **Agent access**), and Timing
+dead-letters messages from agents it does not know or that are revoked
+([agent-onboarding-plan.md](docs/agent-onboarding-plan.md)). The Timing API trades the one-time enrollment code
+for a long-lived agent secret and the secret for one-hour Service Bus SAS tokens:
+
+- `POST /api/timing/agents/enroll` with `{ "enrollmentCode": "VT-…" }` returns the agent ID, the agent secret
+  (once), the namespace and the topic and subscription names. A code works once and for 48 hours; a new code
+  replaces the agent secret when it is used.
+- `POST /api/timing/agents/token` with `Authorization: Bearer <agent secret>` returns a **send** token for
+  `velotime-agent` and a **listen** token for `velotime-agent-control/subscriptions/<agentId>`.
+
+Both routes are anonymous and rate limited per client address (`Agents:EnrollRequestsPerMinute`, default 10;
+`Agents:TokenRequestsPerMinute`, default 60), taken from the last `X-Forwarded-For` entry the gateway adds. Tokens
+are signed with two namespace shared access rules, configured on the Timing API as
+`ConnectionStrings__AgentTokenSend` (a rule with **Send** only, `agent-token-send`) and
+`ConnectionStrings__AgentTokenListen` (**Listen** only, `agent-token-listen`). Until both are set the token route
+answers 503. Rotating a rule's key is the emergency stop: open links close within the hour, new ones fail at once,
+and agents recover on their next token request. Metrics: `velotime.module.timing.agent.enrollments`,
+`…agent.refused_credentials` (by endpoint and reason) and `…agent.tokens_issued`.
+
 ### Transponder Ownership Events
 
 The Timing API queues [TransponderOwnershipChanged](src/Module.Timing.Interface/Messages/TransponderOwnershipChanged.cs)

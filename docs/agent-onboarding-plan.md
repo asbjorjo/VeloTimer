@@ -1,6 +1,6 @@
 # Plan: agent onboarding
 
-Status: questions answered by the owner 2026-12-02 (see "Confirmed decisions"). Planning only; nothing is built until the owner approves.
+Status: approved by the owner 2026-12-02; phases 1 to 3 built (see the "as built" notes below), phase 4 in progress.
 
 ### Phase 1 as built
 
@@ -19,6 +19,36 @@ Status: questions answered by the owner 2026-12-02 (see "Confirmed decisions"). 
 - Admin → Timing installations shows the agent status; the installation's **Agent access** tab issues a code (shown
   once, with copy), revokes and reactivates.
 - Bootstrap seeds `x2-sola-dev` and `velotimer-v1` as `Active`, so local AppHost agents keep working.
+
+### Phase 2 as built
+
+- `POST /api/timing/agents/enroll` and `POST /api/timing/agents/token` on the Timing API (`AgentEndpoints`), anonymous
+  and rate limited per client address (last `X-Forwarded-For` entry; 10 and 60 requests a minute by default). They
+  live under the API's existing `/api/timing` route, so no gateway change is needed.
+- Enrollment uses the code with a conditional update, so it works once also under concurrency, revokes any earlier
+  agent secret, stores the new one hashed (`vta_` and 32 random bytes in base64url) and sets the installation
+  `Active`. Refusals are a plain 401 for the caller and are logged and counted by reason.
+- `AgentTokenIssuer` signs the two tokens with `ConnectionStrings:AgentTokenSend` and `ConnectionStrings:AgentTokenListen`
+  (both rules on the same namespace; the token route answers 503 until both are set). Each token use stamps the agent
+  credential, and Admin shows when the agent last fetched tokens.
+- Metrics `velotime.module.timing.agent.enrollments`, `agent.refused_credentials` and `agent.tokens_issued`.
+- **Not built:** the token response does not say whether the control subscription exists. The reconciler (phase 3)
+  creates it within 30 seconds of enrollment, and the agent's control consumer retries until it is there.
+
+### Phase 3 as built
+
+- `AgentSubscriptionReconciler` runs in the live Timing processor when `ConnectionStrings:MessageBusManagement` is set
+  (`Timing:AgentSubscriptions:Enabled` turns it off). **Deviation:** instead of an `AgentRegistrationChanged` outbox
+  event it reads the installations' agent status every 30 seconds and reconciles when it changed, plus a full sweep
+  every 5 minutes. That keeps the reaction within 30 seconds without a new message, topic rule or subscription.
+- Active agents get a subscription with one rule, `default`, a correlation filter on `AgentId` (the same rule
+  SlimMessageBus makes, so self-provisioned subscriptions already match). Existing subscriptions of active agents are
+  adopted: marked with user metadata `velotime:agent-subscription` and their rules repaired (the agent filter is added
+  before catch-all or per-message rules are removed). Revoked agents and removed installations lose theirs; pending
+  agents and unknown, unmarked subscriptions are left alone (unknown ones are logged once).
+- The chart's `module-timing-processor.secrets.MessageBusManagement` (or `ConnectionStrings__MessageBusManagement` in
+  its existing Secret) turns it on. Infra gives the dev and production processors the management connection and
+  drops the hand-declared control subscriptions from the dev topology patch.
 
 ## Goal
 
@@ -88,21 +118,6 @@ Two other shapes were considered and set aside:
   credential, stored hashed like personal access tokens, is less to run.
 - **Keep shared connection strings, but Send/Listen only.** Removes Manage, but every agent can still read every
   other agent's commands and nothing can be revoked per agent.
-
-### Phase 3 as built
-
-- `AgentSubscriptionReconciler` runs in the live Timing processor when `ConnectionStrings:MessageBusManagement` is set
-  (`Timing:AgentSubscriptions:Enabled` turns it off). **Deviation:** instead of an `AgentRegistrationChanged` outbox
-  event it reads the installations' agent status every 30 seconds and reconciles when it changed, plus a full sweep
-  every 5 minutes. That keeps the reaction within 30 seconds without a new message, topic rule or subscription.
-- Active agents get a subscription with one rule, `default`, a correlation filter on `AgentId` (the same rule
-  SlimMessageBus makes, so self-provisioned subscriptions already match). Existing subscriptions of active agents are
-  adopted: marked with user metadata `velotime:agent-subscription` and their rules repaired (the agent filter is added
-  before catch-all or per-message rules are removed). Revoked agents and removed installations lose theirs; pending
-  agents and unknown, unmarked subscriptions are left alone (unknown ones are logged once).
-- The chart's `module-timing-processor.secrets.MessageBusManagement` (or `ConnectionStrings__MessageBusManagement` in
-  its existing Secret) turns it on. Infra gives the dev and production processors the management connection and
-  drops the hand-declared control subscriptions from the dev topology patch.
 
 ## Design
 

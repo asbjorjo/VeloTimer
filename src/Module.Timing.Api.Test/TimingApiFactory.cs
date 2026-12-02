@@ -28,6 +28,10 @@ public class TimingApiFactory : WebApplicationFactory<Program>
     public TestReferences References { get; } = new();
     public RecordingOwnershipMessageBus Messages { get; } = RecordingOwnershipMessageBus.Create();
     public TestClock Clock { get; } = new();
+    public const string AgentTokenNamespace = "velotime-test.servicebus.windows.net";
+    // Test-only signing keys, built at run time so they don't read as committed secrets.
+    public static readonly string AgentTokenSendKey = Convert.ToBase64String("send-key-for-tests"u8);
+    public static readonly string AgentTokenListenKey = Convert.ToBase64String("listen-key-for-tests"u8);
     private string? postgresAdminConnectionString;
     private string? postgresTestConnectionString;
     private string? postgresTestDatabase;
@@ -44,7 +48,9 @@ public class TimingApiFactory : WebApplicationFactory<Program>
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:velotimedb"] = "Host=localhost;Database=timing-tests;Username=test;Password=test",
-            ["ConnectionStrings:cache"] = "localhost:6379"
+            ["ConnectionStrings:cache"] = "localhost:6379",
+            ["ConnectionStrings:AgentTokenSend"] = $"Endpoint=sb://{AgentTokenNamespace}/;SharedAccessKeyName=agent-token-send;SharedAccessKey={AgentTokenSendKey}",
+            ["ConnectionStrings:AgentTokenListen"] = $"Endpoint=sb://{AgentTokenNamespace}/;SharedAccessKeyName=agent-token-listen;SharedAccessKey={AgentTokenListenKey}"
         }));
         builder.ConfigureServices(services =>
         {

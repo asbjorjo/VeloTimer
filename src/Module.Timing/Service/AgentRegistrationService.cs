@@ -13,13 +13,20 @@ namespace VeloTime.Module.Timing.Service;
 /// <summary>A freshly issued enrollment code. The code is shown once; only its hash is stored.</summary>
 public sealed record IssuedEnrollmentCode(string AgentId, string Code, DateTime ExpiresAtUtc);
 
+/// <summary>A completed enrollment: the agent's long-lived secret, shown once; only its hash is stored.</summary>
+public sealed record AgentEnrollment(Installation Installation, string AgentSecret);
+
+/// <summary>Why an enrollment code or agent secret was refused. Logged and counted; callers only see "refused".</summary>
+public enum AgentCredentialRejection { Unknown, Expired, Used, Revoked }
+
 /// <summary>
-/// Agent onboarding by administrators (docs/agent-onboarding-plan.md, phase 1): one-time enrollment codes, revoking
-/// and reactivating an installation's agent. Codes are traded for an agent credential by the enrollment endpoint
-/// (phase 2).
+/// Agent onboarding (docs/agent-onboarding-plan.md): administrators issue one-time enrollment codes, revoke and
+/// reactivate an installation's agent (phase 1); agents trade a code for a long-lived agent secret and authenticate
+/// with it to fetch Service Bus tokens (phase 2).
 /// </summary>
 public sealed class AgentRegistrationService(TimingDbContext storage, HybridCache cache, TimeProvider? timeProvider = null,
-    ILogger<AgentRegistrationService>? logger = null, ICacheInvalidationOperations? evictionOperations = null)
+    ILogger<AgentRegistrationService>? logger = null, ICacheInvalidationOperations? evictionOperations = null,
+    Metrics? metrics = null)
 {
     /// <summary>How long an enrollment code works (owner decision 2026-12-02).</summary>
     public static readonly TimeSpan EnrollmentCodeLifetime = TimeSpan.FromHours(48);
@@ -93,6 +100,92 @@ public sealed class AgentRegistrationService(TimingDbContext storage, HybridCach
         _logger.LogInformation("Reactivated agent {AgentId} (installation {InstallationId}).", installation.AgentId, installation.Id);
         return issued;
     }
+
+    /// <summary>
+    /// Trades an enrollment code for an agent secret: the code is used up (once, also under concurrency), any earlier
+    /// agent secret is revoked and the installation becomes <see cref="AgentStatus.Active"/>. Returns null when the
+    /// code is unknown, expired, used or revoked.
+    /// </summary>
+    public async Task<AgentEnrollment?> EnrollAsync(string code, CancellationToken cancellationToken)
+    {
+        var hash = Hash(NormaliseCode(code));
+        await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+        var now = Now;
+        var credential = await storage.Set<AgentCredential>().AsNoTracking()
+            .SingleOrDefaultAsync(c => c.SecretHash == hash && c.Kind == AgentCredentialKind.Enrollment, cancellationToken);
+        if (Rejection(credential, now) is { } rejection)
+            return Refuse<AgentEnrollment>(rejection, "enrollment code", credential);
+        // The conditional update is the single-use guarantee: a concurrent enrollment with the same code waits on the
+        // row lock and then matches nothing.
+        var claimed = await storage.Set<AgentCredential>()
+            .Where(c => c.Id == credential!.Id && c.UsedAt == null && c.RevokedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(c => c.UsedAt, now), cancellationToken);
+        if (claimed == 0)
+            return Refuse<AgentEnrollment>(AgentCredentialRejection.Used, "enrollment code", credential);
+        var installation = await storage.Set<Installation>().SingleAsync(i => i.Id == credential!.InstallationId, cancellationToken);
+        if (installation.AgentStatus == AgentStatus.Revoked)
+            return Refuse<AgentEnrollment>(AgentCredentialRejection.Revoked, "enrollment code", credential);
+        await RevokeCredentialsAsync(installation.Id, AgentCredentialKind.Agent, now, cancellationToken);
+        var secret = NewAgentSecret();
+        storage.Add(new AgentCredential
+        {
+            Id = Guid.CreateVersion7(),
+            InstallationId = installation.Id,
+            Kind = AgentCredentialKind.Agent,
+            SecretHash = Hash(secret),
+            CreatedAt = now
+        });
+        installation.AgentStatus = AgentStatus.Active;
+        await storage.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        await InvalidateAsync(installation);
+        metrics?.AgentEnrolled();
+        _logger.LogInformation("Agent {AgentId} (installation {InstallationId}) enrolled.", installation.AgentId, installation.Id);
+        return new AgentEnrollment(installation, secret);
+    }
+
+    /// <summary>
+    /// The installation whose live agent secret this is, or null. Records the use, so administrators see when the
+    /// agent last fetched a token.
+    /// </summary>
+    public async Task<Installation?> AuthenticateAgentAsync(string secret, CancellationToken cancellationToken)
+    {
+        var hash = Hash(secret.Trim());
+        var now = Now;
+        var credential = await storage.Set<AgentCredential>().AsNoTracking()
+            .SingleOrDefaultAsync(c => c.SecretHash == hash && c.Kind == AgentCredentialKind.Agent, cancellationToken);
+        if (Rejection(credential, now) is { } rejection && rejection != AgentCredentialRejection.Used)
+            return Refuse<Installation>(rejection, "agent secret", credential);
+        var installation = await storage.Set<Installation>().AsNoTracking()
+            .SingleAsync(i => i.Id == credential!.InstallationId, cancellationToken);
+        if (installation.AgentStatus != AgentStatus.Active)
+            return Refuse<Installation>(AgentCredentialRejection.Revoked, "agent secret", credential);
+        await storage.Set<AgentCredential>().Where(c => c.Id == credential!.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(c => c.UsedAt, now), cancellationToken);
+        return installation;
+    }
+
+    private static AgentCredentialRejection? Rejection(AgentCredential? credential, DateTime now) => credential switch
+    {
+        null => AgentCredentialRejection.Unknown,
+        { RevokedAt: not null } => AgentCredentialRejection.Revoked,
+        { ExpiresAt: { } expires } when expires <= now => AgentCredentialRejection.Expired,
+        { UsedAt: not null } => AgentCredentialRejection.Used,
+        _ => null
+    };
+
+    private T? Refuse<T>(AgentCredentialRejection reason, string kind, AgentCredential? credential) where T : class
+    {
+        metrics?.AgentCredentialRefused(kind == "agent secret" ? "token" : "enroll", reason);
+        _logger.LogWarning("Refused an {Kind}: {Reason} (installation {InstallationId}).", kind, reason, credential?.InstallationId);
+        return null;
+    }
+
+    /// <summary>A new agent secret: <c>vta_</c> and 32 random bytes in base64url.</summary>
+    public static string NewAgentSecret() =>
+        AgentSecretPrefix + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    private const string AgentSecretPrefix = "vta_";
 
     /// <summary>The normalised form a code is hashed in: upper case, without the prefix, separators or spaces.</summary>
     public static string NormaliseCode(string code)
