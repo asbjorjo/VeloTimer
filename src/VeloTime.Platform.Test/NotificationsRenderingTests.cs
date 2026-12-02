@@ -119,9 +119,10 @@ public sealed class NotificationsRenderingTests
 
         await state.MarkSeenAsync(state.Current());
 
-        // Saved with each severity's default option, so the next page load no longer shows them.
-        Assert.Equal([(error.Id, NotificationHideOption.Session), (warning.Id, NotificationHideOption.Good), (info.Id, NotificationHideOption.Good)],
+        // Saved at once (warnings for a day), so the next page load no longer shows them.
+        Assert.Equal([(error.Id, NotificationHideOption.Session), (warning.Id, NotificationHideOption.Day), (info.Id, NotificationHideOption.Good)],
             service.Hides);
+        Assert.NotNull(state.Items.Single(n => n.Id == warning.Id).Hide!.HiddenUntilUtc);
         Assert.All(state.Items, item => Assert.NotNull(item.Hide));
         // Still on screen while being read.
         Assert.Equal(3, state.UnhiddenCount());
@@ -153,7 +154,7 @@ public sealed class NotificationsRenderingTests
         state.SettleSeen();
         await state.MarkSeenAsync([seen]);
 
-        Assert.Equal([(seen.Id, NotificationHideOption.Good)], service.Hides);
+        Assert.Equal([(seen.Id, NotificationHideOption.Day)], service.Hides);
         Assert.Equal(NotificationHideOption.Day, state.Items.Single(n => n.Id == hidden.Id).Hide!.Option);
     }
 

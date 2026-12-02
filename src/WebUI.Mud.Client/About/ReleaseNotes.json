@@ -10,8 +10,8 @@
       "items": [
         {
           "audience": "everyone",
-          "en": "Notices now hide themselves once you have seen them, so you no longer have to close each one. A notice counts as seen when you open the bell, or when its banner has been on screen for a few seconds. It disappears when you move to another page and stays listed under the bell, where you can show it again.",
-          "nb": "Varsler skjules nå av seg selv når du har sett dem, så du slipper å lukke hvert enkelt. Et varsel regnes som sett når du åpner bjella, eller når banneret har vært på skjermen i noen sekunder. Det forsvinner når du går til en annen side, og står fortsatt i listen under bjella, der du kan vise det igjen."
+          "en": "Notices now hide themselves once you have seen them, so you no longer have to close each one. A notice counts as seen when you open the bell, or when its banner has been on screen for a few seconds. It disappears when you move to another page and stays listed under the bell, where you can show it again. Warnings come back the next day if they still apply.",
+          "nb": "Varsler skjules nå av seg selv når du har sett dem, så du slipper å lukke hvert enkelt. Et varsel regnes som sett når du åpner bjella, eller når banneret har vært på skjermen i noen sekunder. Det forsvinner når du går til en annen side, og står fortsatt i listen under bjella, der du kan vise det igjen. Advarsler kommer tilbake neste dag hvis de fortsatt gjelder."
         },
         {
           "audience": "riders",

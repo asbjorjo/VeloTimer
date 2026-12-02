@@ -97,7 +97,7 @@ public sealed class NotificationsState(INotificationsService service, ILogger<No
 
     /// <summary>
     /// The reader has seen these notices (bell opened, or banner on screen for <see cref="SeenAfter"/>). Each one
-    /// not yet hidden is hidden with its severity's default option and saved at once, so it is gone on the next page
+    /// not yet hidden is hidden with <see cref="SeenHideOption"/> and saved at once, so it is gone on the next page
     /// load, but stays on screen until <see cref="SettleSeen"/>. Notices the reader chose to show again are skipped.
     /// </summary>
     public Task MarkSeenAsync(IEnumerable<NotificationDTO> notices)
@@ -106,7 +106,7 @@ public sealed class NotificationsState(INotificationsService service, ILogger<No
         var saves = new List<Task>();
         foreach (var notice in notices)
         {
-            if (!IsActive(notice, now) || NotificationHideOptions.For(notice.Severity) is not [var option, ..]) continue;
+            if (!IsActive(notice, now) || SeenHideOption(notice.Severity) is not { } option) continue;
             NotificationHideDTO hide;
             lock (_gate)
             {
@@ -122,6 +122,14 @@ public sealed class NotificationsState(INotificationsService service, ILogger<No
         }
         return Task.WhenAll(saves);
     }
+
+    /// <summary>
+    /// How a seen notice is hidden: warnings for a day, so a notice that is still current comes back tomorrow;
+    /// info for good; errors for the browser session. Null for a severity readers cannot hide.
+    /// </summary>
+    public static NotificationHideOption? SeenHideOption(NotificationSeverity severity) =>
+        severity == NotificationSeverity.Warning ? NotificationHideOption.Day
+        : NotificationHideOptions.For(severity) is [var option, ..] ? option : null;
 
     /// <summary>The reader moved on: notices hidden because they were seen leave the banner and the badge.</summary>
     public void SettleSeen()

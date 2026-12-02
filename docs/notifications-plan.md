@@ -88,8 +88,8 @@ It stores a choice the visitor made, so it is strictly functional and needs no c
   "Show again". This replaces the profile page's "Show notifications again" section.
 - Notices hide themselves once the reader has seen them (added 2026-12-01, no click on hide needed). Opening the
   bell counts every listed notice as seen; a banner counts as seen after it has been on screen for 5 seconds in a
-  visible tab. A seen notice is hidden with its severity's default option (the X: for good, or for the browser session
-  for errors) and saved at once, so the next page load no longer shows it, but it stays on screen until the reader
+  visible tab. A seen notice is hidden (info for good, warnings for a day, errors for the browser session) and saved at
+  once, so the next page load no longer shows it, but it stays on screen until the reader
   moves on: closing the bell or navigating to another page. A notice the reader shows again is not auto-hidden again
   in that tab. Never during prerender.
 - At most one banner row; with several, the most severe shows with "+N more", which opens the bell.
