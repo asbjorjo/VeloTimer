@@ -1747,7 +1747,7 @@
   <data name="AgentStatusPending" xml:space="preserve"><value>Waiting for enrollment</value></data>
   <data name="AgentStatusActive" xml:space="preserve"><value>Enrolled</value></data>
   <data name="AgentStatusRevoked" xml:space="preserve"><value>Revoked</value></data>
-  <data name="AgentStatusPendingHelp" xml:space="preserve"><value>Registered, but the agent has not enrolled yet. Give the operator an enrollment code to put in the agent's configuration.</value></data>
+  <data name="AgentStatusPendingHelp" xml:space="preserve"><value>Registered, but the agent has not enrolled yet. Its messages are refused until then. Give the operator an enrollment code to put in the agent's configuration.</value></data>
   <data name="AgentStatusActiveHelp" xml:space="preserve"><value>The agent has enrolled and holds its own credential. Issuing a new code replaces that credential once the code is used.</value></data>
   <data name="AgentStatusRevokedHelp" xml:space="preserve"><value>VeloTime refuses messages from this agent and its credentials no longer work. Recorded passings and statistics stay. Reactivate it to issue a new enrollment code.</value></data>
   <data name="AgentIssueCode" xml:space="preserve"><value>New enrollment code</value></data>

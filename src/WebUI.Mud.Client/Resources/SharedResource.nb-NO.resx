@@ -1747,7 +1747,7 @@
   <data name="AgentStatusPending" xml:space="preserve"><value>Venter på innrullering</value></data>
   <data name="AgentStatusActive" xml:space="preserve"><value>Innrullert</value></data>
   <data name="AgentStatusRevoked" xml:space="preserve"><value>Tilbakekalt</value></data>
-  <data name="AgentStatusPendingHelp" xml:space="preserve"><value>Registrert, men agenten har ikke rullert seg inn ennå. Gi operatøren en innrulleringskode som skal inn i agentens oppsett.</value></data>
+  <data name="AgentStatusPendingHelp" xml:space="preserve"><value>Registrert, men agenten har ikke rullert seg inn ennå. Meldingene fra den avvises frem til da. Gi operatøren en innrulleringskode som skal inn i agentens oppsett.</value></data>
   <data name="AgentStatusActiveHelp" xml:space="preserve"><value>Agenten er innrullert og har sin egen nøkkel. En ny kode erstatter den nøkkelen når koden blir brukt.</value></data>
   <data name="AgentStatusRevokedHelp" xml:space="preserve"><value>VeloTime avviser meldinger fra denne agenten, og nøklene dens virker ikke lenger. Registrerte passeringer og statistikk blir værende. Aktiver den igjen for å lage en ny innrulleringskode.</value></data>
   <data name="AgentIssueCode" xml:space="preserve"><value>Ny innrulleringskode</value></data>

@@ -86,6 +86,9 @@ public sealed class AgentOutboxTests : IAsyncLifetime
         await using (var scope = staticHost.Services.CreateAsyncScope())
             await scope.ServiceProvider.GetRequiredService<MessagingService>().SendEventsAsync([Loop("before")]);
         await staticHost.StopAsync();
+        // The stopped host's outbox lock (10 s) would otherwise hold the message back; an agent restarted after a real
+        // outage finds it expired. Waiting for the expiry made this test slow and, on busy CI runners, time out.
+        await Execute(connectionString, "UPDATE agent.smb_outbox SET lock_instance_id = NULL, lock_expires_on = now() - interval '1 minute'");
 
         // After enrolling, the send child bus delivers it, then new messages, in order.
         var sender = new TestSender { Available = true };

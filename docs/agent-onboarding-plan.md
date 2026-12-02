@@ -1,6 +1,6 @@
 # Plan: agent onboarding
 
-Status: approved by the owner 2026-12-02; phases 1 to 3 built (see the "as built" notes below), phase 4 in progress.
+Status: approved by the owner 2026-12-02; phases 1 to 5 built (see the "as built" notes below).
 
 ### Phase 1 as built
 
@@ -74,6 +74,16 @@ Status: approved by the owner 2026-12-02; phases 1 to 3 built (see the "as built
   Timing processor as well as the topology job.
 - The `velotime-migration` chart sets `Agent__ApiUrl` to `http://module-timing-api/` for the legacy agent, whose Secret
   now carries `Agent__EnrollmentCode` instead of the message bus connection string (velotime-infra).
+
+### Phase 5 as built
+
+- The gate accepts `Active` agents only: `Pending` agents are dead-lettered with reason `PendingAgent`, ending the
+  phase 1 deviation. Bootstrap still seeds `x2-sola-dev` and `velotimer-v1` as `Active` for local AppHost runs.
+- Operator runbook [agent-onboarding.md](agent-onboarding.md), including the contract for agents not built on the
+  library; the app developer guide links to it.
+- Owner steps in dev: enroll `velotimer-v1` (its code is in the vault) and `x2-sola-dev` (rebuilt on the phase 4
+  library, keeping its database so its outbox survives), then regenerate the `velotime` runtime rule key, update
+  `velotime-messagebus` and restart the services, so copies of the old key on venue PCs stop working.
 
 ## Goal
 

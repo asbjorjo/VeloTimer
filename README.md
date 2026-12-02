@@ -1065,8 +1065,9 @@ source (`Dummy:ReplaySource:Enabled`, on in Development) shows both modes locall
 ### Agent Enrollment and Tokens
 
 Agents are registered by an administrator (Admin → Timing installations → **Agent access**), and Timing
-dead-letters messages from agents it does not know or that are revoked
-([agent-onboarding-plan.md](docs/agent-onboarding-plan.md)). The Timing API trades the one-time enrollment code
+dead-letters messages from agents that are unknown, not enrolled yet (`Pending`) or revoked. The operator procedure is
+the [agent onboarding runbook](docs/agent-onboarding.md); the design is in
+[agent-onboarding-plan.md](docs/agent-onboarding-plan.md). The Timing API trades the one-time enrollment code
 for a long-lived agent secret and the secret for one-hour Service Bus SAS tokens:
 
 - `POST /api/timing/agents/enroll` with `{ "enrollmentCode": "VT-…" }` returns the agent ID, the agent secret

@@ -317,7 +317,7 @@ public sealed class WorkerHandlerTests
             new VeloTime.Agent.Interface.Messages.Events.LoopStatusV1(DateTime.UtcNow, "loop-1", 0.1),
             CancellationToken.None));
 
-        var installation = new Installation { Id = Guid.NewGuid(), AgentId = "agent-loop" };
+        var installation = new Installation { Id = Guid.NewGuid(), AgentId = "agent-loop", AgentStatus = AgentStatus.Active };
         database.Storage.Add(installation);
         await database.Storage.SaveChangesAsync();
         database.Storage.ChangeTracker.Clear();
@@ -460,7 +460,7 @@ public sealed class WorkerHandlerTests
     public async Task UpdateLastSeen_SkipsStepsSmallerThanTheResolution()
     {
         await using var database = await TimingTestDatabase.CreateAsync();
-        var installation = new Installation { Id = Guid.NewGuid(), AgentId = "agent-seen" };
+        var installation = new Installation { Id = Guid.NewGuid(), AgentId = "agent-seen", AgentStatus = AgentStatus.Active };
         database.Storage.Add(installation);
         await database.Storage.SaveChangesAsync();
         database.Storage.ChangeTracker.Clear();
@@ -485,7 +485,8 @@ public sealed class WorkerHandlerTests
         await using var database = await TimingTestDatabase.CreateAsync();
         var installation = new Installation
         {
-            Id = Guid.NewGuid(), AgentId = "layout-agent", Description = "", TimingSystem = TimingSystem.Unknown
+            Id = Guid.NewGuid(), AgentId = "layout-agent", Description = "", TimingSystem = TimingSystem.Unknown,
+            AgentStatus = AgentStatus.Active
         };
         var existing = new TimingPoint
         {
@@ -562,7 +563,8 @@ public sealed class WorkerHandlerTests
         await using var database = await TimingTestDatabase.CreateAsync();
         database.Storage.Add(new Installation
         {
-            Id = Guid.NewGuid(), AgentId = "layout-cancel-agent", Description = "", TimingSystem = TimingSystem.Unknown
+            Id = Guid.NewGuid(), AgentId = "layout-cancel-agent", Description = "", TimingSystem = TimingSystem.Unknown,
+            AgentStatus = AgentStatus.Active
         });
         await database.Storage.SaveChangesAsync();
 
