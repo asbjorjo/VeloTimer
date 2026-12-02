@@ -16,6 +16,10 @@
     <PageHeader Title="@L["AccessTitle"]" Subtitle="@L["AccessSubtitle"]">
         <Actions>
             <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_loading" aria-label="@L["Refresh"]" /></MudTooltip>
+            @if (_snapshot.PlatformAdministrator)
+            {
+                <MudButton StartIcon="@Icons.Material.Filled.DirectionsBike" Variant="Variant.Outlined" OnClick="BeginCoach" Disabled="_loading" data-testid="access-coach-rider">@L["AccessCoachRider"]</MudButton>
+            }
             <MudButton StartIcon="@Icons.Material.Filled.PersonAdd" Variant="Variant.Outlined" OnClick="BeginGrant" Disabled="@(_loading || Roles.Count == 0)" data-testid="access-grant">@L["AccessGrantDirect"]</MudButton>
             <MudButton StartIcon="@Icons.Material.Filled.Link" Color="Color.Primary" Variant="Variant.Filled" OnClick="BeginInvite" Disabled="@(_loading || Roles.Count == 0)" data-testid="access-invite">@L["AccessInvite"]</MudButton>
         </Actions>
@@ -100,11 +104,22 @@
         </ChildContent>
     </PageSection>
 
-    <EditorDrawer Open="_formOpen" Title="@L[_grantDirect ? "AccessGrantDirect" : "AccessInvite"]" Busy="_busy" OnClose="CloseForm">
+    <EditorDrawer Open="_formOpen" Title="@L[FormTitle]" Busy="_busy" OnClose="CloseForm">
         <ChildContent>
             @if (_formOpen)
             {
                 @if (_formError is not null) { <MudAlert Severity="Severity.Error" Class="mb-4" role="alert">@L[_formError]</MudAlert> }
+                @if (_coachRider)
+                {
+                    <div class="vt-editor-group" data-testid="access-coach-form">
+                        <MudText Typo="Typo.body2">@L["AccessCoachRiderHelp"]</MudText>
+                        <TransponderOwnerPicker Value="_user" ValueChanged="SelectUser" Disabled="_busy" Variant="Variant.Outlined" SearchFunc="SearchUsers"
+                                                LabelKey="AccessCoachRiderPick" SearchLabelKey="AccessUserSearch" HelperTextKey="AccessUserSearchHelp" RequiredErrorKey="AccessUserRequired" />
+                        <MudDatePicker @bind-Date="_ends" Label="@L["AccessEndsOptional"]" Variant="Variant.Outlined" Disabled="_busy" Clearable="true" MinDate="DateTime.Today.AddDays(1)" />
+                    </div>
+                }
+                else
+                {
                 <div class="vt-editor-group">
                     <MudText Typo="Typo.body2">@L["AccessFormScope", ScopeName(_scopeKey)]</MudText>
                     @if (_grantDirect)
@@ -121,12 +136,13 @@
                     }
                     <MudDatePicker @bind-Date="_ends" Label="@L["AccessEndsOptional"]" Variant="Variant.Outlined" Disabled="_busy" Clearable="true" MinDate="DateTime.Today.AddDays(1)" />
                 </div>
+                }
             }
         </ChildContent>
         <Actions>
             <MudButton OnClick="CloseForm" Disabled="_busy">@L["Cancel"]</MudButton>
-            <MudButton StartIcon="@(_grantDirect ? Icons.Material.Filled.PersonAdd : Icons.Material.Filled.Link)" Color="Color.Primary" Variant="Variant.Filled"
-                       OnClick="Submit" Disabled="@(_busy || _role is null || (_grantDirect && _user is null))" data-testid="access-form-submit">@L[_grantDirect ? "AccessGrant" : "AccessCreateInvite"]</MudButton>
+            <MudButton StartIcon="@(_coachRider ? Icons.Material.Filled.DirectionsBike : _grantDirect ? Icons.Material.Filled.PersonAdd : Icons.Material.Filled.Link)" Color="Color.Primary" Variant="Variant.Filled"
+                       OnClick="Submit" Disabled="@(_busy || (_coachRider ? _user is null : _role is null || (_grantDirect && _user is null)))" data-testid="access-form-submit">@L[_coachRider ? "AccessCoachRiderSubmit" : _grantDirect ? "AccessGrant" : "AccessCreateInvite"]</MudButton>
         </Actions>
     </EditorDrawer>
 </MudContainer>
@@ -141,7 +157,8 @@
     private IReadOnlyList<AccessGrantView> _grants = [];
     private IReadOnlyList<AccessInviteDTO> _invites = [];
     private string _scopeKey = PlatformKey;
-    private bool _loading = true, _busy, _formOpen, _grantDirect, _includeRevoked;
+    private bool _loading = true, _busy, _formOpen, _grantDirect, _coachRider, _includeRevoked;
+    private string FormTitle => _coachRider ? "AccessCoachRider" : _grantDirect ? "AccessGrantDirect" : "AccessInvite";
     private string? _error, _formError, _role;
     private TransponderOwnerView? _user;
     private DateTime? _ends;
@@ -255,9 +272,12 @@
     private void BeginInvite() => Begin(false);
     private void BeginGrant() => Begin(true);
 
-    private void Begin(bool direct)
+    /// <summary>Platform admins make themselves coach of any rider, without an invite (testing the coach views).</summary>
+    private void BeginCoach() => Begin(false, coach: true);
+
+    private void Begin(bool direct, bool coach = false)
     {
-        _grantDirect = direct; _role = Roles.Count == 1 ? Roles[0].Name : null; _user = null; _ends = null; _formError = null; _formStart = FormState; _formOpen = true;
+        _grantDirect = direct; _coachRider = coach; _role = Roles.Count == 1 ? Roles[0].Name : null; _user = null; _ends = null; _formError = null; _formStart = FormState; _formOpen = true;
     }
 
     /// <summary>The grant ends at the start of the chosen day, UTC.</summary>
@@ -265,21 +285,26 @@
 
     private async Task Submit()
     {
-        if (_busy || _role is null) return;
+        if (_busy || (_role is null && !_coachRider)) return;
         _formError = null;
         var (type, id) = Scope;
-        if (_grantDirect && _user is null) { _formError = "AccessUserRequired"; return; }
+        if ((_grantDirect || _coachRider) && _user is null) { _formError = "AccessUserRequired"; return; }
         _busy = true;
         try
         {
-            if (_grantDirect)
+            if (_coachRider)
             {
-                await AccessService.GrantAsync(new GrantAccessRequest(_user!.UserId, _role, type, id, EndsUtc), _lifetime.Token);
+                await AccessService.CoachRiderAsync(new CoachRiderRequest(_user!.UserId, EndsUtc), _lifetime.Token);
+                Snackbar.Add(L["AccessCoachRiderDone", _user.ProfileName ?? $"{_user.FirstName} {_user.LastName}".Trim()], Severity.Success);
+            }
+            else if (_grantDirect)
+            {
+                await AccessService.GrantAsync(new GrantAccessRequest(_user!.UserId, _role!, type, id, EndsUtc), _lifetime.Token);
                 Snackbar.Add(L["AccessGranted"], Severity.Success);
             }
             else
             {
-                _created = await AccessService.CreateInviteAsync(new CreateAccessInviteRequest(_role, type, id, EndsUtc), _lifetime.Token);
+                _created = await AccessService.CreateInviteAsync(new CreateAccessInviteRequest(_role!, type, id, EndsUtc), _lifetime.Token);
             }
             _formOpen = false;
             await Load();

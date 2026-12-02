@@ -155,9 +155,9 @@ public sealed class PlatformServiceTests
             snapshot.Permissions.Select(entry => entry.Permission).Order());
         Assert.All(snapshot.Permissions, entry => Assert.Equal(AccessObjectTypes.Platform, entry.ObjectType));
         Assert.Equal(timingStatus, (await client.GetAsync("/timing")).StatusCode);
-        // The break-glass role never needs Access; every other caller's grants are looked up.
-        if (platformAdministrator) Assert.Equal(0, source.Calls);
-        else Assert.True(source.Calls > 0, "The caller's grants were never loaded.");
+        // Every human caller's grants are looked up, the break-glass role too (coach grants an admin gave themselves);
+        // the realm role alone still makes the platform admin, so an unavailable Access never locks it out.
+        Assert.True(source.Calls > 0, "The caller's grants were never loaded.");
 
         foreach (var invalidAudience in new[] { "untrusted-api", "velotime.api", "https://another-environment.example", audience + "/", null })
         {

@@ -82,7 +82,8 @@ the WebAssembly client evaluates the same `AccessPolicies`. The coach routes and
 
 Anyone who may invite to an object may also grant directly to an existing account (`POST /api/access/grants`): platform
 admins on the platform and any facility, facility admins on their own facility, and riders (the `coach` role) on
-themselves. Platform admins still cannot hand out coach access to someone else's data (decision 2). On `/admin/access`
+themselves. Platform admins still cannot hand out coach access to someone else's data (decision 2), but they may grant
+themselves `coach` on any rider without an invite, for testing (see [Coach access](#coach-access-phase-3)). On `/admin/access`
 the "Add person" form searches people with `GET /api/admin/access/users?query=&offset=` (`Access.Admin`, 2 to 100
 characters, 10 enabled accounts per page from Keycloak's `search` over name, username and email). Results carry the
 user id, the Statistics profile name when the caller may resolve it (platform admins) and the Keycloak first and last
@@ -135,6 +136,13 @@ create, list or revoke these, and the coach can leave (revoke their own grant). 
 pages read-only (decision 5). Platform admins get no coach view without an invite (decision 2), so rider reads check
 `AccessSnapshotDTO.HasGrantOn("rider.view", AccessScope.Rider(riderId))`, which ignores platform admin and platform
 entries; the rider themself always passes.
+
+A platform admin (the `platform-admin` grant or the `velotime-admin` realm role) may make themselves coach of any
+rider without the rider's invite or consent, for testing: `POST /api/access/grants` with `userId` = the admin and
+`role` = `coach` (any other subject is still 403). On `/admin/access` this is "Coach a rider" (BFF
+`POST /api/admin/access/coached-riders` with `CoachRiderRequest(riderId, expiresAt?)`). It is an ordinary coach
+grant: it shows in the rider's coach list and coach history, the rider can remove it, and the admin leaves from
+Account → Privacy. Snapshots of realm-role admins now load their Access grants too, so the grant takes effect for them.
 
 Statistics adds rider-scoped reads with the same shapes as the `/me` routes:
 

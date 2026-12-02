@@ -177,6 +177,27 @@ public sealed class AccessAuditRenderingTests
     }
 
     [Fact]
+    public async Task AccessPage_LetsPlatformAdminsCoachARider()
+    {
+        var access = PlatformServiceTests.TestProxy.Create<IAccessAdministrationService>((method, _) => method.Name switch
+        {
+            nameof(IAccessAdministrationService.ListGrantsAsync) => (IReadOnlyList<AccessGrantView>)[],
+            nameof(IAccessAdministrationService.ListInvitesAsync) => (IReadOnlyList<AccessInviteDTO>)[],
+            _ => throw new NotSupportedException(method.Name)
+        });
+        await using var test = new Harness<AccessPage>(access, TestAccessRendering.PlatformAdministrator());
+        await test.Begin();
+        // The form itself (rider picker, end date) is covered by the UI check in the PR; this renderer can't host pickers.
+        Assert.Single(test.Buttons("Coach a rider"));
+        test.Renderer.Check();
+
+        await using var facilityAdmin = new Harness<AccessPage>(access,
+            TestAccessRendering.FacilityUser((AccessPermissions.AccessManage, Guid.Parse("11111111-1111-1111-1111-111111111111"))));
+        await facilityAdmin.Begin();
+        Assert.Empty(facilityAdmin.Buttons("Coach a rider"));
+    }
+
+    [Fact]
     public async Task AccessPage_ShowsAuditErrorsWithTheirMessage()
     {
         var access = PlatformServiceTests.TestProxy.Create<IAccessAdministrationService>((method, _) => method.Name switch

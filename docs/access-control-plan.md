@@ -161,7 +161,8 @@ Confirmed by the owner on 2026-11-30.
    possible.
 2. **Platform admins and private data:** private riders' data is visible to platform admins only in existing admin
    tools (entries list, recompute), not in the rider pages; a platform admin who wants the coach view needs an
-   invite like anyone else.
+   invite like anyone else. Exception (owner, 2026-12-02, for testing): a platform admin may grant themselves the
+   coach role on any rider without an invite; the rider sees and can revoke it like any coach.
 3. **Finding people when granting a role:** single-use invite links (7 days) for both facility roles and coaches, or a
    direct grant to an existing account (owner, 2026-12-01): admins on `/admin/access` search people by name, username
    or email (results show names only), and riders add a coach by exact email. Anyone who may invite may grant

@@ -1738,4 +1738,9 @@
   <data name="PersonalBestRankBySpeed" xml:space="preserve"><value>Rundelengden varierer mellom baner, så runder rangeres etter fart.</value></data>
   <data name="PersonalBestsLoadFailed" xml:space="preserve"><value>Kunne ikke laste de personlige rekordene dine.</value></data>
   <data name="PersonalBestsByDistance" xml:space="preserve"><value>Beste per distanse</value></data>
+  <data name="AccessCoachRider" xml:space="preserve"><value>Bli trener for rytter</value></data>
+  <data name="AccessCoachRiderHelp" xml:space="preserve"><value>Kun plattformadministratorer: bli trener for hvilken som helst rytter uten invitasjon, for å teste trenervisningene. Rytteren ser deg blant trenerne sine og kan fjerne deg. Avslutt under Konto → Personvern.</value></data>
+  <data name="AccessCoachRiderPick" xml:space="preserve"><value>Rytter</value></data>
+  <data name="AccessCoachRiderSubmit" xml:space="preserve"><value>Bli trener</value></data>
+  <data name="AccessCoachRiderDone" xml:space="preserve"><value>Du er nå trener for {0}. Øktene finner du under Mine økter.</value></data>
 </root>

@@ -71,10 +71,17 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
     {
         AccessObjectTypes.Platform => actor.Snapshot.Has(AccessPermissions.AccessManage, AccessScope.Platform),
         AccessObjectTypes.Facility => objectId is { } facility && actor.Snapshot.Has(AccessPermissions.AccessManage, AccessScope.Facility(facility)),
-        // Only riders share their own data (decision 2: platform admins need an invite like anyone else).
+        // Only riders share their own data (decision 2). Platform admins may only coach themselves in, see IsAdminSelfCoach.
         AccessObjectTypes.Rider => objectId == actor.UserId,
         _ => false
     };
+
+    /// <summary>
+    /// A platform admin granting themselves the coach role on a rider: allowed on any rider without an invite, so admins
+    /// can test the coach views. The grant shows in the rider's coach list and history, and the rider can revoke it.
+    /// </summary>
+    public static bool IsAdminSelfCoach(AccessActor actor, AccessRoleDefinition role, Guid subject) =>
+        actor.IsPlatformAdministrator && role.Name == AccessRoles.Coach && subject == actor.UserId;
 
     /// <summary>Whether <paramref name="actor"/> may list the grants and invites on an object.</summary>
     public static bool CanView(AccessActor actor, string objectType, Guid? objectId) => objectType switch
@@ -123,8 +130,9 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
     public async Task<AccessGrantDTO> GrantAsync(AccessActor actor, CreateAccessGrantRequest request, CancellationToken cancellationToken)
     {
         var role = ValidateTarget(request.Role, request.ObjectType, request.ObjectId);
-        // Anyone who manages the object may grant directly to an existing user, like an invite (decision 3).
-        if (!CanManage(actor, role, request.ObjectId)) throw Forbidden();
+        // Anyone who manages the object may grant directly to an existing user, like an invite (decision 3). Platform
+        // admins may also make themselves coach of any rider without the rider's consent (testing); never someone else.
+        if (!CanManage(actor, role, request.ObjectId) && !IsAdminSelfCoach(actor, role, request.UserId)) throw Forbidden();
         if (request.UserId == Guid.Empty) throw new AccessException(AccessProblemCodes.ScopeMismatch, 400, "A user id is required.");
         if (role.ObjectType == AccessObjectTypes.Rider && request.UserId == request.ObjectId)
             throw new AccessException(AccessProblemCodes.ScopeMismatch, 400, "Riders always see their own data.");

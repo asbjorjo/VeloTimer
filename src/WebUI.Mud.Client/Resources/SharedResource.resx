@@ -1738,4 +1738,9 @@
   <data name="PersonalBestRankBySpeed" xml:space="preserve"><value>Lap length differs between tracks, so laps rank by speed.</value></data>
   <data name="PersonalBestsLoadFailed" xml:space="preserve"><value>Your personal bests could not be loaded.</value></data>
   <data name="PersonalBestsByDistance" xml:space="preserve"><value>Best per distance</value></data>
+  <data name="AccessCoachRider" xml:space="preserve"><value>Coach a rider</value></data>
+  <data name="AccessCoachRiderHelp" xml:space="preserve"><value>Platform admins only: become coach of any rider without an invite, to test the coach views. The rider sees you among their coaches and can remove you. Leave under Account → Privacy.</value></data>
+  <data name="AccessCoachRiderPick" xml:space="preserve"><value>Rider</value></data>
+  <data name="AccessCoachRiderSubmit" xml:space="preserve"><value>Coach rider</value></data>
+  <data name="AccessCoachRiderDone" xml:space="preserve"><value>You now coach {0}. Their sessions are under My sessions.</value></data>
 </root>

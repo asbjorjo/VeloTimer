@@ -86,7 +86,7 @@ public sealed class AccessPermissionMatrixTests
         ["coach on R"] = (User, [Grant("coach", "rider", RiderR)],
             new(["Administration.References"], [], [], [], ["rider.view"], [], true)),
 
-        // Break-glass realm role: a platform admin from the token alone (no Access call), no coach view.
+        // Break-glass realm role: a platform admin from the token, no coach view without a coach grant.
         ["velotime-admin realm role"] = (() => User("velotime-admin"), [],
             Everywhere(Policies, Permissions)),
 
