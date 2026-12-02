@@ -37,6 +37,10 @@ database:
   password: ""
 secrets:
   MessageBus: ""
+  # Manage-rights connection string: the live processor then owns the per-agent subscriptions on
+  # velotime-agent-control. Empty leaves them to the agents. With existingSecret, add
+  # ConnectionStrings__MessageBusManagement to that Secret instead.
+  MessageBusManagement: ""
 image:
   tag: 3.0.0.alpha.11
   pullPolicy: Always

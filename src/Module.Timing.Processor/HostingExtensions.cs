@@ -118,6 +118,8 @@ public static class StartupExtensions
         }
 
         services.AddHostedService<PassingReplayExpiryWorker>();
+        // Per-agent control subscriptions follow the agents' registration (docs/agent-onboarding-plan.md, section 4).
+        builder.AddAgentSubscriptionReconciler();
         // Loop health gauges (docs/loop-health-plan.md Phase 3).
         services.AddOptions<LoopHealthMonitorOptions>()
             .Bind(configuration.GetSection(LoopHealthMonitorOptions.Section))
