@@ -307,6 +307,21 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
         return ToDto(response);
     });
     public Task DeleteInstallationAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken); await ExecuteNoContent(() => timing.DeleteManagedInstallationAsync(id, cancellationToken)); return true; });
+    public Task<Timing.EnrollmentCodeDTO> IssueAgentEnrollmentCodeAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
+        return ToDto(await timing.IssueAgentEnrollmentCodeAsync(id, cancellationToken));
+    });
+    public Task<Timing.InstallationDTO> RevokeAgentAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
+        return ToDto(await timing.RevokeAgentAsync(id, cancellationToken));
+    });
+    public Task<Timing.EnrollmentCodeDTO> ReactivateAgentAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
+        return ToDto(await timing.ReactivateAgentAsync(id, cancellationToken));
+    });
     public Task RefreshInstallationCapabilitiesAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken); await ExecuteNoContent(() => timing.RefreshInstallationCapabilitiesAsync(id, cancellationToken)); return true; });
     public Task<IReadOnlyList<Timing.PassingReplayRequestDTO>> GetPassingReplaysAsync(Guid installationId, CancellationToken cancellationToken = default) => Execute<IReadOnlyList<Timing.PassingReplayRequestDTO>>(async () =>
     {
@@ -348,11 +363,17 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
         return new()
         {
             Id = installation.Id, AgentId = installation.AgentId, FacilityId = installation.FacilityId, Description = installation.Description,
+            AgentStatus = string.IsNullOrEmpty(installation.AgentStatus) ? "Pending" : installation.AgentStatus,
+            EnrollmentCodeExpiresAtUtc = installation.EnrollmentCodeExpiresAtUtc?.UtcDateTime,
             LastSeen = installation.LastSeen?.UtcDateTime, TimingSystem = new Timing.TimingSystemDTO { Name = installation.TimingSystem.Name },
             TimingPoints = installation.TimingPoints.Select(ToDto).ToList(),
             Capabilities = ToDto(installation.Capabilities)
         };
     }
+    private static Timing.EnrollmentCodeDTO ToDto(VeloTime.Module.Timing.Client.EnrollmentCodeDTO code) =>
+        code is null || string.IsNullOrWhiteSpace(code.Code) || string.IsNullOrWhiteSpace(code.AgentId)
+            ? throw new InvalidDataException("The enrollment code response is invalid.")
+            : new() { AgentId = code.AgentId, Code = code.Code, ExpiresAtUtc = code.ExpiresAtUtc.UtcDateTime };
     private static Timing.PassingReplayRequestDTO ToDto(VeloTime.Module.Timing.Client.PassingReplayRequestDTO replay)
     {
         if (replay is null || replay.RequestId == Guid.Empty) throw new InvalidDataException("The passing replay response is invalid.");

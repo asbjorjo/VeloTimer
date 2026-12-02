@@ -31,7 +31,9 @@
     {
         @if (_installation is not null)
         {
-            var (tone, statusText) = Status(_installation.LastSeen);
+            var (tone, statusText) = _installation.AgentStatus == "Revoked" ? (StatusTone.Error, L["AgentStatusRevoked"].Value)
+                : _installation is { AgentStatus: "Pending", LastSeen: null } ? (StatusTone.Warning, L["AgentStatusPending"].Value)
+                : Status(_installation.LastSeen);
             <div class="vt-tiles">
                 <StatTile Label="@L["Status"]" Value="@statusText" Tone="tone" TestId="installation-status" />
                 <StatTile Label="@L["LastSeen"]" Value="@(_installation.LastSeen is { } seen ? Display.ShortTimestamp(new DateTimeOffset(DateTime.SpecifyKind(seen, DateTimeKind.Utc))) : "-")" Tone="StatusTone.Info" />
@@ -81,6 +83,9 @@
             </AdminTable>
                 </ChildContent>
             </PageSection>
+            </MudTabPanel>
+            <MudTabPanel Text="@L["AgentAccess"]" ID="@("access")">
+                <PageSection><AgentEnrollmentPanel Installation="_installation" CanManage="CanManageInstallation" Disabled="@(_busy || _pointEditing)" OnChanged="() => Load(false)" /></PageSection>
             </MudTabPanel>
             <MudTabPanel Text="@L["AgentCapabilities"]" ID="@("capabilities")">
                 <PageSection><AgentCapabilitiesPanel InstallationId="_installation.Id" Report="_installation.Capabilities" Disabled="_busy" /></PageSection>
@@ -176,6 +181,10 @@
     /// </summary>
     private IEnumerable<Facility> FacilityOptions => _facilities.Where(facility => facility.Id == _installation?.FacilityId ||
         _access.OnFacility(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage, facility.Id));
+    /// <summary>Unassigned installations are the platform's (api/timing-loop-health-contract.md "Access").</summary>
+    private bool CanManageInstallation => _installation is { } installation && (installation.FacilityId == Guid.Empty
+        ? _access.OnPlatform(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage)
+        : _access.OnFacility(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage, installation.FacilityId));
     private readonly CancellationTokenSource _lifetime = new();
     private IDisposable? _unsavedRegistration;
     private IReadOnlyList<Facility> _facilities = [];
