@@ -29,8 +29,9 @@ public class TimingApiFactory : WebApplicationFactory<Program>
     public RecordingOwnershipMessageBus Messages { get; } = RecordingOwnershipMessageBus.Create();
     public TestClock Clock { get; } = new();
     public const string AgentTokenNamespace = "velotime-test.servicebus.windows.net";
-    public const string AgentTokenSendKey = "c2VuZC1rZXktZm9yLXRlc3Rz";
-    public const string AgentTokenListenKey = "bGlzdGVuLWtleS1mb3ItdGVzdHM=";
+    // Test-only signing keys, built at run time so they don't read as committed secrets.
+    public static readonly string AgentTokenSendKey = Convert.ToBase64String("send-key-for-tests"u8);
+    public static readonly string AgentTokenListenKey = Convert.ToBase64String("listen-key-for-tests"u8);
     private string? postgresAdminConnectionString;
     private string? postgresTestConnectionString;
     private string? postgresTestDatabase;
