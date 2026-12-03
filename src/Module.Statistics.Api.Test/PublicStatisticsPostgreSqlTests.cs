@@ -356,6 +356,41 @@ public sealed class PublicStatisticsPostgreSqlTests
         Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
     }
 
+    [PublicStatisticsPostgreSqlFact]
+    public async Task Results_CacheFacilityAndItemKeysButLookUpMissingOnesAgain()
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres: true);
+        var config = Config();
+        await host.SeedAsync(Entry(config, 1, Profile("Visible")));
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        Assert.Single((await Get(client, Request(config))).Items);
+
+        host.Sql.Commands.Clear();
+        Assert.Single((await Get(client, Request(config))).Items);
+        // No key lookups, and the entry queries compare constant keys instead of key subqueries.
+        Assert.DoesNotContain(host.Sql.Commands, command =>
+            !command.Text.Contains("statistics_entry", StringComparison.Ordinal) &&
+            command.Text.Contains("FROM statistics.statistics_facility", StringComparison.Ordinal));
+        Assert.All(EntryCommands(host), command => Assert.DoesNotContain("SELECT s1.key", command.Text));
+
+        // A facility asked for before its first entry is not remembered as missing.
+        var later = Config();
+        later.CoursePointStart = Guid.NewGuid();
+        later.CoursePointEnd = Guid.NewGuid();
+        host.Points.Facilities[later.CoursePointStart] = PublicStatisticsTestHost.OtherFacility;
+        host.Points.Facilities[later.CoursePointEnd] = PublicStatisticsTestHost.OtherFacility;
+        await host.SeedAsync(later);
+        var elsewhere = new GetPublicStatisticsResultsRequest(PublicStatisticsTestHost.OtherFacility, later.StatisticsItem.Id, later.Id);
+        Assert.Empty((await Get(client, elsewhere)).Items);
+        await host.MutateAsync(async db =>
+        {
+            db.Attach(later);
+            db.Add(Entry(later, 2, Profile("Later"), facility: PublicStatisticsTestHost.OtherFacility));
+            await Task.CompletedTask;
+        });
+        Assert.Single((await Get(client, elsewhere)).Items);
+    }
+
     private static SimpleStatisticsItemConfig Config() =>
         PublicStatisticsDiscoveryTests.Simple(new StatisticsItem { Id = Guid.NewGuid(), Name = "Lap", Distance = 250 });
 

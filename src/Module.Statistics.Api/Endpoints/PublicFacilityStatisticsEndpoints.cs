@@ -35,7 +35,7 @@ internal static class PublicFacilityStatisticsEndpoints
     // Explicit string parameters document the wire contract in OpenAPI/NSwag; parsing uses the raw
     // single-valued query so malformed or duplicate values produce a 400 ValidationProblem.
     private static async Task<Results<Ok<PublicLatestEntriesDTO>, ValidationProblem, ProblemHttpResult>> GetLatest(
-        HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken,
+        HttpContext http, StatisticsDbContext storage, StatisticsKeyCache keys, FacilityGate gate, CancellationToken cancellationToken,
         string facilityId, string? itemId = null, string? limit = null)
     {
         http.Response.Headers.CacheControl = "no-store";
@@ -44,12 +44,13 @@ internal static class PublicFacilityStatisticsEndpoints
             return TypedResults.ValidationProblem(errors);
         if (!await gate.AllowsAsync(request!.FacilityId, cancellationToken)) return FacilityInactive.Problem();
 
-        // Keys as scalar subqueries, so the newest rows are read in order from the (facility, item, time) index
-        // instead of sorting every entry of the item at the facility.
-        var facilityKey = storage.Set<StatisticsFacility>().Where(f => f.Id == request!.FacilityId).Select(f => f.Key);
-        var itemKey = storage.Set<StatisticsItem>().Where(i => i.Id == request!.StatisticsItemId).Select(i => i.Key);
+        // Constant keys, so the newest rows are read in order from the (facility, item, time) index instead of
+        // sorting every entry of the item at the facility.
+        if (await keys.FacilityKeyAsync(storage, request!.FacilityId, cancellationToken) is not { } facilityKey ||
+            await keys.ItemKeyAsync(storage, request.StatisticsItemId, cancellationToken) is not { } itemKey)
+            return TypedResults.Ok(new PublicLatestEntriesDTO([]));
         var rows = await PublicEntries(storage)
-            .Where(entry => entry.FacilityKey == facilityKey.First() && entry.StatisticsItemKey == itemKey.First())
+            .Where(entry => entry.FacilityKey == facilityKey && entry.StatisticsItemKey == itemKey)
             .OrderByDescending(entry => entry.TimeEnd).ThenByDescending(entry => entry.Id)
             .Take(request.Limit)
             .Select(entry => new
