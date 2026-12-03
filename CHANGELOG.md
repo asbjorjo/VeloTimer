@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.1.0-alpha.149"></a>
+## [2.1.0-alpha.149](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.149) (2026-12-03)
+
+### Bug Fixes
+
+* **displays:** use the shared distance rule and full-width headings on info screens ([#319](https://www.github.com/asbjorjo/VeloTimer/issues/319)) ([e57bf8c](https://www.github.com/asbjorjo/VeloTimer/commit/e57bf8ca107e93694594aa4a9a406bf802405f8c))
+
 <a name="2.1.0-alpha.148"></a>
 ## [2.1.0-alpha.148](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.1.0-alpha.148) (2026-12-03)
 
