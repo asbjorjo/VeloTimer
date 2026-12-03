@@ -97,6 +97,14 @@ public enum DisplayResultColumn
     [JsonStringEnumMemberName("clockTime")] ClockTime = 4
 }
 
+/// <summary>Result threshold: <c>better</c> keeps times strictly below the value, <c>worse</c> strictly above.</summary>
+[JsonConverter(typeof(DisplayEnumConverter<DisplayThresholdDirection>))]
+public enum DisplayThresholdDirection
+{
+    [JsonStringEnumMemberName("better")] Better = 1,
+    [JsonStringEnumMemberName("worse")] Worse = 2
+}
+
 [JsonConverter(typeof(DisplayEnumConverter<DisplayLapMeasure>))]
 public enum DisplayLapMeasure
 {
@@ -181,6 +189,8 @@ public static class DisplayLimits
     public const string DefaultTimeZone = "Europe/Oslo";
     public const int MaximumLastNDays = 366;
     public const int MaximumHighlightSeconds = 3_600;
+    /// <summary>Largest result threshold in seconds (one day); thresholds keep millisecond precision.</summary>
+    public const int MaximumThresholdSeconds = 86_400;
     public const int MinimumColumnCount = 1;
     public const int MaximumColumnCount = 3;
     /// <summary>Longest activity period Statistics summarises (GET /api/statistics/activity).</summary>

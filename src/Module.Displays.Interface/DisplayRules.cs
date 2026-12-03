@@ -218,7 +218,7 @@ public static partial class DisplayRules
             else if (columns.Any(c => !Enum.IsDefined(c))) e[path + ".columns"] = [Invalid];
             else if (columns.Distinct().Count() != columns.Count) e[path + ".columns"] = [Duplicate];
             else if (kind == DisplayPanelKind.Leaderboard && columns.Contains(DisplayResultColumn.Split)) e[path + ".columns"] = [NotAllowed];
-            normalised = normalised with { Columns = columns.ToArray() };
+            normalised = normalised with { Columns = columns.ToArray(), Threshold = Threshold(e, path + ".threshold", settings.Threshold) };
         }
         if (kind == DisplayPanelKind.LatestResults)
         {
@@ -243,6 +243,21 @@ public static partial class DisplayRules
             normalised = normalised with { AssetId = settings.AssetId, Fit = fit };
         }
         return normalised;
+    }
+
+    /// <summary>Optional; seconds are rounded to milliseconds and must be above 0 and at most a day.</summary>
+    private static DisplayThresholdDTO? Threshold(Dictionary<string, string[]> e, string path, DisplayThresholdDTO? threshold)
+    {
+        if (threshold is null) return null;
+        if (!Enum.IsDefined(threshold.Direction)) e[path + ".direction"] = [Invalid];
+        if (!double.IsFinite(threshold.Seconds))
+        {
+            e[path + ".seconds"] = [Invalid];
+            return threshold;
+        }
+        var seconds = Math.Round(threshold.Seconds, 3, MidpointRounding.AwayFromZero);
+        if (seconds <= 0 || seconds > DisplayLimits.MaximumThresholdSeconds) e[path + ".seconds"] = [OutOfRange];
+        return threshold with { Seconds = seconds };
     }
 
     private static DisplayPeriodDTO? Period(Dictionary<string, string[]> e, string path, DisplayPeriodDTO? period)

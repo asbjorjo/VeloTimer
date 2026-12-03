@@ -183,6 +183,9 @@ public sealed class DisplayPanelDraft
     public Guid? AssetId { get; set; }
     public DisplayImageFit Fit { get; set; } = DisplayImageFit.Fit;
     public int? HighlightSeconds { get; set; }
+    /// <summary>Null: no threshold (all results are shown).</summary>
+    public DisplayThresholdDirection? ThresholdDirection { get; set; }
+    public double? ThresholdSeconds { get; set; }
 
     // A loaded custom period's UTC bounds and the dates and times shown for them. A bound whose date and time fields
     // are unchanged is sent back as loaded, so a bound off the minute (set through the API), or one that lands in a
@@ -197,6 +200,7 @@ public sealed class DisplayPanelDraft
     public bool HasItem => Kind is DisplayPanelKind.LatestResults or DisplayPanelKind.Leaderboard;
     public bool HasPeriod => Kind is DisplayPanelKind.Leaderboard or DisplayPanelKind.LapTotals or DisplayPanelKind.Activity;
     public bool HasColumns => Kind is DisplayPanelKind.LatestResults or DisplayPanelKind.Leaderboard;
+    public bool HasThreshold => Kind is DisplayPanelKind.LatestResults or DisplayPanelKind.Leaderboard;
     public IEnumerable<DisplayResultColumn> ColumnChoices =>
         Kind == DisplayPanelKind.Leaderboard ? AllColumns.Where(column => column != DisplayResultColumn.Split) : AllColumns;
 
@@ -222,7 +226,8 @@ public sealed class DisplayPanelDraft
         {
             Id = panel.Id, Slot = panel.Slot, Kind = panel.Kind, Title = panel.Title, ItemId = settings.ItemId, Rows = settings.Rows,
             Measure = settings.Measure ?? DisplayLapMeasure.Laps, ColumnCount = settings.ColumnCount ?? 1, Text = settings.Text,
-            AssetId = settings.AssetId, Fit = settings.Fit ?? DisplayImageFit.Fit, HighlightSeconds = settings.HighlightSeconds
+            AssetId = settings.AssetId, Fit = settings.Fit ?? DisplayImageFit.Fit, HighlightSeconds = settings.HighlightSeconds,
+            ThresholdDirection = settings.Threshold?.Direction, ThresholdSeconds = settings.Threshold?.Seconds
         };
         if (settings.Columns is { } columns) draft.Columns = [.. columns];
         if (settings.Period is { } period)
@@ -253,9 +258,10 @@ public sealed class DisplayPanelDraft
     {
         var settings = Kind switch
         {
-            DisplayPanelKind.LatestResults => new DisplayPanelSettingsDTO(ItemId: ItemId, Rows: Rows, Columns: Columns.ToArray(), HighlightSeconds: HighlightSeconds),
+            DisplayPanelKind.LatestResults => new DisplayPanelSettingsDTO(ItemId: ItemId, Rows: Rows, Columns: Columns.ToArray(),
+                HighlightSeconds: HighlightSeconds, Threshold: Threshold),
             DisplayPanelKind.Leaderboard => new DisplayPanelSettingsDTO(ItemId: ItemId, Period: Period(zone), Rows: Rows,
-                Columns: Columns.Where(column => column != DisplayResultColumn.Split).ToArray()),
+                Columns: Columns.Where(column => column != DisplayResultColumn.Split).ToArray(), Threshold: Threshold),
             DisplayPanelKind.LapTotals => new DisplayPanelSettingsDTO(Period: Period(zone), Rows: Rows, Measure: Measure, ColumnCount: ColumnCount),
             DisplayPanelKind.Activity => new DisplayPanelSettingsDTO(Period: Period(zone)),
             DisplayPanelKind.Text => new DisplayPanelSettingsDTO(Text: Text),
@@ -264,6 +270,14 @@ public sealed class DisplayPanelDraft
         };
         return new(Slot, Kind, settings, string.IsNullOrWhiteSpace(Title) ? null : Title, Id);
     }
+
+    /// <summary>
+    /// The threshold to send: none when off. A direction without seconds is sent with 0 so the server's out_of_range
+    /// error lands on the seconds field instead of the threshold quietly switching off.
+    /// </summary>
+    private DisplayThresholdDTO? Threshold => ThresholdDirection is { } direction
+        ? new DisplayThresholdDTO(direction, ThresholdSeconds ?? 0)
+        : null;
 
     private DisplayPeriodDTO Period(TimeZoneInfo zone) => PeriodKind switch
     {

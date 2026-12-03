@@ -387,6 +387,27 @@
                                 @if (PanelErr("settings.columns") is { } columnsError) { <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@columnsError</MudText> }
                             </fieldset>
                         }
+                        @if (panel.HasThreshold)
+                        {
+                            <div class="vt-display-form-grid">
+                                <MudSelect T="DisplayThresholdDirection?" @bind-Value="panel.ThresholdDirection" Label="@L["DisplaysThreshold"]" Variant="Variant.Outlined"
+                                           ToStringFunc="@(d => d is { } direction ? L["DisplaysThreshold" + direction].Value : L["DisplaysThresholdOff"].Value)"
+                                           Error="@PanelHas("settings.threshold.direction")" ErrorText="@PanelErr("settings.threshold.direction")" data-testid="display-threshold-direction">
+                                    <MudSelectItem T="DisplayThresholdDirection?" Value="@((DisplayThresholdDirection?)null)">@L["DisplaysThresholdOff"]</MudSelectItem>
+                                    @foreach (var direction in Enum.GetValues<DisplayThresholdDirection>())
+                                    {
+                                        <MudSelectItem T="DisplayThresholdDirection?" Value="@((DisplayThresholdDirection?)direction)">@L["DisplaysThreshold" + direction]</MudSelectItem>
+                                    }
+                                </MudSelect>
+                                @if (panel.ThresholdDirection is not null)
+                                {
+                                    <MudNumericField T="double?" @bind-Value="panel.ThresholdSeconds" Label="@L["DisplaysThresholdSeconds"]" Variant="Variant.Outlined"
+                                                     Min="0" Max="DisplayLimits.MaximumThresholdSeconds" Step="0.1" Format="0.###"
+                                                     Error="@PanelHas("settings.threshold.seconds")" ErrorText="@PanelErr("settings.threshold.seconds")" data-testid="display-threshold-seconds" />
+                                }
+                            </div>
+                            <MudText Typo="Typo.caption" Class="vt-muted">@L[panel.Kind == DisplayPanelKind.Leaderboard ? "DisplaysThresholdLeaderboardHelp" : "DisplaysThresholdHelp"]</MudText>
+                        }
                         @if (panel.Kind == DisplayPanelKind.LatestResults)
                         {
                             <MudNumericField T="int?" @bind-Value="panel.HighlightSeconds" Label="@L["DisplaysHighlightSeconds"]" Variant="Variant.Outlined" Min="0" Max="DisplayLimits.MaximumHighlightSeconds"

@@ -89,16 +89,22 @@ required, likewise; every query parameter is single-valued and known to the endp
 from 1 to 50; `from` and `to` are ISO 8601 timestamps with an explicit offset or `Z` (normalized to UTC; a local
 time without offset is rejected), and when both are given `from < to`. The window is `[from, to)` on the
 entry's `TimeEnd`; an omitted bound is open. An unknown item at the facility returns 200 with an empty list.
+`latest` and `leaderboard` also take optional duration thresholds `durationBelow` and `durationAbove`: seconds as
+an invariant decimal (`12` or `12.5`, no exponent), above 0 and at most 86 400, strict (`durationBelow=12` keeps
+11.999 s, not 12 s); with both, `durationAbove < durationBelow`. Info screen panels use them for "better than" and
+"worse than" result thresholds.
 
-- `GET latest?itemId&limit` (operation `GetPublicFacilityLatestEntries`, default limit 15) returns
-  `PublicLatestEntriesDTO(Entries)`, newest first across all the item's configurations at the facility
-  (`TimeEnd` descending, then entry UUID descending). Each `PublicLatestEntryDTO` has `Id`, `ProfileName`,
+- `GET latest?itemId&limit&durationBelow&durationAbove` (operation `GetPublicFacilityLatestEntries`, default limit
+  15) returns `PublicLatestEntriesDTO(Entries)`, newest first across all the item's configurations at the facility
+  (`TimeEnd` descending, then entry UUID descending). Thresholds filter the entries before the limit, so a page
+  stays full when enough entries qualify. Each `PublicLatestEntryDTO` has `Id`, `ProfileName`,
   `Duration`, `SpeedMetresPerSecond`, `DistanceMetres` (the recorded snapshot, null when none), `TimeEnd` and
   `SplitDurations`. Splits are the contributing parent-configuration entries' durations of a Multi entry in
   completion order, read with the same contributor window as Multi validity (same transponder and facility, inside
   the Multi span). They are empty for Simple entries, and empty for a Multi entry whose window no longer holds
   exactly `Repetitions` valid contributors, rather than showing partial splits.
-- `GET leaderboard?itemId&from&to&limit` (operation `GetPublicFacilityLeaderboard`, default limit 10) returns
+- `GET leaderboard?itemId&from&to&limit&durationBelow&durationAbove` (operation `GetPublicFacilityLeaderboard`,
+  default limit 10) returns
   `PublicLeaderboardDTO(Rows)` with each public profile's best entry in the window: shortest `Duration`, then
   earliest `TimeEnd`, then entry UUID, grouped by profile identity across configurations and transponders. Rows are
   ordered the same way and cut at the limit without expanding ties. `PublicLeaderboardRowDTO` has `Rank`
@@ -107,7 +113,10 @@ entry's `TimeEnd`; an omitted bound is open. An unknown item at the facility ret
   facility, on `ix_statistics_entry_rider_best` in duration order with the window checked inside the probe, as in the
   Hall of Fame; the cost grows with profiles, not with the window or the item's history (synthetic 24M entries:
   6-month window 190-530 ms to ~7 ms, today ~16 ms). The cut at the limit runs in memory over one row per profile.
-  SQLite test hosts take the (profile, facility) pairs from the entries.
+  SQLite test hosts take the (profile, facility) pairs from the entries. Thresholds keep only profiles whose best
+  in the window is inside them: `durationBelow` bounds the probe (the best under a bound is the overall best when
+  there is one), `durationAbove` filters the per-profile bests in memory, so a profile with a faster best is left
+  out rather than shown with a slower entry. Ranks count the rows shown.
 - `GET lap-totals?from&to&limit&measure` (operation `GetPublicFacilityLapTotals`, default limit 10, `measure` is
   `laps` (default) or `distance`) returns `PublicLapTotalsDTO(IsAvailable, StatisticsItemId, Rows)` for the default
   lap item. Until the multi-sport default-lap flag exists that is the single item named `Lap`, with the Hall of Fame
@@ -130,7 +139,7 @@ entries. A season or custom period's lap totals then read rider-hours instead of
 laps over a seven-month season: 250 ms to 15 ms). Leaderboards do not use it.
 
 All-time requests (neither `from` nor `to`) for `leaderboard` and `lap-totals` reuse the computed result per
-facility, item or measure, and limit for `Statistics:PublicLeaderboardCacheSeconds` (default 300; 0 disables), the
+facility, item or measure, limit and thresholds for `Statistics:PublicLeaderboardCacheSeconds` (default 300; 0 disables), the
 same setting and eviction tags as the Hall of Fame, so new results can take up to that long to appear there.
 `lap-totals` with `from` and no `to` (a window running up to now, such as today) reuses its result per start,
 facility selection, measure and limit for `Statistics:PublicLiveTotalsCacheSeconds` (default 15; 0 disables), so

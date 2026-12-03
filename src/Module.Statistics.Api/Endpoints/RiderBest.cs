@@ -18,7 +18,7 @@ internal static class RiderBest
 {
     /// <summary>The best entry of every (public rider, facility) pair in scope; callers keep each rider's best.</summary>
     internal static IQueryable<StatisticsEntry> PerRiderAndFacility(StatisticsDbContext storage, Guid itemId,
-        Guid? facilityId, FacilityScope facilities, DateTime? from = null, DateTime? to = null)
+        Guid? facilityId, FacilityScope facilities, DateTime? from = null, DateTime? to = null, TimeSpan? below = null)
     {
         // Keys as scalar subqueries, so the probe compares the index columns directly.
         var itemKey = storage.Set<StatisticsItem>().Where(item => item.Id == itemId).Select(item => item.Key);
@@ -26,6 +26,7 @@ internal static class RiderBest
             .Where(entry => entry.StatisticsItemKey == itemKey.First() && entry.IsValid);
         if (from is { } start) entries = entries.Where(entry => entry.TimeEnd >= start);
         if (to is { } end) entries = entries.Where(entry => entry.TimeEnd < end);
+        if (below is { } fasterThan) entries = entries.Where(entry => entry.Duration < fasterThan);
 
         IQueryable<Guid?> bestIds;
         var profiles = storage.Set<StatsProfile>();
@@ -62,18 +63,23 @@ internal static class RiderBest
     /// <summary>
     /// Each public rider's single best entry in scope, best first, at most <paramref name="limit"/>. The per-pair
     /// candidates (at most riders × facilities rows) are reduced to one per rider in memory, so no query ranks entries
-    /// with a window function.
+    /// with a window function. <paramref name="below"/> and <paramref name="above"/> keep only riders whose best is
+    /// strictly faster or slower than them: below bounds the probe (the best under a bound is the best overall, if
+    /// any), above filters the reduced bests, so a rider with a faster best is left out rather than shown with a
+    /// slower entry.
     /// </summary>
     internal static async Task<List<Best>> PerRiderAsync(StatisticsDbContext storage, Guid itemId, Guid? facilityId,
-        FacilityScope facilities, int limit, CancellationToken cancellationToken, DateTime? from = null, DateTime? to = null)
+        FacilityScope facilities, int limit, CancellationToken cancellationToken, DateTime? from = null, DateTime? to = null,
+        TimeSpan? below = null, TimeSpan? above = null)
     {
-        var candidates = await PerRiderAndFacility(storage, itemId, facilityId, facilities, from, to)
+        var candidates = await PerRiderAndFacility(storage, itemId, facilityId, facilities, from, to, below)
             .Select(entry => new Best(entry.Id, entry.StatsProfileUserId!.Value, entry.StatsProfile!.ProfileName,
                 entry.Duration, entry.Speed, entry.TimeEnd, entry.Facility.Id))
             .ToListAsync(cancellationToken);
         return candidates
             .GroupBy(best => best.UserId)
             .Select(group => group.OrderBy(best => best.Duration).ThenBy(best => best.TimeEnd).ThenBy(best => best.EntryId).First())
+            .Where(best => above is not { } slowerThan || best.Duration > slowerThan)
             .OrderBy(best => best.Duration).ThenBy(best => best.TimeEnd).ThenBy(best => best.EntryId)
             .Take(limit)
             .ToList();

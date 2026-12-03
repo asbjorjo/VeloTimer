@@ -72,6 +72,16 @@ public sealed class PublicFacilityStatisticsTests
         Assert.Equal(18, (await Get<PublicLatestEntriesDTO>(client, Latest(first.StatisticsItemId, "&limit=50"))).Entries.Count);
         Assert.Empty((await Get<PublicLatestEntriesDTO>(client, Latest(Guid.NewGuid(), ""))).Entries);
 
+        // Thresholds are strict and apply before the limit: below 21 s skips the 21 s entry and still fills the page;
+        // above 20 s leaves only it; a band that excludes everything is empty.
+        var faster = (await Get<PublicLatestEntriesDTO>(client, Latest(first.StatisticsItemId, "&durationBelow=21"))).Entries;
+        Assert.Equal(PublicFacilityStatisticsQuery.DefaultLatestLimit, faster.Count);
+        Assert.Equal(Guid.Parse("00000017-0000-0000-0000-000000000000"), faster[0].Id);
+        Assert.All(faster, entry => Assert.Equal(TimeSpan.FromSeconds(20), entry.Duration));
+        var slower = (await Get<PublicLatestEntriesDTO>(client, Latest(first.StatisticsItemId, "&durationAbove=20"))).Entries;
+        Assert.Equal([Guid.Parse("ffffffff-0000-0000-0000-000000000000")], slower.Select(entry => entry.Id));
+        Assert.Empty((await Get<PublicLatestEntriesDTO>(client, Latest(first.StatisticsItemId, "&durationAbove=20&durationBelow=20.5"))).Entries);
+
         await host.MutateAsync(async storage =>
             (await storage.Set<StatsProfile>().SingleAsync(profile => profile.UserId == rider.UserId)).IsPublic = false);
         Assert.Empty((await Get<PublicLatestEntriesDTO>(client, Latest(first.StatisticsItemId, ""))).Entries);
@@ -203,6 +213,21 @@ public sealed class PublicFacilityStatisticsTests
             (await Get<PublicLeaderboardDTO>(client, Leaderboard(config.StatisticsItemId, "&from=" + Uri.EscapeDataString(offset))))
             .Rows.Select(row => row.EntryId));
         Assert.Empty((await Get<PublicLeaderboardDTO>(client, Leaderboard(Guid.NewGuid(), ""))).Rows);
+
+        // Better than 13 s keeps riders whose best in the window is strictly faster (D's 13 s is out).
+        var better = (await Get<PublicLeaderboardDTO>(client, Leaderboard(config.StatisticsItemId, window + "&durationBelow=13"))).Rows;
+        Assert.Equal(new[] { "A", "B" }, better.Select(row => row.ProfileName));
+        Assert.Equal(new[] { 1, 1 }, better.Select(row => row.Rank));
+        // Worse than 10 s keeps riders whose best is strictly slower: C (best 9 s) and B (best 10 s) are left out
+        // rather than shown with a slower entry; ranks count the riders shown.
+        var worse = (await Get<PublicLeaderboardDTO>(client, Leaderboard(config.StatisticsItemId, "&durationAbove=10"))).Rows;
+        Assert.Equal(new[] { "A", "D" }, worse.Select(row => row.ProfileName));
+        Assert.Equal(new[] { 1, 2 }, worse.Select(row => row.Rank));
+        var band = (await Get<PublicLeaderboardDTO>(client, Leaderboard(config.StatisticsItemId, "&durationAbove=9.5&durationBelow=12.5"))).Rows;
+        Assert.Equal(new[] { "B", "A" }, band.Select(row => row.ProfileName));
+        // The cached all-time board keys on the threshold.
+        Assert.Equal(new[] { "C", "B", "A", "D" },
+            (await Get<PublicLeaderboardDTO>(client, Leaderboard(config.StatisticsItemId, ""))).Rows.Select(row => row.ProfileName));
         if (postgres)
         {
             var sql = string.Join("\n", host.Sql.Commands.Select(command => command.Text));
@@ -398,6 +423,13 @@ public sealed class PublicFacilityStatisticsTests
             LatestUrl(facility, $"itemId={item}&limit=10&limit=10"),
             LatestUrl(facility, $"itemId={item}&from=2026-01-01T00:00:00Z"),
             LatestUrl(facility, $"itemId={item}&facilityId={facility}"),
+            LatestUrl(facility, $"itemId={item}&durationBelow=0"),
+            LatestUrl(facility, $"itemId={item}&durationBelow=-1"),
+            LatestUrl(facility, $"itemId={item}&durationBelow=12,5"),
+            LatestUrl(facility, $"itemId={item}&durationBelow=NaN"),
+            LatestUrl(facility, $"itemId={item}&durationAbove=86401"),
+            LatestUrl(facility, $"itemId={item}&durationAbove="),
+            LatestUrl(facility, $"itemId={item}&durationAbove=12&durationBelow=12"),
             Board(""),
             Board($"itemId={item}&from=2026-01-01"),
             Board($"itemId={item}&from=2026-01-01T00:00:00"),
@@ -408,6 +440,9 @@ public sealed class PublicFacilityStatisticsTests
             Board($"itemId={item}&from=2026-01-01T00:00:00Z&from=2026-01-01T00:00:00Z"),
             Board($"itemId={item}&limit=100"),
             Board($"itemId={item}&measure=laps"),
+            Board($"itemId={item}&durationBelow=1e3"),
+            Board($"itemId={item}&durationAbove=13&durationBelow=12"),
+            Totals("durationBelow=12"),
             Totals("measure=count"),
             Totals("measure="),
             Totals("measure=Laps"),
@@ -455,8 +490,17 @@ public sealed class PublicFacilityStatisticsTests
         Assert.Null(totals!.FacilityId);
         Assert.Equal(from, totals.From);
         Assert.False(PublicFacilityStatisticsQuery.TryParseLapTotals(null, everywhere.ToDictionary(pair => pair.Key, pair => (string?)pair.Value), out _, out _));
+        var threshold = PublicFacilityStatisticsQuery.ToQuery(new PublicLatestRequest(Facility, Guid.NewGuid(), 15,
+            new PublicDurationThreshold(Below: 12.345)));
+        Assert.Equal("12.345", threshold["durationBelow"]);
+        Assert.False(threshold.ContainsKey("durationAbove"));
+        Assert.True(PublicFacilityStatisticsQuery.TryParseLatest(Facility.ToString("D"),
+            threshold.ToDictionary(pair => pair.Key, pair => (string?)pair.Value), out var latest, out _));
+        Assert.Equal(new PublicDurationThreshold(12.345), latest!.Threshold);
         Assert.Throws<ArgumentException>(() => PublicFacilityStatisticsQuery.ToQuery(
             new PublicLatestRequest(Facility, Guid.NewGuid(), 0)));
+        Assert.Throws<ArgumentException>(() => PublicFacilityStatisticsQuery.ToQuery(
+            new PublicLeaderboardRequest(Facility, Guid.NewGuid(), null, null, 10, new PublicDurationThreshold(10, 11))));
         Assert.Throws<ArgumentException>(() => PublicFacilityStatisticsQuery.ToQuery(
             new PublicLapTotalsRequest(Facility, from, from, 10, PublicLapTotalsMeasure.Laps)));
     }
