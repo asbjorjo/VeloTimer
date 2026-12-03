@@ -45,7 +45,7 @@ internal static class PublicStatisticsEndpoints
     // Explicit wire parameters expose the shared query contract in generated OpenAPI/NSwag.
     // Parsing uses raw single-valued query strings so malformed/duplicate values produce 400.
     private static async Task<Results<Ok<PublicStatisticsResultsPageDTO>, ValidationProblem, ProblemHttpResult>> GetResults(
-        HttpContext http, StatisticsDbContext storage, PublicStatisticsDiscovery discovery, FacilityGate gate,
+        HttpContext http, StatisticsDbContext storage, StatisticsKeyCache keys, PublicStatisticsDiscovery discovery, FacilityGate gate,
         ILoggerFactory loggerFactory, CancellationToken cancellationToken,
         string? facilityId = null, string? itemId = null, string? configurationId = null,
         string? name = null, string? minTime = null, string? maxTime = null,
@@ -74,22 +74,23 @@ internal static class PublicStatisticsEndpoints
         }
 
         if (!await gate.AllowsAsync(request!.FacilityId, cancellationToken)) return FacilityInactive.Problem();
-        return TypedResults.Ok(await QueryPage(storage, request, configurations, cancellationToken));
+        return TypedResults.Ok(await QueryPage(storage, keys, request, configurations, cancellationToken));
     }
 
     /// <param name="configurations">The available configurations to read: the selected one, or all of the item's at the facility.</param>
-    internal static async Task<PublicStatisticsResultsPageDTO> QueryPage(StatisticsDbContext storage,
+    internal static async Task<PublicStatisticsResultsPageDTO> QueryPage(StatisticsDbContext storage, StatisticsKeyCache keys,
         GetPublicStatisticsResultsRequest request, IReadOnlyCollection<Guid> configurations, CancellationToken cancellationToken)
     {
-        // Facility and item keys as scalar subqueries, so the (facility, item, time) index is read in order; the
-        // configuration keys are checked against the index's included column.
-        var facilityKey = storage.Set<StatisticsFacility>().Where(f => f.Id == request.FacilityId).Select(f => f.Key);
-        var itemKey = storage.Set<StatisticsItem>().Where(i => i.Id == request.StatisticsItemId).Select(i => i.Key);
+        // Constant facility and item keys, so the (facility, item, time) index is read in order; the configuration
+        // keys are checked against the index's included column.
+        if (await keys.FacilityKeyAsync(storage, request.FacilityId, cancellationToken) is not { } facilityKey ||
+            await keys.ItemKeyAsync(storage, request.StatisticsItemId, cancellationToken) is not { } itemKey)
+            return new([], null, null);
         var configKeys = await storage.Set<StatisticsItemConfig>().AsNoTracking()
             .Where(c => configurations.Contains(c.Id)).Select(c => c.Key).ToArrayAsync(cancellationToken);
         var filtered = storage.Set<StatisticsEntry>().AsNoTracking()
             .Where(entry => entry.IsValid && entry.StatsProfile != null && entry.StatsProfile.IsPublic &&
-                entry.FacilityKey == facilityKey.First() && entry.StatisticsItemKey == itemKey.First() &&
+                entry.FacilityKey == facilityKey && entry.StatisticsItemKey == itemKey &&
                 configKeys.Contains(entry.StatisticsItemConfigKey));
         if (request.Name is not null)
         {
