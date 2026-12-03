@@ -1383,6 +1383,13 @@
   <data name="DisplaysColumnClockTime" xml:space="preserve"><value>Klokkeslett</value></data>
   <data name="DisplaysHighlightSeconds" xml:space="preserve"><value>Fremhev nye resultater (sekunder)</value></data>
   <data name="DisplaysHighlightHelp" xml:space="preserve"><value>Resultater nyere enn dette fremheves. Tomt eller 0: av.</value></data>
+  <data name="DisplaysThreshold" xml:space="preserve"><value>Resultatgrense</value></data>
+  <data name="DisplaysThresholdOff" xml:space="preserve"><value>Vis alle resultater</value></data>
+  <data name="DisplaysThresholdBetter" xml:space="preserve"><value>Bedre enn</value></data>
+  <data name="DisplaysThresholdWorse" xml:space="preserve"><value>Dårligere enn</value></data>
+  <data name="DisplaysThresholdSeconds" xml:space="preserve"><value>Tid (sekunder)</value></data>
+  <data name="DisplaysThresholdHelp" xml:space="preserve"><value>Vis bare resultater med tid bedre (kortere) eller dårligere (lengre) enn dette, f.eks. bedre enn 12 s.</value></data>
+  <data name="DisplaysThresholdLeaderboardHelp" xml:space="preserve"><value>Vis bare ryttere med beste tid i perioden bedre (kortere) eller dårligere (lengre) enn dette, f.eks. bedre enn 12 s.</value></data>
   <data name="DisplaysMeasure" xml:space="preserve"><value>Ranger etter</value></data>
   <data name="DisplaysMeasureLaps" xml:space="preserve"><value>Runder</value></data>
   <data name="DisplaysMeasureDistance" xml:space="preserve"><value>Distanse</value></data>

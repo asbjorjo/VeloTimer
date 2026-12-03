@@ -52,11 +52,27 @@ public enum PublicLapTotalsMeasure
     Distance
 }
 
-/// <summary>Validated latest-entries selection.</summary>
-public sealed record PublicLatestRequest(Guid FacilityId, Guid StatisticsItemId, int Limit);
+/// <summary>
+/// Optional duration threshold in seconds: only results with a duration strictly below <see cref="Below"/> and/or
+/// strictly above <see cref="Above"/>. Either or both may be set; when both are, Above is less than Below.
+/// </summary>
+public sealed record PublicDurationThreshold(double? Below = null, double? Above = null)
+{
+    public static readonly PublicDurationThreshold None = new();
 
-/// <summary>Validated leaderboard selection; the window is [From, To) in UTC, each bound optional.</summary>
-public sealed record PublicLeaderboardRequest(Guid FacilityId, Guid StatisticsItemId, DateTimeOffset? From, DateTimeOffset? To, int Limit);
+    public bool IsEmpty => Below is null && Above is null;
+}
+
+/// <summary>Validated latest-entries selection; Threshold keeps only entries inside it.</summary>
+public sealed record PublicLatestRequest(Guid FacilityId, Guid StatisticsItemId, int Limit,
+    PublicDurationThreshold? Threshold = null);
+
+/// <summary>
+/// Validated leaderboard selection; the window is [From, To) in UTC, each bound optional. Threshold keeps only riders
+/// whose best in the window is inside it; ranks count the riders shown.
+/// </summary>
+public sealed record PublicLeaderboardRequest(Guid FacilityId, Guid StatisticsItemId, DateTimeOffset? From, DateTimeOffset? To, int Limit,
+    PublicDurationThreshold? Threshold = null);
 
 /// <summary>
 /// Validated lap-totals selection; the window is [From, To) in UTC, each bound optional. A null facility
