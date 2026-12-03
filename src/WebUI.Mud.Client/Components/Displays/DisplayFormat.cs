@@ -9,7 +9,8 @@ namespace VeloTime.WebUI.Mud.Client.Components.Displays;
 /// <summary>
 /// Presentation of one display's content: strings in the display's language (not the viewer's UI culture, so the
 /// admin preview shows what the screen shows), numbers in that language's culture, and times in the display's time
-/// zone. Converts the SI values of <see cref="DisplayContentDTO"/>: m/s to km/h, metres to km.
+/// zone. Converts the SI values of <see cref="DisplayContentDTO"/>: m/s to km/h; distances follow the WebUI rule
+/// (<see cref="DistanceFormat"/>: metres up to 10 km, then km, without decimals over 100 km).
 /// </summary>
 public sealed class DisplayFormat
 {
@@ -56,7 +57,10 @@ public sealed class DisplayFormat
 
     public string SpeedUnit => this["ScreenSpeedUnit"];
 
-    public string Kilometres(double metres) => (metres / 1000).ToString("N1", Culture);
+    /// <summary>A distance as value and unit by the shared WebUI rule (<see cref="DistanceFormat"/>); screens are metric.</summary>
+    public (string Value, string Unit) DistanceParts(double metres) => DistanceFormat.Parts(metres, feet: false, Culture, "N0");
+
+    public string Distance(double metres) => DistanceParts(metres) is var (value, unit) ? $"{value} {unit}" : "";
 
     public string Count(long value) => value.ToString("N0", Culture);
 

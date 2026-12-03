@@ -1189,7 +1189,7 @@
   <data name="ScreenColumnSplit" xml:space="preserve"><value>Split</value></data>
   <data name="ScreenColumnClockTime" xml:space="preserve"><value>At</value></data>
   <data name="ScreenColumnLaps" xml:space="preserve"><value>Laps</value></data>
-  <data name="ScreenColumnKilometres" xml:space="preserve"><value>km</value></data>
+  <data name="ScreenColumnDistance" xml:space="preserve"><value>Distance</value></data>
   <data name="ScreenSpeedUnit" xml:space="preserve"><value>km/h</value></data>
   <data name="ScreenLatestResults" xml:space="preserve"><value>Latest results</value></data>
   <data name="ScreenLeaderboard" xml:space="preserve"><value>Leaderboard</value></data>

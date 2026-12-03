@@ -4,8 +4,8 @@
     {
       "date": "2026-12-03",
       "title": {
-        "en": "Result threshold and hidden panel titles on info screens, faster latest results and all configurations on Results",
-        "nb": "Resultatgrense og skjulte paneltitler for infoskjermer, raskere siste resultater og alle konfigurasjoner under Resultater"
+        "en": "Result threshold, hidden panel titles and km distances on info screens, faster latest results and all configurations on Results",
+        "nb": "Resultatgrense, skjulte paneltitler og km-distanser for infoskjermer, raskere siste resultater og alle konfigurasjoner under Resultater"
       },
       "items": [
         {
@@ -17,6 +17,11 @@
           "audience": "admins",
           "en": "Each info screen panel can hide its title bar, so images, text and result lists get the whole space. Turn on Hide title on the screen in the panel editor.",
           "nb": "Hvert panel på en infoskjerm kan skjule tittellinjen, slik at bilder, tekst og resultatlister får hele plassen. Slå på Skjul tittel på skjermen i paneleditoren."
+        },
+        {
+          "audience": "everyone",
+          "en": "Info screens show distances the same way as the rest of VeloTime: metres up to 10 km, then km, and whole kilometres above 100 km.",
+          "nb": "Infoskjermer viser distanser på samme måte som resten av VeloTime: meter opp til 10 km, deretter km, og hele kilometer over 100 km."
         },
         {
           "audience": "everyone",
