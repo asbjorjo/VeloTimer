@@ -44,8 +44,12 @@ internal static class PublicFacilityStatisticsEndpoints
             return TypedResults.ValidationProblem(errors);
         if (!await gate.AllowsAsync(request!.FacilityId, cancellationToken)) return FacilityInactive.Problem();
 
-        var rows = await PublicEntries(storage, request!.FacilityId)
-            .Where(entry => entry.StatisticsItem.Id == request.StatisticsItemId)
+        // Keys as scalar subqueries, so the newest rows are read in order from the (facility, item, time) index
+        // instead of sorting every entry of the item at the facility.
+        var facilityKey = storage.Set<StatisticsFacility>().Where(f => f.Id == request!.FacilityId).Select(f => f.Key);
+        var itemKey = storage.Set<StatisticsItem>().Where(i => i.Id == request!.StatisticsItemId).Select(i => i.Key);
+        var rows = await PublicEntries(storage)
+            .Where(entry => entry.FacilityKey == facilityKey.First() && entry.StatisticsItemKey == itemKey.First())
             .OrderByDescending(entry => entry.TimeEnd).ThenByDescending(entry => entry.Id)
             .Take(request.Limit)
             .Select(entry => new

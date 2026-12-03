@@ -76,7 +76,7 @@ internal static class PublicStatisticsEndpoints
     internal static async Task<PublicStatisticsResultsPageDTO> QueryPage(
         StatisticsDbContext storage, GetPublicStatisticsResultsRequest request, CancellationToken cancellationToken)
     {
-        // Keys as scalar subqueries, so the (facility, item, configuration, time) index is probed directly.
+        // Keys as scalar subqueries, so the (facility, item, time) index is read in order (configuration is an included column).
         var facilityKey = storage.Set<StatisticsFacility>().Where(f => f.Id == request.FacilityId).Select(f => f.Key);
         var itemKey = storage.Set<StatisticsItem>().Where(i => i.Id == request.StatisticsItemId).Select(i => i.Key);
         var configKey = storage.Set<StatisticsItemConfig>().Where(c => c.Id == request.StatisticsItemConfigId).Select(c => c.Key);
