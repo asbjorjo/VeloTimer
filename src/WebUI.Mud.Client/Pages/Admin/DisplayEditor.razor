@@ -332,7 +332,10 @@
                             @foreach (var kind in Enum.GetValues<DisplayPanelKind>()) { <MudSelectItem Value="kind">@L["DisplaysKind" + kind]</MudSelectItem> }
                         </MudSelect>
                         <MudTextField T="string" @bind-Value="panel.Title" Immediate="true" Label="@L["DisplaysPanelTitle"]" Variant="Variant.Outlined"
-                                      MaxLength="DisplayLimits.MaximumTitleLength" HelperText="@L["DisplaysPanelTitleHelp"]" Error="@PanelHas("title")" ErrorText="@PanelErr("title")" />
+                                      MaxLength="DisplayLimits.MaximumTitleLength" HelperText="@L["DisplaysPanelTitleHelp"]" Error="@PanelHas("title")" ErrorText="@PanelErr("title")"
+                                      Disabled="panel.HideTitle" />
+                        <MudSwitch T="bool" @bind-Value="panel.HideTitle" Color="Color.Primary" Label="@L["DisplaysHidePanelTitle"]" data-testid="display-hide-panel-title" />
+                        <MudText Typo="Typo.caption" Class="vt-muted">@L["DisplaysHidePanelTitleHelp"]</MudText>
                         @if (panel.HasItem)
                         {
                             <MudSelect T="Guid?" @bind-Value="panel.ItemId" Label="@L["DisplaysItem"]" Variant="Variant.Outlined" ToStringFunc="ItemName"

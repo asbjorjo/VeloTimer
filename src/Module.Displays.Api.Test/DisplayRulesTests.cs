@@ -185,6 +185,18 @@ public sealed class DisplayRulesTests
     }
 
     [Fact]
+    public void HideTitleAppliesToEveryKindAndFalseIsDropped()
+    {
+        var draft = DisplayRules.Normalize(Draft(Page(DisplayPageLayout.Grid2x2,
+            Panel(0, DisplayPanelKind.Text, new(Text: "Hi", HideTitle: true)),
+            Panel(1, DisplayPanelKind.Image, new(AssetId: Guid.NewGuid(), HideTitle: true)),
+            Panel(2, DisplayPanelKind.Activity, new(Period: new(DisplayPeriodKind.Today), HideTitle: false)),
+            Panel(3, DisplayPanelKind.LatestResults, new(ItemId: Guid.NewGuid())))), out var errors);
+        Assert.Empty(errors);
+        Assert.Equal([true, true, null, null], draft!.Pages[0].Panels.Select(p => p.Settings.HideTitle));
+    }
+
+    [Fact]
     public void LapTotalsAndImageDefaultsApply()
     {
         var asset = Guid.NewGuid();

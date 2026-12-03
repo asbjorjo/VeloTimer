@@ -2062,6 +2062,12 @@
                 "$ref": "#/components/schemas/DisplayThresholdDTO"
               }
             ]
+          },
+          "hideTitle": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },

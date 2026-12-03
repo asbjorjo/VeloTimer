@@ -183,6 +183,8 @@ public sealed class DisplayPanelDraft
     public Guid? AssetId { get; set; }
     public DisplayImageFit Fit { get; set; } = DisplayImageFit.Fit;
     public int? HighlightSeconds { get; set; }
+    /// <summary>Hides the panel's title bar (title and period) on the screen.</summary>
+    public bool HideTitle { get; set; }
     /// <summary>Null: no threshold (all results are shown).</summary>
     public DisplayThresholdDirection? ThresholdDirection { get; set; }
     public double? ThresholdSeconds { get; set; }
@@ -227,7 +229,8 @@ public sealed class DisplayPanelDraft
             Id = panel.Id, Slot = panel.Slot, Kind = panel.Kind, Title = panel.Title, ItemId = settings.ItemId, Rows = settings.Rows,
             Measure = settings.Measure ?? DisplayLapMeasure.Laps, ColumnCount = settings.ColumnCount ?? 1, Text = settings.Text,
             AssetId = settings.AssetId, Fit = settings.Fit ?? DisplayImageFit.Fit, HighlightSeconds = settings.HighlightSeconds,
-            ThresholdDirection = settings.Threshold?.Direction, ThresholdSeconds = settings.Threshold?.Seconds
+            ThresholdDirection = settings.Threshold?.Direction, ThresholdSeconds = settings.Threshold?.Seconds,
+            HideTitle = settings.HideTitle == true
         };
         if (settings.Columns is { } columns) draft.Columns = [.. columns];
         if (settings.Period is { } period)
@@ -268,6 +271,7 @@ public sealed class DisplayPanelDraft
             DisplayPanelKind.Image => new DisplayPanelSettingsDTO(AssetId: AssetId, Fit: Fit),
             _ => new DisplayPanelSettingsDTO()
         };
+        settings = settings with { HideTitle = HideTitle ? true : null };
         return new(Slot, Kind, settings, string.IsNullOrWhiteSpace(Title) ? null : Title, Id);
     }
 

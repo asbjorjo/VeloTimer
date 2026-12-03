@@ -1353,6 +1353,8 @@
   <data name="DisplaysKindImage" xml:space="preserve"><value>Image</value></data>
   <data name="DisplaysPanelTitle" xml:space="preserve"><value>Panel title</value></data>
   <data name="DisplaysPanelTitleHelp" xml:space="preserve"><value>Optional; defaults to the distance or panel type.</value></data>
+  <data name="DisplaysHidePanelTitle" xml:space="preserve"><value>Hide title on the screen</value></data>
+  <data name="DisplaysHidePanelTitleHelp" xml:space="preserve"><value>Leaves out the title bar (title and period) so the panel content gets the whole slot.</value></data>
   <data name="DisplaysItem" xml:space="preserve"><value>Distance</value></data>
   <data name="DisplaysItemHelp" xml:space="preserve"><value>Distances timed at this facility.</value></data>
   <data name="DisplaysNoItems" xml:space="preserve"><value>No distances are timed at this facility yet.</value></data>

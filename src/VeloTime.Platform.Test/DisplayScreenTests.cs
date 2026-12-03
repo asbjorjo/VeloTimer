@@ -138,6 +138,26 @@ public sealed class DisplayScreenTests
     }
 
     [Fact]
+    public async Task Frame_PanelsCanHideTheirTitleBar()
+    {
+        var content = DisplaySamples.Content(Now);
+        var shown = await RenderFrame(content, page: 1);
+        Assert.Contains("vt-display-panel-head", shown);
+        var hidden = content with
+        {
+            Pages = content.Pages.Select(page => page with
+            {
+                Panels = page.Panels.Select(panel => panel with { Settings = panel.Settings with { HideTitle = true } }).ToArray()
+            }).ToArray()
+        };
+        var html = await RenderFrame(hidden, page: 1);
+        Assert.DoesNotContain("vt-display-panel-head", html);
+        Assert.DoesNotContain("vt-display-panel-title", html);
+        Assert.DoesNotContain("vt-display-panel-period", html);
+        Assert.Contains("vt-display-panel-body", html);
+    }
+
+    [Fact]
     public async Task Frame_PanelsWithoutDataShowAMutedMessageNeverAnException()
     {
         var html = await RenderFrame(DisplaySamples.Content(Now), page: 3);

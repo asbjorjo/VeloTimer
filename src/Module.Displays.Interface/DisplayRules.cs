@@ -196,7 +196,7 @@ public static partial class DisplayRules
         }
         var path = panelPath + ".settings";
         settings ??= new();
-        var normalised = new DisplayPanelSettingsDTO();
+        var normalised = new DisplayPanelSettingsDTO(HideTitle: settings.HideTitle == true ? true : null);
 
         if (kind is DisplayPanelKind.LatestResults or DisplayPanelKind.Leaderboard)
         {
