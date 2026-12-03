@@ -8,10 +8,20 @@ on:
         required: false
         type: string
         default: ''
+      release-as:
+        description: Exact version to release instead of the one versionize derives (optional)
+        required: false
+        type: string
+        default: ''
   workflow_call:
     inputs:
       prerelease:
         description: Prerelease tag (optional)
+        required: false
+        type: string
+        default: ''
+      release-as:
+        description: Exact version to release instead of the one versionize derives (optional)
         required: false
         type: string
         default: ''
@@ -75,6 +85,7 @@ jobs:
         id: bump
         env:
           PRERELEASE: ${{ inputs.prerelease }}
+          RELEASE_AS: ${{ inputs.release-as }}
           PUBLISH_REF: ${{ github.ref }}
         run: |
           # A later push has its own run queued behind this one, which publishes both.
@@ -87,6 +98,9 @@ jobs:
           args=(--exit-insignificant-commits)
           if [[ -n "$PRERELEASE" ]]; then
             args+=(--pre-release "$PRERELEASE")
+          fi
+          if [[ -n "$RELEASE_AS" ]]; then
+            args+=(--release-as "$RELEASE_AS")
           fi
           set +e
           output=$(dotnet tool run versionize -- "${args[@]}" 2>&1)

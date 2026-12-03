@@ -4,6 +4,7 @@ The publish workflows push commits and tags back to the repository:
 
 - [publish.yml](../.github/workflows/publish.yml) pushes the `chore(release): …` commit (csproj versions, CHANGELOG.md), the `chore(charts): set image tag to …` commit and the `v<version>` tag to the branch it published from (`v2` for alpha builds).
 - [charts-publish.yml](../.github/workflows/charts-publish.yml) pushes the `chore(charts): release charts …` commit to `master`.
+- [production-release.yml](../.github/workflows/production-release.yml) merges `master` back into `v2` after a stable release (`chore(release): merge … from master into v2`).
 
 The built-in `GITHUB_TOKEN` can't bypass a branch ruleset. Once `v2` and `master` require pull requests and passing checks (see [ci-plan.md](ci-plan.md)), those pushes would be rejected. The fix is a small GitHub App, owned by you and installed only on this repository. The workflows ask it for a token that lasts an hour, push with that token, and the ruleset lets the app through.
 

@@ -82,9 +82,9 @@ push to v2 → ci.yml (workflow_call: unit + integration + charts) → publish.y
 
 The publish job `needs` the test job, so a failing push never builds an image and never deploys. This also covers direct pushes, which still happen (3440ba75 was one). Cost: a dev deploy takes about 15 minutes instead of 4. The push run repeats what the PR already ran, because the squash commit is a new tree; on a free public repo that is the price of not shipping untested merges.
 
-### `production-release.yml` (new, after cutover)
+### `production-release.yml` (added for the v2 cutover)
 
-`push` to `master` → `ci.yml` → `publish.yml` with no prerelease → GitHub Release (replaces the `workflow_run` hop in `github-release.yml`) → charts publish → back-merge into `develop`. Production Flux should follow the **OCI chart in GHCR** pinned to a version, bumped by an infra PR, rather than a git branch: production only changes when someone promotes it.
+`push` to `master` → `ci.yml` → `publish.yml` with no prerelease → charts publish → GitHub Release (replaces the `workflow_run` hop in `github-release.yml`) and back-merge into `v2` (later `develop`). `charts-publish.yml` no longer runs on its own for pushes to `master`, which would race the version bump. The `master` ruleset stays squash-only: the back-merge makes the released commit an ancestor of `v2`, so the next squashed promotion applies cleanly. The first promotion (#103, titled `feat(...)`) releases `2.1.0`; a manual run can pass `release_as`, which versionize refuses below the current version or for an existing tag (a stray `v2.0.0` tag from February 2026 exists). Production Flux should follow the **OCI chart in GHCR** pinned to a version, bumped by an infra PR, rather than a git branch: production only changes when someone promotes it.
 
 ## Branch protection
 
@@ -125,7 +125,7 @@ Expected wall time per PR: ~5 min for a PR into a feature branch, ~12-14 min for
 1. Done (#266): `ci.yml` with `checks`, `unit`, `charts`, `ci-ok`. Make `ci-ok` required on `v2`.
 2. Done (#268): `IntegrationEnvironment` helper and test refactor; `integration` + `release-publish` jobs with the skip audit. Fix whatever the newly enabled Redis/Profiles/public-statistics tests turn up.
 3. Gate `development-release.yml` on `ci.yml` (CI no longer runs separately on pushes to `v2`); add the `v2` ruleset requiring `ci-ok` and `pr-title`, with the release bot app as bypass actor.
-4. At cutover: branch rename, `production-release.yml`, `master` ruleset changes, production Flux on OCI charts.
+4. At cutover: branch rename, `master` ruleset changes (require `ci-ok`), production Flux on OCI charts. `production-release.yml` landed before the cutover.
 
 Each step is one PR. Steps 1 and 2 can land before the owner decides anything about production.
 

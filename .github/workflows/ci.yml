@@ -1,16 +1,15 @@
 name: CI
 
 # Tests and checks for every pull request and for pushes to the deploying branches
-# (v2 via development-release.yml).
+# (v2 via development-release.yml, master via production-release.yml).
 # See docs/ci-plan.md. `ci-ok` is the single required check: it fails unless every
 # job it depends on succeeded or was skipped on purpose.
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  # Pushes to v2 run CI through development-release.yml, which publishes only when it passes.
-  push:
-    branches: [master]
+  # Pushes to v2 and master run CI through development-release.yml and
+  # production-release.yml, which publish only when it passes.
   workflow_call:
   workflow_dispatch:
 
