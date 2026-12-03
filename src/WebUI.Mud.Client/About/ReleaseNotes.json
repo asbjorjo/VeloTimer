@@ -2,6 +2,25 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-03",
+      "title": {
+        "en": "Faster latest results on info screens and all configurations on Results",
+        "nb": "Raskere siste resultater på infoskjermer og alle konfigurasjoner under Resultater"
+      },
+      "items": [
+        {
+          "audience": "everyone",
+          "en": "Latest results panels on info screens load quickly again, also for longer distances.",
+          "nb": "Panelene for siste resultater på infoskjermer laster raskt igjen, også for lengre distanser."
+        },
+        {
+          "audience": "everyone",
+          "en": "Results can show all configurations of a distance at once. This is now the default when you pick a facility or distance; pick one configuration to narrow it down.",
+          "nb": "Resultater kan vise alle konfigurasjoner av en distanse samtidig. Dette er nå standard når du velger anlegg eller distanse; velg én konfigurasjon for å snevre inn."
+        }
+      ]
+    },
+    {
       "date": "2026-12-02",
       "title": {
         "en": "Personal bests",

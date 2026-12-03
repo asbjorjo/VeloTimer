@@ -59,10 +59,14 @@ internal static class PublicStatisticsEndpoints
         if (!PublicStatisticsQuery.TryParse(queryValues, out var request, out var errors))
             return TypedResults.ValidationProblem(errors);
 
+        IReadOnlyList<Guid> configurations;
         try
         {
-            if (!await discovery.IsSelectionAvailableAsync(request!, cancellationToken))
-                return TypedResults.Problem("Select an available configuration matching the item and facility.", statusCode: 400);
+            configurations = await discovery.AvailableConfigurationsAsync(request!, cancellationToken);
+            if (configurations.Count == 0)
+                return TypedResults.Problem(request!.StatisticsItemConfigId is null
+                    ? "Select an item with an available configuration at the facility."
+                    : "Select an available configuration matching the item and facility.", statusCode: 400);
         }
         catch (Exception exception) when (IsDependencyFailure(exception, cancellationToken))
         {
@@ -70,20 +74,23 @@ internal static class PublicStatisticsEndpoints
         }
 
         if (!await gate.AllowsAsync(request!.FacilityId, cancellationToken)) return FacilityInactive.Problem();
-        return TypedResults.Ok(await QueryPage(storage, request, cancellationToken));
+        return TypedResults.Ok(await QueryPage(storage, request, configurations, cancellationToken));
     }
 
-    internal static async Task<PublicStatisticsResultsPageDTO> QueryPage(
-        StatisticsDbContext storage, GetPublicStatisticsResultsRequest request, CancellationToken cancellationToken)
+    /// <param name="configurations">The available configurations to read: the selected one, or all of the item's at the facility.</param>
+    internal static async Task<PublicStatisticsResultsPageDTO> QueryPage(StatisticsDbContext storage,
+        GetPublicStatisticsResultsRequest request, IReadOnlyCollection<Guid> configurations, CancellationToken cancellationToken)
     {
-        // Keys as scalar subqueries, so the (facility, item, time) index is read in order (configuration is an included column).
+        // Facility and item keys as scalar subqueries, so the (facility, item, time) index is read in order; the
+        // configuration keys are checked against the index's included column.
         var facilityKey = storage.Set<StatisticsFacility>().Where(f => f.Id == request.FacilityId).Select(f => f.Key);
         var itemKey = storage.Set<StatisticsItem>().Where(i => i.Id == request.StatisticsItemId).Select(i => i.Key);
-        var configKey = storage.Set<StatisticsItemConfig>().Where(c => c.Id == request.StatisticsItemConfigId).Select(c => c.Key);
+        var configKeys = await storage.Set<StatisticsItemConfig>().AsNoTracking()
+            .Where(c => configurations.Contains(c.Id)).Select(c => c.Key).ToArrayAsync(cancellationToken);
         var filtered = storage.Set<StatisticsEntry>().AsNoTracking()
             .Where(entry => entry.IsValid && entry.StatsProfile != null && entry.StatsProfile.IsPublic &&
                 entry.FacilityKey == facilityKey.First() && entry.StatisticsItemKey == itemKey.First() &&
-                entry.StatisticsItemConfigKey == configKey.First());
+                configKeys.Contains(entry.StatisticsItemConfigKey));
         if (request.Name is not null)
         {
             var pattern = "%" + request.Name.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
