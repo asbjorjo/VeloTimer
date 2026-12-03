@@ -2052,6 +2052,16 @@
               "string"
             ],
             "format": "int32"
+          },
+          "threshold": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayThresholdDTO"
+              }
+            ]
           }
         }
       },
@@ -2247,6 +2257,33 @@
           "dark"
         ],
         "type": "string"
+      },
+      "DisplayThresholdDirection": {
+        "enum": [
+          "better",
+          "worse"
+        ],
+        "type": "string"
+      },
+      "DisplayThresholdDTO": {
+        "required": [
+          "direction",
+          "seconds"
+        ],
+        "type": "object",
+        "properties": {
+          "direction": {
+            "$ref": "#/components/schemas/DisplayThresholdDirection"
+          },
+          "seconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
       },
       "DuplicateDisplayRequest": {
         "required": [

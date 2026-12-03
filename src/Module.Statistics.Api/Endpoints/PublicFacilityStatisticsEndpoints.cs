@@ -36,7 +36,7 @@ internal static class PublicFacilityStatisticsEndpoints
     // single-valued query so malformed or duplicate values produce a 400 ValidationProblem.
     private static async Task<Results<Ok<PublicLatestEntriesDTO>, ValidationProblem, ProblemHttpResult>> GetLatest(
         HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken,
-        string facilityId, string? itemId = null, string? limit = null)
+        string facilityId, string? itemId = null, string? limit = null, string? durationBelow = null, string? durationAbove = null)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (Duplicates(http) is { } duplicates) return duplicates;
@@ -44,8 +44,8 @@ internal static class PublicFacilityStatisticsEndpoints
             return TypedResults.ValidationProblem(errors);
         if (!await gate.AllowsAsync(request!.FacilityId, cancellationToken)) return FacilityInactive.Problem();
 
-        var rows = await PublicEntries(storage, request!.FacilityId)
-            .Where(entry => entry.StatisticsItem.Id == request.StatisticsItemId)
+        var rows = await Inside(PublicEntries(storage, request!.FacilityId)
+                .Where(entry => entry.StatisticsItem.Id == request.StatisticsItemId), request.Threshold)
             .OrderByDescending(entry => entry.TimeEnd).ThenByDescending(entry => entry.Id)
             .Take(request.Limit)
             .Select(entry => new
@@ -63,7 +63,8 @@ internal static class PublicFacilityStatisticsEndpoints
     private static async Task<Results<Ok<PublicLeaderboardDTO>, ValidationProblem, ProblemHttpResult>> GetLeaderboard(
         HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration, FacilityGate gate,
         CancellationToken cancellationToken,
-        string facilityId, string? itemId = null, string? from = null, string? to = null, string? limit = null)
+        string facilityId, string? itemId = null, string? from = null, string? to = null, string? limit = null,
+        string? durationBelow = null, string? durationAbove = null)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (Duplicates(http) is { } duplicates) return duplicates;
@@ -75,7 +76,7 @@ internal static class PublicFacilityStatisticsEndpoints
         // (today, this season) stay live.
         var rows = request!.From is null && request.To is null
             ? await PublicLeaderboardCache.GetOrComputeAsync(cache, configuration,
-                $"facility-leaderboard:{request.FacilityId:N}:{request.StatisticsItemId:N}:{request.Limit}",
+                $"facility-leaderboard:{request.FacilityId:N}:{request.StatisticsItemId:N}:{request.Limit}{ThresholdKey(request.Threshold)}",
                 token => LeaderboardAsync(storage, request, token), cancellationToken)
             : await LeaderboardAsync(storage, request, cancellationToken);
         return TypedResults.Ok(new PublicLeaderboardDTO(rows.Select(row => new PublicLeaderboardRowDTO(
@@ -90,7 +91,8 @@ internal static class PublicFacilityStatisticsEndpoints
         PublicLeaderboardRequest request, CancellationToken cancellationToken)
     {
         var bests = await RiderBest.PerRiderAsync(storage, request.StatisticsItemId, request.FacilityId, FacilityScope.All,
-            request.Limit, cancellationToken, request.From?.UtcDateTime, request.To?.UtcDateTime);
+            request.Limit, cancellationToken, request.From?.UtcDateTime, request.To?.UtcDateTime,
+            Seconds(request.Threshold?.Below), Seconds(request.Threshold?.Above));
         return Ranked(bests.Select(best => new LeaderboardRow
         {
             EntryId = best.EntryId, ProfileName = best.ProfileName, Duration = best.Duration, Speed = best.Speed,
@@ -254,6 +256,20 @@ internal static class PublicFacilityStatisticsEndpoints
     private static IQueryable<StatisticsEntry> PublicEntries(StatisticsDbContext storage) =>
         storage.Set<StatisticsEntry>().AsNoTracking().Where(entry => entry.IsValid &&
             entry.StatsProfile != null && entry.StatsProfile.IsPublic);
+
+    /// <summary>Entries with a duration strictly inside the threshold (none: all entries).</summary>
+    private static IQueryable<StatisticsEntry> Inside(IQueryable<StatisticsEntry> entries, PublicDurationThreshold? threshold)
+    {
+        if (Seconds(threshold?.Below) is { } below) entries = entries.Where(entry => entry.Duration < below);
+        if (Seconds(threshold?.Above) is { } above) entries = entries.Where(entry => entry.Duration > above);
+        return entries;
+    }
+
+    private static TimeSpan? Seconds(double? seconds) => seconds is { } value ? TimeSpan.FromSeconds(value) : null;
+
+    private static string ThresholdKey(PublicDurationThreshold? threshold) => threshold is null || threshold.IsEmpty
+        ? ""
+        : $":below={Seconds(threshold.Below)?.Ticks}:above={Seconds(threshold.Above)?.Ticks}";
 
     private static IQueryable<StatisticsEntry> Window(IQueryable<StatisticsEntry> entries, DateTimeOffset? from, DateTimeOffset? to)
     {

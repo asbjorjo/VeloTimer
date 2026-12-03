@@ -13,6 +13,8 @@ public static class PublicFacilityStatisticsQuery
     public const int DefaultLatestLimit = 15;
     public const int DefaultLeaderboardLimit = 10;
     public const int DefaultLapTotalsLimit = 10;
+    /// <summary>Largest duration threshold in seconds (one day).</summary>
+    public const double MaxThresholdSeconds = 86_400;
 
     public static string LatestPath(Guid facilityId) => $"/api/statistics/public/facilities/{facilityId:D}/latest";
     public static string LeaderboardPath(Guid facilityId) => $"/api/statistics/public/facilities/{facilityId:D}/leaderboard";
@@ -23,23 +25,25 @@ public static class PublicFacilityStatisticsQuery
     public static bool TryParseLatest(string? facilityId, IReadOnlyDictionary<string, string?> query,
         out PublicLatestRequest? request, out Dictionary<string, string[]> errors)
     {
-        errors = Unsupported(query, "itemId", "limit");
+        errors = Unsupported(query, "itemId", "limit", "durationBelow", "durationAbove");
         var facility = Facility(facilityId, errors);
         var item = Item(query, errors);
         var limit = Limit(query, DefaultLatestLimit, errors);
-        request = errors.Count == 0 ? new PublicLatestRequest(facility, item, limit) : null;
+        var threshold = Threshold(query, errors);
+        request = errors.Count == 0 ? new PublicLatestRequest(facility, item, limit, threshold) : null;
         return request is not null;
     }
 
     public static bool TryParseLeaderboard(string? facilityId, IReadOnlyDictionary<string, string?> query,
         out PublicLeaderboardRequest? request, out Dictionary<string, string[]> errors)
     {
-        errors = Unsupported(query, "itemId", "from", "to", "limit");
+        errors = Unsupported(query, "itemId", "from", "to", "limit", "durationBelow", "durationAbove");
         var facility = Facility(facilityId, errors);
         var item = Item(query, errors);
         var (from, to) = Window(query, errors);
         var limit = Limit(query, DefaultLeaderboardLimit, errors);
-        request = errors.Count == 0 ? new PublicLeaderboardRequest(facility, item, from, to, limit) : null;
+        var threshold = Threshold(query, errors);
+        request = errors.Count == 0 ? new PublicLeaderboardRequest(facility, item, from, to, limit, threshold) : null;
         return request is not null;
     }
 
@@ -74,9 +78,15 @@ public static class PublicFacilityStatisticsQuery
     }
 
     /// <summary>Decoded query values (without the facility, which is a path segment).</summary>
-    public static Dictionary<string, string> ToQuery(PublicLatestRequest request) =>
-        Checked(new() { ["itemId"] = request.StatisticsItemId.ToString("D"), ["limit"] = Format(request.Limit) },
-            values => TryParseLatest(request.FacilityId.ToString("D"), values, out _, out _));
+    public static Dictionary<string, string> ToQuery(PublicLatestRequest request)
+    {
+        var values = new Dictionary<string, string>
+        {
+            ["itemId"] = request.StatisticsItemId.ToString("D"), ["limit"] = Format(request.Limit)
+        };
+        AddThreshold(values, request.Threshold);
+        return Checked(values, query => TryParseLatest(request.FacilityId.ToString("D"), query, out _, out _));
+    }
 
     public static Dictionary<string, string> ToQuery(PublicLeaderboardRequest request)
     {
@@ -85,6 +95,7 @@ public static class PublicFacilityStatisticsQuery
             ["itemId"] = request.StatisticsItemId.ToString("D"), ["limit"] = Format(request.Limit)
         };
         AddWindow(values, request.From, request.To);
+        AddThreshold(values, request.Threshold);
         return Checked(values, query => TryParseLeaderboard(request.FacilityId.ToString("D"), query, out _, out _));
     }
 
@@ -162,6 +173,34 @@ public static class PublicFacilityStatisticsQuery
         if (from.HasValue && to.HasValue && from.Value >= to.Value)
             errors["to"] = ["The window end must be after its start."];
         return (from, to);
+    }
+
+    /// <summary>
+    /// <c>durationBelow</c> and <c>durationAbove</c>: optional seconds (invariant decimal, above 0 and at most
+    /// <see cref="MaxThresholdSeconds"/>); when both are given, durationAbove must be less than durationBelow.
+    /// </summary>
+    private static PublicDurationThreshold Threshold(IReadOnlyDictionary<string, string?> query, Dictionary<string, string[]> errors)
+    {
+        double? Seconds(string key)
+        {
+            if (!query.TryGetValue(key, out var text)) return null;
+            if (double.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) &&
+                double.IsFinite(value) && value > 0 && value <= MaxThresholdSeconds)
+                return value;
+            errors[key] = [$"Use a number of seconds above 0 and at most {Format((int)MaxThresholdSeconds)}."];
+            return null;
+        }
+        var below = Seconds("durationBelow");
+        var above = Seconds("durationAbove");
+        if (below is { } b && above is { } a && a >= b)
+            errors["durationAbove"] = ["durationAbove must be less than durationBelow."];
+        return below is null && above is null ? PublicDurationThreshold.None : new PublicDurationThreshold(below, above);
+    }
+
+    private static void AddThreshold(Dictionary<string, string> values, PublicDurationThreshold? threshold)
+    {
+        if (threshold?.Below is { } below) values["durationBelow"] = below.ToString("R", CultureInfo.InvariantCulture);
+        if (threshold?.Above is { } above) values["durationAbove"] = above.ToString("R", CultureInfo.InvariantCulture);
     }
 
     private static void AddWindow(Dictionary<string, string> values, DateTimeOffset? from, DateTimeOffset? to)

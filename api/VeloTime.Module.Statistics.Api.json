@@ -644,6 +644,20 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "durationBelow",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "durationAbove",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -719,6 +733,20 @@
           },
           {
             "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "durationBelow",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "durationAbove",
             "in": "query",
             "schema": {
               "type": "string"

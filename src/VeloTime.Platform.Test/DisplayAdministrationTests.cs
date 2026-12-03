@@ -397,6 +397,29 @@ public sealed class DisplayAdministrationTests
     }
 
     [Fact]
+    public void DraftRoundTripsThresholdsForResultPanelsOnly()
+    {
+        var oslo = TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo");
+        var item = Guid.NewGuid();
+        var panel = DisplayPanelDraft.From(new(0, DisplayPanelKind.Leaderboard, new(ItemId: item, Period: new(DisplayPeriodKind.Today),
+            Threshold: new(DisplayThresholdDirection.Better, 12))), oslo);
+        Assert.True(panel.HasThreshold);
+        Assert.Equal((DisplayThresholdDirection.Better, 12d), (panel.ThresholdDirection!.Value, panel.ThresholdSeconds!.Value));
+        Assert.Equal(new DisplayThresholdDTO(DisplayThresholdDirection.Better, 12), panel.ToDto(oslo).Settings.Threshold);
+
+        // Off sends no threshold; a direction without seconds is sent so the API flags the seconds field.
+        panel.ThresholdDirection = null;
+        Assert.Null(panel.ToDto(oslo).Settings.Threshold);
+        panel.ThresholdDirection = DisplayThresholdDirection.Worse;
+        panel.ThresholdSeconds = null;
+        Assert.Equal(new DisplayThresholdDTO(DisplayThresholdDirection.Worse, 0), panel.ToDto(oslo).Settings.Threshold);
+
+        panel.Kind = DisplayPanelKind.LapTotals;
+        Assert.False(panel.HasThreshold);
+        Assert.Null(panel.ToDto(oslo).Settings.Threshold);
+    }
+
+    [Fact]
     public void DraftSendsCustomPeriodTimesInTheScreenZone()
     {
         var oslo = TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo");

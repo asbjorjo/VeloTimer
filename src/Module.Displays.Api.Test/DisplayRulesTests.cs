@@ -134,6 +134,11 @@ public sealed class DisplayRulesTests
         { DisplayPanelKind.LatestResults, new(ItemId: Guid.NewGuid(), Columns: []), "columns", DisplayRules.Required },
         { DisplayPanelKind.LatestResults, new(ItemId: Guid.NewGuid(), Columns: [DisplayResultColumn.Time, DisplayResultColumn.Time]), "columns", DisplayRules.Duplicate },
         { DisplayPanelKind.LatestResults, new(ItemId: Guid.NewGuid(), HighlightSeconds: 3601), "highlightSeconds", DisplayRules.OutOfRange },
+        { DisplayPanelKind.LatestResults, new(ItemId: Guid.NewGuid(), Threshold: new(DisplayThresholdDirection.Better, 0)), "threshold.seconds", DisplayRules.OutOfRange },
+        { DisplayPanelKind.LatestResults, new(ItemId: Guid.NewGuid(), Threshold: new(DisplayThresholdDirection.Better, 0.0004)), "threshold.seconds", DisplayRules.OutOfRange },
+        { DisplayPanelKind.LatestResults, new(ItemId: Guid.NewGuid(), Threshold: new(DisplayThresholdDirection.Worse, 86_401)), "threshold.seconds", DisplayRules.OutOfRange },
+        { DisplayPanelKind.LatestResults, new(ItemId: Guid.NewGuid(), Threshold: new(DisplayThresholdDirection.Better, double.NaN)), "threshold.seconds", DisplayRules.Invalid },
+        { DisplayPanelKind.Leaderboard, new(ItemId: Guid.NewGuid(), Period: new(DisplayPeriodKind.AllTime), Threshold: new((DisplayThresholdDirection)9, 12)), "threshold.direction", DisplayRules.Invalid },
         { DisplayPanelKind.Leaderboard, new(ItemId: Guid.NewGuid()), "period", DisplayRules.Required },
         { DisplayPanelKind.Leaderboard, new(ItemId: Guid.NewGuid(), Period: new(DisplayPeriodKind.AllTime), Rows: 2), "rows", DisplayRules.OutOfRange },
         { DisplayPanelKind.Leaderboard, new(ItemId: Guid.NewGuid(), Period: new(DisplayPeriodKind.AllTime), Rows: 26), "rows", DisplayRules.OutOfRange },
@@ -156,6 +161,28 @@ public sealed class DisplayRulesTests
     [MemberData(nameof(InvalidSettings))]
     public void PanelSettingsAreValidatedPerKind(DisplayPanelKind kind, DisplayPanelSettingsDTO settings, string field, string code) =>
         Assert.Equal([code], Errors(Draft(Page(DisplayPageLayout.Single, Panel(0, kind, settings))))[$"pages[0].panels[0].settings.{field}"]);
+
+    [Fact]
+    public void ThresholdsApplyToResultPanelsOnly()
+    {
+        var item = Guid.NewGuid();
+        var better = new DisplayThresholdDTO(DisplayThresholdDirection.Better, 11.99951);
+        var draft = DisplayRules.Normalize(Draft(Page(DisplayPageLayout.Grid2x2,
+            Panel(0, DisplayPanelKind.LatestResults, new(ItemId: item, Threshold: better)),
+            Panel(1, DisplayPanelKind.Leaderboard, new(ItemId: item, Period: new(DisplayPeriodKind.Today),
+                Threshold: new(DisplayThresholdDirection.Worse, 15))),
+            Panel(2, DisplayPanelKind.LapTotals, new(Period: new(DisplayPeriodKind.Today), Threshold: better)),
+            Panel(3, DisplayPanelKind.Text, new(Text: "Hi", Threshold: better)))), out var errors);
+        Assert.Empty(errors);
+        var panels = draft!.Pages[0].Panels;
+        // Seconds keep millisecond precision.
+        Assert.Equal(new DisplayThresholdDTO(DisplayThresholdDirection.Better, 12), panels[0].Settings.Threshold);
+        Assert.Equal(new DisplayThresholdDTO(DisplayThresholdDirection.Worse, 15), panels[1].Settings.Threshold);
+        Assert.Null(panels[2].Settings.Threshold);
+        Assert.Null(panels[3].Settings.Threshold);
+        Assert.Contains("\"threshold\":{\"direction\":\"better\",\"seconds\":12}",
+            System.Text.Json.JsonSerializer.Serialize(panels[0].Settings, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+    }
 
     [Fact]
     public void LapTotalsAndImageDefaultsApply()
