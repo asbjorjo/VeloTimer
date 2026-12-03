@@ -4,14 +4,24 @@
     {
       "date": "2026-12-03",
       "title": {
-        "en": "Result threshold on info screens",
-        "nb": "Resultatgrense for infoskjermer"
+        "en": "Result threshold on info screens, faster latest results and all configurations on Results",
+        "nb": "Resultatgrense for infoskjermer, raskere siste resultater og alle konfigurasjoner under Resultater"
       },
       "items": [
         {
           "audience": "admins",
           "en": "Latest results and leaderboard panels on info screens can show only results better or worse than a time you choose, for example only 200 m results better than 12 seconds. Set it under Result threshold in the panel editor.",
           "nb": "Panelene for siste resultater og resultatlister på infoskjermer kan vise bare resultater bedre eller dårligere enn en tid du velger, for eksempel bare 200 m-resultater bedre enn 12 sekunder. Velg det under Resultatgrense i paneleditoren."
+        },
+        {
+          "audience": "everyone",
+          "en": "Latest results panels on info screens load quickly again, also for longer distances.",
+          "nb": "Panelene for siste resultater på infoskjermer laster raskt igjen, også for lengre distanser."
+        },
+        {
+          "audience": "everyone",
+          "en": "Results can show all configurations of a distance at once. This is now the default when you pick a facility or distance; pick one configuration to narrow it down.",
+          "nb": "Resultater kan vise alle konfigurasjoner av en distanse samtidig. Dette er nå standard når du velger anlegg eller distanse; velg én konfigurasjon for å snevre inn."
         }
       ]
     },

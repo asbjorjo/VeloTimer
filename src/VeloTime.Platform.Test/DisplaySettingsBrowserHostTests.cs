@@ -649,6 +649,7 @@ public sealed class DisplaySettingsBrowserHostTests
     private static readonly Guid FacilityId = Guid.Parse("000000f1-0000-0000-0000-000000000001");
     private static readonly Guid ItemId = Guid.Parse("000000a1-0000-0000-0000-000000000001");
     private static readonly Guid ConfigId = Guid.Parse("000000c1-0000-0000-0000-000000000001");
+    private static readonly Guid PursuitConfigId = Guid.Parse("000000c2-0000-0000-0000-000000000001");
 
     /// <summary>Status for the harness's own transponder, with a few warnings for the timeline.</summary>
     public sealed class FakeTransponderStatusService : ITransponderStatusService
@@ -922,12 +923,15 @@ public sealed class DisplaySettingsBrowserHostTests
                 request.Category == "laps" ? [new("Harness rider", 10, 2500), new("Second rider", 8, 2000)] : []));
         public Task<Stats.PublicStatisticsDiscoveryDTO> GetPublicDiscoveryAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(new Stats.PublicStatisticsDiscoveryDTO([new(ItemId, "Lap", "250m", 250)],
-                [new(ConfigId, ItemId, FacilityId, Stats.StatisticsConfigurationType.Simple, Guid.NewGuid(), "Start", Guid.NewGuid(), "Finish", null, null)], []));
+                [
+                    new(ConfigId, ItemId, FacilityId, Stats.StatisticsConfigurationType.Simple, Guid.NewGuid(), "Start", Guid.NewGuid(), "Finish", null, null),
+                    new(PursuitConfigId, ItemId, FacilityId, Stats.StatisticsConfigurationType.Simple, Guid.NewGuid(), "Pursuit A", Guid.NewGuid(), "Pursuit A", null, null)
+                ], []));
         public Task<Stats.PublicStatisticsResultsPageDTO> GetPublicResultsAsync(Stats.GetPublicStatisticsResultsRequest request, CancellationToken cancellationToken = default) =>
             Task.FromResult(new Stats.PublicStatisticsResultsPageDTO(
             [
                 new(Guid.Parse("00000101-0000-0000-0000-000000000001"), "Rider 45 kmh", ItemId, ConfigId, FacilityId, TimeSpan.FromSeconds(20), 45, new DateTimeOffset(2026, 10, 25, 0, 30, 0, TimeSpan.Zero)),
-                new(Guid.Parse("00000102-0000-0000-0000-000000000001"), "Rider 36 kmh", ItemId, ConfigId, FacilityId, TimeSpan.FromSeconds(25), 36, new DateTimeOffset(2026, 10, 25, 1, 30, 0, TimeSpan.Zero))
+                new(Guid.Parse("00000102-0000-0000-0000-000000000001"), "Rider 36 kmh", ItemId, request.StatisticsItemConfigId ?? PursuitConfigId, FacilityId, TimeSpan.FromSeconds(25), 36, new DateTimeOffset(2026, 10, 25, 1, 30, 0, TimeSpan.Zero))
             ], null, null));
         public Task<IReadOnlyList<BestStatisticsResultView>> GetBestResultsAsync(Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<BestStatisticsResultView>>(

@@ -60,11 +60,12 @@ public enum PublicStatisticsPageDirection
 /// <summary>
 /// Optional inclusive bounds. Name is normalized with Trim(), then matched as a literal
 /// case-insensitive substring. Cursor and Direction must either both be absent or both present.
+/// A null StatisticsItemConfigId reads every available configuration of the item at the facility.
 /// </summary>
 public sealed record GetPublicStatisticsResultsRequest(
     Guid FacilityId,
     Guid StatisticsItemId,
-    Guid StatisticsItemConfigId,
+    Guid? StatisticsItemConfigId,
     string? Name = null,
     TimeSpan? MinDuration = null,
     TimeSpan? MaxDuration = null,

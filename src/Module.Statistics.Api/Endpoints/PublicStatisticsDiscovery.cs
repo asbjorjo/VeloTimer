@@ -35,18 +35,42 @@ internal sealed class PublicStatisticsDiscovery(
     IPublicCoursePointNames names,
     ILogger<PublicStatisticsDiscovery> logger)
 {
-    public async Task<bool> IsSelectionAvailableAsync(
+    /// <summary>
+    /// The configurations whose results the request may read: the selected one, or with no configuration every
+    /// available configuration of the item at the facility. Empty when the selection is not available.
+    /// </summary>
+    public async Task<IReadOnlyList<Guid>> AvailableConfigurationsAsync(
         GetPublicStatisticsResultsRequest request, CancellationToken cancellationToken)
     {
-        var config = await storage.Set<StatisticsItemConfig>().AsNoTracking()
-            .SingleOrDefaultAsync(config => config.Id == request.StatisticsItemConfigId, cancellationToken);
-        if (config is null || config.StatisticsItemId != request.StatisticsItemId)
+        var resolvedFacilities = new Dictionary<Guid, Guid?>();
+        if (request.StatisticsItemConfigId is { } selected)
         {
-            logger.LogWarning("Public statistics selection {ConfigurationId} does not match an existing configuration/item.",
-                request.StatisticsItemConfigId);
-            return false;
+            var config = await storage.Set<StatisticsItemConfig>().AsNoTracking()
+                .SingleOrDefaultAsync(config => config.Id == selected, cancellationToken);
+            if (config is null || config.StatisticsItemId != request.StatisticsItemId)
+            {
+                logger.LogWarning("Public statistics selection {ConfigurationId} does not match an existing configuration/item.",
+                    selected);
+                return [];
+            }
+            return await IsAvailableAtAsync(config, request.FacilityId, resolvedFacilities, cancellationToken) ? [config.Id] : [];
         }
 
+        var candidates = await storage.Set<StatisticsItemConfig>().AsNoTracking()
+            .Where(config => config.StatisticsItemId == request.StatisticsItemId).OrderBy(config => config.Id)
+            .ToListAsync(cancellationToken);
+        var available = new List<Guid>();
+        foreach (var config in candidates)
+            if (await IsAvailableAtAsync(config, request.FacilityId, resolvedFacilities, cancellationToken)) available.Add(config.Id);
+        if (available.Count == 0)
+            logger.LogWarning("Public statistics item {ItemId} has no available configuration at facility {FacilityId}.",
+                request.StatisticsItemId, request.FacilityId);
+        return available;
+    }
+
+    private async Task<bool> IsAvailableAtAsync(StatisticsItemConfig config, Guid facilityId,
+        Dictionary<Guid, Guid?> resolvedFacilities, CancellationToken cancellationToken)
+    {
         var parent = config is MultiStatisticsItemConfig multi
             ? await storage.Set<StatisticsItemConfig>().AsNoTracking().OfType<SimpleStatisticsItemConfig>()
                 .SingleOrDefaultAsync(simple => simple.Id == multi.ParentConfigId, cancellationToken)
@@ -69,7 +93,6 @@ internal sealed class PublicStatisticsDiscovery(
         }
 
         // Only selected endpoint membership is needed for results, never display names.
-        var resolvedFacilities = new Dictionary<Guid, Guid?>();
         var start = await ResolveFacilityAsync(endpoints!.CoursePointStart, resolvedFacilities, cancellationToken);
         var end = await ResolveFacilityAsync(endpoints.CoursePointEnd, resolvedFacilities, cancellationToken);
         reason = ValidateFacilities(start, end);
@@ -78,10 +101,10 @@ internal sealed class PublicStatisticsDiscovery(
             LogUnavailable(config, reason.Value);
             return false;
         }
-        if (start != request.FacilityId)
+        if (start != facilityId)
         {
-            logger.LogWarning("Public statistics selection {ConfigurationId} does not match facility {FacilityId}.",
-                config.Id, request.FacilityId);
+            logger.LogDebug("Public statistics configuration {ConfigurationId} is not at facility {FacilityId}.",
+                config.Id, facilityId);
             return false;
         }
         return true;

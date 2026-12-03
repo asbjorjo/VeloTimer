@@ -315,6 +315,47 @@ public sealed class PublicStatisticsPostgreSqlTests
         Assert.Equal(first.Items.Take(24), back.Items);
     }
 
+    [PublicStatisticsPostgreSqlFact]
+    public async Task Results_WithoutConfigurationReadEveryAvailableConfigurationOfTheItemAtTheFacility()
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres: true);
+        var main = Config();
+        var item = main.StatisticsItem;
+        // A second line at the same facility, and one whose points belong to another facility.
+        var second = PublicStatisticsDiscoveryTests.Simple(item);
+        second.CoursePointStart = Guid.NewGuid();
+        second.CoursePointEnd = Guid.NewGuid();
+        host.Points.Facilities[second.CoursePointStart] = PublicStatisticsTestHost.Facility;
+        host.Points.Facilities[second.CoursePointEnd] = PublicStatisticsTestHost.Facility;
+        var elsewhere = PublicStatisticsDiscoveryTests.Simple(item);
+        elsewhere.CoursePointStart = Guid.NewGuid();
+        elsewhere.CoursePointEnd = Guid.NewGuid();
+        host.Points.Facilities[elsewhere.CoursePointStart] = PublicStatisticsTestHost.OtherFacility;
+        host.Points.Facilities[elsewhere.CoursePointEnd] = PublicStatisticsTestHost.OtherFacility;
+        var other = Config();
+        var rider = Profile("Visible");
+        var mainEntries = new[] { Entry(main, 1, rider), Entry(main, 3, rider) };
+        var secondEntry = Entry(second, 2, rider);
+        // Stored at this facility but under a configuration that is not available there: never shown.
+        var misplaced = Entry(elsewhere, 4, rider);
+        var otherItem = Entry(other, 5, rider);
+        await host.SeedAsync(mainEntries[0], mainEntries[1], secondEntry, misplaced, otherItem);
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+
+        var all = await Get(client, new GetPublicStatisticsResultsRequest(PublicStatisticsTestHost.Facility, item.Id, null));
+        Assert.Equal([mainEntries[1].Id, secondEntry.Id, mainEntries[0].Id], all.Items.Select(row => row.Id));
+        Assert.Equal([main.Id, second.Id, main.Id], all.Items.Select(row => row.StatisticsItemConfigId));
+        var paged = await Get(client, new GetPublicStatisticsResultsRequest(PublicStatisticsTestHost.Facility, item.Id, null)
+            { Cursor = Cursor(all.Items[0]), Direction = PublicStatisticsPageDirection.Next });
+        Assert.Equal(all.Items.Skip(1), paged.Items);
+        var one = await Get(client, Request(main));
+        Assert.Equal([mainEntries[1].Id, mainEntries[0].Id], one.Items.Select(row => row.Id));
+
+        using var none = await client.GetAsync(await Url(
+            new GetPublicStatisticsResultsRequest(PublicStatisticsTestHost.OtherFacility, other.StatisticsItem.Id, null)));
+        Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
+    }
+
     private static SimpleStatisticsItemConfig Config() =>
         PublicStatisticsDiscoveryTests.Simple(new StatisticsItem { Id = Guid.NewGuid(), Name = "Lap", Distance = 250 });
 

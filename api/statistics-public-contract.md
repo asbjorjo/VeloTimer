@@ -303,16 +303,18 @@ Use configuration ID only as a stable secondary discriminator for ambiguous labe
 Return items ordered by name ordinal then native UUID ascending; configurations by
 native UUID ascending. UI obtains facility names via existing public facilities service:
 first alphabetically with canonical UUID ordinal tie-break; select the item named
-exactly `Lap` with canonical UUID ordinal tie-break, then the eligible configuration
-with lowest native UUID. Canonical UUID `D` text ordinal ordering matches native UUID
+exactly `Lap` with canonical UUID ordinal tie-break, then all of its configurations at
+that facility (available when at least one is). Canonical UUID `D` text ordinal ordering matches native UUID
 byte order for non-result discovery/default tie-breaks.
 Missing defaults/invalid explicit selections never silently fall back.
-On intentional facility/item changes recompute configuration and reset paging.
+On intentional facility/item changes select all configurations and reset paging.
 
 ## Filters and URL contract
 
-`GetPublicStatisticsResultsRequest` requires nonempty FacilityId, StatisticsItemId and
-StatisticsItemConfigId. Optional fields: Name, MinDuration/MaxDuration (`TimeSpan`),
+`GetPublicStatisticsResultsRequest` requires nonempty FacilityId and StatisticsItemId.
+StatisticsItemConfigId is optional: absent reads every available configuration of the
+item at the facility (each validated as for a single selection; none available is 400),
+present must be nonempty. Optional fields: Name, MinDuration/MaxDuration (`TimeSpan`),
 MinSpeedKmh/MaxSpeedKmh (`double`), Cursor and Direction. Fixed page size is **25**,
 lookahead is **26**, with no client-selectable size, offset, page number, or total count.
 
@@ -320,7 +322,8 @@ Decoded query keys:
 
 | Key | Wire format |
 | --- | --- |
-| `facilityId`, `itemId`, `configurationId` | Required UUID `D` format |
+| `facilityId`, `itemId` | Required UUID `D` format |
+| `configurationId` | Optional UUID `D` format; absent means all available configurations |
 | `name` | Trimmed; empty/whitespace means no name predicate |
 | `minTime`, `maxTime` | Invariant `hh:mm:ss.fff`, or `d.hh:mm:ss.fff` for ≥24 hours |
 | `minSpeed`, `maxSpeed` | Finite nonnegative invariant km/h number; round-trip `R` formatting |
@@ -344,8 +347,8 @@ Surfaces must reject duplicate query keys before parsing. Unknown keys (includin
 pageSize/count/offset) are rejected. Selection consistency requires targeted discovery validation
 on the server and is deliberately not a contract-helper database concern.
 Use FormUrlEncodedContent/equivalent escaping (especially `+`, `|`, `%`, `&`, and spaces).
-For `/statistics/{facilityId}/{itemId}/{configurationId}`, merge path IDs into the
-parser's required keys and omit those keys from the page query on formatting; reject
+For `/results/{facilityId}/{itemId}/{configurationId}` and `/results/{facilityId}/{itemId}`
+(all configurations), merge path IDs into the parser's keys and omit those keys from the page query on formatting; reject
 conflicting query selection IDs. UI resets cursor/direction on applied-filter changes.
 
 `PublicStatisticsResultDTO`: Id, ProfileName, StatisticsItemId, StatisticsItemConfigId,
@@ -383,7 +386,8 @@ WHERE p.is_public = TRUE
   -- Entries store integer keys; the UUIDs resolve through scalar subqueries so the index is probed directly.
   AND e.facility_key = (SELECT key FROM statistics.statistics_facility WHERE id = @facility_id::uuid)
   AND e.statistics_item_key = (SELECT key FROM statistics.statistics_item WHERE id = @item_id::uuid)
-  AND e.statistics_item_config_key = (SELECT key FROM statistics.statistics_item_config WHERE id = @configuration_id::uuid)
+  -- Keys of the available selected configuration(s), resolved before the query; checked on the index's INCLUDE column.
+  AND e.statistics_item_config_key = ANY (@configuration_keys::integer[])
   -- only append each following predicate when its bound/search is supplied:
   AND p.profile_name ILIKE @escaped_contains_pattern ESCAPE '\'
   AND e.duration >= @min_duration::interval
@@ -434,9 +438,10 @@ Anchor timestamps must originate from persisted PostgreSQL values.
 
 ### Index ownership/prerequisite
 
-Data owner: evaluate/create the focused B-tree
-`(facility_key, statistics_item_key, statistics_item_config_key, time_end DESC, id DESC)`.
-It serves the equality prefix and both scan directions. Consider covering the
+Data owner: the focused B-tree
+`(facility_key, statistics_item_key, time_end DESC, id DESC) INCLUDE (statistics_item_config_key)`
+(`ix_statistics_entry_facility_item_time_end_id`) serves the equality prefix, both scan
+directions, one or all configurations, and the info screen latest results. Consider covering the
 profile foreign key/duration/speed only on measured evidence, not as new data fields.
 For name search evaluate a partial GIN trigram index on `profile_name gin_trgm_ops
 WHERE is_public = TRUE` matching the exact ILIKE expression above. A plain name B-tree

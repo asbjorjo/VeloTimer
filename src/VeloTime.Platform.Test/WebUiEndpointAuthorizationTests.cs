@@ -25,6 +25,7 @@ public sealed class WebUiEndpointAuthorizationTests
         "GET /access-denied", "POST /access-denied",
         "GET /hall-of-fame", "POST /hall-of-fame",
         "GET /results", "POST /results",
+        "GET /results/{FacilityId}/{ItemId}", "POST /results/{FacilityId}/{ItemId}",
         "GET /results/{FacilityId}/{ItemId}/{ConfigurationId}", "POST /results/{FacilityId}/{ItemId}/{ConfigurationId}",
         // Kubernetes readiness and liveness probes (ServiceDefaults MapDefaultEndpoints), any method.
         "* /alive", "* /health",

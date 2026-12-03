@@ -68,7 +68,7 @@ public sealed partial class WebUiBffTests
         {
             ["facilityId"] = request.FacilityId.ToString("D"),
             ["itemId"] = request.StatisticsItemId.ToString("D"),
-            ["configurationId"] = request.StatisticsItemConfigId.ToString("D")
+            ["configurationId"] = request.StatisticsItemConfigId!.Value.ToString("D")
         });
         using var response = await client.GetAsync(PublicStatisticsQuery.ResultsPath + "?" + await form.ReadAsStringAsync() + "&" + invalid);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
