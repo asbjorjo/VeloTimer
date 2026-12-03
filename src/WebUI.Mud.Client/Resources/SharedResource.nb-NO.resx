@@ -1353,6 +1353,8 @@
   <data name="DisplaysKindImage" xml:space="preserve"><value>Bilde</value></data>
   <data name="DisplaysPanelTitle" xml:space="preserve"><value>Paneltittel</value></data>
   <data name="DisplaysPanelTitleHelp" xml:space="preserve"><value>Valgfritt; standard er distansen eller paneltypen.</value></data>
+  <data name="DisplaysHidePanelTitle" xml:space="preserve"><value>Skjul tittel på skjermen</value></data>
+  <data name="DisplaysHidePanelTitleHelp" xml:space="preserve"><value>Utelater tittellinjen (tittel og periode) slik at panelinnholdet får hele plassen.</value></data>
   <data name="DisplaysItem" xml:space="preserve"><value>Distanse</value></data>
   <data name="DisplaysItemHelp" xml:space="preserve"><value>Distanser som tas tid på ved dette anlegget.</value></data>
   <data name="DisplaysNoItems" xml:space="preserve"><value>Ingen distanser tas tid på ved dette anlegget ennå.</value></data>

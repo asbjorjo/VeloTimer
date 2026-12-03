@@ -420,6 +420,20 @@ public sealed class DisplayAdministrationTests
     }
 
     [Fact]
+    public void DraftRoundTripsHideTitleForEveryKind()
+    {
+        var oslo = TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo");
+        var panel = DisplayPanelDraft.From(new(0, DisplayPanelKind.Image, new(AssetId: Guid.NewGuid(), HideTitle: true)), oslo);
+        Assert.True(panel.HideTitle);
+        Assert.True(panel.ToDto(oslo).Settings.HideTitle);
+        panel.Kind = DisplayPanelKind.Text;
+        Assert.True(panel.ToDto(oslo).Settings.HideTitle);
+        panel.HideTitle = false;
+        Assert.Null(panel.ToDto(oslo).Settings.HideTitle);
+        Assert.False(DisplayPanelDraft.From(new(0, DisplayPanelKind.Text, new(Text: "Hi")), oslo).HideTitle);
+    }
+
+    [Fact]
     public void DraftSendsCustomPeriodTimesInTheScreenZone()
     {
         var oslo = TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo");

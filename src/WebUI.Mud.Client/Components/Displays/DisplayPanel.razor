@@ -1,11 +1,11 @@
 @namespace VeloTime.WebUI.Mud.Client.Components.Displays
 @using VeloTime.Module.Displays.Interface
 @using VeloTime.Module.Displays.Interface.Data
-@* One panel slot: an optional title with the period, then the kind's body. A panel without data (unavailable,
+@* One panel slot: an optional title with the period (none when the panel hides its title), then the kind's body. A panel without data (unavailable,
    not configured, or a missing data field) shows a small muted message instead. *@
 <section class="vt-display-panel vt-display-panel-@DisplayFormat.Code(Panel.Kind)" data-panel-kind="@DisplayFormat.Code(Panel.Kind)"
          data-panel-status="@DisplayFormat.Code(Panel.Status)">
-    @if (Title is { Length: > 0 } || Period is { Length: > 0 })
+    @if (Panel.Settings.HideTitle != true && (Title is { Length: > 0 } || Period is { Length: > 0 }))
     {
         <header class="vt-display-panel-head">
             <h2 class="vt-display-panel-title">@Title</h2>

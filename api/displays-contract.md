@@ -103,6 +103,9 @@ fields get the defaults below. Normalising a normalised draft changes nothing.
 | `text` | `text` 1–1000 characters (not trimmed; bold, italic and line breaks are rendered by the screen) |
 | `image` | `assetId` required; `fit` (default `fit`) |
 
+`hideTitle` applies to every kind: `true` leaves out the panel's title bar (title and period) on the screen; `false`
+is stored as null.
+
 `threshold` (`DisplayThresholdDTO(direction, seconds)`) shows only results with a time `better` (strictly shorter)
 or `worse` (strictly longer) than `seconds`, e.g. 200 m results better than 12 s. `seconds` is rounded to
 milliseconds and must be above 0 and at most 86 400; null shows every result. Latest results filter entries before
