@@ -33,6 +33,12 @@ public sealed record DisplayPeriodDTO(
     DateTimeOffset? ToUtc = null);
 
 /// <summary>
+/// Shows only results better (a shorter time) or worse (a longer time) than <c>Seconds</c>, e.g. 200 m results better
+/// than 12 s. On a leaderboard it applies to each rider's best in the period.
+/// </summary>
+public sealed record DisplayThresholdDTO(DisplayThresholdDirection Direction, double Seconds);
+
+/// <summary>
 /// Kind-specific panel settings. Fields that do not apply to the panel's kind are cleared on save; missing optional
 /// fields get the kind's defaults. See api/displays-contract.md for the per-kind table.
 /// </summary>
@@ -46,7 +52,8 @@ public sealed record DisplayPanelSettingsDTO(
     string? Text = null,
     Guid? AssetId = null,
     DisplayImageFit? Fit = null,
-    int? HighlightSeconds = null);
+    int? HighlightSeconds = null,
+    DisplayThresholdDTO? Threshold = null);
 
 /// <summary>Slot is zero-based and below the page layout's slot count.</summary>
 public sealed record DisplayPanelDTO(

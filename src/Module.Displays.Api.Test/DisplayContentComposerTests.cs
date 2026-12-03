@@ -54,6 +54,23 @@ public sealed class DisplayContentComposerTests
     }
 
     [Fact]
+    public async Task ThresholdsAreSentToStatistics()
+    {
+        var display = Saved(Normalised(Draft(Page(DisplayPageLayout.TwoColumns,
+            Panel(0, DisplayPanelKind.LatestResults, new(ItemId: FakeDependencies.Item200,
+                Threshold: new(DisplayThresholdDirection.Better, 12))),
+            Panel(1, DisplayPanelKind.Leaderboard, new(ItemId: FakeDependencies.Item200, Period: new(DisplayPeriodKind.Today),
+                Threshold: new(DisplayThresholdDirection.Worse, 13.25)))))));
+        var content = await Composer().ComposeAsync(display);
+
+        Assert.All(content.Pages[0].Panels, p => Assert.Equal(DisplayPanelStatus.Ok, p.Status));
+        var latest = HttpUtility.ParseQueryString(Assert.Single(fake.Calls("latest")).Query);
+        Assert.Equal(("12", null), (latest["durationBelow"], latest["durationAbove"]));
+        var leaderboard = HttpUtility.ParseQueryString(Assert.Single(fake.Calls("leaderboard")).Query);
+        Assert.Equal((null, "13.25"), (leaderboard["durationBelow"], leaderboard["durationAbove"]));
+    }
+
+    [Fact]
     public async Task ComposesEveryPanelKind()
     {
         SeedLatest();
@@ -83,6 +100,8 @@ public sealed class DisplayContentComposerTests
         Assert.Null(latest.Leaderboard);
         var latestQuery = HttpUtility.ParseQueryString(Assert.Single(fake.Calls("latest")).Query);
         Assert.Equal((FakeDependencies.Item200.ToString("D"), "5"), (latestQuery["itemId"], latestQuery["limit"]));
+        Assert.Null(latestQuery["durationBelow"]);
+        Assert.Null(latestQuery["durationAbove"]);
 
         var leaderboard = content.Pages[0].Panels[1];
         Assert.Equal("Today", leaderboard.Title);

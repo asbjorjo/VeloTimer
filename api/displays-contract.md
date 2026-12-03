@@ -96,12 +96,19 @@ fields get the defaults below. Normalising a normalised draft changes nothing.
 
 | Kind | Settings |
 | --- | --- |
-| `latestResults` | `itemId` required; `rows` 5–40 (default 20); `columns` non-empty, distinct (default `time`, `speed`); `highlightSeconds` 1–3600 or null (0 means off) |
-| `leaderboard` | `itemId` and `period` required; `rows` 3–25 (default 10); `columns` as above without `split` |
+| `latestResults` | `itemId` required; `rows` 5–40 (default 20); `columns` non-empty, distinct (default `time`, `speed`); `highlightSeconds` 1–3600 or null (0 means off); `threshold` optional |
+| `leaderboard` | `itemId` and `period` required; `rows` 3–25 (default 10); `columns` as above without `split`; `threshold` optional |
 | `lapTotals` | `period` required; `measure` (default `laps`); `rows` 3–48 (default 24); `columnCount` 1–3 (default 1) |
 | `activity` | `period` required |
 | `text` | `text` 1–1000 characters (not trimmed; bold, italic and line breaks are rendered by the screen) |
 | `image` | `assetId` required; `fit` (default `fit`) |
+
+`threshold` (`DisplayThresholdDTO(direction, seconds)`) shows only results with a time `better` (strictly shorter)
+or `worse` (strictly longer) than `seconds`, e.g. 200 m results better than 12 s. `seconds` is rounded to
+milliseconds and must be above 0 and at most 86 400; null shows every result. Latest results filter entries before
+the row limit; a leaderboard keeps riders whose best in the period is inside the threshold, ranked among themselves.
+It is passed to Statistics as `durationBelow` / `durationAbove` (see
+[statistics-public-contract.md](statistics-public-contract.md)).
 
 Periods: `lastNDays` needs `days` 1–366; `fixedWindow` needs `fromUtc` (inclusive) before `toUtc` (exclusive),
 converted to UTC; other kinds carry no fields. Periods resolve to UTC bounds at request time in the display's time
