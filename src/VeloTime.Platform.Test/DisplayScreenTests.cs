@@ -105,7 +105,9 @@ public sealed class DisplayScreenTests
         Assert.Contains(">Runder<", html);
         Assert.Contains("Sesong 2026–2027", html);
         Assert.Contains("På banen nå", html);
-        Assert.Contains("1 284,5", html.Replace(" ", " "));
+        // 1 284.5 km of activity: whole kilometres over 100 km, as everywhere in VeloTime.
+        Assert.Contains("1 285", html.Replace(" ", " "));
+        Assert.DoesNotContain("284,5", html);
         Assert.Contains("Oppdatert ", html);
         Assert.Contains(">km/t<", WebUtility.HtmlDecode(await RenderFrame(DisplaySamples.Content(Now, language: DisplayLanguage.NorwegianBokmal))));
     }
@@ -237,7 +239,14 @@ public sealed class DisplayScreenTests
         var nb = DisplayFormat.For(DisplayLanguage.NorwegianBokmal, "Europe/Oslo");
         Assert.Equal("54.0", en.Speed(15));
         Assert.Equal("54,0", nb.Speed(15));
-        Assert.Equal("12.3", en.Kilometres(12_345));
+        // Distances follow the WebUI rule: metres up to 10 km, km with one decimal, whole km over 100 km.
+        Assert.Equal("8,400 m", en.Distance(8_400));
+        Assert.Equal("10,000 m", en.Distance(10_000));
+        Assert.Equal("12.3 km", en.Distance(12_345));
+        Assert.Equal("12,3 km", nb.Distance(12_345));
+        Assert.Equal("100.0 km", en.Distance(100_000));
+        Assert.Equal("123 km", en.Distance(123_456));
+        Assert.Equal(("1,235", "km"), en.DistanceParts(1_234_567));
         Assert.Equal("1:04.512", en.Duration(TimeSpan.FromMilliseconds(64_512)));
         Assert.Equal("Sesong 2026–2027", nb.Period(new(DisplayPeriodKind.Season, null, null, null, 2026, 2027)));
         // Summer time: 10:05 UTC is 12:05 in Oslo.
