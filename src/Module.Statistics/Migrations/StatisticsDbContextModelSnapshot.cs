@@ -674,13 +674,15 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasDatabaseName("ix_statistics_entry_item_speed_id")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
+                    b.HasIndex("FacilityKey", "StatisticsItemKey", "TimeEnd", "Id")
+                        .IsDescending(false, false, true, true)
+                        .HasDatabaseName("ix_statistics_entry_facility_item_time_end_id")
+                        .HasAnnotation("Npgsql:CreatedConcurrently", true);
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("FacilityKey", "StatisticsItemKey", "TimeEnd", "Id"), new[] { "StatisticsItemConfigKey" });
+
                     b.HasIndex("StatisticsItemKey", "TransponderId", "TimeStart", "TimeEnd")
                         .HasDatabaseName("ix_statistics_entry_item_transponder_time");
-
-                    b.HasIndex("FacilityKey", "StatisticsItemKey", "StatisticsItemConfigKey", "TimeEnd", "Id")
-                        .IsDescending(false, false, false, true, true)
-                        .HasDatabaseName("ix_statistics_entry_facility_item_config_time_end_id")
-                        .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
                     b.HasIndex("StatisticsItemKey", "StatsProfileUserId", "Speed", "TimeEnd", "Id")
                         .IsDescending(false, false, true, false, false)

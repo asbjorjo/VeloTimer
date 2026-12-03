@@ -239,17 +239,15 @@ public class StatisticsDbContext : BaseDbContext
                 .HasDatabaseName("ix_statistics_entry_item_transponder_time");
             // Cascading configuration deletes find their entries here.
             e.HasIndex(s => s.StatisticsItemConfigKey).HasDatabaseName("ix_statistics_entry_config");
-            e.HasIndex(s => new
-                {
-                    s.FacilityKey,
-                    s.StatisticsItemKey,
-                    s.StatisticsItemConfigKey,
-                    s.TimeEnd,
-                    s.Id
-                })
-                .IsDescending(false, false, false, true, true)
+            // Newest results of an item at a facility (info screen latest results, public results pages): read in
+            // time order and stop at the page size. The configuration is included rather than a key column, so a
+            // query without one (latest results) still reads in order; an item has one configuration per facility
+            // in practice, so filtering by it costs little.
+            e.HasIndex(s => new { s.FacilityKey, s.StatisticsItemKey, s.TimeEnd, s.Id })
+                .IsDescending(false, false, true, true)
+                .IncludeProperties(s => s.StatisticsItemConfigKey)
                 .IsCreatedConcurrently()
-                .HasDatabaseName("ix_statistics_entry_facility_item_config_time_end_id");
+                .HasDatabaseName("ix_statistics_entry_facility_item_time_end_id");
         });
         modelBuilder.Entity<StatisticsEntryTotal>(e =>
         {
