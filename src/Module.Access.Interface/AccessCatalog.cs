@@ -72,7 +72,7 @@ public static class AccessRoles
         [
             AccessPermissions.FacilityManage, AccessPermissions.DisplaysManage, AccessPermissions.TimingView,
             AccessPermissions.TimingManage, AccessPermissions.TranspondersView, AccessPermissions.EntriesModerate,
-            AccessPermissions.AccessManage
+            AccessPermissions.AccessManage, AccessPermissions.NotificationsManage
         ]),
         new(FacilityDisplayAdmin, AccessObjectTypes.Facility, [AccessPermissions.DisplaysManage]),
         new(FacilityTimingViewer, AccessObjectTypes.Facility, [AccessPermissions.TimingView, AccessPermissions.TranspondersView]),

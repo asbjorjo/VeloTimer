@@ -43,7 +43,8 @@ public sealed class AccessPermissionMatrixTests
     ];
 
     private static readonly string[] FacilityAdminPermissions =
-        ["facility.manage", "displays.manage", "timing.view", "timing.manage", "transponders.view", "entries.moderate", "access.manage"];
+        ["facility.manage", "displays.manage", "timing.view", "timing.manage", "transponders.view", "entries.moderate", "access.manage",
+         "notifications.manage"];
 
     /// <summary>
     /// One row of the matrix. The permission sets say what <c>Has(permission, scope)</c> answers on facility F, another
@@ -73,7 +74,7 @@ public sealed class AccessPermissionMatrixTests
 
         // Facility grants open the Anywhere entry gates only; the Platform policies stay closed (contract "Facility scope").
         ["facility-admin on F"] = (User, [Grant("facility-admin", "facility", FacilityF)],
-            new(["Facilities.Admin", "Displays.Admin", "CoursePointTimingLink.Write", "Access.Admin", "Timing.Installations.Admin",
+            new(["Facilities.Admin", "Displays.Admin", "CoursePointTimingLink.Write", "Access.Admin", "Timing.Installations.Admin", "Notifications.Admin",
                     "Timing.View", "Transponders.Seen", "Statistics.Entries.Moderate", "Administration.References"],
                 FacilityAdminPermissions, [], [], [], [], false)),
 

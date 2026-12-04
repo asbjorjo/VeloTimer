@@ -15,7 +15,10 @@ public sealed record NotificationAudienceDTO(
 /// <summary>The caller's server-stored hide. Null HiddenUntilUtc means hidden until the notice ends.</summary>
 public sealed record NotificationHideDTO(NotificationHideOption Option, DateTimeOffset HiddenAtUtc, DateTimeOffset? HiddenUntilUtc);
 
-/// <summary>Reader projection: no audience, recipient or author data.</summary>
+/// <summary>
+/// Reader projection: no audience, recipient or author data. FacilityId is set for a facility notice (null = global).
+/// FacilityName is never set by the Notifications API; the WebUI fills it in for its labels.
+/// </summary>
 public sealed record NotificationDTO(
     Guid Id,
     long Version,
@@ -23,7 +26,9 @@ public sealed record NotificationDTO(
     NotificationSeverity Severity,
     DateTimeOffset StartsAtUtc,
     DateTimeOffset? EndsAtUtc,
-    NotificationHideDTO? Hide);
+    NotificationHideDTO? Hide,
+    Guid? FacilityId = null,
+    string? FacilityName = null);
 
 /// <summary>
 /// Every notice the caller may see that is active now or starts within <see cref="NotificationLimits.LookaheadSeconds"/>,
@@ -46,23 +51,27 @@ public sealed record NotificationAdministrationDTO(
     DateTimeOffset StartsAtUtc,
     DateTimeOffset? EndsAtUtc,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    Guid? FacilityId = null);
 
+/// <summary>FacilityId null makes a global notice (platform admins only); set, the notice is about that facility.</summary>
 public sealed record CreateNotificationRequest(
     NotificationContentDTO Content,
     NotificationSeverity Severity,
     NotificationAudienceDTO Audience,
     DateTimeOffset StartsAtUtc,
-    DateTimeOffset? EndsAtUtc);
+    DateTimeOffset? EndsAtUtc,
+    Guid? FacilityId = null);
 
-/// <summary>Full replacement with optimistic concurrency.</summary>
+/// <summary>Full replacement with optimistic concurrency, the facility scope included.</summary>
 public sealed record UpdateNotificationRequest(
     long ExpectedVersion,
     NotificationContentDTO Content,
     NotificationSeverity Severity,
     NotificationAudienceDTO Audience,
     DateTimeOffset StartsAtUtc,
-    DateTimeOffset? EndsAtUtc);
+    DateTimeOffset? EndsAtUtc,
+    Guid? FacilityId = null);
 
 /// <summary>End immediately at server UTC now. A notice that has not started is cancelled.</summary>
 public sealed record EndNotificationRequest(long ExpectedVersion);

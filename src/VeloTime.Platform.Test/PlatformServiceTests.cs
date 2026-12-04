@@ -228,7 +228,7 @@ public sealed class PlatformServiceTests
     // Grants on one object satisfy the entry gates (Anywhere policies) only; the platform policies need a platform grant.
     [InlineData(AccessRoles.FacilityAdmin, AccessObjectTypes.Facility, AccessPolicies.Facilities + "," + AccessPolicies.Displays + "," +
         AccessPolicies.TimingLink + "," + AccessPolicies.Access + "," + AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," +
-        AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate + "," + AccessPolicies.References)]
+        AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate + "," + AccessPolicies.Notifications + "," + AccessPolicies.References)]
     [InlineData(AccessRoles.FacilityDisplayAdmin, AccessObjectTypes.Facility, AccessPolicies.Displays + "," + AccessPolicies.References)]
     [InlineData(AccessRoles.FacilityTimingViewer, AccessObjectTypes.Facility,
         AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.References)]
