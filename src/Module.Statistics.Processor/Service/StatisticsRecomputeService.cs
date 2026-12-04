@@ -59,7 +59,8 @@ public sealed class StatisticsRecomputeService(
     IRiderLiveHints liveHints,
     Metrics metrics,
     ILogger<StatisticsRecomputeService> logger,
-    TimeProvider? timeProvider = null)
+    TimeProvider? timeProvider = null,
+    BatteryWarningDetector? batteryWarnings = null)
 {
     private readonly TimeProvider time = timeProvider ?? TimeProvider.System;
     private TimeSpan Gap => options.Value.SessionGap;
@@ -298,6 +299,8 @@ public sealed class StatisticsRecomputeService(
         var rejections = new List<DerivationRejection>();
         var samples = new List<Sample>();
         var sessions = new List<RidingSession>();
+        var sessionFacts = new List<IReadOnlyList<PassingFact>>();
+        var factsById = loaded.ToDictionary(f => f.PassingId);
         var entries = new List<StatisticsEntry>();
         var reviews = new List<ManualDecisionReview>();
         foreach (var session in SessionBuilder.Sessions(resolved, Gap))
@@ -305,6 +308,7 @@ public sealed class StatisticsRecomputeService(
             var sessionSamples = SessionBuilder.Samples(session, courses[session.FacilityId], facilityKeys[session.FacilityId], rejections);
             samples.AddRange(sessionSamples);
             sessions.Add(session.ToRow(sessionSamples));
+            sessionFacts.Add(session.Passings.Select(p => factsById[p.PassingId]).ToList());
             var (sessionStart, sessionEnd) = (session.Start, session.End);
             var simple = new List<StatisticsEntry>();
             foreach (var version in simpleVersions.Where(v => v.Overlaps(sessionStart, sessionEnd)))
@@ -344,6 +348,8 @@ public sealed class StatisticsRecomputeService(
         storage.AddRange(entryPlan.Inserts);
         storage.AddRange(reviews);
         await ApplyUnresolvedAsync(transponderId, clusterStart, clusterEnd, loaded, unresolvedFacts, now, cancellationToken);
+        var warning = batteryWarnings is null ? null
+            : await batteryWarnings.DetectAsync(transponderId, sessions.Zip(sessionFacts), now, cancellationToken);
         await storage.SaveChangesAsync(cancellationToken);
         storage.ChangeTracker.Clear();
 
@@ -353,6 +359,9 @@ public sealed class StatisticsRecomputeService(
         activity?.SetTag("Passings", loaded.Count);
         activity?.SetTag("Unresolved", unresolved);
         activity?.SetTag("RowsChanged", changed);
+        if (warning is not null)
+            logger.LogInformation("Session {SessionId} of transponder {TransponderId} read {Poor} of {Passings} passings poorly; "
+                + "queued battery warning {WarningId}", warning.SessionId, transponderId, warning.PoorPassings, warning.Passings, warning.Id);
         if (reviews.Count > 0)
             logger.LogWarning("Recompute of transponder {TransponderId} surfaced {Count} manual decision(s) for review",
                 transponderId, reviews.Count);

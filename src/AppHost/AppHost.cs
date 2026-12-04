@@ -188,6 +188,7 @@ var statsproc = builder.AddProject<Projects.VeloTime_Module_Statistics_Processor
     .WithReference(servicebusconnection)
     .WithReference(facilityapi)
     .WithReference(timingapi)
+    .WithReference(notificationsapi)
     .WithReference(keycloak)
     .WithEnvironment("CLIENT_SECRET", statisticsprocsecret)
     .WaitFor(velotimedb)
