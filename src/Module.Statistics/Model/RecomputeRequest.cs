@@ -21,6 +21,11 @@ public class RecomputeRequest
     public DateTime? FromUtc { get; init; }
     public DateTime? ToUtc { get; init; }
     public RecomputeReason Reason { get; init; }
+    /// <summary>
+    /// Claim order derived from <see cref="Reason"/> by the database (stored generated column): live passings
+    /// first, then configuration and admin work, then replays. Indexed with the ID so a claim never sorts the backlog.
+    /// </summary>
+    public short ClaimPriority { get; private set; }
     public Guid? CausationId { get; init; }
     public DateTime CreatedAtUtc { get; init; }
     /// <summary>Failed attempts so far; the worker backs off until <see cref="NotBeforeUtc"/>.</summary>

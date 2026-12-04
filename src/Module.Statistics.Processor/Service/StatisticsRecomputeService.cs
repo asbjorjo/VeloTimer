@@ -72,11 +72,12 @@ public sealed class StatisticsRecomputeService(
 
         var now = time.GetUtcNow().UtcDateTime;
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
-        // Live passings first, then configuration and admin work, then replays (production cluster plan, Part 3).
+        // Live passings first, then configuration and admin work, then replays (RecomputeClaimOrder). The partial index
+        // ix_recompute_request_claim serves this order, so a claim stays cheap however large a replay backlog grows.
         var transponderId = (await storage.Database.SqlQuery<Guid>($"""
             SELECT transponder_id AS "Value" FROM statistics.recompute_request
             WHERE transponder_id IS NOT NULL AND (not_before_utc IS NULL OR not_before_utc <= {now})
-            ORDER BY CASE reason WHEN 'Passing' THEN 0 WHEN 'Replay' THEN 2 ELSE 1 END, id LIMIT 1 FOR UPDATE SKIP LOCKED
+            ORDER BY claim_priority, id LIMIT 1 FOR UPDATE SKIP LOCKED
             """).ToListAsync(cancellationToken)).Cast<Guid?>().FirstOrDefault();
         if (transponderId is not { } transponder)
         {
