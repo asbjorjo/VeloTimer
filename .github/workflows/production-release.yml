@@ -1,9 +1,9 @@
 name: Production Release
 
 # Stable releases from master (docs/ci-plan.md, "After the v2 cutover"). A push to master,
-# normally the squash-merged promotion PR from v2, runs the full CI, publishes a stable
+# normally the squash-merged promotion PR from develop, runs the full CI, publishes a stable
 # version (no prerelease label), publishes the Helm charts for it, creates the GitHub
-# Release and merges master back into v2 so the next alphas build on the released version.
+# Release and merges master back into develop so the next alphas build on the released version.
 #
 # Versionize derives the version from the commits since the last release: a promotion PR
 # titled feat(...) after 2.1.0-alpha.N releases 2.1.0. A manual run can set release_as to
@@ -100,7 +100,7 @@ jobs:
           make_latest: 'true'
           body: ${{ env.CHANGELOG }}
 
-  # Bring the release commit (stable csproj versions and CHANGELOG) back into v2, so the
+  # Bring the release commit (stable csproj versions and CHANGELOG) back into develop, so the
   # next alpha builds on the released version and the next promotion PR has no conflicts.
   back-merge:
     needs: [publish, charts]
@@ -118,7 +118,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: '0'
-          ref: v2
+          ref: develop
           token: ${{ steps.release-bot.outputs.token || secrets.GITHUB_TOKEN }}
 
       - name: Setup git
@@ -126,25 +126,25 @@ jobs:
           git config --local user.email "514378+github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
 
-      - name: Merge master into v2
+      - name: Merge master into develop
         env:
           APP_VERSION: ${{ needs.publish.outputs.version }}
         run: |
           set -e
           for _ in 1 2 3; do
-            git fetch --quiet origin master v2
-            git checkout --quiet -B v2 origin/v2
-            if ! git merge --no-ff --no-edit -m "chore(release): merge ${APP_VERSION} from master into v2 [skip ci]" origin/master; then
+            git fetch --quiet origin master develop
+            git checkout --quiet -B develop origin/develop
+            if ! git merge --no-ff --no-edit -m "chore(release): merge ${APP_VERSION} from master into develop [skip ci]" origin/master; then
               git merge --abort || true
               {
                 echo "### Back-merge needs a hand"
                 echo
-                echo "Merging \`master\` into \`v2\` after ${APP_VERSION} conflicted."
-                echo "Merge it locally, keep the released \`<Version>\` values and CHANGELOG section, and push to \`v2\`."
+                echo "Merging \`master\` into \`develop\` after ${APP_VERSION} conflicted."
+                echo "Merge it locally, keep the released \`<Version>\` values and CHANGELOG section, and push to \`develop\`."
               } >> "$GITHUB_STEP_SUMMARY"
-              echo "::error ::master did not merge cleanly into v2; see the job summary."
+              echo "::error ::master did not merge cleanly into develop; see the job summary."
               exit 1
             fi
-            if git push origin HEAD:v2; then exit 0; fi
+            if git push origin HEAD:develop; then exit 0; fi
           done
           exit 1
