@@ -320,7 +320,10 @@ internal static class StatisticsDefinitionEndpoints
                 version.CoursePointEnd == Guid.Empty ? null : version.CoursePointEnd,
                 version.RequiredCoursePointIds.Length == 0 ? null : new(version.RequiredCourseLayoutId, version.RequiredCoursePointIds.ToArray()),
                 version.ParentConfigId, version.Repetitions)
-            { SessionBestOnly = version.ParentConfigId is null ? null : version.SessionBestOnly })
+            {
+                SessionBestOnly = version.ParentConfigId is null ? null : version.SessionBestOnly,
+                CreatedAtUtc = Utc(version.CreatedAtUtc)
+            })
             .ToList());
 
     /// <summary>Serializes definition edits of one item (and its configurations' version histories).</summary>

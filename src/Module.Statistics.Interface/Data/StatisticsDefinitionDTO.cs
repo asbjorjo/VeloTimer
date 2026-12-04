@@ -140,4 +140,10 @@ public sealed record StatisticsConfigurationVersionDTO(
 {
     /// <summary>Multi only (null for Simple): whether the version keeps only each session's best window.</summary>
     public bool? SessionBestOnly { get; init; }
+
+    /// <summary>
+    /// When the edit that wrote this version was saved (UTC). An edit replaces the version spanning its effective
+    /// instant and every later one, so later versions carry the time of the latest edit that reached them.
+    /// </summary>
+    public DateTime? CreatedAtUtc { get; init; }
 }

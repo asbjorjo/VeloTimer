@@ -5867,6 +5867,13 @@
               "null",
               "boolean"
             ]
+          },
+          "createdAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
