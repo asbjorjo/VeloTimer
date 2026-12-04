@@ -12,7 +12,7 @@ version: 2
 updates:
   - package-ecosystem: "devcontainers"
     directory: "/"
-    target-branch: "v2"
+    target-branch: "develop"
     schedule:
       interval: weekly
     commit-message:
