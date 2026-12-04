@@ -56,7 +56,7 @@ internal static class BffEndpoints
                 };
                 http.RequestServices.GetRequiredService<ILoggerFactory>()
                     .CreateLogger("WebUI.Bff").LogError("BFF request failed for {Path}: {ExceptionType}, status {Status}",
-                        http.Request.Path, exception.GetType().Name, status);
+                        http.Request.Path.ToString().Replace("\r", string.Empty).Replace("\n", string.Empty), exception.GetType().Name, status);
                 if (exception is Module.Profiles.Client.ApiException { StatusCode: StatusCodes.Status400BadRequest } profileError &&
                     !string.IsNullOrWhiteSpace(profileError.Response))
                 {
