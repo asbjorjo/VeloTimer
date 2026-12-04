@@ -27,6 +27,8 @@
 	<PackageReference Include="ZiggyCreatures.FusionCache.Serialization.SystemTextJson" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Pins the transitive Microsoft.AspNetCore.Http 2.3.x dependency to a patched version (GHSA-6527-9fp8-r4x6). -->
+    <PackageReference Include="Microsoft.AspNetCore.WebUtilities" />
     <PackageReference Include="Microsoft.Extensions.Http" />
     <ProjectReference Include="..\Module.Access.Interface\VeloTime.Module.Access.Interface.csproj" />
   </ItemGroup>
