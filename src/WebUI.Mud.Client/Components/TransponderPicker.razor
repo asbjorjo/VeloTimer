@@ -1,0 +1,67 @@
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inject IAdminLookupService Lookups
+
+<MudAutocomplete T="TransponderOption" Value="Value" ValueChanged="Select" SearchFunc="Search" ToStringFunc="Text"
+                 Label="@(Label ?? L["Transponder"].Value)" HelperText="@L["TransponderSearchHelp"]" Required="Required"
+                 RequiredError="@L["SelectTransponder"]" Disabled="Disabled" Clearable="true" DebounceInterval="300"
+                 ResetValueOnEmptyText="true" CoerceText="true" MaxItems="null" ShowProgressIndicator="true"
+                 data-testid="transponder-picker">
+    <ItemTemplate Context="option">
+        <MudStack Spacing="0">
+            <MudText>@TransponderOptionText.Name(option)</MudText>
+            <MudText Typo="Typo.caption">@Details(option)</MudText>
+        </MudStack>
+    </ItemTemplate>
+    <NoItemsTemplate><MudText Class="pa-2">@(_error ?? L["NoMatchingTransponders"].Value)</MudText></NoItemsTemplate>
+    <AfterItemsTemplate>
+        @if (_more) { <MudText Typo="Typo.caption" Class="pa-2">@L["RefineTransponderSearch"]</MudText> }
+    </AfterItemsTemplate>
+</MudAutocomplete>
+
+@code {
+    [Parameter] public TransponderOption? Value { get; set; }
+    [Parameter] public EventCallback<TransponderOption?> ValueChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool Required { get; set; } = true;
+    [Parameter] public string? Label { get; set; }
+    private string? _error;
+    private bool _more;
+
+    private static string? Text(TransponderOption? option) => option is null ? null : TransponderOptionText.Full(option);
+
+    private string Details(TransponderOption option)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(option.Label)) parts.Add(option.DisplayCode);
+        if (TransponderTypeNames.Display(option.Type) is { Length: > 0 } type) parts.Add(type);
+        parts.Add(string.IsNullOrWhiteSpace(option.OwnerName) ? L["NoCurrentOwner"].Value : option.OwnerName);
+        return string.Join(" · ", parts);
+    }
+
+    private Task Select(TransponderOption? option) => ValueChanged.InvokeAsync(option);
+
+    private async Task<IEnumerable<TransponderOption>> Search(string? text, CancellationToken token)
+    {
+        _error = null;
+        _more = false;
+        try
+        {
+            var page = await Lookups.SearchTranspondersAsync(text?.Trim() ?? "", 0, token);
+            _more = page.TotalCount > page.Items.Count;
+            return page.Items;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return []; }
+        catch (HttpRequestException exception)
+        {
+            _error = exception.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Unauthorized => L["SignInRequired"].Value,
+                System.Net.HttpStatusCode.Forbidden => L["TransponderAccessDenied"].Value,
+                System.Net.HttpStatusCode.ServiceUnavailable or System.Net.HttpStatusCode.GatewayTimeout => L["ServiceUnavailable"].Value,
+                _ => L["TransponderSearchFailed"].Value
+            };
+            return [];
+        }
+        catch (Exception) { _error = L["TransponderSearchFailed"].Value; return []; }
+    }
+}

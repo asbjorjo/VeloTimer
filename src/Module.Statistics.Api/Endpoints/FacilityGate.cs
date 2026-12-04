@@ -1,0 +1,121 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using VeloTime.Module.Common;
+using VeloTime.Module.Facilities.Interface;
+using VeloTime.Module.Facilities.Interface.Data;
+
+namespace VeloTime.Module.Statistics.Api.Endpoints;
+
+/// <summary>
+/// Which facilities' timing data a caller may read (docs/facility-subscription-plan.md, phase 2): those with the
+/// Website feature in effect, or every facility for a platform admin.
+/// </summary>
+public sealed class FacilityScope
+{
+    private readonly HashSet<Guid>? _visible;
+
+    private FacilityScope(HashSet<Guid>? visible, string fingerprint)
+    {
+        _visible = visible;
+        Fingerprint = fingerprint;
+    }
+
+    /// <summary>Every facility, for platform admins.</summary>
+    public static FacilityScope All { get; } = new(null, "all");
+
+    public static FacilityScope Of(IEnumerable<Guid> facilities)
+    {
+        var visible = facilities.ToHashSet();
+        var ordered = string.Join(',', visible.Order().Select(id => id.ToString("N")));
+        return new FacilityScope(visible, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(ordered)))[..16]);
+    }
+
+    /// <summary>True for platform admins: no filter applies.</summary>
+    public bool IsUnrestricted => _visible is null;
+
+    /// <summary>The visible facilities, or null when <see cref="IsUnrestricted"/>. Usable in EF <c>Contains</c> filters.</summary>
+    public IReadOnlyCollection<Guid>? Visible => _visible;
+
+    /// <summary>A short stable value for cache keys, so cached results never cross visibility changes.</summary>
+    public string Fingerprint { get; }
+
+    public bool Allows(Guid facilityId) => _visible is null || _visible.Contains(facilityId);
+}
+
+/// <summary>
+/// Resolves the <see cref="FacilityScope"/> for the current request once. Reads the shared visibility snapshot
+/// (a stale copy while Facilities is down) and fails closed, hiding every facility, when no snapshot was ever read.
+/// </summary>
+internal sealed class FacilityGate(IFacilityVisibility visibility, IAccessSnapshotResolver access, IHttpContextAccessor http,
+    TimeProvider clock, ILogger<FacilityGate> logger)
+{
+    private FacilityScope? _scope;
+
+    public async Task<FacilityScope> ScopeAsync(CancellationToken cancellationToken) =>
+        _scope ??= await ResolveAsync(http.HttpContext?.User, cancellationToken);
+
+    /// <summary>Whether <paramref name="facilityId"/>'s data may be shown to the caller.</summary>
+    public async Task<bool> AllowsAsync(Guid facilityId, CancellationToken cancellationToken) =>
+        (await ScopeAsync(cancellationToken)).Allows(facilityId);
+
+    /// <summary>A fresh scope for long-lived streams that re-check visibility while they run.</summary>
+    public Task<FacilityScope> RecheckAsync(ClaimsPrincipal user, CancellationToken cancellationToken) =>
+        ResolveAsync(user, cancellationToken);
+
+    private async Task<FacilityScope> ResolveAsync(ClaimsPrincipal? user, CancellationToken cancellationToken)
+    {
+        if (await IsPlatformAdministratorAsync(user, cancellationToken)) return FacilityScope.All;
+        try
+        {
+            return FacilityScope.Of(await visibility.VisibleFacilitiesAsync(FacilityFeatures.Website, clock, cancellationToken));
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "Facility visibility could not be read; hiding every facility until it can.");
+            return FacilityScope.Of([]);
+        }
+    }
+
+    private async Task<bool> IsPlatformAdministratorAsync(ClaimsPrincipal? user, CancellationToken cancellationToken)
+    {
+        if (user?.Identity?.IsAuthenticated != true) return false;
+        try
+        {
+            return (await access.GetAsync(user, cancellationToken)).PlatformAdministrator;
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "Access snapshot could not be read; applying facility visibility.");
+            return false;
+        }
+    }
+}
+
+/// <summary>SQL filters that keep only rows from facilities in a <see cref="FacilityScope"/>.</summary>
+internal static class FacilityScopeQueries
+{
+    public static IQueryable<VeloTime.Module.Statistics.Model.StatisticsEntry> Visible(
+        this IQueryable<VeloTime.Module.Statistics.Model.StatisticsEntry> entries, FacilityScope scope) =>
+        scope.Visible is { } visible ? entries.Where(entry => visible.Contains(entry.Facility.Id)) : entries;
+
+    public static IQueryable<VeloTime.Module.Statistics.Model.RidingSession> Visible(
+        this IQueryable<VeloTime.Module.Statistics.Model.RidingSession> sessions, FacilityScope scope) =>
+        scope.Visible is { } visible ? sessions.Where(session => visible.Contains(session.FacilityId)) : sessions;
+}
+
+/// <summary>
+/// The answer to a read of one facility, or of a session, at a facility without Website in effect: 402 Payment Required
+/// with problem code <see cref="Code"/> (owner decision 2026-12-01: not 404, which would read as "does not exist").
+/// </summary>
+public static class FacilityInactive
+{
+    public const string Code = "facility.subscription_inactive";
+
+    public static ProblemHttpResult Problem() => TypedResults.Problem(
+        statusCode: StatusCodes.Status402PaymentRequired,
+        title: "Facility subscription inactive",
+        detail: "This facility's timing data is not published: its Website subscription is not active.",
+        extensions: new Dictionary<string, object?> { ["code"] = Code });
+}

@@ -1,0 +1,432 @@
+using System.ComponentModel.DataAnnotations;
+using System.Diagnostics;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Service.Live;
+using VeloTime.Module.Statistics.Service.Recompute;
+using VeloTime.Module.Statistics.Storage;
+
+namespace VeloTime.Module.Statistics.Service;
+
+public sealed class StatisticsRecomputeOptions
+{
+    public const string Section = "Statistics:Recompute";
+
+    /// <summary>Passings at least this far apart start a new riding session (decision §6.2).</summary>
+    [Range(typeof(TimeSpan), "00:01:00", "1.00:00:00")]
+    public TimeSpan SessionGap { get; set; } = SessionBuilder.DefaultSessionGap;
+
+    /// <summary>Fallback poll interval when no wake-up arrives; request rows are the source of work.</summary>
+    [Range(typeof(TimeSpan), "00:00:01", "01:00:00")]
+    public TimeSpan IdlePollInterval { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>First retry delay for a failed recompute; doubles per attempt up to <see cref="MaxFailureDelay"/>.</summary>
+    [Range(typeof(TimeSpan), "00:00:00", "00:10:00")]
+    public TimeSpan FailureDelay { get; set; } = TimeSpan.FromSeconds(5);
+
+    [Range(typeof(TimeSpan), "00:00:01", "01:00:00")]
+    public TimeSpan MaxFailureDelay { get; set; } = TimeSpan.FromMinutes(5);
+}
+
+public enum RecomputeStepOutcome
+{
+    /// <summary>No request is due.</summary>
+    Idle,
+    /// <summary>A range-wide request was split into per-transponder requests.</summary>
+    Expanded,
+    /// <summary>One transponder was recomputed and its requests were removed.</summary>
+    Recomputed,
+    /// <summary>The recompute failed and rolled back; its requests are retried later.</summary>
+    Failed
+}
+
+public sealed record RecomputeStepResult(RecomputeStepOutcome Outcome, Guid? TransponderId = null, Exception? Error = null);
+
+/// <summary>
+/// The recompute worker's unit of work (plan §3.3). Each step claims the due requests of one transponder,
+/// expands their range to whole riding sessions, rebuilds sessions, samples, Simple and Multi entries from the
+/// passing facts and the configuration history, and diff-applies the result by deterministic identity,
+/// all in one transaction under the transponder lock. Readers see a session switch atomically.
+/// PostgreSQL only (row locks with SKIP LOCKED, advisory locks).
+/// </summary>
+public sealed class StatisticsRecomputeService(
+    StatisticsDbContext storage,
+    StatisticsConfigurationHistory configuration,
+    StatisticsOwnershipService ownership,
+    IOptions<StatisticsRecomputeOptions> options,
+    IOptions<RiderLiveOptions> liveOptions,
+    IRiderLiveHints liveHints,
+    Metrics metrics,
+    ILogger<StatisticsRecomputeService> logger,
+    TimeProvider? timeProvider = null)
+{
+    private readonly TimeProvider time = timeProvider ?? TimeProvider.System;
+    private TimeSpan Gap => options.Value.SessionGap;
+
+    /// <summary>Runs one step. Never throws for a failed recompute; the failure is recorded on its requests.</summary>
+    public async Task<RecomputeStepResult> ProcessNextAsync(CancellationToken cancellationToken)
+    {
+        if (!storage.Database.IsNpgsql()) throw new NotSupportedException("Statistics recompute requires PostgreSQL.");
+        if (await ExpandNextRangeRequestAsync(cancellationToken)) return new(RecomputeStepOutcome.Expanded);
+
+        var now = time.GetUtcNow().UtcDateTime;
+        await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+        // Live passings first, then configuration and admin work, then replays (production cluster plan, Part 3).
+        var transponderId = (await storage.Database.SqlQuery<Guid>($"""
+            SELECT transponder_id AS "Value" FROM statistics.recompute_request
+            WHERE transponder_id IS NOT NULL AND (not_before_utc IS NULL OR not_before_utc <= {now})
+            ORDER BY CASE reason WHEN 'Passing' THEN 0 WHEN 'Replay' THEN 2 ELSE 1 END, id LIMIT 1 FOR UPDATE SKIP LOCKED
+            """).ToListAsync(cancellationToken)).Cast<Guid?>().FirstOrDefault();
+        if (transponderId is not { } transponder)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return new(RecomputeStepOutcome.Idle);
+        }
+
+        await ownership.LockTransponderAsync(transponder, cancellationToken);
+        // Requests committed while we waited for the lock are included; later ones stay for the next step.
+        var requests = await storage.Set<RecomputeRequest>()
+            .FromSql($"""
+                SELECT * FROM statistics.recompute_request
+                WHERE transponder_id = {transponder} AND (not_before_utc IS NULL OR not_before_utc <= {now})
+                ORDER BY id FOR UPDATE SKIP LOCKED
+                """)
+            .AsNoTracking().ToListAsync(cancellationToken);
+        if (requests.Count == 0)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return new(RecomputeStepOutcome.Idle);
+        }
+
+        try
+        {
+            await transaction.CreateSavepointAsync("statistics_recompute", cancellationToken);
+            var from = requests.Any(r => r.FromUtc is null) ? null : requests.Min(r => r.FromUtc);
+            var to = requests.Any(r => r.ToUtc is null) ? null : requests.Max(r => r.ToUtc);
+            var hints = await RecomputeAsync(transponder, from, to, cancellationToken);
+            var ids = requests.Select(r => r.Id).ToArray();
+            await storage.Set<RecomputeRequest>().Where(r => ids.Contains(r.Id)).ExecuteDeleteAsync(cancellationToken);
+            await StatisticsOperations.MarkJobsCompletedAsync(storage, requests
+                .Where(r => r.Reason == RecomputeReason.Manual && r.CausationId is not null)
+                .Select(r => r.CausationId!.Value).Distinct().ToList(), time.GetUtcNow().UtcDateTime, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            // After the commit, so a stream that re-reads on the hint sees the new rows.
+            await liveHints.PublishAsync(hints, CancellationToken.None);
+            return new(RecomputeStepOutcome.Recomputed, transponder);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            metrics.RecomputeFailed();
+            storage.ChangeTracker.Clear();
+            await transaction.RollbackToSavepointAsync("statistics_recompute", CancellationToken.None);
+            var attempts = requests.Max(r => r.Attempts) + 1;
+            var delay = TimeSpan.FromTicks(Math.Min(options.Value.FailureDelay.Ticks * (1L << Math.Min(attempts - 1, 20)),
+                options.Value.MaxFailureDelay.Ticks));
+            var error = $"{exception.GetType().Name}: {exception.Message}";
+            if (error.Length > 2000) error = error[..2000];
+            var ids = requests.Select(r => r.Id).ToArray();
+            await storage.Set<RecomputeRequest>().Where(r => ids.Contains(r.Id)).ExecuteUpdateAsync(set => set
+                .SetProperty(r => r.Attempts, attempts)
+                .SetProperty(r => r.NotBeforeUtc, now + delay)
+                .SetProperty(r => r.LastError, error), CancellationToken.None);
+            await transaction.CommitAsync(CancellationToken.None);
+            logger.LogError(exception, "Recompute of transponder {TransponderId} failed (attempt {Attempts}); retrying in {Delay}",
+                transponder, attempts, delay);
+            return new(RecomputeStepOutcome.Failed, transponder, exception);
+        }
+    }
+
+    /// <summary>Replaces one range-wide request by one request per transponder with facts in its range.</summary>
+    private async Task<bool> ExpandNextRangeRequestAsync(CancellationToken cancellationToken)
+    {
+        await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+        var request = (await storage.Set<RecomputeRequest>()
+            .FromSql($"""
+                SELECT * FROM statistics.recompute_request WHERE transponder_id IS NULL
+                ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED
+                """)
+            .AsNoTracking().ToListAsync(cancellationToken)).FirstOrDefault();
+        if (request is null)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return false;
+        }
+        var facts = storage.Set<PassingFact>().AsQueryable();
+        if (request.InstallationId is { } installation) facts = facts.Where(f => f.InstallationId == installation);
+        if (request.FromUtc is { } from) facts = facts.Where(f => f.Time >= from);
+        if (request.ToUtc is { } to) facts = facts.Where(f => f.Time <= to);
+        var transponders = request.FacilityId is { } facility
+            ? await FacilityTranspondersAsync(facts, facility, cancellationToken)
+            : await facts.Select(f => f.TransponderId).Distinct().ToListAsync(cancellationToken);
+        var created = time.GetUtcNow().UtcDateTime;
+        foreach (var transponder in transponders.Order())
+            storage.Add(new RecomputeRequest
+            {
+                TransponderId = transponder, FromUtc = request.FromUtc, ToUtc = request.ToUtc, Reason = request.Reason,
+                CausationId = request.CausationId, CreatedAtUtc = created
+            });
+        await storage.SaveChangesAsync(cancellationToken);
+        await storage.Set<RecomputeRequest>().Where(r => r.Id == request.Id).ExecuteDeleteAsync(cancellationToken);
+        if (request is { Reason: RecomputeReason.Manual, CausationId: { } job })
+            await StatisticsOperations.MarkJobExpandedAsync(storage, job, transponders.Count, created, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        storage.ChangeTracker.Clear();
+        logger.LogInformation("Split {Reason} recompute request {RequestId} into {Count} transponder requests",
+            request.Reason, request.Id, transponders.Count);
+        return true;
+    }
+
+    /// <summary>
+    /// Transponders with facts in the query recorded at an installation while it was assigned to the facility.
+    /// An installation whose history cannot be read is kept in scope: marking too much dirty only costs work.
+    /// </summary>
+    private async Task<List<Guid>> FacilityTranspondersAsync(IQueryable<PassingFact> facts, Guid facilityId,
+        CancellationToken cancellationToken)
+    {
+        var installations = await facts.Select(f => f.InstallationId).Distinct().ToListAsync(cancellationToken);
+        var transponders = new HashSet<Guid>();
+        foreach (var installation in installations.Order())
+        {
+            IEnumerable<(DateTime? From, DateTime? To)> windows;
+            try
+            {
+                var history = await configuration.GetInstallationAsync(installation, cancellationToken);
+                windows = history.Assignments
+                    .Where(a => a.FacilityId == facilityId)
+                    .Select(a => (a.ValidFromUtc, a.ValidToUtc))
+                    .ToList();
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                logger.LogWarning(exception, "Could not read the facility history of installation {InstallationId}; "
+                    + "keeping it in the recompute scope of facility {FacilityId}", installation, facilityId);
+                windows = [(null, null)];
+            }
+            foreach (var (start, end) in windows)
+            {
+                var scoped = facts.Where(f => f.InstallationId == installation);
+                if (start is { } s) scoped = scoped.Where(f => f.Time >= s);
+                if (end is { } e) scoped = scoped.Where(f => f.Time < e);
+                transponders.UnionWith(await scoped.Select(f => f.TransponderId).Distinct().ToListAsync(cancellationToken));
+            }
+        }
+        return [.. transponders];
+    }
+
+    /// <summary>
+    /// Recomputes every riding session of the transponder that overlaps [from, to] (null bounds are
+    /// unbounded). Must run in the caller's transaction, holding the transponder lock. Returns the live hints to
+    /// publish once the transaction commits: one per rider owning a changed session that ended within
+    /// <see cref="RiderLiveOptions.HintWindow"/>.
+    /// </summary>
+    public async Task<IReadOnlyCollection<RiderLiveHint>> RecomputeAsync(Guid transponderId, DateTime? from, DateTime? to, CancellationToken cancellationToken)
+    {
+        using var activity = Instrumentation.Source.StartActivity("Recompute");
+        activity?.SetTag("TransponderId", transponderId);
+        var stopwatch = Stopwatch.StartNew();
+        var facts = storage.Set<PassingFact>().AsNoTracking().Where(f => f.TransponderId == transponderId);
+        var start = from ?? await facts.MinAsync(f => (DateTime?)f.Time, cancellationToken);
+        var end = to ?? await facts.MaxAsync(f => (DateTime?)f.Time, cancellationToken);
+        if (start is null || end is null) return []; // No facts, so nothing can be derived.
+
+        // Expand to whole clusters of the transponder's passings (all facilities). Every facility session
+        // lies inside one cluster, and clusters only grow, so every stored row lies inside one too.
+        var clusterStart = start.Value;
+        while (await facts.Where(f => f.Time < clusterStart && f.Time > clusterStart - Gap)
+                   .MinAsync(f => (DateTime?)f.Time, cancellationToken) is { } earlier)
+            clusterStart = earlier;
+        var clusterEnd = end.Value < clusterStart ? clusterStart : end.Value;
+        while (await facts.Where(f => f.Time > clusterEnd && f.Time < clusterEnd + Gap)
+                   .MaxAsync(f => (DateTime?)f.Time, cancellationToken) is { } later)
+            clusterEnd = later;
+
+        var loaded = await facts.Where(f => f.Time >= clusterStart && f.Time <= clusterEnd).ToListAsync(cancellationToken);
+        var resolved = new List<ResolvedPassing>(loaded.Count);
+        var installations = new Dictionary<Guid, InstallationFacilityHistory>();
+        var courses = new Dictionary<Guid, FacilityCourseHistory>();
+        var unresolvedFacts = new Dictionary<Guid, (UnresolvedPassingReason Reason, Guid? FacilityId)>();
+        foreach (var fact in loaded)
+        {
+            if (!installations.TryGetValue(fact.InstallationId, out var installation))
+                installations[fact.InstallationId] = installation = await configuration.GetInstallationAsync(fact.InstallationId, cancellationToken);
+            if (installation.ResolveFacility(fact.Time) is not { } facilityId)
+            {
+                unresolvedFacts[fact.PassingId] = (UnresolvedPassingReason.NoFacility, null);
+                continue;
+            }
+            if (!courses.TryGetValue(facilityId, out var course))
+                courses[facilityId] = course = await configuration.GetFacilityCourseAsync(facilityId, cancellationToken);
+            if (course.ResolveCoursePoint(fact.TimingPointId, fact.Time) is not { } coursePointId)
+            {
+                unresolvedFacts[fact.PassingId] = (UnresolvedPassingReason.NoCoursePoint, facilityId);
+                continue;
+            }
+            resolved.Add(new(fact.PassingId, fact.TransponderId, fact.TimingPointId, fact.Time, facilityId, coursePointId));
+        }
+        var unresolved = unresolvedFacts.Count;
+        var facilityKeys = await StatisticsFacilities.KeysAsync(storage, resolved.Select(p => p.FacilityId), cancellationToken);
+
+        // Every configuration version that holds anywhere in the cluster; each entry uses the version holding at
+        // its end time (plan §4.2). A definition edit committed after this read queues its own request.
+        var versions = await storage.Set<StatisticsConfigVersion>().AsNoTracking()
+            .Where(v => (v.ValidToUtc == null || v.ValidToUtc > clusterStart) && (v.ValidFromUtc == null || v.ValidFromUtc <= clusterEnd))
+            .ToListAsync(cancellationToken);
+        var configs = await storage.Set<StatisticsItemConfig>().AsNoTracking()
+            .Select(c => new ConfigKeys(c.Id, c.Key, c.StatisticsItem.Key, c is MultiStatisticsItemConfig))
+            .ToDictionaryAsync(c => c.Id, cancellationToken);
+        var simpleVersions = versions.Where(v => configs.TryGetValue(v.StatisticsItemConfigId, out var config) && !config.Multi)
+            .OrderBy(v => v.StatisticsItemConfigId).ThenBy(v => v.ValidFromUtc ?? DateTime.MinValue).ToList();
+        var multiVersions = versions.Where(v => configs.TryGetValue(v.StatisticsItemConfigId, out var config) && config.Multi
+                && v.ParentConfigId is { } parent && configs.ContainsKey(parent))
+            .OrderBy(v => v.StatisticsItemConfigId).ThenBy(v => v.ValidFromUtc ?? DateTime.MinValue).ToList();
+        var parentsWithMulti = multiVersions.Select(m => m.ParentConfigId).OfType<Guid>().ToHashSet();
+
+        var storedSamples = await storage.Set<Sample>()
+            .Where(s => s.TransponderId == transponderId && s.TimeStart >= clusterStart && s.TimeEnd <= clusterEnd)
+            .ToListAsync(cancellationToken);
+        var storedEntries = await storage.Set<StatisticsEntry>()
+            .Where(e => e.TransponderId == transponderId && e.TimeStart >= clusterStart && e.TimeEnd <= clusterEnd)
+            .ToListAsync(cancellationToken);
+        var storedById = storedEntries.ToDictionary(e => e.Id);
+        var storedSessions = await storage.Set<RidingSession>()
+            .Where(s => s.TransponderId == transponderId && s.TimeStart >= clusterStart && s.TimeEnd <= clusterEnd)
+            .ToListAsync(cancellationToken);
+
+        var now = time.GetUtcNow().UtcDateTime;
+        var rejections = new List<DerivationRejection>();
+        var samples = new List<Sample>();
+        var sessions = new List<RidingSession>();
+        var entries = new List<StatisticsEntry>();
+        var reviews = new List<ManualDecisionReview>();
+        foreach (var session in SessionBuilder.Sessions(resolved, Gap))
+        {
+            var sessionSamples = SessionBuilder.Samples(session, courses[session.FacilityId], facilityKeys[session.FacilityId], rejections);
+            samples.AddRange(sessionSamples);
+            sessions.Add(session.ToRow(sessionSamples));
+            var (sessionStart, sessionEnd) = (session.Start, session.End);
+            var simple = new List<StatisticsEntry>();
+            foreach (var version in simpleVersions.Where(v => v.Overlaps(sessionStart, sessionEnd)))
+                simple.AddRange(Versioned(version, EntryDerivation.Simple(SimpleConfig(version, configs), version.Bounds(),
+                    sessionSamples, parentsWithMulti.Contains(version.StatisticsItemConfigId), rejections)));
+            reviews.AddRange(RecomputeDiff.CarryManualDecisions(storedById, simple, now));
+            var multi = new List<StatisticsEntry>();
+            foreach (var version in multiVersions.Where(v => v.Overlaps(sessionStart, sessionEnd)))
+            {
+                if (version.DistanceMode == Interface.Data.StatisticsDistanceMode.CourseLayout
+                    || simpleVersions.Any(p => p.StatisticsItemConfigId == version.ParentConfigId
+                        && p.DistanceMode == Interface.Data.StatisticsDistanceMode.CourseLayout))
+                    continue;
+                var windows = Versioned(version, EntryDerivation.Multi(MultiConfig(version, configs), version.Bounds(), simple)).ToList();
+                reviews.AddRange(RecomputeDiff.CarryManualDecisions(storedById, windows, now));
+                multi.AddRange(version.SessionBestOnly ? EntryDerivation.SessionBest(windows) : windows);
+            }
+            foreach (var entry in simple.Concat(multi)) entry.SessionId = session.Id;
+            sessions[^1].ValidEntryCount = simple.Count(e => e.IsValid) + multi.Count(e => e.IsValid);
+            entries.AddRange(simple);
+            entries.AddRange(multi);
+        }
+        reviews.AddRange(RecomputeDiff.RemovedManualDecisions(storedEntries, entries.Select(e => e.Id).ToHashSet(), now));
+
+        await ownership.ApplyOwnersAsync(transponderId, entries, sessions, cancellationToken);
+
+        var samplePlan = RecomputeDiff.Samples(storedSamples, samples);
+        var entryPlan = RecomputeDiff.Entries(storedEntries, entries);
+        var sessionPlan = RecomputeDiff.Sessions(storedSessions, sessions);
+        storage.RemoveRange(entryPlan.Deletes);
+        storage.RemoveRange(samplePlan.Deletes);
+        storage.RemoveRange(sessionPlan.Deletes);
+        // Deletes first: a row whose content moved to another deterministic ID never collides on a unique key.
+        await storage.SaveChangesAsync(cancellationToken);
+        storage.AddRange(sessionPlan.Inserts);
+        storage.AddRange(samplePlan.Inserts);
+        storage.AddRange(entryPlan.Inserts);
+        storage.AddRange(reviews);
+        await ApplyUnresolvedAsync(transponderId, clusterStart, clusterEnd, loaded, unresolvedFacts, now, cancellationToken);
+        await storage.SaveChangesAsync(cancellationToken);
+        storage.ChangeTracker.Clear();
+
+        var changed = sessionPlan.Changed + samplePlan.Changed + entryPlan.Changed;
+        var hints = changed == 0 ? [] : LiveHints(sessions.Concat(sessionPlan.Deletes), now);
+        metrics.RecomputeCommitted(stopwatch.Elapsed.TotalMilliseconds, unresolved, rejections.Count, changed, reviews.Count);
+        activity?.SetTag("Passings", loaded.Count);
+        activity?.SetTag("Unresolved", unresolved);
+        activity?.SetTag("RowsChanged", changed);
+        if (reviews.Count > 0)
+            logger.LogWarning("Recompute of transponder {TransponderId} surfaced {Count} manual decision(s) for review",
+                transponderId, reviews.Count);
+        logger.LogDebug("Recomputed transponder {TransponderId} over {Start:o}..{End:o}: {Passings} passings ({Unresolved} unresolved), " +
+            "{Sessions} sessions, {Samples} samples, {Entries} entries, {Changed} rows changed, {Rejected} rejected candidates",
+            transponderId, clusterStart, clusterEnd, loaded.Count, unresolved, sessions.Count, samples.Count, entries.Count, changed, rejections.Count);
+        return hints;
+    }
+
+    /// <summary>
+    /// One hint per owner of the recomputed sessions that ended within the hint window. Entries carry the owner at
+    /// their own time, but an ownership change inside a live session is rare enough that session owners suffice;
+    /// the stream re-reads by owner anyway.
+    /// </summary>
+    private IReadOnlyCollection<RiderLiveHint> LiveHints(IEnumerable<RidingSession> sessions, DateTime now)
+    {
+        var since = now - liveOptions.Value.HintWindow;
+        return sessions
+            .Where(s => s.StatsProfileUserId is not null && s.TimeEnd >= since)
+            .GroupBy(s => s.StatsProfileUserId!.Value)
+            .Select(g => new RiderLiveHint(g.Key, DateTime.SpecifyKind(g.Max(s => s.TimeEnd), DateTimeKind.Utc)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Makes the stored unresolved passings of the cluster match this recompute (plan §5.3), keeping the first
+    /// detection time of rows that stay unresolved. The caller saves.
+    /// </summary>
+    private async Task ApplyUnresolvedAsync(Guid transponderId, DateTime clusterStart, DateTime clusterEnd,
+        IReadOnlyList<PassingFact> loaded, IReadOnlyDictionary<Guid, (UnresolvedPassingReason Reason, Guid? FacilityId)> current,
+        DateTime now, CancellationToken cancellationToken)
+    {
+        var stored = await storage.Set<UnresolvedPassing>()
+            .Where(p => p.TransponderId == transponderId && p.Time >= clusterStart && p.Time <= clusterEnd)
+            .ToDictionaryAsync(p => p.PassingId, cancellationToken);
+        foreach (var (id, row) in stored)
+        {
+            if (!current.TryGetValue(id, out var state)) storage.Remove(row);
+            else if (row.Reason != state.Reason || row.FacilityId != state.FacilityId)
+                (row.Reason, row.FacilityId) = (state.Reason, state.FacilityId);
+        }
+        foreach (var fact in loaded)
+        {
+            if (stored.ContainsKey(fact.PassingId) || !current.TryGetValue(fact.PassingId, out var state)) continue;
+            storage.Add(new UnresolvedPassing
+            {
+                PassingId = fact.PassingId, TransponderId = fact.TransponderId, InstallationId = fact.InstallationId,
+                TimingPointId = fact.TimingPointId, Time = fact.Time, Reason = state.Reason, FacilityId = state.FacilityId,
+                DetectedAtUtc = now
+            });
+        }
+    }
+
+    private sealed record ConfigKeys(Guid Id, int Key, int ItemKey, bool Multi);
+
+    private static SimpleStatisticsItemConfig SimpleConfig(StatisticsConfigVersion version, IReadOnlyDictionary<Guid, ConfigKeys> configs)
+    {
+        var config = configs[version.StatisticsItemConfigId];
+        return version.ToSimpleConfig(config.Key, config.ItemKey);
+    }
+
+    private static MultiStatisticsItemConfig MultiConfig(StatisticsConfigVersion version, IReadOnlyDictionary<Guid, ConfigKeys> configs)
+    {
+        var config = configs[version.StatisticsItemConfigId];
+        return version.ToMultiConfig(config.Key, config.ItemKey, configs[version.ParentConfigId!.Value].Key);
+    }
+
+    /// <summary>The entries the version holds for (by end time), stamped with it.</summary>
+    private static IEnumerable<StatisticsEntry> Versioned(StatisticsConfigVersion version, IEnumerable<StatisticsEntry> entries)
+    {
+        foreach (var entry in entries)
+        {
+            if (!version.Contains(entry.TimeEnd)) continue;
+            entry.StatisticsConfigVersionKey = version.Key;
+            yield return entry;
+        }
+    }
+}

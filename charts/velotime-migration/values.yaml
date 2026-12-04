@@ -1,0 +1,12 @@
+global:
+  image:
+    repository: ghcr.io/asbjorjo/
+    tag: 2.1.0-alpha.152
+  oidcAuthority: ""
+  imagePullSecrets:
+    - name: ghcr
+velotime-users-migration:
+  existingSecret: velotime-users-migration
+velotime-agent-legacy:
+  enabled: false
+  existingSecret: velotime-agent-legacy

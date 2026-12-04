@@ -1,0 +1,48 @@
+@typeparam T
+@* Dense admin list: hover, optional row click, trailing actions menu instead of rows of icon buttons,
+   shared empty state and a thin refresh bar that keeps rows visible. *@
+<MudTable T="T" Items="Items" ServerData="ServerData" Dense="true" Hover="true" Elevation="0" Outlined="true"
+          Class="@($"vt-admin-table {Class}")" Style="@Style" Breakpoint="Breakpoint" Loading="Loading" LoadingProgressColor="Color.Primary"
+          OnRowClick="OnRowClick" RowClass="@(OnRowClick.HasDelegate ? "vt-clickable" : null)" RowsPerPage="RowsPerPage">
+    <HeaderContent>
+        @HeaderContent
+        @if (RowActions is not null) { <MudTh Class="vt-actions-col"><span class="mud-sr-only">@L["Actions"]</span></MudTh> }
+    </HeaderContent>
+    <RowTemplate>
+        @RowTemplate(context)
+        @if (RowActions is not null)
+        {
+            <MudTd DataLabel="@L["Actions"]" Class="vt-row-actions" @onclick:stopPropagation="true">
+                <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+                         aria-label="@L["Actions"]">
+                    @RowActions(context)
+                </MudMenu>
+            </MudTd>
+        }
+    </RowTemplate>
+    <NoRecordsContent>
+        <EmptyState Title="@(EmptyTitle ?? L["NoRecords"])" Message="@EmptyMessage" Icon="@EmptyIcon" Action="EmptyAction" />
+    </NoRecordsContent>
+    <PagerContent>
+        @if (Paged) { <MudTablePager /> }
+    </PagerContent>
+</MudTable>
+
+@code {
+    [Parameter] public IEnumerable<T>? Items { get; set; }
+    [Parameter] public Func<TableState, CancellationToken, Task<TableData<T>>>? ServerData { get; set; }
+    [Parameter, EditorRequired] public RenderFragment HeaderContent { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment<T> RowTemplate { get; set; } = default!;
+    [Parameter] public RenderFragment<T>? RowActions { get; set; }
+    [Parameter] public EventCallback<TableRowClickEventArgs<T>> OnRowClick { get; set; }
+    [Parameter] public bool Loading { get; set; }
+    [Parameter] public bool Paged { get; set; } = true;
+    [Parameter] public int RowsPerPage { get; set; } = 25;
+    [Parameter] public Breakpoint Breakpoint { get; set; } = Breakpoint.Sm;
+    [Parameter] public string? EmptyTitle { get; set; }
+    [Parameter] public string? EmptyMessage { get; set; }
+    [Parameter] public string EmptyIcon { get; set; } = Icons.Material.Outlined.Inbox;
+    [Parameter] public RenderFragment? EmptyAction { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string? Style { get; set; }
+}

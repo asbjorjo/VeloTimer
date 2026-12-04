@@ -1,0 +1,140 @@
+{{- /*
+Deployment shared by every VeloTime service. Rollout settings follow docs/production-cluster-plan.md Part 2:
+a new pod takes traffic only after its readiness probe passes, an old pod leaves the Service before it gets SIGTERM,
+and a rollout never takes the last ready pod away (maxUnavailable 0). Services with an "http" port get the probes,
+the preStop drain and minReadySeconds; workers without one (the processors) get only the rollout and spread settings.
+*/ -}}
+{{- define "velotime.deployment" -}}
+{{- $resources := .Values.resources | default dict }}
+{{- $rollout := .Values.rollout | default dict }}
+{{- $probes := .Values.probes | default dict }}
+{{- $http := false }}
+{{- range .Values.ports }}{{- if eq .name "http" }}{{- $http = true }}{{- end }}{{- end }}
+{{- $probesEnabled := and $http (ne (toString (dig "enabled" true $probes)) "false") }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "velotime.fullname" . }}
+  labels:
+    {{- include "velotime.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.externallyScaled }}
+  replicas: {{ .Values.replicaCount | default 1 }}
+  {{- end }}
+  {{- if $http }}
+  minReadySeconds: {{ dig "minReadySeconds" 5 $rollout }}
+  {{- end }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: {{ dig "maxUnavailable" 0 $rollout }}
+      maxSurge: {{ dig "maxSurge" 1 $rollout }}
+  selector:
+    matchLabels:
+      {{- include "velotime.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "velotime.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      terminationGracePeriodSeconds: {{ dig "terminationGracePeriodSeconds" (ternary 30 60 $http) $rollout }}
+      # Spread replicas over nodes so a node drain or failure leaves one running. ScheduleAnyway: never blocks scheduling.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "velotime.selectorLabels" . | nindent 14 }}
+      dnsConfig:
+        searches:
+          - "{{ .Release.Namespace }}.svc.cluster.local"
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: {{ .Chart.Name }}
+        image: "{{ .Values.global.image.repository }}velotime-{{ .Chart.Name }}:{{ .Values.global.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        {{- with .Values.ports }}
+        ports:
+          {{- toYaml . | nindent 8 }}
+        {{- end }}
+        envFrom:
+          {{- range .Values.extraConfigMaps }}
+          - configMapRef:
+              name: {{ . }}
+              optional: true
+          {{- end }}
+          - configMapRef:
+              name: {{ include "velotime.fullname" . }}
+              optional: true
+          - secretRef:
+              name: {{ .Values.existingSecret | default (include "velotime.fullname" .) }}
+        {{- if $probesEnabled }}
+        # /health: every registered check (database, cache) passes; /alive: the process answers. ServiceDefaults
+        # MapDefaultEndpoints maps both in every environment.
+        startupProbe:
+          httpGet:
+            path: /alive
+            port: http
+          periodSeconds: 2
+          failureThreshold: {{ dig "startupFailureThreshold" 30 $probes }}
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /alive
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        {{- end }}
+        {{- $preStop := dig "preStopSleepSeconds" 5 $rollout | int }}
+        {{- if and $http (gt $preStop 0) }}
+        # Keep serving while the gateway and Service endpoints drop this pod, then shut down (Kubernetes 1.30+).
+        lifecycle:
+          preStop:
+            sleep:
+              seconds: {{ $preStop }}
+        {{- end }}
+        resources:
+          requests:
+            cpu: {{ dig "requests" "cpu" "50m" $resources }}
+            memory: {{ dig "requests" "memory" "256Mi" $resources }}
+          limits:
+            memory: {{ dig "limits" "memory" "1Gi" $resources }}
+{{- end -}}
+
+{{- /*
+PodDisruptionBudget for a Deployment with more than one replica: node drains (cluster upgrades) evict at most one pod
+at a time. None for a single replica, where a PDB would block the drain instead of protecting anything.
+*/ -}}
+{{- define "velotime.pdb" -}}
+{{- if gt (int (.Values.replicaCount | default 1)) 1 }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "velotime.fullname" . }}
+  labels:
+    {{- include "velotime.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "velotime.selectorLabels" . | nindent 6 }}
+{{- end }}
+{{- end -}}

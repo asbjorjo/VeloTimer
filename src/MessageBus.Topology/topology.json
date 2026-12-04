@@ -1,0 +1,72 @@
+{
+  "MessageBusTopology": {
+    "Topics": [
+      {
+        "name": "velotime-agent",
+        "subscriptions": [
+          {
+            "name": "timing",
+            "requiresSession": true,
+            "rules": [
+              { "name": "PassingObservedV1", "sqlFilter": "MessageName = 'PassingObservedV1' AND ReplayRequestId IS NULL" }
+            ]
+          },
+          {
+            "name": "timing-replay",
+            "requiresSession": false,
+            "rules": [
+              { "name": "PassingObservedV1", "sqlFilter": "MessageName = 'PassingObservedV1' AND ReplayRequestId IS NOT NULL" }
+            ]
+          },
+          {
+            "name": "infrastructure",
+            "requiresSession": false,
+            "rules": [
+              { "name": "InstallationLayoutEvent", "sqlFilter": "MessageName = 'InstallationLayoutEvent'" },
+              { "name": "LoopStatusV1", "sqlFilter": "MessageName = 'LoopStatusV1'" },
+              { "name": "AgentCapabilitiesV1", "sqlFilter": "MessageName = 'AgentCapabilitiesV1'" },
+              { "name": "PassingReplayStatusV1", "sqlFilter": "MessageName = 'PassingReplayStatusV1'" }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "velotime-agent-control",
+        "subscriptions": []
+      },
+      {
+        "name": "velotime-timing",
+        "subscriptions": [
+          {
+            "name": "statistics",
+            "requiresSession": true,
+            "rules": [
+              { "name": "PassingRecordedV1", "sqlFilter": "MessageName = 'PassingRecordedV1' AND Replay IS NULL" },
+              { "name": "TransponderOwnershipChanged", "sqlFilter": "MessageName = 'TransponderOwnershipChanged'" },
+              { "name": "InstallationFacilityChangedV1", "sqlFilter": "MessageName = 'InstallationFacilityChangedV1'" }
+            ]
+          },
+          {
+            "name": "statistics-replay",
+            "requiresSession": false,
+            "rules": [
+              { "name": "PassingRecordedV1", "sqlFilter": "MessageName = 'PassingRecordedV1' AND Replay IS NOT NULL" }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "velotime-facilities",
+        "subscriptions": [
+          {
+            "name": "statistics",
+            "requiresSession": true,
+            "rules": [
+              { "name": "CourseConfigChangedV1", "sqlFilter": "MessageName = 'CourseConfigChangedV1'" }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

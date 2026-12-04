@@ -1,0 +1,51 @@
+# Standalone VeloTimer v1 migration agent (installation velotimer-v1) with its own agent store database.
+# See README.md in this folder and docs/legacy-statistics-migration-plan.md#running-the-migration.
+#
+#   cp .env.example .env   # fill in the connection strings
+#   docker login ghcr.io   # the image is private
+#   docker compose up -d
+#
+# Run only one velotimer-v1 agent at a time: disable the cluster deployment first.
+name: velotime-agent-legacy
+
+services:
+  agent-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: agent
+      POSTGRES_USER: agent
+      POSTGRES_PASSWORD: ${AGENT_DB_PASSWORD:?set AGENT_DB_PASSWORD in .env}
+    volumes:
+      - agent-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agent -d agent"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  agent-legacy:
+    image: ghcr.io/asbjorjo/velotime-agent-legacy:${AGENT_TAG:-2.1.0-alpha.88}
+    restart: unless-stopped
+    depends_on:
+      agent-db:
+        condition: service_healthy
+    environment:
+      # Must stay velotimer-v1: Timing keys the installation and its timing points on it. The agent checks that the
+      # enrollment code belongs to this ID.
+      VELOTIME_AGENT: velotimer-v1
+      Legacy__TrackSlug: ${LEGACY_TRACK_SLUG:-sola-arena}
+      Legacy__CutoverUtc: ${LEGACY_CUTOVER_UTC:-}
+      ConnectionStrings__velotimerdb: ${VELOTIMER_V1_DB:?set VELOTIMER_V1_DB in .env}
+      ConnectionStrings__AgentDb: Host=agent-db;Port=5432;Database=agent;Username=agent;Password=${AGENT_DB_PASSWORD}
+      # Enrollment (docs/agent-onboarding-plan.md): the agent trades the code for its own secret on first start and
+      # keeps it in the agent store, then fetches short-lived Service Bus tokens from the Timing API.
+      Agent__ApiUrl: ${VELOTIME_API_URL:?set VELOTIME_API_URL in .env}
+      Agent__EnrollmentCode: ${ENROLLMENT_CODE:-}
+      # Replay tuning; the defaults are in src/Agent.Legacy/LegacyOptions.cs (LegacyDefaults).
+      Agent__Replay__ChunkSize: ${REPLAY_CHUNK_SIZE:-500}
+      Agent__Replay__ChunkPause: ${REPLAY_CHUNK_PAUSE:-00:00:00.100}
+      Logging__LogLevel__Default: ${LOG_LEVEL:-Information}
+
+volumes:
+  agent-db:

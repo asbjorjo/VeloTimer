@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsPublishable>false</IsPublishable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Module.Profiles.Api\VeloTime.Module.Profiles.Api.csproj" />
+    <ProjectReference Include="..\Module.Profiles.Client\VeloTime.Module.Profiles.Client.csproj" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\TestSupport\LegacyTestAccess.cs" Link="TestSupport\LegacyTestAccess.cs" />
+    <Compile Include="..\TestSupport\EndpointAuthorizationInventory.cs" Link="TestSupport\EndpointAuthorizationInventory.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\TestSupport\IntegrationEnvironment.cs" Link="TestSupport\IntegrationEnvironment.cs" />
+  </ItemGroup>
+
+</Project>

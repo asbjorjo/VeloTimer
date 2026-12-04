@@ -1,44 +1,323 @@
 name: CI
 
+# Tests and checks for every pull request and for pushes to the deploying branches
+# (develop via development-release.yml, master via production-release.yml).
+# See docs/ci-plan.md. `ci-ok` is the single required check: it fails unless every
+# job it depends on succeeded or was skipped on purpose.
+
 on:
-  push:
-    branches:
-      - master
   pull_request:
-    branches: [ master ]
-    types:
-      - opened
-      - synchronize
-      - reopened
-      - ready_for_review
-    paths:
-      - 'src/**'
-      - 'VeloTimer.sln'
-      - '.github/workflows/**'
+    types: [opened, synchronize, reopened, ready_for_review]
+  # Pushes to develop and master run CI through development-release.yml and
+  # production-release.yml, which publish only when it passes.
+  workflow_call:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
 
 jobs:
-  build:
+  checks:
+    name: checks
+    # The draft develop -> master PR is updated by every push to develop, which Development Release has
+    # already tested with the full suite. It runs CI once it is marked ready for review.
+    if: >-
+      !(github.event_name == 'pull_request' && github.event.pull_request.draft &&
+      github.head_ref == 'develop')
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.draft == false)
+    timeout-minutes: 10
     steps:
-    - uses: actions/checkout@v4
-      with:
-        fetch-depth: '0'
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: '0'
 
-    - name: Setup .NET 10.0
-      uses: actions/setup-dotnet@v4
-      with:
-        dotnet-version: '10.0.x'
+      - name: Version consistency
+        run: .github/scripts/check-versions.sh
 
-    - name: Test
-      run: dotnet test --logger "trx" /p:CollectCoverage=true /p:CoverletOutputFormat=lcov
+      - name: Lint workflows
+        run: |
+          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
+          ./actionlint -color
 
-    - name: Upload Test Results
-      uses: actions/upload-artifact@v4
-      if: success() || failure()
-      with:
-        name: test-results
-        path: src/*.Test/TestResults/*.trx
+      - name: Setup .NET 10.0
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
 
-    - name: Coveralls
-      uses: coverallsapp/github-action@v2
+      - name: Restore .NET tools
+        run: dotnet tool restore
+
+      # Catches anything else Versionize would reject before it breaks the publish after merge.
+      - name: Versionize dry run
+        env:
+          PRERELEASE: ${{ (github.base_ref || github.ref_name) != 'master' && 'alpha' || '' }}
+        run: |
+          args=(--dry-run --exit-insignificant-commits)
+          if [[ -n "$PRERELEASE" ]]; then
+            args+=(--pre-release "$PRERELEASE")
+          fi
+          set +e
+          output=$(dotnet tool run versionize -- "${args[@]}" 2>&1)
+          status=$?
+          set -e
+          echo "$output"
+          if [[ $status -ne 0 ]] && ! grep -q "Version was not affected by commits since last release" <<< "$output"; then
+            exit "$status"
+          fi
+
+  unit:
+    name: unit
+    # The draft develop -> master PR is updated by every push to develop, which Development Release has
+    # already tested with the full suite. It runs CI once it is marked ready for review.
+    if: >-
+      !(github.event_name == 'pull_request' && github.event.pull_request.draft &&
+      github.head_ref == 'develop')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OIDC_AUDIENCE: https://build.invalid
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10.0
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # README documents Node.js 22+ for these tests; the runner image's default may be older.
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj', '.config/dotnet-tools.json', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: JavaScript tests
+        run: node --test src/VeloTime.Platform.Test/RegistrationDates.test.mjs src/VeloTime.Platform.Test/DisplayScreen.test.mjs
+
+      - name: Build
+        run: dotnet build VeloTimer.sln
+
+      # No database or Redis variables: the integration-gated tests skip here.
+      - name: Test
+        run: dotnet test VeloTimer.sln --no-build --logger "trx"
+
+      - name: Summarize test results
+        if: always()
+        run: python3 .github/scripts/summarize-test-results.py
+
+      - name: Upload test results
+        if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: src/*.Test/TestResults/*.trx
+
+  charts:
+    name: charts
+    # The draft develop -> master PR is updated by every push to develop, which Development Release has
+    # already tested with the full suite. It runs CI once it is marked ready for review.
+    if: >-
+      !(github.event_name == 'pull_request' && github.event.pull_request.draft &&
+      github.head_ref == 'develop')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+
+      - name: Add chart repositories
+        run: helm repo add valkey https://valkey.io/valkey-helm/
+
+      - name: Update dependencies
+        run: |
+          set -e
+          for chart in charts/velotime/charts/*/ charts/velotime-migration/charts/*/; do
+            helm dependency update "$chart"
+          done
+          for chart in velotime-library velotime-migration velotime; do
+            helm dependency update "charts/$chart"
+          done
+
+      - name: Lint
+        run: |
+          set -e
+          for chart in velotime-library velotime-migration velotime; do
+            helm lint "charts/$chart"
+          done
+
+      - name: Template
+        run: |
+          set -e
+          for chart in velotime-migration velotime; do
+            helm template "$chart" "charts/$chart" > /dev/null
+          done
+
+      - name: Package
+        run: |
+          set -e
+          for chart in velotime-library velotime-migration velotime; do
+            helm package "charts/$chart" --destination .cr-release
+          done
+
+      - name: Chart tests
+        run: |
+          python3 -m pip install -r charts/tests/requirements.txt
+          python3 -m unittest discover -s charts/tests -v
+
+  # Full suite against real PostgreSQL and Valkey, for PRs into the deploying branches
+  # (once ready for review), pushes to them and manual runs.
+  integration:
+    name: integration
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft && contains(fromJSON('["develop", "master"]'), github.base_ref))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        # Matches the UpCloud managed PostgreSQL version (velotime-infra terraform/database).
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: outbox-tests
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      OIDC_AUDIENCE: https://build.invalid
+      # A missing integration variable fails its tests instead of skipping them (TestSupport/IntegrationEnvironment.cs).
+      VELOTIME_TEST_REQUIRE_INTEGRATION: 'true'
+      VELOTIME_TEST_POSTGRES: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      VELOTIME_TEST_OUTBOX_POSTGRES: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      VELOTIME_TEST_STATISTICS_POSTGRES: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      VELOTIMER_PUBLIC_STATISTICS_POSTGRES: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      PROFILES_TEST_POSTGRES_ADMIN_CONNECTION: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      NOTIFICATIONS_API_TEST_ADMIN_CONNECTION: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      DISPLAYS_API_TEST_ADMIN_CONNECTION: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      ACCESS_API_TEST_ADMIN_CONNECTION: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      VELOTIME_TEST_REDIS: localhost:6379
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10.0
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj', '.config/dotnet-tools.json', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Build
+        run: dotnet build VeloTimer.sln
+
+      - name: Test
+        run: dotnet test VeloTimer.sln --no-build --logger "trx"
+
+      - name: Summarize test results
+        if: always()
+        run: python3 .github/scripts/summarize-test-results.py
+
+      - name: Audit skipped tests
+        if: success() || failure()
+        run: python3 .github/scripts/audit-skipped-tests.py
+
+      - name: Upload test results
+        if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-test-results
+          path: src/*.Test/TestResults/*.trx
+
+  # The Release WebUI publish test needs its own job (a few minutes), so it runs beside integration.
+  release-publish:
+    name: release-publish
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft && contains(fromJSON('["develop", "master"]'), github.base_ref))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OIDC_AUDIENCE: https://build.invalid
+      VELOTIME_TEST_RELEASE_PUBLISH: 'true'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10.0
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj', '.config/dotnet-tools.json', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      # Restore the whole solution: the Api projects that WebUI's NSwag clients build from are
+      # not ProjectReferences, so restoring the test project alone leaves their assets missing.
+      - name: Restore
+        run: dotnet restore VeloTimer.sln
+
+      - name: Release publish test
+        run: >-
+          dotnet test src/VeloTime.Platform.Test/VeloTime.Platform.Test.csproj --logger "trx"
+          --filter "FullyQualifiedName~NotificationsPublishedAssetTests"
+
+      - name: Upload test results
+        if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-publish-test-results
+          path: src/*.Test/TestResults/*.trx
+
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [checks, unit, charts, integration, release-publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to pass
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$RESULTS" | jq -e 'any(.[]; .result == "failure" or .result == "cancelled")' > /dev/null; then
+            echo "::error ::A required CI job failed or was cancelled."
+            exit 1
+          fi

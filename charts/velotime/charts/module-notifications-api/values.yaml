@@ -1,0 +1,29 @@
+existingSecret: ""
+oidcAudience: ""
+replicaCount: 1
+database:
+  host: postgres-service
+  port: 5432
+  user: velotime
+  password: ""
+ports:
+- name: http
+  containerPort: 8080
+  protocol: TCP
+image:
+  pullPolicy: IfNotPresent
+migration:
+  enabled: true
+  image:
+    pullPolicy: IfNotPresent
+service:
+  type: ClusterIP
+  port: 80
+global:
+  image:
+    repository: ghcr.io/asbjorjo/
+    tag: 2.1.0-alpha.33
+  oidcAudience: ""
+  oidcAuthority: ""
+  imagePullSecrets:
+    - name: ghcr

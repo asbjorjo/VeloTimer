@@ -1,0 +1,59 @@
+@* Right-side editor: the list stays visible behind it.
+   The page owns the open state. Every way of closing (the close button, a click outside, navigation) goes
+   through OnClose, so the page can ask before discarding unsaved changes and close freely when nothing changed.
+   MudDrawer's own overlay is not used: it closes the drawer internally without the page knowing, which left
+   pages thinking the editor was still open, so the next "Edit" click did nothing. *@
+<MudOverlay Visible="Open" OnClick="RequestClose" DarkBackground="true" LockScroll="false"
+            Class="mud-drawer-overlay mud-overlay-drawer mud-drawer-pos-right mud-drawer-overlay--open mud-drawer-overlay-temporary mud-skip-overlay-positioning mud-skip-overlay-section vt-editor-overlay"
+            data-testid="editor-drawer-overlay" />
+<MudDrawer @key="_drawerKey" Open="Open" OpenChanged="DrawerOpenChanged" Anchor="Anchor.End" Variant="DrawerVariant.Temporary" Overlay="false"
+           Width="@Width" Elevation="2" Class="vt-editor-drawer" aria-label="@Title">
+    <div class="vt-editor">
+        <div class="vt-editor-header">
+            <MudText Typo="Typo.h6" HtmlTag="h2">@Title</MudText>
+            <MudSpacer />
+            <MudIconButton Icon="@Icons.Material.Filled.Close" OnClick="RequestClose" aria-label="@L["Close"]" Disabled="Busy" />
+        </div>
+        <div class="vt-editor-body">@ChildContent</div>
+        @if (Actions is not null)
+        {
+            <div class="vt-editor-actions">@Actions</div>
+        }
+    </div>
+</MudDrawer>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string Width { get; set; } = "min(480px, 100vw)";
+    /// <summary>Called instead of closing directly, so the page can confirm unsaved changes.</summary>
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private int _drawerKey;
+    private bool _closing;
+
+    private async Task RequestClose()
+    {
+        if (Busy || _closing) return;
+        _closing = true;
+        try
+        {
+            if (OnClose.HasDelegate) await OnClose.InvokeAsync();
+            else await OpenChanged.InvokeAsync(false);
+        }
+        finally { _closing = false; }
+    }
+
+    // MudDrawer still closes a temporary drawer by itself on navigation. Its internal state then no longer follows
+    // Open, so recreate it from Open (shown again if the page keeps the editor) and ask the page to close.
+    private async Task DrawerOpenChanged(bool open)
+    {
+        if (open || !Open) return;
+        _drawerKey++;
+        await RequestClose();
+    }
+}

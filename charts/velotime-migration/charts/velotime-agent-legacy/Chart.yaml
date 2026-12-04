@@ -1,0 +1,5 @@
+apiVersion: v2
+name: velotime-agent-legacy
+description: VeloTimer v1 migration agent; replays v1 passings into v2 as installation velotimer-v1
+type: application
+version: 0.1.0

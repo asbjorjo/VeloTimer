@@ -1,0 +1,611 @@
+@inherits PresentationComponentBase
+@page "/admin/statistics/items"
+@page "/admin/statistics/configurations"
+@attribute [Authorize(Policy = AdministrationPolicies.Statistics)]
+@using System.Globalization
+@using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inject IStatisticsAdministrationService Administration
+@inject IFacilityService Facilities
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject UnsavedChangesTracker UnsavedChanges
+@implements IDisposable
+
+<PageTitle>@L["StatisticsAdministrationTitle"]</PageTitle>
+<NavigationLock ConfirmExternalNavigation="Dirty" OnBeforeInternalNavigation="ConfirmNavigation" />
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+<PageHeader Title="@(IsConfigurations ? L["Configurations"] : L["Items"])" Subtitle="@L["Statistics"]">
+    <Actions>
+        <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_busy" aria-label="@L["Refresh"]" /></MudTooltip>
+        <MudButton OnClick="New" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Disabled="@(_loading || _editing)">@(IsConfigurations ? L["NewConfiguration"] : L["NewItem"])</MudButton>
+    </Actions>
+</PageHeader>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4" ShowCloseIcon="true" CloseIconClicked="() => _error = null">@_error</MudAlert>
+}
+<EditorDrawer Open="_editing" Title="@(_configurationEditor ? (_id.HasValue ? L["EditConfiguration"] : L["NewConfiguration"]) : (_id.HasValue ? L["EditItem"] : L["NewItem"]))"
+              Busy="_busy" OnClose="Cancel" Width="min(760px, 100vw)">
+<ChildContent>
+@if (_editing)
+{
+    <MudForm @ref="_form" @bind-IsValid="_valid">
+        <MudGrid>
+            @if (!_configurationEditor)
+            {
+                <MudItem xs="12" md="6"><MudTextField @bind-Value="_name" Label="@L["Name"]" Required="true" RequiredError="@L["RequiredError"]" MaxLength="200" /></MudItem>
+                <MudItem xs="12" md="6">
+                    <MudSelect T="StatisticsDistanceMode" @bind-Value="_distanceMode" Label="@L["StatisticsDistanceMode"]" Disabled="_busy">
+                        <MudSelectItem Value="StatisticsDistanceMode.Fixed">@L["StatisticsFixedDistance"]</MudSelectItem>
+                        <MudSelectItem Value="StatisticsDistanceMode.CourseLayout">@L["StatisticsFromCourseLayout"]</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                @if (_distanceMode == StatisticsDistanceMode.Fixed)
+                {
+                    @if (_requireNewFixedDistance)
+                    {
+                        <MudItem xs="12" md="6"><MudNumericField T="double?" @bind-Value="_newFixedDistance" Label="@L["DistanceInUnit", _distanceDraft.Settings.DistanceUnit]" Min="@_distanceDraft.Settings.DistanceFromMetres(0.001)" Culture="_distanceDraft.Settings.NumberCulture" Required="true" RequiredError="@L["RequiredError"]" /></MudItem>
+                    }
+                    else
+                    {
+                        <MudItem xs="12" md="6"><MudNumericField T="double" @bind-Value="_distanceDraft.Value" Label="@L["DistanceInUnit", _distanceDraft.Settings.DistanceUnit]" Min="@_distanceDraft.Settings.DistanceFromMetres(0.001)" Culture="_distanceDraft.Settings.NumberCulture" Required="true" RequiredError="@L["RequiredError"]" /></MudItem>
+                    }
+                }
+                <MudItem xs="12"><MudTextField @bind-Value="_description" Label="@L["Description"]" Lines="3" /></MudItem>
+            }
+            else
+            {
+                <MudItem xs="12" md="6">
+                    <MudSelect T="Guid?" @bind-Value="_itemId" Label="@L["StatisticsItemLabel"]" Required="true" RequiredError="@L["RequiredError"]">
+                        @foreach (var item in _items) { <MudSelectItem T="Guid?" Value="@((Guid?)item.Id)">@item.Name (@ItemDistance(item))</MudSelectItem> }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <MudToggleGroup T="StatisticsConfigurationType" Value="_type" ValueChanged="ChangeType" SelectionMode="SelectionMode.SingleSelection" Disabled="@_id.HasValue" Class="mt-4">
+                        <MudToggleItem Value="StatisticsConfigurationType.Simple" Text="@L["Simple"]" />
+                        <MudToggleItem Value="StatisticsConfigurationType.Multi" Text="@L["Multi"]" />
+                    </MudToggleGroup>
+                </MudItem>
+                @if (_type == StatisticsConfigurationType.Simple)
+                {
+                    <MudItem xs="12" md="6">
+                        <MudSelect T="Guid?" Value="_facilityId" ValueChanged="SelectFacility" Label="@L["Facility"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _referencesLoading)">
+                            @foreach (var facility in _facilities) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="12" md="6">
+                        <MudSelect T="Guid?" Value="_layoutId" ValueChanged="SelectLayout" Label="@L["CourseLayout"]" Required="@(!_id.HasValue)" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _referencesLoading || !_facilityId.HasValue)">
+                            @if (_layoutId.HasValue && !_layouts.Any(layout => layout.Id == _layoutId))
+                            { <MudSelectItem T="Guid?" Value="_layoutId">@L["CurrentCourseLayout"]</MudSelectItem> }
+                            @foreach (var layout in _layouts) { <MudSelectItem T="Guid?" Value="@((Guid?)layout.Id)">@LayoutLabel(layout)</MudSelectItem> }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="12" md="6">
+                        <MudSelect T="Guid?" @bind-Value="_startId" Label="@L["StartCoursepoint"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _referencesLoading || !_layoutId.HasValue || _referenceError is not null)">
+                            @if (_startId.HasValue && !_points.Any(point => point.Id == _startId))
+                            { <MudSelectItem T="Guid?" Value="_startId">@PointName(_startId)</MudSelectItem> }
+                            @foreach (var point in _points) { <MudSelectItem T="Guid?" Value="@((Guid?)point.Id)">@PointLabel(point)</MudSelectItem> }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="12" md="6">
+                        <MudSelect T="Guid?" @bind-Value="_endId" Label="@L["EndCoursepoint"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _referencesLoading || !_layoutId.HasValue || _referenceError is not null)">
+                            @if (_endId.HasValue && !_points.Any(point => point.Id == _endId))
+                            { <MudSelectItem T="Guid?" Value="_endId">@PointName(_endId)</MudSelectItem> }
+                            @foreach (var point in _points) { <MudSelectItem T="Guid?" Value="@((Guid?)point.Id)">@PointLabel(point)</MudSelectItem> }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="12">
+                        @if (_facilityId.HasValue && !_referencesLoading && _referenceError is null && _layouts.Count == 0)
+                        {
+                            <MudAlert Severity="Severity.Info" Class="mb-2">@L["NoCourseLayouts"]</MudAlert>
+                        }
+                        <StatisticsRequiredPointsEditor Draft="_requiredPoints" LayoutId="_layoutId" Path="IntermediatePath"
+                                                        PointLabel="RequiredPointName" Loading="_referencesLoading"
+                                                        ReferenceError="@_referenceError" Disabled="_busy" />
+                        @if (_referenceError is not null && _facilityId.HasValue)
+                        {
+                            <MudButton OnClick="ReloadReferences" Disabled="@(_busy || _referencesLoading)">@L["Retry"]</MudButton>
+                        }
+                    </MudItem>
+                }
+                else
+                {
+                    <MudItem xs="12"><MudText Typo="Typo.body2">@L["RequiredPointsInherited"]</MudText></MudItem>
+                    <MudItem xs="12" md="8">
+                        <MudSelect T="Guid?" @bind-Value="_parentId" Label="@L["SimpleParentConfiguration"]" Required="true" RequiredError="@L["RequiredError"]">
+                            @foreach (var parent in _configs.Where(config => config.Type == StatisticsConfigurationType.Simple))
+                            { <MudSelectItem T="Guid?" Value="@((Guid?)parent.Id)">@ConfigurationLabel(parent)</MudSelectItem> }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="12" md="4"><MudNumericField T="int" @bind-Value="_repetitions" Min="1" Label="@L["Repetitions"]" Required="true" RequiredError="@L["RequiredError"]" /></MudItem>
+                    <MudItem xs="12">
+                        <MudCheckBox T="bool" @bind-Value="_sessionBestOnly" Label="@L["SessionBestOnly"]" Color="Color.Primary" />
+                        <MudText Typo="Typo.caption" Class="d-block">@L["SessionBestOnlyHelp"]</MudText>
+                    </MudItem>
+                }
+            }
+            <MudItem xs="12">
+                <StatisticsThresholdEditor Draft="_thresholds" Distance="ThresholdDistance" Local="_configurationEditor"
+                                           GlobalMinimum="@(_configurationEditor ? SelectedItem?.MinDuration : null)"
+                                           GlobalMaximum="@(_configurationEditor ? SelectedItem?.MaxDuration : null)" Disabled="_busy" />
+            </MudItem>
+            @if (_configurationEditor || _id.HasValue)
+            {
+                <MudItem xs="12">
+                    <MudText Typo="Typo.subtitle2">@L["DefinitionAppliesFrom"]</MudText>
+                    <MudRadioGroup T="EffectiveMode" @bind-Value="_effectiveMode" @bind-Value:after="EffectiveModeChanged" Disabled="_busy">
+                        @if (_id.HasValue)
+                        {
+                            <MudRadio T="EffectiveMode" Value="EffectiveMode.Now" Color="Color.Primary">@L["DefinitionAppliesFromNow"]</MudRadio>
+                        }
+                        <MudRadio T="EffectiveMode" Value="EffectiveMode.AllHistory" Color="Color.Primary">@L["DefinitionAppliesAllHistory"]</MudRadio>
+                        <MudRadio T="EffectiveMode" Value="EffectiveMode.Date" Color="Color.Primary">@L["DefinitionAppliesFromDate"]</MudRadio>
+                    </MudRadioGroup>
+                    @if (_effectiveMode == EffectiveMode.Date)
+                    {
+                        <ZonedInstantEditor Draft="_effectiveDraft" EditorSettings="Display" Label="@L["DefinitionAppliesFromDateLabel"]" Disabled="_busy" />
+                    }
+                    <MudText Typo="Typo.caption" Class="d-block mt-1">@EffectiveHelp</MudText>
+                </MudItem>
+            }
+        </MudGrid>
+    </MudForm>
+}
+</ChildContent>
+<Actions>
+    <MudButton OnClick="Cancel" Disabled="_busy">@L["Cancel"]</MudButton>
+    <MudButton OnClick="Save" Disabled="@(_busy || _referencesLoading)" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save">@L["Save"]</MudButton>
+</Actions>
+</EditorDrawer>
+@if (_loading)
+{
+    <LoadState Loading="true" Rows="6" />
+}
+else
+{
+    <FilterBar>
+        <MudTextField @bind-Value="_search" Immediate="true" Placeholder="@L["Search"]" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                      Margin="Margin.Dense" Variant="Variant.Outlined" aria-label="@L["Search"]" />
+    </FilterBar>
+    @if (!IsConfigurations)
+    {
+        <AdminTable T="StatisticsItemDTO" Items="@_items.Where(MatchesItem)" OnRowClick="OpenItem"
+                    EmptyTitle="@L["NoStatisticsItems"]" EmptyIcon="@Icons.Material.Outlined.Straighten">
+            <HeaderContent><MudTh>@L["Name"]</MudTh><MudTh>@L["Description"]</MudTh><MudTh>@L["Distance"]</MudTh><MudTh>@L["Configurations"]</MudTh></HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="@L["Name"]" Class="font-weight-medium">@context.Name</MudTd><MudTd DataLabel="@L["Description"]">@context.Description</MudTd><MudTd DataLabel="@L["Distance"]" Class="vt-num">@ItemDistance(context)</MudTd>
+                <MudTd DataLabel="@L["Configurations"]" Class="vt-num">@_configs.Count(config => config.StatisticsItemId == context.Id)</MudTd>
+            </RowTemplate>
+            <RowActions>
+                <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="() => EditItem(context)">@L["EditItem"]</MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Filled.DeleteOutline" IconColor="Color.Error" OnClick="() => Delete(context.Id, false)" Disabled="_busy">@L["DeleteItem"]</MudMenuItem>
+            </RowActions>
+        </AdminTable>
+    }
+    else
+    {
+        <AdminTable T="StatisticsConfigurationDTO" Items="@_configs.Where(MatchesConfiguration)" OnRowClick="OpenConfiguration"
+                    EmptyTitle="@L["NoStatisticsConfigurations"]" EmptyIcon="@Icons.Material.Outlined.Tune">
+            <HeaderContent><MudTh>@L["Item"]</MudTh><MudTh>@L["Type"]</MudTh><MudTh>@L["Connection"]</MudTh></HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="@L["Item"]">@ItemName(context.StatisticsItemId)</MudTd><MudTd DataLabel="@L["Type"]">@ConfigurationType(context.Type)</MudTd>
+                <MudTd DataLabel="@L["Connection"]">
+                    @ConnectionLabel(context)
+                    @if (context.RequiredCoursePoints?.CoursePointIds is { Count: > 0 } required)
+                    {
+                        <MudText Typo="Typo.body2">@L["RequiredPointsSummary", string.Join(", ", required.Select(RequiredPointName))]</MudText>
+                    }
+                </MudTd>
+            </RowTemplate>
+            <RowActions>
+                <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="() => EditConfiguration(context)">@L["EditConfiguration"]</MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Filled.History" OnClick="() => ShowHistory(context)">@L["ConfigurationHistory"]</MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Filled.DeleteOutline" IconColor="Color.Error" OnClick="() => Delete(context.Id, true)" Disabled="_busy">@L["DeleteConfiguration"]</MudMenuItem>
+            </RowActions>
+        </AdminTable>
+    }
+}
+
+</MudContainer>
+
+@code {
+    private readonly CancellationTokenSource _lifetime = new();
+    private IDisposable? _unsavedRegistration;
+    private IReadOnlyList<StatisticsItemDTO> _items = [];
+    private IReadOnlyList<StatisticsConfigurationDTO> _configs = [];
+    private List<FacilityView> _facilities = [];
+    private List<CourseLayoutView> _layouts = [];
+    private List<CoursePointView> _points = [];
+    private readonly Dictionary<Guid, string> _pointNames = [];
+    private readonly Dictionary<Guid, Guid> _pointFacilities = [];
+    private readonly Dictionary<Guid, Guid> _layoutFacilities = [];
+    private CourseLayoutDetailView? _layoutDetail;
+    private StatisticsRequiredPointsDraft _requiredPoints = new();
+    private Guid? _originalStartId, _originalEndId;
+    private bool _referencesLoading;
+    private int _referenceVersion;
+    private string? _referenceError;
+    private IReadOnlyList<CoursePointView>? IntermediatePath => StatisticsRequiredPointsDraft.IntermediatePath(_layoutDetail, _startId, _endId);
+    private MudForm? _form;
+    private bool _loading = true, _busy, _editing, _configurationEditor, _valid;
+    private Guid? _id, _itemId, _facilityId, _layoutId, _startId, _endId, _parentId;
+    private string _search = "", _name = "", _description = "";
+    private string? _error;
+    private DistanceEditorValue _distanceDraft = default!;
+    private StatisticsThresholdDraft _thresholds = default!;
+    private StatisticsItemDTO? SelectedItem => _items.FirstOrDefault(item => item.Id == _itemId);
+    private StatisticsDistanceMode _distanceMode;
+    private bool _requireNewFixedDistance;
+    private double? _newFixedDistance;
+    private double FixedDistance => _requireNewFixedDistance
+        ? _newFixedDistance.HasValue ? _distanceDraft.Settings.DistanceToMetres(_newFixedDistance.Value) : 0
+        : _distanceDraft.Metres;
+    private bool FixedDistanceValid => _requireNewFixedDistance
+        ? _newFixedDistance.HasValue && _distanceDraft.Settings.ValidDistance(_newFixedDistance.Value)
+        : _distanceDraft.IsValid;
+    // Layout lengths are facility-specific and cannot be inferred from the definition sentinel.
+    private double ThresholdDistance => _configurationEditor
+        ? SelectedItem is { DistanceMode: null or StatisticsDistanceMode.Fixed } item ? item.Distance : 0
+        : _distanceMode == StatisticsDistanceMode.Fixed && FixedDistanceValid && float.IsFinite((float)FixedDistance) ? FixedDistance : 0;
+    private int _repetitions = 2;
+    private bool _sessionBestOnly;
+    // Effective date (#151): edits apply from now (or all history on create) unless an explicit, non-future instant is chosen.
+    private enum EffectiveMode { Now, AllHistory, Date }
+    private EffectiveMode _effectiveMode;
+    private ZonedInstantDraft _effectiveDraft = new();
+    private string EffectiveHelp => (_effectiveMode, _id.HasValue) switch
+    {
+        (EffectiveMode.Date, true) => L["DefinitionDatedEditHelp"],
+        (EffectiveMode.Date, false) => L["DefinitionDatedCreateHelp"],
+        (EffectiveMode.AllHistory, true) => L["DefinitionAllHistoryEditHelp"],
+        (_, false) => L["DefinitionAllHistoryHelp"],
+        _ => _configurationEditor ? L["DefinitionConfigurationNowHelp"] : L["DefinitionItemNowHelp"]
+    };
+    private StatisticsConfigurationType _type;
+    private string _formStart = "";
+    private string FormState => FormSnapshot.Of(_name, _description, _distanceMode, _requireNewFixedDistance, _newFixedDistance,
+        _distanceDraft?.Value, _thresholds?.Minimum, _thresholds?.Maximum, _thresholds?.LowerValid, _thresholds?.UpperValid,
+        _itemId, _type, _parentId, _repetitions, _sessionBestOnly, _facilityId, _layoutId, _startId, _endId, _requiredPoints.Selected,
+        _effectiveMode, _effectiveDraft.Wall, _effectiveDraft.Offset);
+    private bool Dirty => _editing && FormState != _formStart;
+    private bool IsConfigurations => Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("admin/statistics/configurations", StringComparison.OrdinalIgnoreCase);
+
+    protected override Task OnInitializedAsync()
+    {
+        _unsavedRegistration = UnsavedChanges.Register(() => Dirty);
+        return Load();
+    }
+
+    private async Task Load()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _items = StatisticsItemOrder.Sort(await Administration.GetItemsAsync(_lifetime.Token));
+            _configs = await Administration.GetConfigurationsAsync(_lifetime.Token);
+            _facilities = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).ToList();
+            _pointNames.Clear();
+            _pointFacilities.Clear();
+            _layoutFacilities.Clear();
+            foreach (var facility in _facilities)
+            {
+                foreach (var layout in await Facilities.GetFacilityLayoutsAsync(facility.Id, _lifetime.Token))
+                {
+                    _layoutFacilities[layout.Id] = facility.Id;
+                    var detail = await Facilities.GetCourseLayoutDetailAsync(layout.Id, _lifetime.Token);
+                    foreach (var point in detail.Segments.SelectMany(segment => new[] { segment.StartPoint, segment.EndPoint }))
+                    {
+                        _pointNames[point.Id] = $"{facility.Name}: {PointLabel(point)}";
+                        _pointFacilities[point.Id] = facility.Id;
+                    }
+                }
+            }
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = L["StatisticsLoadFailed"]; }
+        finally { _loading = false; }
+    }
+
+    private void New()
+    {
+        _referenceVersion++;
+        _referencesLoading = false;
+        _referenceError = null;
+        _layoutDetail = null;
+        _requiredPoints = new();
+        _originalStartId = _originalEndId = null;
+        _id = _itemId = _facilityId = _layoutId = _startId = _endId = _parentId = null;
+        _configurationEditor = IsConfigurations;
+        _effectiveMode = EffectiveMode.AllHistory;
+        _type = StatisticsConfigurationType.Simple;
+        _name = _description = "";
+        _distanceMode = StatisticsDistanceMode.Fixed;
+        _requireNewFixedDistance = false;
+        _newFixedDistance = null;
+        _distanceDraft = new(250, Display);
+        _thresholds = new(null, null, ThresholdDistance, Display);
+        _repetitions = 2;
+        _sessionBestOnly = false;
+        _effectiveDraft = new();
+        _layouts = [];
+        _points = [];
+        _editing = true;
+        _error = null;
+        _formStart = FormState;
+    }
+
+    private void OpenItem(TableRowClickEventArgs<StatisticsItemDTO> args) { if (args.Item is { } item && !_editing) EditItem(item); }
+    private Task OpenConfiguration(TableRowClickEventArgs<StatisticsConfigurationDTO> args) =>
+        args.Item is { } config && !_editing ? EditConfiguration(config) : Task.CompletedTask;
+    private void EditItem(StatisticsItemDTO item)
+    {
+        New();
+        _id = item.Id;
+        _effectiveMode = EffectiveMode.Now;
+        _name = item.Name;
+        _description = item.Description;
+        _distanceMode = item.DistanceMode ?? StatisticsDistanceMode.Fixed;
+        _requireNewFixedDistance = _distanceMode == StatisticsDistanceMode.CourseLayout;
+        _distanceDraft = new(_requireNewFixedDistance ? 0 : item.Distance, Display);
+        _thresholds = new(item.MinDuration, item.MaxDuration, ThresholdDistance, Display);
+        _formStart = FormState;
+    }
+
+    private async Task EditConfiguration(StatisticsConfigurationDTO config)
+    {
+        New();
+        _id = config.Id;
+        _effectiveMode = EffectiveMode.Now;
+        _itemId = config.StatisticsItemId;
+        _type = config.Type;
+        _parentId = config.ParentConfigId;
+        _repetitions = config.Repetitions ?? 2;
+        _sessionBestOnly = config.SessionBestOnly ?? false;
+        _thresholds = new(config.MinDuration, config.MaxDuration, ThresholdDistance, Display);
+        _startId = _originalStartId = config.CoursePointStart;
+        _endId = _originalEndId = config.CoursePointEnd;
+        _requiredPoints = new(config.RequiredCoursePoints);
+        _layoutId = config.RequiredCoursePoints?.CourseLayoutId;
+        _formStart = FormState;
+        if (_type != StatisticsConfigurationType.Simple) return;
+        if (_layoutId.HasValue && _layoutFacilities.TryGetValue(_layoutId.Value, out var layoutFacility))
+            _facilityId = layoutFacility;
+        else if (_startId.HasValue && _pointFacilities.TryGetValue(_startId.Value, out var pointFacility))
+            _facilityId = pointFacility;
+        var opened = FormState;
+        _formStart = opened;
+        await ReloadReferences(true, config.RequiredCoursePoints is null);
+        // Loading can fill in the layout of a legacy definition; that is not a change made by the user.
+        if (_editing && _id == config.Id && _formStart == opened && Dirty) _formStart = FormState;
+    }
+
+    private async Task SelectFacility(Guid? id)
+    {
+        _facilityId = id;
+        _layoutId = null;
+        // Endpoint and required-point drafts survive reference changes until the user replaces them.
+        await ReloadReferences();
+    }
+
+    private async Task SelectLayout(Guid? id)
+    {
+        _layoutId = id;
+        await ReloadReferences(false);
+    }
+
+    private Task ReloadReferences() => ReloadReferences(true);
+
+    private async Task ReloadReferences(bool loadLayouts, bool inferLegacyLayout = false)
+    {
+        var version = ++_referenceVersion;
+        var facilityId = _facilityId;
+        var layoutId = _layoutId;
+        var startId = _startId;
+        var endId = _endId;
+        _referencesLoading = true;
+        _referenceError = null;
+        _layoutDetail = null;
+        _points = [];
+        if (loadLayouts) _layouts = [];
+        try
+        {
+            if (!facilityId.HasValue)
+            {
+                if (_id.HasValue) _referenceError = L["RequiredPointsLoadFailed"];
+                return;
+            }
+            var layouts = loadLayouts
+                ? (await Facilities.GetFacilityLayoutsAsync(facilityId.Value, _lifetime.Token)).ToList() : _layouts;
+            if (version != _referenceVersion) return;
+            _layouts = layouts;
+            CourseLayoutDetailView? detail = null;
+            if (layoutId.HasValue)
+            {
+                if (!layouts.Any(layout => layout.Id == layoutId))
+                {
+                    _referenceError = L["RequiredPointsLoadFailed"];
+                    return;
+                }
+                detail = await Facilities.GetCourseLayoutDetailAsync(layoutId.Value, _lifetime.Token);
+            }
+            else if (inferLegacyLayout && startId.HasValue && endId.HasValue)
+            {
+                // Legacy endpoint-only definitions have no saved layout. Never infer over a saved snapshot.
+                foreach (var layout in layouts)
+                {
+                    var candidate = await Facilities.GetCourseLayoutDetailAsync(layout.Id, _lifetime.Token);
+                    if (version != _referenceVersion) return;
+                    var ids = candidate.Segments.SelectMany(segment => new[] { segment.StartPoint.Id, segment.EndPoint.Id }).ToHashSet();
+                    if (ids.Contains(startId.Value) && ids.Contains(endId.Value)) { detail = candidate; break; }
+                }
+            }
+            if (version != _referenceVersion) return;
+            _layoutDetail = detail;
+            if (detail is not null)
+            {
+                _layoutId = detail.Id;
+                _points = detail.Segments.OrderBy(segment => segment.Order)
+                    .SelectMany(segment => new[] { segment.StartPoint, segment.EndPoint }).DistinctBy(point => point.Id).ToList();
+                foreach (var point in _points)
+                {
+                    _pointNames[point.Id] = PointLabel(point);
+                    _pointFacilities[point.Id] = facilityId.Value;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException exception) { if (version == _referenceVersion) _referenceError = $"{L["RequiredPointsLoadFailed"]} {ErrorFor(exception)}"; }
+        catch (Exception) { if (version == _referenceVersion) _referenceError = L["RequiredPointsLoadFailed"]; }
+        finally { if (version == _referenceVersion) _referencesLoading = false; }
+    }
+
+    private void EffectiveModeChanged()
+    {
+        if (_effectiveMode != EffectiveMode.Date || _effectiveDraft.Wall.HasValue) return;
+        try { _effectiveDraft = ZonedInstantDraft.FromInstant(DateTimeOffset.UtcNow, Display); }
+        catch (PresentationValidationException) { }
+    }
+
+    private void ChangeType(StatisticsConfigurationType type)
+    {
+        _type = type;
+        _startId = _endId = _parentId = null;
+        _requiredPoints = new();
+    }
+
+    private async Task Save()
+    {
+        await _form!.ValidateAsync();
+        if (!_valid || _busy || _referencesLoading) return;
+        if (_configurationEditor && _type == StatisticsConfigurationType.Simple &&
+            ((_layoutDetail is not null && (!_points.Any(point => point.Id == _startId) || !_points.Any(point => point.Id == _endId))) ||
+             (_startId.HasValue && _pointFacilities.TryGetValue(_startId.Value, out var facility) && facility != _facilityId)))
+        { _error = L["StatisticsEndpointsOutsideLayout"]; return; }
+        if (_configurationEditor && _type == StatisticsConfigurationType.Simple &&
+            (_requiredPoints.Replacement(_layoutId) is not null || _startId != _originalStartId || _endId != _originalEndId) &&
+            !_requiredPoints.MatchesPath(_layoutId, IntermediatePath))
+        { _error = L["RequiredPointsPathChanged"]; return; }
+        if (_configurationEditor && _type == StatisticsConfigurationType.Multi && SelectedItem?.DistanceMode == StatisticsDistanceMode.CourseLayout)
+        { _error = L["StatisticsLayoutMultiInvalid"]; return; }
+        if (!_configurationEditor && _distanceMode == StatisticsDistanceMode.CourseLayout && _configs.Any(config => config.StatisticsItemId == _id && config.Type == StatisticsConfigurationType.Multi))
+        { _error = L["StatisticsLayoutMultiInvalid"]; return; }
+        if (!_configurationEditor && _distanceMode == StatisticsDistanceMode.Fixed && (!FixedDistanceValid || !float.IsFinite((float)FixedDistance))) { _error = L["InvalidDistance", _distanceDraft.Settings.Distance(0.001)]; return; }
+        if (!_thresholds.IsValid) { _error = L["ThresholdInputOrRangeInvalid"]; return; }
+        if (_configurationEditor)
+        {
+            var effective = StatisticsThresholdDraft.Effective(SelectedItem?.MinDuration, SelectedItem?.MaxDuration, _thresholds.Minimum, _thresholds.Maximum);
+            if (!StatisticsThresholdDraft.ValidRange(effective.Minimum, effective.Maximum)) { _error = L["ThresholdRangeInvalid"]; return; }
+        }
+        else
+        {
+            foreach (var config in _configs.Where(config => config.StatisticsItemId == _id))
+            {
+                var effective = StatisticsThresholdDraft.Effective(_thresholds.Minimum, _thresholds.Maximum, config.MinDuration, config.MaxDuration);
+                if (!StatisticsThresholdDraft.ValidRange(effective.Minimum, effective.Maximum))
+                { _error = L["ThresholdConfigurationDisjoint", ConfigurationLabel(config)]; return; }
+            }
+        }
+        DateTime? effectiveFrom = null;
+        if (_effectiveMode == EffectiveMode.Date && (_configurationEditor || _id.HasValue))
+        {
+            try { effectiveFrom = _effectiveDraft.Resolve(Display).UtcDateTime; }
+            catch (PresentationValidationException exception) { _error = L[exception.ResourceKey]; return; }
+            if (effectiveFrom > DateTime.UtcNow) { _error = L["DefinitionAppliesFromFuture"]; return; }
+        }
+        _busy = true;
+        _error = null;
+        try
+        {
+            if (_configurationEditor)
+                await Administration.SaveConfigurationAsync(_id, new(_itemId!.Value, _type,
+                    _type == StatisticsConfigurationType.Simple ? _startId : null, _type == StatisticsConfigurationType.Simple ? _endId : null,
+                    _type == StatisticsConfigurationType.Multi ? _parentId : null, _type == StatisticsConfigurationType.Multi ? _repetitions : null,
+                    _thresholds.Minimum, _thresholds.Maximum)
+                    {
+                        RequiredCoursePoints = _type == StatisticsConfigurationType.Simple ? _requiredPoints.Replacement(_layoutId) : null,
+                        SessionBestOnly = _type == StatisticsConfigurationType.Multi ? _sessionBestOnly : null,
+                        ValidFromUtc = _id.HasValue ? null : effectiveFrom,
+                        EffectiveFromUtc = _id.HasValue ? effectiveFrom : null,
+                        ApplyToAllHistory = _id.HasValue && _effectiveMode == EffectiveMode.AllHistory ? true : null
+                    }, _lifetime.Token);
+            else
+                await Administration.SaveItemAsync(_id, new(_name, _description, _distanceMode == StatisticsDistanceMode.Fixed ? (float)FixedDistance : 0, _thresholds.Minimum, _thresholds.Maximum) { DistanceMode = _distanceMode, EffectiveFromUtc = _id.HasValue ? effectiveFrom : null,
+                    ApplyToAllHistory = _id.HasValue && _effectiveMode == EffectiveMode.AllHistory ? true : null }, _lifetime.Token);
+            _editing = false;
+            Snackbar.Add(L["ThresholdSettingsSaved"], Severity.Success);
+            await Load();
+        }
+        catch (HttpRequestException exception) { _error = ErrorFor(exception); }
+        catch (Exception) { _error = L["ChangesNotSaved"]; }
+        finally { _busy = false; }
+    }
+
+    private async Task Delete(Guid id, bool configuration)
+    {
+        if (await Dialogs.ShowMessageBoxAsync(configuration ? L["DeleteConfigurationQuestion"] : L["DeleteItemQuestion"], L["DeleteDefinitionConfirm"], yesText: L["Delete"], cancelText: L["Cancel"]) != true) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            if (configuration) await Administration.DeleteConfigurationAsync(id, _lifetime.Token);
+            else await Administration.DeleteItemAsync(id, _lifetime.Token);
+            Snackbar.Add(L["Deleted"], Severity.Success);
+            await Load();
+        }
+        catch (HttpRequestException exception) { _error = ErrorFor(exception); }
+        catch (Exception) { _error = L["DefinitionDeleteFailed"]; }
+        finally { _busy = false; }
+    }
+
+    private Task ShowHistory(StatisticsConfigurationDTO config) =>
+        Dialogs.ShowAsync<StatisticsConfigurationHistoryDialog>(L["ConfigurationHistory"], new DialogParameters<StatisticsConfigurationHistoryDialog>
+        {
+            { dialog => dialog.ConfigurationId, config.Id },
+            { dialog => dialog.Title, ConfigurationLabel(config) },
+            { dialog => dialog.Settings, Display },
+            { dialog => dialog.PointName, (Func<Guid?, string>)PointName },
+            { dialog => dialog.ParentName, (Func<Guid?, string>)(id => _configs.FirstOrDefault(parent => parent.Id == id) is { } parent
+                ? ConfigurationLabel(parent) : L["MissingParent"].Value) }
+        }, new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Medium, CloseButton = true, CloseOnEscapeKey = true });
+
+    private async Task Cancel()
+    {
+        if (await ConfirmDiscard()) { _referenceVersion++; _referencesLoading = false; _editing = false; _error = null; }
+    }
+
+    private async Task<bool> ConfirmDiscard() => !Dirty || await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["UnsavedChangesLost"], yesText: L["Discard"], cancelText: L["KeepEditingAction"]) == true;
+    private async Task ConfirmNavigation(LocationChangingContext context) { if (!await ConfirmDiscard()) context.PreventNavigation(); }
+    private bool MatchesItem(StatisticsItemDTO item) => $"{item.Name} {item.Description}".Contains(_search, StringComparison.OrdinalIgnoreCase);
+    private bool MatchesConfiguration(StatisticsConfigurationDTO config) => ConfigurationLabel(config).Contains(_search, StringComparison.OrdinalIgnoreCase);
+    private string ItemDistance(StatisticsItemDTO item) => item.DistanceMode == StatisticsDistanceMode.CourseLayout
+        ? L["StatisticsFromCourseLayout"].Value : Display.Distance(item.Distance);
+    private string ItemName(Guid id) => _items.FirstOrDefault(item => item.Id == id)?.Name ?? L["MissingItem"].Value;
+    private string PointLabel(CoursePointView point) => string.IsNullOrWhiteSpace(point.Name) ? L["UnnamedCoursePoint"].Value : point.Name;
+    private string LayoutLabel(CourseLayoutView layout) =>
+        CourseLayoutNames.Route(layout.Segments.Select(segment => (segment.Order, (string?)segment.StartName, (string?)segment.EndName)), L["UnnamedCoursePoint"].Value)
+        ?? L["EmptyCourseLayout"].Value;
+    private string PointName(Guid? id) => id.HasValue && _pointNames.TryGetValue(id.Value, out var name) ? name : L["MissingCoursepoint"].Value;
+    private string RequiredPointName(Guid id) => _points.FirstOrDefault(point => point.Id == id) is { } point ? PointLabel(point)
+        : _pointNames.GetValueOrDefault(id) ?? L["MissingCoursepoint"].Value;
+    private string ConfigurationLabel(StatisticsConfigurationDTO config) => $"{ItemName(config.StatisticsItemId)}: {ConnectionLabel(config)}";
+    private string ConnectionLabel(StatisticsConfigurationDTO config) => config.Type == StatisticsConfigurationType.Simple
+        ? L["ConnectionTo", PointName(config.CoursePointStart), PointName(config.CoursePointEnd)]
+        : L["RepetitionsOf", config.Repetitions?.ToString(CultureInfo.CurrentCulture) ?? L["Unknown"].Value,
+            _configs.FirstOrDefault(parent => parent.Id == config.ParentConfigId) is { } parent ? ConfigurationLabel(parent) : L["MissingParent"].Value];
+    private LocalizedString ConfigurationType(StatisticsConfigurationType type) =>
+        type == StatisticsConfigurationType.Simple ? L["Simple"] : L["Multi"];
+    private string ErrorFor(HttpRequestException exception) => exception.StatusCode switch
+    {
+        System.Net.HttpStatusCode.Unauthorized => L["SignInRequired"].Value,
+        System.Net.HttpStatusCode.Forbidden => L["NoPermission"].Value,
+        System.Net.HttpStatusCode.Conflict => L["StatisticsStructureLocked"].Value,
+        System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.UnprocessableEntity => L["RequestRejected"].Value,
+        System.Net.HttpStatusCode.ServiceUnavailable or System.Net.HttpStatusCode.GatewayTimeout => L["ServiceUnavailable"].Value,
+        _ => L["RequestFailed"].Value
+    };
+    public void Dispose() { _referenceVersion++; _unsavedRegistration?.Dispose(); _lifetime.Cancel(); _lifetime.Dispose(); }
+}

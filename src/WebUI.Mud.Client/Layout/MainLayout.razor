@@ -1,0 +1,401 @@
+@inherits LayoutComponentBase
+@using VeloTime.WebUI.Mud.Client.Theme
+@inject IStringLocalizer<SharedResource> L
+@inject NavigationManager NavigationManager
+@inject DisplayPreferenceState Preferences
+@inject AuthenticationStateProvider Authentication
+@inject IAuthorizationService Authorization
+@inject ThemeState ThemeState
+@implements IDisposable
+
+<MudThemeProvider Theme="VeloTimeTheme.Theme" IsDarkMode="ThemeState.IsDark" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+<MudLayout>
+    <MudAppBar Elevation="0" Class="vt-appbar">
+        <span class="@(_area == AppArea.Admin ? null : "d-md-none")">
+            @if (RendererInfo.IsInteractive)
+            {
+                @* Interactive pages toggle the bound state, so MudDrawer keeps the layout margin, overlay and outside-click close in step. *@
+                <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" aria-label="@L["ToggleNavigation"]" OnClick="ToggleDrawer" />
+            }
+            else
+            {
+                <MudStaticNavDrawerToggle DrawerId="nav-drawer" Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" aria-label="@L["ToggleNavigation"]" />
+            }
+        </span>
+        <a href="" class="vt-brand ml-1 ml-sm-2 mr-2 mr-md-6" aria-label="@L["HomeLink"]">
+            <svg class="vt-brand-mark" width="34" height="22" viewBox="0 0 34 22" aria-hidden="true">
+                <rect x="1.5" y="1.5" width="31" height="19" rx="9.5" fill="none" stroke="#12A5D6" stroke-width="3" />
+                <rect x="6" y="6" width="22" height="10" rx="5" fill="none" stroke="#E5322D" stroke-width="2.5" />
+            </svg>
+            <span>VeloTime</span>
+        </a>
+        <nav class="d-none d-md-flex gap-1" aria-label="@L["MainNavigation"]">
+            <MudButton Href="./" Class="@AreaClass(AppArea.Results)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.Results)">@L["AreaResults"]</MudButton>
+            <AuthorizeView>
+                <MudButton Href="sessions" Class="@AreaClass(AppArea.MyRiding)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.MyRiding)">@L["AreaMyRiding"]</MudButton>
+            </AuthorizeView>
+            @if (_canAdminister)
+            {
+                <MudButton Href="@_adminHome" Class="@AreaClass(AppArea.Admin)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.Admin)">@L["AreaAdmin"]</MudButton>
+            }
+        </nav>
+        <MudSpacer />
+        <NotificationsLoader />
+        <NotificationBell />
+        @* Language and theme live in the menu drawer on phones, so the bar keeps room for the account menu. *@
+        <div class="d-none d-sm-flex align-center">
+            <LanguageSelector IsAppBar="true" />
+            <MudMenu Icon="@ThemeIcon" Color="Color.Inherit" aria-label="@L["ThemeMode"]" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                <MudMenuItem Icon="@Icons.Material.Filled.BrightnessAuto" OnClick="@(() => SetTheme(ThemeState.System))">@L["ThemeSystem"]@Check(ThemeState.System)</MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Filled.LightMode" OnClick="@(() => SetTheme(ThemeState.Light))">@L["ThemeLight"]@Check(ThemeState.Light)</MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Filled.DarkMode" OnClick="@(() => SetTheme(ThemeState.Dark))">@L["ThemeDark"]@Check(ThemeState.Dark)</MudMenuItem>
+            </MudMenu>
+        </div>
+        <AuthorizeView>
+            <Authorized Context="auth">
+                <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" aria-label="@L["AccountMenu"]" Class="vt-account-menu">
+                    <ActivatorContent Context="menu">
+                        <button type="button" class="vt-account-trigger" @onclick="menu.ToggleAsync" aria-haspopup="menu"
+                                aria-label="@($"{L["AccountMenu"]}: {DisplayName(auth.User)}")" title="@L["AccountMenu"]">
+                            <span class="vt-avatar">@Initials(auth.User)</span>
+                            <span class="vt-account-name d-none d-lg-inline">@DisplayName(auth.User)</span>
+                            <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" Class="d-none d-sm-inline" />
+                        </button>
+                    </ActivatorContent>
+                    <ChildContent>
+                        <div class="vt-account-menu-header">
+                            <span class="vt-avatar">@Initials(auth.User)</span>
+                            <span class="vt-account-menu-name">@DisplayName(auth.User)</span>
+                        </div>
+                        <MudDivider />
+                        <MudMenuItem Href="profile" Icon="@Icons.Material.Filled.AccountCircle">@L["AccountTitle"]</MudMenuItem>
+                        <MudMenuItem Href="live" Icon="@Icons.Material.Filled.Timer">@L["LiveTitle"]</MudMenuItem>
+                        <MudMenuItem Href="sessions" Icon="@Icons.Material.Filled.DirectionsBike">@L["MySessions"]</MudMenuItem>
+                        <MudMenuItem Href="personal-bests" Icon="@Icons.Material.Filled.EmojiEvents">@L["PersonalBestsTitle"]</MudMenuItem>
+                        <MudMenuItem Href="transponders" Icon="@Icons.Material.Filled.Sensors">@L["MyTransponders"]</MudMenuItem>
+                        <MudDivider />
+                        <form action="authentication/logout" method="post">
+                            <AntiforgeryToken />
+                            <input type="hidden" name="ReturnUrl" value="@NavigationManager.ToBaseRelativePath(NavigationManager.Uri)" />
+                            <MudButton ButtonType="ButtonType.Submit" StartIcon="@Icons.Material.Filled.Logout" Variant="Variant.Text" FullWidth="true" Class="justify-start px-4">@L["SignOut"]</MudButton>
+                        </form>
+                    </ChildContent>
+                </MudMenu>
+            </Authorized>
+            <NotAuthorized>
+                <MudButton Href="Account/Register" Color="Color.Inherit" Class="d-none d-sm-flex mr-1">@L["CreateAccount"]</MudButton>
+                <MudButton Href="authentication/login" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Login">@L["SignIn"]</MudButton>
+            </NotAuthorized>
+        </AuthorizeView>
+    </MudAppBar>
+    @* Keyed by area: MudLayout only reserves room for a drawer whose variant was set when it was created, so a drawer switched to Responsive in place overlays the page. *@
+    <MudDrawer @key="_area == AppArea.Admin" id="nav-drawer" @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="0"
+               Variant="@(_area == AppArea.Admin ? DrawerVariant.Responsive : DrawerVariant.Temporary)" Breakpoint="Breakpoint.Md">
+        @if (_area != AppArea.Admin)
+        {
+            <NavMenu ShowAll="true" />
+        }
+        else
+        {
+            <MudHidden Breakpoint="Breakpoint.MdAndUp"><NavMenu ShowAll="true" /></MudHidden>
+            <MudHidden Breakpoint="Breakpoint.SmAndDown"><NavMenu /></MudHidden>
+        }
+    </MudDrawer>
+    <MudMainContent>
+        <div class="vt-main">
+            <NotificationBanner />
+            <CookieConsentBanner />
+            @if (SectionLinks.Count > 0)
+            {
+                <nav class="vt-subnav d-none d-md-flex" aria-label="@L["SectionNavigation"]">
+                    @foreach (var link in SectionLinks)
+                    {
+                        <NavLink href="@link.Href" Match="@link.Match">@L[link.Label]</NavLink>
+                    }
+                </nav>
+            }
+            <div class="vt-page">
+                @if (_preferenceError is not null)
+                {
+                    <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+                        <MudAlert Severity="Severity.Error" role="alert">@L[_preferenceError]</MudAlert>
+                        <MudButton OnClick="RetryPreferences" Disabled="_preferenceLoading" Class="mt-2">@L["Retry"]</MudButton>
+                    </MudContainer>
+                }
+                else if (!Preferences.Effective.IsReady)
+                {
+                    <MudContainer MaxWidth="MaxWidth.Large" Class="py-6" aria-busy="true">
+                        <span class="mud-sr-only" role="status">@L["DisplaySettingsLoading"]</span>
+                        <MudSkeleton SkeletonType="SkeletonType.Text" Width="40%" Height="48px" />
+                        <MudSkeleton SkeletonType="SkeletonType.Text" Width="60%" Class="mb-4" />
+                        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="320px" Class="rounded-lg" />
+                    </MudContainer>
+                }
+                else
+                {
+                    <CascadingValue Value="Preferences.Effective">
+                        @Body
+                    </CascadingValue>
+                }
+            </div>
+            <footer class="vt-footer">
+                <nav class="d-flex flex-wrap gap-4" aria-label="@L["FooterNavigation"]">
+                    <a href="about/velotime">@L["About"]</a>
+                    <a href="about/privacy">@L["Privacy"]</a>
+                    <a href="about/terms">@L["Terms"]</a>
+                </nav>
+                <MudSpacer />
+                <span>VeloTime @AppVersion.Current</span>
+            </footer>
+        </div>
+    </MudMainContent>
+</MudLayout>
+
+
+<div id="blazor-error-ui" data-nosnippet>
+    @L["UnhandledError"]
+    <a href="." class="reload">@L["Reload"]</a>
+    <button type="button" class="dismiss" aria-label="@L["DismissError"]">🗙</button>
+</div>
+
+@code {
+    [CascadingParameter(Name = "InitialDarkMode")] public bool InitialDarkMode { get; set; }
+
+    private sealed record SectionLink(string Href, string Label, NavLinkMatch Match);
+    private static readonly IReadOnlyList<SectionLink> ResultsLinks =
+    [
+        new("", "Today", NavLinkMatch.All),
+        new("results", "AllResultsNav", NavLinkMatch.Prefix),
+        new("hall-of-fame", "HallOfFame", NavLinkMatch.Prefix),
+    ];
+    private static readonly IReadOnlyList<SectionLink> MyRidingLinks =
+    [
+        new("live", "LiveTitle", NavLinkMatch.Prefix),
+        new("sessions", "MySessions", NavLinkMatch.Prefix),
+        new("personal-bests", "PersonalBestsTitle", NavLinkMatch.Prefix),
+        new("transponders", "MyTransponders", NavLinkMatch.Prefix),
+    ];
+    private static readonly (string Policy, string Home)[] AdminHomes =
+    [
+        // The first page the user may open: facility grants open the entry gates, platform grants everything.
+        (AdministrationPolicies.Installations, "admin/timing/installations"),
+        (AdministrationPolicies.TimingView, "admin/timing/loop-health"),
+        (AdministrationPolicies.TranspondersSeen, "admin/timing/transponders-seen"),
+        (AdministrationPolicies.Timing, "admin/timing/transponders"),
+        (AdministrationPolicies.Facilities, "admin/facilities"),
+        (AdministrationPolicies.EntriesModerate, "admin/statistics/entries"),
+        (AdministrationPolicies.Statistics, "admin/statistics/items"),
+        ("Notifications.Admin", "admin/notifications"),
+        (AdministrationPolicies.Displays, "admin/displays"),
+        (AdministrationPolicies.Access, "admin/access"),
+    ];
+
+    private bool _drawerOpen;
+    private AppArea _area;
+    private bool _canAdminister;
+    private string _adminHome = "admin/timing/installations";
+
+    private IReadOnlyList<SectionLink> SectionLinks => _area switch
+    {
+        AppArea.Results => ResultsLinks,
+        AppArea.MyRiding => MyRidingLinks,
+        _ => [],
+    };
+
+    private string AreaClass(AppArea area) => area == _area ? "vt-area-link active" : "vt-area-link";
+    private string? AreaCurrent(AppArea area) => area == _area ? "page" : null;
+    private string ThemeIcon => ThemeState.Mode switch
+    {
+        ThemeState.Light => Icons.Material.Filled.LightMode,
+        ThemeState.Dark => Icons.Material.Filled.DarkMode,
+        _ => Icons.Material.Filled.BrightnessAuto,
+    };
+    private string Check(string mode) => ThemeState.Mode == mode ? " ✓" : "";
+    private Task SetTheme(string mode) => ThemeState.SetAsync(mode);
+
+    private static string DisplayName(System.Security.Claims.ClaimsPrincipal user) =>
+        user.FindFirst("name")?.Value ?? user.FindFirst("preferred_username")?.Value ?? user.Identity?.Name ?? "";
+
+    private static string Initials(System.Security.Claims.ClaimsPrincipal user)
+    {
+        var parts = DisplayName(user).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var initials = string.Concat(parts.Take(2).Select(part => char.ToUpperInvariant(part[0])));
+        return initials.Length > 0 ? initials : "?";
+    }
+
+    private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+
+    private void LocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
+    {
+        var area = AppAreas.FromPath(NavigationManager.ToBaseRelativePath(args.Location));
+        if (area == _area) return;
+        // The admin rail opens on entry to the admin area; elsewhere the drawer is the small-screen menu.
+        _drawerOpen = area == AppArea.Admin;
+        _area = area;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task UpdateAdministrationAccess(AuthenticationState state)
+    {
+        _canAdminister = false;
+        if (state.User.Identity?.IsAuthenticated != true) return;
+        foreach (var (policy, home) in AdminHomes)
+        {
+            if ((await Authorization.AuthorizeAsync(state.User, policy)).Succeeded)
+            {
+                _canAdminister = true;
+                _adminHome = home;
+                return;
+            }
+        }
+    }
+
+    // Signed in: a theme picked anywhere in the UI is saved to the account as well as the cookie.
+    // A failed save keeps the cookie choice; the account value is only read again on the next load.
+    private async Task SaveThemeChoice(string mode)
+    {
+        try { await Preferences.SaveThemeModeAsync(mode, _lifetime.Token); }
+        catch (Exception) { }
+    }
+
+    // Signed in: once the account snapshot loads, its saved theme replaces the cookie choice.
+    private async Task ApplySavedTheme()
+    {
+        if (!Preferences.AccountLoaded) return;
+        try { await ThemeState.ApplySavedAsync(Preferences.Effective.Preference.ThemeMode); }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+    }
+
+    private void ThemeChanged() { if (!_lifetime.IsCancellationRequested) _ = InvokeAsync(StateHasChanged); }
+    private readonly CancellationTokenSource _lifetime = new();
+    private string? _preferenceError;
+    private bool _preferenceLoading;
+    private bool _identityInitialized;
+    private string? _identityKey;
+    private bool _reloadAfterCurrentLoad;
+    private System.Globalization.CultureInfo _uiCulture = System.Globalization.CultureInfo.InvariantCulture;
+
+    protected override void OnInitialized()
+    {
+        // Authentication notifications can run under a different execution culture.
+        // Language selection reloads the document, so this resolved UI culture is stable.
+        _uiCulture = System.Globalization.CultureInfo.GetCultureInfo(System.Globalization.CultureInfo.CurrentUICulture.Name);
+        Preferences.Changed += PreferencesChanged;
+        Authentication.AuthenticationStateChanged += AuthenticationChanged;
+        ThemeState.Seed(InitialDarkMode);
+        ThemeState.Changed += ThemeChanged;
+        ThemeState.Chosen += SaveThemeChoice;
+        NavigationManager.LocationChanged += LocationChanged;
+        _area = AppAreas.FromPath(NavigationManager.ToBaseRelativePath(NavigationManager.Uri));
+        _drawerOpen = _area == AppArea.Admin;
+    }
+
+    protected override async Task OnInitializedAsync() =>
+        await UpdateAdministrationAccess(await Authentication.GetAuthenticationStateAsync());
+
+    private void PreferencesChanged() { if (!_lifetime.IsCancellationRequested) _ = InvokeAsync(StateHasChanged); }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try { await ThemeState.LoadAsync(); }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+        await LoadPreferences(false);
+    }
+    private Task RetryPreferences() => LoadPreferences(true);
+
+    private void AuthenticationChanged(Task<AuthenticationState> authenticationState) =>
+        _ = HandleAuthenticationChange(authenticationState);
+
+    private async Task HandleAuthenticationChange(Task<AuthenticationState> authenticationState)
+    {
+        try
+        {
+            var state = await authenticationState;
+            await InvokeAsync(async () =>
+            {
+                if (_lifetime.IsCancellationRequested) return;
+                await UpdateAdministrationAccess(state);
+                StateHasChanged();
+                var identity = IdentityKey(state);
+                if (!_identityInitialized)
+                {
+                    _identityInitialized = true;
+                    _identityKey = identity;
+                    return;
+                }
+                if (StringComparer.Ordinal.Equals(_identityKey, identity)) return;
+
+                _identityKey = identity;
+                Preferences.ResetForAuthenticationChange();
+                _preferenceError = null;
+                await LoadPreferences(false);
+            });
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception) when (_lifetime.IsCancellationRequested) { }
+    }
+
+    private async Task LoadPreferences(bool retry)
+    {
+        if (_preferenceLoading)
+        {
+            _reloadAfterCurrentLoad = true;
+            return;
+        }
+        _preferenceLoading = true;
+        _preferenceError = null;
+        try
+        {
+            var authState = await Authentication.GetAuthenticationStateAsync();
+            var identity = IdentityKey(authState);
+            if (_identityInitialized && !StringComparer.Ordinal.Equals(_identityKey, identity))
+                Preferences.ResetForAuthenticationChange();
+            _identityInitialized = true;
+            _identityKey = identity;
+            var signedIn = authState.User.Identity?.IsAuthenticated == true;
+            if (retry) await Preferences.RetryAsync(signedIn, _lifetime.Token, _uiCulture);
+            else await Preferences.InitializeAsync(signedIn, _lifetime.Token, _uiCulture);
+            await ApplySavedTheme();
+        }
+        catch (OperationCanceledException) { }
+        catch (HttpRequestException exception) { _preferenceError = exception.StatusCode switch
+            { System.Net.HttpStatusCode.Unauthorized => "SignInRequired", System.Net.HttpStatusCode.Forbidden => "NoPermission", _ => "DisplaySettingsLoadFailed" }; }
+        catch (Exception) { _preferenceError = "DisplaySettingsLoadFailed"; }
+        finally
+        {
+            _preferenceLoading = false;
+            if (!_lifetime.IsCancellationRequested) StateHasChanged();
+            if (_reloadAfterCurrentLoad && !_lifetime.IsCancellationRequested)
+            {
+                _reloadAfterCurrentLoad = false;
+                _ = LoadPreferences(false);
+            }
+        }
+    }
+
+    private static string? IdentityKey(AuthenticationState state)
+    {
+        var user = state.User;
+        if (user.Identity?.IsAuthenticated != true) return null;
+        var issuer = user.FindFirst("iss")?.Value ?? "";
+        var subject = user.FindFirst("sub")?.Value ?? "";
+        var session = user.FindFirst("sid")?.Value ?? "";
+        return $"{issuer.Length}:{issuer}|{subject.Length}:{subject}|{session.Length}:{session}";
+    }
+
+    public void Dispose()
+    {
+        Preferences.Changed -= PreferencesChanged;
+        Authentication.AuthenticationStateChanged -= AuthenticationChanged;
+        ThemeState.Changed -= ThemeChanged;
+        ThemeState.Chosen -= SaveThemeChoice;
+        NavigationManager.LocationChanged -= LocationChanged;
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

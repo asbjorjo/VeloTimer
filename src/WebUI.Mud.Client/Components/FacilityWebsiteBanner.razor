@@ -1,0 +1,34 @@
+@inherits PresentationComponentBase
+@using VeloTime.Module.Facilities.Interface
+@inject IInfrastructureAdministrationService Service
+@implements IDisposable
+
+@* Facility subscriptions (docs/facility-subscription-plan.md, phase 2): tells facility admins why riders see nothing yet. *@
+@if (_websiteOff)
+{
+    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-4" data-testid="facility-website-off">@L["FacilityWebsiteOffBanner"]</MudAlert>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid FacilityId { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private bool _websiteOff;
+    private Guid? _loaded;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded == FacilityId) return;
+        _loaded = FacilityId;
+        try
+        {
+            var snapshot = await Service.GetFacilityVisibilityAsync(_lifetime.Token);
+            _websiteOff = !snapshot.IsVisible(FacilityId, FacilityFeatures.Website, DateTimeOffset.UtcNow);
+        }
+        // The banner is a hint; without the snapshot it stays hidden rather than alarming anyone.
+        catch (Exception) when (!_lifetime.IsCancellationRequested) { _websiteOff = false; }
+        catch (OperationCanceledException) { }
+    }
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

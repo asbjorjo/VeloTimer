@@ -1,0 +1,154 @@
+import json
+import unittest
+
+import yaml
+
+from test_messagebus_topology import ROOT, render, rendered_topics, run
+from test_migration_hooks import container
+
+
+class NotificationsPlatformTests(unittest.TestCase):
+    def named(self, documents, kind, app_name):
+        return next(
+            document for document in documents
+            if document["kind"] == kind
+            and (
+                document["metadata"].get("labels", {}).get("app.kubernetes.io/name") == app_name
+                or app_name in document["metadata"].get("name", "")
+            )
+        )
+
+    def test_chart_and_provisioner_have_no_notifications_topic(self):
+        topics = rendered_topics(render())
+        self.assertNotIn("velotime-notifications", [item["name"] for item in topics])
+        provisioner = json.loads(
+            (ROOT / "src/MessageBus.Topology/topology.json").read_text(encoding="utf-8-sig")
+        )["MessageBusTopology"]["Topics"]
+        self.assertEqual(provisioner, topics)
+
+    def test_api_uses_existing_keycloak_auth_and_runtime_secret_configuration(self):
+        documents = render("module-notifications-api.existingSecret=notifications-api-runtime")
+        config = self.named(documents, "ConfigMap", "module-notifications-api")
+        self.assertNotIn("Notifications__SessionAssertion__Issuer", config["data"])
+        self.assertNotIn("Notifications__SessionAssertion__Audience", config["data"])
+        deployment = self.named(documents, "Deployment", "module-notifications-api")
+        pod_container = container(deployment)
+        self.assertEqual("notifications-api-runtime", pod_container["envFrom"][1]["secretRef"]["name"])
+        self.assertEqual("/health", pod_container["readinessProbe"]["httpGet"]["path"])
+        self.assertEqual("/alive", pod_container["livenessProbe"]["httpGet"]["path"])
+        # The API keeps no Data Protection key ring and needs only the database.
+        self.assertNotIn("ConnectionStrings__cache",
+                         (ROOT / "charts/velotime/charts/module-notifications-api/templates/secrets.yaml").read_text())
+        hosting = (ROOT / "src/Module.Notifications.Api/HostingExtensions.cs").read_text()
+        self.assertNotIn("RedisXmlRepository", hosting)
+
+    def test_legacy_session_assertion_values_do_not_render_or_configure_a_signer(self):
+        api_values = (ROOT / "charts/velotime/charts/module-notifications-api/values.yaml").read_text()
+        api_schema = (ROOT / "charts/velotime/charts/module-notifications-api/values.schema.json").read_text()
+        webui_values = (ROOT / "charts/velotime/charts/webui/values.yaml").read_text()
+        self.assertNotIn("sessionAssertion", api_values)
+        self.assertNotIn("sessionAssertion", api_schema)
+        self.assertNotIn("sessionAssertion", webui_values)
+
+        documents = render(
+            "module-notifications-api.sessionAssertion.issuer=legacy-issuer",
+            "module-notifications-api.sessionAssertion.keyId=legacy-kid",
+            "module-notifications-api.sessionAssertion.publicKeyPem=legacy-public-key",
+            "webui.notifications.sessionAssertion.issuer=legacy-issuer",
+            "webui.notifications.sessionAssertion.keyId=legacy-kid",
+        )
+        rendered = json.dumps(documents)
+        self.assertNotIn("Notifications__SessionAssertion__", rendered)
+        self.assertNotIn("legacy-public-key", rendered)
+        self.assertNotIn("legacy-issuer", rendered)
+
+    def test_api_is_internal_only_even_with_legacy_http_route_opt_in(self):
+        defaults = render()
+        self.assertFalse(any(
+            document["kind"] == "HTTPRoute"
+            and document["metadata"].get("name") == "module-notifications-api"
+            for document in defaults
+        ))
+        webui_route = self.named(defaults, "HTTPRoute", "webui")
+        self.assertEqual(
+            {"type": "PathPrefix", "value": "/"},
+            webui_route["spec"]["rules"][0]["matches"][0]["path"],
+        )
+        api_service = self.named(defaults, "Service", "module-notifications-api")
+        self.assertEqual("ClusterIP", api_service["spec"]["type"])
+
+        documents = render(
+            "module-notifications-api.httpRoute.enabled=true",
+            "module-notifications-api.httpRoute.hostnames[0]=same.example.net",
+            "webui.httpRoute.hostnames[0]=same.example.net",
+        )
+        self.assertFalse(any(
+            document["kind"] == "HTTPRoute"
+            and document["metadata"].get("name") == "module-notifications-api"
+            for document in documents
+        ))
+        self.assertEqual("ClusterIP",
+                         self.named(documents, "Service", "module-notifications-api")["spec"]["type"])
+        self.assertEqual(["same.example.net"],
+                         self.named(documents, "HTTPRoute", "webui")["spec"]["hostnames"])
+        self.assertEqual(
+            {"type": "PathPrefix", "value": "/"},
+            self.named(documents, "HTTPRoute", "webui")["spec"]["rules"][0]["matches"][0]["path"],
+        )
+
+    def test_notifications_processor_is_not_deployed(self):
+        documents = render()
+        self.assertFalse(any(doc["metadata"]["name"] == "module-notifications-processor" for doc in documents))
+        self.assertFalse((ROOT / "charts/velotime/charts/module-notifications-processor").exists())
+
+    def test_webui_has_api_discovery_and_no_messagebus_secret(self):
+        runtime_secret = self.named(render(), "Secret", "webui")
+        self.assertNotIn("ConnectionStrings__MessageBus", runtime_secret["stringData"])
+        self.assertIn("ConnectionStrings__cache", runtime_secret["stringData"])
+
+        documents = render("webui.existingSecret=webui-runtime")
+        config = self.named(documents, "ConfigMap", "webui")
+        self.assertIn("services__module-notifications-api__http__0", config["data"])
+        self.assertFalse(any(key.startswith("Notifications__SessionAssertion__")
+                             for key in config["data"]))
+        deployment = self.named(documents, "Deployment", "webui")
+        self.assertEqual("webui-runtime",
+                         container(deployment)["envFrom"][1]["secretRef"]["name"])
+
+    def test_shared_valkey_has_persistent_storage_and_aof_for_webui_key_ring(self):
+        documents = render()
+        self.assertTrue(any(doc["kind"] == "PersistentVolumeClaim"
+                            and doc["metadata"]["name"].startswith("cache-service")
+                            for doc in documents))
+        valkey = (ROOT / "charts/velotime/values.yaml").read_text()
+        self.assertIn("appendonly yes", valkey)
+        self.assertIn("appendfsync everysec", valkey)
+        self.assertIn("keepPvc: true", valkey)
+
+    def test_apphost_has_no_notification_signing_infrastructure_and_preserves_dependencies(self):
+        apphost = (ROOT / "src/AppHost/AppHost.cs").read_text()
+        self.assertNotIn("SessionAssertion", apphost)
+        self.assertNotIn("notification-session-assertion-private-key", apphost)
+        self.assertNotIn("RSA.Create", apphost)
+        self.assertNotIn("VeloTime_Module_Notifications_Processor", apphost)
+        self.assertIn("notificationsapi.WaitForCompletion(notificationsmigrator)", apphost)
+        frontend = apphost[apphost.index('AddProject<Projects.VeloTime_WebUI_Mud>'):]
+        frontend = frontend[:frontend.index(";")]
+        self.assertNotIn("servicebusconnection", frontend)
+        self.assertNotIn("frontend.WaitForCompletion(messagebustopology)", apphost)
+        notifications = apphost[apphost.index('AddProject<Projects.VeloTime_Module_Notifications_Api>'):]
+        notifications = notifications[:notifications.index(";")]
+        self.assertNotIn("WithReference(cache)", notifications)
+
+    def test_notifications_migration_job_is_enabled_by_api_migration_setting(self):
+        documents = render()
+        jobs = [
+            doc for doc in documents
+            if doc["kind"] == "Job"
+            and doc["metadata"].get("labels", {}).get("velotime.io/migration-domain") == "notifications"
+        ]
+        self.assertEqual(1, len(jobs))
+        self.assertIn("velotime-module-notifications-migration:", jobs[0]["spec"]["template"]["spec"]["containers"][0]["image"])
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,77 @@
+@using VeloTime.Module.Notifications.Interface.Data
+@inject NotificationsState State
+@inject PersistentComponentState Persistent
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+@implements IAsyncDisposable
+
+@code {
+    // Renders nothing. Loads notices once per page: during prerender, so the first paint already shows them,
+    // then hands the list to the interactive runtime and starts the timers there.
+    private const string Key = "velotime-notifications";
+    /// <summary>Relative to the document base; the WASM client's wwwroot is published at the app root.</summary>
+    public const string VisibilityModulePath = "./visibility.js";
+    internal static readonly TimeSpan PrerenderBudget = TimeSpan.FromSeconds(2);
+    private PersistingComponentStateSubscription _persisting;
+    private DotNetObjectReference<NotificationsLoader>? _self;
+    private IJSObjectReference? _module, _watch;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _persisting = Persistent.RegisterOnPersisting(() =>
+        {
+            if (State.Snapshot is { } snapshot) Persistent.PersistAsJson(Key, snapshot);
+            return Task.CompletedTask;
+        }, RenderMode.InteractiveAuto);
+
+        if (State.Loaded) return;
+        if (Persistent.TryTakeFromJson<ActiveNotificationsDTO>(Key, out var seeded) && seeded is not null)
+        {
+            State.Seed(seeded);
+            return;
+        }
+        // A slow or failing API must not hold up the page; the interactive runtime retries.
+        using var budget = new CancellationTokenSource(PrerenderBudget);
+        await State.RefreshAsync(budget.Token);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        State.Start();
+        Navigation.LocationChanged += LocationChanged;
+        try
+        {
+            _self = DotNetObjectReference.Create(this);
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", VisibilityModulePath);
+            _watch = await _module.InvokeAsync<IJSObjectReference>("watch", _self);
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or TaskCanceledException or InvalidOperationException) { }
+    }
+
+    [JSInvokable]
+    public void Visible()
+    {
+        State.SetPageVisible(true);
+        State.RefreshSoon();
+    }
+
+    [JSInvokable]
+    public void Hidden() => State.SetPageVisible(false);
+
+    // Moving to another page settles notices seen on this one: they leave the banner and the badge.
+    private void LocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args) => State.SettleSeen();
+
+    public async ValueTask DisposeAsync()
+    {
+        _persisting.Dispose();
+        Navigation.LocationChanged -= LocationChanged;
+        try
+        {
+            if (_watch is not null) { await _watch.InvokeVoidAsync("dispose"); await _watch.DisposeAsync(); }
+            if (_module is not null) await _module.DisposeAsync();
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or TaskCanceledException) { }
+        _self?.Dispose();
+    }
+}

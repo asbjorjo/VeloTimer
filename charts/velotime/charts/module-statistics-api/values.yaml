@@ -1,0 +1,61 @@
+module: statistics
+existingSecret: ""
+oidcAudience: ""
+# Serve the OpenAPI document (/api/statistics/openapi/v1.json) and Swagger UI (/api/statistics/swagger/). The
+# document is public; keep it off in production.
+openApi:
+  enabled: false
+cache:
+  host: cache-service
+  port: 1234
+  password: ""
+database:
+  host: postgres-service
+  port: 5432
+  user: velotime
+  password: ""
+secrets:
+  # Required at runtime; use existingSecret for externally managed credentials.
+  MessageBus: ""
+image:
+  tag: 3.0.0.alpha.11
+  pullPolicy: Always
+ports:
+- name: http
+  containerPort: 8080
+  protocol: TCP
+httpRoute:
+  enabled: true
+  parentRefs:
+  - name: gateway
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /api/statistics
+  # Live streams (Server-Sent Events) stay open for hours: no request timeout on their routes. They send a
+  # heartbeat every 15 s, which keeps idle timeouts away.
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /api/statistics/me/live
+    - path:
+        type: PathPrefix
+        value: /api/statistics/coach/live
+    - path:
+        type: PathPrefix
+        value: /api/statistics/riders
+    timeouts:
+      request: 0s
+service:
+  type: ClusterIP
+  port: 80
+migration:
+  enabled: true
+  image:
+    pullPolicy: IfNotPresent
+global:
+  image:
+    repository: ""  
+podAnnotations:
+  instrumentation.opentelemetry.io/inject-dotnet: 'true'

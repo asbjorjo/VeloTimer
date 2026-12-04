@@ -1,0 +1,53 @@
+{{- if .Values.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "velotime-agent-legacy.fullname" . }}
+  labels:
+    {{- include "velotime-agent-legacy.labels" . | nindent 4 }}
+spec:
+  # One agent ID, one process: two replicas would share the control subscription.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "velotime-agent-legacy.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "velotime-agent-legacy.labels" . | nindent 8 }}
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ .Chart.Name }}
+          image: "{{ .Values.global.image.repository }}{{ .Chart.Name }}:{{ .Values.global.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: VELOTIME_AGENT
+              value: {{ required "agentId is required" .Values.agentId | quote }}
+            {{- with .Values.apiUrl }}
+            - name: Agent__ApiUrl
+              value: {{ . | quote }}
+            {{- end }}
+            - name: Legacy__TrackSlug
+              value: {{ .Values.trackSlug | quote }}
+            {{- with .Values.cutoverUtc }}
+            - name: Legacy__CutoverUtc
+              value: {{ . | quote }}
+            {{- end }}
+            {{- range $name, $value := .Values.extraEnv }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+          envFrom:
+            - secretRef:
+                name: {{ required "existingSecret is required" .Values.existingSecret | quote }}
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}

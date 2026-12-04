@@ -1,0 +1,23 @@
+@* A titled card. Replaces papers with mixed elevation and outline. *@
+<section class="vt-section @Class" aria-label="@(Title is null ? null : Title)" data-testid="@TestId">
+    @if (Title is not null || Actions is not null)
+    {
+        <div class="vt-section-header">
+            <div>
+                @if (Title is not null) { <MudText Typo="Typo.h6" HtmlTag="h2">@Title</MudText> }
+                @if (Subtitle is not null) { <MudText Typo="Typo.body2" Class="vt-muted">@Subtitle</MudText> }
+            </div>
+            @if (Actions is not null) { <div class="vt-page-actions">@Actions</div> }
+        </div>
+    }
+    @ChildContent
+</section>
+
+@code {
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string? TestId { get; set; }
+}

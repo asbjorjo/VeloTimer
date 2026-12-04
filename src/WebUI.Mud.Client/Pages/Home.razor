@@ -1,0 +1,323 @@
+﻿@page "/"
+@inherits PresentationComponentBase
+@using Microsoft.AspNetCore.WebUtilities
+@using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inject IStatisticsService Statistics
+@inject IFacilityService Facilities
+@inject IHomeFacilityService HomeFacility
+@inject NavigationManager Navigation
+@inject ILogger<Home> Logger
+@implements IDisposable
+
+<PageTitle>@L["Today"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+    <PageHeader Title="@L["Today"]" Subtitle="@DayLabel">
+        <Actions>
+            <MudSelect T="string" InputId="today-facility" Value="@(_facilityId?.ToString("D") ?? "")" ValueChanged="FacilityChanged"
+                       Label="@L["Facility"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="vt-select-facility" Disabled="@(_facilities.Count == 0)">
+                <MudSelectItem T="string" Value="@string.Empty">@L["HallOfFameAllFacilities"]</MudSelectItem>
+                @foreach (var facility in _facilities)
+                {
+                    <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.PickerName(L)@(facility.Id == _homeFacilityId ? $" · {L["HomeFacilityMarker"]}" : null)</MudSelectItem>
+                }
+            </MudSelect>
+        </Actions>
+    </PageHeader>
+
+    @if (_error is not null)
+    {
+        <ErrorState Message="@_error" OnRetry="LoadAsync" Retrying="_loading" />
+    }
+    else if (_showingYesterday)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Text" Class="mb-4" data-testid="today-showing-yesterday">@L["TodayShowingYesterday"]</MudAlert>
+    }
+
+    <section class="vt-hero" aria-label="@L[_showingYesterday ? "YesterdayFastest" : "TodayFastest"]" aria-busy="@(_loading && _best is null ? "true" : "false")" data-testid="today-hero">
+        <div class="vt-hero-main">
+            <div class="vt-overline vt-hero-overline">@L[_showingYesterday ? "YesterdayFastest" : "TodayFastest"]@(Fastest is { } top ? $" · {top.StatisticsItemName}" : null)</div>
+            @if (_best is null)
+            {
+                <MudSkeleton SkeletonType="SkeletonType.Text" Width="40%" Height="72px" />
+                <MudSkeleton SkeletonType="SkeletonType.Text" Width="60%" />
+            }
+            else if (Fastest is { } fastest)
+            {
+                <div class="vt-hero-time">@Display.Duration(fastest.Duration)</div>
+                <div class="vt-hero-detail"><strong>@fastest.ProfileName</strong> · @Display.StatisticsSpeed(fastest.Speed) · @fastest.FacilityName</div>
+            }
+            else
+            {
+                <div class="vt-hero-empty">@L["TodayNoResults"]</div>
+            }
+        </div>
+        @if (_live is { } live)
+        {
+            <StatusChip Tone="@(live.ActiveNow > 0 ? StatusTone.Live : StatusTone.Neutral)" Text="@L["TodayOnTrackChip", live.ActiveNow]" Class="vt-hero-chip" />
+        }
+    </section>
+
+    <div class="vt-tiles" data-testid="today-activity">
+        <StatTile Label="@L["TodayOnTrack"]" Value="@Count(_live?.ActiveNow)" Loading="@(_live is null)" Tone="@(_live?.ActiveNow > 0 ? StatusTone.Live : StatusTone.Neutral)"
+                  Caption="@(_live is { } a ? L["TodayOnTrackHelp", (int)a.ActiveWindow.TotalMinutes].Value : null)" />
+        <StatTile Label="@L[_showingYesterday ? "YesterdayRiders" : "TodayRiders"]" Value="@Count(_activity?.Riders)" Loading="@(_activity is null)" Tone="StatusTone.Info" />
+        <StatTile Label="@L[_showingYesterday ? "YesterdaySessions" : "TodaySessions"]" Value="@Count(_activity?.Sessions)" Loading="@(_activity is null)" Tone="StatusTone.Info" />
+        <StatTile Label="@L[_showingYesterday ? "YesterdayDistance" : "TodayDistance"]" Value="@(_activity is { } d ? Display.DistanceParts(d.DistanceMetres, "N0").Value : null)"
+                  Unit="@(_activity is { } u ? Display.DistanceParts(u.DistanceMetres, "N0").Unit : null)" Loading="@(_activity is null)" />
+    </div>
+
+    <PageSection Title="@L[_showingYesterday ? "YesterdayBest" : "TodayBest"]" Subtitle="@L["FastestPublicResult"]" TestId="today-best">
+        @if (_best is null)
+        {
+            <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="4" />
+        }
+        else if (_best.Count == 0)
+        {
+            <EmptyState Title="@L["TodayNoResults"]" Message="@L["TodayNoResultsHelp"]" Icon="@Icons.Material.Outlined.Timer">
+                <Action><MudButton Href="/hall-of-fame" Variant="Variant.Text" Color="Color.Primary">@L["HallOfFame"]</MudButton></Action>
+            </EmptyState>
+        }
+        else
+        {
+            <div class="vt-tiles mb-0">
+                @for (var index = 0; index < _best.Count; index++)
+                {
+                    var result = _best[index];
+                    <StatTile Label="@result.StatisticsItemName" Value="@Display.Duration(result.Duration)" Tone="StatusTone.Neutral"
+                              Caption="@($"{result.ProfileName} · {Display.StatisticsSpeed(result.Speed)}")" />
+                    @if (index == MostLapsAfter && MostLaps is { } most)
+                    {
+                        <StatTile Label="@L["TodayMostLaps"]" Value="@most.Laps" Unit="@L["TodayMostLapsUnit"]" Tone="StatusTone.Neutral"
+                                  Caption="@most.Caption" TestId="today-most-laps" />
+                    }
+                }
+            </div>
+        }
+    </PageSection>
+</MudContainer>
+
+@code {
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(60);
+
+    /// <summary>Query value that shows every facility even when the rider has a home facility.</summary>
+    internal const string AllFacilities = "all";
+
+    [Parameter, SupplyParameterFromQuery(Name = "facilityId")] public string? FacilityQuery { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private IReadOnlyList<BestStatisticsResultView>? _best;
+    private ActivitySummaryDTO? _activity;
+    /// <summary>Today's activity, for who is on track now; <see cref="_activity"/> is yesterday's while <see cref="_showingYesterday"/>.</summary>
+    private ActivitySummaryDTO? _live;
+    /// <summary>Nothing has happened yet today, so the page shows yesterday until the first activity of the day.</summary>
+    private bool _showingYesterday;
+    private PublicLapTotalsDTO? _laps;
+    private Guid? _facilityId;
+    private Guid? _homeFacilityId;
+    private bool _homeFacilityLoaded;
+    private (Guid?, bool)? _loaded;
+    private bool _loading;
+    private string? _error;
+    private PeriodicTimer? _refresh;
+
+    /// <summary>The day's headline result: today's fastest lap, or the fastest per-item winner by average speed when nobody has a lap yet.</summary>
+    private BestStatisticsResultView? Fastest => _best is null ? null :
+        (_best.Any(IsLap) ? _best.Where(IsLap) : _best).OrderByDescending(result => result.Speed).ThenBy(result => result.Duration).FirstOrDefault();
+
+    private static bool IsLap(BestStatisticsResultView result) => result.IsLapItem || StatisticsItemOrder.IsLap(result.StatisticsItemName);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Display.IsReady) return;
+        if (_facilities.Count == 0) await LoadFacilitiesAsync();
+        if (!_homeFacilityLoaded) await LoadHomeFacilityAsync();
+        _facilityId = Guid.TryParse(FacilityQuery, out var id) && id != Guid.Empty ? id
+            : string.Equals(FacilityQuery, AllFacilities, StringComparison.OrdinalIgnoreCase) ? null
+            : _homeFacilityId;
+        var key = (_facilityId, Display.IsReady);
+        if (_loaded == key) return;
+        _loaded = key;
+        await LoadAsync();
+        if (RendererInfo.IsInteractive && _refresh is null)
+        {
+            _refresh = new PeriodicTimer(RefreshInterval);
+            _ = RefreshAsync(_refresh);
+        }
+    }
+
+    /// <summary>
+    /// The zone "today" is counted in: the selected facility's zone, so a facility's day starts at its local
+    /// midnight wherever the visitor is; with all facilities, the visitor's display zone.
+    /// </summary>
+    private TimeZoneInfo? DayZone => (_facilityId is { } id ? IanaTimeZones.Find(_facilities.FirstOrDefault(f => f.Id == id)?.TimeZone) : null) ?? Display.Zone;
+
+    /// <summary>Start of today in <see cref="DayZone"/>, as a UTC instant.</summary>
+    private DateTimeOffset DayStart(DateTimeOffset now) => IanaTimeZones.StartOfDay(now, DayZone!);
+
+    /// <summary>Start of the day before the one starting at <paramref name="dayStart"/>, in <see cref="DayZone"/> (DST-safe).</summary>
+    private DateTimeOffset PreviousDayStart(DateTimeOffset dayStart) => IanaTimeZones.StartOfDay(dayStart.AddTicks(-1), DayZone!);
+
+    /// <summary>
+    /// The shown day's date where it is counted (yesterday's while nothing has happened today); the facility's zone is
+    /// named when it is not the visitor's.
+    /// </summary>
+    private string? DayLabel
+    {
+        get
+        {
+            if (!Display.IsReady || DayZone is not { } zone) return null;
+            var local = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).Date;
+            var date = (_showingYesterday ? local.AddDays(-1) : local).ToString("D", Display.DateTimeCulture);
+            return zone.Id == Display.Zone!.Id ? date : $"{date} · {zone.Id}";
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            var start = DayStart(now);
+            var day = await LoadDayAsync(start, now, null);
+            _live = day.Activity;
+            if (!HasActivity(day))
+            {
+                // Nothing yet today: show yesterday (the previous calendar day in the same zone) until the first activity.
+                var yesterday = await LoadDayAsync(PreviousDayStart(start), start, start);
+                if (HasActivity(yesterday)) day = yesterday;
+            }
+            _showingYesterday = !ReferenceEquals(day.Activity, _live);
+            (_best, _activity, _laps) = day;
+            _error = null;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            Logger.LogWarning(exception, "Today could not be loaded.");
+            _error = L["TodayLoadFailed"].Value;
+            _best ??= [];
+        }
+        finally { _loading = false; }
+    }
+
+    private sealed record DayData(IReadOnlyList<BestStatisticsResultView> Best, ActivitySummaryDTO Activity, PublicLapTotalsDTO? Laps);
+
+    /// <summary>
+    /// Best results, activity and lap totals for one day: today has an open end (<paramref name="end"/> null) for the
+    /// activity and lap-totals queries; a past day is closed at <paramref name="end"/>.
+    /// </summary>
+    private async Task<DayData> LoadDayAsync(DateTimeOffset start, DateTimeOffset until, DateTimeOffset? end)
+    {
+        var best = Statistics.GetBestResultsAsync(_facilityId, start, until, _lifetime.Token);
+        var activity = Statistics.GetActivityAsync(start, end, _facilityId, _lifetime.Token);
+        var laps = LoadLapsAsync(start, end);
+        return new(BestStatisticsResultView.Sort(await best), await activity, await laps);
+    }
+
+    /// <summary>A day has activity once anyone has ridden a session, set a public result or counted a lap.</summary>
+    private static bool HasActivity(DayData day) =>
+        day.Activity.Sessions > 0 || day.Best.Count > 0 || day.Laps?.Rows is { Count: > 0 };
+
+    /// <summary>
+    /// The day's rider with the most laps: the cached Statistics lap-totals query over the day's window (open end for
+    /// today), so it never scans older laps. A failure only hides the tile.
+    /// </summary>
+    private async Task<PublicLapTotalsDTO?> LoadLapsAsync(DateTimeOffset start, DateTimeOffset? end)
+    {
+        try
+        {
+            return await Statistics.GetLapTotalsAsync(
+                new PublicLapTotalsRequest(_facilityId, start, end, LapLimit, PublicLapTotalsMeasure.Laps), _lifetime.Token);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return null; }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            Logger.LogWarning(exception, "Today lap totals could not be loaded.");
+            return null;
+        }
+    }
+
+    /// <summary>Enough rows to name riders tied for the most laps.</summary>
+    private const int LapLimit = 10;
+
+    /// <summary>The Most laps tile follows the last lap item, or comes first when nobody has a lap result today.</summary>
+    private int MostLapsAfter => _best is null ? -1 : Math.Max(0, _best.ToList().FindLastIndex(IsLap));
+
+    /// <summary>Lap count of the leader, and the leader (with how many share the count) and their distance.</summary>
+    private (string Laps, string Caption)? MostLaps
+    {
+        get
+        {
+            if (_laps?.Rows is not { Count: > 0 } rows) return null;
+            var leader = rows[0];
+            var tied = rows.Count(row => row.Rank == leader.Rank) - 1;
+            var (value, unit) = Display.DistanceParts(leader.TotalDistanceMetres, "N0");
+            var name = tied > 0 ? L["TodayMostLapsTied", leader.ProfileName, tied].Value : leader.ProfileName;
+            return (leader.LapCount.ToString("N0", Display.NumberCulture), $"{name} · {value} {unit}");
+        }
+    }
+
+    private async Task LoadFacilitiesAsync()
+    {
+        try
+        {
+            _facilities = (await Facilities.GetVisibleFacilitiesAsync(_lifetime.Token))
+                .OrderBy(facility => facility.Name, StringComparer.CurrentCulture).ToArray();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            // The facility picker is optional; Today still shows all facilities.
+            Logger.LogWarning(exception, "Today facilities could not be loaded.");
+        }
+    }
+
+    /// <summary>The signed-in rider's home facility becomes the default filter; unknown facilities are ignored.</summary>
+    private async Task LoadHomeFacilityAsync()
+    {
+        _homeFacilityLoaded = true;
+        if (AuthenticationState is null || (await AuthenticationState).User.Identity?.IsAuthenticated != true) return;
+        try
+        {
+            var home = await HomeFacility.GetAsync(_lifetime.Token);
+            _homeFacilityId = home is { } value && _facilities.Any(facility => facility.Id == value) ? value : null;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            // Today falls back to all facilities when the preference is unavailable.
+            Logger.LogWarning(exception, "Today home facility could not be loaded.");
+        }
+    }
+
+    private async Task RefreshAsync(PeriodicTimer timer)
+    {
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_lifetime.Token))
+                await InvokeAsync(async () => { if (!_loading) { await LoadAsync(); StateHasChanged(); } });
+        }
+        catch (OperationCanceledException) { }
+        finally { timer.Dispose(); }
+    }
+
+    private string? Count(int? value) => value?.ToString("N0", Display.NumberCulture);
+
+    /// <summary>The default view (home facility, else all) keeps a clean URL; other choices go in the query.</summary>
+    private void FacilityChanged(string value)
+    {
+        var selected = Guid.TryParse(value, out var id) && id != Guid.Empty ? id : (Guid?)null;
+        Navigation.NavigateTo(selected == _homeFacilityId ? "/"
+            : QueryHelpers.AddQueryString("/", "facilityId", selected?.ToString("D") ?? AllFacilities));
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

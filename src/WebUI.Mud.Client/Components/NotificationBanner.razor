@@ -1,0 +1,105 @@
+@using VeloTime.Module.Notifications.Interface
+@using VeloTime.Module.Notifications.Interface.Data
+@inject NotificationsState State
+@inject TimeProvider Time
+@implements IDisposable
+
+@* The slot under the app bar. One row at most: the most severe warning or error; the bell lists the rest. *@
+<div class="vt-notice-slot">
+    @if (_top is { } notice)
+    {
+        var text = NotificationLabels.Text(notice.Content);
+        var options = NotificationHideOptions.For(notice.Severity);
+        <div class="@($"vt-banner vt-tone-{NotificationLabels.Tone(notice.Severity).ToString().ToLowerInvariant()}")"
+             role="@(notice.Severity == NotificationSeverity.Error ? "alert" : "status")" data-notice="@notice.Id">
+            <MudIcon Icon="@NotificationLabels.Icon(notice.Severity)" Size="Size.Small" Class="vt-banner-icon" />
+            <div class="vt-banner-text">
+                <strong>@text.Title</strong>
+                <span>@text.Body</span>
+            </div>
+            @if (_more > 0)
+            {
+                <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Inherit" OnClick="State.RequestOpen">@L["NotificationsMore", _more]</MudButton>
+            }
+            @if (options.Count > 1)
+            {
+                <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Color="Color.Inherit" aria-label="@L["NotificationsHideOptions"]"
+                         AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                    @foreach (var option in options.Skip(1))
+                    {
+                        <MudMenuItem OnClick="() => Hide(notice, option)">@NotificationLabels.Option(option, L)</MudMenuItem>
+                    }
+                </MudMenu>
+            }
+            @if (options.Count > 0)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Color="Color.Inherit"
+                               OnClick="() => Hide(notice, options[0])"
+                               aria-label="@NotificationLabels.Option(options[0], L)" title="@NotificationLabels.Option(options[0], L)" />
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private NotificationDTO? _top;
+    private int _more;
+
+    private bool _interactive;
+    private Guid? _watching;
+    private CancellationTokenSource? _seen;
+
+    protected override void OnInitialized()
+    {
+        State.Changed += Changed;
+        Refresh();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender) return;
+        _interactive = true;
+        WatchSeen();
+    }
+
+    private void Refresh()
+    {
+        var notices = State.BannerNotices();
+        _top = notices.Count > 0 ? notices[0] : null;
+        _more = Math.Max(0, State.UnhiddenCount() - 1);
+        WatchSeen();
+    }
+
+    // A banner that stays on screen in a visible tab for SeenAfter counts as seen: it is hidden for later page
+    // loads and leaves this page when the reader navigates or opens and closes the bell. Never during prerender.
+    private void WatchSeen()
+    {
+        if (!_interactive) return;
+        Guid? target = State.PageVisible ? _top?.Id : null;
+        if (target == _watching) return;
+        _seen?.Cancel();
+        _seen?.Dispose();
+        _seen = null;
+        _watching = target;
+        if (_top is not { } notice || target is null) return;
+        var seen = _seen = new CancellationTokenSource();
+        _ = MarkSeenLaterAsync(notice, seen.Token);
+    }
+
+    private async Task MarkSeenLaterAsync(NotificationDTO notice, CancellationToken cancellationToken)
+    {
+        try { await Task.Delay(NotificationsState.SeenAfter, Time, cancellationToken); }
+        catch (OperationCanceledException) { return; }
+        await State.MarkSeenAsync([notice]);
+    }
+
+    private void Changed() => _ = InvokeAsync(() => { Refresh(); StateHasChanged(); });
+    private void Hide(NotificationDTO notice, NotificationHideOption option) => _ = State.HideAsync(notice, option);
+
+    public void Dispose()
+    {
+        State.Changed -= Changed;
+        _seen?.Cancel();
+        _seen?.Dispose();
+    }
+}

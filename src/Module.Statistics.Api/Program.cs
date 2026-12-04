@@ -1,0 +1,65 @@
+using System.Reflection;
+using VeloTime.Module.Common;
+using VeloTime.Module.Statistics;
+using VeloTime.Module.Statistics.Api;
+using VeloTime.Module.Statistics.Api.Endpoints;
+using VeloTime.Module.Statistics.Api.Live;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.AddServiceDefaults();
+
+builder.AddModuleAuthentication();
+// Personal access tokens (docs/live-rider-feed-plan.md): resolved through Access, accepted on the live endpoints only.
+builder.Services.AddPersonalTokenAuthentication<HttpPersonalTokenResolver>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddHttpClient<ICoursePointReferences, CoursePointReferences>(client =>
+    client.BaseAddress = new Uri("https+http://module-facilities-api"));
+builder.Services.AddHttpClient<ICourseLayoutReferences, CourseLayoutReferences>(client =>
+    client.BaseAddress = new Uri("https+http://module-facilities-api"));
+builder.Services.AddHttpClient<IPublicCoursePointNames, PublicCoursePointNames>(client =>
+    client.BaseAddress = new Uri("https+http://module-facilities-api"));
+builder.Services.AddScoped<PublicStatisticsDiscovery>();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<StatisticsKeyCache>();
+// Facility subscriptions (docs/facility-subscription-plan.md): reads show only facilities with Website in effect.
+builder.Services.AddFacilitiesClient();
+builder.Services.AddFacilityVisibility();
+builder.Services.AddScoped<FacilityGate>();
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy("Statistics.Read", policy => policy.RequireAuthenticatedUser());
+
+// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+builder.Services.AddStatisticsOpenApi();
+
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict;
+});
+
+builder.AddModuleStatistics();
+if (!builder.Services.Any(service => service.ServiceType == typeof(TimeProvider)))
+    builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<RiderLiveBroker>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<RiderLiveBroker>());
+
+var app = builder.Build();
+
+app.UseAuthentication();
+app.UsePersonalTokenScopes();
+app.UseAuthorization();
+app.MapDefaultEndpoints();
+app.MapStatisticsEndpoints();
+
+// API docs: always on in Development; elsewhere only when OpenApi:Enabled is true (the dev cluster). They live under
+// /api/statistics so the gateway route that already serves the API also serves them.
+if (app.Configuration.GetValue("OpenApi:Enabled", app.Environment.IsDevelopment()))
+    app.MapStatisticsApiDocs();
+
+app.UseHttpsRedirection();
+
+app.UseModuleStatistics();
+
+app.Run();
+
+public partial class Program;

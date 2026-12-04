@@ -1,0 +1,55 @@
+module: timing
+existingSecret: ""
+# Service Bus session consumer. Empty leaves the app default (MaxConcurrentSessions 32).
+messaging:
+  consumer:
+    maxConcurrentSessions: ""
+replicaCount: 1
+# Replay lane: a second Deployment of this image consuming only replayed passings, without sessions, so replays
+# never hold up live riders (docs/production-cluster-plan.md Part 3). Empty consumers/prefetch keep the app defaults
+# (4 and 0); resources default to this chart's.
+replay:
+  enabled: true
+  replicaCount: 1
+  consumers: ""
+  prefetch: ""
+  resources: {}
+  # KEDA scale-to-zero (needs the KEDA operator): 0 replicas while the replay subscription is empty, up to
+  # maxReplicas while a replay runs; replicaCount is then ignored. The Secret holds a Manage-rights Service Bus
+  # connection string (KEDA reads subscription message counts).
+  autoscaling:
+    enabled: false
+    maxReplicas: 2
+    messageCount: 500
+    cooldownSeconds: 600
+    pollingSeconds: 30
+    connectionSecret:
+      name: velotime-messagebus-management
+      key: ConnectionStrings__MessageBusManagement
+cache:
+  host: cache-service
+  port: 1234
+  password: ""
+database:
+  host: postgres-service
+  port: 5432
+  user: velotime
+  password: ""
+secrets:
+  MessageBus: ""
+  # Manage-rights connection string: the live processor then owns the per-agent subscriptions on
+  # velotime-agent-control. Empty leaves them to the agents. With existingSecret, add
+  # ConnectionStrings__MessageBusManagement to that Secret instead.
+  MessageBusManagement: ""
+image:
+  tag: 3.0.0.alpha.11
+  pullPolicy: Always
+migration:
+  enabled: true
+  image:
+    pullPolicy: IfNotPresent
+global:
+  image:
+    repository: ""  
+podAnnotations:
+  instrumentation.opentelemetry.io/inject-dotnet: "true"

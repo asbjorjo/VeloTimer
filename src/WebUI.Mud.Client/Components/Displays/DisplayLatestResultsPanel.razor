@@ -1,0 +1,60 @@
+@namespace VeloTime.WebUI.Mud.Client.Components.Displays
+@using VeloTime.Module.Displays.Interface
+@using VeloTime.Module.Displays.Interface.Data
+@* Newest results first: rider, then the configured columns in order. The split column is left out when no row has
+   splits (Simple items). Rows newer than the panel's highlight window are marked. Rows that do not fit are cut. *@
+@if (Data.Rows.Count == 0)
+{
+    <p class="vt-display-panel-status" role="status">@Format["ScreenNoResults"]</p>
+}
+else
+{
+    <div class="vt-display-table" role="table">
+        <div class="vt-display-row vt-display-row-head" role="row">
+            <span class="vt-display-cell vt-display-cell-name" role="columnheader">@Format["ScreenColumnRider"]</span>
+            @foreach (var column in Columns)
+            {
+                <span class="vt-display-cell vt-display-cell-@DisplayFormat.Code(column)" role="columnheader">@Header(column)</span>
+            }
+        </div>
+        <div class="vt-display-rows" role="rowgroup">
+            @foreach (var row in Data.Rows)
+            {
+                <div class="vt-display-row@(row.IsNew ? " vt-display-row-new" : "")" role="row" data-new="@(row.IsNew ? "true" : null)">
+                    <span class="vt-display-cell vt-display-cell-name" role="cell">@row.ProfileName</span>
+                    @foreach (var column in Columns)
+                    {
+                        <span class="vt-display-cell vt-display-cell-@DisplayFormat.Code(column)" role="cell">@Value(row, column)</span>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public DisplayLatestResultsDTO Data { get; set; } = default!;
+    [Parameter, EditorRequired] public DisplayPanelSettingsDTO Settings { get; set; } = default!;
+    [Parameter, EditorRequired] public DisplayFormat Format { get; set; } = default!;
+
+    private IReadOnlyList<DisplayResultColumn> Columns = [];
+
+    protected override void OnParametersSet()
+    {
+        var hasSplits = Data.Rows.Any(row => row.SplitDurations is { Count: > 0 });
+        Columns = (Settings.Columns ?? [DisplayResultColumn.Time, DisplayResultColumn.Speed])
+            .Where(column => Enum.IsDefined(column) && (column != DisplayResultColumn.Split || hasSplits)).Distinct().ToArray();
+    }
+
+    private string Header(DisplayResultColumn column) => DisplayColumns.Header(Format, column);
+
+    private string Value(DisplayLatestResultRowDTO row, DisplayResultColumn column) => column switch
+    {
+        DisplayResultColumn.Time => Format.Duration(row.Duration),
+        DisplayResultColumn.Speed => Format.Speed(row.SpeedMetresPerSecond),
+        DisplayResultColumn.Split => row.SplitDurations is { Count: > 0 } splits
+            ? string.Join(" · ", splits.Select(Format.Duration)) : "–",
+        DisplayResultColumn.ClockTime => Format.ClockWithSeconds(row.TimeEndUtc),
+        _ => ""
+    };
+}

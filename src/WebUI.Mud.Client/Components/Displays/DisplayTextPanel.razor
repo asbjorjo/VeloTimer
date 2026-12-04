@@ -1,0 +1,8 @@
+@namespace VeloTime.WebUI.Mud.Client.Components.Displays
+@using VeloTime.Module.Displays.Interface.Data
+@* Announcement text: bold, italic and line breaks only; everything else is escaped text. *@
+<div class="vt-display-text">@DisplayRichText.Render(Data.Text)</div>
+
+@code {
+    [Parameter, EditorRequired] public DisplayTextDTO Data { get; set; } = default!;
+}

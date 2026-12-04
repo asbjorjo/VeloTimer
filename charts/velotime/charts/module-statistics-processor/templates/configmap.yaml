@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-{{ .Chart.Name }}
+data:
+  services__module-facilities-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "facilities")}}
+  services__module-timing-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "timing")}}
+  {{- with .Values.messaging.consumer.maxConcurrentSessions }}
+  # Service Bus sessions (one per transponder) held at once; app default 32.
+  Messaging__Consumer__MaxConcurrentSessions: {{ . | quote }}
+  {{- end }}
+  {{- include "velotime.oidcConfig" . | nindent 2 }}

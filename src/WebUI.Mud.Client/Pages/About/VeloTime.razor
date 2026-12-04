@@ -1,0 +1,39 @@
+@page "/about/velotime"
+@using System.Globalization
+@using global::VeloTime.WebUI.Mud.Client.About
+
+<PageTitle>@L["AboutVeloTime"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+    <PageHeader Title="@L["AboutVeloTime"]" Subtitle="@L["AboutVeloTimeSubtitle"]" />
+    <MudText Typo="Typo.body2" Class="vt-muted mb-6">@L["Version"]: <span data-testid="app-version">@AppVersion.Current</span></MudText>
+
+    <section class="vt-release-notes" aria-labelledby="whats-new" data-testid="whats-new">
+        <MudText Typo="Typo.h5" HtmlTag="h2" id="whats-new" Class="mb-1">@L["WhatsNew"]</MudText>
+        <MudText Typo="Typo.body2" Class="vt-muted mb-4">@L["WhatsNewSubtitle"]</MudText>
+
+        @foreach (var release in ReleaseNotes.All)
+        {
+            <PageSection Title="@release.Title.For(Culture)" Subtitle="@DateLabel(release.Date)" Class="vt-release" TestId="@($"release-{release.Date:yyyy-MM-dd}")">
+                <ul class="vt-release-list">
+                    @foreach (var item in release.Items.OrderBy(item => item.Audience))
+                    {
+                        <li class="vt-release-item" data-audience="@item.Audience.ToString().ToLowerInvariant()">
+                            @if (item.Audience != ReleaseNoteAudience.Everyone)
+                            {
+                                <StatusChip Tone="StatusTone.Info" Text="@L[$"ReleaseAudience{item.Audience}"]" Class="vt-release-audience" />
+                            }
+                            <span>@item.For(Culture)</span>
+                        </li>
+                    }
+                </ul>
+            </PageSection>
+        }
+    </section>
+</MudContainer>
+
+@code {
+    private static CultureInfo Culture => CultureInfo.CurrentUICulture;
+
+    private static string DateLabel(DateOnly date) =>
+        date.ToDateTime(TimeOnly.MinValue).ToString("D", CultureInfo.CurrentCulture);
+}

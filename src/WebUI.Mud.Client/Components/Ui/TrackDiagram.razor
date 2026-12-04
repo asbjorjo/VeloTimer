@@ -1,0 +1,62 @@
+@using System.Globalization
+@* A course layout drawn around an oval: one coloured arc per segment, scaled by length, with a marker at each
+   course point. Points linked to a timing loop are filled; others are hollow. The layout is turned so that two
+   points half a lap apart (the pursuit lines) sit in the middle of the straights, directly opposite each other. *@
+<figure class="vt-track @Class" data-testid="track-diagram">
+    <svg viewBox="0 0 @F(TrackGeometry.Width) @F(TrackGeometry.Height)" role="img" aria-label="@Label">
+        <polyline class="vt-track-base" fill="none" points="@TrackGeometry.Arc(0, 0.9999, 96)" />
+        @if (Total > 0)
+        {
+            var markers = Markers().ToList();
+            var rotation = TrackGeometry.Rotation(markers.Select(marker => marker.Fraction));
+            var start = 0.0;
+            @for (var i = 0; i < Segments.Count; i++)
+            {
+                var segment = Segments[i];
+                var from = start / Total;
+                var to = (start + segment.Length) / Total;
+                start += segment.Length;
+                <polyline class="vt-track-segment" fill="none" stroke="@ChartColors.Palette[i % ChartColors.Palette.Length]"
+                          points="@TrackGeometry.Arc(from - rotation, to - rotation - 0.004)" data-segment="@(i + 1)">
+                    <title>@($"{i + 1}: {segment.Start} → {segment.End}")</title>
+                </polyline>
+            }
+            @foreach (var (name, timed, fraction) in markers)
+            {
+                var (x, y) = TrackGeometry.At(fraction - rotation);
+                var labelY = y > TrackGeometry.Height / 2 ? y + 15 : y - 9;
+                <g class="@(timed ? "vt-track-point timed" : "vt-track-point")">
+                    <circle cx="@F(x)" cy="@F(y)" r="5" />
+                    <text x="@F(x)" y="@F(labelY)" text-anchor="middle">@name</text>
+                </g>
+            }
+        }
+    </svg>
+    @if (Caption is not null) { <figcaption class="vt-muted">@Caption</figcaption> }
+</figure>
+
+@code {
+    public sealed record Segment(string Start, string End, double Length, bool StartTimed, bool EndTimed);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Segment> Segments { get; set; } = [];
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public string? Caption { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    private double Total => Segments.Where(segment => segment.Length > 0).Sum(segment => segment.Length);
+
+    /// <summary>One marker per distinct course point, at the first place it appears along the course.</summary>
+    private IEnumerable<(string Name, bool Timed, double Fraction)> Markers()
+    {
+        var seen = new HashSet<string>();
+        var distance = 0.0;
+        foreach (var segment in Segments)
+        {
+            if (seen.Add(segment.Start)) yield return (segment.Start, segment.StartTimed, distance / Total);
+            distance += Math.Max(segment.Length, 0);
+            if (seen.Add(segment.End)) yield return (segment.End, segment.EndTimed, distance / Total);
+        }
+    }
+
+    private static string F(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
+}

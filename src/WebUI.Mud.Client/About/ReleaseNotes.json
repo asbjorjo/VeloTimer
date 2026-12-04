@@ -1,0 +1,298 @@
+{
+  "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
+  "releases": [
+    {
+      "date": "2026-12-04",
+      "title": {
+        "en": "Version history and backdated changes for statistics configurations",
+        "nb": "Versjonshistorikk og tilbakedaterte endringer for statistikkonfigurasjoner"
+      },
+      "items": [
+        {
+          "audience": "admins",
+          "en": "Statistics configurations show their version history: every earlier set of limits, distance and course points, the period it applied to, and what changed. Open it with Version history in the row menu under Statistics, Configurations.",
+          "nb": "Statistikkonfigurasjoner viser versjonshistorikken sin: alle tidligere grenser, distanser og banepunkter, perioden de gjaldt for, og hva som ble endret. Åpne den med Versjonshistorikk i radmenyen under Statistikk, Konfigurasjoner."
+        },
+        {
+          "audience": "admins",
+          "en": "Changes to statistics items and configurations can apply to all history or from a date in the past instead of from now, so you can replace old limits with new ones. Choose under When the change applies; results from then are recomputed. A new configuration can also start counting from a date instead of all history.",
+          "nb": "Endringer i statistikkelementer og konfigurasjoner kan gjelde hele historikken eller fra en dato tilbake i tid i stedet for fra nå, så du kan erstatte gamle grenser med nye. Velg under Når endringen gjelder; resultatene fra da beregnes på nytt. En ny konfigurasjon kan også begynne å telle fra en dato i stedet for hele historikken."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-03",
+      "title": {
+        "en": "Result threshold, hidden panel titles and km distances on info screens, faster latest results and all configurations on Results",
+        "nb": "Resultatgrense, skjulte paneltitler og km-distanser for infoskjermer, raskere siste resultater og alle konfigurasjoner under Resultater"
+      },
+      "items": [
+        {
+          "audience": "admins",
+          "en": "Latest results and leaderboard panels on info screens can show only results better or worse than a time you choose, for example only 200 m results better than 12 seconds. Set it under Result threshold in the panel editor.",
+          "nb": "Panelene for siste resultater og resultatlister på infoskjermer kan vise bare resultater bedre eller dårligere enn en tid du velger, for eksempel bare 200 m-resultater bedre enn 12 sekunder. Velg det under Resultatgrense i paneleditoren."
+        },
+        {
+          "audience": "admins",
+          "en": "Each info screen panel can hide its title bar, so images, text and result lists get the whole space. Turn on Hide title on the screen in the panel editor.",
+          "nb": "Hvert panel på en infoskjerm kan skjule tittellinjen, slik at bilder, tekst og resultatlister får hele plassen. Slå på Skjul tittel på skjermen i paneleditoren."
+        },
+        {
+          "audience": "everyone",
+          "en": "Info screens show distances the same way as the rest of VeloTime: metres up to 10 km, then km, and whole kilometres above 100 km.",
+          "nb": "Infoskjermer viser distanser på samme måte som resten av VeloTime: meter opp til 10 km, deretter km, og hele kilometer over 100 km."
+        },
+        {
+          "audience": "everyone",
+          "en": "Latest results panels on info screens load quickly again, also for longer distances.",
+          "nb": "Panelene for siste resultater på infoskjermer laster raskt igjen, også for lengre distanser."
+        },
+        {
+          "audience": "everyone",
+          "en": "Results can show all configurations of a distance at once. This is now the default when you pick a facility or distance; pick one configuration to narrow it down.",
+          "nb": "Resultater kan vise alle konfigurasjoner av en distanse samtidig. Dette er nå standard når du velger anlegg eller distanse; velg én konfigurasjon for å snevre inn."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-02",
+      "title": {
+        "en": "Personal bests",
+        "nb": "Personlige rekorder"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "New Personal bests page under My riding: your best time for every distance, how many laps you have ridden and how far. Open a distance to see your top 10 with the date, time and facility of each, and jump to the session it came from.",
+          "nb": "Ny side for personlige rekorder under Min sykling: din beste tid på hver distanse, hvor mange runder du har kjørt og hvor langt. Åpne en distanse for å se topp 10 med dato, klokkeslett og anlegg for hver, og gå til økten den kom fra."
+        },
+        {
+          "audience": "coaches",
+          "en": "Coaches can open the personal bests of the riders they coach with the rider switcher.",
+          "nb": "Trenere kan åpne de personlige rekordene til rytterne de trener med rytterbytteren."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-01",
+      "title": {
+        "en": "Yesterday on Today, adding people without a link, light headers on info screens and distances in km",
+        "nb": "I går på I dag, legge til personer uten lenke, lys topptekst for infoskjermer og distanser i km"
+      },
+      "items": [
+        {
+          "audience": "everyone",
+          "en": "Notices now hide themselves once you have seen them, so you no longer have to close each one. A notice counts as seen when you open the bell, or when its banner has been on screen for a few seconds. It disappears when you move to another page and stays listed under the bell, where you can show it again. Warnings come back the next day if they still apply.",
+          "nb": "Varsler skjules nå av seg selv når du har sett dem, så du slipper å lukke hvert enkelt. Et varsel regnes som sett når du åpner bjella, eller når banneret har vært på skjermen i noen sekunder. Det forsvinner når du går til en annen side, og står fortsatt i listen under bjella, der du kan vise det igjen. Advarsler kommer tilbake neste dag hvis de fortsatt gjelder."
+        },
+        {
+          "audience": "riders",
+          "en": "A riding session now continues until you have been off the track for an hour, instead of half an hour, so a long break no longer splits one visit into two sessions.",
+          "nb": "En treningsøkt varer nå til du har vært ute av banen i en time, i stedet for en halvtime, så en lang pause deler ikke lenger ett besøk i to økter."
+        },
+        {
+          "audience": "riders",
+          "en": "Your sessions now list only your fastest 3000 m and 4000 m efforts of each session instead of one for every lap. Hall of Fame and leaderboards are unchanged, since they always showed your best.",
+          "nb": "Øktene dine viser nå bare de raskeste dragene på 3000 m og 4000 m i hver økt i stedet for ett for hver runde. Æresgalleri og ledertavler er uendret, siden de alltid viste ditt beste."
+        },
+        {
+          "audience": "admins",
+          "en": "Info screen leaderboards and lap totals for a season or a custom period load quickly instead of timing out. If results cannot be loaded for a moment, a screen keeps showing the last results it had instead of an error.",
+          "nb": "Ledertavler og rundetotaler for en sesong eller en egendefinert periode på infoskjermer lastes raskt i stedet for å tidsavbrytes. Hvis resultatene ikke kan lastes et øyeblikk, viser skjermen de siste resultatene den hadde i stedet for en feil."
+        },
+        {
+          "audience": "everyone",
+          "en": "All results and Hall of Fame are easier to read on phones. Speeds, dates and facility names no longer get squeezed into dots: the speed unit is shown once in the column header, and on All results the time of day sits under the date.",
+          "nb": "Alle resultater og Æresgalleri er lettere å lese på mobil. Hastigheter, datoer og anleggsnavn blir ikke lenger klemt sammen til prikker: enheten for hastighet vises én gang i kolonneoverskriften, og på Alle resultater står klokkeslettet under datoen."
+        },
+        {
+          "audience": "everyone",
+          "en": "Linked accounts have moved to Account, Security, next to your password and access tokens. The separate Linked accounts tab is gone, and old links to it open Security.",
+          "nb": "Tilknyttede kontoer er flyttet til Konto, Sikkerhet, ved siden av passordet og tilgangsnøklene dine. Den egne fanen Tilknyttede kontoer er borte, og gamle lenker til den åpner Sikkerhet."
+        },
+        {
+          "audience": "riders",
+          "en": "Make a personal access token under Account, Security to let your own apps and scripts read your live lap times, and those of riders you coach. Each token is shown once, and you can revoke it at any time.",
+          "nb": "Lag en personlig tilgangsnøkkel under Konto, Sikkerhet for å la dine egne apper og skript lese de direkte rundetidene dine, og rundetidene til utøvere du er trener for. Hver nøkkel vises bare én gang, og du kan trekke den tilbake når som helst."
+        },
+        {
+          "audience": "everyone",
+          "en": "Distances over 10 km now show in kilometres, such as 12.4 km, instead of a long number of metres, and without decimals over 100 km, such as 123 km. Shorter distances, like laps and pursuits, still show in metres. If you use feet, distances over 10 miles show in miles, the same way.",
+          "nb": "Distanser over 10 km vises nå i kilometer, for eksempel 12,4 km, i stedet for et langt tall i meter, og uten desimaler over 100 km, for eksempel 123 km. Kortere distanser, som runder og forfølgelser, vises fortsatt i meter. Bruker du fot, vises distanser over 10 miles i miles på samme måte."
+        },
+        {
+          "audience": "everyone",
+          "en": "Before anyone has ridden today, the Today page shows yesterday's fastest times, most laps and activity instead of an empty page, with a note saying so. It switches to today as soon as someone rides.",
+          "nb": "Før noen har syklet i dag, viser I dag-siden gårsdagens raskeste tider, flest runder og aktivitet i stedet for en tom side, med en merknad om det. Den bytter til i dag så snart noen sykler."
+        },
+        {
+          "audience": "riders",
+          "en": "Add a coach straight away under Account, Privacy: enter the email your coach signs in with and they get access at once, without a link. Invite links still work for coaches who don't have an account yet.",
+          "nb": "Legg til en trener med en gang under Konto, Personvern: skriv inn e-postadressen treneren logger inn med, så får treneren tilgang med en gang, uten lenke. Invitasjonslenker fungerer fortsatt for trenere som ikke har konto ennå."
+        },
+        {
+          "audience": "admins",
+          "en": "Facility admins can now give people access to their facility directly. Choose Add person on the Access page and search by name or email instead of sending an invite link.",
+          "nb": "Anleggsadministratorer kan nå gi personer tilgang til anlegget sitt direkte. Velg Legg til person på Tilgang-siden og søk etter navn eller e-post i stedet for å sende en invitasjonslenke."
+        },
+        {
+          "audience": "admins",
+          "en": "Info screens can now have a light header, so dark logos stay visible. Choose the header background under Header and footer in the screen editor, and the footer background too, independent of the screen's light or dark theme.",
+          "nb": "Infoskjermer kan nå ha lys topptekst, slik at mørke logoer synes. Velg bakgrunn for topptekst under Topp- og bunntekst i skjermredigeringen, og bakgrunn for bunntekst også, uavhengig av om skjermen har lyst eller mørkt tema."
+        }
+      ]
+    },
+    {
+      "date": "2026-11-30",
+      "title": {
+        "en": "Coaches, info screens and your own settings",
+        "nb": "Trenere, infoskjermer og dine egne innstillinger"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "New Live page under My riding: your lap times appear seconds after you pass the timing loop, with your best of the session and the time since your last passing. Turn on spoken callouts to hear each new time, either as a pacing call (22.2 s is \"two two\") or in full.",
+          "nb": "Ny Direkte-side under Min sykling: rundetidene dine dukker opp sekunder etter at du passerer tidtakersløyfa, med beste tid i økta og tiden siden forrige passering. Slå på opplesning for å høre hver nye tid, enten som tempoangivelse (22,2 s er «to to») eller i sin helhet."
+        },
+        {
+          "audience": "coaches",
+          "en": "Coaches can follow a rider's Live page from the infield, callouts included, and open Squad live to see up to 20 of their riders at once, with each rider's latest time, best time and time since their last passing.",
+          "nb": "Trenere kan følge Direkte-siden til en rytter fra innerbanen, med opplesning, og åpne Gruppe direkte for å se opptil 20 av rytterne sine samtidig, med siste tid, beste tid og tid siden forrige passering for hver rytter."
+        },
+        {
+          "audience": "riders",
+          "en": "On a session page, open a set to see its time-per-attempt chart and its results right beneath it. Switch the chart to Speed to see the set's speed, instead of one long list of every result at the bottom. A set's top speed now leaves out invalid efforts, just like the charts.",
+          "nb": "På en øktside åpner du et drag for å se grafen over tid per forsøk og resultatene for draget rett under det. Bytt grafen til Fart for å se farten i draget, i stedet for én lang liste med alle resultatene nederst. Toppfarten for et drag tar nå ikke med ugyldige forsøk, slik som grafene."
+        },
+        {
+          "audience": "everyone",
+          "en": "Edit panels no longer get stuck. Click outside a panel to close it: it closes right away when you have not changed anything, and asks before throwing away changes you have made. You can open the next one straight after, without reloading the page.",
+          "nb": "Redigeringspanelene henger seg ikke lenger opp. Klikk utenfor et panel for å lukke det: det lukkes med en gang hvis du ikke har endret noe, og spør før endringer du har gjort, blir forkastet. Du kan åpne det neste med en gang, uten å laste inn siden på nytt."
+        },
+        {
+          "audience": "admins",
+          "en": "When you send a notice to one user or one role, pick the user by searching for their name and choose the role from a list, instead of typing ids. Role notices now reach everyone who holds that role in VeloTime.",
+          "nb": "Når du sender en melding til én bruker eller én rolle, finner du brukeren ved å søke på navnet og velger rollen fra en liste, i stedet for å skrive inn ID-er. Rollemeldinger når nå alle som har den rollen i VeloTime."
+        },
+        {
+          "audience": "admins",
+          "en": "The course layout drawing now places the red and green pursuit lines in the middle of the straights, directly opposite each other, like on the track.",
+          "nb": "Tegningen av rundeoppsettet plasserer nå den røde og den grønne forfølgelseslinjen midt på langsidene, rett overfor hverandre, slik som på banen."
+        },
+        {
+          "audience": "riders",
+          "en": "Invite a coach. Under Account, create a one-time link and send it to your coach. They can then follow your sessions, results and charts. You can remove a coach at any time and see who has had access.",
+          "nb": "Inviter en trener. Under Konto lager du en engangslenke som du sender til treneren din. Treneren kan da følge øktene, resultatene og grafene dine. Du kan fjerne en trener når som helst og se hvem som har hatt tilgang."
+        },
+        {
+          "audience": "coaches",
+          "en": "Riders you coach are listed under Account. Use the switcher on the sessions page to move between your own sessions and theirs.",
+          "nb": "Ryttere du er trener for, står under Konto. Bruk velgeren på øktsiden for å bytte mellom dine egne økter og deres."
+        },
+        {
+          "audience": "riders",
+          "en": "Download a session as a FIT or TCX file, with every lap, to upload it to Strava, Garmin Connect or your training log. CSV is still there for spreadsheets.",
+          "nb": "Last ned en økt som FIT- eller TCX-fil, med alle rundene, og last den opp til Strava, Garmin Connect eller treningsloggen din. CSV finnes fortsatt for regneark."
+        },
+        {
+          "audience": "everyone",
+          "en": "Choose a 12- or 24-hour clock and a date format in your display settings. When you are signed in, your theme is saved to your account and follows you to other browsers.",
+          "nb": "Velg 12- eller 24-timersklokke og datoformat i visningsinnstillingene. Når du er logget inn, lagres temaet på kontoen din og følger deg til andre nettlesere."
+        },
+        {
+          "audience": "everyone",
+          "en": "Today's best now shows the rider with the most laps today, and how far they have ridden.",
+          "nb": "Dagens beste viser nå rytteren med flest runder i dag, og hvor langt de har syklet."
+        },
+        {
+          "audience": "everyone",
+          "en": "Each facility has its own time zone, so Today counts the day the way the facility does.",
+          "nb": "Hvert anlegg har sin egen tidssone, så I dag teller døgnet slik anlegget gjør."
+        },
+        {
+          "audience": "admins",
+          "en": "Info screens: build pages of live results and leaderboards for screens at the track, with a header, footer and your own images. Panels can cover a custom period with start and end times, such as a Christmas lap challenge. Screens that cannot run JavaScript can use the basic version of the page.",
+          "nb": "Infoskjermer: bygg sider med direkte resultater og topplister for skjermer på banen, med topptekst, bunntekst og egne bilder. Paneler kan vise en egendefinert periode med start- og sluttidspunkt, for eksempel en juleutfordring med runder. Skjermer som ikke kan kjøre JavaScript, kan bruke den enkle versjonen av siden."
+        },
+        {
+          "audience": "admins",
+          "en": "Access is now given per facility. Facility admins manage their own facilities, and the access page shows who can do what and what changed.",
+          "nb": "Tilgang gis nå per anlegg. Anleggsadministratorer styrer sine egne anlegg, og tilgangssiden viser hvem som kan gjøre hva og hva som er endret."
+        },
+        {
+          "audience": "everyone",
+          "en": "Faster pages: Hall of Fame, best results, info screen leaderboards and the front page load much quicker. Session speed charts leave out invalid efforts, and session tables fit on phones.",
+          "nb": "Raskere sider: Æresgalleriet, beste resultater, topplister på infoskjermer og forsiden lastes mye raskere. Fartsgrafene for økter utelater ugyldige forsøk, og økttabellene passer på mobilen."
+        }
+      ]
+    },
+    {
+      "date": "2026-11-29",
+      "title": {
+        "en": "A new look for VeloTime",
+        "nb": "VeloTime i ny drakt"
+      },
+      "items": [
+        {
+          "audience": "everyone",
+          "en": "VeloTime has a new design, with light and dark themes that follow your device unless you pick one. The menu is split into Results, My riding and, for admins, Admin.",
+          "nb": "VeloTime har fått nytt design, med lyst og mørkt tema som følger enheten din med mindre du velger selv. Menyen er delt i Resultater, Min sykling og, for administratorer, Admin."
+        },
+        {
+          "audience": "everyone",
+          "en": "The front page is now Today: how busy the track is and the best results of the day. All results lists every distance, laps first, and the Hall of Fame shows a podium for each.",
+          "nb": "Forsiden er nå I dag: hvor mye aktivitet det er på banen og dagens beste resultater. Alle resultater viser alle distansene, runder først, og Æresgalleriet viser en pall for hver av dem."
+        },
+        {
+          "audience": "riders",
+          "en": "My sessions: every ride is grouped into a session with your laps, speed chart and best efforts.",
+          "nb": "Mine økter: hver tur samles i en økt med rundene dine, fartsgraf og beste forsøk."
+        },
+        {
+          "audience": "riders",
+          "en": "Pick a home facility under Account, and Today opens on it. Your transponders, status and account settings have new pages too.",
+          "nb": "Velg et hjemmeanlegg under Konto, så åpner I dag på det. Transponderne dine, status og kontoinnstillingene har også fått nye sider."
+        },
+        {
+          "audience": "everyone",
+          "en": "Notices show as a banner or under the bell in the top bar. You can hide a notice once you have read it.",
+          "nb": "Varsler vises som et banner eller under bjella øverst. Du kan skjule et varsel når du har lest det."
+        },
+        {
+          "audience": "everyone",
+          "en": "A new Privacy page explains what VeloTime stores and lists every cookie. The language menu has moved to the top bar.",
+          "nb": "En ny personvernside forklarer hva VeloTime lagrer, og viser alle informasjonskapsler. Språkmenyen er flyttet til linjen øverst."
+        },
+        {
+          "audience": "admins",
+          "en": "The admin pages have a new layout with editors that slide in from the side, a track diagram for timing points, and a notification editor with preview.",
+          "nb": "Administrasjonssidene har fått ny utforming med redigering i et panel fra siden, et banediagram for tidtakingspunkter og en varseleditor med forhåndsvisning."
+        }
+      ]
+    },
+    {
+      "date": "2026-11-28",
+      "title": {
+        "en": "Better timing behind the scenes",
+        "nb": "Bedre tidtaking bak kulissene"
+      },
+      "items": [
+        {
+          "audience": "everyone",
+          "en": "Results are now worked out again from the raw passings whenever something changes, so a late passing or a corrected track layout gives the right results.",
+          "nb": "Resultatene regnes nå ut på nytt fra passeringene når noe endres, så en passering som kommer sent eller en rettet banelayout gir riktige resultater."
+        },
+        {
+          "audience": "admins",
+          "en": "Loop health pages show signal strength and status for each timing loop over time, so you can spot a failing loop early.",
+          "nb": "Sider for sløyfehelse viser signalstyrke og status for hver tidtakingssløyfe over tid, så du kan oppdage en sløyfe som svikter tidlig."
+        },
+        {
+          "audience": "admins",
+          "en": "Admin pages show names instead of IDs, and you pick facilities, installations and transponders from lists.",
+          "nb": "Administrasjonssidene viser navn i stedet for ID-er, og du velger anlegg, installasjoner og transpondere fra lister."
+        }
+      ]
+    }
+  ]
+}

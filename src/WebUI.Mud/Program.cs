@@ -1,0 +1,252 @@
+using Duende.AccessTokenManagement;
+using Duende.AccessTokenManagement.OpenIdConnect;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Server;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.StackExchangeRedis;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using MudBlazor.Extensions;
+using MudBlazor.Services;
+using StackExchange.Redis;
+using VeloTime.Module.Common;
+using VeloTime.WebUI.Keycloak;
+using VeloTime.WebUI.Mud;
+using VeloTime.WebUI.Mud.Client.Services;
+using VeloTime.WebUI.Mud.Components;
+using VeloTime.WebUI.Mud.Endpoints;
+using VeloTime.WebUI.Mud.Services;
+using VeloTime.WebUI.Mud.Localization;
+using Yarp.ReverseProxy.Transforms;
+using VeloTime.Module.Profiles.Client;
+using VeloTime.WebUI.Mud.Notifications;
+using VeloTime.WebUI.Mud.Privacy;
+using VeloTime.WebUI.Mud.Displays;
+using VeloTime.WebUI.Mud.Access;
+
+const string VELOTIME_OIDC_SCHEME = "VeloTimeOIDC";
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.AddServiceDefaults();
+CultureResolver.Configure(builder);
+
+builder.Services.AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+        options.DefaultChallengeScheme = VELOTIME_OIDC_SCHEME;
+    })
+    .AddKeycloakOpenIdConnect(
+        serviceName: "keycloak",
+        realm: "velotime",
+        authenticationScheme: VELOTIME_OIDC_SCHEME,
+        options =>
+        {
+            options.ClientId = "velotime.webui";
+            options.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+            options.ResponseType = OpenIdConnectResponseType.Code;
+            options.TokenValidationParameters.NameClaimType = "preferred_username";
+
+            options.Scope.Add("openid");
+            options.Scope.Add("profile");
+            options.Scope.Add("velotime");
+
+            options.SaveTokens = true;
+            options.CorrelationCookie.IsEssential = true;
+            options.NonceCookie.IsEssential = true;
+            if (builder.Environment.IsDevelopment())
+            {
+                options.RequireHttpsMetadata = false;
+            }
+            else
+            {
+                options.Authority = builder.Configuration.GetConnectionString("keycloak");
+            }
+        })
+    .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
+    {
+        options.AccessDeniedPath = "/access-denied";
+        options.Cookie.IsEssential = true;
+    });
+
+builder.Services.AddScoped<AuthenticationStateProvider, ServerAuthenticationStateProvider>();
+builder.Services.AddCascadingAuthenticationState();
+
+builder.Services.ConfigureCookieOidc(CookieAuthenticationDefaults.AuthenticationScheme, VELOTIME_OIDC_SCHEME);
+
+builder.Services.AddAdministrationAuthorization();
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-TOKEN";
+    options.Cookie.IsEssential = true;
+});
+builder.AddVeloTimeCookiePolicy();
+
+//builder.Services.AddMemoryCache();
+builder.AddModuleCache();
+
+builder.Services.AddDataProtection()
+    .SetApplicationName("VeloTime.WebUI");
+builder.Services.AddOptions<KeyManagementOptions>()
+    .Configure<IConnectionMultiplexer>((options, redis) =>
+        options.XmlRepository = new RedisXmlRepository(() => redis.GetDatabase(), "velotime:webui:dataprotection-keys"));
+
+builder.Services.AddSingleton<ITicketStore, DistributedTicketStore>();
+
+// Add MudBlazor services
+builder.Services.AddMudServices();
+builder.Services.AddMudLocalization();
+builder.Services.AddTransient<MudBlazor.MudLocalizer, VeloTime.WebUI.Mud.Client.Services.LocalizedMudLocalizer>();
+builder.Services.AddScoped<UnsavedChangesTracker>();
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders =
+        ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+});
+
+// Add services to the container.
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents()
+    .AddInteractiveWebAssemblyComponents()
+    .AddAuthenticationStateSerialization(options => options.SerializeAllClaims = true);
+
+builder.Services.AddHttpContextAccessor();
+
+//builder.Services.AddScoped<AccessTokenHandler>();
+
+//builder.Services.AddHttpForwarder();
+
+builder.Services
+    .AddOpenIdConnectAccessTokenManagement()
+    .AddBlazorServerAccessTokenManagement<ServerSideTokenStore>();
+
+WebUiCacheUserAccessor.Register(builder.Services);
+
+builder.Services.AddTransient<CookieEvents>();
+builder.Services.AddTransient<OidcEvents>();
+
+builder.Services
+    .AddHttpClient<IKeycloakClient, KeycloakClient>((provider, client) =>
+    {
+        client.BaseAddress = new System.Uri("https+http://keycloak/realms/");
+    })
+    .AddDefaultAccessTokenResiliency()
+    .AddUserAccessTokenHandler();
+
+// User directory reads (owner names, grant by email) use the frontend's own service account, so administrators need
+// no Keycloak roles: the BFF checks AccessPolicies before every lookup (api/access-contract.md "User directory").
+builder.AddUserDirectoryIdentity();
+builder.Services
+    .AddHttpClient<VeloTime.WebUI.KeycloakAdmin.IKeycloakAdminClient, VeloTime.WebUI.KeycloakAdmin.KeycloakAdminClient>(client =>
+        client.BaseAddress = new Uri("https+http://keycloak/"))
+    .AddDefaultAccessTokenResiliency()
+    .AddClientCredentialsTokenHandler(UserDirectoryIdentity.ClientName);
+
+builder.Services
+    .AddFacilitiesClient()
+    .AddDefaultAccessTokenResiliency()
+    .AddUserAccessTokenHandler();
+builder.Services.AddFacilityVisibility();
+builder.Services
+    .AddStatisticsClient()
+    .AddDefaultAccessTokenResiliency()
+    .AddUserAccessTokenHandler();
+builder.Services
+    .AddTimingClient()
+    .AddDefaultAccessTokenResiliency()
+    .AddUserAccessTokenHandler();
+builder.Services
+    .AddProfilesClient()
+    .AddDefaultAccessTokenResiliency()
+    .AddUserAccessTokenHandler();
+
+builder.Services.AddScoped<IProfileService, ProfileService>();
+builder.Services.AddScoped<WebUiCache>();
+builder.Services.AddScoped<IDisplayPreferenceService, DisplayPreferenceService>();
+builder.Services.AddScoped<IHomeFacilityService, HomeFacilityService>();
+builder.Services.AddScoped<ILanguagePreferenceService, LanguagePreferenceService>();
+builder.Services.AddScoped<DisplayPreferenceState>();
+builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
+builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Privacy.CookieConsentState>();
+builder.Services.AddScoped<IAuthDebugService, AuthDebugService>();
+builder.Services.AddScoped<IFacilityService, FacilityService>();
+builder.Services.AddScoped<IStatisticsService, StatisticsService>();
+builder.Services.AddScoped<IRiderSessionService, RiderSessionService>();
+// The live stream stays open for hours: no resilience handler (its total timeout would end it) and no client timeout.
+// RemoveAllResilienceHandlers is experimental, but the only way to drop the default handler from one client.
+#pragma warning disable EXTEXP0001
+builder.Services
+    .AddHttpClient(RiderLiveService.HttpClientName, client =>
+    {
+        client.BaseAddress = new("https+http://module-statistics-api");
+        client.Timeout = Timeout.InfiniteTimeSpan;
+    })
+    .RemoveAllResilienceHandlers()
+    .AddUserAccessTokenHandler();
+#pragma warning restore EXTEXP0001
+builder.Services.AddScoped<IRiderLiveService, RiderLiveService>();
+builder.Services.AddScoped<IStatisticsAdministrationService, StatisticsAdministrationService>();
+builder.Services.AddScoped<ITransponderManagementService, TransponderManagementService>();
+builder.Services.AddScoped<ITransponderOwnerService, TransponderOwnerService>();
+builder.Services.AddScoped<ITransponderStatusService, TransponderStatusService>();
+builder.Services.AddScoped<IInfrastructureAdministrationService, InfrastructureAdministrationService>();
+builder.Services.AddScoped<ILoopHealthAdministrationService, LoopHealthAdministrationService>();
+builder.Services.AddScoped<ITranspondersSeenService, TranspondersSeenService>();
+builder.Services.AddScoped<IAdminLookupService, AdminLookupService>();
+builder.Services.AddScoped<ITimingService, TimingService>();
+builder.AddWebUiNotifications();
+builder.AddWebUiDisplays();
+builder.AddWebUiAccess();
+
+var app = builder.Build();
+
+app.UseForwardedHeaders();
+
+// Configure the HTTP request pipeline.
+if (app.Environment.IsDevelopment())
+{
+    app.Use((context, next) =>
+    {
+        context.Request.Scheme = "https";
+        return next(context);
+    });
+    app.UseWebAssemblyDebugging();
+}
+else
+{
+    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
+    app.UseHsts();
+}
+
+app.UseHttpsRedirection();
+
+// Before anything that writes cookies: drops non-essential cookies until the visitor consents.
+app.UseCookiePolicy();
+app.UseAuthentication();
+app.UseRequestLocalization();
+app.UseAuthorization();
+app.UseAntiforgery();
+
+// Kubernetes readiness and liveness probes (docs/production-cluster-plan.md Part 2).
+app.MapDefaultEndpoints();
+app.MapStaticAssets();
+
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode()
+    .AddInteractiveWebAssemblyRenderMode()
+    .AddAdditionalAssemblies(typeof(VeloTime.WebUI.Mud.Client._Imports).Assembly);
+
+app.MapGroup("/authentication").MapLoginAndLogout();
+app.MapBffEndpoints();
+app.MapNotificationBffEndpoints();
+app.MapDisplayScreenEndpoints();
+app.MapDisplayAdministrationBffEndpoints();
+app.MapAccessBffEndpoints();
+app.MapLanguageSelectionEndpoints();
+app.MapCookieConsentEndpoints();
+
+app.Run();

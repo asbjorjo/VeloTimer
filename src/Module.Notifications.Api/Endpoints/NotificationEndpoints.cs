@@ -1,0 +1,90 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http.HttpResults;
+using VeloTime.Module.Common;
+using VeloTime.Module.Notifications.Api.Identity;
+using VeloTime.Module.Notifications.Interface;
+using VeloTime.Module.Notifications.Interface.Data;
+using VeloTime.Module.Notifications.Service;
+
+namespace VeloTime.Module.Notifications.Api.Endpoints;
+
+public static class NotificationEndpoints
+{
+    public static void MapNotificationEndpoints(this IEndpointRouteBuilder app)
+    {
+        var reader = app.MapGroup("").WithTags("Notifications").AddEndpointFilter(Problems);
+        reader.MapGet(NotificationRoutes.Active, Active).AllowAnonymous().WithName("GetActiveNotifications");
+        reader.MapPut(NotificationRoutes.Hide, Hide).RequireAuthorization().WithName("HideNotification")
+            .ProducesValidationProblem().ProducesProblem(400).ProducesProblem(401);
+        reader.MapDelete(NotificationRoutes.Hide, Unhide).RequireAuthorization().WithName("UnhideNotification")
+            .ProducesProblem(401);
+
+        var admin = app.MapGroup("").WithTags("NotificationsAdministration").AddEndpointFilter(Problems)
+            .RequireAuthorization(NotificationAuthorization.AdministrationPolicy)
+            .ProducesProblem(401).ProducesProblem(403);
+        admin.MapGet(NotificationRoutes.Administration, List).WithName("ListNotifications");
+        admin.MapGet(NotificationRoutes.AdministrationItem, Get).WithName("GetNotification").ProducesProblem(404);
+        admin.MapPost(NotificationRoutes.Administration, Create).WithName("CreateNotification").ProducesValidationProblem();
+        admin.MapPut(NotificationRoutes.AdministrationItem, Update).WithName("UpdateNotification")
+            .ProducesValidationProblem().ProducesProblem(404).ProducesProblem(409);
+        admin.MapPost(NotificationRoutes.End, End).WithName("EndNotification").ProducesProblem(404).ProducesProblem(409);
+    }
+
+    private static async Task<Ok<ActiveNotificationsDTO>> Active(NotificationService service, ClaimsPrincipal user,
+        IAccessSnapshotResolver access, CancellationToken ct) =>
+        TypedResults.Ok(await service.ActiveAsync(await user.ReaderAsync(access, ct), ct));
+
+    private static async Task<IResult> Hide(Guid id, HideNotificationRequest request, NotificationService service,
+        ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken ct)
+    {
+        if (await user.ReaderAsync(access, ct) is not { } reader) return TypedResults.Unauthorized();
+        await service.HideAsync(id, reader, request.For, ct);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<IResult> Unhide(Guid id, NotificationService service, ClaimsPrincipal user,
+        IAccessSnapshotResolver access, CancellationToken ct)
+    {
+        if (await user.ReaderAsync(access, ct) is not { } reader) return TypedResults.Unauthorized();
+        await service.UnhideAsync(id, reader, ct);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<Ok<IReadOnlyList<NotificationAdministrationDTO>>> List(NotificationService service, CancellationToken ct) =>
+        TypedResults.Ok(await service.ListAsync(ct));
+
+    private static async Task<Ok<NotificationAdministrationDTO>> Get(Guid id, NotificationService service, CancellationToken ct) =>
+        TypedResults.Ok(await service.GetAsync(id, ct));
+
+    private static async Task<Created<NotificationAdministrationDTO>> Create(CreateNotificationRequest request,
+        NotificationService service, CancellationToken ct)
+    {
+        var result = await service.CreateAsync(request, ct);
+        return TypedResults.Created($"/api/admin/notifications/{result.Id}", result);
+    }
+
+    private static async Task<Ok<NotificationAdministrationDTO>> Update(Guid id, UpdateNotificationRequest request,
+        NotificationService service, CancellationToken ct) => TypedResults.Ok(await service.UpdateAsync(id, request, ct));
+
+    private static async Task<Ok<NotificationAdministrationDTO>> End(Guid id, EndNotificationRequest request,
+        NotificationService service, CancellationToken ct) => TypedResults.Ok(await service.EndAsync(id, request, ct));
+
+    /// <summary>Maps domain failures to ProblemDetails with a stable <c>code</c>, and validation to a ValidationProblem.</summary>
+    private static async ValueTask<object?> Problems(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        try
+        {
+            return await next(context);
+        }
+        catch (NotificationValidationException e)
+        {
+            return TypedResults.ValidationProblem(e.Errors.ToDictionary(), extensions: Code(NotificationErrorCodes.Invalid));
+        }
+        catch (NotificationException e)
+        {
+            return TypedResults.Problem(statusCode: e.StatusCode, title: e.Code, extensions: Code(e.Code));
+        }
+    }
+
+    private static Dictionary<string, object?> Code(string code) => new() { ["code"] = code };
+}

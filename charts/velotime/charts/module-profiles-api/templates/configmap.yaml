@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "velotime.fullname" . }}
+data:
+  # Permission snapshots (Module.Common AdministrationAuthorization) resolve https+http://module-access-api.
+  services__module-access-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "access")}}
+  OIDC_AUDIENCE: {{ .Values.oidcAudience | default .Values.global.oidcAudience | quote }}
+  {{- include "velotime.oidcConfig" . | nindent 2 }}

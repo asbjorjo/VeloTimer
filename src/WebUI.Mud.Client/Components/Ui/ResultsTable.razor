@@ -1,0 +1,107 @@
+@* Leaderboard table: rank with podium colours, rider, primary value (time or count), secondary value
+   (speed or distance), optional facility and date (with an optional time that stacks under it on phones), PB/record badges and the signed-in rider highlighted.
+   Values arrive preformatted. FixedRows reserves a stable footprint for skeletons and short lists. *@
+<div class="vt-results @Class" aria-busy="@(Loading ? "true" : "false")">
+    <span class="mud-sr-only" role="status">@(Loading ? LoadingText : "")</span>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="@RegionLabel">
+        <table class="vt-results-table">
+            @if (!string.IsNullOrEmpty(Caption)) { <caption>@Caption</caption> }
+            <colgroup>
+                @if (ShowRank) { <col class="rank-column" /> }
+                <col class="rider-column" />
+                <col class="value-column" />
+                @if (SecondaryHeader is not null) { <col class="value-column" /> }
+                @if (FacilityHeader is not null) { <col class="facility-column" /> }
+                @if (DateHeader is not null) { <col class="date-column" /> }
+            </colgroup>
+            <thead>
+                <tr>
+                    @if (ShowRank) { <th scope="col" class="rank">#</th> }
+                    <th scope="col">@RiderHeader</th>
+                    <th scope="col" class="numeric" aria-sort="@PrimarySort">@PrimaryHeader</th>
+                    @if (SecondaryHeader is not null) { <th scope="col" class="numeric" aria-sort="@SecondarySort">@SecondaryHeader</th> }
+                    @if (FacilityHeader is not null) { <th scope="col" class="facility-header">@FacilityHeader</th> }
+                    @if (DateHeader is not null) { <th scope="col">@DateHeader</th> }
+                </tr>
+            </thead>
+            <tbody>
+                @if (Loading)
+                {
+                    @for (var index = 0; index < (FixedRows ?? 5); index++)
+                    {
+                        <tr class="skeleton-row" aria-hidden="true">
+                            @for (var column = 0; column < ColumnCount; column++)
+                            {
+                                <td><MudSkeleton SkeletonType="SkeletonType.Text" Width="80%" Height="24px" /></td>
+                            }
+                        </tr>
+                    }
+                }
+                else if (Rows.Count == 0)
+                {
+                    @if (EmptyText is not null)
+                    {
+                        <tr class="empty-row"><td colspan="@ColumnCount" role="status">@EmptyText</td></tr>
+                    }
+                    @for (var index = EmptyText is null ? 0 : 1; index < (FixedRows ?? 0); index++)
+                    {
+                        <tr class="placeholder-row" aria-hidden="true"><td colspan="@ColumnCount"></td></tr>
+                    }
+                }
+                else
+                {
+                    @foreach (var row in Rows)
+                    {
+                        <tr class="@RowClass(row)">
+                            @if (ShowRank)
+                            {
+                                <td class="rank"><span class="vt-rank">@(row.Rank?.ToString() ?? "·")</span></td>
+                            }
+                            <th scope="row" title="@row.Rider">
+                                @if (row.Href is not null) { <a href="@row.Href">@row.Rider</a> } else { @row.Rider }
+                                @if (row.Badge == ResultBadge.PersonalBest) { <span class="vt-badge vt-badge-pb">@L["BadgePersonalBest"]</span> }
+                                @if (row.Badge == ResultBadge.Record) { <span class="vt-badge vt-badge-record">@L["BadgeRecord"]</span> }
+                                @if (FacilityHeader is not null && row.Facility is not null) { <span class="facility-inline">@row.Facility</span> }
+                            </th>
+                            <td class="numeric primary">@row.Primary</td>
+                            @if (SecondaryHeader is not null) { <td class="numeric">@row.Secondary</td> }
+                            @if (FacilityHeader is not null) { <td class="facility" title="@row.Facility">@row.Facility</td> }
+                            @if (DateHeader is not null)
+                            {
+                                <td class="date" title="@row.DateTitle">@row.Date@if (row.Time is not null) { @(" ")<span class="time-part">@row.Time</span> }</td>
+                            }
+                        </tr>
+                    }
+                    @for (var index = Rows.Count; index < (FixedRows ?? 0); index++)
+                    {
+                        <tr class="placeholder-row" aria-hidden="true"><td colspan="@ColumnCount"></td></tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<ResultsTableRow> Rows { get; set; } = [];
+    [Parameter] public bool Loading { get; set; }
+    [Parameter] public bool ShowRank { get; set; } = true;
+    [Parameter, EditorRequired] public string RiderHeader { get; set; } = "";
+    [Parameter, EditorRequired] public string PrimaryHeader { get; set; } = "";
+    [Parameter] public string? SecondaryHeader { get; set; }
+    [Parameter] public string? FacilityHeader { get; set; }
+    [Parameter] public string? DateHeader { get; set; }
+    [Parameter] public string? PrimarySort { get; set; }
+    [Parameter] public string? SecondarySort { get; set; }
+    [Parameter] public string? Caption { get; set; }
+    [Parameter] public int? FixedRows { get; set; }
+    [Parameter] public string? EmptyText { get; set; }
+    [Parameter] public string? LoadingText { get; set; }
+    [Parameter] public string? RegionLabel { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    private static string RowClass(ResultsTableRow row) =>
+        "result-row" + (row.Rank is >= 1 and <= 3 ? $" podium-{row.Rank}" : "") + (row.Highlight ? " highlight" : "");
+
+    private int ColumnCount => (ShowRank ? 1 : 0) + 2 + (SecondaryHeader is null ? 0 : 1) + (FacilityHeader is null ? 0 : 1) + (DateHeader is null ? 0 : 1);
+}

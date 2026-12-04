@@ -1,0 +1,166 @@
+# Rider sessions API contract
+
+The signed-in rider's own riding sessions (plan: [docs/rider-sessions-plan.md](../docs/rider-sessions-plan.md)).
+Every `/me` route requires an authenticated user and reads the subject (`sub`, else the name identifier) from the token;
+a missing or non-GUID subject returns 403. No `/me` route takes a user ID. Responses are `no-store`. Times have UTC
+offsets; distances are metres, speeds metres per second, durations `TimeSpan`. The read routes also exist per rider for
+coaches (see "Rider-scoped reads" below).
+
+A session belongs to the transponder's owner at the session's start (`riding_session.stats_profile_user_id`, set by
+the recompute). Inside a session the rider sees only entries they own, so an ownership change mid-session never
+shows another rider's results. Another rider's session, or an unknown one, returns 404.
+
+## List
+
+`GET /api/statistics/me/sessions?facilityId&from&to&offset=0&pageSize=20` (`ListOwnRidingSessions`)
+
+Sessions with at least one valid entry (warm-ups with samples only are left out), newest `TimeStart` first.
+`from` keeps sessions ending at or after it, `to` keeps sessions starting before it. `pageSize` is 1-100;
+`NextOffset` is null on the last page. Invalid paging, an empty facility ID or `from >= to` returns 400.
+
+## Detail
+
+`GET /api/statistics/me/sessions/{id}` (`GetOwnRidingSession`)
+
+The summary plus one `RiderSessionItemBestDTO` per statistics item the rider has an entry for in the session:
+the best valid entry (shortest duration, then earliest end, then ID), and valid and total counts. Best fields are
+null when every attempt was invalid. Items sort by item distance, then name.
+
+`IsPersonalBest` is true when the session best is also the rider's all-time best valid result for the item (same
+ordering, so the first time a time was reached keeps the PB). `PreviousSessionId`, `PreviousSessionStart` and
+`PreviousBestDuration` describe the rider's latest earlier owned session with a valid result for the item; they are
+null when there is none.
+
+## Entries
+
+`GET /api/statistics/me/sessions/{id}/entries?statisticsItemId` (`ListOwnRidingSessionEntries`)
+
+The rider's entries in the session, valid or not, ordered by end time, optionally for one item.
+
+## Samples
+
+`GET /api/statistics/me/sessions/{id}/samples` (`ListOwnRidingSessionSamples`)
+
+The session's samples in start-time order, at most 5000; `Truncated` is true when there were more. Each sample
+carries `ClosedLoopDistanceMetres`, the full lap length of the layout ridden, or null when Facilities has no
+closed-loop evidence; session exports use it to split laps (docs/session-export-plan.md).
+
+## Trend
+
+`GET /api/statistics/me/items/{statisticsItemId}/session-bests?limit=30` (`GetOwnItemSessionTrend`)
+
+The rider's best valid result for the item in each of their latest `limit` owned sessions (1-100), oldest first,
+as `RiderItemTrendDTO`. An item the rider never rode returns an empty list; an empty item ID or a bad limit
+returns 400.
+
+## Personal bests
+
+`GET /api/statistics/me/personal-bests` (`GetOwnPersonalBests`)
+
+The rider's all-time best valid result for every statistics item they have a valid result for, at facilities in the
+caller's scope (hidden facilities are left out), as `RiderPersonalBestsDTO`. Each `RiderPersonalBestDTO` carries the
+item, the rider's valid result count, `RankBySpeed` and the best result (`RiderPersonalResultDTO`: entry, session,
+facility, end time, duration, speed, distance), so the UI can say when and where. Fixed-distance items rank by
+duration; course-layout items (a lap, whose length differs between facilities) rank by speed and come first, then
+items by distance. `LapCount` and `LapDistanceMetres` are the rider's valid laps of the default lap item (named `Lap`)
+with the Hall of Fame lap rules, private profiles included; both are null when that item is missing, ambiguous or not
+countable.
+
+`GET /api/statistics/me/items/{statisticsItemId}/personal-bests?limit=10` (`GetOwnItemTopResults`)
+
+The rider's best valid results for one item, best first, as `RiderItemTopResultsDTO`, at most `limit` (1-50). Results
+that overlap in time with a better one are skipped, so the sliding windows of one effort count once; consecutive
+laps that only touch both count. Unknown item: 404; empty item ID or a bad limit: 400.
+
+Both read the rider's (item, facility) pairs from the trigger-kept `statistics_entry_total` rows and probe
+`ix_statistics_entry_rider_best` per pair (bests: LIMIT 1; top: LIMIT 300 per facility, merged in memory).
+
+## Selected items
+
+`GET /api/statistics/me/session-items` (`GetOwnSessionItems`) returns the rider's saved selection as
+`RiderSessionItemsDTO` (item IDs in display order; empty when nothing is saved, and the UI then shows every item).
+`PUT /api/statistics/me/session-items` (`SaveOwnSessionItems`) replaces it. At most 50 distinct, non-empty IDs of
+existing statistics items, otherwise 400. Deleting a statistics item removes it from every selection.
+
+## Rider-scoped reads (coach access)
+
+Every read above also exists under `/api/statistics/riders/{riderId}` with the same query parameters, validation,
+`no-store` header and response shape, computed for `riderId` instead of the caller (see
+[access-contract.md "Coach access (phase 3)"](access-contract.md#coach-access-phase-3)). The caller must be the
+rider themself or hold `rider.view` on `rider/{riderId}` through a grant (`AccessSnapshotDTO.HasGrantOn`); platform
+admins and platform-wide entries do not count. Anyone else, or a token without a GUID subject, gets 403. The
+selection is read only (no PUT).
+
+| Route | Operation | Same as |
+| --- | --- | --- |
+| `GET /riders/{riderId}/profile` | `GetRiderProfile` | `RiderProfileDTO(UserId, ProfileName, IsPublic)`, private or not; 404 when the rider has no statistics profile |
+| `GET /riders/{riderId}/session-items` | `GetRiderSessionItems` | `GetOwnSessionItems` |
+| `GET /riders/{riderId}/items/{statisticsItemId}/session-bests?limit=30` | `GetRiderItemSessionTrend` | `GetOwnItemSessionTrend` |
+| `GET /riders/{riderId}/personal-bests` | `GetRiderPersonalBests` | `GetOwnPersonalBests` |
+| `GET /riders/{riderId}/items/{statisticsItemId}/personal-bests?limit=10` | `GetRiderItemTopResults` | `GetOwnItemTopResults` |
+| `GET /riders/{riderId}/riding-sessions?facilityId&from&to&offset=0&pageSize=20` | `ListRiderRidingSessions` | `ListOwnRidingSessions` |
+| `GET /riders/{riderId}/riding-sessions/{id}` | `GetRiderRidingSession` | `GetOwnRidingSession` |
+| `GET /riders/{riderId}/riding-sessions/{id}/entries?statisticsItemId` | `ListRiderRidingSessionEntries` | `ListOwnRidingSessionEntries` |
+| `GET /riders/{riderId}/riding-sessions/{id}/samples` | `ListRiderRidingSessionSamples` | `ListOwnRidingSessionSamples` |
+
+A session the rider does not own returns 404, as on the `/me` routes; the authorization check runs first, so a
+caller without access gets 403 whether or not the session exists.
+
+## Live
+
+Phases 1 and 3 of [docs/live-rider-feed-plan.md](../docs/live-rider-feed-plan.md). The **live session** is the rider's
+latest owned session whose last passing is less than `Statistics:Live:SessionGap` (1 hour) ago. Unlike the list, it
+does not need a valid result: a warm-up is live too.
+
+| Route | Operation | Returns |
+| --- | --- | --- |
+| `GET /me/live/session?since` | `GetOwnLiveSession` | `RiderLiveSessionDTO`: summary, samples and own results ordered by end time, `Latest` end time. 204 when no session is live. With `since`, only rows ending after it. ETag; `If-None-Match` gives 304 |
+| `GET /me/live` | `StreamOwnLiveSession` | `text/event-stream` (below); 429 when the user already has `Statistics:Live:MaxStreamsPerUser` (3) streams open on the replica |
+| `GET /riders/{riderId}/live/session?since` | `GetRiderLiveSession` | As `GetOwnLiveSession`, for the rider themself or a holder of `rider.view` on them; 403 otherwise |
+| `GET /riders/{riderId}/live` | `StreamRiderLiveSession` | As `StreamOwnLiveSession`, same access rule. A coach's stream counts against `MaxCoachStreamsPerUser` (10) |
+| `GET /me/coached-riders` | `ListCoachedRiders` | `RiderProfileDTO[]`: the riders the caller holds `rider.view` on, with profile names (empty when the rider has no statistics profile), by name |
+| `GET /coach/live?riders=<id>,<id>` | `StreamSquadLiveSessions` | One stream over 1-20 riders (400 otherwise); 403 unless the caller may read every one. Counts as one coach stream |
+
+Coach streams (another rider's, and squad streams) re-check the caller's grants every `GrantRecheckInterval` (5 min)
+and end when one is gone. The check uses the caller's token, so it also ends the stream once that token has expired:
+reconnect with a fresh token and `Last-Event-ID`.
+
+Personal access tokens (`Authorization: Bearer vt_pat_...`, see
+[access-contract.md](access-contract.md#personal-access-tokens)) with the `live:read` scope may call every route in
+this table, and no other Statistics route (403 `insufficient_scope`). The `PersonalToken` scheme resolves a token
+through Access (`GET /api/access/me/token`) and caches the answer for 30 seconds in the module cache; Access evicts
+it when the token is revoked. The caller is the token's owner, with the owner's grants. A stream opened with a token
+re-checks it every `GrantRecheckInterval` and ends once it is revoked or has ended.
+
+Stream events (`event:` type, `data:` one JSON object, camelCase like the REST reads):
+
+| Event | Data | When |
+| --- | --- | --- |
+| `session` | `RiderLiveSessionStateDTO` (`riderId`, `session` null when none is live) | First (once per rider on a squad stream), then whenever the summary changes. A different session id means start over for that rider: drop rows held for the old one |
+| `sample` | `RiderLiveSampleDTO` (id, course points, times, duration, metres, m/s) | A sample is new or changed; changed rows reuse their id |
+| `entry` | `RiderLiveEntryDTO` (id, item id, name and distance, times, duration, m/s, validity) | A result is new or changed |
+| `revised` | `RiderLiveRevisedDTO` (`riderId`, `removedSampleIds`, `removedEntryIds`) | Rows sent earlier no longer exist (a late passing or replay rebuilt them) |
+| `heartbeat` | `{}` | Every `HeartbeatInterval` (15 s) without other events |
+
+- Every event but `heartbeat` carries `riderId`, so a squad stream's events can be told apart.
+- `sample` and `entry` events carry the row's end time (ISO 8601 UTC) as the event `id` and go out in end-time
+  order (across all riders of a squad stream). Reconnecting with `Last-Event-ID` skips rows of the same live sessions
+  that ended at or before it.
+- The stream re-reads a rider on a live hint for them from the recompute worker (Valkey channel `velotime:statistics:live`, sent for
+  sessions that ended within `Statistics:Live:HintWindow`, 6 h) and at least every `RefreshInterval` (60 s), so a
+  lost hint delays an update but never drops it. It ends after `MaxStreamDuration` (4 h); clients reconnect.
+- With two transponders ridden at once, only the session with the latest passing is live.
+
+## Summary fields
+
+| Field | Meaning |
+| --- | --- |
+| `TimeOnTrack` | First to last passing |
+| `MovingTime` | Sum of sample durations, leaving out samples of 2 minutes or more |
+| `DistanceMetres` | Sum of sample distances |
+| `AverageSpeed` | Distance over moving time; null when moving time is zero |
+| `MaxSpeed` | Fastest sample; null when the session has no samples |
+| `ValidEntryCount` | Valid Simple and Multi entries in the session (all owners) |
+| `Items` | Items the rider has entries for, by item distance then name |
+
+Contracts are in `VeloTime.Module.Statistics.Interface.Data/RiderSessionDTO.cs` and `RiderLiveDTO.cs`.

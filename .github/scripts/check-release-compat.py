@@ -1,0 +1,236 @@
+"""Flags pull request changes that break the release before them.
+
+The chart's pre-upgrade hooks apply migrations and the message bus topology before
+the new pods start, so the previous release keeps serving against the new schema and
+topology until the rollout ends. Changes that the previous release cannot survive must
+be split over two releases (expand/contract) or shipped as an announced maintenance
+release. See "Compatibility rule for migrations and topology" in
+docs/production-cluster-plan.md and "Maintenance releases" in README.md.
+
+This check lists, for the changes between the merge base and HEAD:
+
+- new EF migrations whose Up() drops or renames a table, column or schema, makes a
+  column NOT NULL, or runs raw SQL that does;
+- topology.json subscriptions or rules that were removed or whose filter changed.
+
+When it finds any, the pull request description must tick one of the
+"Release compatibility" boxes from the pull request template. The description is read
+from the PR_BODY environment variable.
+
+Usage: check-release-compat.py <base-ref>
+"""
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+import json
+import os
+import re
+import subprocess
+import sys
+
+TOPOLOGY_PATH = "src/MessageBus.Topology/topology.json"
+
+ACKNOWLEDGEMENT = re.compile(
+    r"^\s*[-*]\s*\[[xX]\]\s*\*\*(Contract step|Maintenance release)\*\*", re.MULTILINE
+)
+
+DESTRUCTIVE_CALLS = {
+    "DropTable": "drops a table",
+    "DropColumn": "drops a column",
+    "DropSchema": "drops a schema",
+    "RenameTable": "renames a table",
+    "RenameColumn": "renames a column",
+}
+
+DESTRUCTIVE_SQL = [
+    (re.compile(r"\bDROP\s+(TABLE|SCHEMA|VIEW|MATERIALIZED\s+VIEW)\b", re.IGNORECASE), "raw SQL drops a table, view or schema"),
+    (re.compile(r"\bDROP\s+COLUMN\b", re.IGNORECASE), "raw SQL drops a column"),
+    (re.compile(r"\bALTER\s+(TABLE|SCHEMA|VIEW)\b[^;]*\bRENAME\b", re.IGNORECASE), "raw SQL renames a table, column or schema"),
+    (re.compile(r"\bSET\s+NOT\s+NULL\b", re.IGNORECASE), "raw SQL makes a column NOT NULL"),
+]
+
+
+@dataclass(frozen=True)
+class Finding:
+    path: str
+    line: int
+    message: str
+
+
+def is_migration(path):
+    parts = PurePosixPath(path).parts
+    return (
+        len(parts) >= 4
+        and parts[0] == "src"
+        and parts[-2] == "Migrations"
+        and path.endswith(".cs")
+        and not path.endswith(".Designer.cs")
+        and not path.endswith("ModelSnapshot.cs")
+    )
+
+
+def matching_paren(text, start):
+    """Index of the parenthesis closing the one at text[start]; skips string literals."""
+    depth = 0
+    index = start
+    while index < len(text):
+        char = text[index]
+        if char == '"':
+            verbatim = index > 0 and text[index - 1] == "@"
+            index += 1
+            while index < len(text):
+                if verbatim and text[index] == '"':
+                    if text[index + 1 : index + 2] == '"':
+                        index += 2
+                        continue
+                    break
+                if not verbatim and text[index] == "\\":
+                    index += 2
+                    continue
+                if not verbatim and text[index] == '"':
+                    break
+                index += 1
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return index
+        index += 1
+    return len(text) - 1
+
+
+def up_body(source):
+    """The text of the Up() method, or "" when there is none."""
+    match = re.search(r"protected\s+override\s+void\s+Up\s*\(", source)
+    if not match:
+        return "", 0
+    open_brace = source.find("{", match.end())
+    if open_brace < 0:
+        return "", 0
+    depth = 0
+    for index in range(open_brace, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[open_brace:index], open_brace
+    return source[open_brace:], open_brace
+
+
+def migration_findings(path, source):
+    body, offset = up_body(source)
+    findings = []
+
+    def line_of(position):
+        return source.count("\n", 0, offset + position) + 1
+
+    for call in re.finditer(r"migrationBuilder\s*\.\s*(\w+)\s*(<[^>(]*>)?\s*\(", body):
+        name = call.group(1)
+        arguments = body[call.end() - 1 : matching_paren(body, call.end() - 1) + 1]
+        if name in DESTRUCTIVE_CALLS:
+            findings.append(Finding(path, line_of(call.start()), f"{name}: {DESTRUCTIVE_CALLS[name]}"))
+        elif name == "AlterColumn":
+            if re.search(r"\bnullable\s*:\s*false\b", arguments) and re.search(r"\boldNullable\s*:\s*true\b", arguments):
+                findings.append(Finding(path, line_of(call.start()), "AlterColumn: makes a nullable column NOT NULL"))
+        elif name == "Sql":
+            for pattern, message in DESTRUCTIVE_SQL:
+                if pattern.search(arguments):
+                    findings.append(Finding(path, line_of(call.start()), f"Sql: {message}"))
+    return findings
+
+
+def topology_rules(document):
+    """{(topic, subscription): {rule name: filter}} for a topology.json document."""
+    subscriptions = {}
+    for topic in document.get("MessageBusTopology", {}).get("Topics", []):
+        for subscription in topic.get("subscriptions", []):
+            rules = {
+                rule["name"]: (rule.get("sqlFilter"), rule.get("correlationFilter"), rule.get("sqlAction"))
+                for rule in subscription.get("rules", [])
+            }
+            subscriptions[(topic["name"], subscription["name"])] = rules
+    return subscriptions
+
+
+def topology_findings(base_document, head_document):
+    if base_document is None:
+        return []
+    base = topology_rules(base_document)
+    head = topology_rules(head_document or {})
+    findings = []
+    for (topic, subscription), rules in sorted(base.items()):
+        if (topic, subscription) not in head:
+            findings.append(Finding(TOPOLOGY_PATH, 1, f"removes subscription {topic}/{subscription}"))
+            continue
+        for rule, definition in sorted(rules.items()):
+            new_definition = head[(topic, subscription)].get(rule)
+            if new_definition is None:
+                findings.append(Finding(TOPOLOGY_PATH, 1, f"removes rule {rule} from {topic}/{subscription}"))
+            elif new_definition != definition:
+                findings.append(Finding(TOPOLOGY_PATH, 1, f"changes rule {rule} on {topic}/{subscription}"))
+    return findings
+
+
+def git(*args):
+    return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
+
+
+def git_show(ref, path):
+    result = subprocess.run(["git", "show", f"{ref}:{path}"], capture_output=True, text=True)
+    return result.stdout if result.returncode == 0 else None
+
+
+def collect(base_ref):
+    merge_base = git("merge-base", base_ref, "HEAD").strip()
+    added = git("diff", "--name-only", "--diff-filter=A", merge_base, "HEAD").splitlines()
+    findings = []
+    for path in sorted(p for p in added if is_migration(p)):
+        with open(path, encoding="utf-8") as handle:
+            findings.extend(migration_findings(path, handle.read()))
+    base_topology = git_show(merge_base, TOPOLOGY_PATH)
+    if base_topology is not None:
+        with open(TOPOLOGY_PATH, encoding="utf-8") as handle:
+            head_topology = json.load(handle)
+        findings.extend(topology_findings(json.loads(base_topology), head_topology))
+    return findings
+
+
+def main(argv):
+    if len(argv) != 2:
+        print(__doc__)
+        return 2
+    findings = collect(argv[1])
+    acknowledged = bool(ACKNOWLEDGEMENT.search(os.environ.get("PR_BODY") or ""))
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+
+    if not findings:
+        print("No destructive migrations or removed topology rules.")
+        return 0
+
+    level = "warning" if acknowledged else "error"
+    lines = ["## Release compatibility", ""]
+    for finding in findings:
+        print(f"::{level} file={finding.path},line={finding.line}::{finding.message}")
+        lines.append(f"- `{finding.path}:{finding.line}` {finding.message}")
+    lines.append("")
+    if acknowledged:
+        lines.append("Acknowledged in the pull request description.")
+        print("Acknowledged in the pull request description.")
+    else:
+        message = (
+            "The previous release cannot run against these changes. Split them over two releases "
+            "(expand/contract) and tick **Contract step**, or tick **Maintenance release**, under "
+            "Release compatibility in the pull request description. "
+            "See docs/production-cluster-plan.md#compatibility-rule-for-migrations-and-topology."
+        )
+        lines.append(message)
+        print(f"::error ::{message}")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as handle:
+            handle.write("\n".join(lines) + "\n")
+    return 0 if acknowledged else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
