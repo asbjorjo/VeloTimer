@@ -18,7 +18,7 @@ namespace VeloTime.Module.Displays.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("displays")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -260,6 +260,8 @@ namespace VeloTime.Module.Displays.Migrations
                             b1.Property<Guid>("DisplayId");
 
                             b1.Property<bool>("Enabled");
+
+                            b1.Property<bool?>("ShowNotices");
 
                             b1.Property<bool>("ShowUpdatedTime");
 

@@ -24,7 +24,15 @@ public sealed record DisplayContentDTO(
     IReadOnlyList<DisplayContentPageDTO> Pages,
     DateTimeOffset GeneratedAtUtc,
     bool IsPreview = false,
-    bool IsInactive = false);
+    bool IsInactive = false,
+    IReadOnlyList<DisplayNoticeDTO>? Notices = null);
+
+/// <summary>
+/// A notice about the display's facility that is active at composition time and addressed to everyone, in the display's
+/// language, most severe first (Notifications facility scope, issue #213). Empty when the footer's ShowNotices is off,
+/// when the screen is inactive, and when Notifications cannot be reached and no last good list is known.
+/// </summary>
+public sealed record DisplayNoticeDTO(Guid Id, DisplayNoticeSeverity Severity, string Title, string Body);
 
 /// <summary>Name is null when Facilities could not be reached or no longer knows the facility.</summary>
 public sealed record DisplayContentFacilityDTO(Guid Id, string? Name);
