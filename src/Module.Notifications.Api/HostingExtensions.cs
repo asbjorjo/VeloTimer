@@ -35,7 +35,8 @@ public static class HostingExtensions
                     schema.Properties["code"] = new OpenApiSchema { Type = JsonSchemaType.String };
                 }
                 if (context.JsonTypeInfo.Type == typeof(Interface.Data.CreateNotificationRequest) ||
-                    context.JsonTypeInfo.Type == typeof(Interface.Data.UpdateNotificationRequest))
+                    context.JsonTypeInfo.Type == typeof(Interface.Data.UpdateNotificationRequest) ||
+                    context.JsonTypeInfo.Type == typeof(Interface.Data.SendUserNotificationRequest))
                     schema.Required?.Remove("endsAtUtc");
                 return Task.CompletedTask;
             });
