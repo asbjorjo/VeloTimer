@@ -252,7 +252,8 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             DistanceMode = (int?)request.DistanceMode,
             MinDuration = StatisticsDurationTransport.Format(request.MinDuration),
             MaxDuration = StatisticsDurationTransport.Format(request.MaxDuration),
-            EffectiveFromUtc = id.HasValue ? Utc(request.EffectiveFromUtc) : null
+            EffectiveFromUtc = id.HasValue ? Utc(request.EffectiveFromUtc) : null,
+            ApplyToAllHistory = id.HasValue && request.ApplyToAllHistory == true ? true : null
         };
         var response = await cache.WriteAndInvalidateAsync(
             () => id.HasValue ? client.UpdateStatisticsItemAsync(id.Value, body, cancellationToken) : client.CreateStatisticsItemAsync(body, cancellationToken),
@@ -285,7 +286,8 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
                 CoursePointIds = requirements.CoursePointIds?.ToArray()
             } : null,
             ValidFromUtc = id.HasValue ? null : Utc(request.ValidFromUtc),
-            EffectiveFromUtc = id.HasValue ? Utc(request.EffectiveFromUtc) : null
+            EffectiveFromUtc = id.HasValue ? Utc(request.EffectiveFromUtc) : null,
+            ApplyToAllHistory = id.HasValue && request.ApplyToAllHistory == true ? true : null
         };
         var response = await cache.WriteAndInvalidateAsync(
             () => id.HasValue ? client.UpdateStatisticsConfigurationAsync(id.Value, body, cancellationToken) : client.CreateStatisticsConfigurationAsync(body, cancellationToken),

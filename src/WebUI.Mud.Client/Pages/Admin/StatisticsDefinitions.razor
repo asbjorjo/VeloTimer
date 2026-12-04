@@ -136,11 +136,15 @@
             {
                 <MudItem xs="12">
                     <MudText Typo="Typo.subtitle2">@L["DefinitionAppliesFrom"]</MudText>
-                    <MudRadioGroup T="bool" @bind-Value="_dated" @bind-Value:after="DatedChanged" Disabled="_busy">
-                        <MudRadio T="bool" Value="false" Color="Color.Primary">@(_id.HasValue ? L["DefinitionAppliesFromNow"] : L["DefinitionAppliesAllHistory"])</MudRadio>
-                        <MudRadio T="bool" Value="true" Color="Color.Primary">@L["DefinitionAppliesFromDate"]</MudRadio>
+                    <MudRadioGroup T="EffectiveMode" @bind-Value="_effectiveMode" @bind-Value:after="EffectiveModeChanged" Disabled="_busy">
+                        @if (_id.HasValue)
+                        {
+                            <MudRadio T="EffectiveMode" Value="EffectiveMode.Now" Color="Color.Primary">@L["DefinitionAppliesFromNow"]</MudRadio>
+                        }
+                        <MudRadio T="EffectiveMode" Value="EffectiveMode.AllHistory" Color="Color.Primary">@L["DefinitionAppliesAllHistory"]</MudRadio>
+                        <MudRadio T="EffectiveMode" Value="EffectiveMode.Date" Color="Color.Primary">@L["DefinitionAppliesFromDate"]</MudRadio>
                     </MudRadioGroup>
-                    @if (_dated)
+                    @if (_effectiveMode == EffectiveMode.Date)
                     {
                         <ZonedInstantEditor Draft="_effectiveDraft" EditorSettings="Display" Label="@L["DefinitionAppliesFromDateLabel"]" Disabled="_busy" />
                     }
@@ -249,18 +253,23 @@ else
     private int _repetitions = 2;
     private bool _sessionBestOnly;
     // Effective date (#151): edits apply from now (or all history on create) unless an explicit, non-future instant is chosen.
-    private bool _dated;
+    private enum EffectiveMode { Now, AllHistory, Date }
+    private EffectiveMode _effectiveMode;
     private ZonedInstantDraft _effectiveDraft = new();
-    private string EffectiveHelp => _dated
-        ? (_id.HasValue ? L["DefinitionDatedEditHelp"] : L["DefinitionDatedCreateHelp"])
-        : !_id.HasValue ? L["DefinitionAllHistoryHelp"]
-        : _configurationEditor ? L["DefinitionConfigurationNowHelp"] : L["DefinitionItemNowHelp"];
+    private string EffectiveHelp => (_effectiveMode, _id.HasValue) switch
+    {
+        (EffectiveMode.Date, true) => L["DefinitionDatedEditHelp"],
+        (EffectiveMode.Date, false) => L["DefinitionDatedCreateHelp"],
+        (EffectiveMode.AllHistory, true) => L["DefinitionAllHistoryEditHelp"],
+        (_, false) => L["DefinitionAllHistoryHelp"],
+        _ => _configurationEditor ? L["DefinitionConfigurationNowHelp"] : L["DefinitionItemNowHelp"]
+    };
     private StatisticsConfigurationType _type;
     private string _formStart = "";
     private string FormState => FormSnapshot.Of(_name, _description, _distanceMode, _requireNewFixedDistance, _newFixedDistance,
         _distanceDraft?.Value, _thresholds?.Minimum, _thresholds?.Maximum, _thresholds?.LowerValid, _thresholds?.UpperValid,
         _itemId, _type, _parentId, _repetitions, _sessionBestOnly, _facilityId, _layoutId, _startId, _endId, _requiredPoints.Selected,
-        _dated, _effectiveDraft.Wall, _effectiveDraft.Offset);
+        _effectiveMode, _effectiveDraft.Wall, _effectiveDraft.Offset);
     private bool Dirty => _editing && FormState != _formStart;
     private bool IsConfigurations => Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("admin/statistics/configurations", StringComparison.OrdinalIgnoreCase);
 
@@ -311,6 +320,7 @@ else
         _originalStartId = _originalEndId = null;
         _id = _itemId = _facilityId = _layoutId = _startId = _endId = _parentId = null;
         _configurationEditor = IsConfigurations;
+        _effectiveMode = EffectiveMode.AllHistory;
         _type = StatisticsConfigurationType.Simple;
         _name = _description = "";
         _distanceMode = StatisticsDistanceMode.Fixed;
@@ -320,7 +330,6 @@ else
         _thresholds = new(null, null, ThresholdDistance, Display);
         _repetitions = 2;
         _sessionBestOnly = false;
-        _dated = false;
         _effectiveDraft = new();
         _layouts = [];
         _points = [];
@@ -336,6 +345,7 @@ else
     {
         New();
         _id = item.Id;
+        _effectiveMode = EffectiveMode.Now;
         _name = item.Name;
         _description = item.Description;
         _distanceMode = item.DistanceMode ?? StatisticsDistanceMode.Fixed;
@@ -349,6 +359,7 @@ else
     {
         New();
         _id = config.Id;
+        _effectiveMode = EffectiveMode.Now;
         _itemId = config.StatisticsItemId;
         _type = config.Type;
         _parentId = config.ParentConfigId;
@@ -452,9 +463,9 @@ else
         finally { if (version == _referenceVersion) _referencesLoading = false; }
     }
 
-    private void DatedChanged()
+    private void EffectiveModeChanged()
     {
-        if (!_dated || _effectiveDraft.Wall.HasValue) return;
+        if (_effectiveMode != EffectiveMode.Date || _effectiveDraft.Wall.HasValue) return;
         try { _effectiveDraft = ZonedInstantDraft.FromInstant(DateTimeOffset.UtcNow, Display); }
         catch (PresentationValidationException) { }
     }
@@ -499,7 +510,7 @@ else
             }
         }
         DateTime? effectiveFrom = null;
-        if (_dated && (_configurationEditor || _id.HasValue))
+        if (_effectiveMode == EffectiveMode.Date && (_configurationEditor || _id.HasValue))
         {
             try { effectiveFrom = _effectiveDraft.Resolve(Display).UtcDateTime; }
             catch (PresentationValidationException exception) { _error = L[exception.ResourceKey]; return; }
@@ -518,10 +529,12 @@ else
                         RequiredCoursePoints = _type == StatisticsConfigurationType.Simple ? _requiredPoints.Replacement(_layoutId) : null,
                         SessionBestOnly = _type == StatisticsConfigurationType.Multi ? _sessionBestOnly : null,
                         ValidFromUtc = _id.HasValue ? null : effectiveFrom,
-                        EffectiveFromUtc = _id.HasValue ? effectiveFrom : null
+                        EffectiveFromUtc = _id.HasValue ? effectiveFrom : null,
+                        ApplyToAllHistory = _id.HasValue && _effectiveMode == EffectiveMode.AllHistory ? true : null
                     }, _lifetime.Token);
             else
-                await Administration.SaveItemAsync(_id, new(_name, _description, _distanceMode == StatisticsDistanceMode.Fixed ? (float)FixedDistance : 0, _thresholds.Minimum, _thresholds.Maximum) { DistanceMode = _distanceMode, EffectiveFromUtc = _id.HasValue ? effectiveFrom : null }, _lifetime.Token);
+                await Administration.SaveItemAsync(_id, new(_name, _description, _distanceMode == StatisticsDistanceMode.Fixed ? (float)FixedDistance : 0, _thresholds.Minimum, _thresholds.Maximum) { DistanceMode = _distanceMode, EffectiveFromUtc = _id.HasValue ? effectiveFrom : null,
+                    ApplyToAllHistory = _id.HasValue && _effectiveMode == EffectiveMode.AllHistory ? true : null }, _lifetime.Token);
             _editing = false;
             Snackbar.Add(L["ThresholdSettingsSaved"], Severity.Success);
             await Load();

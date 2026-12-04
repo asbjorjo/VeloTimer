@@ -15,8 +15,8 @@
         },
         {
           "audience": "admins",
-          "en": "Changes to statistics items and configurations can apply from a date in the past instead of from now. Choose From a date under When the change applies; results from that date are recomputed. A new configuration can also start counting from a date instead of all history.",
-          "nb": "Endringer i statistikkelementer og konfigurasjoner kan gjelde fra en dato tilbake i tid i stedet for fra nå. Velg Fra en dato under Når endringen gjelder; resultatene fra den datoen beregnes på nytt. En ny konfigurasjon kan også begynne å telle fra en dato i stedet for hele historikken."
+          "en": "Changes to statistics items and configurations can apply to all history or from a date in the past instead of from now, so you can replace old limits with new ones. Choose under When the change applies; results from then are recomputed. A new configuration can also start counting from a date instead of all history.",
+          "nb": "Endringer i statistikkelementer og konfigurasjoner kan gjelde hele historikken eller fra en dato tilbake i tid i stedet for fra nå, så du kan erstatte gamle grenser med nye. Velg under Når endringen gjelder; resultatene fra da beregnes på nytt. En ny konfigurasjon kan også begynne å telle fra en dato i stedet for hele historikken."
         }
       ]
     },

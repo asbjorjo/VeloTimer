@@ -85,17 +85,17 @@ public sealed class StatisticsConfigurationVersionsTransportTests
         var id = Guid.NewGuid();
         var itemId = Guid.NewGuid();
         var effective = new DateTime(2026, 10, 1, 6, 0, 0, DateTimeKind.Utc).AddTicks(10);
-        var seen = new List<(string Method, DateTimeOffset? ValidFrom, DateTimeOffset? EffectiveFrom)>();
+        var seen = new List<(string Method, DateTimeOffset? ValidFrom, DateTimeOffset? EffectiveFrom, bool? AllHistory)>();
         var client = PlatformServiceTests.TestProxy.Create<IStatisticsClient>((method, args) =>
         {
             if (method.Name.Contains("StatisticsItem"))
             {
                 var item = Assert.IsType<SaveStatisticsItemRequest>(args[update ? 1 : 0]);
-                seen.Add((method.Name, null, item.EffectiveFromUtc));
+                seen.Add((method.Name, null, item.EffectiveFromUtc, item.ApplyToAllHistory));
                 return new StatisticsItemDTO { Id = id, Name = "Lap", Description = "", Distance = 250 };
             }
             var body = Assert.IsType<SaveStatisticsConfigurationRequest>(args[update ? 1 : 0]);
-            seen.Add((method.Name, body.ValidFromUtc, body.EffectiveFromUtc));
+            seen.Add((method.Name, body.ValidFromUtc, body.EffectiveFromUtc, body.ApplyToAllHistory));
             return new StatisticsConfigurationDTO { Id = id, StatisticsItemId = body.StatisticsItemId, Type = body.Type,
                 CoursePointStart = body.CoursePointStart, CoursePointEnd = body.CoursePointEnd };
         });
@@ -103,13 +103,16 @@ public sealed class StatisticsConfigurationVersionsTransportTests
         var service = cache.StatisticsAdministration(client);
 
         await service.SaveItemAsync(update ? id : null, new("Lap", "", 250) { EffectiveFromUtc = effective });
+        await service.SaveItemAsync(update ? id : null, new("Lap", "", 250) { ApplyToAllHistory = true });
         await service.SaveConfigurationAsync(update ? id : null, new(itemId, Contracts.StatisticsConfigurationType.Simple,
             Guid.NewGuid(), Guid.NewGuid(), null, null) { ValidFromUtc = effective, EffectiveFromUtc = effective });
 
         var expected = new DateTimeOffset(effective);
-        Assert.Equal(update ? expected : null, seen[0].EffectiveFrom);
-        Assert.Equal(update ? null : expected, seen[1].ValidFrom);
-        Assert.Equal(update ? expected : null, seen[1].EffectiveFrom);
+        Assert.Equal((update ? expected : null, (bool?)null), (seen[0].EffectiveFrom, seen[0].AllHistory));
+        Assert.Equal(((DateTimeOffset?)null, (bool?)(update ? true : null)), (seen[1].EffectiveFrom, seen[1].AllHistory));
+        Assert.Equal(update ? null : expected, seen[2].ValidFrom);
+        Assert.Equal(update ? expected : null, seen[2].EffectiveFrom);
+        Assert.Null(seen[2].AllHistory);
         Assert.All(seen.Select(call => call.ValidFrom ?? call.EffectiveFrom).OfType<DateTimeOffset>(), value => Assert.Equal(TimeSpan.Zero, value.Offset));
     }
 
