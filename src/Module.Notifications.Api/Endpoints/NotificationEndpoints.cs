@@ -28,6 +28,21 @@ public static class NotificationEndpoints
         admin.MapPut(NotificationRoutes.AdministrationItem, Update).WithName("UpdateNotification")
             .ProducesValidationProblem().ProducesProblem(404).ProducesProblem(409);
         admin.MapPost(NotificationRoutes.End, End).WithName("EndNotification").ProducesProblem(404).ProducesProblem(409);
+
+        // Service clients (notifications.send): a notice to one user in the caller's realm.
+        app.MapGroup("").WithTags("NotificationsSystem").AddEndpointFilter(Problems)
+            .RequireAuthorization(NotificationAuthorization.SendPolicy)
+            .MapPut(NotificationRoutes.SendToUser, SendToUser).WithName("SendUserNotification")
+            .ProducesValidationProblem().ProducesProblem(401).ProducesProblem(403).ProducesProblem(409);
+    }
+
+    private static async Task<Results<Created, NoContent, UnauthorizedHttpResult>> SendToUser(Guid id, SendUserNotificationRequest request,
+        NotificationService service, ClaimsPrincipal user, CancellationToken ct)
+    {
+        if (user.FindFirst("iss")?.Value is not { Length: > 0 } issuer) return TypedResults.Unauthorized();
+        return await service.SendToUserAsync(id, issuer, request, ct)
+            ? TypedResults.Created($"/api/system/notifications/{id}")
+            : TypedResults.NoContent();
     }
 
     private static async Task<Ok<ActiveNotificationsDTO>> Active(NotificationService service, ClaimsPrincipal user,

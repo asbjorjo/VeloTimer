@@ -453,6 +453,137 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         Assert.Contains(after, e => e.IsValid && e.Duration == TimeSpan.FromSeconds(38));
     }
 
+    [PostgreSqlStatisticsFact]
+    public async Task APoorlyReadRecentSessionOfAnOwnedTransponderQueuesOneBatteryWarning()
+    {
+        var rider = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        owners.Periods.Add(new(Guid.NewGuid(), rider, owner, new DateTimeOffset(T0.AddMinutes(-1)), null));
+        await DefineLapAsync();
+        // 12 passings, 7 poor: 3 low strength, 2 low hits, 1 low battery, 1 with all three flags.
+        await RecordFlaggedAsync(rider,
+            (0, true, false, false), (20, true, false, false), (40, true, false, false), (60, false, true, false),
+            (80, false, true, false), (100, false, false, true), (120, true, true, true), (140, false, false, false),
+            (160, false, false, false), (180, false, false, false), (200, false, false, false), (220, false, false, false));
+        while ((await StepAsync(Battery())).Outcome != RecomputeStepOutcome.Idle) { }
+
+        TransponderBatteryWarning warning;
+        await using (var db = Db())
+        {
+            warning = await db.Set<TransponderBatteryWarning>().SingleAsync();
+            var session = await db.Set<RidingSession>().SingleAsync();
+            Assert.Equal((session.Id, rider, owner, Facility), (warning.SessionId, warning.TransponderId, warning.UserId, warning.FacilityId));
+            Assert.Equal((12, 7, 4, 3, 2), (warning.Passings, warning.PoorPassings, warning.LowStrengthPassings,
+                warning.LowHitsPassings, warning.LowBatteryPassings));
+            Assert.Null(warning.DeliveredAtUtc);
+        }
+
+        // A full recompute, and a second poor session inside the cooldown, never warn again.
+        await RecordFlaggedAsync(rider, Enumerable.Range(0, 12).Select(i => (7200 + i * 20, true, false, false)).ToArray());
+        await using (var db = Db())
+        {
+            StatisticsRecomputeScheduler.All(db, RecomputeReason.Manual, null);
+            await db.SaveChangesAsync();
+        }
+        while ((await StepAsync(Battery())).Outcome != RecomputeStepOutcome.Idle) { }
+        await using (var db = Db())
+            Assert.Equal(warning.Id, (await db.Set<TransponderBatteryWarning>().SingleAsync()).Id);
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task HalfPoorShortUnownedAndOldSessionsDoNotWarn()
+    {
+        var (half, few, unowned, old) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        foreach (var transponder in new[] { half, few, old })
+            owners.Periods.Add(new(Guid.NewGuid(), transponder, Guid.NewGuid(), new DateTimeOffset(T0.AddMinutes(-1)), null));
+        await DefineLapAsync();
+        // Exactly half is not more than half.
+        await RecordFlaggedAsync(half, Enumerable.Range(0, 10).Select(i => (i * 20, i % 2 == 0, false, false)).ToArray());
+        await RecordFlaggedAsync(few, Enumerable.Range(0, 9).Select(i => (i * 20, true, false, false)).ToArray());
+        await RecordFlaggedAsync(unowned, Enumerable.Range(0, 12).Select(i => (i * 20, true, true, true)).ToArray());
+        while ((await StepAsync(Battery())).Outcome != RecomputeStepOutcome.Idle) { }
+        // The session ended six hours before "now": outside the default three-hour window.
+        await RecordFlaggedAsync(old, Enumerable.Range(0, 12).Select(i => (i * 20, true, false, false)).ToArray());
+        while ((await StepAsync(new BatteryWarningOptions())).Outcome != RecomputeStepOutcome.Idle) { }
+
+        await using var db = Db();
+        Assert.Equal(4, await db.Set<RidingSession>().CountAsync());
+        Assert.Empty(await db.Set<TransponderBatteryWarning>().ToListAsync());
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task BatteryWarningDeliveryRetriesFailuresAndAbandonsStaleWarnings()
+    {
+        var (fresh, stale) = (Warning(time.GetUtcNow().UtcDateTime), Warning(time.GetUtcNow().UtcDateTime.AddDays(-2)));
+        await using (var db = Db())
+        {
+            db.AddRange(fresh, stale);
+            await db.SaveChangesAsync();
+        }
+        var sender = new RecordingSender { Failures = 1 };
+
+        Assert.Equal(2, await DeliverAsync(sender));
+        await using (var db = Db())
+        {
+            var failed = await db.Set<TransponderBatteryWarning>().SingleAsync(w => w.Id == fresh.Id);
+            Assert.Equal(1, failed.Attempts);
+            Assert.NotNull(failed.NotBeforeUtc);
+            Assert.Null(failed.DeliveredAtUtc);
+            Assert.NotNull((await db.Set<TransponderBatteryWarning>().SingleAsync(w => w.Id == stale.Id)).AbandonedAtUtc);
+        }
+        Assert.Equal(0, await DeliverAsync(sender)); // backing off
+
+        time.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(1, await DeliverAsync(sender));
+        var sent = Assert.Single(sender.Sent);
+        Assert.Equal(fresh.Id, sent.Warning.Id);
+        Assert.Equal(TimeSpan.FromDays(7), sent.Ends - sent.Starts);
+        await using (var db = Db())
+            Assert.NotNull((await db.Set<TransponderBatteryWarning>().SingleAsync(w => w.Id == fresh.Id)).DeliveredAtUtc);
+        Assert.Equal(0, await DeliverAsync(sender));
+    }
+
+    private static TransponderBatteryWarning Warning(DateTime detected) => new()
+    {
+        Id = Guid.NewGuid(), SessionId = Guid.NewGuid(), TransponderId = Guid.NewGuid(), UserId = Guid.NewGuid(), FacilityId = Facility,
+        SessionStartUtc = detected.AddHours(-1), SessionEndUtc = detected, Passings = 20, PoorPassings = 15, LowStrengthPassings = 15,
+        DetectedAtUtc = detected
+    };
+
+    private async Task<int> DeliverAsync(IBatteryWarningSender sender)
+    {
+        await using var db = Db();
+        return await new BatteryWarningDeliveryService(db, sender, Microsoft.Extensions.Options.Options.Create(new BatteryWarningOptions()),
+            NullLogger<BatteryWarningDeliveryService>.Instance, time).DeliverDueAsync(CancellationToken.None);
+    }
+
+    private sealed class RecordingSender : IBatteryWarningSender
+    {
+        public int Failures { get; set; }
+        public List<(TransponderBatteryWarning Warning, DateTime Starts, DateTime Ends)> Sent { get; } = [];
+
+        public Task SendAsync(TransponderBatteryWarning warning, DateTime startsAtUtc, DateTime endsAtUtc, CancellationToken cancellationToken)
+        {
+            if (Failures-- > 0) throw new HttpRequestException("Notifications is down");
+            Sent.Add((warning, startsAtUtc, endsAtUtc));
+            return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>Battery warning options with a window wide enough for <see cref="T0"/>, six hours before the test clock.</summary>
+    private static BatteryWarningOptions Battery() => new() { RecentWindow = TimeSpan.FromDays(1) };
+
+    private async Task RecordFlaggedAsync(Guid rider, params (int Second, bool LowStrength, bool LowHits, bool LowBattery)[] passings)
+    {
+        foreach (var passing in passings)
+        {
+            await using var db = Db();
+            await new PassingRecordedHandler(db, new StatisticsRecomputeSignal(), Metrics(), NullLogger<PassingRecordedHandler>.Instance, time)
+                .OnHandle(new PassingRecordedV1(Guid.NewGuid(), Installation, FinishLoop, rider, T0.AddSeconds(passing.Second),
+                    passing.LowBattery, passing.LowStrength, passing.LowHits), CancellationToken.None);
+        }
+    }
+
     private async Task<SimpleStatisticsItemConfig> DefineLapAsync()
     {
         await using var db = Db();
@@ -498,7 +629,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     /// <summary>An instant as PostgreSQL stores it (whole microseconds).</summary>
     private static DateTime Stored(DateTime value) => value.AddTicks(-(value.Ticks % 10));
 
-    private async Task<RecomputeStepResult> StepAsync()
+    private async Task<RecomputeStepResult> StepAsync(BatteryWarningOptions? battery = null)
     {
         await using var db = Db();
         var history = new StatisticsConfigurationHistory(services.GetRequiredService<HybridCache>(), source);
@@ -506,7 +637,9 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         return await new StatisticsRecomputeService(db, history, new StatisticsOwnershipService(db, owners),
             Microsoft.Extensions.Options.Options.Create(new StatisticsRecomputeOptions()),
             Microsoft.Extensions.Options.Options.Create(new RiderLiveOptions()), hints,
-            Metrics(), NullLogger<StatisticsRecomputeService>.Instance, time).ProcessNextAsync(CancellationToken.None);
+            Metrics(), NullLogger<StatisticsRecomputeService>.Instance, time,
+            battery is null ? null : new BatteryWarningDetector(db, Microsoft.Extensions.Options.Options.Create(battery)))
+            .ProcessNextAsync(CancellationToken.None);
     }
 
     private async Task ChangeCourseConfigAsync(Guid facility, DateTime? from, DateTime? to)

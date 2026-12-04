@@ -4,10 +4,15 @@
     {
       "date": "2026-12-04",
       "title": {
-        "en": "Version history and backdated changes for statistics configurations",
-        "nb": "Versjonshistorikk og tilbakedaterte endringer for statistikkonfigurasjoner"
+        "en": "Low transponder battery warnings and statistics configuration history",
+        "nb": "Varsel om lavt transponderbatteri og historikk for statistikkonfigurasjoner"
       },
       "items": [
+        {
+          "audience": "riders",
+          "en": "When more than half of the passings in one of your riding sessions are read with a poor signal, you get a notice that your transponder battery may be running low, with how many passings read poorly and why. It shows under the bell for a week, at most once a week per transponder.",
+          "nb": "Når mer enn halvparten av passeringene i en av øktene dine leses med dårlig signal, får du et varsel om at batteriet i transponderen kan være i ferd med å gå tomt, med hvor mange passeringer som ble lest dårlig og hvorfor. Det vises under bjella i en uke, høyst én gang i uka per transponder."
+        },
         {
           "audience": "admins",
           "en": "Statistics configurations show their version history: every earlier set of limits, distance and course points, the period it applied to, and what changed. Open it with Version history in the row menu under Statistics, Configurations.",

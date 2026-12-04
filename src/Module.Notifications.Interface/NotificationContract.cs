@@ -77,12 +77,16 @@ public static class NotificationRoutes
     public const string Administration = "/api/admin/notifications";
     public const string AdministrationItem = "/api/admin/notifications/{id:guid}";
     public const string End = "/api/admin/notifications/{id:guid}/end";
+    /// <summary>Service clients send a notice to one user (idempotent on the id the caller chooses).</summary>
+    public const string SendToUser = "/api/system/notifications/{id:guid}";
 }
 
 /// <summary>The shared Access policy for notification administration (notifications.manage on the platform).</summary>
 public static class NotificationAuthorization
 {
     public const string AdministrationPolicy = "Notifications.Admin";
+    /// <summary>notifications.send on the platform: service clients sending a notice to one user.</summary>
+    public const string SendPolicy = "Notifications.Send";
 }
 
 public static class NotificationLimits

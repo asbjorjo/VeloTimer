@@ -471,6 +471,88 @@
           }
         ]
       }
+    },
+    "/api/system/notifications/{id}": {
+      "put": {
+        "tags": [
+          "NotificationsSystem"
+        ],
+        "operationId": "SendUserNotification",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendUserNotificationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -868,6 +950,37 @@
           }
         }
       },
+      "SendUserNotificationRequest": {
+        "required": [
+          "recipientSubject",
+          "content",
+          "severity",
+          "startsAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "recipientSubject": {
+            "type": "string"
+          },
+          "content": {
+            "$ref": "#/components/schemas/NotificationContentDTO"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/NotificationSeverity"
+          },
+          "startsAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "UpdateNotificationRequest": {
         "required": [
           "expectedVersion",
@@ -923,6 +1036,9 @@
     },
     {
       "name": "NotificationsAdministration"
+    },
+    {
+      "name": "NotificationsSystem"
     }
   ]
 }

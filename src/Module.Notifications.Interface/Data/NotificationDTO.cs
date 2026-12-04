@@ -66,3 +66,15 @@ public sealed record UpdateNotificationRequest(
 
 /// <summary>End immediately at server UTC now. A notice that has not started is cancelled.</summary>
 public sealed record EndNotificationRequest(long ExpectedVersion);
+
+/// <summary>
+/// A notice from a service to one user, such as a transponder battery warning. The recipient is the user's id
+/// (<c>sub</c>) in the caller's own realm: the API takes the issuer from the caller's token. Sending again with the same
+/// id is a no-op, so a caller can retry after a lost response.
+/// </summary>
+public sealed record SendUserNotificationRequest(
+    string RecipientSubject,
+    NotificationContentDTO Content,
+    NotificationSeverity Severity,
+    DateTimeOffset StartsAtUtc,
+    DateTimeOffset? EndsAtUtc);

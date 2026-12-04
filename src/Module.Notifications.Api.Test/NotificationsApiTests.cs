@@ -81,6 +81,48 @@ public sealed class NotificationsApiTests(PostgresFixture database) : IClassFixt
     }
 
     [PostgresFact]
+    public async Task ServiceClientsSendANoticeToOneUserOnce()
+    {
+        await database.ResetAsync();
+        using var factory = new NotificationsApiFactory(database);
+        using var client = factory.CreateContractClient();
+        var id = Guid.NewGuid();
+        var path = NotificationRoutes.SendToUser.Replace("{id:guid}", id.ToString());
+        var request = new SendUserNotificationRequest("rider-1", new(new("Battery", "Low"), new("Batteri", "Lavt")),
+            NotificationSeverity.Warning, DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddDays(7));
+
+        using var anonymous = await client.PutAsJsonAsync(path, request);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        factory.Authenticate(client, new Claim("sub", "rider-1"));
+        using var rider = await client.PutAsJsonAsync(path, request);
+        Assert.Equal(HttpStatusCode.Forbidden, rider.StatusCode);
+
+        Claim[] processor =
+        [
+            new("sub", Guid.NewGuid().ToString()), new("preferred_username", "service-account-velotime.statistics.processor"),
+            new("realm_access", """{"roles":["statistics-processor"]}""", System.IdentityModel.Tokens.Jwt.JsonClaimValueTypes.Json)
+        ];
+        factory.Authenticate(client, processor);
+        using var created = await client.PutAsJsonAsync(path, request);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        using var again = await client.PutAsJsonAsync(path, request);
+        Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
+        using var invalid = await client.PutAsJsonAsync(NotificationRoutes.SendToUser.Replace("{id:guid}", Guid.NewGuid().ToString()),
+            request with { RecipientSubject = " " });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+
+        // Only the recipient sees it; the issuer is the caller's realm.
+        factory.Authenticate(client, new Claim("sub", "rider-1"));
+        var notice = Assert.Single((await client.GetFromJsonAsync<ActiveNotificationsDTO>(NotificationRoutes.Active))!.Items);
+        Assert.Equal((id, NotificationSeverity.Warning, "Battery"), (notice.Id, notice.Severity, notice.Content.English.Title));
+        factory.Authenticate(client, new Claim("sub", "rider-2"));
+        Assert.Empty((await client.GetFromJsonAsync<ActiveNotificationsDTO>(NotificationRoutes.Active))!.Items);
+        factory.Authenticate(client, Admin);
+        var stored = Assert.Single((await client.GetFromJsonAsync<List<NotificationAdministrationDTO>>(NotificationRoutes.Administration))!);
+        Assert.Equal(new NotificationAudienceDTO(NotificationAudienceKind.User, null, NotificationsApiFactory.Issuer, "rider-1"), stored.Audience);
+    }
+
+    [PostgresFact]
     public async Task AdminRoutesRequireThePermission()
     {
         await database.ResetAsync();

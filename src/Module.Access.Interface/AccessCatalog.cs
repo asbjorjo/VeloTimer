@@ -36,10 +36,14 @@ public static class AccessPermissions
     /// <summary>Service clients only (Statistics processor ownership lookups).</summary>
     public const string TimingOwnershipRead = "timing.ownership.read";
 
+    /// <summary>Service clients only: send a notice to one user (Statistics processor transponder battery warnings).</summary>
+    public const string NotificationsSend = "notifications.send";
+
     public static readonly IReadOnlyList<string> All =
     [
         AccessManage, FacilityManage, DisplaysManage, TimingView, TimingManage, TranspondersView, EntriesModerate,
-        StatisticsDefinitionsManage, StatisticsRecompute, NotificationsManage, RiderView, TimingOwnershipRead, FacilitySubscriptionManage
+        StatisticsDefinitionsManage, StatisticsRecompute, NotificationsManage, RiderView, TimingOwnershipRead, FacilitySubscriptionManage,
+        NotificationsSend
     ];
 }
 
@@ -112,7 +116,7 @@ public static class AccessRealmRoles
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ServicePermissions =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
-            [StatisticsProcessor] = [AccessPermissions.TimingOwnershipRead],
+            [StatisticsProcessor] = [AccessPermissions.TimingOwnershipRead, AccessPermissions.NotificationsSend],
             [UsersMigration] = [AccessPermissions.TimingManage, AccessPermissions.StatisticsDefinitionsManage],
         };
 }

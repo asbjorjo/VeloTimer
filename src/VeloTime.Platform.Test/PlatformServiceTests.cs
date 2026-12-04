@@ -95,7 +95,7 @@ public sealed class PlatformServiceTests
 
     [Theory]
     [InlineData("velotime-admin", false, true, "", System.Net.HttpStatusCode.OK, "Development", "https://development.veloti.me")]
-    [InlineData("statistics-processor", false, false, AccessPermissions.TimingOwnershipRead, System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
+    [InlineData("statistics-processor", false, false, AccessPermissions.TimingOwnershipRead + "," + AccessPermissions.NotificationsSend, System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
     [InlineData("velotime-users-migration", false, false, AccessPermissions.TimingManage + "," + AccessPermissions.StatisticsDefinitionsManage, System.Net.HttpStatusCode.OK, "Development", "https://development.veloti.me")]
     [InlineData("timing-admin", false, false, "", System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
     [InlineData("facilities-admin", false, false, "", System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
@@ -193,11 +193,12 @@ public sealed class PlatformServiceTests
     private const string AllPolicies = AccessPolicies.Facilities + "," + AccessPolicies.Timing + "," + AccessPolicies.Statistics + "," +
         AccessPolicies.Displays + "," + AccessPolicies.TimingLink + "," + AccessPolicies.References + "," + AccessPolicies.OwnershipRead + "," +
         AccessPolicies.TransponderStatus + "," + AccessPolicies.Notifications + "," + AccessPolicies.Access + "," +
-        AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate + "," + AccessPolicies.FacilitySubscriptions;
+        AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate + "," + AccessPolicies.FacilitySubscriptions + "," + AccessPolicies.NotificationsSend;
 
     [Theory]
     [InlineData("velotime-admin", true, "", AllPolicies)]
-    [InlineData("statistics-processor", false, AccessPermissions.TimingOwnershipRead, AccessPolicies.OwnershipRead + "," + AccessPolicies.References)]
+    [InlineData("statistics-processor", false, AccessPermissions.TimingOwnershipRead + "," + AccessPermissions.NotificationsSend,
+        AccessPolicies.OwnershipRead + "," + AccessPolicies.NotificationsSend + "," + AccessPolicies.References)]
     [InlineData("velotime-users-migration", false, AccessPermissions.TimingManage + "," + AccessPermissions.StatisticsDefinitionsManage,
         AccessPolicies.Timing + "," + AccessPolicies.Statistics + "," + AccessPolicies.TimingLink + "," + AccessPolicies.OwnershipRead + "," + AccessPolicies.References + "," +
         AccessPolicies.Installations + "," + AccessPolicies.TimingView)]

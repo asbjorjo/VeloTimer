@@ -105,6 +105,45 @@ public sealed class NotificationService(NotificationsDbContext db, TimeProvider 
         return notice.ToAdministrationDto();
     }
 
+    /// <summary>
+    /// Creates a notice for one user with the caller's id. Idempotent: when the id exists for the same recipient nothing
+    /// changes; an id taken by another recipient is a conflict. Returns true when the notice was created.
+    /// </summary>
+    public async Task<bool> SendToUserAsync(Guid id, string issuer, SendUserNotificationRequest request, CancellationToken ct = default)
+    {
+        if (id == Guid.Empty) throw new NotificationValidationException(new Dictionary<string, string[]> { ["id"] = [NotificationRules.Required] });
+        var audience = new NotificationAudienceDTO(NotificationAudienceKind.User, RecipientIssuer: issuer, RecipientSubject: request.RecipientSubject);
+        Validate(request.Content, request.Severity, audience, request.StartsAtUtc, request.EndsAtUtc);
+        var existing = await db.Notifications.AsNoTracking().SingleOrDefaultAsync(n => n.Id == id, ct);
+        if (existing is not null) return SameRecipient(existing, audience) ? false : throw new NotificationException(409, NotificationErrorCodes.VersionConflict);
+
+        var now = NotificationMapper.Microseconds(clock.GetUtcNow());
+        var notice = new Notification
+        {
+            Id = id, EnglishTitle = "", EnglishBody = "", NorwegianBokmalTitle = "", NorwegianBokmalBody = "",
+            CreatedAtUtc = now, UpdatedAtUtc = now
+        };
+        notice.Apply(request.Content, request.Severity, audience, request.StartsAtUtc, request.EndsAtUtc);
+        db.Notifications.Add(notice);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            // A concurrent send of the same id won the insert.
+            db.ChangeTracker.Clear();
+            existing = await db.Notifications.AsNoTracking().SingleOrDefaultAsync(n => n.Id == id, ct);
+            if (existing is not null && SameRecipient(existing, audience)) return false;
+            throw;
+        }
+    }
+
+    private static bool SameRecipient(Notification notice, NotificationAudienceDTO audience) =>
+        notice.AudienceKind == NotificationAudienceKind.User && notice.RecipientIssuer == audience.RecipientIssuer
+        && notice.RecipientSubject == audience.RecipientSubject;
+
     public async Task<NotificationAdministrationDTO> UpdateAsync(Guid id, UpdateNotificationRequest request, CancellationToken ct = default)
     {
         Validate(request.Content, request.Severity, request.Audience, request.StartsAtUtc, request.EndsAtUtc);

@@ -128,6 +128,7 @@ public static class AccessPolicies
     public const string OwnershipRead = "Timing.Ownership.Read";
     public const string TransponderStatus = "Transponder.Status.Admin";
     public const string Notifications = "Notifications.Admin";
+    public const string NotificationsSend = "Notifications.Send";
     public const string Access = "Access.Admin";
     public const string Installations = "Timing.Installations.Admin";
     public const string TimingView = "Timing.View";
@@ -152,6 +153,7 @@ public static class AccessPolicies
         new(OwnershipRead, AccessPolicyScope.Platform, [AccessPermissions.TimingManage, AccessPermissions.TimingOwnershipRead]),
         new(TransponderStatus, AccessPolicyScope.Platform, [AccessPermissions.TranspondersView]),
         new(Notifications, AccessPolicyScope.Platform, [AccessPermissions.NotificationsManage]),
+        new(NotificationsSend, AccessPolicyScope.Platform, [AccessPermissions.NotificationsSend]),
         new(Access, AccessPolicyScope.Anywhere, [AccessPermissions.AccessManage]),
         new(Installations, AccessPolicyScope.Anywhere, [AccessPermissions.TimingManage]),
         new(TimingView, AccessPolicyScope.Anywhere, [AccessPermissions.TimingView, AccessPermissions.TimingManage]),

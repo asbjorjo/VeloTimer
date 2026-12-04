@@ -115,6 +115,7 @@ route group or page when the permission is held on any facility, and the handler
 | `Statistics.Entries.Moderate` | Anywhere | `entries.moderate` | the entry's facility; facility moderators see private riders' entries with the rider hidden (`riderHidden`). `Statistics.Admin` no longer opens entry moderation |
 | `Facilities.Subscriptions.Admin` | Platform | `facility.subscription.manage` | switching a facility's Website and Info screens on or off ([facility-subscription-contract.md](facility-subscription-contract.md)); held by platform admins only, no role grants it |
 | `Timing.Admin`, `Transponder.Status.Admin`, `Statistics.Admin`, `Notifications.Admin` | Platform | unchanged | transponder register, ownerships, rejected passings, definitions, recompute and notices stay platform-wide |
+| `Notifications.Send` | Platform | `notifications.send` | sending a notice to one user (`PUT /api/system/notifications/{id}`); held by the `statistics-processor` service role (transponder battery warnings) and platform admins, no other role grants it |
 
 A failed object check returns 403 (object ids are not secret, so there is no 404 masking). Lists are filtered with
 `AccessSnapshotDTO.ObjectsWith(permission, "facility")` (null means every facility). Facility pickers in the WebUI

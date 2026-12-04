@@ -956,6 +956,99 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.ToTable("stats_profile", "statistics");
                 });
 
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.TransponderBatteryWarning", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("AbandonedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("abandoned_at_utc");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTime?>("DeliveredAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("delivered_at_utc");
+
+                    b.Property<DateTime>("DetectedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("detected_at_utc");
+
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("last_error");
+
+                    b.Property<int>("LowBatteryPassings")
+                        .HasColumnType("integer")
+                        .HasColumnName("low_battery_passings");
+
+                    b.Property<int>("LowHitsPassings")
+                        .HasColumnType("integer")
+                        .HasColumnName("low_hits_passings");
+
+                    b.Property<int>("LowStrengthPassings")
+                        .HasColumnType("integer")
+                        .HasColumnName("low_strength_passings");
+
+                    b.Property<DateTime?>("NotBeforeUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("not_before_utc");
+
+                    b.Property<int>("Passings")
+                        .HasColumnType("integer")
+                        .HasColumnName("passings");
+
+                    b.Property<int>("PoorPassings")
+                        .HasColumnType("integer")
+                        .HasColumnName("poor_passings");
+
+                    b.Property<DateTime>("SessionEndUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("session_end_utc");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<DateTime>("SessionStartUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("session_start_utc");
+
+                    b.Property<Guid>("TransponderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transponder_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_transponder_battery_warning");
+
+                    b.HasIndex("SessionId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_transponder_battery_warning_session");
+
+                    b.HasIndex("NotBeforeUtc", "DetectedAtUtc")
+                        .HasDatabaseName("ix_transponder_battery_warning_pending")
+                        .HasFilter("delivered_at_utc IS NULL AND abandoned_at_utc IS NULL");
+
+                    b.HasIndex("TransponderId", "DetectedAtUtc")
+                        .HasDatabaseName("ix_transponder_battery_warning_transponder_detected");
+
+                    b.ToTable("transponder_battery_warning", "statistics");
+                });
+
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.UnresolvedPassing", b =>
                 {
                     b.Property<Guid>("PassingId")

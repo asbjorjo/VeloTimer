@@ -89,6 +89,17 @@ public class StatisticsDbContext : BaseDbContext
             e.HasKey(p => new { p.UserId, p.StatisticsItemId });
             e.HasOne<StatisticsItem>().WithMany().HasForeignKey(p => p.StatisticsItemId).OnDelete(DeleteBehavior.Cascade);
         });
+        modelBuilder.Entity<TransponderBatteryWarning>(e =>
+        {
+            e.Property(w => w.LastError).HasMaxLength(2000);
+            // One warning per session, so a recompute never warns twice about the same ride.
+            e.HasIndex(w => w.SessionId).IsUnique().HasDatabaseName("ux_transponder_battery_warning_session");
+            // The cooldown looks up a transponder's newest warning.
+            e.HasIndex(w => new { w.TransponderId, w.DetectedAtUtc }).HasDatabaseName("ix_transponder_battery_warning_transponder_detected");
+            // The delivery worker scans pending rows only.
+            e.HasIndex(w => new { w.NotBeforeUtc, w.DetectedAtUtc }).HasDatabaseName("ix_transponder_battery_warning_pending")
+                .HasFilter(Database.IsNpgsql() ? "delivered_at_utc IS NULL AND abandoned_at_utc IS NULL" : null);
+        });
         modelBuilder.Entity<RidingSession>(e =>
         {
             // No foreign keys from samples or entries: the worker replaces sessions, samples and entries together,
