@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-04",
+      "title": {
+        "en": "Version history for statistics configurations",
+        "nb": "Versjonshistorikk for statistikkonfigurasjoner"
+      },
+      "items": [
+        {
+          "audience": "admins",
+          "en": "Statistics configurations show their version history: every earlier set of limits, distance and course points, the period it applied to, and what changed. Open it with Version history in the row menu under Statistics, Configurations.",
+          "nb": "Statistikkonfigurasjoner viser versjonshistorikken sin: alle tidligere grenser, distanser og banepunkter, perioden de gjaldt for, og hva som ble endret. Åpne den med Versjonshistorikk i radmenyen under Statistikk, Konfigurasjoner."
+        }
+      ]
+    },
+    {
       "date": "2026-12-03",
       "title": {
         "en": "Result threshold, hidden panel titles and km distances on info screens, faster latest results and all configurations on Results",

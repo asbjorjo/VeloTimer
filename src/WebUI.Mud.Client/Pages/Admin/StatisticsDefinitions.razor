@@ -183,6 +183,7 @@ else
             </RowTemplate>
             <RowActions>
                 <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="() => EditConfiguration(context)">@L["EditConfiguration"]</MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Filled.History" OnClick="() => ShowHistory(context)">@L["ConfigurationHistory"]</MudMenuItem>
                 <MudMenuItem Icon="@Icons.Material.Filled.DeleteOutline" IconColor="Color.Error" OnClick="() => Delete(context.Id, true)" Disabled="_busy">@L["DeleteConfiguration"]</MudMenuItem>
             </RowActions>
         </AdminTable>
@@ -505,6 +506,17 @@ else
         catch (Exception) { _error = L["DefinitionDeleteFailed"]; }
         finally { _busy = false; }
     }
+
+    private Task ShowHistory(StatisticsConfigurationDTO config) =>
+        Dialogs.ShowAsync<StatisticsConfigurationHistoryDialog>(L["ConfigurationHistory"], new DialogParameters<StatisticsConfigurationHistoryDialog>
+        {
+            { dialog => dialog.ConfigurationId, config.Id },
+            { dialog => dialog.Title, ConfigurationLabel(config) },
+            { dialog => dialog.Settings, Display },
+            { dialog => dialog.PointName, (Func<Guid?, string>)PointName },
+            { dialog => dialog.ParentName, (Func<Guid?, string>)(id => _configs.FirstOrDefault(parent => parent.Id == id) is { } parent
+                ? ConfigurationLabel(parent) : L["MissingParent"].Value) }
+        }, new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Medium, CloseButton = true, CloseOnEscapeKey = true });
 
     private async Task Cancel()
     {

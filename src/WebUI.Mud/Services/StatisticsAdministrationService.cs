@@ -213,6 +213,36 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         return snapshots.Select(snapshot => snapshot.ToContract()).ToArray();
     }
 
+    public Task<IReadOnlyList<Contracts.StatisticsConfigurationVersionDTO>> GetConfigurationVersionsAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
+        var versions = await client.ListStatisticsConfigurationVersionsAsync(id, cancellationToken)
+            ?? throw new InvalidDataException("The statistics configuration versions are missing.");
+        return (IReadOnlyList<Contracts.StatisticsConfigurationVersionDTO>)versions.Select(version => MapVersion(version, id)).ToArray();
+    });
+
+    private static Contracts.StatisticsConfigurationVersionDTO MapVersion(StatisticsConfigurationVersionDTO version, Guid configurationId)
+    {
+        if (version is null || version.Id == Guid.Empty || version.StatisticsItemConfigId != configurationId ||
+            version.StatisticsItemId == Guid.Empty || !Enum.IsDefined((Contracts.StatisticsDistanceMode)version.DistanceMode) ||
+            (version.ValidFromUtc is { } from && version.ValidToUtc is { } to && to <= from))
+            throw new InvalidDataException("The statistics configuration version is invalid.");
+        var required = version.RequiredCoursePoints is { } requirements
+            ? new Contracts.StatisticsRequiredCoursePoints(requirements.CourseLayoutId,
+                requirements.CoursePointIds?.ToArray() ?? throw new InvalidDataException("The statistics configuration version is invalid."))
+            : null;
+        return new Contracts.StatisticsConfigurationVersionDTO(version.Id, version.StatisticsItemConfigId, version.StatisticsItemId,
+            version.ValidFromUtc?.UtcDateTime, version.ValidToUtc?.UtcDateTime, version.Distance,
+            (Contracts.StatisticsDistanceMode)version.DistanceMode,
+            StatisticsDurationTransport.Parse(version.ItemMinDuration), StatisticsDurationTransport.Parse(version.ItemMaxDuration),
+            StatisticsDurationTransport.Parse(version.MinDuration), StatisticsDurationTransport.Parse(version.MaxDuration),
+            version.CoursePointStart, version.CoursePointEnd, required, version.ParentConfigId, version.Repetitions)
+        {
+            SessionBestOnly = version.SessionBestOnly,
+            CreatedAtUtc = version.CreatedAtUtc?.UtcDateTime
+        };
+    }
+
     public Task SaveItemAsync(Guid? id, Contracts.SaveStatisticsItemRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
