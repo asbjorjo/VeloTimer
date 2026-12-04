@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.2.0-alpha.2"></a>
+## [2.2.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.2.0-alpha.2) (2026-12-04)
+
+### Features
+
+* **statistics:** warn riders when their transponder battery may be low ([#335](https://www.github.com/asbjorjo/VeloTimer/issues/335)) ([b63974c](https://www.github.com/asbjorjo/VeloTimer/commit/b63974c48026e2185f51c244b699968381b1a4b1))
+
 <a name="2.2.0-alpha.1"></a>
 ## [2.2.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.2.0-alpha.1) (2026-12-04)
 
