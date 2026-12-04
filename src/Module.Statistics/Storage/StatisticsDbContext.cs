@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Service.Recompute;
 
 namespace VeloTime.Module.Statistics.Storage;
 
@@ -39,6 +40,15 @@ public class StatisticsDbContext : BaseDbContext
             e.Property(r => r.LastError).HasMaxLength(2000);
             e.HasIndex(r => new { r.TransponderId, r.Id }).HasDatabaseName("ix_recompute_request_transponder_id");
             e.HasIndex(r => new { r.NotBeforeUtc, r.Id }).HasDatabaseName("ix_recompute_request_not_before_id");
+            // The worker claims in (priority, id) order; without this index every claim sorted the whole backlog.
+            // PostgreSQL-only (claims are): the expression and the filter use snake_case column names.
+            if (Database.IsNpgsql())
+            {
+                e.Property(r => r.ClaimPriority)
+                    .HasComputedColumnSql(RecomputeClaimOrder.PrioritySql, stored: true);
+                e.HasIndex(r => new { r.ClaimPriority, r.Id }).HasDatabaseName("ix_recompute_request_claim")
+                    .HasFilter("transponder_id IS NOT NULL");
+            }
             // Recompute job progress counts the job's remaining requests.
             e.HasIndex(r => r.CausationId).HasDatabaseName("ix_recompute_request_causation");
         });

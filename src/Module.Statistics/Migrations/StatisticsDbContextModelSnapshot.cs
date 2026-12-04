@@ -223,6 +223,12 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("causation_id");
 
+                    b.Property<short>("ClaimPriority")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("smallint")
+                        .HasColumnName("claim_priority")
+                        .HasComputedColumnSql("CASE reason WHEN 'Passing' THEN 0 WHEN 'Replay' THEN 2 ELSE 1 END", true);
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
@@ -267,6 +273,10 @@ namespace VeloTime.Module.Statistics.Migrations
 
                     b.HasIndex("CausationId")
                         .HasDatabaseName("ix_recompute_request_causation");
+
+                    b.HasIndex("ClaimPriority", "Id")
+                        .HasDatabaseName("ix_recompute_request_claim")
+                        .HasFilter("transponder_id IS NOT NULL");
 
                     b.HasIndex("NotBeforeUtc", "Id")
                         .HasDatabaseName("ix_recompute_request_not_before_id");
