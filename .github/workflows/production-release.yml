@@ -1,0 +1,150 @@
+name: Production Release
+
+# Stable releases from master (docs/ci-plan.md, "After the v2 cutover"). A push to master,
+# normally the squash-merged promotion PR from develop, runs the full CI, publishes a stable
+# version (no prerelease label), publishes the Helm charts for it, creates the GitHub
+# Release and merges master back into develop so the next alphas build on the released version.
+#
+# Versionize derives the version from the commits since the last release: a promotion PR
+# titled feat(...) after 2.1.0-alpha.N releases 2.1.0. A manual run can set release_as to
+# force a version; versionize still refuses one below the current version or one whose tag
+# already exists.
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+    inputs:
+      release_as:
+        description: Exact version to release (optional, e.g. 3.0.0)
+        required: false
+        type: string
+        default: ''
+
+# The release bot's own pushes (version commit, chart commit) do nothing here, so they get
+# a group of their own and can't replace a pending release.
+concurrency:
+  group: production-release${{ github.actor == 'velotime-release-bot[bot]' && '-bot' || '' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  # Pushes made with the release bot token trigger workflows, so the publish's own pushes
+  # back to master are skipped by their author (docs/release-bot-setup.md).
+  ci:
+    if: github.actor != 'velotime-release-bot[bot]'
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  publish:
+    needs: ci
+    uses: ./.github/workflows/publish.yml
+    secrets: inherit
+    with:
+      prerelease: ''
+      release-as: ${{ inputs.release_as || '' }}
+
+  charts:
+    needs: publish
+    if: needs.publish.outputs.version != '' && needs.publish.outputs.commit != ''
+    uses: ./.github/workflows/charts-publish.yml
+    secrets: inherit
+    with:
+      ref: ${{ needs.publish.outputs.commit }}
+
+  github-release:
+    needs: [publish, charts]
+    if: needs.publish.outputs.version != '' && needs.publish.outputs.commit != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: '0'
+          ref: ${{ needs.publish.outputs.commit }}
+
+      - name: Setup .NET 10.0
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore .NET tools
+        run: dotnet tool restore
+
+      - name: Get changelog
+        run: |
+          set -e
+          if ! CHANGELOG=$(dotnet tool run versionize -- changelog 2>&1); then
+            echo "::error ::$CHANGELOG"
+            exit 1
+          fi
+          {
+            echo "CHANGELOG<<EOF"
+            printf "%s\n\n" "# What's changed?"
+            echo "$CHANGELOG"
+            echo "EOF"
+          } >> "$GITHUB_ENV"
+
+      - name: Create the GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.publish.outputs.version }}
+          name: v${{ needs.publish.outputs.version }}
+          prerelease: false
+          make_latest: 'true'
+          body: ${{ env.CHANGELOG }}
+
+  # Bring the release commit (stable csproj versions and CHANGELOG) back into develop, so the
+  # next alpha builds on the released version and the next promotion PR has no conflicts.
+  back-merge:
+    needs: [publish, charts]
+    if: needs.publish.outputs.version != '' && needs.publish.outputs.commit != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create release bot token
+        id: release-bot
+        if: vars.RELEASE_BOT_APP_ID != ''
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: '0'
+          ref: develop
+          token: ${{ steps.release-bot.outputs.token || secrets.GITHUB_TOKEN }}
+
+      - name: Setup git
+        run: |
+          git config --local user.email "514378+github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+
+      - name: Merge master into develop
+        env:
+          APP_VERSION: ${{ needs.publish.outputs.version }}
+        run: |
+          set -e
+          for _ in 1 2 3; do
+            git fetch --quiet origin master develop
+            git checkout --quiet -B develop origin/develop
+            if ! git merge --no-ff --no-edit -m "chore(release): merge ${APP_VERSION} from master into develop [skip ci]" origin/master; then
+              git merge --abort || true
+              {
+                echo "### Back-merge needs a hand"
+                echo
+                echo "Merging \`master\` into \`develop\` after ${APP_VERSION} conflicted."
+                echo "Merge it locally, keep the released \`<Version>\` values and CHANGELOG section, and push to \`develop\`."
+              } >> "$GITHUB_STEP_SUMMARY"
+              echo "::error ::master did not merge cleanly into develop; see the job summary."
+              exit 1
+            fi
+            if git push origin HEAD:develop; then exit 0; fi
+          done
+          exit 1

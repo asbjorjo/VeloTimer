@@ -17,7 +17,7 @@
 *** for contributors-url, forks-url, etc. This is an optional, concise syntax you may use.
 *** https://www.markdownguide.org/basic-syntax/#reference-style-links
 -->
-[![Build pre-release](https://github.com/asbjorjo/VeloTimer/actions/workflows/development-release.yml/badge.svg?branch=v2)](https://github.com/asbjorjo/VeloTimer/actions/workflows/development-release.yml)
+[![Build pre-release](https://github.com/asbjorjo/VeloTimer/actions/workflows/development-release.yml/badge.svg?branch=develop)](https://github.com/asbjorjo/VeloTimer/actions/workflows/development-release.yml)
 <br/>
 [![Contributors][contributors-shield]][contributors-url]
 [![Forks][forks-shield]][forks-url]
@@ -299,7 +299,8 @@ not a deployment-wide freshness guarantee.
 <!-- ROADMAP -->
 ## Publishing
 
-Pushes to `v2` automatically run the
+Pushes to `develop` (the development branch, called `v2` until the 2.1.0
+cutover) automatically run the
 [Development Release workflow](.github/workflows/development-release.yml). It first
 runs the full [CI workflow](.github/workflows/ci.yml) (checks, unit, charts,
 PostgreSQL/Valkey integration and the Release publish test) on the pushed commit;
@@ -318,11 +319,11 @@ publishing, the development workflow creates or updates the single
 [rolling alpha prerelease](https://github.com/asbjorjo/VeloTimer/releases/tag/alpha)
 and moves its `alpha` tag to the exact published commit. It is never marked as
 the latest stable release. Failed publishes do not advance the rolling release.
-Helm chart packages are not published by this workflow.
+Helm chart packages are not published by the development workflow.
 
 Development runs are serialized without cancelling active publishing; newer
 pushes may replace pending runs. Publish releases the commit its run tested. If
-`v2` has moved on by the time it starts, or before it has pushed the version
+`develop` has moved on by the time it starts, or before it has pushed the version
 commit and tag (which it does before building anything), it publishes nothing and
 the run for the newer push releases both. The chart image tag commit is rebased
 onto anything merged while the images were built. Version commits, chart tag commits and version
@@ -333,6 +334,17 @@ workflow skips pushes made by the release bot (`velotime-release-bot[bot]`), so
 publishing does not trigger itself. Packages, images and the `alpha`
 tag still use `GITHUB_TOKEN`, which must be allowed to write packages and move
 the `alpha` tag.
+
+Pushes to `master` (the squash-merged promotion PR from `develop`) run the
+[Production Release workflow](.github/workflows/production-release.yml): the full
+CI, then Publish with no prerelease label, so versionize releases the stable
+version (`2.1.0-alpha.N` plus a `feat` commit gives `2.1.0`). It then publishes the
+Helm charts for that version to GHCR (chart version = release version, at
+`oci://ghcr.io/asbjorjo/charts/velotime` and `.../velotime-migration`), creates the `v<version>` GitHub Release
+marked latest, and merges `master` back into `develop` so the next alphas build on
+the released version. A manual run can set `release_as` to force a version;
+versionize refuses one below the current version or one whose tag exists. If the
+back-merge conflicts, the job fails with a summary and the merge is done by hand.
 
 Manual Publish runs remain available: leave `prerelease` empty for the existing
 stable publishing behavior or supply an identifier such as `alpha` or `beta`.
@@ -1433,7 +1445,7 @@ its per-pod init containers against the already-upgraded database.
 
 Every release must run against the schema and topology of the release after it (see
 [the compatibility rule](docs/production-cluster-plan.md#compatibility-rule-for-migrations-and-topology)).
-The `release-compat` check on pull requests into `v2` fails when a new migration drops or
+The `release-compat` check on pull requests into `develop` fails when a new migration drops or
 renames a table, column or schema, makes a column `NOT NULL` (EF calls or raw SQL in
 `Up()`), or when `topology.json` removes or changes a subscription or rule. The pull
 request then ticks one box under **Release compatibility**:

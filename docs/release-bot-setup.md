@@ -2,10 +2,11 @@
 
 The publish workflows push commits and tags back to the repository:
 
-- [publish.yml](../.github/workflows/publish.yml) pushes the `chore(release): …` commit (csproj versions, CHANGELOG.md), the `chore(charts): set image tag to …` commit and the `v<version>` tag to the branch it published from (`v2` for alpha builds).
+- [publish.yml](../.github/workflows/publish.yml) pushes the `chore(release): …` commit (csproj versions, CHANGELOG.md), the `chore(charts): set image tag to …` commit and the `v<version>` tag to the branch it published from (`develop` for alpha builds).
 - [charts-publish.yml](../.github/workflows/charts-publish.yml) pushes the `chore(charts): release charts …` commit to `master`.
+- [production-release.yml](../.github/workflows/production-release.yml) merges `master` back into `develop` after a stable release (`chore(release): merge … from master into develop`).
 
-The built-in `GITHUB_TOKEN` can't bypass a branch ruleset. Once `v2` and `master` require pull requests and passing checks (see [ci-plan.md](ci-plan.md)), those pushes would be rejected. The fix is a small GitHub App, owned by you and installed only on this repository. The workflows ask it for a token that lasts an hour, push with that token, and the ruleset lets the app through.
+The built-in `GITHUB_TOKEN` can't bypass a branch ruleset. Once `develop` and `master` require pull requests and passing checks (see [ci-plan.md](ci-plan.md)), those pushes would be rejected. The fix is a small GitHub App, owned by you and installed only on this repository. The workflows ask it for a token that lasts an hour, push with that token, and the ruleset lets the app through.
 
 Until the app is configured, the workflows keep using `GITHUB_TOKEN`, so this change does nothing on its own.
 
@@ -51,7 +52,7 @@ The ID is a variable rather than a secret because the workflows check it to deci
 
 ## 5. Let the app bypass the rulesets
 
-For each ruleset that protects a branch the workflows push to (today the `main` ruleset on the default branch `master`; later the `v2`/`develop` ruleset from the CI plan):
+For each ruleset that protects a branch the workflows push to (today the `main` ruleset on the default branch `master`; and the `devel` ruleset on `develop`):
 
 1. **Settings → Rules → Rulesets** → open the ruleset.
 2. Under **Bypass list**, click **Add bypass**, choose the app under *Apps*, and keep it at **Always allow**.
@@ -61,7 +62,7 @@ Only the bot bypasses the ruleset. Your own pushes and pull requests stay under 
 
 ## 6. Check that it works
 
-On the next `feat`/`fix` merge into `v2`:
+On the next `feat`/`fix` merge into `develop`:
 
 - The **Publish** job's *Create release bot token* step runs instead of being skipped, and *Push version commit and tag* and *Push chart image tag* succeed.
 - The pushed commits trigger **Development Release** again (pushes made with an app token trigger workflows, unlike `GITHUB_TOKEN` pushes). That run is skipped because the pusher is the release bot (`github.actor` is `velotime-release-bot[bot]`), so publishing doesn't loop. If you give the app another name, update the check in development-release.yml.
