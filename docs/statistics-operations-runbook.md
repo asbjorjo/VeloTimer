@@ -208,7 +208,11 @@ anything with the `ReplayRequestId` (Timing) or `Replay` (Statistics) message pr
 `module-timing-processor-replay` and `module-statistics-processor-replay` Deployments. The Timing replay lane waits
 while more than `Timing:Replay:MaxPendingOutbox` (default 500) events are undelivered in `timing.smb_outbox`, and
 Statistics queues replayed passings with recompute reason `Replay`, claimed after live passings and configuration
-work. The agent sends at most `Agent:Replay:MaxPassingsPerSecond` (default 200) replayed passings per second. A replay
+work. Replayed passings of one transponder widen that transponder's pending `Replay` request instead of adding a row
+each, so the queue holds about one row per replayed transponder however many passings arrive; a claim reads the first
+row of the `ix_recompute_request_claim` index (`claim_priority`, `id`) instead of sorting the queue. Statistics does
+not slow its replay intake when recompute lags: the passing facts are stored either way, and holding the backlog in
+Service Bus instead would run into the topic size quota. Pace a long replay at the agent instead. The agent sends at most `Agent:Replay:MaxPassingsPerSecond` (default 200) replayed passings per second. A replay
 that seems stuck usually means a replay Deployment is scaled to 0 or not running: check the two replay subscriptions'
 active message counts and the replay pods. With KEDA autoscaling (`replay.autoscaling.enabled`) the replay pods are at
 0 while nothing is replayed and start within about 30 seconds of the first replayed passing; `kubectl -n velotime get

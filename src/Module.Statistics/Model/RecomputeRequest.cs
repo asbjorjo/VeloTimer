@@ -26,6 +26,10 @@ public class RecomputeRequest
     /// first, then configuration and admin work, then replays. Indexed with the ID so a claim never sorts the backlog.
     /// </summary>
     public short ClaimPriority { get; private set; }
+    /// <summary>
+    /// What caused the request. Recompute jobs rely on it for <see cref="RecomputeReason.Manual"/>; replayed passings
+    /// share one request per transponder, so a <see cref="RecomputeReason.Replay"/> request keeps only its first cause.
+    /// </summary>
     public Guid? CausationId { get; init; }
     public DateTime CreatedAtUtc { get; init; }
     /// <summary>Failed attempts so far; the worker backs off until <see cref="NotBeforeUtc"/>.</summary>

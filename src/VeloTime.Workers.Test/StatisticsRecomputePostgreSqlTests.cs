@@ -97,6 +97,69 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     }
 
     [PostgreSqlStatisticsFact]
+    public async Task ReplayedPassingsOfATransponderShareOneRequestAndDeriveWhatLivePassingsDo()
+    {
+        await DefineLapAsync();
+        var (replayed, live) = (Guid.NewGuid(), Guid.NewGuid());
+        // Out of order on purpose: the shared request covers the earliest to the latest instant.
+        await ReplayAsync(replayed, 20, 0, 41);
+        await RecordAsync(live, 0, 20, 41);
+
+        await using (var db = Db())
+        {
+            var request = Assert.Single(await db.Set<RecomputeRequest>().Where(r => r.TransponderId == replayed).ToListAsync());
+            Assert.Equal(RecomputeReason.Replay, request.Reason);
+            Assert.Equal(2, request.ClaimPriority);
+            Assert.Equal((Stored(T0), Stored(T0.AddSeconds(41))), (request.FromUtc, request.ToUtc));
+            // Live passings keep one request each.
+            Assert.Equal(3, await db.Set<RecomputeRequest>().CountAsync(r => r.TransponderId == live));
+        }
+
+        Assert.Equal(live, (await StepAsync()).TransponderId);
+        Assert.Equal(replayed, (await StepAsync()).TransponderId);
+        Assert.Equal(RecomputeStepOutcome.Idle, (await StepAsync()).Outcome);
+        await using var verify = Db();
+        var laps = await verify.Set<StatisticsEntry>().GroupBy(e => e.TransponderId)
+            .ToDictionaryAsync(g => g.Key, g => g.OrderBy(e => e.TimeEnd).Select(e => e.Duration).ToList());
+        Assert.Equal(2, laps[replayed].Count);
+        Assert.Equal(laps[live], laps[replayed]);
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task AReplayedPassingNeverWidensARequestBeingRecomputedOrRetrying()
+    {
+        await DefineLapAsync();
+        var rider = Guid.NewGuid();
+        await ReplayAsync(rider, 0);
+
+        // The worker holds the row while it recomputes: a passing arriving meanwhile gets a row of its own.
+        await using (var worker = Db())
+        {
+            await using var claim = await worker.Database.BeginTransactionAsync();
+            await worker.Database.ExecuteSqlAsync($"SELECT id FROM statistics.recompute_request WHERE transponder_id = {rider} FOR UPDATE");
+            await ReplayAsync(rider, 20);
+            await claim.RollbackAsync();
+        }
+        await using (var db = Db())
+            Assert.Equal(2, await db.Set<RecomputeRequest>().CountAsync(r => r.TransponderId == rider));
+
+        // A row backing off after a failure keeps its range; the next passing widens the other, pending one.
+        await using (var db = Db())
+        {
+            var first = await db.Set<RecomputeRequest>().Where(r => r.TransponderId == rider).MinAsync(r => r.Id);
+            await db.Set<RecomputeRequest>().Where(r => r.Id != first && r.TransponderId == rider).ExecuteUpdateAsync(set => set
+                .SetProperty(r => r.Attempts, 1).SetProperty(r => r.NotBeforeUtc, time.GetUtcNow().UtcDateTime.AddMinutes(1)));
+        }
+        await ReplayAsync(rider, 41);
+        await using var verify = Db();
+        var ranges = await verify.Set<RecomputeRequest>().Where(r => r.TransponderId == rider).OrderBy(r => r.Id)
+            .Select(r => new { r.FromUtc, r.ToUtc, r.Attempts }).ToListAsync();
+        Assert.Equal(2, ranges.Count);
+        Assert.Equal((Stored(T0), Stored(T0.AddSeconds(41)), 0), (ranges[0].FromUtc, ranges[0].ToUtc, ranges[0].Attempts));
+        Assert.Equal((Stored(T0.AddSeconds(20)), Stored(T0.AddSeconds(20)), 1), (ranges[1].FromUtc, ranges[1].ToUtc, ranges[1].Attempts));
+    }
+
+    [PostgreSqlStatisticsFact]
     public async Task PassingsDeriveLapsAndAFullReplayChangesNoRowOrId()
     {
         var rider = Guid.NewGuid();
@@ -416,6 +479,24 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
                     T0.AddSeconds(second), false, false, false), CancellationToken.None);
         }
     }
+
+    /// <summary>Records passings through the replay lane (the <see cref="PassingRecordedV1.ReplayHeader"/> is set).</summary>
+    private async Task ReplayAsync(Guid rider, params int[] seconds)
+    {
+        foreach (var second in seconds)
+        {
+            await using var db = Db();
+            await new PassingRecordedHandler(db, new StatisticsRecomputeSignal(), Metrics(), NullLogger<PassingRecordedHandler>.Instance, time)
+            {
+                Context = WorkerHandlerTests.TestConsumerContext.Create(new Dictionary<string, object>
+                    { [PassingRecordedV1.ReplayHeader] = Guid.NewGuid().ToString() })
+            }.OnHandle(new PassingRecordedV1(Guid.NewGuid(), Installation, FinishLoop, rider, T0.AddSeconds(second), false, false, false),
+                CancellationToken.None);
+        }
+    }
+
+    /// <summary>An instant as PostgreSQL stores it (whole microseconds).</summary>
+    private static DateTime Stored(DateTime value) => value.AddTicks(-(value.Ticks % 10));
 
     private async Task<RecomputeStepResult> StepAsync()
     {
