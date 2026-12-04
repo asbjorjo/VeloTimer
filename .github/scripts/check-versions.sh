@@ -21,6 +21,21 @@ while IFS= read -r project; do
   versions["$version"]+="$project"$'\n'
 done < <(git ls-files '*.csproj')
 
+# Prints the newer of two SemVer versions. `sort -V` alone ranks 2.1.0 below 2.1.0-alpha.152,
+# but a release is newer than its prereleases.
+newer_version() {
+  local a="$1" b="$2" a_core="${1%%-*}" b_core="${2%%-*}"
+  if [[ "$a_core" != "$b_core" ]]; then
+    printf '%s\n%s\n' "$a_core" "$b_core" | sort -V | tail -n 1 | grep -qxF "$a_core" && echo "$a" || echo "$b"
+  elif [[ "$a" == "$a_core" ]]; then
+    echo "$a"
+  elif [[ "$b" == "$b_core" ]]; then
+    echo "$b"
+  else
+    printf '%s\n%s\n' "$a" "$b" | sort -V | tail -n 1
+  fi
+}
+
 status=0
 if (( ${#missing[@]} > 0 )); then
   echo "::error ::These projects have no <Version>. Copy the current version from another csproj:"
@@ -47,11 +62,13 @@ fi
 if (( ${#versions[@]} == 1 )); then
   version="${!versions[*]}"
   if tag=$(git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null); then
-    newest=$(printf '%s\n%s\n' "${tag#v}" "$version" | sort -V | tail -n 1)
+    newest=$(newer_version "${tag#v}" "$version")
     if [[ "$tag" != "v$version" && "$newest" == "$version" ]] && git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
       # A promotion squash-merged onto master: the version was released (tagged) on develop,
       # which isn't reachable from master's history, so master's newest reachable tag is older.
-      echo "All projects declare $version, released as v$version (not reachable from HEAD; newest reachable tag is $tag)."
+      # Or develop after the release back-merge: v$version is on master's squash commit, which
+      # git describe ranks behind develop's nearer prerelease tags.
+      echo "All projects declare $version, released as v$version (nearest tag from HEAD is $tag)."
     elif [[ "$tag" != "v$version" ]]; then
       echo "::error ::Projects declare <Version>$version</Version>, but the latest release tag is $tag. Merge or rebase onto the current base branch, or copy ${tag#v}."
       status=1
