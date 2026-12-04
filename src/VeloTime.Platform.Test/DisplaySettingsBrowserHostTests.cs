@@ -198,6 +198,7 @@ public sealed class DisplaySettingsBrowserHostTests
             nameof(IStatisticsAdministrationService.GetItemsAsync) => StatisticsDefinitionSamples.Items,
             nameof(IStatisticsAdministrationService.GetConfigurationsAsync) => StatisticsDefinitionSamples.Configurations,
             nameof(IStatisticsAdministrationService.GetConfigurationVersionsAsync) => StatisticsDefinitionSamples.Versions((Guid)args[0]!),
+            nameof(IStatisticsAdministrationService.SaveItemAsync) or nameof(IStatisticsAdministrationService.SaveConfigurationAsync) => null,
             _ => throw new NotSupportedException(method.Name)
         }));
 

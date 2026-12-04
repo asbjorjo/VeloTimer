@@ -4,14 +4,19 @@
     {
       "date": "2026-12-04",
       "title": {
-        "en": "Version history for statistics configurations",
-        "nb": "Versjonshistorikk for statistikkonfigurasjoner"
+        "en": "Version history and backdated changes for statistics configurations",
+        "nb": "Versjonshistorikk og tilbakedaterte endringer for statistikkonfigurasjoner"
       },
       "items": [
         {
           "audience": "admins",
           "en": "Statistics configurations show their version history: every earlier set of limits, distance and course points, the period it applied to, and what changed. Open it with Version history in the row menu under Statistics, Configurations.",
           "nb": "Statistikkonfigurasjoner viser versjonshistorikken sin: alle tidligere grenser, distanser og banepunkter, perioden de gjaldt for, og hva som ble endret. Åpne den med Versjonshistorikk i radmenyen under Statistikk, Konfigurasjoner."
+        },
+        {
+          "audience": "admins",
+          "en": "Changes to statistics items and configurations can apply from a date in the past instead of from now. Choose From a date under When the change applies; results from that date are recomputed. A new configuration can also start counting from a date instead of all history.",
+          "nb": "Endringer i statistikkelementer og konfigurasjoner kan gjelde fra en dato tilbake i tid i stedet for fra nå. Velg Fra en dato under Når endringen gjelder; resultatene fra den datoen beregnes på nytt. En ny konfigurasjon kan også begynne å telle fra en dato i stedet for hele historikken."
         }
       ]
     },

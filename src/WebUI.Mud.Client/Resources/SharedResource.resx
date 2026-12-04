@@ -1788,4 +1788,15 @@
   <data name="ConfigurationVersionNo" xml:space="preserve"><value>No</value></data>
   <data name="ConfigurationVersionsLoadFailed" xml:space="preserve"><value>The version history could not be loaded.</value></data>
   <data name="NoConfigurationVersions" xml:space="preserve"><value>No versions are recorded for this configuration.</value></data>
+  <data name="DefinitionAppliesFrom" xml:space="preserve"><value>When the change applies</value></data>
+  <data name="DefinitionAppliesFromNow" xml:space="preserve"><value>From now</value></data>
+  <data name="DefinitionAppliesAllHistory" xml:space="preserve"><value>All recorded history</value></data>
+  <data name="DefinitionAppliesFromDate" xml:space="preserve"><value>From a date</value></data>
+  <data name="DefinitionAppliesFromDateLabel" xml:space="preserve"><value>Applies from</value></data>
+  <data name="DefinitionAppliesFromFuture" xml:space="preserve"><value>Choose a time that is not in the future.</value></data>
+  <data name="DefinitionAllHistoryHelp" xml:space="preserve"><value>The configuration counts every recorded passing.</value></data>
+  <data name="DefinitionDatedCreateHelp" xml:space="preserve"><value>Only results that end at or after this time count. Results from this time are computed in the background.</value></data>
+  <data name="DefinitionDatedEditHelp" xml:space="preserve"><value>Every changed value applies from this time, and results from it are recomputed in the background. Earlier results keep the values that held then. Values you leave unchanged keep their history.</value></data>
+  <data name="DefinitionConfigurationNowHelp" xml:space="preserve"><value>Changed limits and Multi settings apply from now. Changed course points (start, end and required points) apply to all history.</value></data>
+  <data name="DefinitionItemNowHelp" xml:space="preserve"><value>Changed distance and limits apply from now. Earlier results keep the values that held then.</value></data>
 </root>

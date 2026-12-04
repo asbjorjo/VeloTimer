@@ -77,6 +77,42 @@ public sealed class StatisticsConfigurationVersionsTransportTests
         await Assert.ThrowsAsync<InvalidDataException>(() => service.GetConfigurationVersionsAsync(configId));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BffSendsValidFromOnCreateAndEffectiveFromOnEditAsUtc(bool update)
+    {
+        var id = Guid.NewGuid();
+        var itemId = Guid.NewGuid();
+        var effective = new DateTime(2026, 10, 1, 6, 0, 0, DateTimeKind.Utc).AddTicks(10);
+        var seen = new List<(string Method, DateTimeOffset? ValidFrom, DateTimeOffset? EffectiveFrom)>();
+        var client = PlatformServiceTests.TestProxy.Create<IStatisticsClient>((method, args) =>
+        {
+            if (method.Name.Contains("StatisticsItem"))
+            {
+                var item = Assert.IsType<SaveStatisticsItemRequest>(args[update ? 1 : 0]);
+                seen.Add((method.Name, null, item.EffectiveFromUtc));
+                return new StatisticsItemDTO { Id = id, Name = "Lap", Description = "", Distance = 250 };
+            }
+            var body = Assert.IsType<SaveStatisticsConfigurationRequest>(args[update ? 1 : 0]);
+            seen.Add((method.Name, body.ValidFromUtc, body.EffectiveFromUtc));
+            return new StatisticsConfigurationDTO { Id = id, StatisticsItemId = body.StatisticsItemId, Type = body.Type,
+                CoursePointStart = body.CoursePointStart, CoursePointEnd = body.CoursePointEnd };
+        });
+        using var cache = new WebUiCacheTestHost(client);
+        var service = cache.StatisticsAdministration(client);
+
+        await service.SaveItemAsync(update ? id : null, new("Lap", "", 250) { EffectiveFromUtc = effective });
+        await service.SaveConfigurationAsync(update ? id : null, new(itemId, Contracts.StatisticsConfigurationType.Simple,
+            Guid.NewGuid(), Guid.NewGuid(), null, null) { ValidFromUtc = effective, EffectiveFromUtc = effective });
+
+        var expected = new DateTimeOffset(effective);
+        Assert.Equal(update ? expected : null, seen[0].EffectiveFrom);
+        Assert.Equal(update ? null : expected, seen[1].ValidFrom);
+        Assert.Equal(update ? expected : null, seen[1].EffectiveFrom);
+        Assert.All(seen.Select(call => call.ValidFrom ?? call.EffectiveFrom).OfType<DateTimeOffset>(), value => Assert.Equal(TimeSpan.Zero, value.Offset));
+    }
+
     private static IStatisticsClient Client(Func<Guid, StatsApi.StatisticsConfigurationVersionDTO[]> list) =>
         PlatformServiceTests.TestProxy.Create<IStatisticsClient>((method, args) =>
         {

@@ -1788,4 +1788,15 @@
   <data name="ConfigurationVersionNo" xml:space="preserve"><value>Nei</value></data>
   <data name="ConfigurationVersionsLoadFailed" xml:space="preserve"><value>Versjonshistorikken kunne ikke lastes inn.</value></data>
   <data name="NoConfigurationVersions" xml:space="preserve"><value>Ingen versjoner er registrert for denne konfigurasjonen.</value></data>
+  <data name="DefinitionAppliesFrom" xml:space="preserve"><value>Når endringen gjelder</value></data>
+  <data name="DefinitionAppliesFromNow" xml:space="preserve"><value>Fra nå</value></data>
+  <data name="DefinitionAppliesAllHistory" xml:space="preserve"><value>Hele den registrerte historikken</value></data>
+  <data name="DefinitionAppliesFromDate" xml:space="preserve"><value>Fra en dato</value></data>
+  <data name="DefinitionAppliesFromDateLabel" xml:space="preserve"><value>Gjelder fra</value></data>
+  <data name="DefinitionAppliesFromFuture" xml:space="preserve"><value>Velg et tidspunkt som ikke er i fremtiden.</value></data>
+  <data name="DefinitionAllHistoryHelp" xml:space="preserve"><value>Konfigurasjonen teller alle registrerte passeringer.</value></data>
+  <data name="DefinitionDatedCreateHelp" xml:space="preserve"><value>Bare resultater som slutter på eller etter dette tidspunktet teller. Resultatene fra dette tidspunktet beregnes i bakgrunnen.</value></data>
+  <data name="DefinitionDatedEditHelp" xml:space="preserve"><value>Alle endrede verdier gjelder fra dette tidspunktet, og resultatene fra det beregnes på nytt i bakgrunnen. Tidligere resultater beholder verdiene som gjaldt da. Verdier du ikke endrer, beholder historikken sin.</value></data>
+  <data name="DefinitionConfigurationNowHelp" xml:space="preserve"><value>Endrede grenser og Multi-innstillinger gjelder fra nå. Endrede banepunkter (start, slutt og påkrevde punkter) gjelder hele historikken.</value></data>
+  <data name="DefinitionItemNowHelp" xml:space="preserve"><value>Endret distanse og grenser gjelder fra nå. Tidligere resultater beholder verdiene som gjaldt da.</value></data>
 </root>
