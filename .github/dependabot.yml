@@ -18,3 +18,35 @@ updates:
     commit-message:
       prefix: "build"
       include: "scope"
+
+  # Security updates only. Dependabot opens security PRs against master (the
+  # default branch, target-branch is ignored for them) and takes their commit
+  # message from the block for the same ecosystem. Without these blocks the PRs
+  # are titled "Bump ..." and fail the PR title check. A limit of 0 turns off
+  # version updates for these ecosystems but keeps security updates.
+  - package-ecosystem: "nuget"
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: "build"
+      include: "scope"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: "build"
+      include: "scope"
+
+  - package-ecosystem: "pip"
+    directory: "/charts/tests"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: "build"
+      include: "scope"
