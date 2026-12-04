@@ -26,6 +26,13 @@
   <data name="NotificationsInfo" xml:space="preserve"><value>Informasjon</value></data>
   <data name="NotificationsWarning" xml:space="preserve"><value>Advarsel</value></data>
   <data name="NotificationsError" xml:space="preserve"><value>Feil</value></data>
+  <data name="NotificationsFacility" xml:space="preserve"><value>Anlegg</value></data>
+  <data name="NotificationsFacilityGlobal" xml:space="preserve"><value>Alle anlegg (felles)</value></data>
+  <data name="NotificationsFacilityGlobalHelp" xml:space="preserve"><value>Et felles varsel når alle i målgruppen, på alle sider.</value></data>
+  <data name="NotificationsFacilityHelp" xml:space="preserve"><value>Vises på anleggets sider og infoskjermer, og for ryttere som har det som hjemmeanlegg.</value></data>
+  <data name="NotificationsUnknownFacility" xml:space="preserve"><value>Ukjent anlegg</value></data>
+  <data name="NotificationsFacilityNotFound" xml:space="preserve"><value>Dette anlegget finnes ikke lenger.</value></data>
+  <data name="NotificationsFacilityRoleOnly" xml:space="preserve"><value>Et varsel for et anlegg kan bare gå til en anleggsrolle.</value></data>
   <data name="NotificationsAudience" xml:space="preserve"><value>Målgruppe</value></data>
   <data name="NotificationsAudienceEveryone" xml:space="preserve"><value>Alle (også anonyme)</value></data>
   <data name="NotificationsAudienceAuthenticated" xml:space="preserve"><value>Innloggede brukere</value></data>
@@ -1298,6 +1305,8 @@
   <data name="DisplaysTitleImage" xml:space="preserve"><value>Tittelbilde</value></data>
   <data name="DisplaysTitleImageHelp" xml:space="preserve"><value>Vises i stedet for tittelteksten.</value></data>
   <data name="DisplaysSubtitle" xml:space="preserve"><value>Undertittel</value></data>
+  <data name="DisplaysShowNotices" xml:space="preserve"><value>Vis varsler for anlegget</value></data>
+  <data name="DisplaysShowNoticesHelp" xml:space="preserve"><value>Anleggets gjeldende varsler til alle vises i bunnteksten i stedet for teksten, eller i en egen stripe når bunnteksten er av. Slå av for å ikke vise varsler på denne skjermen.</value></data>
   <data name="DisplaysShowClock" xml:space="preserve"><value>Vis klokke</value></data>
   <data name="DisplaysHeaderStyle" xml:space="preserve"><value>Bakgrunn for topptekst</value></data>
   <data name="DisplaysHeaderStyleStandard" xml:space="preserve"><value>Standard (mørk)</value></data>

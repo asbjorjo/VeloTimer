@@ -1,0 +1,17 @@
+@namespace VeloTime.WebUI.Mud.Client.Components.Displays
+@using VeloTime.Module.Displays.Interface.Data
+@* The facility's notices in an info-screen footer (issue #213): one segment each, most severe first, coloured by
+   severity; long text is cut with an ellipsis. *@
+<div class="vt-display-facility-notices" role="status">
+    @foreach (var notice in Notices)
+    {
+        <div class="vt-display-facility-notice vt-display-facility-notice-@DisplayFormat.Code(notice.Severity)" @key="notice.Id">
+            <span class="vt-display-facility-notice-title">@notice.Title</span>
+            <span class="vt-display-facility-notice-body">@notice.Body</span>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<DisplayNoticeDTO> Notices { get; set; } = [];
+}

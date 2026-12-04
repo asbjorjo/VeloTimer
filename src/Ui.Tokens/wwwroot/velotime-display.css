@@ -137,6 +137,17 @@ html.vt-display-document, html.vt-display-document > body { margin: 0; height: 1
 
 .vt-display-footer { flex: none; display: flex; align-items: center; gap: 2.4vmin; gap: 2.4cqmin; height: 6vmin; height: 6cqmin; padding: 0 2.5vmin; padding: 0 2.5cqmin; border-top: 1px solid var(--vt-display-line); background: var(--vt-display-surface); font-size: 2vmin; font-size: 2cqmin; color: var(--vt-display-muted); }
 .vt-display-footer-text { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--vt-display-text); }
+/* Facility notices (display.footer.showNotices) take the footer text's place: one segment each, coloured by severity. */
+.vt-display-facility-notices { flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: center; gap: 1vmin; gap: 1cqmin; overflow: hidden; }
+.vt-display-facility-notice {
+    flex: 0 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 1.2vmin; gap: 1.2cqmin; padding: 0.6vmin 1.6vmin; padding: 0.6cqmin 1.6cqmin;
+    border-radius: 0.8vmin; border-radius: 0.8cqmin; font-size: 2.2vmin; font-size: 2.2cqmin; line-height: 1.2; white-space: nowrap; overflow: hidden;
+    background: var(--vt-display-accent); color: #FFFFFF;
+}
+.vt-display-facility-notice-warning { background: #F59E0B; color: #111827; }
+.vt-display-facility-notice-error { background: #B91C1C; color: #FFFFFF; }
+.vt-display-facility-notice-title { flex: none; max-width: 50%; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.vt-display-facility-notice-body { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .vt-display-sponsors { flex: 0 1 auto; min-width: 0; overflow: hidden; display: flex; align-items: center; gap: 2.4vmin; gap: 2.4cqmin; height: 100%; }
 .vt-display-sponsor { display: block; flex: none; height: 4.2vmin; height: 4.2cqmin; width: auto; max-width: 14vw; max-width: 14cqw; object-fit: contain; }
 .vt-display-footer-status { flex: none; display: flex; align-items: center; gap: 2.4vmin; gap: 2.4cqmin; white-space: nowrap; }
