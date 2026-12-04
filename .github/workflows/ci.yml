@@ -187,7 +187,7 @@ jobs:
     name: integration
     if: >-
       github.event_name != 'pull_request' ||
-      (!github.event.pull_request.draft && contains(fromJSON('["develop", "master"]'), github.base_ref))
+      (!github.event.pull_request.draft && contains(fromJSON('["develop", "v2", "master"]'), github.base_ref))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:
@@ -267,7 +267,7 @@ jobs:
     name: release-publish
     if: >-
       github.event_name != 'pull_request' ||
-      (!github.event.pull_request.draft && contains(fromJSON('["develop", "master"]'), github.base_ref))
+      (!github.event.pull_request.draft && contains(fromJSON('["develop", "v2", "master"]'), github.base_ref))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
