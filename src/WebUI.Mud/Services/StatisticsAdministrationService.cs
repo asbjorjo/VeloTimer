@@ -213,6 +213,36 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         return snapshots.Select(snapshot => snapshot.ToContract()).ToArray();
     }
 
+    public Task<IReadOnlyList<Contracts.StatisticsConfigurationVersionDTO>> GetConfigurationVersionsAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
+        var versions = await client.ListStatisticsConfigurationVersionsAsync(id, cancellationToken)
+            ?? throw new InvalidDataException("The statistics configuration versions are missing.");
+        return (IReadOnlyList<Contracts.StatisticsConfigurationVersionDTO>)versions.Select(version => MapVersion(version, id)).ToArray();
+    });
+
+    private static Contracts.StatisticsConfigurationVersionDTO MapVersion(StatisticsConfigurationVersionDTO version, Guid configurationId)
+    {
+        if (version is null || version.Id == Guid.Empty || version.StatisticsItemConfigId != configurationId ||
+            version.StatisticsItemId == Guid.Empty || !Enum.IsDefined((Contracts.StatisticsDistanceMode)version.DistanceMode) ||
+            (version.ValidFromUtc is { } from && version.ValidToUtc is { } to && to <= from))
+            throw new InvalidDataException("The statistics configuration version is invalid.");
+        var required = version.RequiredCoursePoints is { } requirements
+            ? new Contracts.StatisticsRequiredCoursePoints(requirements.CourseLayoutId,
+                requirements.CoursePointIds?.ToArray() ?? throw new InvalidDataException("The statistics configuration version is invalid."))
+            : null;
+        return new Contracts.StatisticsConfigurationVersionDTO(version.Id, version.StatisticsItemConfigId, version.StatisticsItemId,
+            version.ValidFromUtc?.UtcDateTime, version.ValidToUtc?.UtcDateTime, version.Distance,
+            (Contracts.StatisticsDistanceMode)version.DistanceMode,
+            StatisticsDurationTransport.Parse(version.ItemMinDuration), StatisticsDurationTransport.Parse(version.ItemMaxDuration),
+            StatisticsDurationTransport.Parse(version.MinDuration), StatisticsDurationTransport.Parse(version.MaxDuration),
+            version.CoursePointStart, version.CoursePointEnd, required, version.ParentConfigId, version.Repetitions)
+        {
+            SessionBestOnly = version.SessionBestOnly,
+            CreatedAtUtc = version.CreatedAtUtc?.UtcDateTime
+        };
+    }
+
     public Task SaveItemAsync(Guid? id, Contracts.SaveStatisticsItemRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
@@ -221,7 +251,9 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             Name = request.Name, Description = request.Description, Distance = request.Distance,
             DistanceMode = (int?)request.DistanceMode,
             MinDuration = StatisticsDurationTransport.Format(request.MinDuration),
-            MaxDuration = StatisticsDurationTransport.Format(request.MaxDuration)
+            MaxDuration = StatisticsDurationTransport.Format(request.MaxDuration),
+            EffectiveFromUtc = id.HasValue ? Utc(request.EffectiveFromUtc) : null,
+            ApplyToAllHistory = id.HasValue && request.ApplyToAllHistory == true ? true : null
         };
         var response = await cache.WriteAndInvalidateAsync(
             () => id.HasValue ? client.UpdateStatisticsItemAsync(id.Value, body, cancellationToken) : client.CreateStatisticsItemAsync(body, cancellationToken),
@@ -252,7 +284,10 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             {
                 CourseLayoutId = requirements.CourseLayoutId,
                 CoursePointIds = requirements.CoursePointIds?.ToArray()
-            } : null
+            } : null,
+            ValidFromUtc = id.HasValue ? null : Utc(request.ValidFromUtc),
+            EffectiveFromUtc = id.HasValue ? Utc(request.EffectiveFromUtc) : null,
+            ApplyToAllHistory = id.HasValue && request.ApplyToAllHistory == true ? true : null
         };
         var response = await cache.WriteAndInvalidateAsync(
             () => id.HasValue ? client.UpdateStatisticsConfigurationAsync(id.Value, body, cancellationToken) : client.CreateStatisticsConfigurationAsync(body, cancellationToken),
@@ -270,6 +305,11 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         await cache.InvalidateTagAsync(DefinitionsTag, "deleting a statistics configuration");
         return true;
     });
+
+    /// <summary>An effective instant as UTC; an unspecified kind is already UTC (the contract's convention).</summary>
+    private static DateTimeOffset? Utc(DateTime? value) => value is { } time
+        ? new DateTimeOffset(time.Kind == DateTimeKind.Local ? time.ToUniversalTime() : DateTime.SpecifyKind(time, DateTimeKind.Utc))
+        : null;
 
     private static Contracts.StatisticsItemDTO Map(StatisticsItemDTO item, Guid? expectedId = null)
     {

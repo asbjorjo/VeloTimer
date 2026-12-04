@@ -5602,6 +5602,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "applyToAllHistory": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -5653,6 +5659,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "applyToAllHistory": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -5867,6 +5879,13 @@
               "null",
               "boolean"
             ]
+          },
+          "createdAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },

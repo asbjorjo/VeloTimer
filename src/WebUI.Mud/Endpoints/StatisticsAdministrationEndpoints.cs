@@ -47,6 +47,12 @@ internal static class StatisticsAdministrationEndpoints
             Results.Ok(await service.GetItemsAsync(cancellationToken)));
         statistics.MapGet("/configurations", async (IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.GetConfigurationsAsync(cancellationToken)));
+        statistics.MapGet("/configurations/{id:guid}/versions", async (Guid id, HttpContext http, IStatisticsAdministrationService service,
+            CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await service.GetConfigurationVersionsAsync(id, cancellationToken));
+        });
         statistics.MapPost("/items", async (SaveStatisticsItemRequest request, IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
         {
             await service.SaveItemAsync(null, request, cancellationToken);

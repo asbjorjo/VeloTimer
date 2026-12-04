@@ -89,6 +89,8 @@ internal static class StatisticsDefinitionEndpoints
             if (item is null) return TypedResults.NotFound();
             var mode = request.DistanceMode ?? item.DistanceMode;
             if (ValidateItem(request, mode) is { } error) return Invalid(error);
+            if (request.ApplyToAllHistory == true && request.EffectiveFromUtc is not null)
+                return Invalid("Use either ApplyToAllHistory or EffectiveFromUtc, not both.");
             var configs = await storage.Set<StatisticsItemConfig>()
                 .Where(config => config.StatisticsItemId == id).ToListAsync(cancellationToken);
             if (configs.Any(config => StatisticsDurationBounds.Effective(request.MinDuration, request.MaxDuration,
@@ -114,8 +116,10 @@ internal static class StatisticsDefinitionEndpoints
             item.Description = request.Description ?? "";
             item.Distance = request.Distance;
             item.DistanceMode = mode;
-            await StatisticsConfigVersioning.ApplyItemFromAsync(storage, before, item, EffectiveFrom(request.EffectiveFromUtc),
-                DateTime.UtcNow, cancellationToken);
+            // A dated edit (or one for all history) sets the submitted values in every version it reaches.
+            var allHistory = request.ApplyToAllHistory == true;
+            await StatisticsConfigVersioning.ApplyItemFromAsync(storage, before, item, allHistory ? null : EffectiveFrom(request.EffectiveFromUtc),
+                DateTime.UtcNow, cancellationToken, overwrite: allHistory || request.EffectiveFromUtc is not null);
             cacheKeys = configs.SelectMany(CacheKeysFor).ToArray();
             await storage.SaveChangesAsync(cancellationToken);
             await storage.Database.CurrentTransaction!.CommitAsync(cancellationToken);
@@ -265,6 +269,8 @@ internal static class StatisticsDefinitionEndpoints
             if (config.StatisticsItemId != existingItemId)
                 return Conflict("The configuration moved to another item. Retry with current state.");
             if (ToDto(config).Type != request.Type) return Invalid("Configuration type cannot be changed.");
+            if (request.ApplyToAllHistory == true && request.EffectiveFromUtc is not null)
+                return Invalid("Use either ApplyToAllHistory or EffectiveFromUtc, not both.");
             // Results are identified by their configuration and item, so moving one is a new definition.
             if (request.StatisticsItemId != config.StatisticsItemId)
                 return Conflict("A configuration cannot move to another item. Create a new configuration instead.");
@@ -298,7 +304,7 @@ internal static class StatisticsDefinitionEndpoints
             cacheKeys = oldCacheKeys.Concat(CacheKeysFor(config)).ToArray();
             // Without an effective date, changed course points apply to all history and other values from now.
             await StatisticsConfigVersioning.ApplyEditAsync(storage, before, StatisticsConfigVersioning.Snapshot(config.StatisticsItem, config),
-                request.EffectiveFromUtc, DateTime.UtcNow, cancellationToken);
+                request.EffectiveFromUtc, DateTime.UtcNow, cancellationToken, allHistory: request.ApplyToAllHistory == true);
             await storage.SaveChangesAsync(cancellationToken);
             await storage.Database.CurrentTransaction!.CommitAsync(cancellationToken);
             return TypedResults.Ok(ToDto(config));
@@ -320,7 +326,10 @@ internal static class StatisticsDefinitionEndpoints
                 version.CoursePointEnd == Guid.Empty ? null : version.CoursePointEnd,
                 version.RequiredCoursePointIds.Length == 0 ? null : new(version.RequiredCourseLayoutId, version.RequiredCoursePointIds.ToArray()),
                 version.ParentConfigId, version.Repetitions)
-            { SessionBestOnly = version.ParentConfigId is null ? null : version.SessionBestOnly })
+            {
+                SessionBestOnly = version.ParentConfigId is null ? null : version.SessionBestOnly,
+                CreatedAtUtc = Utc(version.CreatedAtUtc)
+            })
             .ToList());
 
     /// <summary>Serializes definition edits of one item (and its configurations' version histories).</summary>

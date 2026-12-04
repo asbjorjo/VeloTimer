@@ -184,7 +184,7 @@ public sealed class DisplaySettingsBrowserHostTests
             nameof(IInfrastructureAdministrationService.GetPassingReplaysAsync) => (IReadOnlyList<PassingReplayRequestDTO>)[],
             _ => throw new NotSupportedException(method.Name)
         }));
-        builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<IStatisticsAdministrationService>((method, _) => method.Name switch
+        builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<IStatisticsAdministrationService>((method, args) => method.Name switch
         {
             nameof(IStatisticsAdministrationService.GetRecomputeOverviewAsync) => new Stats.RecomputeOverviewDTO(
                 new Stats.RecomputeBacklogDTO(42, 1, 1, DateTimeOffset.UtcNow.AddMinutes(-12), "HttpRequestException: timing unavailable", [], 3, 0, null),
@@ -194,6 +194,11 @@ public sealed class DisplaySettingsBrowserHostTests
                     new(Guid.NewGuid(), null, null, null, null, null, null, DateTimeOffset.UtcNow.AddDays(-2),
                         Stats.RecomputeJobStatus.Completed, 800, 0, 0, null, DateTimeOffset.UtcNow.AddDays(-2).AddMinutes(30))
                 ]),
+            // Statistics definitions (/admin/statistics/configurations) with a version history.
+            nameof(IStatisticsAdministrationService.GetItemsAsync) => StatisticsDefinitionSamples.Items,
+            nameof(IStatisticsAdministrationService.GetConfigurationsAsync) => StatisticsDefinitionSamples.Configurations,
+            nameof(IStatisticsAdministrationService.GetConfigurationVersionsAsync) => StatisticsDefinitionSamples.Versions((Guid)args[0]!),
+            nameof(IStatisticsAdministrationService.SaveItemAsync) or nameof(IStatisticsAdministrationService.SaveConfigurationAsync) => null,
             _ => throw new NotSupportedException(method.Name)
         }));
 
@@ -901,9 +906,86 @@ public sealed class DisplaySettingsBrowserHostTests
             GetFacilitiesAsync(cancellationToken);
         public Task<IEnumerable<FacilityView>> GetFacilitiesAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IEnumerable<FacilityView>>([new FacilityView { Id = FacilityId, Name = "Harness Arena", TimeZone = "Europe/Oslo" }]);
-        public Task<IEnumerable<CourseLayoutView>> GetFacilityLayoutsAsync(Guid facilityId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IEnumerable<CourseLayoutView>> GetFacilityLayoutsAsync(Guid facilityId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IEnumerable<CourseLayoutView>>(facilityId == FacilityId ? [StatisticsDefinitionSamples.Layout] : []);
         public Task<IEnumerable<InstallationView>> GetInstallationsAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<CourseLayoutDetailView> GetCourseLayoutDetailAsync(Guid layoutId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<CourseLayoutDetailView> GetCourseLayoutDetailAsync(Guid layoutId, CancellationToken cancellationToken = default) =>
+            layoutId == StatisticsDefinitionSamples.Layout.Id ? Task.FromResult(StatisticsDefinitionSamples.LayoutDetail) : throw new NotSupportedException();
+    }
+
+    /// <summary>One 250 m layout (Finish → 100 m → Pursuit A → Finish), a lap and a 4-lap configuration, and the lap's three versions.</summary>
+    private static class StatisticsDefinitionSamples
+    {
+        private static readonly Guid Finish = Guid.Parse("0000000a-0000-0000-0000-000000000001");
+        private static readonly Guid Hundred = Guid.Parse("0000000a-0000-0000-0000-000000000002");
+        private static readonly Guid PursuitA = Guid.Parse("0000000a-0000-0000-0000-000000000003");
+        private static readonly Guid LapItem = Guid.Parse("0000000b-0000-0000-0000-000000000001");
+        private static readonly Guid KiloItem = Guid.Parse("0000000b-0000-0000-0000-000000000002");
+        private static readonly Guid LapConfig = Guid.Parse("0000000c-0000-0000-0000-000000000001");
+        private static readonly Guid KiloConfig = Guid.Parse("0000000c-0000-0000-0000-000000000002");
+        private static readonly Guid LayoutId = Guid.Parse("0000000d-0000-0000-0000-000000000001");
+        private static readonly (Guid Id, string Name, Guid Start, string StartName, Guid End, string EndName, double Distance)[] Segments =
+        [
+            (Guid.NewGuid(), "Finish - 100 m", Finish, "Finish", Hundred, "100 m", 100),
+            (Guid.NewGuid(), "100 m - Pursuit A", Hundred, "100 m", PursuitA, "Pursuit A", 25),
+            (Guid.NewGuid(), "Pursuit A - Finish", PursuitA, "Pursuit A", Finish, "Finish", 125),
+        ];
+
+        internal static CourseLayoutView Layout { get; } = new()
+        {
+            Id = LayoutId,
+            Segments = Segments.Select((segment, order) => new SegmentView
+            {
+                Id = segment.Id, Name = segment.Name, StartName = segment.StartName, EndName = segment.EndName, Distance = segment.Distance, Order = order
+            }).ToList()
+        };
+
+        internal static CourseLayoutDetailView LayoutDetail { get; } = new()
+        {
+            Id = LayoutId,
+            Segments = Segments.Select((segment, order) => new SegmentDetailView
+            {
+                Id = segment.Id, Distance = segment.Distance, Order = order,
+                StartPoint = new() { Id = segment.Start, Name = segment.StartName },
+                EndPoint = new() { Id = segment.End, Name = segment.EndName }
+            }).ToList()
+        };
+
+        internal static IReadOnlyList<Stats.StatisticsItemDTO> Items { get; } =
+        [
+            new(LapItem, "Lap 250 m", "One lap", 250, TimeSpan.FromSeconds(10), null),
+            new(KiloItem, "1000 m", "Four laps", 1000, null, null),
+        ];
+
+        internal static IReadOnlyList<Stats.StatisticsConfigurationDTO> Configurations { get; } =
+        [
+            new(LapConfig, LapItem, Stats.StatisticsConfigurationType.Simple, Finish, Finish, null, null, TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(25))
+            {
+                RequiredCoursePoints = new(LayoutId, [Hundred, PursuitA])
+            },
+            new(KiloConfig, KiloItem, Stats.StatisticsConfigurationType.Multi, null, null, LapConfig, 4, null, null) { SessionBestOnly = false },
+        ];
+
+        internal static IReadOnlyList<Stats.StatisticsConfigurationVersionDTO> Versions(Guid configurationId)
+        {
+            var october = new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc);
+            var november = new DateTime(2026, 11, 20, 17, 30, 0, DateTimeKind.Utc);
+            if (configurationId == KiloConfig)
+                return [Version(KiloConfig, KiloItem, null, null, 1000, null, null, null, null, october) with { ParentConfigId = LapConfig, Repetitions = 4, SessionBestOnly = false }];
+            return
+            [
+                Version(LapConfig, LapItem, null, october, 250, null, null, null, TimeSpan.FromSeconds(30), october.AddDays(-20)),
+                Version(LapConfig, LapItem, october, november, 250, TimeSpan.FromSeconds(10), null, null, TimeSpan.FromSeconds(25), october),
+                Version(LapConfig, LapItem, november, null, 250, TimeSpan.FromSeconds(10), null, TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(25), november),
+            ];
+        }
+
+        private static Stats.StatisticsConfigurationVersionDTO Version(Guid config, Guid item, DateTime? from, DateTime? to, float distance,
+            TimeSpan? itemMin, TimeSpan? itemMax, TimeSpan? min, TimeSpan? max, DateTime created) =>
+            new(Guid.NewGuid(), config, item, from, to, distance, Stats.StatisticsDistanceMode.Fixed, itemMin, itemMax, min, max,
+                item == LapItem ? Finish : null, item == LapItem ? Finish : null,
+                item == LapItem ? new(LayoutId, [Hundred, PursuitA]) : null, null, null)
+            { CreatedAtUtc = created };
     }
 
     public sealed class FakeStatisticsService : IStatisticsService

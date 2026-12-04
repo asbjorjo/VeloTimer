@@ -1773,4 +1773,31 @@
   <data name="AgentCodeCopied" xml:space="preserve"><value>Koden er kopiert.</value></data>
   <data name="AgentCodeCopyFailed" xml:space="preserve"><value>Kunne ikke kopiere koden. Merk den og kopier den selv.</value></data>
   <data name="AgentChangeConflict" xml:space="preserve"><value>Agenten ble endret i mellomtiden. Last inn siden på nytt og prøv igjen.</value></data>
+  <data name="ConfigurationHistory" xml:space="preserve"><value>Versjonshistorikk</value></data>
+  <data name="ConfigurationHistoryHelp" xml:space="preserve"><value>Hver endring lager en datert versjon, og hvert resultat bruker versjonen som gjaldt da det sluttet. Udaterte endringer av banepunkter gjelder hele historikken, så de vises i alle versjoner.</value></data>
+  <data name="ConfigurationVersionCurrent" xml:space="preserve"><value>Gjeldende</value></data>
+  <data name="ConfigurationVersionChanged" xml:space="preserve"><value>Endret</value></data>
+  <data name="ConfigurationVersionRecorded" xml:space="preserve"><value>Lagret {0}</value></data>
+  <data name="ConfigurationVersionPeriod" xml:space="preserve"><value>{0} til {1}</value></data>
+  <data name="ConfigurationVersionStartOfHistory" xml:space="preserve"><value>Starten av historikken</value></data>
+  <data name="ConfigurationVersionNoEnd" xml:space="preserve"><value>nå</value></data>
+  <data name="ConfigurationVersionItemLimits" xml:space="preserve"><value>Elementets grenser</value></data>
+  <data name="ConfigurationVersionLimits" xml:space="preserve"><value>Konfigurasjonens grenser</value></data>
+  <data name="ConfigurationVersionRequiredPoints" xml:space="preserve"><value>Påkrevde punkter</value></data>
+  <data name="ConfigurationVersionYes" xml:space="preserve"><value>Ja</value></data>
+  <data name="ConfigurationVersionNo" xml:space="preserve"><value>Nei</value></data>
+  <data name="ConfigurationVersionsLoadFailed" xml:space="preserve"><value>Versjonshistorikken kunne ikke lastes inn.</value></data>
+  <data name="NoConfigurationVersions" xml:space="preserve"><value>Ingen versjoner er registrert for denne konfigurasjonen.</value></data>
+  <data name="DefinitionAppliesFrom" xml:space="preserve"><value>Når endringen gjelder</value></data>
+  <data name="DefinitionAppliesFromNow" xml:space="preserve"><value>Fra nå</value></data>
+  <data name="DefinitionAppliesAllHistory" xml:space="preserve"><value>Hele den registrerte historikken</value></data>
+  <data name="DefinitionAppliesFromDate" xml:space="preserve"><value>Fra en dato</value></data>
+  <data name="DefinitionAppliesFromDateLabel" xml:space="preserve"><value>Gjelder fra</value></data>
+  <data name="DefinitionAppliesFromFuture" xml:space="preserve"><value>Velg et tidspunkt som ikke er i fremtiden.</value></data>
+  <data name="DefinitionAllHistoryHelp" xml:space="preserve"><value>Konfigurasjonen teller alle registrerte passeringer.</value></data>
+  <data name="DefinitionDatedCreateHelp" xml:space="preserve"><value>Bare resultater som slutter på eller etter dette tidspunktet teller. Resultatene fra dette tidspunktet beregnes i bakgrunnen.</value></data>
+  <data name="DefinitionDatedEditHelp" xml:space="preserve"><value>Alle verdiene i skjemaet gjelder fra dette tidspunktet, også verdier du ikke endret, så tidligere verdier fra dette tidspunktet erstattes. Resultatene fra dette tidspunktet beregnes på nytt i bakgrunnen; tidligere resultater beholder verdiene som gjaldt da.</value></data>
+  <data name="DefinitionConfigurationNowHelp" xml:space="preserve"><value>Endrede grenser og Multi-innstillinger gjelder fra nå. Endrede banepunkter (start, slutt og påkrevde punkter) gjelder hele historikken.</value></data>
+  <data name="DefinitionItemNowHelp" xml:space="preserve"><value>Endret distanse og grenser gjelder fra nå. Tidligere resultater beholder verdiene som gjaldt da.</value></data>
+  <data name="DefinitionAllHistoryEditHelp" xml:space="preserve"><value>Alle verdiene i skjemaet erstatter verdiene i alle tidligere versjoner, og alle resultater beregnes på nytt i bakgrunnen.</value></data>
 </root>

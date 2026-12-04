@@ -2,6 +2,25 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-04",
+      "title": {
+        "en": "Version history and backdated changes for statistics configurations",
+        "nb": "Versjonshistorikk og tilbakedaterte endringer for statistikkonfigurasjoner"
+      },
+      "items": [
+        {
+          "audience": "admins",
+          "en": "Statistics configurations show their version history: every earlier set of limits, distance and course points, the period it applied to, and what changed. Open it with Version history in the row menu under Statistics, Configurations.",
+          "nb": "Statistikkonfigurasjoner viser versjonshistorikken sin: alle tidligere grenser, distanser og banepunkter, perioden de gjaldt for, og hva som ble endret. Åpne den med Versjonshistorikk i radmenyen under Statistikk, Konfigurasjoner."
+        },
+        {
+          "audience": "admins",
+          "en": "Changes to statistics items and configurations can apply to all history or from a date in the past instead of from now, so you can replace old limits with new ones. Choose under When the change applies; results from then are recomputed. A new configuration can also start counting from a date instead of all history.",
+          "nb": "Endringer i statistikkelementer og konfigurasjoner kan gjelde hele historikken eller fra en dato tilbake i tid i stedet for fra nå, så du kan erstatte gamle grenser med nye. Velg under Når endringen gjelder; resultatene fra da beregnes på nytt. En ny konfigurasjon kan også begynne å telle fra en dato i stedet for hele historikken."
+        }
+      ]
+    },
+    {
       "date": "2026-12-03",
       "title": {
         "en": "Result threshold, hidden panel titles and km distances on info screens, faster latest results and all configurations on Results",

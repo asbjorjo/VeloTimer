@@ -1773,4 +1773,31 @@
   <data name="AgentCodeCopied" xml:space="preserve"><value>Code copied.</value></data>
   <data name="AgentCodeCopyFailed" xml:space="preserve"><value>Could not copy the code. Select it and copy it by hand.</value></data>
   <data name="AgentChangeConflict" xml:space="preserve"><value>The agent changed in the meantime. Reload the page and try again.</value></data>
+  <data name="ConfigurationHistory" xml:space="preserve"><value>Version history</value></data>
+  <data name="ConfigurationHistoryHelp" xml:space="preserve"><value>Every change creates a dated version, and each result uses the version that held when it ended. Undated changes to course points apply to all history, so they show in every version.</value></data>
+  <data name="ConfigurationVersionCurrent" xml:space="preserve"><value>Current</value></data>
+  <data name="ConfigurationVersionChanged" xml:space="preserve"><value>Changed</value></data>
+  <data name="ConfigurationVersionRecorded" xml:space="preserve"><value>Saved {0}</value></data>
+  <data name="ConfigurationVersionPeriod" xml:space="preserve"><value>{0} to {1}</value></data>
+  <data name="ConfigurationVersionStartOfHistory" xml:space="preserve"><value>Start of history</value></data>
+  <data name="ConfigurationVersionNoEnd" xml:space="preserve"><value>now</value></data>
+  <data name="ConfigurationVersionItemLimits" xml:space="preserve"><value>Item limits</value></data>
+  <data name="ConfigurationVersionLimits" xml:space="preserve"><value>Configuration limits</value></data>
+  <data name="ConfigurationVersionRequiredPoints" xml:space="preserve"><value>Required points</value></data>
+  <data name="ConfigurationVersionYes" xml:space="preserve"><value>Yes</value></data>
+  <data name="ConfigurationVersionNo" xml:space="preserve"><value>No</value></data>
+  <data name="ConfigurationVersionsLoadFailed" xml:space="preserve"><value>The version history could not be loaded.</value></data>
+  <data name="NoConfigurationVersions" xml:space="preserve"><value>No versions are recorded for this configuration.</value></data>
+  <data name="DefinitionAppliesFrom" xml:space="preserve"><value>When the change applies</value></data>
+  <data name="DefinitionAppliesFromNow" xml:space="preserve"><value>From now</value></data>
+  <data name="DefinitionAppliesAllHistory" xml:space="preserve"><value>All recorded history</value></data>
+  <data name="DefinitionAppliesFromDate" xml:space="preserve"><value>From a date</value></data>
+  <data name="DefinitionAppliesFromDateLabel" xml:space="preserve"><value>Applies from</value></data>
+  <data name="DefinitionAppliesFromFuture" xml:space="preserve"><value>Choose a time that is not in the future.</value></data>
+  <data name="DefinitionAllHistoryHelp" xml:space="preserve"><value>The configuration counts every recorded passing.</value></data>
+  <data name="DefinitionDatedCreateHelp" xml:space="preserve"><value>Only results that end at or after this time count. Results from this time are computed in the background.</value></data>
+  <data name="DefinitionDatedEditHelp" xml:space="preserve"><value>Every value in the form applies from this time, also values you did not change, so earlier values from this time on are replaced. Results from this time are recomputed in the background; earlier results keep the values that held then.</value></data>
+  <data name="DefinitionConfigurationNowHelp" xml:space="preserve"><value>Changed limits and Multi settings apply from now. Changed course points (start, end and required points) apply to all history.</value></data>
+  <data name="DefinitionItemNowHelp" xml:space="preserve"><value>Changed distance and limits apply from now. Earlier results keep the values that held then.</value></data>
+  <data name="DefinitionAllHistoryEditHelp" xml:space="preserve"><value>Every value in the form replaces the values of every earlier version, and all results are recomputed in the background.</value></data>
 </root>

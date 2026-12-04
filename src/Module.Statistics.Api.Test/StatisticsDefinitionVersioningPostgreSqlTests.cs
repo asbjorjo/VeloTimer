@@ -157,6 +157,66 @@ public sealed class StatisticsDefinitionVersioningPostgreSqlTests
     }
 
     [PublicStatisticsPostgreSqlFact]
+    public async Task DatedEditSetsCurrentValuesInEarlierVersionsAndKeepsItemValues()
+    {
+        await using var h = await Harness.Create();
+        var item = await h.CreateItem();
+        var config = await h.CreateConfig(item.Id);
+        var later = X.AddHours(1);
+        // History: unbounded until X, 30 s until later, 25 s from later; the item distance changes at later.
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ConfigUrl(config.Id),
+            ConfigRequest(item.Id) with { MaxDuration = TimeSpan.FromSeconds(30), EffectiveFromUtc = X })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ConfigUrl(config.Id),
+            ConfigRequest(item.Id) with { MaxDuration = TimeSpan.FromSeconds(25), EffectiveFromUtc = later })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ItemUrl(item.Id),
+            new SaveStatisticsItemRequest("Lap", "", 333) { EffectiveFromUtc = later })).StatusCode);
+        await h.ClearRequests();
+
+        // Submitting the current 25 s from X replaces the 30 s; the item's later distance stays dated.
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ConfigUrl(config.Id),
+            ConfigRequest(item.Id) with { MaxDuration = TimeSpan.FromSeconds(25), EffectiveFromUtc = X })).StatusCode);
+        var versions = await h.Versions(config.Id);
+        Assert.Equal([(null, X, 250f, (TimeSpan?)null), (X, later, 250f, TimeSpan.FromSeconds(25)), (later, null, 333f, TimeSpan.FromSeconds(25))],
+            versions.Select(v => (v.ValidFromUtc, v.ValidToUtc, v.Distance, v.MaxDuration)).ToList());
+        Assert.Contains(await h.Requests(), r => r.FromUtc == X && r.Reason == RecomputeReason.Definition);
+
+        // The same dated edit again changes nothing and schedules nothing.
+        await h.ClearRequests();
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ConfigUrl(config.Id),
+            ConfigRequest(item.Id) with { MaxDuration = TimeSpan.FromSeconds(25), EffectiveFromUtc = X })).StatusCode);
+        Assert.Equal(3, (await h.Versions(config.Id)).Count);
+        Assert.Empty(await h.Requests());
+    }
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task AllHistoryEditSetsSubmittedValuesInEveryVersion()
+    {
+        await using var h = await Harness.Create();
+        var item = await h.CreateItem();
+        var config = await h.CreateConfig(item.Id);
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ConfigUrl(config.Id),
+            ConfigRequest(item.Id) with { MaxDuration = TimeSpan.FromSeconds(30), EffectiveFromUtc = X })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ItemUrl(item.Id),
+            new SaveStatisticsItemRequest("Lap", "", 250, TimeSpan.FromSeconds(9)) { EffectiveFromUtc = X })).StatusCode);
+        await h.ClearRequests();
+
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ConfigUrl(config.Id),
+            ConfigRequest(item.Id) with { MaxDuration = TimeSpan.FromSeconds(30), ApplyToAllHistory = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ItemUrl(item.Id),
+            new SaveStatisticsItemRequest("Lap", "", 250, TimeSpan.FromSeconds(9)) { ApplyToAllHistory = true })).StatusCode);
+
+        var versions = await h.Versions(config.Id);
+        Assert.Equal(2, versions.Count);
+        Assert.All(versions, v => Assert.Equal((TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(9)), (v.MaxDuration!.Value, v.ItemMinDuration!.Value)));
+        Assert.Contains(await h.Requests(), r => r.FromUtc is null && r.Reason == RecomputeReason.Definition);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await h.Client.PutAsJsonAsync(ConfigUrl(config.Id),
+            ConfigRequest(item.Id) with { ApplyToAllHistory = true, EffectiveFromUtc = X })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await h.Client.PutAsJsonAsync(ItemUrl(item.Id),
+            new SaveStatisticsItemRequest("Lap", "", 250) { ApplyToAllHistory = true, EffectiveFromUtc = X })).StatusCode);
+    }
+
+    [PublicStatisticsPostgreSqlFact]
     public async Task PositiveWholeMicrosecondValidationAndWriteAuthorization()
     {
         await using var h = await Harness.Create();
