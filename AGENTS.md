@@ -18,7 +18,7 @@ VeloTimer is a competitive cycling race timing system built as .NET 10 microserv
 
 ## Working In The Repository
 
-- Build and test baseline: `dotnet test --logger "trx" /p:CollectCoverage=true /p:CoverletOutputFormat=lcov` and `dotnet build --configuration Release`. [CI](.github/workflows/ci.yml) runs version checks, unit tests and chart checks on every pull request, and the PostgreSQL/Valkey integration suite on ready PRs into `v2` and `master`; `ci-ok` is the required check. See [docs/ci-plan.md](docs/ci-plan.md) and the [publish workflow](.github/workflows/publish.yml).
+- Build and test baseline: `dotnet test --logger "trx" /p:CollectCoverage=true /p:CoverletOutputFormat=lcov` and `dotnet build --configuration Release`. [CI](.github/workflows/ci.yml) runs version checks, unit tests and chart checks on every pull request, and the PostgreSQL/Valkey integration suite on ready PRs into `develop` and `master`; `ci-ok` is the required check. See [docs/ci-plan.md](docs/ci-plan.md) and the [publish workflow](.github/workflows/publish.yml).
 - Test projects: `src/VeloTime.Module.Timing.Test/`, `src/VeloTime.Module.Facilities.Test/`, `src/VeloTime.Module.Statistics.Test/`, `src/Module.Timing.Api.Test/`, `src/Module.Facilities.Api.Test/`, `src/Module.Statistics.Api.Test/`, `src/Module.Profiles.Api.Test/`, `src/Module.Notifications.Api.Test/`, `src/Module.Displays.Api.Test/`, `src/Module.Access.Api.Test/`, `src/VeloTime.Platform.Test/`, and `src/VeloTime.Workers.Test/`. Start with targeted checks; use [TransponderTest.cs](src/VeloTime.Module.Timing.Test/TransponderTest.cs) for a domain-test example. The JavaScript tests are `node --test src/VeloTime.Platform.Test/RegistrationDates.test.mjs src/VeloTime.Platform.Test/DisplayScreen.test.mjs`. CI test runs need `OIDC_AUDIENCE=https://build.invalid`; PostgreSQL is required for tests that exercise database integration.
 - For concrete implementations, follow [TimingEndpoints.cs](src/Module.Timing.Api/Endpoints/TimingEndpoints.cs) for route grouping, [TransponderEndpoints.cs](src/Module.Timing.Api/Endpoints/TransponderEndpoints.cs) for typed results, [PassingObservedHandler.cs](src/Module.Timing.Processor/Handlers/PassingObservedHandler.cs) for message consumers, [InstallationMapper.cs](src/Module.Timing/Mapping/InstallationMapper.cs) for entity-to-contract mapping, and [Module.Timing/HostingExtensions.cs](src/Module.Timing/HostingExtensions.cs) for module registration.
 - Package versions are centrally managed in [Directory.Packages.props](Directory.Packages.props); avoid adding per-project versions unless a project has an established exception.
@@ -59,7 +59,7 @@ Step-by-step procedures live as agent skills in [.claude/skills/](.claude/skills
 
 ### Releases
 
-Releases are cut by the [publish workflow](.github/workflows/publish.yml), which runs Versionize to bump `<Version>` and write [CHANGELOG.md](CHANGELOG.md) from Conventional Commits. Pushes to `v2` publish development prereleases. Do not run Versionize, edit `CHANGELOG.md`, or bump versions by hand.
+Releases are cut by the [publish workflow](.github/workflows/publish.yml), which runs Versionize to bump `<Version>` and write [CHANGELOG.md](CHANGELOG.md) from Conventional Commits. Pushes to `develop` publish development prereleases; pushes to `master` (promotion PRs from `develop`) publish stable releases. Do not run Versionize, edit `CHANGELOG.md`, or bump versions by hand.
 
 ## Time and Unit Conventions
 
@@ -78,7 +78,7 @@ The shared architecture and conventions in this file remain the source of truth.
 
 ## Git Workflow
 
-- `v2` is the development branch and the default base for new work; `master` is the release branch. Base on `master` only when explicitly asked.
+- `develop` is the development branch and the default base for new work (it was called `v2` until the 2.1.0 cutover); `master` is the release branch. Base on `master` only when explicitly asked.
 - Before making changes, start each independent session in a separate Git worktree on a dedicated branch based on the appropriate up-to-date base branch, for example `git worktree add -b <branch> <separate-path> <base-ref>`. Run edits, builds, tests, and commits from that worktree so multiple sessions can work in parallel without sharing working files or an index. Do not make changes directly on the default branch.
 - Reuse the session's assigned worktree for sequential specialist handoffs. Parallel editing specialists must use separate worktrees and branches; the Coordinator integrates their commits explicitly. Read-only reviews do not require a new worktree.
 - Preserve existing worktrees and uncommitted changes belonging to users or other sessions. Do not switch their branches, stage their files, or remove their worktrees.

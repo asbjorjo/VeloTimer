@@ -1,14 +1,14 @@
 name: CI
 
 # Tests and checks for every pull request and for pushes to the deploying branches
-# (v2 via development-release.yml, master via production-release.yml).
+# (develop via development-release.yml, master via production-release.yml).
 # See docs/ci-plan.md. `ci-ok` is the single required check: it fails unless every
 # job it depends on succeeded or was skipped on purpose.
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  # Pushes to v2 and master run CI through development-release.yml and
+  # Pushes to develop and master run CI through development-release.yml and
   # production-release.yml, which publish only when it passes.
   workflow_call:
   workflow_dispatch:
@@ -28,11 +28,11 @@ env:
 jobs:
   checks:
     name: checks
-    # The draft v2 -> master PR is updated by every push to v2, which Development Release has
+    # The draft develop -> master PR is updated by every push to develop, which Development Release has
     # already tested with the full suite. It runs CI once it is marked ready for review.
     if: >-
       !(github.event_name == 'pull_request' && github.event.pull_request.draft &&
-      github.head_ref == 'v2')
+      github.head_ref == 'develop')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -76,11 +76,11 @@ jobs:
 
   unit:
     name: unit
-    # The draft v2 -> master PR is updated by every push to v2, which Development Release has
+    # The draft develop -> master PR is updated by every push to develop, which Development Release has
     # already tested with the full suite. It runs CI once it is marked ready for review.
     if: >-
       !(github.event_name == 'pull_request' && github.event.pull_request.draft &&
-      github.head_ref == 'v2')
+      github.head_ref == 'develop')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -129,11 +129,11 @@ jobs:
 
   charts:
     name: charts
-    # The draft v2 -> master PR is updated by every push to v2, which Development Release has
+    # The draft develop -> master PR is updated by every push to develop, which Development Release has
     # already tested with the full suite. It runs CI once it is marked ready for review.
     if: >-
       !(github.event_name == 'pull_request' && github.event.pull_request.draft &&
-      github.head_ref == 'v2')
+      github.head_ref == 'develop')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -187,7 +187,7 @@ jobs:
     name: integration
     if: >-
       github.event_name != 'pull_request' ||
-      (!github.event.pull_request.draft && contains(fromJSON('["v2", "master"]'), github.base_ref))
+      (!github.event.pull_request.draft && contains(fromJSON('["develop", "master"]'), github.base_ref))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:
@@ -267,7 +267,7 @@ jobs:
     name: release-publish
     if: >-
       github.event_name != 'pull_request' ||
-      (!github.event.pull_request.draft && contains(fromJSON('["v2", "master"]'), github.base_ref))
+      (!github.event.pull_request.draft && contains(fromJSON('["develop", "master"]'), github.base_ref))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:

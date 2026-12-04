@@ -3,12 +3,12 @@ name: Development Release
 on:
   push:
     branches:
-      - v2
+      - develop
 
 # A newer run replaces a pending one in the same group. The release bot's own pushes do nothing
 # here, so they get a group of their own and can't replace a pending release.
 concurrency:
-  group: development-release-v2${{ github.actor == 'velotime-release-bot[bot]' && '-bot' || '' }}
+  group: development-release-develop${{ github.actor == 'velotime-release-bot[bot]' && '-bot' || '' }}
   cancel-in-progress: false
 
 permissions:
@@ -92,7 +92,7 @@ jobs:
               target_commitish: sha,
               name: 'Development alpha',
               body: [
-                'Rolling development prerelease from `v2`.',
+                'Rolling development prerelease from `develop`.',
                 '',
                 `Published package and container version: \`${version}\`.`,
                 `Published commit: ${sha}.`,

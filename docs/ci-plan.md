@@ -35,16 +35,10 @@ Facts that shape the design:
 
 ## Branch model
 
-**Now (until v2 merges to master):**
+Cutover (before #103 merges, owner 2026-12-04):
 
-- `v2` is the development branch. PRs target it, it deploys to development, it builds `2.1.0-alpha.N`.
-- `master` is the production branch. Stale v1 for now; nothing deploys from it.
-
-**After the v2 cutover:**
-
-- Rename `v2` to `develop` (GitHub retargets open PRs; the infra `GitRepository` patch and AGENTS.md change in the same step). A version-named branch will read wrong once v3 exists.
-- `master` (or `main`, see open questions) is production. It only moves through a promotion PR from `develop`.
-- Promotion: a PR `develop → master` merged with a **merge commit** (not squash, so alpha tags and history stay reachable). The push to `master` runs a stable versionize bump (`2.1.0`), images, charts and a GitHub Release. The workflow then merges `master` back into `develop` so the release commit and csproj versions don't drift apart.
+- `v2` is renamed to `develop`. PRs target it, it deploys to development, it builds `X.Y.Z-alpha.N`. Workflows, AGENTS.md, Dependabot and the infra `GitRepository` patch name `develop`; the `devel` ruleset covers `develop`. A version-named branch would read wrong once v3 exists.
+- `master` is production. It only moves through a promotion PR from `develop`, squash-merged (the `main` ruleset is squash-only with linear history). The push to `master` runs a stable versionize bump (`2.1.0` first), images, charts and a GitHub Release, then merges `master` back into `develop` so the release commit and csproj versions don't drift apart and the next squashed promotion applies cleanly.
 - Hotfixes: branch from `master`, PR into `master`, same back-merge.
 
 ## Workflow layout
@@ -53,7 +47,7 @@ One test workflow with one required check, plus the release workflows gated on i
 
 ### `ci.yml` (new)
 
-Triggers: `pull_request` (any base, including drafts and stacked PRs), `push` to `v2`/`master`, `workflow_call` (used by the release workflows), `workflow_dispatch`.
+Triggers: `pull_request` (any base, including drafts and stacked PRs), `push` to `develop`/`master`, `workflow_call` (used by the release workflows), `workflow_dispatch`.
 
 `concurrency: ci-${{ github.event.pull_request.number || github.ref }}` with `cancel-in-progress: true` for pull requests only.
 
@@ -63,36 +57,36 @@ Jobs:
 | --- | --- | --- | --- |
 | `checks` | always | Version consistency (below), `actionlint`, PR title check (Conventional Commit with a scope, no `!`/`BREAKING CHANGE`) | < 1 min |
 | `unit` | always | `dotnet test VeloTimer.sln` with no database variables, plus the Node tests. Uploads TRX and writes the job summary. | ~5 min |
-| `charts` | `charts/**` or `topology.json` changed (paths filter inside the job, not on the trigger) | Today's `charts-ci.yml` steps, for `v2` PRs too | ~1 min |
-| `integration` | base or ref is `v2`/`master`, PR not draft; or `workflow_call`/dispatch | PostgreSQL 18 (the UpCloud version, `terraform/database` in velotime-infra) + Valkey service containers, every test variable set, `VELOTIME_TEST_REQUIRE_INTEGRATION=true`, full `dotnet test` minus the publish test. Skip audit (below). | ~6-8 min |
+| `charts` | `charts/**` or `topology.json` changed (paths filter inside the job, not on the trigger) | Today's `charts-ci.yml` steps, for `develop` PRs too | ~1 min |
+| `integration` | base or ref is `develop`/`master`, PR not draft; or `workflow_call`/dispatch | PostgreSQL 18 (the UpCloud version, `terraform/database` in velotime-infra) + Valkey service containers, every test variable set, `VELOTIME_TEST_REQUIRE_INTEGRATION=true`, full `dotnet test` minus the publish test. Skip audit (below). | ~6-8 min |
 | `release-publish` | same as `integration` | `NotificationsPublishedAssetTests` alone (`VELOTIME_TEST_RELEASE_PUBLISH=true`), in parallel so it doesn't stretch the integration job | ~3 min (was ~17 min until its publish stopped waiting on idle MSBuild nodes) |
 | `ci-ok` | always (`if: always()`) | Fails unless every needed job succeeded or was skipped on purpose. **This is the only required check.** | seconds |
 
 A single aggregating check avoids the usual trap where a path- or branch-filtered job never reports and blocks a PR forever, and lets jobs change without editing branch rules.
 
-`unit` runs on draft PRs because it is cheap and free. `integration` starts when the PR is marked ready (`ready_for_review` is in the trigger types). The exception is the long-lived draft `v2` → `master` PR: every push to `v2` (the release bot's included) updates it, and Development Release has already run the full suite on that commit, so `checks`, `unit` and `charts` skip it until it is marked ready.
+`unit` runs on draft PRs because it is cheap and free. `integration` starts when the PR is marked ready (`ready_for_review` is in the trigger types). The exception is the long-lived draft `develop` → `master` PR: every push to `develop` (the release bot's included) updates it, and Development Release has already run the full suite on that commit, so `checks`, `unit` and `charts` skip it until it is marked ready.
 
 `charts-ci.yml` folds into `ci.yml`. `charts-publish.yml` stays.
 
 ### `development-release.yml` (changed)
 
 ```
-push to v2 → ci.yml (workflow_call: unit + integration + charts) → publish.yml (alpha) → update rolling alpha
+push to develop → ci.yml (workflow_call: unit + integration + charts) → publish.yml (alpha) → update rolling alpha
 ```
 
 The publish job `needs` the test job, so a failing push never builds an image and never deploys. This also covers direct pushes, which still happen (3440ba75 was one). Cost: a dev deploy takes about 15 minutes instead of 4. The push run repeats what the PR already ran, because the squash commit is a new tree; on a free public repo that is the price of not shipping untested merges.
 
 ### `production-release.yml` (added for the v2 cutover)
 
-`push` to `master` → `ci.yml` → `publish.yml` with no prerelease → charts publish → GitHub Release (replaces the `workflow_run` hop in `github-release.yml`) and back-merge into `v2` (later `develop`). `charts-publish.yml` no longer runs on its own for pushes to `master`, which would race the version bump. The `master` ruleset stays squash-only: the back-merge makes the released commit an ancestor of `v2`, so the next squashed promotion applies cleanly. The first promotion (#103, titled `feat(...)`) releases `2.1.0`; a manual run can pass `release_as`, which versionize refuses below the current version or for an existing tag (a stray `v2.0.0` tag from February 2026 exists). Production Flux should follow the **OCI chart in GHCR** pinned to a version, bumped by an infra PR, rather than a git branch: production only changes when someone promotes it.
+`push` to `master` → `ci.yml` → `publish.yml` with no prerelease → charts publish → GitHub Release (replaces the `workflow_run` hop in `github-release.yml`) and back-merge into `develop`. `charts-publish.yml` no longer runs on its own for pushes to `master`, which would race the version bump. The `master` ruleset stays squash-only: the back-merge makes the released commit an ancestor of `develop`, so the next squashed promotion applies cleanly. The first promotion (#103, titled `feat(...)`) releases `2.1.0`; a manual run can pass `release_as`, which versionize refuses below the current version or for an existing tag (a stray `v2.0.0` tag from February 2026 exists). Production Flux should follow the **OCI chart in GHCR** pinned to a version, bumped by an infra PR, rather than a git branch: production only changes when someone promotes it. The app charts' `version` is the release version (`charts-publish.yml` sets it), so one number pins the chart and its images: velotime-infra's production `OCIRepository` tags for `velotime` and `velotime-migration`.
 
 ## Branch protection
 
 Use rulesets (the repo already has one for the default branch).
 
-- `v2` (later `develop`): require a pull request, require `ci-ok`, squash only, block force-push and deletion. Bypass: the repository admin (for emergencies) and the release workflow, which pushes the `chore(release)` and `chore(charts)` commits. GITHUB_TOKEN can't bypass a ruleset, so the publish workflows push with the release bot GitHub App's token (#254, set up as in [release-bot-setup.md](release-bot-setup.md)). The app is the ruleset's bypass actor.
-- `master`: as today, plus require `ci-ok`. The current ruleset allows squash only and requires linear history, which rules out merge-commit promotion and blocks the release bot; both need changing at cutover.
-- "Require branches to be up to date" off: with squash merges and the post-merge test run on `v2`, it would only add rebase churn.
+- `develop` (ruleset `devel`): require a pull request, require `ci-ok`, squash only, block force-push and deletion. Bypass: the repository admin (for emergencies) and the release workflow, which pushes the `chore(release)` and `chore(charts)` commits. GITHUB_TOKEN can't bypass a ruleset, so the publish workflows push with the release bot GitHub App's token (#254, set up as in [release-bot-setup.md](release-bot-setup.md)). The app is the ruleset's bypass actor.
+- `master` (ruleset `main`): require `ci-ok`, squash only, linear history, block force-push and deletion. Bypass: the repository admin and the release bot app (stable version commit, chart commit).
+- "Require branches to be up to date" off: with squash merges and the post-merge test run on `develop`, it would only add rebase churn.
 
 ## Test-skip safeguards
 
@@ -108,7 +102,7 @@ Run in `checks` on every PR:
 
 - Every csproj that has `<Version>` must have the same value, and it must equal the version in the latest `v*` tag reachable from the base branch. This is the `grep -rho '<Version>...' | sort | uniq -c` check from the project notes, failing with the list of offending files.
 - Every new csproj that isn't a test project must have a `<Version>`. A missing one is how #210, #224 and #240 broke release.
-- `dotnet tool run versionize -- --dry-run --pre-release alpha --skip-dirty` on PRs into `v2`, so anything else versionize would reject fails on the PR and not after merge.
+- `dotnet tool run versionize -- --dry-run --pre-release alpha --skip-dirty` on PRs into `develop`, so anything else versionize would reject fails on the PR and not after merge.
 
 ## Caching and speed
 
@@ -117,7 +111,7 @@ Run in `checks` on every PR:
 - No cross-job build artifact sharing at first. Splitting `unit` by test project in a matrix is the next lever if it grows past ~8 minutes.
 - Service containers start in parallel with checkout and restore, so PostgreSQL adds little wall time.
 
-Expected wall time per PR: ~5 min for a PR into a feature branch, ~12-14 min for a ready PR into `v2` (dominated by the publish test, which runs in parallel).
+Expected wall time per PR: ~5 min for a PR into a feature branch, ~12-14 min for a ready PR into `develop` (dominated by the publish test, which runs in parallel).
 
 ## Rollout
 
@@ -125,7 +119,7 @@ Expected wall time per PR: ~5 min for a PR into a feature branch, ~12-14 min for
 1. Done (#266): `ci.yml` with `checks`, `unit`, `charts`, `ci-ok`. Make `ci-ok` required on `v2`.
 2. Done (#268): `IntegrationEnvironment` helper and test refactor; `integration` + `release-publish` jobs with the skip audit. Fix whatever the newly enabled Redis/Profiles/public-statistics tests turn up.
 3. Gate `development-release.yml` on `ci.yml` (CI no longer runs separately on pushes to `v2`); add the `v2` ruleset requiring `ci-ok` and `pr-title`, with the release bot app as bypass actor.
-4. At cutover: branch rename, `master` ruleset changes (require `ci-ok`), production Flux on OCI charts. `production-release.yml` landed before the cutover.
+4. Cutover: `production-release.yml` (#320), then the `develop` rename with workflows and docs, `ci-ok` required on `master`, development Flux on `develop` and production Flux on OCI charts (velotime-infra).
 
 Each step is one PR. Steps 1 and 2 can land before the owner decides anything about production.
 
@@ -139,5 +133,5 @@ Confirmed by the owner 2026-12-01 (all as suggested):
 4. Release commits are pushed with a GitHub App token (#254, [release-bot-setup.md](release-bot-setup.md)), not a PAT.
 5. Coveralls is dropped. The lcov output can be uploaded as an artifact later if coverage is wanted.
 6. CI's PostgreSQL matches the UpCloud managed version: 18.
-7. Playwright browser tests stay out of CI for now; a nightly job on `v2` comes later.
+7. Playwright browser tests stay out of CI for now; a nightly job on `develop` comes later.
 8. `perf`/`refactor`-only merges keep not publishing. The PR title check warns when a PR touching `src/` uses a type that does not release.
