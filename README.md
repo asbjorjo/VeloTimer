@@ -343,8 +343,12 @@ Helm charts for that version to GHCR (chart version = release version, at
 `oci://ghcr.io/asbjorjo/charts/velotime` and `.../velotime-migration`), creates the `v<version>` GitHub Release
 marked latest, and merges `master` back into `develop` so the next alphas build on
 the released version. A manual run can set `release_as` to force a version;
-versionize refuses one below the current version or one whose tag exists. If the
-back-merge conflicts, the job fails with a summary and the merge is done by hand.
+versionize refuses one below the current version or one whose tag exists. The
+back-merge always conflicts on the release version files (`<Version>` in each
+`.csproj`, the charts' `Chart.yaml` and `values.yaml`, and `CHANGELOG.md`), because
+`develop` carries the prerelease version and `master` the released one; the job
+resolves those hunks to `master`'s side. If anything else conflicts, the job fails
+with a summary and the merge is done by hand.
 
 Manual Publish runs remain available: leave `prerelease` empty for the existing
 stable publishing behavior or supply an identifier such as `alpha` or `beta`.
