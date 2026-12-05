@@ -45,6 +45,8 @@ public sealed record DisplayThresholdDTO(DisplayThresholdDirection Direction, do
 /// Kind-specific panel settings. Fields that do not apply to the panel's kind are cleared on save; missing optional
 /// fields get the kind's defaults. See api/displays-contract.md for the per-kind table. HideTitle applies to every
 /// kind: true hides the panel's title bar (title and period) on the screen; false is stored as null.
+/// ExcludeDernyPaced (latest results and leaderboards): true leaves out times ridden while a derny was on track, so a
+/// leaderboard ranks each rider's best unpaced time; false is stored as null.
 /// </summary>
 public sealed record DisplayPanelSettingsDTO(
     Guid? ItemId = null,
@@ -58,7 +60,8 @@ public sealed record DisplayPanelSettingsDTO(
     DisplayImageFit? Fit = null,
     int? HighlightSeconds = null,
     DisplayThresholdDTO? Threshold = null,
-    bool? HideTitle = null);
+    bool? HideTitle = null,
+    bool? ExcludeDernyPaced = null);
 
 /// <summary>Slot is zero-based and below the page layout's slot count.</summary>
 public sealed record DisplayPanelDTO(

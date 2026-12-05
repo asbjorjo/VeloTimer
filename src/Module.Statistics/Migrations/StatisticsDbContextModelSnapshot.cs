@@ -18,11 +18,65 @@ namespace VeloTime.Module.Statistics.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("statistics")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "public", "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.DernyPresence", b =>
+                {
+                    b.Property<Guid>("TransponderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transponder_id");
+
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
+                    b.Property<DateTime>("TimeStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("time_start");
+
+                    b.Property<DateTime>("TimeEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("time_end");
+
+                    b.HasKey("TransponderId", "FacilityId", "TimeStart")
+                        .HasName("pk_derny_presence");
+
+                    b.HasIndex("FacilityId", "TimeEnd", "TimeStart")
+                        .HasDatabaseName("ix_derny_presence_facility_end");
+
+                    b.ToTable("derny_presence", "statistics");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.DernyTransponder", b =>
+                {
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
+                    b.Property<Guid>("TransponderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transponder_id");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.HasKey("FacilityId", "TransponderId")
+                        .HasName("pk_derny_transponder");
+
+                    b.HasIndex("TransponderId")
+                        .HasDatabaseName("ix_derny_transponder_transponder");
+
+                    b.ToTable("derny_transponder", "statistics");
+                });
 
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.ManualDecisionReview", b =>
                 {
@@ -581,6 +635,12 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("DernyPaced")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("derny_paced");
+
                     b.Property<double?>("DistanceMetres")
                         .HasColumnType("double precision")
                         .HasColumnName("distance_metres");
@@ -697,13 +757,15 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.HasIndex("StatisticsItemKey", "StatsProfileUserId", "Speed", "TimeEnd", "Id")
                         .IsDescending(false, false, true, false, false)
                         .HasDatabaseName("ix_statistics_entry_hall_of_fame_speed")
-                        .HasFilter("is_valid")
+                        .HasFilter("is_valid AND NOT derny_paced")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
                     b.HasIndex("StatisticsItemKey", "StatsProfileUserId", "FacilityKey", "Duration", "TimeEnd", "Id")
                         .HasDatabaseName("ix_statistics_entry_rider_best")
                         .HasFilter("is_valid")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("StatisticsItemKey", "StatsProfileUserId", "FacilityKey", "Duration", "TimeEnd", "Id"), new[] { "DernyPaced" });
 
                     b.ToTable("statistics_entry", "statistics", t =>
                         {

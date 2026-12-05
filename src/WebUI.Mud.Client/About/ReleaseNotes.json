@@ -2,6 +2,25 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-05",
+      "title": {
+        "en": "Derny-paced times",
+        "nb": "Derny-assisterte tider"
+      },
+      "items": [
+        {
+          "audience": "everyone",
+          "en": "Times ridden while a derny is on track are marked Derny in your sessions, personal bests and results. They no longer count in the Hall of Fame times, but your laps still count toward lap totals.",
+          "nb": "Tider kjørt mens en derny er på banen merkes med Derny i øktene dine, personlige rekorder og resultater. De teller ikke lenger i Hall of Fame-tidene, men rundene teller fortsatt med i rundetotalene."
+        },
+        {
+          "audience": "admins",
+          "en": "Facility admins mark the derny's transponder on Transponders seen here: use Mark as derny in the row menu, or search for it under Derny transponders. Info screen latest results and leaderboard panels have a Hide derny-paced times switch.",
+          "nb": "Anleggsadministratorer merker dernyens transponder på Transpondere sett her: bruk Merk som derny i radmenyen, eller søk den opp under Derny-transpondere. Panelene for siste resultater og resultatlister på infoskjermer har en bryter for å skjule derny-assisterte tider."
+        }
+      ]
+    },
+    {
       "date": "2026-12-04",
       "title": {
         "en": "Facility notices, low transponder battery warnings and statistics configuration history",

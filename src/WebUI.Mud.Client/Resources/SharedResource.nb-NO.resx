@@ -1809,4 +1809,20 @@
   <data name="DefinitionConfigurationNowHelp" xml:space="preserve"><value>Endrede grenser og Multi-innstillinger gjelder fra nå. Endrede banepunkter (start, slutt og påkrevde punkter) gjelder hele historikken.</value></data>
   <data name="DefinitionItemNowHelp" xml:space="preserve"><value>Endret distanse og grenser gjelder fra nå. Tidligere resultater beholder verdiene som gjaldt da.</value></data>
   <data name="DefinitionAllHistoryEditHelp" xml:space="preserve"><value>Alle verdiene i skjemaet erstatter verdiene i alle tidligere versjoner, og alle resultater beregnes på nytt i bakgrunnen.</value></data>
+  <data name="Derny" xml:space="preserve"><value>Derny</value></data>
+  <data name="DernyPacedHint" xml:space="preserve"><value>Kjørt mens en derny var på banen. Teller ikke i Hall of Fame.</value></data>
+  <data name="DernyTransponders" xml:space="preserve"><value>Derny-transpondere</value></data>
+  <data name="DernyTranspondersHelp" xml:space="preserve"><value>Tider på dette anlegget som overlapper med en derny på banen merkes som derny-assistert og tas ikke med i Hall of Fame. Endringer beregner anleggets historikk på nytt i bakgrunnen.</value></data>
+  <data name="DernyTranspondersNone" xml:space="preserve"><value>Ingen derny-transpondere på dette anlegget.</value></data>
+  <data name="DernyTransponderAdd" xml:space="preserve"><value>Legg til en derny-transponder</value></data>
+  <data name="DernyTransponderAddButton" xml:space="preserve"><value>Legg til derny</value></data>
+  <data name="DernyTransponderMark" xml:space="preserve"><value>Merk som derny</value></data>
+  <data name="DernyTransponderRemove" xml:space="preserve"><value>Fjern derny-merking</value></data>
+  <data name="DernyTransponderAdded" xml:space="preserve"><value>Derny-transponder lagt til. Tidene merkes på nytt.</value></data>
+  <data name="DernyTransponderRemoved" xml:space="preserve"><value>Derny-transponder fjernet. Tidene merkes på nytt.</value></data>
+  <data name="DernyTransponderChangeFailed" xml:space="preserve"><value>Derny-transponderne kunne ikke endres.</value></data>
+  <data name="DernyTranspondersLoadFailed" xml:space="preserve"><value>Derny-transponderne kunne ikke lastes.</value></data>
+  <data name="DisplaysExcludeDernyPaced" xml:space="preserve"><value>Skjul derny-assisterte tider</value></data>
+  <data name="DisplaysExcludeDernyPacedHelp" xml:space="preserve"><value>Utelater tider kjørt mens en derny var på banen.</value></data>
+  <data name="DisplaysExcludeDernyPacedLeaderboardHelp" xml:space="preserve"><value>Rangerer hver rytters beste tid kjørt uten derny på banen.</value></data>
 </root>

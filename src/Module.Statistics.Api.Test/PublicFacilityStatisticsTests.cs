@@ -240,6 +240,43 @@ public sealed class PublicFacilityStatisticsTests
     }
 
     [Fact]
+    public async Task ExcludeDernyPacedLeavesOutPacedEntriesAndRanksBestUnpacedTimes() => await AssertDernyFilter(false);
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task PostgreSql_ExcludeDernyPacedLeavesOutPacedEntriesAndRanksBestUnpacedTimes() => await AssertDernyFilter(true);
+
+    private static async Task AssertDernyFilter(bool postgres)
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres);
+        var config = Config("200m");
+        var (a, b) = (Profile("A"), Profile("B"));
+        Guid aPaced = Guid.NewGuid(), aUnpaced = Guid.NewGuid(), bPaced = Guid.NewGuid();
+        var entries = new[]
+        {
+            Entry(config, a, 11, T0.AddMinutes(1), id: aPaced), Entry(config, a, 13, T0.AddMinutes(2), id: aUnpaced),
+            Entry(config, b, 12, T0.AddMinutes(3), id: bPaced)
+        };
+        entries[0].DernyPaced = true;
+        entries[2].DernyPaced = true;
+        await host.SeedAsync(entries.Cast<object>().ToArray());
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+
+        Assert.Equal([bPaced, aUnpaced, aPaced],
+            (await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, ""))).Entries.Select(e => e.Id));
+        Assert.Equal([aUnpaced],
+            (await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, "&excludeDernyPaced=true"))).Entries.Select(e => e.Id));
+        Assert.Equal([aPaced, bPaced],
+            (await Get<PublicLeaderboardDTO>(client, Leaderboard(config.StatisticsItemId, ""))).Rows.Select(row => row.EntryId));
+        // A's best unpaced time ranks; B has none. The cached all-time board keys on the filter.
+        Assert.Equal([aUnpaced],
+            (await Get<PublicLeaderboardDTO>(client, Leaderboard(config.StatisticsItemId, "&excludeDernyPaced=true"))).Rows.Select(row => row.EntryId));
+        Assert.Equal([aUnpaced], (await Get<PublicLeaderboardDTO>(client,
+            Leaderboard(config.StatisticsItemId, $"&from={Format(T0)}&excludeDernyPaced=true"))).Rows.Select(row => row.EntryId));
+        Assert.Equal(2, (await Get<PublicLeaderboardDTO>(client,
+            Leaderboard(config.StatisticsItemId, "&excludeDernyPaced=false"))).Rows.Count);
+    }
+
+    [Fact]
     public async Task AllTimeAndRunningListsAreReusedWhileClosedWindowsStayLive()
     {
         await using var host = await PublicStatisticsTestHost.CreateAsync(hallOfFameCacheSeconds: 300);
@@ -424,6 +461,9 @@ public sealed class PublicFacilityStatisticsTests
             LatestUrl(facility, $"itemId={item}&from=2026-01-01T00:00:00Z"),
             LatestUrl(facility, $"itemId={item}&facilityId={facility}"),
             LatestUrl(facility, $"itemId={item}&durationBelow=0"),
+            LatestUrl(facility, $"itemId={item}&excludeDernyPaced=yes"),
+            LatestUrl(facility, $"itemId={item}&excludeDernyPaced="),
+            LatestUrl(facility, $"itemId={item}&excludeDernyPaced=True"),
             LatestUrl(facility, $"itemId={item}&durationBelow=-1"),
             LatestUrl(facility, $"itemId={item}&durationBelow=12,5"),
             LatestUrl(facility, $"itemId={item}&durationBelow=NaN"),
@@ -497,6 +537,13 @@ public sealed class PublicFacilityStatisticsTests
         Assert.True(PublicFacilityStatisticsQuery.TryParseLatest(Facility.ToString("D"),
             threshold.ToDictionary(pair => pair.Key, pair => (string?)pair.Value), out var latest, out _));
         Assert.Equal(new PublicDurationThreshold(12.345), latest!.Threshold);
+        var unpaced = PublicFacilityStatisticsQuery.ToQuery(new PublicLeaderboardRequest(Facility, Guid.NewGuid(), null, null, 10,
+            ExcludeDernyPaced: true));
+        Assert.Equal("true", unpaced["excludeDernyPaced"]);
+        Assert.True(PublicFacilityStatisticsQuery.TryParseLeaderboard(Facility.ToString("D"),
+            unpaced.ToDictionary(pair => pair.Key, pair => (string?)pair.Value), out var unpacedBoard, out _));
+        Assert.True(unpacedBoard!.ExcludeDernyPaced);
+        Assert.False(PublicFacilityStatisticsQuery.ToQuery(new PublicLatestRequest(Facility, Guid.NewGuid(), 15)).ContainsKey("excludeDernyPaced"));
         Assert.Throws<ArgumentException>(() => PublicFacilityStatisticsQuery.ToQuery(
             new PublicLatestRequest(Facility, Guid.NewGuid(), 0)));
         Assert.Throws<ArgumentException>(() => PublicFacilityStatisticsQuery.ToQuery(

@@ -658,6 +658,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "excludeDernyPaced",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -747,6 +754,13 @@
           },
           {
             "name": "durationAbove",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "excludeDernyPaced",
             "in": "query",
             "schema": {
               "type": "string"
@@ -3382,6 +3396,165 @@
         ]
       }
     },
+    "/api/statistics/admin/facilities/{facilityId}/derny-transponders": {
+      "get": {
+        "tags": [
+          "DernyTransponders"
+        ],
+        "summary": "List the transponders marked as a derny at a facility",
+        "operationId": "ListDernyTransponders",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DernyTranspondersDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/admin/facilities/{facilityId}/derny-transponders/{transponderId}": {
+      "put": {
+        "tags": [
+          "DernyTransponders"
+        ],
+        "summary": "Mark a transponder as a derny at a facility and recompute its history there",
+        "description": "Idempotent. Times at the facility that overlap the transponder's periods on track become derny-paced once the recompute runs.",
+        "operationId": "AddDernyTransponder",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "transponderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DernyTranspondersDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "DernyTransponders"
+        ],
+        "summary": "Stop treating a transponder as a derny at a facility and recompute its history there",
+        "operationId": "RemoveDernyTransponder",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "transponderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DernyTranspondersDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/statistics/references/facilities/{id}/dependencies": {
       "get": {
         "tags": [
@@ -3728,6 +3901,10 @@
           "riderHidden": {
             "type": "boolean",
             "default": false
+          },
+          "dernyPaced": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -4025,6 +4202,42 @@
           },
           "description": {
             "type": "string"
+          }
+        }
+      },
+      "DernyTransponderDTO": {
+        "required": [
+          "transponderId",
+          "createdAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "transponderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DernyTranspondersDTO": {
+        "required": [
+          "facilityId",
+          "transponders"
+        ],
+        "type": "object",
+        "properties": {
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "transponders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DernyTransponderDTO"
+            }
           }
         }
       },
@@ -4552,6 +4765,10 @@
           "timeEnd": {
             "type": "string",
             "format": "date-time"
+          },
+          "dernyPaced": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -5146,6 +5363,10 @@
               "number"
             ],
             "format": "double"
+          },
+          "dernyPaced": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -5291,6 +5512,10 @@
                 "$ref": "#/components/schemas/StatisticsEntryInvalidReason"
               }
             ]
+          },
+          "dernyPaced": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -5382,6 +5607,10 @@
               "null",
               "string"
             ]
+          },
+          "bestDernyPaced": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -6120,6 +6349,9 @@
     },
     {
       "name": "StatisticsRecompute"
+    },
+    {
+      "name": "DernyTransponders"
     }
   ]
 }

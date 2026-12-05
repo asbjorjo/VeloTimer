@@ -83,7 +83,8 @@ internal static class HallOfFameEndpoints
         if (request.Category == "lap" && !request.FacilityId.HasValue)
         {
             var profiles = storage.Set<StatsProfile>().Where(profile => profile.IsPublic);
-            var speedEntries = entries.Where(entry => entry.Speed > 0 && entry.Speed <= double.MaxValue);
+            // Hall of Fame times never include derny-paced entries (lap totals still count them).
+            var speedEntries = entries.Where(entry => entry.Speed > 0 && entry.Speed <= double.MaxValue && !entry.DernyPaced);
             var bestIds = profiles.Select(profile => speedEntries.Where(entry => entry.StatsProfileUserId == profile.UserId)
                 .OrderByDescending(entry => entry.Speed).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
                 .Select(entry => (Guid?)entry.Id)
@@ -103,7 +104,7 @@ internal static class HallOfFameEndpoints
         else
         {
             times = (await RiderBest.PerRiderAsync(storage, itemId, request.FacilityId, facilities, HallOfFameQuery.Limit,
-                    cancellationToken))
+                    cancellationToken, excludeDernyPaced: true))
                 .Select(best => new HallOfFameTimeRow
                 {
                     ProfileName = best.ProfileName, Duration = best.Duration, SpeedMetresPerSecond = best.Speed,

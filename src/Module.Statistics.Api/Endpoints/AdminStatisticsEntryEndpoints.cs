@@ -161,7 +161,7 @@ internal static class AdminStatisticsEntryEndpoints
                 entry.Duration, entry.Speed, entry.IsValid, entry.InvalidReason,
                 entry.InvalidReason == StatisticsEntryInvalidReason.ManuallyInvalidated,
                 entry.ManualInvalidationChangedByUserId, entry.ManualInvalidationChangedAtUtc,
-                entry.ManualInvalidationNote, entry.StatsProfile != null && !entry.StatsProfile.IsPublic))
+                entry.ManualInvalidationNote, entry.StatsProfile != null && !entry.StatsProfile.IsPublic, entry.DernyPaced))
             .ToListAsync(cancellationToken);
         var lookahead = rows.Count > request.PageSize;
         if (lookahead) rows.RemoveAt(request.PageSize);
@@ -249,7 +249,7 @@ internal static class AdminStatisticsEntryEndpoints
             row.FacilityId, row.TransponderId, hidden ? null : row.StatsProfileUserId, hidden ? null : row.ProfileName, row.Duration,
             double.IsFinite(row.Speed) ? row.Speed : null, row.IsValid, row.InvalidReason,
             row.IsManuallyInvalidated, row.ManualInvalidationChangedByUserId,
-            row.ManualInvalidationChangedAtUtc, row.ManualInvalidationNote, hidden);
+            row.ManualInvalidationChangedAtUtc, row.ManualInvalidationNote, hidden, row.DernyPaced);
     }
 
     private static DateTimeOffset Utc(DateTime value) =>
@@ -353,7 +353,8 @@ internal static class AdminStatisticsEntryEndpoints
             entry.Facility.Id, entry.TransponderId, hidden ? null : entry.StatsProfileUserId, hidden ? null : entry.StatsProfile?.ProfileName,
             entry.Duration, double.IsFinite(entry.Speed) ? entry.Speed : null, entry.IsValid, entry.InvalidReason,
             entry.InvalidReason == StatisticsEntryInvalidReason.ManuallyInvalidated,
-            entry.ManualInvalidationChangedByUserId, entry.ManualInvalidationChangedAtUtc, entry.ManualInvalidationNote, hidden);
+            entry.ManualInvalidationChangedByUserId, entry.ManualInvalidationChangedAtUtc, entry.ManualInvalidationNote, hidden,
+            entry.DernyPaced);
     }
 
     private sealed record EntryPageRow(
@@ -362,5 +363,5 @@ internal static class AdminStatisticsEntryEndpoints
         Guid? StatsProfileUserId, string? ProfileName, TimeSpan Duration, double Speed, bool IsValid,
         StatisticsEntryInvalidReason? InvalidReason, bool IsManuallyInvalidated,
         Guid? ManualInvalidationChangedByUserId, DateTimeOffset? ManualInvalidationChangedAtUtc,
-        string? ManualInvalidationNote, bool RiderPrivate);
+        string? ManualInvalidationNote, bool RiderPrivate, bool DernyPaced);
 }

@@ -33,6 +33,7 @@ public sealed record RiderPersonalBestDTO(
 /// <param name="Duration">The time.</param>
 /// <param name="Speed">Average speed in metres per second.</param>
 /// <param name="DistanceMetres">The distance ridden, when known.</param>
+/// <param name="DernyPaced">Ridden while a derny was on track at the facility.</param>
 public sealed record RiderPersonalResultDTO(
     Guid EntryId,
     Guid SessionId,
@@ -40,7 +41,8 @@ public sealed record RiderPersonalResultDTO(
     DateTimeOffset TimeEnd,
     TimeSpan Duration,
     double Speed,
-    double? DistanceMetres);
+    double? DistanceMetres,
+    bool DernyPaced = false);
 
 /// <summary>A rider's best results for one statistics item, best first. Results never overlap in time, so one effort
 /// that several sliding windows measure counts once.</summary>

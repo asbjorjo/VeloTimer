@@ -82,7 +82,7 @@ public class StatisticsService(
             return new Contracts.PublicStatisticsResultsPageDTO(
                 response.Items.Select(row => new Contracts.PublicStatisticsResultDTO(
                     row.Id, row.ProfileName, row.StatisticsItemId, row.StatisticsItemConfigId, row.FacilityId,
-                    TimeSpan.Parse(row.Duration, CultureInfo.InvariantCulture), row.SpeedKmh, row.TimeEnd)).ToList(),
+                    TimeSpan.Parse(row.Duration, CultureInfo.InvariantCulture), row.SpeedKmh, row.TimeEnd, row.DernyPaced)).ToList(),
                 MapCursor(response.Previous), MapCursor(response.Next));
         }, cancellationToken);
     }

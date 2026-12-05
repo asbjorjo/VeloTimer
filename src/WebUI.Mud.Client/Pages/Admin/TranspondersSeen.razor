@@ -5,6 +5,9 @@
 @using VeloTime.WebUI.Mud.Client.ViewModel
 @inject ITranspondersSeenService Service
 @inject IFacilityService Facilities
+@inject IDernyTransponderService Dernies
+@inject IAdminLookupService Lookups
+@inject ISnackbar Snackbar
 @implements IDisposable
 @* Read-only: which transponders the facility's loops read recently and how well (api/timing-loop-health-contract.md
    "Transponders seen here"). Owners are a public profile name or "Private rider" (docs/access-control-plan.md decision 4). *@
@@ -33,7 +36,31 @@
     }
     else if (_facilityId is not null)
     {
-        <AdminTable T="TransponderSeenView" Items="_rows" Loading="_loading" EmptyTitle="@L["TranspondersSeenNone"]"
+        @if (_managesFacility)
+        {
+            <PageSection Title="@L["DernyTransponders"]" Subtitle="@L["DernyTranspondersHelp"]" TestId="derny-transponders">
+                <div class="d-flex flex-wrap gap-2 mb-3" data-testid="derny-transponder-list">
+                    @if (_dernies.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="vt-muted">@L["DernyTranspondersNone"]</MudText>
+                    }
+                    @foreach (var derny in _dernies)
+                    {
+                        <MudChip T="Guid" Icon="@Icons.Material.Filled.TwoWheeler" Variant="Variant.Outlined" Color="Color.Warning"
+                                 OnClose="@(_ => RemoveDerny(derny))" Disabled="_dernyBusy" data-testid="derny-transponder-chip">@DernyName(derny)</MudChip>
+                    }
+                </div>
+                <div class="d-flex flex-wrap align-center gap-2">
+                    <div style="min-width: 18rem; flex: 1 1 18rem; max-width: 28rem;">
+                        <TransponderPicker Value="_dernyPick" ValueChanged="@(option => _dernyPick = option)" Required="false"
+                                           Disabled="_dernyBusy" Label="@L["DernyTransponderAdd"]" />
+                    </div>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="AddPicked"
+                               Disabled="@(_dernyBusy || _dernyPick is null)" data-testid="derny-transponder-add">@L["DernyTransponderAddButton"]</MudButton>
+                </div>
+            </PageSection>
+        }
+        <AdminTable T="TransponderSeenView" Items="_rows" Loading="_loading" RowActions="DernyActions" EmptyTitle="@L["TranspondersSeenNone"]"
                     EmptyIcon="@Icons.Material.Outlined.SettingsInputAntenna">
             <HeaderContent>
                 <MudTh>@L["Transponder"]</MudTh><MudTh>@L["TransponderType"]</MudTh><MudTh>@L["LastSeen"]</MudTh>
@@ -45,6 +72,10 @@
                 <MudTd DataLabel="@L["Transponder"]" Class="vt-wrap">
                     <MudText Typo="Typo.body2" Class="font-weight-medium">@Code(context)</MudText>
                     @if (!string.IsNullOrWhiteSpace(context.Label)) { <MudText Typo="Typo.caption">@context.Label</MudText> }
+                    @if (_dernies.Contains(context.TransponderId))
+                    {
+                        <StatusChip Tone="StatusTone.Warning" Icon="@Icons.Material.Filled.TwoWheeler" Text="@L["Derny"]" />
+                    }
                 </MudTd>
                 <MudTd DataLabel="@L["TransponderType"]">@TransponderTypeNames.Display(context.TransponderType)</MudTd>
                 <MudTd DataLabel="@L["LastSeen"]">@Display.Timestamp(context.LastSeenUtc)</MudTd>
@@ -72,11 +103,16 @@
     private Guid? _facilityId;
     private int _days = TranspondersSeenDays.Default;
     private bool _loading, _facilitiesLoaded;
+    private FacilityAccess? _access;
+    private bool _managesFacility, _dernyBusy;
+    private IReadOnlyList<Guid> _dernies = [];
+    private Dictionary<Guid, string> _dernyNames = [];
+    private TransponderOption? _dernyPick;
     private string? _error;
 
     protected override async Task OnInitializedAsync()
     {
-        var access = await FacilityAccess.ForAsync(AuthenticationState);
+        var access = _access = await FacilityAccess.ForAsync(AuthenticationState);
         try
         {
             // Only facilities where the user may view transponders (every facility for a platform grant).
@@ -103,11 +139,80 @@
         _activeLoad?.Dispose();
         var load = _activeLoad = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _loading = true; _error = null;
+        _managesFacility = _access?.OnFacility(AccessPermissions.FacilityManage, facility) == true;
+        if (!_managesFacility) { _dernies = []; _dernyNames = []; }
+        var dernies = _managesFacility ? LoadDernies(facility, load.Token) : Task.CompletedTask;
         try { _rows = await Service.ListAsync(facility, _days, load.Token); }
         catch (OperationCanceledException) when (load.IsCancellationRequested) { return; }
         catch (HttpRequestException exception) when (exception.StatusCode is System.Net.HttpStatusCode.Forbidden) { _rows = []; _error = L["NoPermission"]; }
         catch (Exception) { _rows = []; _error = L["TranspondersSeenLoadFailed"]; }
+        await dernies;
         if (ReferenceEquals(load, _activeLoad)) _loading = false;
+    }
+
+    /// <summary>Row menu for facility admins: mark or unmark the transponder as the facility's derny.</summary>
+    private RenderFragment<TransponderSeenView>? DernyActions => !_managesFacility ? null : row =>
+        @<MudMenuItem OnClick="@(() => _dernies.Contains(row.TransponderId) ? RemoveDerny(row.TransponderId) : AddDerny(row.TransponderId))"
+                      Disabled="_dernyBusy" Icon="@Icons.Material.Filled.TwoWheeler">@L[_dernies.Contains(row.TransponderId) ? "DernyTransponderRemove" : "DernyTransponderMark"]</MudMenuItem>;
+
+    private async Task LoadDernies(Guid facility, CancellationToken token)
+    {
+        try { await ShowDernies(await Dernies.ListAsync(facility, token), token); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception) { Snackbar.Add(L["DernyTranspondersLoadFailed"], Severity.Error); }
+    }
+
+    /// <summary>Shows the facility's dernies by name; ids the lookup cannot name are shown by a short code.</summary>
+    private async Task ShowDernies(IReadOnlyList<Guid> dernies, CancellationToken token)
+    {
+        _dernies = dernies;
+        var names = new Dictionary<Guid, string>();
+        if (dernies.Count > 0)
+        {
+            try
+            {
+                foreach (var option in await Lookups.ResolveTranspondersAsync(dernies, token))
+                    names[option.Id] = TransponderOptionText.Full(option);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException) { }
+        }
+        _dernyNames = names;
+    }
+
+    private string DernyName(Guid transponderId) =>
+        _dernyNames.GetValueOrDefault(transponderId)
+        ?? (_rows.FirstOrDefault(row => row.TransponderId == transponderId) is { } seen ? Code(seen) : transponderId.ToString()[..8]);
+
+    private async Task AddPicked()
+    {
+        if (_dernyPick is not { } pick) return;
+        if (await ChangeDerny(() => Dernies.AddAsync(_facilityId!.Value, pick.Id, _lifetime.Token), "DernyTransponderAdded")) _dernyPick = null;
+    }
+
+    private Task AddDerny(Guid transponderId) =>
+        ChangeDerny(() => Dernies.AddAsync(_facilityId!.Value, transponderId, _lifetime.Token), "DernyTransponderAdded");
+
+    private Task RemoveDerny(Guid transponderId) =>
+        ChangeDerny(() => Dernies.RemoveAsync(_facilityId!.Value, transponderId, _lifetime.Token), "DernyTransponderRemoved");
+
+    private async Task<bool> ChangeDerny(Func<Task<IReadOnlyList<Guid>>> change, string done)
+    {
+        if (_facilityId is null) return false;
+        _dernyBusy = true;
+        try
+        {
+            await ShowDernies(await change(), _lifetime.Token);
+            Snackbar.Add(L[done], Severity.Success);
+            return true;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return false; }
+        catch (HttpRequestException exception) when (exception.StatusCode is System.Net.HttpStatusCode.Forbidden)
+        {
+            Snackbar.Add(L["NoPermission"], Severity.Error);
+            return false;
+        }
+        catch (Exception) { Snackbar.Add(L["DernyTransponderChangeFailed"], Severity.Error); return false; }
+        finally { _dernyBusy = false; }
     }
 
     private string DaysLabel(int days) => days == 1 ? L["TranspondersSeenLastDay"] : L["TranspondersSeenLastDays", days];

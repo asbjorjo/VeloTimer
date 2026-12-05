@@ -88,7 +88,7 @@ public sealed class PublicStatisticsPostgreSqlTests
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal(new[] { "items", "next", "previous" },
             json.RootElement.EnumerateObject().Select(property => property.Name).Order().ToArray());
-        Assert.Equal(new[] { "duration", "facilityId", "id", "profileName", "speedKmh",
+        Assert.Equal(new[] { "dernyPaced", "duration", "facilityId", "id", "profileName", "speedKmh",
                 "statisticsItemConfigId", "statisticsItemId", "timeEnd" }.Order(),
             json.RootElement.GetProperty("items")[0].EnumerateObject().Select(property => property.Name).Order());
         await host.MutateAsync(async storage =>

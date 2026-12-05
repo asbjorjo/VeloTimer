@@ -17,6 +17,13 @@ public sealed class StatisticsRecomputeOptions
     [Range(typeof(TimeSpan), "00:01:00", "1.00:00:00")]
     public TimeSpan SessionGap { get; set; } = SessionBuilder.DefaultSessionGap;
 
+    /// <summary>
+    /// Derny passings further apart than this end its period on track (docs/derny-paced-plan.md). Keep it below
+    /// <see cref="SessionGap"/>; a period never spans two sessions anyway.
+    /// </summary>
+    [Range(typeof(TimeSpan), "00:00:10", "01:00:00")]
+    public TimeSpan DernyGap { get; set; } = DernyPacing.DefaultGap;
+
     /// <summary>Fallback poll interval when no wake-up arrives; request rows are the source of work.</summary>
     [Range(typeof(TimeSpan), "00:00:01", "01:00:00")]
     public TimeSpan IdlePollInterval { get; set; } = TimeSpan.FromSeconds(30);
@@ -106,7 +113,12 @@ public sealed class StatisticsRecomputeService(
             await transaction.CreateSavepointAsync("statistics_recompute", cancellationToken);
             var from = requests.Any(r => r.FromUtc is null) ? null : requests.Min(r => r.FromUtc);
             var to = requests.Any(r => r.ToUtc is null) ? null : requests.Max(r => r.ToUtc);
-            var hints = await RecomputeAsync(transponder, from, to, cancellationToken);
+            // Facility-wide requests for changed derny periods inherit the most urgent cause, so a live derny passing
+            // re-marks the riders around it before configuration or replay work.
+            var reason = requests.Any(r => r.Reason == RecomputeReason.Passing) ? RecomputeReason.Passing
+                : requests.All(r => r.Reason == RecomputeReason.Replay) ? RecomputeReason.Replay
+                : RecomputeReason.Configuration;
+            var hints = await RecomputeAsync(transponder, from, to, cancellationToken, reason);
             var ids = requests.Select(r => r.Id).ToArray();
             await storage.Set<RecomputeRequest>().Where(r => ids.Contains(r.Id)).ExecuteDeleteAsync(cancellationToken);
             await StatisticsOperations.MarkJobsCompletedAsync(storage, requests
@@ -222,7 +234,8 @@ public sealed class StatisticsRecomputeService(
     /// publish once the transaction commits: one per rider owning a changed session that ended within
     /// <see cref="RiderLiveOptions.HintWindow"/>.
     /// </summary>
-    public async Task<IReadOnlyCollection<RiderLiveHint>> RecomputeAsync(Guid transponderId, DateTime? from, DateTime? to, CancellationToken cancellationToken)
+    public async Task<IReadOnlyCollection<RiderLiveHint>> RecomputeAsync(Guid transponderId, DateTime? from, DateTime? to,
+        CancellationToken cancellationToken, RecomputeReason dernyReason = RecomputeReason.Passing)
     {
         using var activity = Instrumentation.Source.StartActivity("Recompute");
         activity?.SetTag("TransponderId", transponderId);
@@ -295,6 +308,24 @@ public sealed class StatisticsRecomputeService(
             .Where(s => s.TransponderId == transponderId && s.TimeStart >= clusterStart && s.TimeEnd <= clusterEnd)
             .ToListAsync(cancellationToken);
 
+        // Derny pacing (docs/derny-paced-plan.md): this transponder's own periods on track where it is a derny, derived
+        // here, plus the stored periods of other dernies at the cluster's facilities. A derny whose periods change
+        // queues the facility over the changed span (below), so entries computed before its passings arrived are
+        // re-marked whatever the order.
+        var builtSessions = SessionBuilder.Sessions(resolved, Gap);
+        var dernyFacilities = (await storage.Set<DernyTransponder>().AsNoTracking()
+            .Where(d => d.TransponderId == transponderId).Select(d => d.FacilityId).ToListAsync(cancellationToken)).ToHashSet();
+        var ownPresences = DernyPacing.Presences(builtSessions, dernyFacilities, options.Value.DernyGap);
+        var sessionFacilities = builtSessions.Select(s => s.FacilityId).Distinct().ToList();
+        var presences = (await storage.Set<DernyPresence>().AsNoTracking()
+                .Where(p => p.TransponderId != transponderId && sessionFacilities.Contains(p.FacilityId)
+                    && p.TimeEnd >= clusterStart && p.TimeStart <= clusterEnd)
+                .ToListAsync(cancellationToken))
+            .Concat(ownPresences).ToList();
+        var storedPresences = await storage.Set<DernyPresence>()
+            .Where(p => p.TransponderId == transponderId && p.TimeStart >= clusterStart && p.TimeEnd <= clusterEnd)
+            .ToListAsync(cancellationToken);
+
         var now = time.GetUtcNow().UtcDateTime;
         var rejections = new List<DerivationRejection>();
         var samples = new List<Sample>();
@@ -303,7 +334,7 @@ public sealed class StatisticsRecomputeService(
         var factsById = loaded.ToDictionary(f => f.PassingId);
         var entries = new List<StatisticsEntry>();
         var reviews = new List<ManualDecisionReview>();
-        foreach (var session in SessionBuilder.Sessions(resolved, Gap))
+        foreach (var session in builtSessions)
         {
             var sessionSamples = SessionBuilder.Samples(session, courses[session.FacilityId], facilityKeys[session.FacilityId], rejections);
             samples.AddRange(sessionSamples);
@@ -326,7 +357,11 @@ public sealed class StatisticsRecomputeService(
                 reviews.AddRange(RecomputeDiff.CarryManualDecisions(storedById, windows, now));
                 multi.AddRange(version.SessionBestOnly ? EntryDerivation.SessionBest(windows) : windows);
             }
-            foreach (var entry in simple.Concat(multi)) entry.SessionId = session.Id;
+            foreach (var entry in simple.Concat(multi))
+            {
+                entry.SessionId = session.Id;
+                entry.DernyPaced = DernyPacing.IsPaced(session.FacilityId, entry.TimeStart, entry.TimeEnd, presences);
+            }
             sessions[^1].ValidEntryCount = simple.Count(e => e.IsValid) + multi.Count(e => e.IsValid);
             entries.AddRange(simple);
             entries.AddRange(multi);
@@ -338,6 +373,8 @@ public sealed class StatisticsRecomputeService(
         var samplePlan = RecomputeDiff.Samples(storedSamples, samples);
         var entryPlan = RecomputeDiff.Entries(storedEntries, entries);
         var sessionPlan = RecomputeDiff.Sessions(storedSessions, sessions);
+        var presencePlan = DernyPacing.Diff(storedPresences, ownPresences);
+        storage.RemoveRange(presencePlan.Deletes);
         storage.RemoveRange(entryPlan.Deletes);
         storage.RemoveRange(samplePlan.Deletes);
         storage.RemoveRange(sessionPlan.Deletes);
@@ -347,6 +384,9 @@ public sealed class StatisticsRecomputeService(
         storage.AddRange(samplePlan.Inserts);
         storage.AddRange(entryPlan.Inserts);
         storage.AddRange(reviews);
+        storage.AddRange(presencePlan.Inserts);
+        foreach (var span in presencePlan.Changed)
+            StatisticsRecomputeScheduler.Facility(storage, span.FacilityId, dernyReason, from: span.From, to: span.To);
         await ApplyUnresolvedAsync(transponderId, clusterStart, clusterEnd, loaded, unresolvedFacts, now, cancellationToken);
         var warning = batteryWarnings is null ? null
             : await batteryWarnings.DetectAsync(transponderId, sessions.Zip(sessionFacts), now, cancellationToken);
@@ -354,6 +394,9 @@ public sealed class StatisticsRecomputeService(
         storage.ChangeTracker.Clear();
 
         var changed = sessionPlan.Changed + samplePlan.Changed + entryPlan.Changed;
+        if (presencePlan.Changed.Count > 0)
+            logger.LogDebug("Derny {TransponderId} changed {Count} period(s) on track; queued their facilities", transponderId,
+                presencePlan.Changed.Count);
         var hints = changed == 0 ? [] : LiveHints(sessions.Concat(sessionPlan.Deletes), now);
         metrics.RecomputeCommitted(stopwatch.Elapsed.TotalMilliseconds, unresolved, rejections.Count, changed, reviews.Count);
         activity?.SetTag("Passings", loaded.Count);

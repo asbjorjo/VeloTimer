@@ -71,6 +71,20 @@ public sealed class DisplayContentComposerTests
     }
 
     [Fact]
+    public async Task HidingDernyPacedTimesIsSentToStatistics()
+    {
+        var display = Saved(Normalised(Draft(Page(DisplayPageLayout.TwoColumns,
+            Panel(0, DisplayPanelKind.LatestResults, new(ItemId: FakeDependencies.Item200, ExcludeDernyPaced: true)),
+            Panel(1, DisplayPanelKind.Leaderboard, new(ItemId: FakeDependencies.Item200, Period: new(DisplayPeriodKind.Today)))))));
+        Assert.True(display.Pages[0].Panels[0].Settings.ExcludeDernyPaced);
+        Assert.Null(display.Pages[0].Panels[1].Settings.ExcludeDernyPaced);
+        await Composer().ComposeAsync(display);
+
+        Assert.Equal("true", HttpUtility.ParseQueryString(Assert.Single(fake.Calls("latest")).Query)["excludeDernyPaced"]);
+        Assert.Null(HttpUtility.ParseQueryString(Assert.Single(fake.Calls("leaderboard")).Query)["excludeDernyPaced"]);
+    }
+
+    [Fact]
     public async Task ComposesEveryPanelKind()
     {
         SeedLatest();

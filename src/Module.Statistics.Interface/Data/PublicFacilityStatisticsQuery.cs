@@ -25,25 +25,27 @@ public static class PublicFacilityStatisticsQuery
     public static bool TryParseLatest(string? facilityId, IReadOnlyDictionary<string, string?> query,
         out PublicLatestRequest? request, out Dictionary<string, string[]> errors)
     {
-        errors = Unsupported(query, "itemId", "limit", "durationBelow", "durationAbove");
+        errors = Unsupported(query, "itemId", "limit", "durationBelow", "durationAbove", "excludeDernyPaced");
         var facility = Facility(facilityId, errors);
         var item = Item(query, errors);
         var limit = Limit(query, DefaultLatestLimit, errors);
         var threshold = Threshold(query, errors);
-        request = errors.Count == 0 ? new PublicLatestRequest(facility, item, limit, threshold) : null;
+        var excludeDernyPaced = ExcludeDernyPaced(query, errors);
+        request = errors.Count == 0 ? new PublicLatestRequest(facility, item, limit, threshold, excludeDernyPaced) : null;
         return request is not null;
     }
 
     public static bool TryParseLeaderboard(string? facilityId, IReadOnlyDictionary<string, string?> query,
         out PublicLeaderboardRequest? request, out Dictionary<string, string[]> errors)
     {
-        errors = Unsupported(query, "itemId", "from", "to", "limit", "durationBelow", "durationAbove");
+        errors = Unsupported(query, "itemId", "from", "to", "limit", "durationBelow", "durationAbove", "excludeDernyPaced");
         var facility = Facility(facilityId, errors);
         var item = Item(query, errors);
         var (from, to) = Window(query, errors);
         var limit = Limit(query, DefaultLeaderboardLimit, errors);
         var threshold = Threshold(query, errors);
-        request = errors.Count == 0 ? new PublicLeaderboardRequest(facility, item, from, to, limit, threshold) : null;
+        var excludeDernyPaced = ExcludeDernyPaced(query, errors);
+        request = errors.Count == 0 ? new PublicLeaderboardRequest(facility, item, from, to, limit, threshold, excludeDernyPaced) : null;
         return request is not null;
     }
 
@@ -85,6 +87,7 @@ public static class PublicFacilityStatisticsQuery
             ["itemId"] = request.StatisticsItemId.ToString("D"), ["limit"] = Format(request.Limit)
         };
         AddThreshold(values, request.Threshold);
+        if (request.ExcludeDernyPaced) values["excludeDernyPaced"] = "true";
         return Checked(values, query => TryParseLatest(request.FacilityId.ToString("D"), query, out _, out _));
     }
 
@@ -96,6 +99,7 @@ public static class PublicFacilityStatisticsQuery
         };
         AddWindow(values, request.From, request.To);
         AddThreshold(values, request.Threshold);
+        if (request.ExcludeDernyPaced) values["excludeDernyPaced"] = "true";
         return Checked(values, query => TryParseLeaderboard(request.FacilityId.ToString("D"), query, out _, out _));
     }
 
@@ -195,6 +199,16 @@ public static class PublicFacilityStatisticsQuery
         if (below is { } b && above is { } a && a >= b)
             errors["durationAbove"] = ["durationAbove must be less than durationBelow."];
         return below is null && above is null ? PublicDurationThreshold.None : new PublicDurationThreshold(below, above);
+    }
+
+    /// <summary><c>excludeDernyPaced</c>: optional <c>true</c> or <c>false</c> (default false).</summary>
+    private static bool ExcludeDernyPaced(IReadOnlyDictionary<string, string?> query, Dictionary<string, string[]> errors)
+    {
+        if (!query.TryGetValue("excludeDernyPaced", out var text)) return false;
+        if (text == "true") return true;
+        if (text == "false") return false;
+        errors["excludeDernyPaced"] = ["Use true or false."];
+        return false;
     }
 
     private static void AddThreshold(Dictionary<string, string> values, PublicDurationThreshold? threshold)

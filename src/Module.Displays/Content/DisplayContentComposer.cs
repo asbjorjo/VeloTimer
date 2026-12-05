@@ -239,7 +239,7 @@ public sealed class DisplayContentComposer(
                 case DisplayPanelKind.LatestResults:
                 {
                     var response = await statistics.GetPublicFacilityLatestEntriesAsync(facility, settings.ItemId!.Value.ToString("D"), limit,
-                        ThresholdBelow(settings.Threshold), ThresholdAbove(settings.Threshold), token);
+                        ThresholdBelow(settings.Threshold), ThresholdAbove(settings.Threshold), ExcludeDernyPaced(settings), token);
                     return new PanelData(DisplayPanelStatus.Ok, ItemName: itemName, Latest: response.Entries.Select(e =>
                         new DisplayLatestResultRowDTO(e.Id, e.ProfileName, Duration(e.Duration), e.SpeedMetresPerSecond,
                             e.DistanceMetres, e.TimeEnd.ToUniversalTime(), e.SplitDurations.Select(Duration).ToArray(), false)).ToArray());
@@ -248,7 +248,7 @@ public sealed class DisplayContentComposer(
                 {
                     var response = await statistics.GetPublicFacilityLeaderboardAsync(facility, settings.ItemId!.Value.ToString("D"),
                         Bound(period?.FromUtc), Bound(period?.ToUtc), limit,
-                        ThresholdBelow(settings.Threshold), ThresholdAbove(settings.Threshold), token);
+                        ThresholdBelow(settings.Threshold), ThresholdAbove(settings.Threshold), ExcludeDernyPaced(settings), token);
                     return new PanelData(DisplayPanelStatus.Ok, ItemName: itemName, Leaderboard: new DisplayLeaderboardDTO(response.Rows.Select(r =>
                         new DisplayLeaderboardRowDTO(r.Rank, r.EntryId, r.ProfileName, Duration(r.Duration), r.SpeedMetresPerSecond,
                             r.TimeEnd.ToUniversalTime())).ToArray()));
@@ -454,6 +454,9 @@ public sealed class DisplayContentComposer(
     /// <summary>Statistics' durationAbove: a "worse than" threshold keeps times strictly over the value.</summary>
     private static string? ThresholdAbove(DisplayThresholdDTO? threshold) =>
         threshold is { Direction: DisplayThresholdDirection.Worse } ? Seconds(threshold.Seconds) : null;
+
+    /// <summary>Statistics' excludeDernyPaced: sent only when the panel hides derny-paced times.</summary>
+    private static string? ExcludeDernyPaced(DisplayPanelSettingsDTO settings) => settings.ExcludeDernyPaced == true ? "true" : null;
 
     private static string Seconds(double seconds) => seconds.ToString("0.###", CultureInfo.InvariantCulture);
 

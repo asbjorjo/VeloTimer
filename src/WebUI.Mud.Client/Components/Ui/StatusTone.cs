@@ -18,7 +18,8 @@ public sealed record ResultsTableRow(
     bool Highlight = false,
     string? Href = null,
     string? DateTitle = null,
-    string? Time = null);
+    string? Time = null,
+    bool DernyPaced = false);
 
 /// <summary>An active filter shown as a removable chip in a <see cref="FilterBar"/>.</summary>
 public sealed record ActiveFilter(string Label, Func<Task> Remove);

@@ -39,6 +39,12 @@ public class StatisticsEntry
     /// contributor validity). Each recompute re-evaluates it from the session's passings.</summary>
     public bool RequiredCoursePointsSatisfied { get; set; } = true;
     public bool IsValid { get; set; } = true;
+    /// <summary>
+    /// The entry overlaps a period a derny was on track at its facility (<see cref="DernyPresence"/>). Derny-paced
+    /// entries stay valid and count toward lap totals, but are left out of Hall of Fame times and can be hidden on
+    /// info screens. Each recompute re-evaluates it.
+    /// </summary>
+    public bool DernyPaced { get; set; }
     public StatisticsEntryInvalidReason? InvalidReason { get; set; }
     public Guid? ManualInvalidationChangedByUserId { get; set; }
     public DateTimeOffset? ManualInvalidationChangedAtUtc { get; set; }

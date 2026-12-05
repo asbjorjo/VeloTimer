@@ -197,6 +197,18 @@ public sealed class DisplayRulesTests
     }
 
     [Fact]
+    public void ExcludeDernyPacedIsKeptOnlyOnResultPanelsAndFalseIsDropped()
+    {
+        var draft = DisplayRules.Normalize(Draft(Page(DisplayPageLayout.Grid2x2,
+            Panel(0, DisplayPanelKind.LatestResults, new(ItemId: Guid.NewGuid(), ExcludeDernyPaced: true)),
+            Panel(1, DisplayPanelKind.Leaderboard, new(ItemId: Guid.NewGuid(), Period: new(DisplayPeriodKind.Today), ExcludeDernyPaced: true)),
+            Panel(2, DisplayPanelKind.LatestResults, new(ItemId: Guid.NewGuid(), ExcludeDernyPaced: false)),
+            Panel(3, DisplayPanelKind.LapTotals, new(Period: new(DisplayPeriodKind.Today), ExcludeDernyPaced: true)))), out var errors);
+        Assert.Empty(errors);
+        Assert.Equal([true, true, null, null], draft!.Pages[0].Panels.Select(p => p.Settings.ExcludeDernyPaced));
+    }
+
+    [Fact]
     public void LapTotalsAndImageDefaultsApply()
     {
         var asset = Guid.NewGuid();

@@ -186,6 +186,8 @@ public sealed class DisplayPanelDraft
     public int? HighlightSeconds { get; set; }
     /// <summary>Hides the panel's title bar (title and period) on the screen.</summary>
     public bool HideTitle { get; set; }
+    /// <summary>Latest results and leaderboards: leave out times ridden while a derny was on track.</summary>
+    public bool ExcludeDernyPaced { get; set; }
     /// <summary>Null: no threshold (all results are shown).</summary>
     public DisplayThresholdDirection? ThresholdDirection { get; set; }
     public double? ThresholdSeconds { get; set; }
@@ -231,7 +233,8 @@ public sealed class DisplayPanelDraft
             Measure = settings.Measure ?? DisplayLapMeasure.Laps, ColumnCount = settings.ColumnCount ?? 1, Text = settings.Text,
             AssetId = settings.AssetId, Fit = settings.Fit ?? DisplayImageFit.Fit, HighlightSeconds = settings.HighlightSeconds,
             ThresholdDirection = settings.Threshold?.Direction, ThresholdSeconds = settings.Threshold?.Seconds,
-            HideTitle = settings.HideTitle == true
+            HideTitle = settings.HideTitle == true,
+            ExcludeDernyPaced = settings.ExcludeDernyPaced == true
         };
         if (settings.Columns is { } columns) draft.Columns = [.. columns];
         if (settings.Period is { } period)
@@ -273,6 +276,7 @@ public sealed class DisplayPanelDraft
             _ => new DisplayPanelSettingsDTO()
         };
         settings = settings with { HideTitle = HideTitle ? true : null };
+        if (HasThreshold) settings = settings with { ExcludeDernyPaced = ExcludeDernyPaced ? true : null };
         return new(Slot, Kind, settings, string.IsNullOrWhiteSpace(Title) ? null : Title, Id);
     }
 

@@ -294,7 +294,7 @@ internal static class RiderSessionEndpoints
             .Select(e => new
             {
                 e.Id, StatisticsItemId = e.StatisticsItem.Id, Name = e.StatisticsItem.Name, ItemDistance = e.StatisticsItem.Distance,
-                e.TimeEnd, e.Duration, e.Speed, e.IsValid
+                e.TimeEnd, e.Duration, e.Speed, e.IsValid, e.DernyPaced
             })
             .ToListAsync(cancellationToken);
         var itemIds = entries.Select(e => e.StatisticsItemId).Distinct().ToList();
@@ -315,7 +315,7 @@ internal static class RiderSessionEndpoints
                 return new RiderSessionItemBestDTO(group.Key, first.Name, first.ItemDistance, best?.Id, best?.Duration, best?.Speed,
                     best is null ? null : Utc(best.TimeEnd), group.Count(e => e.IsValid), group.Count(),
                     best is not null && allTime.GetValueOrDefault(group.Key) == best.Id,
-                    before?.SessionId, before is null ? null : Utc(before.TimeStart), before?.Duration);
+                    before?.SessionId, before is null ? null : Utc(before.TimeStart), before?.Duration, best?.DernyPaced == true);
             })
             .OrderBy(b => b.ItemDistanceMetres).ThenBy(b => b.Name, StringComparer.Ordinal).ThenBy(b => b.StatisticsItemId)
             .ToList();
@@ -339,12 +339,12 @@ internal static class RiderSessionEndpoints
         if (statisticsItemId is { } item) query = query.Where(e => e.StatisticsItem.Id == item);
         var entries = await query
             .Select(e => new { e.Id, StatisticsItemId = e.StatisticsItem.Id, e.TimeStart, e.TimeEnd, e.Duration, e.Speed,
-                e.DistanceMetres, e.IsValid, e.InvalidReason })
+                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced })
             .ToListAsync(cancellationToken);
         return TypedResults.Ok<IReadOnlyList<RiderSessionEntryDTO>>(entries
             .OrderBy(e => e.TimeEnd).ThenBy(e => e.TimeStart).ThenBy(e => e.Id)
             .Select(e => new RiderSessionEntryDTO(e.Id, e.StatisticsItemId, Utc(e.TimeStart), Utc(e.TimeEnd), e.Duration, e.Speed,
-                e.DistanceMetres, e.IsValid, e.InvalidReason))
+                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced))
             .ToList());
     }
 
