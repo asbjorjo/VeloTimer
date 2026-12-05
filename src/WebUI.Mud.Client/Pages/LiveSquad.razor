@@ -80,11 +80,13 @@
                     var last = times.FirstOrDefault();
                     var best = view.Best(_source);
                     var riding = view.Session is not null;
+                    var liveOff = !riding && view.LiveTimingOffFacilityId is not null;
                     <a class="vt-stat-tile vt-live-rider @(riding ? "vt-tone-live" : "vt-live-rider-idle")" href="@RiderLiveRoutes.Page(rider)"
-                       data-testid="live-squad-rider" data-riding="@(riding ? "true" : "false")">
+                       data-testid="live-squad-rider" data-riding="@(riding ? "true" : "false")" data-live-timing-off="@(liveOff ? "true" : "false")">
                         <div class="vt-live-rider-head">
                             <span class="vt-overline">@Name(rider)</span>
-                            <StatusChip Tone="@(riding ? StatusTone.Live : StatusTone.Neutral)" Text="@L[riding ? "LiveSquadRiding" : "LiveSquadNotRiding"]" />
+                            <StatusChip Tone="@(riding ? StatusTone.Live : liveOff ? StatusTone.Warning : StatusTone.Neutral)"
+                                        Text="@L[riding ? "LiveSquadRiding" : liveOff ? "LiveSquadTimingOff" : "LiveSquadNotRiding"]" />
                         </div>
                         <div class="vt-stat-value">@(last is null ? "-" : Display.Duration(last.Duration, 2))</div>
                         @if (riding)

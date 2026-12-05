@@ -183,6 +183,10 @@ namespace VeloTime.Module.Facilities.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("LiveTiming")
+                        .HasColumnType("boolean")
+                        .HasColumnName("live_timing");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")

@@ -4,10 +4,15 @@
     {
       "date": "2026-12-05",
       "title": {
-        "en": "Derny-paced times",
-        "nb": "Derny-assisterte tider"
+        "en": "Derny-paced times and a live timing switch",
+        "nb": "Derny-assisterte tider og en bryter for direkte tider"
       },
       "items": [
+        {
+          "audience": "admins",
+          "en": "Facility admins can switch live timing off for their facility under Edit facility, for example during a race. Riders and coaches then see that live timing is off instead of live times. Laps are still recorded and show up in sessions and results.",
+          "nb": "Anleggsadministratorer kan slå av direkte tider for anlegget sitt under Rediger anlegg, for eksempel under et løp. Ryttere og trenere ser da at direkte tider er slått av i stedet for direktetider. Rundene registreres fortsatt og vises i økter og resultater."
+        },
         {
           "audience": "everyone",
           "en": "Times ridden while a derny is on track are marked Derny in your sessions, personal bests and results. They no longer count in the Hall of Fame times, but your laps still count toward lap totals.",

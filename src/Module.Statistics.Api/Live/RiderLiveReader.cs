@@ -6,33 +6,40 @@ using VeloTime.Module.Statistics.Storage;
 
 namespace VeloTime.Module.Statistics.Api.Live;
 
+/// <summary>Why a rider's live session is not shown.</summary>
+internal enum RiderLiveBlock
+{
+    None,
+    /// <summary>The facility has no Website in effect (and the caller is not a platform admin).</summary>
+    FacilityInactive,
+    /// <summary>A facility admin switched live timing off at the facility (platform admins still see it).</summary>
+    LiveTimingOff
+}
+
+/// <summary>A live read: the session, or why the rider's latest open session is not shown (with its facility).</summary>
+internal sealed record RiderLiveRead(RiderLiveSessionDTO? Live, RiderLiveBlock Block = RiderLiveBlock.None, Guid? FacilityId = null)
+{
+    public static RiderLiveRead NotRiding { get; } = new((RiderLiveSessionDTO?)null);
+}
+
 /// <summary>
-/// Reads a rider's live session: their latest owned session whose last passing is less than the gap ago, at a facility
-/// in <c>scope</c> (sessions at facilities without Website in effect are not live for anyone but platform admins).
+/// Reads a rider's live session: their latest owned session whose last passing is less than the gap ago. It is not
+/// shown when its facility is outside the caller's facility scope (no Website in effect) or has live timing switched
+/// off; neither applies to platform admins.
 /// </summary>
 internal static class RiderLiveReader
 {
-    /// <summary>The facility of the rider's live session, whatever its visibility; null when the rider is not riding.</summary>
-    internal static Task<Guid?> LiveFacilityAsync(StatisticsDbContext storage, Guid rider, TimeSpan gap, DateTime nowUtc,
-        CancellationToken cancellationToken)
-    {
-        var openSince = nowUtc - gap;
-        return storage.Set<RidingSession>().AsNoTracking()
-            .Where(s => s.StatsProfileUserId == rider && s.TimeEnd >= openSince)
-            .OrderByDescending(s => s.TimeEnd).ThenByDescending(s => s.Id)
-            .Select(s => (Guid?)s.FacilityId)
-            .FirstOrDefaultAsync(cancellationToken);
-    }
-
-    internal static async Task<RiderLiveSessionDTO?> ReadAsync(StatisticsDbContext storage, Guid rider, FacilityScope scope,
+    internal static async Task<RiderLiveRead> ReadAsync(StatisticsDbContext storage, Guid rider, LiveScope scope,
         TimeSpan gap, DateTime nowUtc, DateTime? sinceUtc, CancellationToken cancellationToken)
     {
         var openSince = nowUtc - gap;
         var session = await storage.Set<RidingSession>().AsNoTracking()
-            .Where(s => s.StatsProfileUserId == rider && s.TimeEnd >= openSince).Visible(scope)
+            .Where(s => s.StatsProfileUserId == rider && s.TimeEnd >= openSince)
             .OrderByDescending(s => s.TimeEnd).ThenByDescending(s => s.Id)
             .FirstOrDefaultAsync(cancellationToken);
-        if (session is null) return null;
+        if (session is null) return RiderLiveRead.NotRiding;
+        if (!scope.Facilities.Allows(session.FacilityId)) return new(null, RiderLiveBlock.FacilityInactive, session.FacilityId);
+        if (scope.LiveTimingOff.Contains(session.FacilityId)) return new(null, RiderLiveBlock.LiveTimingOff, session.FacilityId);
 
         var samples = storage.Set<Sample>().AsNoTracking().Where(s => s.SessionId == session.Id);
         var entries = storage.Set<StatisticsEntry>().AsNoTracking().Where(e => e.SessionId == session.Id && e.StatsProfileUserId == rider);
@@ -63,7 +70,7 @@ internal static class RiderLiveReader
                 e.IsValid, e.InvalidReason))
             .ToList();
         var latest = sampleDtos.Select(s => (DateTimeOffset?)s.TimeEnd).Concat(entryDtos.Select(e => (DateTimeOffset?)e.TimeEnd)).Max();
-        return new RiderLiveSessionDTO(RiderSessionEndpoints.Summary(session, items.GetValueOrDefault(session.Id, [])),
-            sampleDtos, entryDtos, latest);
+        return new(new RiderLiveSessionDTO(RiderSessionEndpoints.Summary(session, items.GetValueOrDefault(session.Id, [])),
+            sampleDtos, entryDtos, latest));
     }
 }

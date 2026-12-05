@@ -34,7 +34,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     public Task<Facilities.FacilityDTO> SaveFacilityAsync(Guid? id, Facilities.SaveFacilityRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
-        var body = new SaveFacilityRequest { Name = request.Name, TimeZone = request.TimeZone };
+        var body = new SaveFacilityRequest { Name = request.Name, TimeZone = request.TimeZone, LiveTiming = request.LiveTiming };
         var response = await cache.WriteAndInvalidateAsync(
             () => id.HasValue ? facilities.UpdateFacilityAsync(id.Value, body, cancellationToken) : facilities.CreateFacilityAsync(body, cancellationToken),
             FacilitiesCacheTags.Relationships, "saving a facility");

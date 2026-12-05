@@ -64,6 +64,37 @@ internal sealed class FacilityGate(IFacilityVisibility visibility, IAccessSnapsh
     public Task<FacilityScope> RecheckAsync(ClaimsPrincipal user, CancellationToken cancellationToken) =>
         ResolveAsync(user, cancellationToken);
 
+    /// <summary>The scope for live reads of the current request: <see cref="ScopeAsync"/> plus the facilities whose
+    /// live timing is switched off.</summary>
+    public async Task<LiveScope> LiveScopeAsync(CancellationToken cancellationToken) =>
+        await LiveAsync(await ScopeAsync(cancellationToken), cancellationToken);
+
+    /// <summary>A fresh live scope for streams, read again on every refresh.</summary>
+    public async Task<LiveScope> RecheckLiveAsync(ClaimsPrincipal user, CancellationToken cancellationToken) =>
+        await LiveAsync(await ResolveAsync(user, cancellationToken), cancellationToken);
+
+    /// <summary>Platform admins always see live times (owner decision 2026-12-05); everyone else skips facilities
+    /// with live timing switched off.</summary>
+    private async Task<LiveScope> LiveAsync(FacilityScope scope, CancellationToken cancellationToken) =>
+        scope.IsUnrestricted ? LiveScope.All : new(scope, await LiveTimingOffAsync(cancellationToken));
+
+    /// <summary>
+    /// The facilities where a facility admin switched live timing off. When the snapshot cannot be read at all nothing
+    /// is off: the facility scope already fails closed for everyone but platform admins.
+    /// </summary>
+    private async Task<IReadOnlySet<Guid>> LiveTimingOffAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await visibility.GetAsync(cancellationToken)).LiveTimingOffFacilities().ToHashSet();
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "Facility visibility could not be read; live timing switches are not applied until it can.");
+            return new HashSet<Guid>();
+        }
+    }
+
     private async Task<FacilityScope> ResolveAsync(ClaimsPrincipal? user, CancellationToken cancellationToken)
     {
         if (await IsPlatformAdministratorAsync(user, cancellationToken)) return FacilityScope.All;
@@ -93,6 +124,12 @@ internal sealed class FacilityGate(IFacilityVisibility visibility, IAccessSnapsh
     }
 }
 
+/// <summary>What live reads may show: the facility scope, minus facilities whose live timing is switched off.</summary>
+public sealed record LiveScope(FacilityScope Facilities, IReadOnlySet<Guid> LiveTimingOff)
+{
+    public static LiveScope All { get; } = new(FacilityScope.All, new HashSet<Guid>());
+}
+
 /// <summary>SQL filters that keep only rows from facilities in a <see cref="FacilityScope"/>.</summary>
 internal static class FacilityScopeQueries
 {
@@ -118,4 +155,19 @@ public static class FacilityInactive
         title: "Facility subscription inactive",
         detail: "This facility's timing data is not published: its Website subscription is not active.",
         extensions: new Dictionary<string, object?> { ["code"] = Code });
+}
+
+/// <summary>
+/// The answer to a live read whose session is at a facility where a facility admin switched live timing off: 403 with
+/// problem code <see cref="Code"/> and the facility's id. The session itself shows up in the rider's sessions as usual.
+/// </summary>
+public static class FacilityLiveTimingOff
+{
+    public const string Code = "facility.live_timing_off";
+
+    public static ProblemHttpResult Problem(Guid facilityId) => TypedResults.Problem(
+        statusCode: StatusCodes.Status403Forbidden,
+        title: "Live timing switched off",
+        detail: "This facility has switched live timing off. The session is still recorded and shows in the rider's sessions.",
+        extensions: new Dictionary<string, object?> { ["code"] = Code, ["facilityId"] = facilityId });
 }

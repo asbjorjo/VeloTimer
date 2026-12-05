@@ -30,7 +30,7 @@
     </FilterBar>
     <AdminTable T="FacilityDTO" Items="@_facilities.Where(facility => facility.Name.Contains(_search, StringComparison.OrdinalIgnoreCase))" Loading="_loading"
                 OnRowClick="Open" EmptyTitle="@L["NoFacilities"]" EmptyIcon="@Icons.Material.Outlined.Stadium">
-        <HeaderContent><MudTh>@L["Name"]</MudTh><MudTh>@L["FacilityTimeZone"]</MudTh><MudTh>@L["CourseLayouts"]</MudTh><MudTh>@L["FacilitySubscription"]</MudTh></HeaderContent>
+        <HeaderContent><MudTh>@L["Name"]</MudTh><MudTh>@L["FacilityTimeZone"]</MudTh><MudTh>@L["CourseLayouts"]</MudTh><MudTh>@L["FacilitySubscription"]</MudTh><MudTh>@L["FacilityLiveTiming"]</MudTh></HeaderContent>
         <RowTemplate>
             <MudTd DataLabel="@L["Name"]"><MudLink Href="@($"/admin/facilities/{context.Id}/layouts")" Typo="Typo.body2" Class="font-weight-medium">@context.Name</MudLink></MudTd>
             <MudTd DataLabel="@L["FacilityTimeZone"]">@context.TimeZone</MudTd>
@@ -42,6 +42,11 @@
                     <span data-testid="@($"facility-{feature}-{(on ? "on" : "off")}")"><StatusChip Tone="@(on ? StatusTone.Success : StatusTone.Neutral)" Class="mr-1"
                                 Text="@($"{L[feature == FacilityFeatures.Website ? "FacilitySubscriptionWebsite" : "FacilitySubscriptionDisplays"]}: {L[on ? "FacilitySubscriptionOn" : "FacilitySubscriptionOff"]}")" /></span>
                 }
+            </MudTd>
+            <MudTd DataLabel="@L["FacilityLiveTiming"]">
+                <span data-testid="@($"facility-live-timing-{(context.LiveTiming ? "on" : "off")}")">
+                    <StatusChip Tone="@(context.LiveTiming ? StatusTone.Success : StatusTone.Warning)" Text="@L[context.LiveTiming ? "FacilitySubscriptionOn" : "FacilitySubscriptionOff"]" />
+                </span>
             </MudTd>
         </RowTemplate>
         <RowActions>
@@ -63,6 +68,9 @@
                     <MudAutocomplete T="string" @bind-Value="_timeZone" SearchFunc="IanaTimeZones.Search" CoerceValue="true" MaxItems="30" Class="mt-4"
                                      Label="@L["FacilityTimeZone"]" HelperText="@L["FacilityTimeZoneHelp"]" Required="true" RequiredError="@L["RequiredError"]"
                                      Validation="@(new Func<string?, string?>(ValidateZone))" Disabled="_busy" Variant="Variant.Outlined" data-testid="facility-time-zone" />
+                    <MudSwitch T="bool" @bind-Value="_liveTiming" Color="Color.Primary" Disabled="_busy" Class="mt-6"
+                               Label="@L["FacilityLiveTiming"]" data-testid="facility-live-timing" />
+                    <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">@L["FacilityLiveTimingHelp"]</MudText>
                 </MudForm>
             }
         </ChildContent>
@@ -91,10 +99,11 @@
     private Guid? _id;
     private string _name = "", _search = "";
     private string? _timeZone = FacilityTimeZone.Default;
+    private bool _liveTiming = true;
     private string? _error;
     private IDisposable? _unsavedRegistration;
     private string _formStart = "";
-    private string FormState => FormSnapshot.Of(_name, _timeZone);
+    private string FormState => FormSnapshot.Of(_name, _timeZone, _liveTiming);
     private bool Dirty => _editing && FormState != _formStart;
     protected override async Task OnInitializedAsync()
     {
@@ -125,12 +134,12 @@
     }
     private void OpenSubscription(FacilityDTO facility) { _editing = false; _subscriptionFacility = facility; }
     private void Open(TableRowClickEventArgs<FacilityDTO> args) { if (args.Item is { } item) Navigation.NavigateTo($"/admin/facilities/{item.Id}/layouts"); }
-    private void Edit(FacilityDTO? facility) { _id = facility?.Id; _name = facility?.Name ?? ""; _timeZone = facility?.TimeZone ?? FacilityTimeZone.Default; _formStart = FormState; _editing = true; _error = null; }
+    private void Edit(FacilityDTO? facility) { _id = facility?.Id; _name = facility?.Name ?? ""; _timeZone = facility?.TimeZone ?? FacilityTimeZone.Default; _liveTiming = facility?.LiveTiming ?? true; _formStart = FormState; _editing = true; _error = null; }
     private async Task Save()
     {
         await _form!.ValidateAsync();
         if (!_form.IsValid || _busy) return;
-        await Mutate(async () => { await Service.SaveFacilityAsync(_id, new(_name, _timeZone!.Trim()), _lifetime.Token); _editing = false; });
+        await Mutate(async () => { await Service.SaveFacilityAsync(_id, new(_name, _timeZone!.Trim(), _liveTiming), _lifetime.Token); _editing = false; });
     }
     private string? ValidateZone(string? zone) => string.IsNullOrWhiteSpace(zone) || FacilityTimeZone.IsValid(zone.Trim()) ? null : L["FacilityTimeZoneInvalid"];
     private async Task Delete(FacilityDTO facility)

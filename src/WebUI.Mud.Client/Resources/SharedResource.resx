@@ -1825,4 +1825,10 @@
   <data name="DisplaysExcludeDernyPaced" xml:space="preserve"><value>Hide derny-paced times</value></data>
   <data name="DisplaysExcludeDernyPacedHelp" xml:space="preserve"><value>Leaves out times ridden while a derny was on track.</value></data>
   <data name="DisplaysExcludeDernyPacedLeaderboardHelp" xml:space="preserve"><value>Ranks each rider's best time ridden without a derny on track.</value></data>
+  <data name="FacilityLiveTiming" xml:space="preserve"><value>Live timing</value></data>
+  <data name="FacilityLiveTimingHelp" xml:space="preserve"><value>Riders and their coaches can follow lap times live on the Live page. Switch it off to stop live times from this facility, for example during a race. Laps are still recorded and show up in sessions and results.</value></data>
+  <data name="LiveTimingOff" xml:space="preserve"><value>Live timing is switched off at {0}</value></data>
+  <data name="LiveTimingOffThisFacility" xml:space="preserve"><value>this facility</value></data>
+  <data name="LiveTimingOffHelp" xml:space="preserve"><value>The facility has switched off live times for now. Your laps are still recorded and show up in My sessions.</value></data>
+  <data name="LiveSquadTimingOff" xml:space="preserve"><value>Live timing off</value></data>
 </root>
