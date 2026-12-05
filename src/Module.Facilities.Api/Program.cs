@@ -17,9 +17,8 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict;
 });
 
-// Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.AddFacilitiesOpenApi();
 
 builder.Services.AddOutputCache(options =>
 {
@@ -42,16 +41,10 @@ app.UseAuthorization();
 app.MapDefaultEndpoints();
 app.MapFacilitiesEndpoints();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-
-    app.UseSwaggerUI(options =>
-    {
-        options.SwaggerEndpoint("/openapi/v1.json", "VeloTime API V1");
-    });
-}
+// API docs: always on in Development; elsewhere only when OpenApi:Enabled is true (the dev cluster). They live under
+// /api/facilities so the gateway route that serves the app-facing reads also serves them.
+if (app.Configuration.GetValue("OpenApi:Enabled", app.Environment.IsDevelopment()))
+    app.MapFacilitiesApiDocs();
 
 app.UseHttpsRedirection();
 

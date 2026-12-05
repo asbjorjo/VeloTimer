@@ -19,6 +19,7 @@ Switching `website` off keeps the `displays` row as it is, so switching `website
 | Route | Authorization | Response |
 | --- | --- | --- |
 | `GET /api/facilities/subscriptions` | anonymous | `FacilityVisibilitySnapshot`: facilities with `website` in effect, with `displays` and both end dates |
+| `GET /api/facilities/facility?feature={feature}` | anonymous | `FacilityDTO[]` ordered by name: only the facilities with `feature` in effect (`displays` needs `website` too); 400 `unknown_feature` for any other value. Without `feature` it lists every facility, which services that resolve names rely on. Apps list `?feature=website` ([app developer guide](../docs/app-developer-guide.md#tracks-and-timing-points)) |
 | `GET /api/facilities/facility/{id}/subscription` | `Facilities.Admin` plus `facility.manage` on the facility | `FacilitySubscriptionDTO`: both features (`active`, `inEffect`, `validUntilUtc`, `note`, `changedBy`, `changedAtUtc`, `version`) and the last 100 changes, newest first; 404 for an unknown facility |
 | `PUT /api/facilities/facility/{id}/subscription/{feature}` | `Facilities.Subscriptions.Admin` (`facility.subscription.manage` on the platform, platform admins only) | body `SetFacilitySubscriptionRequest(active, validUntilUtc?, note?, version)`; 200 with the updated `FacilitySubscriptionDTO` |
 
