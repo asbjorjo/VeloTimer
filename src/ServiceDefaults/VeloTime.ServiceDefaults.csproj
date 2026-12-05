@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsAspireSharedProject>true</IsAspireSharedProject>
-	<Version>2.2.0-alpha.6</Version>
+	<Version>2.2.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
