@@ -5,6 +5,9 @@ metadata:
   name: {{ include "velotime-agent-legacy.fullname" . }}
   labels:
     {{- include "velotime-agent-legacy.labels" . | nindent 4 }}
+  annotations:
+    # Stakater Reloader rolls the agent when its Secrets change; a restarted replay resumes from its checkpoint.
+    reloader.stakater.com/auto: "true"
 spec:
   # One agent ID, one process: two replicas would share the control subscription.
   replicas: 1
