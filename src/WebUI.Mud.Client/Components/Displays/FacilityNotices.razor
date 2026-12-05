@@ -1,11 +1,17 @@
 @namespace VeloTime.WebUI.Mud.Client.Components.Displays
 @using VeloTime.Module.Displays.Interface.Data
-@* The facility's notices in an info-screen footer (issue #213): one segment each, most severe first, coloured by
-   severity; long text is cut with an ellipsis. *@
-<div class="vt-display-facility-notices" role="status">
-    @foreach (var notice in Notices)
+@* The facility's notices in an info-screen footer (issue #213), most severe first and coloured by severity. One notice
+   at a time gets the whole space; with more than one they take turns (CSS only, 8 s each) and show "1/3". Long text
+   is cut with an ellipsis. *@
+<div class="vt-display-facility-notices vt-display-facility-notices-@Notices.Count" role="status">
+    @for (var i = 0; i < Notices.Count; i++)
     {
-        <div class="vt-display-facility-notice vt-display-facility-notice-@DisplayFormat.Code(notice.Severity)" @key="notice.Id">
+        var notice = Notices[i];
+        <div class="vt-display-facility-notice vt-display-facility-notice-@DisplayFormat.Code(notice.Severity) vt-display-facility-notice-slot-@i" @key="notice.Id">
+            @if (Notices.Count > 1)
+            {
+                <span class="vt-display-facility-notice-count">@(i + 1)/@Notices.Count</span>
+            }
             <span class="vt-display-facility-notice-title">@notice.Title</span>
             <span class="vt-display-facility-notice-body">@notice.Body</span>
         </div>

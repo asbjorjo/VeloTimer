@@ -40,6 +40,16 @@ public sealed class DisplaySettingsBrowserHostTests
     public static readonly Guid PendingInstallationId = Guid.Parse("0000000c-0000-0000-0000-00000000000c");
     public const string HarnessIssuer = "https://harness.invalid/realms/velotime";
 
+    private static readonly IReadOnlyList<VeloTime.Module.Displays.Interface.Data.DisplayNoticeDTO> HarnessDisplayNotices =
+    [
+        new(Guid.Parse("30000000-0000-0000-0000-000000000006"), VeloTime.Module.Displays.Interface.DisplayNoticeSeverity.Warning,
+            "Pursuit start moved", "The pursuit start line is on the back straight this week."),
+        new(Guid.Parse("30000000-0000-0000-0000-000000000007"), VeloTime.Module.Displays.Interface.DisplayNoticeSeverity.Info,
+            "Open track", "Open track runs until 21:00 tonight."),
+        new(Guid.Parse("30000000-0000-0000-0000-000000000008"), VeloTime.Module.Displays.Interface.DisplayNoticeSeverity.Error,
+            "Timing outage", "Lap times on this screen are delayed."),
+    ];
+
     private static VeloTime.Module.Displays.Interface.Data.DisplayContentDTO DarkLogoSample(string slug)
     {
         var content = DisplaySamples.Content(DateTimeOffset.UtcNow, VeloTime.Module.Displays.Interface.DisplayTheme.Dark, slug: slug);
@@ -113,6 +123,11 @@ public sealed class DisplaySettingsBrowserHostTests
                     new("New statistics pages", "Your riding sessions now show sets and moving time."),
                     new("Nye statistikksider", "Øktene dine viser nå drag og tid i bevegelse.")),
                     VeloTime.Module.Notifications.Interface.NotificationSeverity.Info, DateTimeOffset.UtcNow.AddDays(-1), null, null),
+                new(Guid.Parse("30000000-0000-0000-0000-000000000006"), 1, new(
+                    new("Pursuit start moved", "The pursuit start line is on the back straight this week while the finish loop is repaired."),
+                    new("Forfølgelsesstart flyttet", "Startstreken for forfølgelse er på bakrettstrekket denne uka mens målsløyfa repareres.")),
+                    VeloTime.Module.Notifications.Interface.NotificationSeverity.Warning, DateTimeOffset.UtcNow.AddHours(-1), null, null,
+                    FacilityId, "Harness Arena"),
             ]), null);
         if (Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_NOTICES") == "1")
         {
@@ -140,6 +155,11 @@ public sealed class DisplaySettingsBrowserHostTests
                     VeloTime.Module.Notifications.Interface.NotificationSeverity.Info, new(VeloTime.Module.Notifications.Interface.NotificationAudienceKind.User,
                         RecipientIssuer: HarnessIssuer, RecipientSubject: OtherOwnerId.ToString("D")),
                     now.AddHours(-1), now.AddDays(3), now.AddHours(-1), now.AddHours(-1)),
+                new(Guid.Parse("30000000-0000-0000-0000-000000000006"), 1, new(
+                    new("Pursuit start moved", "The pursuit start line is on the back straight this week while the finish loop is repaired."),
+                    new("Forfølgelsesstart flyttet", "Startstreken for forfølgelse er på bakrettstrekket denne uka mens målsløyfa repareres.")),
+                    VeloTime.Module.Notifications.Interface.NotificationSeverity.Warning, new(VeloTime.Module.Notifications.Interface.NotificationAudienceKind.Everyone),
+                    now.AddHours(-1), now.AddDays(6), now.AddHours(-1), now.AddHours(-1), FacilityId),
             ]);
         }
 
@@ -222,6 +242,10 @@ public sealed class DisplaySettingsBrowserHostTests
                 VeloTime.Module.Displays.Interface.DisplayLanguage.NorwegianBokmal, slug: "sample-dark"),
             // A dark club logo on the standard (dark) header and on a light header and footer.
             "sample-dark-logo" or "sample-light-header" => DarkLogoSample(slug),
+            // Facility notices in the footer (in place of the footer text), and with the footer switched off.
+            "sample-notices" => DisplaySamples.Content(displayStart, slug: "sample-notices") with { Notices = HarnessDisplayNotices },
+            "sample-notices-no-footer" => DisplaySamples.Content(displayStart, slug: "sample-notices-no-footer") is var bare
+                ? bare with { Footer = bare.Footer with { Enabled = false }, Notices = HarnessDisplayNotices } : null,
             _ => null
         });
         builder.Services.AddHttpClient(VeloTime.WebUI.Mud.Displays.DisplayContentReader.ClientName,

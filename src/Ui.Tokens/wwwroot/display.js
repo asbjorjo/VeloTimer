@@ -18,6 +18,22 @@ export const NotFoundCode = "displays.not_found";
 /** Problem code of a frame 402 while Info screens is off at the display's facility (DisplayErrorCodes.FacilityInactive). */
 export const InactiveCode = "facility.subscription_inactive";
 
+/** Seconds each facility notice shows before the next takes its turn (velotime-display.css vt-display-notice-turn-N). */
+export const NoticeTurnSeconds = 8;
+
+/**
+ * Facility notices take turns through a CSS animation that restarts whenever a frame is swapped in (page rotation,
+ * new content). Pin each turn animation to the wall clock so the turns run on across swaps instead of always
+ * showing the first notice again.
+ */
+export function alignNoticeTurns(root, nowMs) {
+    if (typeof root?.getAnimations !== "function") return;
+    for (const animation of root.getAnimations({ subtree: true })) {
+        const turns = /^vt-display-notice-turn-(\d+)$/.exec(animation.animationName ?? "");
+        if (turns) animation.currentTime = nowMs % (Number(turns[1]) * NoticeTurnSeconds * 1000);
+    }
+}
+
 /** Delay before the next poll: the refresh interval, doubled per consecutive failure, at most 60 s. */
 export function backoffDelay(failures, refreshSeconds) {
     const base = Math.max(1, Number(refreshSeconds) || 10) * 1000;
@@ -149,6 +165,7 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
         const next = createFrame(html);
         const existing = current();
         if (next && existing) existing.replaceWith(next);
+        alignNoticeTurns(root, now().getTime());
         tickClock();
     };
 
@@ -241,6 +258,7 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
         if (failures === 0 && !reloading && shouldNightlyReload(date, loadedAt, timeZone)) requestReload();
     }
 
+    alignNoticeTurns(root, now().getTime());
     tickClock();
     setTicker(tickClock, 1000);
     schedulePoll();
