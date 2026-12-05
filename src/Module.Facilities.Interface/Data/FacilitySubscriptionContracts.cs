@@ -50,8 +50,8 @@ public sealed class FacilityVisibilityEntry
     public DateTimeOffset? WebsiteUntilUtc { get; set; }
     public DateTimeOffset? DisplaysUntilUtc { get; set; }
     /// <summary>
-    /// A facility admin switched live timing off here: live streams show nothing from this facility to anyone,
-    /// platform admins included. Not a paid feature, so it is listed even without Website.
+    /// A facility admin switched live timing off here: live streams show nothing from this facility to anyone but
+    /// platform admins. Not a paid feature, so it is listed even without Website.
     /// </summary>
     public bool LiveTimingOff { get; set; }
 }

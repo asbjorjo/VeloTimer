@@ -129,7 +129,7 @@ public sealed class FacilitySubscriptionService(FacilityDbContext storage, Hybri
             .Where(row => row.Active && (row.ValidUntilUtc == null || row.ValidUntilUtc > now)).ToListAsync(cancellationToken);
         var liveTimingOff = (await storage.Set<Facility>().AsNoTracking().Where(facility => !facility.LiveTiming)
             .Select(facility => facility.Id).ToListAsync(cancellationToken)).ToHashSet();
-        // Facilities with live timing switched off are listed even without Website, so platform admins' streams skip them too.
+        // Facilities with live timing switched off are listed even without Website.
         var groups = rows.GroupBy(row => row.FacilityId).ToDictionary(group => group.Key, group => group.ToList());
         return new FacilityVisibilitySnapshot
         {

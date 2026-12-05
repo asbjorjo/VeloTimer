@@ -67,16 +67,20 @@ internal sealed class FacilityGate(IFacilityVisibility visibility, IAccessSnapsh
     /// <summary>The scope for live reads of the current request: <see cref="ScopeAsync"/> plus the facilities whose
     /// live timing is switched off.</summary>
     public async Task<LiveScope> LiveScopeAsync(CancellationToken cancellationToken) =>
-        new(await ScopeAsync(cancellationToken), await LiveTimingOffAsync(cancellationToken));
+        await LiveAsync(await ScopeAsync(cancellationToken), cancellationToken);
 
     /// <summary>A fresh live scope for streams, read again on every refresh.</summary>
     public async Task<LiveScope> RecheckLiveAsync(ClaimsPrincipal user, CancellationToken cancellationToken) =>
-        new(await ResolveAsync(user, cancellationToken), await LiveTimingOffAsync(cancellationToken));
+        await LiveAsync(await ResolveAsync(user, cancellationToken), cancellationToken);
+
+    /// <summary>Platform admins always see live times (owner decision 2026-12-05); everyone else skips facilities
+    /// with live timing switched off.</summary>
+    private async Task<LiveScope> LiveAsync(FacilityScope scope, CancellationToken cancellationToken) =>
+        scope.IsUnrestricted ? LiveScope.All : new(scope, await LiveTimingOffAsync(cancellationToken));
 
     /// <summary>
-    /// The facilities where a facility admin switched live timing off. It applies to everyone, platform admins
-    /// included. When the snapshot cannot be read at all nothing is off: the facility scope already fails closed for
-    /// everyone but platform admins.
+    /// The facilities where a facility admin switched live timing off. When the snapshot cannot be read at all nothing
+    /// is off: the facility scope already fails closed for everyone but platform admins.
     /// </summary>
     private async Task<IReadOnlySet<Guid>> LiveTimingOffAsync(CancellationToken cancellationToken)
     {

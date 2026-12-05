@@ -12,7 +12,7 @@ internal enum RiderLiveBlock
     None,
     /// <summary>The facility has no Website in effect (and the caller is not a platform admin).</summary>
     FacilityInactive,
-    /// <summary>A facility admin switched live timing off at the facility; applies to everyone.</summary>
+    /// <summary>A facility admin switched live timing off at the facility (platform admins still see it).</summary>
     LiveTimingOff
 }
 
@@ -24,8 +24,8 @@ internal sealed record RiderLiveRead(RiderLiveSessionDTO? Live, RiderLiveBlock B
 
 /// <summary>
 /// Reads a rider's live session: their latest owned session whose last passing is less than the gap ago. It is not
-/// shown when its facility is outside the caller's facility scope (no Website in effect, for anyone but platform
-/// admins) or has live timing switched off (for everyone).
+/// shown when its facility is outside the caller's facility scope (no Website in effect) or has live timing switched
+/// off; neither applies to platform admins.
 /// </summary>
 internal static class RiderLiveReader
 {

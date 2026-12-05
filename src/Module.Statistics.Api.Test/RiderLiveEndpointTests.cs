@@ -196,17 +196,17 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
-    public async Task LiveTimingSwitchedOffHidesTheLiveSessionFromEveryoneUntilSwitchedBackOn()
+    public async Task LiveTimingSwitchedOffHidesTheLiveSessionFromAllButPlatformAdminsUntilSwitchedBackOn()
     {
         factory.Visibility.LiveTimingOff[Facility] = true;
         try
         {
-            // Reads: 403 with the live timing problem code, for the rider and for a platform admin alike.
+            // Reads: 403 with the live timing problem code for the rider; platform admins always see live times.
             using var client = Client(rider);
             await AssertLiveTimingOff(client);
             using var admin = Client(rider);
             admin.DefaultRequestHeaders.Add("X-Test-Role", "velotime.admin");
-            await AssertLiveTimingOff(admin);
+            Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"{Root}/session")).StatusCode);
             // A rider without a live session is not affected.
             using var nobody = Client(Guid.NewGuid());
             Assert.Equal(HttpStatusCode.NoContent, (await nobody.GetAsync($"{Root}/session")).StatusCode);

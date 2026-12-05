@@ -125,7 +125,7 @@ does not need a valid result: a warm-up is live too.
 facility with `liveTiming: false` on `PUT /api/facilities/facility/{id}` (`SaveFacilityRequest`; left out, the setting is kept;
 `FacilityDTO.liveTiming` reads it back). The switch travels in the facility visibility snapshot (`FacilityVisibilityEntry.liveTimingOff`), so it
 reaches Statistics within the snapshot's 60 second lifetime or at once through the eviction on save. While it is off,
-a live session at the facility is not shown to anyone, platform admins included: the session reads answer 403 with
+a live session at the facility is not shown to anyone but platform admins, who always see live times: the session reads answer 403 with
 problem code `facility.live_timing_off` and `facilityId`, and streams send a `session` event with a null session and
 `liveTimingOffFacilityId`. A live session at a facility without Website in effect answers 402
 (`facility.subscription_inactive`) and streams a null session, as before. Passings, sessions and results are recorded
