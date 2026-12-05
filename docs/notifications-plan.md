@@ -161,6 +161,31 @@ Returning notices that start within a day lets the client show them at the exact
 - The Data Protection key ring `velotime:notifications-api:dataprotection-keys` and the API's Redis dependency.
 - The Keycloak `sid` requirement.
 
+## Facility notices (issue #213)
+
+Added after the rewrite (2026-12-04). The owner left the issue's open questions to defaults, recorded here:
+
+- **Scope:** a notice has an optional `facilityId` (null = global, as before). `GET /api/notifications/active` takes a
+  repeatable `facilityId` query (at most 10 are used) and returns the global notices plus the notices about those
+  facilities. A facility notice addressed to a role reaches holders of that role *at that facility*, so its role must
+  be a facility role (`audience.role: not_allowed` otherwise).
+- **Who sees them (WebUI):** the BFF asks for the page's facility, read from the URL so prerender has it (the
+  `facilityId` query of Today and Hall of Fame, `/results/{facilityId}/…`), plus a signed-in rider's home facility on
+  every page, and the facilities where they rode in the last 30 days (question 1, owner 2026-12-05: recent activity
+  counts; Statistics `GET /api/statistics/me/recent-facilities`, at most five, cached 30 s per sign-in). Pages about
+  all facilities show only the rider's own facilities' notices (question 3). The BFF labels facility notices with the facility's name (`facilityName`, never set
+  by the API), shown before the title in the bell and the banner.
+- **Info screens (question 2, owner 2026-12-05: in the footer):** the footer shows the notices in place of its text
+  (a footer bar of their own when the footer is off), not a panel kind. Displays reads the facility's notices for
+  everyone anonymously and composes those active now into `DisplayContentDTO.notices`, so screens pick up start and end
+  through their normal polling. Each screen has a `footer.showNotices` switch, on by default, to turn them off.
+- **Authoring (question 4):** `facility-admin` holds `notifications.manage` on its facility and creates, edits and ends
+  that facility's notices; the admin list shows only those. Global notices and notices to one user need the permission
+  on the platform. `facility-display-admin` cannot post. The editor has a facility picker, a facility filter and a
+  facility label in the live preview.
+- **Facility deletion:** Facilities asks `GET /api/notifications/references/facilities/{id}/dependencies`; notices
+  that have not ended block the delete. Ended ones do not, and keep their (now unknown) facility id.
+
 ## Phases
 
 Stacked PRs into `v2`, each deployable on its own.

@@ -92,7 +92,7 @@ on a resource, never roles.
 | --- | --- | --- |
 | `platform-admin` | platform | all permissions on every scope, incl. `access.manage` on the platform |
 | `statistics-definitions-admin` | platform | `statistics.definitions.manage`, `statistics.recompute` |
-| `facility-admin` | facility | `facility.manage`, `displays.manage`, `timing.view`, `timing.manage`, `transponders.view`, `entries.moderate`, `access.manage` (facility roles only) |
+| `facility-admin` | facility | `facility.manage`, `displays.manage`, `timing.view`, `timing.manage`, `transponders.view`, `entries.moderate`, `access.manage` (facility roles only), `notifications.manage` (facility notices, added with issue #213) |
 | `facility-display-admin` | facility | `displays.manage` |
 | `facility-timing-viewer` | facility | `timing.view`, `transponders.view` |
 | `coach` | rider | `rider.view` (sessions, entries, charts, statistics items) |
@@ -172,8 +172,8 @@ Confirmed by the owner on 2026-11-30.
 5. **What coaches see:** the same as the rider's own My riding pages, read-only; no editing of statistics items or
    sets.
 6. **Coach grant expiry:** none by default, optional end date on the invite; either side can revoke at any time.
-7. **Facility-scoped notifications:** not in this plan; Notifications admin stays platform-only. A
-   `notifications.manage` facility permission can be added later.
+7. **Facility-scoped notifications:** not in this plan. Added later with issue #213: `facility-admin` holds
+   `notifications.manage` on its facility and writes that facility's notices; global notices stay platform-only.
 8. **`velotime-admin` realm role:** kept as break-glass and bootstrap only; every other human role moves to Access.
 9. **Facility timing operator role:** not yet; `facility-admin` covers it. Adding a role later is one line in the
    role table.

@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ZiggyCreatures.Caching.Fusion;
 using FacilitiesClient = VeloTime.Module.Facilities.Client;
 using StatisticsClient = VeloTime.Module.Statistics.Client;
+using NotificationsClient = VeloTime.Module.Notifications.Client;
 
 namespace VeloTime.Module.Displays.Api.Test;
 
@@ -28,6 +29,15 @@ public sealed class FakeDependencies : HttpMessageHandler
     public Dictionary<Guid, string> Items { get; } = new() { [Item200] = "200m", [ItemLap] = "Lap" };
     public bool LapItemAvailable { get; set; } = true;
     public List<object> Latest { get; } = [];
+    /// <summary>The Notifications active list (route "active"), as the API serializes NotificationDTO.</summary>
+    public List<object> Notices { get; } = [];
+
+    public static object Notice(Guid id, string severity, string english, string norwegian, DateTimeOffset start, DateTimeOffset? end = null,
+        Guid? facilityId = null) => new
+    {
+        id, version = 1L, severity, startsAtUtc = start, endsAtUtc = end, hide = (object?)null, facilityId = facilityId ?? FacilityId,
+        content = new { english = new { title = english, body = english + " body" }, norwegianBokmal = new { title = norwegian, body = norwegian + " tekst" } }
+    };
 
     public void Fail(params string[] routes) { foreach (var route in routes) Failing[route] = true; }
 
@@ -46,6 +56,9 @@ public sealed class FakeDependencies : HttpMessageHandler
 
     public StatisticsClient.IStatisticsClient StatisticsClient() =>
         new StatisticsClient.StatisticsClient(new HttpClient(this, disposeHandler: false) { BaseAddress = new("http://statistics.test/") });
+
+    public NotificationsClient.INotificationsClient NotificationsClient() =>
+        new NotificationsClient.NotificationsClient(new HttpClient(this, disposeHandler: false) { BaseAddress = new("http://notifications.test/") });
 
     public FacilitiesClient.IFacilitiesClient FacilitiesClient() =>
         new FacilitiesClient.FacilitiesClient(new HttpClient(this, disposeHandler: false) { BaseAddress = new("http://facilities.test/") });
@@ -90,6 +103,7 @@ public sealed class FakeDependencies : HttpMessageHandler
             "lap-totals" => LapItemAvailable
                 ? new { isAvailable = true, statisticsItemId = ItemLap, rows = new object[] { new { rank = 1, profileName = "Ada", lapCount = 42L, totalDistanceMetres = 10_500.0 } } }
                 : new { isAvailable = false, statisticsItemId = (Guid?)null, rows = Array.Empty<object>() },
+            "active" => new { serverNowUtc = DateTimeOffset.UtcNow, nextChangeAtUtc = (DateTimeOffset?)null, items = Notices },
             "activity" => new { sessions = 7, riders = 5, activeNow = 2, distanceMetres = 123_456.5, activeWindow = "00:02:00", asOfUtc = DateTimeOffset.UtcNow },
             _ => null
         };

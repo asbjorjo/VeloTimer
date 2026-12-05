@@ -14,6 +14,7 @@
              role="@(notice.Severity == NotificationSeverity.Error ? "alert" : "status")" data-notice="@notice.Id">
             <MudIcon Icon="@NotificationLabels.Icon(notice.Severity)" Size="Size.Small" Class="vt-banner-icon" />
             <div class="vt-banner-text">
+                @if (notice.FacilityName is { Length: > 0 } facility) { <span class="vt-banner-facility">@facility</span> }
                 <strong>@text.Title</strong>
                 <span>@text.Body</span>
             </div>

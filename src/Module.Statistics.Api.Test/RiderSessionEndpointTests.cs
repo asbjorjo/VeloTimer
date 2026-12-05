@@ -135,6 +135,44 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
     }
 
     [Fact]
+    public async Task RecentFacilities_ListOwnFacilitiesFromTheLast30DaysMostRecentFirst()
+    {
+        var now = DateTime.UtcNow;
+        var near = Guid.NewGuid();
+        var nearer = Guid.NewGuid();
+        var old = Guid.NewGuid();
+        var hidden = Guid.NewGuid();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            storage.AddRange(
+                At(Session(Rider, now.AddDays(-10), 1), near),
+                At(Session(Rider, now.AddDays(-3), 1), nearer),
+                At(Session(Rider, now.AddDays(-20), 1), nearer),
+                At(Session(Rider, now.AddDays(-40), 1), old),
+                At(Session(Rider, now.AddDays(-1), 1), hidden),
+                At(Session(Other, now.AddHours(-1), 1), Guid.NewGuid()));
+            await storage.SaveChangesAsync();
+        }
+        factory.Visibility.Hide(hidden);
+        using var client = RiderClient();
+
+        var recent = (await client.GetFromJsonAsync<RiderRecentFacilitiesDTO>("/api/statistics/me/recent-facilities"))!;
+
+        Assert.Equal([nearer, near], recent.FacilityIds);
+        Assert.Equal(30, recent.Days);
+        using var anonymous = factory.CreateClient();
+        anonymous.DefaultRequestHeaders.Add("X-Test-Anonymous", "true");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/statistics/me/recent-facilities")).StatusCode);
+    }
+
+    private static RidingSession At(RidingSession session, Guid facility)
+    {
+        session.FacilityId = facility;
+        return session;
+    }
+
+    [Fact]
     public async Task Routes_RequireASignedInRiderAndValidPaging()
     {
         using var anonymous = factory.CreateClient();

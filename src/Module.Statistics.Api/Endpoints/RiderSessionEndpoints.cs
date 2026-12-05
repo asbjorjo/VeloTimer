@@ -22,6 +22,9 @@ internal static class RiderSessionEndpoints
     internal const int MaxSamples = 5000;
     internal const int MaxSelectedItems = 50;
     internal const int MaxTrendSessions = 100;
+    /// <summary>A facility counts as the rider's for notices when they rode there within this many days (issue #213).</summary>
+    internal const int RecentFacilityDays = 30;
+    internal const int MaxRecentFacilities = 5;
 
     internal static void MapRiderSessionEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -41,6 +44,11 @@ internal static class RiderSessionEndpoints
             .WithSummary($"Get the signed-in rider's best valid result for a statistics item in each of their latest sessions (at most {MaxTrendSessions}), oldest first")
             .Produces<RiderItemTrendDTO>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+        me.MapGet("/recent-facilities", RecentFacilities).WithName("GetOwnRecentFacilities")
+            .WithSummary($"List the facilities where the signed-in rider rode in the last {RecentFacilityDays} days, most recent first (at most {MaxRecentFacilities})")
+            .Produces<RiderRecentFacilitiesDTO>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
         var sessions = me.MapGroup("/sessions");
@@ -218,6 +226,24 @@ internal static class RiderSessionEndpoints
         await storage.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.Ok(new RiderSessionItemsDTO(ids.ToList()));
+    }
+
+    /// <summary>Any session counts, warm-ups without a valid result included; facilities hidden by their subscription do not.</summary>
+    private static async Task<Results<Ok<RiderRecentFacilitiesDTO>, ForbidHttpResult>> RecentFacilities(
+        ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken)
+    {
+        if (Rider(user) is not { } rider) return TypedResults.Forbid();
+        http.Response.Headers.CacheControl = "no-store";
+        var since = (http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow().UtcDateTime.AddDays(-RecentFacilityDays);
+        var facilities = await Owned(storage, rider, await gate.ScopeAsync(cancellationToken))
+            .Where(s => s.TimeEnd >= since)
+            .GroupBy(s => s.FacilityId)
+            .Select(g => new { FacilityId = g.Key, Last = g.Max(s => s.TimeEnd) })
+            .OrderByDescending(f => f.Last).ThenBy(f => f.FacilityId)
+            .Take(MaxRecentFacilities)
+            .Select(f => f.FacilityId)
+            .ToListAsync(cancellationToken);
+        return TypedResults.Ok(new RiderRecentFacilitiesDTO(facilities, RecentFacilityDays));
     }
 
     private static async Task<Results<Ok<RiderSessionsPageDTO>, ProblemHttpResult, ForbidHttpResult>> List(

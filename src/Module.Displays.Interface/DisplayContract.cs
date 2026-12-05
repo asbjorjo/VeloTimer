@@ -32,6 +32,15 @@ public enum DisplayTheme
     [JsonStringEnumMemberName("dark")] Dark = 2
 }
 
+/// <summary>The severity of a facility notice shown on a screen (mirrors the Notifications severities).</summary>
+[JsonConverter(typeof(DisplayEnumConverter<DisplayNoticeSeverity>))]
+public enum DisplayNoticeSeverity
+{
+    [JsonStringEnumMemberName("info")] Info = 1,
+    [JsonStringEnumMemberName("warning")] Warning = 2,
+    [JsonStringEnumMemberName("error")] Error = 3
+}
+
 /// <summary>
 /// Background of the header or footer bar. <c>standard</c> keeps the bar's usual look (a dark header in both themes; a
 /// footer in the theme's surface colour); <c>light</c> and <c>dark</c> fix it regardless of the display theme, e.g. so
@@ -169,6 +178,8 @@ public static class DisplayRoutes
 
 public static class DisplayLimits
 {
+    /// <summary>At most this many facility notices show in a screen's notices strip.</summary>
+    public const int MaximumNotices = 3;
     public const int MaximumNameLength = 100;
     public const int MaximumSlugLength = 64;
     public const int MaximumTitleLength = 100;

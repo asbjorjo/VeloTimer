@@ -18,9 +18,12 @@ public sealed class NotificationDraft
     public ZonedInstantDraft Start { get; set; } = new();
     public bool HasEnd { get; set; }
     public ZonedInstantDraft End { get; set; } = new();
+    /// <summary>The facility the notice is about; null for a global notice.</summary>
+    public Guid? FacilityId { get; set; }
 
-    public static NotificationDraft New(DateTimeOffset now, EffectiveDisplaySettings display) => new()
+    public static NotificationDraft New(DateTimeOffset now, EffectiveDisplaySettings display, Guid? facilityId = null) => new()
     {
+        FacilityId = facilityId,
         Start = ZonedInstantDraft.FromInstant(now, display),
         End = ZonedInstantDraft.FromInstant(now.AddDays(1), display)
     };
@@ -32,6 +35,7 @@ public sealed class NotificationDraft
         NorwegianTitle = notice.Content.NorwegianBokmal.Title,
         NorwegianBody = notice.Content.NorwegianBokmal.Body,
         Severity = notice.Severity,
+        FacilityId = notice.FacilityId,
         Audience = notice.Audience.Kind,
         Role = notice.Audience.Role ?? "",
         Issuer = notice.Audience.RecipientIssuer ?? "",
@@ -51,7 +55,7 @@ public sealed class NotificationDraft
 
     /// <summary>Compares drafts for unsaved changes.</summary>
     public string Signature => string.Join('\u001f', EnglishTitle, EnglishBody, NorwegianTitle, NorwegianBody, Severity, Audience,
-        Role, Issuer, Subject, Start.Wall, Start.Offset, HasEnd, HasEnd ? End.Wall : null, HasEnd ? End.Offset : null);
+        Role, Issuer, Subject, FacilityId, Start.Wall, Start.Offset, HasEnd, HasEnd ? End.Wall : null, HasEnd ? End.Offset : null);
 
     /// <summary>
     /// The values to save, or the same field errors the API would return (keys like <c>content.english.title</c>).
@@ -62,10 +66,10 @@ public sealed class NotificationDraft
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         var start = Resolve(Start, display, "startsAtUtc", errors);
         var end = HasEnd ? Resolve(End, display, "endsAtUtc", errors) : null;
-        foreach (var (key, value) in NotificationRules.Validate(Content, Severity, AudienceValue, start ?? default, end))
+        foreach (var (key, value) in NotificationRules.Validate(Content, Severity, AudienceValue, start ?? default, end, FacilityId))
             if (!(key == "startsAtUtc" && errors.ContainsKey(key))) errors.TryAdd(key, value);
         return errors.Count > 0 || start is null ? new(null, errors) :
-            new(new(Content, Severity, AudienceValue, start.Value, end), errors);
+            new(new(Content, Severity, AudienceValue, start.Value, end, FacilityId), errors);
     }
 
     private static DateTimeOffset? Resolve(ZonedInstantDraft draft, EffectiveDisplaySettings display, string key, Dictionary<string, string[]> errors)

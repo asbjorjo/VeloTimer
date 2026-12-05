@@ -14,13 +14,16 @@ public sealed record DisplayHeaderDTO(
     bool ShowClock = false,
     DisplayBarStyle Style = DisplayBarStyle.Standard);
 
+/// <summary>ShowNotices shows the facility's active notices in the footer, in place of its text (and as a bar of its own
+/// when the footer is off).</summary>
 public sealed record DisplayFooterDTO(
     bool Enabled = true,
     string? Text = null,
     IReadOnlyList<Guid>? SponsorAssetIds = null,
     bool ShowUpdatedTime = true,
     bool ShowVeloTimeMark = true,
-    DisplayBarStyle Style = DisplayBarStyle.Standard);
+    DisplayBarStyle Style = DisplayBarStyle.Standard,
+    bool ShowNotices = true);
 
 /// <summary>
 /// A period resolved at request time in the display's time zone. <c>Days</c> is used only by <c>lastNDays</c>;

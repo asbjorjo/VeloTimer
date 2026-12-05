@@ -11,6 +11,10 @@ Notifications API is described in [Module.Notifications.Api](../../Module.Notifi
   to open the bell. Info notices never show a banner.
 - Hide options follow severity (`NotificationHideOptions.For`): info hides for good, warning for good or for a day,
   error until the browser closes. The banner's X is the first option; a warning's menu offers the day.
+- Facility notices (issue #213): the list holds global notices plus the notices of the page's facility (from the URL:
+  the `facilityId` query, or `/results/{facilityId}/…`; `NotificationPageFacility`) and of a signed-in rider's home
+  facility and the facilities where they rode in the last 30 days (`RecentFacilities`). `NotificationListReader` asks the API for those facilities and fills in `facilityName`, which the bell and
+  banner show before the title. Moving to a page about another facility reads the list again.
 - No notification error is ever shown. Failed loads keep the last good list and retry from 5 s up to 5 min; a failed
   hide stays hidden in this tab, retries twice in the background and may reappear on a later page load.
 

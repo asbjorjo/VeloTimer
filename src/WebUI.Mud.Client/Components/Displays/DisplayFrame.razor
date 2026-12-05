@@ -75,7 +75,14 @@
                     <span class="vt-display-updated">@parts[0]<time data-display-updated>@Format.ClockWithSeconds(Content.GeneratedAtUtc)</time>@(parts.Length > 1 ? parts[1] : "")</span>
                 }
             </div>
-            <div class="vt-display-footer-text">@Content.Footer.Text</div>
+            @if (Notices.Count > 0)
+            {
+                <FacilityNotices Notices="Notices" />
+            }
+            else
+            {
+                <div class="vt-display-footer-text">@Content.Footer.Text</div>
+            }
             @if (Sponsors.Count > 0)
             {
                 <div class="vt-display-sponsors">
@@ -89,6 +96,14 @@
             {
                 <span class="vt-display-mark">VeloTime</span>
             }
+        </footer>
+    }
+    else if (Notices.Count > 0)
+    {
+        @* The footer is off: the notices get a bar of their own, with the offline marker. *@
+        <footer class="vt-display-footer vt-display-footer-notices-only">
+            <span class="vt-display-offline" data-display-offline data-format="@Format["ScreenOfflineSince"]" hidden></span>
+            <FacilityNotices Notices="Notices" />
         </footer>
     }
     else
@@ -130,5 +145,6 @@
     private int PageNumber => Page is null ? 0 : (Content.Pages ?? []).OrderBy(p => p.Order).ToList().IndexOf(Page);
     private DisplayPageLayout Layout => Page?.Layout ?? DisplayPageLayout.Single;
     private string? Title => Page?.Title ?? Content.Header.Title;
+    private IReadOnlyList<DisplayNoticeDTO> Notices => (Content.Notices ?? []).Take(DisplayLimits.MaximumNotices).ToArray();
     private IReadOnlyList<Guid> Sponsors => (Content.Footer.SponsorAssetIds ?? []).Take(DisplayLimits.MaximumSponsorAssets).ToArray();
 }

@@ -137,6 +137,9 @@
                         </PageSection>
                         <PageSection Title="@L["DisplaysFooter"]">
                             <MudSwitch T="bool" @bind-Value="_draft.Footer.Enabled" @bind-Value:after="Changed" Color="Color.Primary" Label="@L["DisplaysShowFooter"]" Disabled="_saving" />
+                            <MudSwitch T="bool" @bind-Value="_draft.Footer.ShowNotices" @bind-Value:after="Changed" Color="Color.Primary" Label="@L["DisplaysShowNotices"]"
+                                       Disabled="_saving" data-testid="display-show-notices" />
+                            <MudText Typo="Typo.caption" Class="vt-muted d-block">@L["DisplaysShowNoticesHelp"]</MudText>
                             @if (_draft.Footer.Enabled)
                             {
                                 <div class="vt-editor-group mt-2">

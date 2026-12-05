@@ -103,3 +103,9 @@ public sealed record RiderSessionBestPointDTO(Guid SessionId, DateTimeOffset Tim
 /// <param name="ProfileName">The rider's profile name.</param>
 /// <param name="IsPublic">Whether the rider shows on public statistics.</param>
 public sealed record RiderProfileDTO(Guid UserId, string ProfileName, bool IsPublic);
+
+/// <summary>
+/// The facilities where the signed-in rider rode in the last <paramref name="Days"/> days, most recent first (at most
+/// five). The WebUI shows these facilities' notices to the rider (issue #213).
+/// </summary>
+public sealed record RiderRecentFacilitiesDTO(IReadOnlyList<Guid> FacilityIds, int Days);

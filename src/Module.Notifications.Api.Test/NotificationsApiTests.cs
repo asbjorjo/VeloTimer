@@ -142,6 +142,39 @@ public sealed class NotificationsApiTests(PostgresFixture database) : IClassFixt
     }
 
     [PostgresFact]
+    public async Task FacilityAdminsWriteNoticesForTheirFacilityAndReadersAskForIt()
+    {
+        await database.ResetAsync();
+        using var factory = new NotificationsApiFactory(database);
+        using var client = factory.CreateContractClient();
+        var facility = Guid.NewGuid();
+        factory.Authenticate(client, [new("sub", "facility-admin"),
+            .. AccessRoles.Find("facility-admin")!.Permissions.Select(p => new Claim(AccessClaims.ClaimType, $"{p}|facility|{facility:D}"))]);
+
+        using var created = await client.PostAsJsonAsync(NotificationRoutes.Administration, Notice() with { FacilityId = facility });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var notice = (await created.Content.ReadFromJsonAsync<NotificationAdministrationDTO>())!;
+        Assert.Equal(facility, notice.FacilityId);
+        using var global = await client.PostAsJsonAsync(NotificationRoutes.Administration, Notice());
+        Assert.Equal(HttpStatusCode.Forbidden, global.StatusCode);
+        using var elsewhere = await client.PostAsJsonAsync(NotificationRoutes.Administration, Notice() with { FacilityId = Guid.NewGuid() });
+        Assert.Equal(HttpStatusCode.Forbidden, elsewhere.StatusCode);
+        _ = await Create(factory, Notice());
+        Assert.Equal([notice.Id], (await client.GetFromJsonAsync<List<NotificationAdministrationDTO>>(NotificationRoutes.Administration))!.Select(n => n.Id));
+
+        factory.Authenticate(client, Admin);
+        using var missing = await client.PostAsJsonAsync(NotificationRoutes.Administration, Notice() with { FacilityId = NotificationsApiFactory.MissingFacility });
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = null;
+        Assert.Single((await client.GetFromJsonAsync<ActiveNotificationsDTO>(NotificationRoutes.Active))!.Items);
+        var atFacility = await client.GetFromJsonAsync<ActiveNotificationsDTO>(
+            $"{NotificationRoutes.Active}?{NotificationRoutes.FacilityQuery}={facility:D}&{NotificationRoutes.FacilityQuery}={Guid.NewGuid():D}");
+        Assert.Equal(2, atFacility!.Items.Count);
+        Assert.Equal(facility, Assert.Single(atFacility.Items, n => n.Id == notice.Id).FacilityId);
+    }
+
+    [PostgresFact]
     public async Task HideAndShowAgainOverHttp()
     {
         await database.ResetAsync();

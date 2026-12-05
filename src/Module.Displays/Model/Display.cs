@@ -52,6 +52,8 @@ public sealed class DisplayFooter
     public bool ShowVeloTimeMark { get; set; } = true;
     /// <summary>Null (rows saved before the setting existed) reads as standard.</summary>
     public DisplayBarStyle? Style { get; set; }
+    /// <summary>Show the facility's notices in the footer. Null (rows saved before the setting existed) reads as on.</summary>
+    public bool? ShowNotices { get; set; }
 }
 
 public sealed class DisplayPage

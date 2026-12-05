@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using VeloTime.Module.Common;
 using VeloTime.Module.Notifications.Interface;
 using VeloTime.Module.Notifications.Interface.Data;
 using VeloTime.Module.Notifications.Mapping;
@@ -8,21 +9,32 @@ using VeloTime.Module.Notifications.Storage;
 
 namespace VeloTime.Module.Notifications.Service;
 
-public sealed class NotificationService(NotificationsDbContext db, TimeProvider clock, ILogger<NotificationService> logger)
+/// <param name="references">Checks that a notice's facility exists; without it (tests) every facility is accepted.</param>
+public sealed class NotificationService(NotificationsDbContext db, TimeProvider clock, ILogger<NotificationService> logger,
+    IAdministrationReferences? references = null)
 {
-    /// <summary>Notices the reader may see that are active now or start within the lookahead, hidden ones included.</summary>
-    public async Task<ActiveNotificationsDTO> ActiveAsync(NotificationReader? reader, CancellationToken ct = default)
+    /// <summary>
+    /// Notices the reader may see that are active now or start within the lookahead, hidden ones included: global
+    /// notices plus notices about <paramref name="facilityIds"/> (at most <see cref="NotificationLimits.MaximumFacilities"/>).
+    /// </summary>
+    public async Task<ActiveNotificationsDTO> ActiveAsync(NotificationReader? reader, CancellationToken ct = default,
+        IReadOnlyCollection<Guid>? facilityIds = null)
     {
         var now = clock.GetUtcNow();
         var horizon = now.AddSeconds(NotificationLimits.LookaheadSeconds);
-        var notices = await Visible(reader)
+        var facilities = (facilityIds ?? []).Where(id => id != Guid.Empty).Distinct().Take(NotificationLimits.MaximumFacilities).ToArray();
+        var candidates = await Visible(reader)
+            .Where(n => n.FacilityId == null || facilities.Contains(n.FacilityId.Value))
             .Where(n => n.StartsAtUtc <= horizon && (n.EndsAtUtc == null || (n.EndsAtUtc > now && n.EndsAtUtc > n.StartsAtUtc)))
             .OrderByDescending(n => n.Severity == NotificationSeverity.Error ? 3 : n.Severity == NotificationSeverity.Warning ? 2 : 1)
             .ThenByDescending(n => n.StartsAtUtc)
             .ThenBy(n => n.Id)
-            .Take(NotificationLimits.MaximumActive + 1)
+            .Take(NotificationLimits.MaximumActive * 4 + 1)
             .AsNoTracking()
             .ToListAsync(ct);
+        // A facility notice addressed to a role reaches holders of that role at that facility only.
+        var notices = candidates.Where(n => n.FacilityId is not { } facility || n.AudienceKind != NotificationAudienceKind.Role
+            || reader?.HoldsOn(n.AudienceRole!, facility) == true).Take(NotificationLimits.MaximumActive + 1).ToList();
         if (notices.Count > NotificationLimits.MaximumActive)
         {
             logger.LogWarning("More than {Maximum} active notifications; the list was truncated.", NotificationLimits.MaximumActive);
@@ -83,23 +95,36 @@ public sealed class NotificationService(NotificationsDbContext db, TimeProvider 
         db.Hides.Where(h => h.Issuer == reader.Issuer && h.Subject == reader.Subject && h.NotificationId == id)
             .ExecuteDeleteAsync(ct);
 
-    public async Task<IReadOnlyList<NotificationAdministrationDTO>> ListAsync(CancellationToken ct = default) =>
-        (await db.Notifications.AsNoTracking().OrderByDescending(n => n.StartsAtUtc).ThenBy(n => n.Id).ToListAsync(ct))
-            .Select(n => n.ToAdministrationDto()).ToArray();
-
-    public async Task<NotificationAdministrationDTO> GetAsync(Guid id, CancellationToken ct = default) =>
-        (await Find(id, ct)).ToAdministrationDto();
-
-    public async Task<NotificationAdministrationDTO> CreateAsync(CreateNotificationRequest request, CancellationToken ct = default)
+    /// <summary>The notices the caller manages: all for platform admins, else their facilities' notices.</summary>
+    public async Task<IReadOnlyList<NotificationAdministrationDTO>> ListAsync(CancellationToken ct = default, NotificationAccess? access = null)
     {
-        Validate(request.Content, request.Severity, request.Audience, request.StartsAtUtc, request.EndsAtUtc);
+        var query = db.Notifications.AsNoTracking();
+        if ((access ?? NotificationAccess.Platform).Facilities is { } granted)
+            query = query.Where(n => n.FacilityId != null && granted.Contains(n.FacilityId.Value));
+        return (await query.OrderByDescending(n => n.StartsAtUtc).ThenBy(n => n.Id).ToListAsync(ct))
+            .Select(n => n.ToAdministrationDto()).ToArray();
+    }
+
+    public async Task<NotificationAdministrationDTO> GetAsync(Guid id, CancellationToken ct = default, NotificationAccess? access = null)
+    {
+        var notice = await Find(id, ct);
+        (access ?? NotificationAccess.Platform).Require(notice.FacilityId);
+        return notice.ToAdministrationDto();
+    }
+
+    public async Task<NotificationAdministrationDTO> CreateAsync(CreateNotificationRequest request, CancellationToken ct = default,
+        NotificationAccess? access = null)
+    {
+        (access ?? NotificationAccess.Platform).Require(request.FacilityId, request.Audience?.Kind);
+        Validate(request.Content, request.Severity, request.Audience!, request.StartsAtUtc, request.EndsAtUtc, request.FacilityId);
+        await RequireFacility(request.FacilityId, ct);
         var now = NotificationMapper.Microseconds(clock.GetUtcNow());
         var notice = new Notification
         {
             Id = Guid.CreateVersion7(), EnglishTitle = "", EnglishBody = "", NorwegianBokmalTitle = "", NorwegianBokmalBody = "",
             CreatedAtUtc = now, UpdatedAtUtc = now
         };
-        notice.Apply(request.Content, request.Severity, request.Audience, request.StartsAtUtc, request.EndsAtUtc);
+        notice.Apply(request.Content, request.Severity, request.Audience!, request.StartsAtUtc, request.EndsAtUtc, request.FacilityId);
         db.Notifications.Add(notice);
         await db.SaveChangesAsync(ct);
         return notice.ToAdministrationDto();
@@ -123,7 +148,7 @@ public sealed class NotificationService(NotificationsDbContext db, TimeProvider 
             Id = id, EnglishTitle = "", EnglishBody = "", NorwegianBokmalTitle = "", NorwegianBokmalBody = "",
             CreatedAtUtc = now, UpdatedAtUtc = now
         };
-        notice.Apply(request.Content, request.Severity, audience, request.StartsAtUtc, request.EndsAtUtc);
+        notice.Apply(request.Content, request.Severity, audience, request.StartsAtUtc, request.EndsAtUtc, facilityId: null);
         db.Notifications.Add(notice);
         try
         {
@@ -144,21 +169,29 @@ public sealed class NotificationService(NotificationsDbContext db, TimeProvider 
         notice.AudienceKind == NotificationAudienceKind.User && notice.RecipientIssuer == audience.RecipientIssuer
         && notice.RecipientSubject == audience.RecipientSubject;
 
-    public async Task<NotificationAdministrationDTO> UpdateAsync(Guid id, UpdateNotificationRequest request, CancellationToken ct = default)
+    /// <summary>Needs the caller to manage the notice's current facility and, when it moves, the new one.</summary>
+    public async Task<NotificationAdministrationDTO> UpdateAsync(Guid id, UpdateNotificationRequest request, CancellationToken ct = default,
+        NotificationAccess? access = null)
     {
-        Validate(request.Content, request.Severity, request.Audience, request.StartsAtUtc, request.EndsAtUtc);
+        access ??= NotificationAccess.Platform;
+        access.Require(request.FacilityId, request.Audience?.Kind);
+        Validate(request.Content, request.Severity, request.Audience!, request.StartsAtUtc, request.EndsAtUtc, request.FacilityId);
         var notice = await Find(id, ct);
+        access.Require(notice.FacilityId, notice.AudienceKind);
         ExpectVersion(notice, request.ExpectedVersion);
-        notice.Apply(request.Content, request.Severity, request.Audience, request.StartsAtUtc, request.EndsAtUtc);
+        if (request.FacilityId != notice.FacilityId) await RequireFacility(request.FacilityId, ct);
+        notice.Apply(request.Content, request.Severity, request.Audience!, request.StartsAtUtc, request.EndsAtUtc, request.FacilityId);
         notice.Version++;
         notice.UpdatedAtUtc = NotificationMapper.Microseconds(clock.GetUtcNow());
         await Save(ct);
         return notice.ToAdministrationDto();
     }
 
-    public async Task<NotificationAdministrationDTO> EndAsync(Guid id, EndNotificationRequest request, CancellationToken ct = default)
+    public async Task<NotificationAdministrationDTO> EndAsync(Guid id, EndNotificationRequest request, CancellationToken ct = default,
+        NotificationAccess? access = null)
     {
         var notice = await Find(id, ct);
+        (access ?? NotificationAccess.Platform).Require(notice.FacilityId);
         ExpectVersion(notice, request.ExpectedVersion);
         var now = NotificationMapper.Microseconds(clock.GetUtcNow());
         if (notice.EndsAtUtc is null || notice.EndsAtUtc > now)
@@ -169,6 +202,28 @@ public sealed class NotificationService(NotificationsDbContext db, TimeProvider 
             await Save(ct);
         }
         return notice.ToAdministrationDto();
+    }
+
+    /// <summary>Notices about a facility that have not ended, for the Facilities deletion check. Ended ones do not block it.</summary>
+    public async Task<DependencySummary> FacilityDependenciesAsync(Guid facilityId, CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow();
+        var titles = await db.Notifications.AsNoTracking()
+            .Where(n => n.FacilityId == facilityId && (n.EndsAtUtc == null || (n.EndsAtUtc > now && n.EndsAtUtc > n.StartsAtUtc)))
+            .OrderBy(n => n.StartsAtUtc).Select(n => n.EnglishTitle).ToListAsync(ct);
+        return new(titles.Count, titles.Count == 0
+            ? "This facility has no current or upcoming notices."
+            : $"This facility has {titles.Count} current or upcoming notice(s): {string.Join(", ", titles)}. End them first.");
+    }
+
+    private async Task RequireFacility(Guid? facilityId, CancellationToken ct)
+    {
+        if (facilityId is not { } id || references is null) return;
+        EntityReference? facility;
+        try { facility = await references.GetAsync("facilities", "facilities", id, ct); }
+        catch (ReferenceUnavailableException) { throw new NotificationException(503, NotificationErrorCodes.DependencyUnavailable); }
+        if (facility is null)
+            throw new NotificationValidationException(new Dictionary<string, string[]> { ["facilityId"] = [NotificationRules.NotFound] });
     }
 
     private IQueryable<Notification> Visible(NotificationReader? reader)
@@ -203,9 +258,9 @@ public sealed class NotificationService(NotificationsDbContext db, TimeProvider 
     }
 
     private static void Validate(NotificationContentDTO content, NotificationSeverity severity, NotificationAudienceDTO audience,
-        DateTimeOffset start, DateTimeOffset? end)
+        DateTimeOffset start, DateTimeOffset? end, Guid? facilityId = null)
     {
-        var errors = NotificationRules.Validate(content, severity, audience, start, end);
+        var errors = NotificationRules.Validate(content, severity, audience, start, end, facilityId);
         if (errors.Count > 0) throw new NotificationValidationException(errors);
     }
 }

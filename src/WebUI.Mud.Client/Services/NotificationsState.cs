@@ -28,6 +28,7 @@ public sealed class NotificationsState(INotificationsService service, ILogger<No
     private DateTimeOffset? _nextChangeAtUtc;
     private TimeSpan _clockOffset;
     private string? _etag;
+    private Guid? _pageFacilityId;
     private int _failures;
     private DateTimeOffset _nextPollAt = DateTimeOffset.MinValue;
     private CancellationTokenSource? _wake;
@@ -42,6 +43,27 @@ public sealed class NotificationsState(INotificationsService service, ILogger<No
     public event Action? OpenRequested;
 
     public bool Loaded { get; private set; }
+
+    /// <summary>The facility the current page is about, whose notices the list includes (issue #213).</summary>
+    public Guid? PageFacilityId { get { lock (_gate) return _pageFacilityId; } }
+
+    /// <summary>
+    /// Sets the page's facility. When it changes after the list loaded, the list is fetched again soon (without the
+    /// ETag, since it is a different list). Returns true when it changed.
+    /// </summary>
+    public bool SetPageFacility(Guid? facilityId)
+    {
+        bool loaded;
+        lock (_gate)
+        {
+            if (_pageFacilityId == facilityId) return false;
+            _pageFacilityId = facilityId;
+            _etag = null;
+            loaded = Loaded;
+        }
+        if (loaded) RefreshSoon();
+        return true;
+    }
 
     /// <summary>False while the browser tab is in the background; a banner there does not count as seen.</summary>
     public bool PageVisible { get; private set; } = true;
@@ -165,9 +187,11 @@ public sealed class NotificationsState(INotificationsService service, ILogger<No
         catch (OperationCanceledException) { return false; }
         try
         {
-            var read = await service.ActiveAsync(_etag, linked.Token);
+            var facility = PageFacilityId;
+            var read = await service.ActiveAsync(_etag, linked.Token, facility);
             _failures = 0;
-            _nextPollAt = time.GetUtcNow() + PollInterval;
+            // The page moved to another facility meanwhile: this list is stale, so read again at once.
+            _nextPollAt = facility == PageFacilityId ? time.GetUtcNow() + PollInterval : DateTimeOffset.MinValue;
             if (!read.NotModified) Apply(read);
             return true;
         }

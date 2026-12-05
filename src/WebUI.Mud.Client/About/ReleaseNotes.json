@@ -4,10 +4,20 @@
     {
       "date": "2026-12-04",
       "title": {
-        "en": "Low transponder battery warnings and statistics configuration history",
-        "nb": "Varsel om lavt transponderbatteri og historikk for statistikkonfigurasjoner"
+        "en": "Facility notices, low transponder battery warnings and statistics configuration history",
+        "nb": "Varsler for anlegg, varsel om lavt transponderbatteri og historikk for statistikkonfigurasjoner"
       },
       "items": [
+        {
+          "audience": "everyone",
+          "en": "Notices can now be about one facility, such as a closed track or timing trouble on the back straight. You see them under the bell and in the banner on that facility's pages, and everywhere if it is your home facility or you rode there in the last 30 days. They are marked with the facility's name.",
+          "nb": "Varsler kan nå gjelde ett anlegg, for eksempel stengt bane eller problemer med tidtakingen på bortre langside. Du ser dem under bjella og i banneret på anleggets sider, og overalt hvis det er hjemmeanlegget ditt eller du har syklet der de siste 30 dagene. De er merket med navnet på anlegget."
+        },
+        {
+          "audience": "admins",
+          "en": "Facility admins can write notices for their own facilities under Notifications: pick the facility in the editor, or filter the list by facility. Info screens show the facility's current notices in the footer; switch them off with Show facility notices in the screen editor.",
+          "nb": "Anleggsadministratorer kan skrive varsler for sine egne anlegg under Varsler: velg anlegget i editoren, eller filtrer lista etter anlegg. Infoskjermer viser anleggets gjeldende varsler i bunnteksten; slå dem av med Vis varsler for anlegget i skjermeditoren."
+        },
         {
           "audience": "riders",
           "en": "When more than half of the passings in one of your riding sessions are read with a poor signal, you get a notice that your transponder battery may be running low, with how many passings read poorly and why. It shows under the bell for a week, at most once a week per transponder.",

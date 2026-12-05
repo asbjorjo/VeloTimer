@@ -25,6 +25,10 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-banner-icon { color: var(--vt-tone); flex: none; }
 .vt-banner-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vt-banner-text strong { margin-right: 8px; }
+/* Facility notices (issue #213) name their facility before the title. */
+.vt-banner-facility { margin-right: 8px; font-size: 0.8125rem; font-weight: 600; color: var(--vt-text-muted); }
+.vt-banner-facility::after { content: " ·"; }
+.vt-notice-facility { font-size: 0.8125rem; font-weight: 600; color: var(--vt-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .vt-bell { display: inline-flex; margin-right: 4px; }
 .vt-bell-popover { width: min(26rem, calc(100vw - 16px)); max-height: min(70vh, 36rem); overflow-y: auto; }
 .vt-bell-panel { padding: 4px 0 8px; }

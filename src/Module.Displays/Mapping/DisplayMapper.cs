@@ -35,7 +35,8 @@ public static class DisplayMapper
         new(h.Enabled, h.LeftAssetId, h.Title, h.TitleAssetId, h.Subtitle, h.RightAssetId, h.ShowClock, h.Style ?? DisplayBarStyle.Standard);
 
     public static DisplayFooterDTO ToDto(this DisplayFooter f) =>
-        new(f.Enabled, f.Text, f.SponsorAssetIds.ToArray(), f.ShowUpdatedTime, f.ShowVeloTimeMark, f.Style ?? DisplayBarStyle.Standard);
+        new(f.Enabled, f.Text, f.SponsorAssetIds.ToArray(), f.ShowUpdatedTime, f.ShowVeloTimeMark, f.Style ?? DisplayBarStyle.Standard,
+            f.ShowNotices ?? true);
 
     private static IReadOnlyList<DisplayPageDTO> ToDtos(this IEnumerable<DisplayPage> pages) =>
         pages.OrderBy(p => p.Order).Select(p => new DisplayPageDTO(p.Layout, p.DurationSeconds,
@@ -68,7 +69,7 @@ public static class DisplayMapper
             Enabled = draft.Footer.Enabled, Text = draft.Footer.Text,
             SponsorAssetIds = (draft.Footer.SponsorAssetIds ?? []).ToList(),
             ShowUpdatedTime = draft.Footer.ShowUpdatedTime, ShowVeloTimeMark = draft.Footer.ShowVeloTimeMark,
-            Style = draft.Footer.Style
+            Style = draft.Footer.Style, ShowNotices = draft.Footer.ShowNotices
         };
     }
 

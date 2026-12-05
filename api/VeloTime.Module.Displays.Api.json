@@ -1259,6 +1259,15 @@
           "isInactive": {
             "type": "boolean",
             "default": false
+          },
+          "notices": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DisplayNoticeDTO"
+            }
           }
         }
       },
@@ -1575,6 +1584,10 @@
             ],
             "type": "string",
             "default": "standard"
+          },
+          "showNotices": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -1858,6 +1871,38 @@
             "format": "date-time"
           }
         }
+      },
+      "DisplayNoticeDTO": {
+        "required": [
+          "id",
+          "severity",
+          "title",
+          "body"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/DisplayNoticeSeverity"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          }
+        }
+      },
+      "DisplayNoticeSeverity": {
+        "enum": [
+          "info",
+          "warning",
+          "error"
+        ],
+        "type": "string"
       },
       "DisplayPageDTO": {
         "required": [

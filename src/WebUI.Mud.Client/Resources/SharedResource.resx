@@ -26,6 +26,13 @@
   <data name="NotificationsInfo" xml:space="preserve"><value>Information</value></data>
   <data name="NotificationsWarning" xml:space="preserve"><value>Warning</value></data>
   <data name="NotificationsError" xml:space="preserve"><value>Error</value></data>
+  <data name="NotificationsFacility" xml:space="preserve"><value>Facility</value></data>
+  <data name="NotificationsFacilityGlobal" xml:space="preserve"><value>All facilities (global)</value></data>
+  <data name="NotificationsFacilityGlobalHelp" xml:space="preserve"><value>A global notice reaches everyone in the audience, on every page.</value></data>
+  <data name="NotificationsFacilityHelp" xml:space="preserve"><value>Shown on this facility's pages and info screens, and to riders whose home facility it is.</value></data>
+  <data name="NotificationsUnknownFacility" xml:space="preserve"><value>Unknown facility</value></data>
+  <data name="NotificationsFacilityNotFound" xml:space="preserve"><value>This facility no longer exists.</value></data>
+  <data name="NotificationsFacilityRoleOnly" xml:space="preserve"><value>A facility notice can only go to a facility role.</value></data>
   <data name="NotificationsAudience" xml:space="preserve"><value>Audience</value></data>
   <data name="NotificationsAudienceEveryone" xml:space="preserve"><value>Everyone (including anonymous)</value></data>
   <data name="NotificationsAudienceAuthenticated" xml:space="preserve"><value>Authenticated users</value></data>
@@ -1298,6 +1305,8 @@
   <data name="DisplaysTitleImage" xml:space="preserve"><value>Title image</value></data>
   <data name="DisplaysTitleImageHelp" xml:space="preserve"><value>Shown instead of the title text.</value></data>
   <data name="DisplaysSubtitle" xml:space="preserve"><value>Subtitle</value></data>
+  <data name="DisplaysShowNotices" xml:space="preserve"><value>Show facility notices</value></data>
+  <data name="DisplaysShowNoticesHelp" xml:space="preserve"><value>The facility's current notices for everyone show in the footer in place of its text, or in a bar of their own when the footer is off. Switch off to show no notices on this screen.</value></data>
   <data name="DisplaysShowClock" xml:space="preserve"><value>Show a clock</value></data>
   <data name="DisplaysHeaderStyle" xml:space="preserve"><value>Header background</value></data>
   <data name="DisplaysHeaderStyleStandard" xml:space="preserve"><value>Standard (dark)</value></data>

@@ -78,7 +78,7 @@ public sealed class DisplayEditorDraft
             {
                 Enabled = dto.Footer.Enabled, Text = dto.Footer.Text, SponsorAssetIds = [.. dto.Footer.SponsorAssetIds ?? []],
                 ShowUpdatedTime = dto.Footer.ShowUpdatedTime, ShowVeloTimeMark = dto.Footer.ShowVeloTimeMark,
-                Style = dto.Footer.Style
+                Style = dto.Footer.Style, ShowNotices = dto.Footer.ShowNotices
             },
             Pages = (dto.Pages ?? []).Select(page => new DisplayPageDraft
             {
@@ -93,7 +93,7 @@ public sealed class DisplayEditorDraft
         var zone = Zone(TimeZone);
         return new(FacilityId, Slug, Name, IsEnabled, Theme, Language, TimeZone, SeasonStartMonth, SeasonEndMonth, RefreshSeconds,
             new(Header.Enabled, Header.LeftAssetId, Blank(Header.Title), Header.TitleAssetId, Blank(Header.Subtitle), Header.RightAssetId, Header.ShowClock, Header.Style),
-            new(Footer.Enabled, Blank(Footer.Text), Footer.SponsorAssetIds.ToArray(), Footer.ShowUpdatedTime, Footer.ShowVeloTimeMark, Footer.Style),
+            new(Footer.Enabled, Blank(Footer.Text), Footer.SponsorAssetIds.ToArray(), Footer.ShowUpdatedTime, Footer.ShowVeloTimeMark, Footer.Style, Footer.ShowNotices),
             Pages.Select(page => new DisplayPageDTO(page.Layout, page.DurationSeconds,
                 page.Panels.OrderBy(panel => panel.Slot).Select(panel => panel.ToDto(zone)).ToArray(), Blank(page.Title), page.Id)).ToArray());
     }
@@ -129,6 +129,7 @@ public sealed class DisplayFooterDraft
     public bool ShowUpdatedTime { get; set; } = true;
     public bool ShowVeloTimeMark { get; set; } = true;
     public DisplayBarStyle Style { get; set; } = DisplayBarStyle.Standard;
+    public bool ShowNotices { get; set; } = true;
 }
 
 public sealed class DisplayPageDraft

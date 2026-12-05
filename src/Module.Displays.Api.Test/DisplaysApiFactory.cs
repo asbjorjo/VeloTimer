@@ -65,6 +65,8 @@ public sealed class DisplaysApiFactory(PostgresFixture database) : WebApplicatio
             services.AddSingleton<HybridCache>(Cache);
             RemoveAll<VeloTime.Module.Statistics.Client.IStatisticsClient>(services);
             services.AddSingleton(Dependencies.StatisticsClient());
+            RemoveAll<VeloTime.Module.Notifications.Client.INotificationsClient>(services);
+            services.AddSingleton(Dependencies.NotificationsClient());
             RemoveAll<VeloTime.Module.Facilities.Client.IFacilitiesClient>(services);
             services.AddSingleton(Dependencies.FacilitiesClient());
             RemoveAll<VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility>(services);

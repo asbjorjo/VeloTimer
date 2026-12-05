@@ -140,7 +140,7 @@ public static class AccessPolicies
     /// Anywhere policies are entry gates (a page or route group opens when the permission is held on any facility);
     /// the handler then checks the object with <see cref="AccessSnapshotDTO.Has"/> and filters lists with
     /// <see cref="AccessSnapshotDTO.ObjectsWith"/>. Platform policies cover cross-facility data (transponder register,
-    /// ownerships, statistics definitions, notifications).
+    /// ownerships, statistics definitions).
     /// </summary>
     public static readonly IReadOnlyList<AccessPolicyDefinition> All =
     [
@@ -152,7 +152,8 @@ public static class AccessPolicies
         new(References, AccessPolicyScope.AnyPermission, []),
         new(OwnershipRead, AccessPolicyScope.Platform, [AccessPermissions.TimingManage, AccessPermissions.TimingOwnershipRead]),
         new(TransponderStatus, AccessPolicyScope.Platform, [AccessPermissions.TranspondersView]),
-        new(Notifications, AccessPolicyScope.Platform, [AccessPermissions.NotificationsManage]),
+        // Facility admins write their facilities' notices; the API checks each notice (global notices need the platform).
+        new(Notifications, AccessPolicyScope.Anywhere, [AccessPermissions.NotificationsManage]),
         new(NotificationsSend, AccessPolicyScope.Platform, [AccessPermissions.NotificationsSend]),
         new(Access, AccessPolicyScope.Anywhere, [AccessPermissions.AccessManage]),
         new(Installations, AccessPolicyScope.Anywhere, [AccessPermissions.TimingManage]),
