@@ -29,12 +29,16 @@ public sealed class RiderLiveView
 
     public RiderSessionSummaryDTO? Session { get; private set; }
 
+    /// <summary>The facility the rider is riding at when its admin switched live timing off; null otherwise.</summary>
+    public Guid? LiveTimingOffFacilityId { get; private set; }
+
     /// <summary>True once the stream said whether a session is live.</summary>
     public bool Known { get; private set; }
 
     public void Reset()
     {
         Session = null;
+        LiveTimingOffFacilityId = null;
         Known = false;
         samples.Clear();
         entries.Clear();
@@ -53,6 +57,7 @@ public sealed class RiderLiveView
                     entries.Clear();
                 }
                 Session = state?.Session;
+                LiveTimingOffFacilityId = state?.Session is null ? state?.LiveTimingOffFacilityId : null;
                 Known = true;
                 return [];
             case RiderLiveEvents.Sample:

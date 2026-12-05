@@ -18,10 +18,10 @@ namespace VeloTime.Module.Statistics.Api.Live;
 /// <param name="stillAllowed">Coach streams: re-checks the caller's grants every
 /// <see cref="RiderLiveOptions.GrantRecheckInterval"/>; the stream ends when it returns false.</param>
 /// <param name="scope">The facilities whose sessions may be shown, read again on every refresh so a facility switched off
-/// drops out of the stream (its session reads as ended) and one switched on appears.</param>
+/// drops out of the stream (its session reads as ended, or as live timing off) and one switched on appears.</param>
 internal sealed class RiderLiveStream(
     StatisticsDbContext storage,
-    Func<CancellationToken, Task<FacilityScope>> scope,
+    Func<CancellationToken, Task<LiveScope>> scope,
     IReadOnlyList<Guid> riders,
     RiderLiveSubscription subscription,
     RiderLiveOptions options,
@@ -96,8 +96,9 @@ internal sealed class RiderLiveStream(
         foreach (var rider in refresh)
         {
             if (!states.TryGetValue(rider, out var state)) continue;
-            var live = await RiderLiveReader.ReadAsync(storage, rider, visible, options.SessionGap, now, null, cancellationToken);
-            state.Diff(live, resumeAfter, json, events, changed);
+            var read = await RiderLiveReader.ReadAsync(storage, rider, visible, options.SessionGap, now, null, cancellationToken);
+            var liveTimingOff = read.Block == RiderLiveBlock.LiveTimingOff ? read.FacilityId : null;
+            state.Diff(read.Live, liveTimingOff, resumeAfter, json, events, changed);
         }
         events.AddRange(changed.OrderBy(c => c.TimeEnd).Select(c => c.Item));
         return events;
@@ -111,10 +112,10 @@ internal sealed class RiderLiveStream(
         private readonly Dictionary<Guid, RiderLiveSampleDTO> samples = [];
         private readonly Dictionary<Guid, RiderLiveEntryDTO> entries = [];
 
-        public void Diff(RiderLiveSessionDTO? live, DateTimeOffset? resumeAfter, JsonSerializerOptions json,
+        public void Diff(RiderLiveSessionDTO? live, Guid? liveTimingOff, DateTimeOffset? resumeAfter, JsonSerializerOptions json,
             List<SseItem<string>> events, List<(DateTimeOffset TimeEnd, SseItem<string> Item)> changed)
         {
-            var state = JsonSerializer.Serialize(new RiderLiveSessionStateDTO(rider, live?.Session), json);
+            var state = JsonSerializer.Serialize(new RiderLiveSessionStateDTO(rider, live?.Session, liveTimingOff), json);
             if (live?.Session.Id != sessionId)
             {
                 samples.Clear();

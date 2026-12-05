@@ -63,6 +63,7 @@ internal static class FacilityEndpoints
                             Id = f.Id,
                             Name = f.Name,
                             TimeZone = f.TimeZone,
+                            LiveTiming = f.LiveTiming,
                             Layouts = f.Layouts.Select(l => l.Id).ToList()
                         }).ToListAsync());
     }
@@ -81,20 +82,22 @@ internal static class FacilityEndpoints
             Id = facility.Id,
             Name = facility.Name,
             TimeZone = facility.TimeZone,
+            LiveTiming = facility.LiveTiming,
             Layouts = facility.Layouts.Select(l => l.Id).ToList()
         });
     }
 
     private static async Task<Results<Created<FacilityDTO>, ProblemHttpResult>> CreateFacility(SaveFacilityRequest request, FacilityDbContext storage,
-        ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken cancellationToken)
+        HybridCache cache, ILogger<FacilityDbContext> logger, ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken cancellationToken)
     {
         if (!await FacilityAccess.ManagesAsync(user, access, null, cancellationToken))
             return FacilityAccess.Forbidden("Creating a facility needs facility.manage on the platform.");
         if (Invalid(request) is { } problem) return problem;
-        var facility = new Facility { Id = Guid.NewGuid(), Name = request.Name.Trim(), TimeZone = request.TimeZone.Trim() };
+        var facility = new Facility { Id = Guid.NewGuid(), Name = request.Name.Trim(), TimeZone = request.TimeZone.Trim(), LiveTiming = request.LiveTiming ?? true };
         storage.Add(facility);
         await storage.SaveChangesAsync(cancellationToken);
-        return TypedResults.Created($"/api/facilities/facility/{facility.Id}", new FacilityDTO { Id = facility.Id, Name = facility.Name, TimeZone = facility.TimeZone, Layouts = [] });
+        if (!facility.LiveTiming) await FacilityVisibilityCache.EvictAsync(cache, logger);
+        return TypedResults.Created($"/api/facilities/facility/{facility.Id}", ToDto(facility));
     }
 
     private static async Task<Results<Ok<FacilityDTO>, NotFound, ProblemHttpResult>> UpdateFacility(Guid id, SaveFacilityRequest request,
@@ -108,10 +111,24 @@ internal static class FacilityEndpoints
         if (Invalid(request) is { } problem) return problem;
         facility.Name = request.Name.Trim();
         facility.TimeZone = request.TimeZone.Trim();
+        var liveTiming = request.LiveTiming ?? facility.LiveTiming;
+        var liveTimingChanged = facility.LiveTiming != liveTiming;
+        facility.LiveTiming = liveTiming;
         await storage.SaveChangesAsync(cancellationToken);
         await FacilitiesOutputCache.InvalidateRelationshipsWithOperationsAsync(cache, output, logger, invalidation);
-        return TypedResults.Ok(new FacilityDTO { Id = facility.Id, Name = facility.Name, TimeZone = facility.TimeZone, Layouts = facility.Layouts.Select(layout => layout.Id).ToList() });
+        // Live streams read the switch from the visibility snapshot.
+        if (liveTimingChanged) await FacilityVisibilityCache.EvictAsync(cache, logger);
+        return TypedResults.Ok(ToDto(facility));
     }
+
+    private static FacilityDTO ToDto(Facility facility) => new()
+    {
+        Id = facility.Id,
+        Name = facility.Name,
+        TimeZone = facility.TimeZone,
+        LiveTiming = facility.LiveTiming,
+        Layouts = facility.Layouts.Select(layout => layout.Id).ToList()
+    };
 
     private static ProblemHttpResult? Invalid(SaveFacilityRequest request) =>
         string.IsNullOrWhiteSpace(request.Name) ? TypedResults.Problem(detail: "Facility name is required.", statusCode: 400)

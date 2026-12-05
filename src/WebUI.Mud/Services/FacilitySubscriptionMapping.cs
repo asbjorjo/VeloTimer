@@ -11,7 +11,7 @@ internal static class FacilitySubscriptionMapping
         Facilities = (snapshot?.Facilities ?? []).Where(entry => entry is not null).Select(entry => new Facilities.FacilityVisibilityEntry
         {
             FacilityId = entry.FacilityId, Website = entry.Website, Displays = entry.Displays,
-            WebsiteUntilUtc = entry.WebsiteUntilUtc, DisplaysUntilUtc = entry.DisplaysUntilUtc,
+            WebsiteUntilUtc = entry.WebsiteUntilUtc, DisplaysUntilUtc = entry.DisplaysUntilUtc, LiveTimingOff = entry.LiveTimingOff,
         }).ToList(),
     };
 

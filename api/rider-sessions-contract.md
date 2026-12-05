@@ -121,6 +121,16 @@ does not need a valid result: a warm-up is live too.
 | `GET /me/coached-riders` | `ListCoachedRiders` | `RiderProfileDTO[]`: the riders the caller holds `rider.view` on, with profile names (empty when the rider has no statistics profile), by name |
 | `GET /coach/live?riders=<id>,<id>` | `StreamSquadLiveSessions` | One stream over 1-20 riders (400 otherwise); 403 unless the caller may read every one. Counts as one coach stream |
 
+**Live timing switch.** A facility admin (`facility.manage` on the facility) can switch live timing off for the
+facility with `liveTiming: false` on `PUT /api/facilities/facility/{id}` (`SaveFacilityRequest`; left out, the setting is kept;
+`FacilityDTO.liveTiming` reads it back). The switch travels in the facility visibility snapshot (`FacilityVisibilityEntry.liveTimingOff`), so it
+reaches Statistics within the snapshot's 60 second lifetime or at once through the eviction on save. While it is off,
+a live session at the facility is not shown to anyone, platform admins included: the session reads answer 403 with
+problem code `facility.live_timing_off` and `facilityId`, and streams send a `session` event with a null session and
+`liveTimingOffFacilityId`. A live session at a facility without Website in effect answers 402
+(`facility.subscription_inactive`) and streams a null session, as before. Passings, sessions and results are recorded
+as usual either way and show in the rider's sessions.
+
 Coach streams (another rider's, and squad streams) re-check the caller's grants every `GrantRecheckInterval` (5 min)
 and end when one is gone. The check uses the caller's token, so it also ends the stream once that token has expired:
 reconnect with a fresh token and `Last-Event-ID`.
@@ -136,7 +146,7 @@ Stream events (`event:` type, `data:` one JSON object, camelCase like the REST r
 
 | Event | Data | When |
 | --- | --- | --- |
-| `session` | `RiderLiveSessionStateDTO` (`riderId`, `session` null when none is live) | First (once per rider on a squad stream), then whenever the summary changes. A different session id means start over for that rider: drop rows held for the old one |
+| `session` | `RiderLiveSessionStateDTO` (`riderId`, `session` null when none is live or shown, `liveTimingOffFacilityId` set when the rider is riding at a facility with live timing off) | First (once per rider on a squad stream), then whenever the summary changes. A different session id means start over for that rider: drop rows held for the old one |
 | `sample` | `RiderLiveSampleDTO` (id, course points, times, duration, metres, m/s) | A sample is new or changed; changed rows reuse their id |
 | `entry` | `RiderLiveEntryDTO` (id, item id, name and distance, times, duration, m/s, validity) | A result is new or changed |
 | `revised` | `RiderLiveRevisedDTO` (`riderId`, `removedSampleIds`, `removedEntryIds`) | Rows sent earlier no longer exist (a late passing or replay rebuilt them) |

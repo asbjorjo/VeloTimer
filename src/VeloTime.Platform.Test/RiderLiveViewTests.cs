@@ -55,6 +55,26 @@ public sealed class RiderLiveViewTests
     }
 
     [Fact]
+    public void LiveTimingOff_IsKeptUntilASessionOrReset()
+    {
+        var view = new RiderLiveView();
+        var facility = Guid.NewGuid();
+        view.Apply(Event(RiderLiveEvents.Session, new RiderLiveSessionStateDTO(Rider, null, facility)));
+        Assert.True(view.Known);
+        Assert.Null(view.Session);
+        Assert.Equal(facility, view.LiveTimingOffFacilityId);
+
+        var session = Guid.NewGuid();
+        view.Apply(SessionEvent(session));
+        Assert.Equal(session, view.Session!.Id);
+        Assert.Null(view.LiveTimingOffFacilityId);
+
+        view.Apply(Event(RiderLiveEvents.Session, new RiderLiveSessionStateDTO(Rider, null, facility)));
+        view.Reset();
+        Assert.Null(view.LiveTimingOffFacilityId);
+    }
+
+    [Fact]
     public void Best_IgnoresInvalidResults()
     {
         var view = new RiderLiveView();

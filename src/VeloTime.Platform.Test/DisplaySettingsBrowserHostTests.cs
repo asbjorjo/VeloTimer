@@ -167,7 +167,7 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<IInfrastructureAdministrationService>((method, _) => method.Name switch
         {
             nameof(IInfrastructureAdministrationService.GetFacilitiesAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilityDTO>)
-                [new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = FacilityId, Name = "Harness Arena" }],
+                [new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = FacilityId, Name = "Harness Arena", LiveTiming = !LiveTimingOff }],
             nameof(IInfrastructureAdministrationService.GetFacilityVisibilityAsync) => new VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot
             {
                 Facilities = [new() { FacilityId = FacilityId, Website = true }]
@@ -679,6 +679,8 @@ public sealed class DisplaySettingsBrowserHostTests
     }
 
     private static readonly Guid FacilityId = Guid.Parse("000000f1-0000-0000-0000-000000000001");
+    /// <summary>VELOTIMER_HARNESS_LIVE=off: Harness Arena has live timing switched off.</summary>
+    private static bool LiveTimingOff => Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_LIVE") == "off";
     private static readonly Guid HarnessDerny = Guid.Parse("0000de71-0000-0000-0000-000000000001");
 
     /// <summary>In-memory derny transponders per facility for the harness.</summary>
@@ -883,10 +885,12 @@ public sealed class DisplaySettingsBrowserHostTests
 
         public Task<IAsyncEnumerable<RiderLiveMessage>> OpenAsync(Guid? riderId, CancellationToken cancellationToken) =>
             Task.FromResult(StreamAsync([riderId ?? UserId], idle: Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_LIVE") == "idle"
-                ? [riderId ?? UserId] : [], cancellationToken));
+                ? [riderId ?? UserId] : [], cancellationToken, off: LiveTimingOff ? [riderId ?? UserId] : []));
 
+        /// <summary>With VELOTIMER_HARNESS_LIVE=off, the second last squad rider rides where live timing is off.</summary>
         public Task<IAsyncEnumerable<RiderLiveMessage>> OpenSquadAsync(IReadOnlyList<Guid> riderIds, CancellationToken cancellationToken) =>
-            Task.FromResult(StreamAsync(riderIds, [SquadRiders[^1].Id], cancellationToken));
+            Task.FromResult(StreamAsync(riderIds, [SquadRiders[^1].Id], cancellationToken,
+                off: LiveTimingOff && SquadRiders.Count > 1 ? [SquadRiders[^2].Id] : []));
 
         private sealed class Rider(Guid id, Guid session, DateTimeOffset start, int seed)
         {
@@ -898,12 +902,17 @@ public sealed class DisplaySettingsBrowserHostTests
         }
 
         private static async IAsyncEnumerable<RiderLiveMessage> StreamAsync(IReadOnlyList<Guid> riderIds, IReadOnlyList<Guid> idle,
-            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken, IReadOnlyList<Guid>? off = null)
         {
             var riding = new List<Rider>();
             for (var i = 0; i < riderIds.Count; i++)
             {
                 var id = riderIds[i];
+                if (off?.Contains(id) == true)
+                {
+                    yield return Message(Stats.RiderLiveEvents.Session, new Stats.RiderLiveSessionStateDTO(id, null, FacilityId));
+                    continue;
+                }
                 if (idle.Contains(id))
                 {
                     yield return Message(Stats.RiderLiveEvents.Session, new Stats.RiderLiveSessionStateDTO(id, null));
@@ -922,7 +931,13 @@ public sealed class DisplaySettingsBrowserHostTests
                     end = end.AddSeconds(seconds);
                 }
             }
-            if (riding.Count == 0) yield break;
+            if (riding.Count == 0)
+            {
+                // Keep the stream open like the real one, so the page shows as connected.
+                try { await Task.Delay(Timeout.Infinite, cancellationToken); }
+                catch (OperationCanceledException) { }
+                yield break;
+            }
             var turn = 0;
             while (!cancellationToken.IsCancellationRequested)
             {

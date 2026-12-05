@@ -196,6 +196,56 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task LiveTimingSwitchedOffHidesTheLiveSessionFromEveryoneUntilSwitchedBackOn()
+    {
+        factory.Visibility.LiveTimingOff[Facility] = true;
+        try
+        {
+            // Reads: 403 with the live timing problem code, for the rider and for a platform admin alike.
+            using var client = Client(rider);
+            await AssertLiveTimingOff(client);
+            using var admin = Client(rider);
+            admin.DefaultRequestHeaders.Add("X-Test-Role", "velotime.admin");
+            await AssertLiveTimingOff(admin);
+            // A rider without a live session is not affected.
+            using var nobody = Client(Guid.NewGuid());
+            Assert.Equal(HttpStatusCode.NoContent, (await nobody.GetAsync($"{Root}/session")).StatusCode);
+
+            // The stream says live timing is off, without rows, then shows the session once it is back on.
+            await factory.LiveHints.Subscribed.WaitAsync(TimeSpan.FromSeconds(10));
+            using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var response = await client.GetAsync(Root, HttpCompletionOption.ResponseHeadersRead, cancel.Token);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            await using var stream = await response.Content.ReadAsStreamAsync(cancel.Token);
+            await using var events = SseParser.Create(stream).EnumerateAsync(cancel.Token).GetAsyncEnumerator(cancel.Token);
+            var off = Parse<RiderLiveSessionStateDTO>(await NextAsync(events, RiderLiveEvents.Session));
+            Assert.Null(off.Session);
+            Assert.Equal(Facility, off.LiveTimingOffFacilityId);
+            Assert.Equal(RiderLiveEvents.Heartbeat, (await NextAsync(events, null)).EventType);
+
+            factory.Visibility.LiveTimingOff.Clear();
+            await factory.LiveHints.PublishAsync([new RiderLiveHint(rider, now)], CancellationToken.None);
+            var on = Parse<RiderLiveSessionStateDTO>(await NextAsync(events, RiderLiveEvents.Session));
+            Assert.Equal(live.Id, on.Session!.Id);
+            Assert.Null(on.LiveTimingOffFacilityId);
+            Assert.Equal(RiderLiveEvents.Sample, (await NextAsync(events, null)).EventType);
+        }
+        finally
+        {
+            factory.Visibility.LiveTimingOff.Clear();
+        }
+    }
+
+    private static async Task AssertLiveTimingOff(HttpClient client)
+    {
+        using var response = await client.GetAsync($"{Root}/session");
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("facility.live_timing_off", problem.GetProperty("code").GetString());
+        Assert.Equal(Facility, problem.GetProperty("facilityId").GetGuid());
+    }
+
+    [Fact]
     public async Task StreamResumesAfterTheLastEventId()
     {
         using var client = Client(rider);

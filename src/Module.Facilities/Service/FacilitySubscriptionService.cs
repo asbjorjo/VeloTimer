@@ -127,25 +127,40 @@ public sealed class FacilitySubscriptionService(FacilityDbContext storage, Hybri
         var now = clock.GetUtcNow();
         var rows = await storage.Set<FacilitySubscription>().AsNoTracking()
             .Where(row => row.Active && (row.ValidUntilUtc == null || row.ValidUntilUtc > now)).ToListAsync(cancellationToken);
+        var liveTimingOff = (await storage.Set<Facility>().AsNoTracking().Where(facility => !facility.LiveTiming)
+            .Select(facility => facility.Id).ToListAsync(cancellationToken)).ToHashSet();
+        // Facilities with live timing switched off are listed even without Website, so platform admins' streams skip them too.
+        var groups = rows.GroupBy(row => row.FacilityId).ToDictionary(group => group.Key, group => group.ToList());
         return new FacilityVisibilitySnapshot
         {
-            Facilities = rows.GroupBy(row => row.FacilityId).Select(group =>
+            Facilities = groups.Keys.Union(liveTimingOff).Select(facilityId =>
             {
+                var group = groups.GetValueOrDefault(facilityId, []);
                 var website = group.SingleOrDefault(row => row.Feature == FacilityFeatures.Website);
                 var displays = group.SingleOrDefault(row => row.Feature == FacilityFeatures.Displays);
                 return new FacilityVisibilityEntry
                 {
-                    FacilityId = group.Key,
+                    FacilityId = facilityId,
                     Website = website is not null,
                     WebsiteUntilUtc = website?.ValidUntilUtc,
                     Displays = displays is not null,
                     DisplaysUntilUtc = displays?.ValidUntilUtc,
+                    LiveTimingOff = liveTimingOff.Contains(facilityId),
                 };
-            }).Where(entry => entry.Website).OrderBy(entry => entry.FacilityId).ToList(),
+            }).Where(entry => entry.Website || entry.LiveTimingOff).OrderBy(entry => entry.FacilityId).ToList(),
         };
     }
 
-    private async Task EvictAsync()
+    private Task EvictAsync() => FacilityVisibilityCache.EvictAsync(cache, logger);
+
+    private static bool IsUniqueViolation(DbUpdateException exception) =>
+        exception.InnerException?.GetType().GetProperty("SqlState")?.GetValue(exception.InnerException) as string == "23505";
+}
+
+/// <summary>Removes the shared visibility snapshot after a subscription or live timing change.</summary>
+public static class FacilityVisibilityCache
+{
+    public static async Task EvictAsync(HybridCache cache, ILogger logger)
     {
         // The change is committed; a failed eviction heals within the readers' 60 second lifetime.
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
@@ -159,7 +174,4 @@ public sealed class FacilitySubscriptionService(FacilityDbContext storage, Hybri
                 FacilitySubscriptionCacheKeys.Lifetime);
         }
     }
-
-    private static bool IsUniqueViolation(DbUpdateException exception) =>
-        exception.InnerException?.GetType().GetProperty("SqlState")?.GetValue(exception.InnerException) as string == "23505";
 }
