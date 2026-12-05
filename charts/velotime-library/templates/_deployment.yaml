@@ -17,6 +17,10 @@ metadata:
   name: {{ include "velotime.fullname" . }}
   labels:
     {{- include "velotime.labels" . | nindent 4 }}
+  annotations:
+    # Stakater Reloader (installed by velotime-infra) rolls the pods when a Secret or ConfigMap they use changes,
+    # such as a refreshed ExternalSecret. Without Reloader the annotation does nothing.
+    reloader.stakater.com/auto: "true"
 spec:
   {{- if not .Values.externallyScaled }}
   replicas: {{ .Values.replicaCount | default 1 }}

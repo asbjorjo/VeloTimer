@@ -32,6 +32,7 @@ class LegacyAgentChartTests(unittest.TestCase):
         spec = deployment["spec"]
         self.assertEqual(1, spec["replicas"])
         self.assertEqual("Recreate", spec["strategy"]["type"])
+        self.assertEqual("true", deployment["metadata"]["annotations"]["reloader.stakater.com/auto"])
         container, = spec["template"]["spec"]["containers"]
         self.assertRegex(container["image"], r"/velotime-agent-legacy:")
         env = {item["name"]: item["value"] for item in container["env"]}
