@@ -66,6 +66,7 @@
                                     <span class="vt-pb-head">
                                         <span class="vt-set-title">@best.Name</span>
                                         <span class="vt-pb-time">@RiderSessionFormat.Result(best.Best.Duration)</span>
+                                        @if (best.Best.DernyPaced) { <DernyBadge /> }
                                     </span>
                                     <span class="vt-set-stats">
                                         <span class="vt-set-stat">@RiderSessionFormat.Speed(Display, best.Best.Speed)</span>
@@ -200,7 +201,7 @@
         // The "rider" column holds when (linking to the session); where moves under it on phones.
         return new ResultsTableRow($"{date} {time}", RiderSessionFormat.Result(result.Duration),
             Display.StatisticsSpeedValue(result.Speed * 3.6), Facility: FacilityName(result.FacilityId), Rank: index + 1,
-            Href: RiderSessionRoutes.DetailPage(result.SessionId, _rider));
+            Href: RiderSessionRoutes.DetailPage(result.SessionId, _rider), DernyPaced: result.DernyPaced);
     }).ToList();
 
     /// <summary>

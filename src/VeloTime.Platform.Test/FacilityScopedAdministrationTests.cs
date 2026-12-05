@@ -167,7 +167,10 @@ public sealed class FacilityScopedAdministrationTests
         });
         var user = TestAccessRendering.FacilityUser((AccessPermissions.TranspondersView, FacilityB), (AccessPermissions.TimingView, FacilityA));
 
-        var html = WebUtility.HtmlDecode(await Render<TranspondersSeenPage>(user, services => services.AddSingleton(service)));
+        // A viewer never reaches the derny services (they need facility.manage).
+        var html = WebUtility.HtmlDecode(await Render<TranspondersSeenPage>(user, services => services.AddSingleton(service)
+            .AddSingleton(PlatformServiceTests.TestProxy.Create<IDernyTransponderService>((method, _) => throw new NotSupportedException(method.Name)))
+            .AddSingleton(PlatformServiceTests.TestProxy.Create<IAdminLookupService>((method, _) => throw new NotSupportedException(method.Name)))));
 
         Assert.Equal([(FacilityB, 7)], calls);
         Assert.Contains("Transponders seen here", html);
@@ -179,9 +182,48 @@ public sealed class FacilityScopedAdministrationTests
         Assert.Contains("Private rider", html);
         Assert.Contains("118 / 101.3", html);
         Assert.Matches(@"11/30/2026 9:00:00\sAM \+00:00 \[UTC\]", html);
+        // Without facility.manage there: no derny section and no row menu.
+        Assert.DoesNotContain("Derny transponders", html);
+        Assert.DoesNotContain("derny-transponders", html);
         Assert.Equal(AdministrationPolicies.TranspondersSeen, Assert.Single(typeof(TranspondersSeenPage)
             .GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true)
             .Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>()).Policy);
+    }
+
+    [Fact]
+    public async Task TranspondersSeenPage_LetsFacilityAdminsMarkTheDerny()
+    {
+        var derny = Guid.NewGuid();
+        var seen = PlatformServiceTests.TestProxy.Create<ITranspondersSeenService>((_, _) => (IReadOnlyList<TransponderSeenView>)
+        [
+            new(derny, "MylapsProChip", "106187721", "HT-24425", "Derny", new DateTimeOffset(2026, 12, 5, 9, 0, 0, TimeSpan.Zero),
+                40, 0, 0, null, null, null, null, null, false),
+            new(Guid.NewGuid(), "MylapsProChip", "106187718", "HT-24422", "Club chip", new DateTimeOffset(2026, 12, 5, 9, 0, 0, TimeSpan.Zero),
+                12, 1, 3, null, null, null, null, "Kari Rider", false),
+        ]);
+        var listed = new List<Guid>();
+        var dernies = PlatformServiceTests.TestProxy.Create<IDernyTransponderService>((method, args) =>
+        {
+            listed.Add((Guid)args[0]!);
+            return method.Name == nameof(IDernyTransponderService.ListAsync)
+                ? (IReadOnlyList<Guid>)[derny] : throw new NotSupportedException(method.Name);
+        });
+        var lookups = PlatformServiceTests.TestProxy.Create<IAdminLookupService>((method, _) => method.Name switch
+        {
+            nameof(IAdminLookupService.ResolveTranspondersAsync) => (IReadOnlyList<VeloTime.WebUI.Mud.Client.ViewModel.TransponderOption>)
+                [new(derny, "Derny", "HT-24425", "MylapsProChip", null)],
+            _ => throw new NotSupportedException(method.Name)
+        });
+        var admin = TestAccessRendering.FacilityUser((AccessPermissions.TranspondersView, FacilityB), (AccessPermissions.FacilityManage, FacilityB));
+
+        var html = WebUtility.HtmlDecode(await Render<TranspondersSeenPage>(admin, services =>
+            services.AddSingleton(seen).AddSingleton(dernies).AddSingleton(lookups)));
+
+        Assert.Equal([FacilityB], listed);
+        Assert.Contains("Derny transponders", html);
+        Assert.Contains("derny-transponder-chip", html);
+        // The derny's row carries the Derny status.
+        Assert.Contains(">Derny</span>", html);
     }
 
     // Facility pickers and lists

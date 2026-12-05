@@ -249,6 +249,7 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-badge { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 4px; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 2px; }
 .vt-badge-pb { background: color-mix(in srgb, var(--vt-azure) 18%, transparent); color: var(--vt-azure); }
 .vt-badge-record { background: var(--vt-sprint-red); color: #fff; }
+.vt-badge-derny { background: color-mix(in srgb, var(--vt-timber) 22%, transparent); color: color-mix(in srgb, var(--vt-timber) 70%, var(--vt-text)); }
 
 /* Filter bar. */
 .vt-filter-bar { margin-bottom: 16px; }

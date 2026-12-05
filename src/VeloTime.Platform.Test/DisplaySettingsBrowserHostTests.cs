@@ -228,7 +228,10 @@ public sealed class DisplaySettingsBrowserHostTests
             new(Guid.NewGuid(), "MylapsProChip", "106187718", "HT-24422", "Red bike", DateTimeOffset.UtcNow.AddMinutes(-4), 38, 2, 5, 118, 104.6, 41, 36.2, "Harness Rider", false),
             new(Guid.NewGuid(), "MylapsProChip", "106187719", "HT-24423", "", DateTimeOffset.UtcNow.AddHours(-3), 12, 7, 9, 61, 70.4, 12, 15.8, null, true),
             new(Guid.NewGuid(), "MylapsProChip", "106187720", "", "Club spare", DateTimeOffset.UtcNow.AddDays(-2), 4, 0, 0, null, null, null, null, null, false),
+            new(HarnessDerny, "MylapsProChip", "106187721", "HT-24425", "Derny", DateTimeOffset.UtcNow.AddMinutes(-12), 64, 0, 1, 131, 127.2, 44, 43.1, null, false),
         ]));
+        // Derny transponders at the harness facility: the derny above is marked.
+        builder.Services.AddSingleton<IDernyTransponderService>(new FakeDernyTransponderService([HarnessDerny]));
 
         // Coach access (phase 3): My sessions for the user and one coached rider, and Account → Privacy coaches.
         builder.Services.AddSingleton(HarnessCoachAccess());
@@ -676,6 +679,32 @@ public sealed class DisplaySettingsBrowserHostTests
     }
 
     private static readonly Guid FacilityId = Guid.Parse("000000f1-0000-0000-0000-000000000001");
+    private static readonly Guid HarnessDerny = Guid.Parse("0000de71-0000-0000-0000-000000000001");
+
+    /// <summary>In-memory derny transponders per facility for the harness.</summary>
+    public sealed class FakeDernyTransponderService(IEnumerable<Guid> initial) : IDernyTransponderService
+    {
+        private readonly List<Guid> _dernies = [.. initial];
+
+        public Task<IReadOnlyList<Guid>> ListAsync(Guid facilityId, CancellationToken cancellationToken = default) => Snapshot();
+
+        public Task<IReadOnlyList<Guid>> AddAsync(Guid facilityId, Guid transponderId, CancellationToken cancellationToken = default)
+        {
+            lock (_dernies) if (!_dernies.Contains(transponderId)) _dernies.Add(transponderId);
+            return Snapshot();
+        }
+
+        public Task<IReadOnlyList<Guid>> RemoveAsync(Guid facilityId, Guid transponderId, CancellationToken cancellationToken = default)
+        {
+            lock (_dernies) _dernies.Remove(transponderId);
+            return Snapshot();
+        }
+
+        private Task<IReadOnlyList<Guid>> Snapshot()
+        {
+            lock (_dernies) return Task.FromResult<IReadOnlyList<Guid>>(_dernies.ToList());
+        }
+    }
     private static readonly Guid ItemId = Guid.Parse("000000a1-0000-0000-0000-000000000001");
     private static readonly Guid ConfigId = Guid.Parse("000000c1-0000-0000-0000-000000000001");
     private static readonly Guid PursuitConfigId = Guid.Parse("000000c2-0000-0000-0000-000000000001");
@@ -750,9 +779,11 @@ public sealed class DisplaySettingsBrowserHostTests
                     var duration = TimeSpan.FromSeconds(item.Metres / samples[i].Speed);
                     var glitch = samples[i].Speed > 30;
                     var valid = i != 3 && !glitch;
+                    // A derny paced the start of the second set.
+                    var paced = i >= 25 && i < 33;
                     entries.Add(new(Guid.NewGuid(), item.Id, end - duration, end, duration, samples[i].Speed, item.Metres, valid,
                         valid ? null : glitch ? Stats.StatisticsEntryInvalidReason.BelowMinimumDuration
-                            : Stats.StatisticsEntryInvalidReason.RequiredCoursePointsNotSatisfied));
+                            : Stats.StatisticsEntryInvalidReason.RequiredCoursePointsNotSatisfied, paced));
                 }
             }
             return entries;
@@ -780,7 +811,7 @@ public sealed class DisplaySettingsBrowserHostTests
                 var best = mine.Where(e => e.IsValid).OrderBy(e => e.Duration).First();
                 return new Stats.RiderSessionItemBestDTO(item.Id, item.Name, item.Metres, best.Id, best.Duration, best.Speed, best.TimeEnd,
                     mine.Count(e => e.IsValid), mine.Count, index == 1, Guid.NewGuid(), _start.AddDays(-7),
-                    best.Duration + TimeSpan.FromSeconds(index % 2 == 0 ? 0.412 : -0.137));
+                    best.Duration + TimeSpan.FromSeconds(index % 2 == 0 ? 0.412 : -0.137), best.DernyPaced);
             }).ToList();
             return Task.FromResult<Stats.RiderSessionDetailDTO?>(new(Summary(), bests));
         }

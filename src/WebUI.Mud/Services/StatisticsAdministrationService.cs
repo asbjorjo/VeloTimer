@@ -179,7 +179,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             entry.SpeedMetresPerSecond is { } speed && double.IsFinite(speed) ? speed : null,
             entry.IsValid, entry.InvalidReason is { } reason ? (Contracts.StatisticsEntryInvalidReason)reason : null,
             entry.IsManuallyInvalidated, entry.ManualInvalidationChangedByUserId, entry.ManualInvalidationChangedAtUtc,
-            entry.ManualInvalidationNote, entry.RiderHidden);
+            entry.ManualInvalidationNote, entry.RiderHidden, entry.DernyPaced);
     }
 
     public Task<IReadOnlyList<Contracts.StatisticsItemDTO>> GetItemsAsync(CancellationToken cancellationToken = default) =>

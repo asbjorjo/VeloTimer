@@ -183,6 +183,10 @@
                                         {
                                             <span class="vt-badge vt-badge-pb" title="@L["SessionPersonalBestHint"]">@L["BadgePersonalBest"]</span>
                                         }
+                                        @if (best.BestDernyPaced)
+                                        {
+                                            <DernyBadge />
+                                        }
                                     </td>
                                     <td class="numeric primary">@(best.BestDuration is { } time ? RiderSessionFormat.Result(time) : "-")</td>
                                     <td class="numeric">@RiderSessionFormat.Speed(Display, best.BestSpeed)</td>
@@ -291,7 +295,7 @@
                             var isBest = entry.Id == _bestOfEntriesItem;
                             <tr class="result-row @(isBest ? "highlight" : null)">
                                 <td>@RiderSessionFormat.Clock(Display, entry.TimeEnd)</td>
-                                <td class="numeric primary">@RiderSessionFormat.Result(entry.Duration)@(isBest ? $" ({L["SessionBest"]})" : "")</td>
+                                <td class="numeric primary">@RiderSessionFormat.Result(entry.Duration)@(isBest ? $" ({L["SessionBest"]})" : "")@if (entry.DernyPaced) { <DernyBadge /> }</td>
                                 <td class="numeric">@RiderSessionFormat.Speed(Display, entry.Speed)</td>
                                 <td>
                                     @if (entry.IsValid)

@@ -61,6 +61,7 @@
                                 @if (row.Href is not null) { <a href="@row.Href">@row.Rider</a> } else { @row.Rider }
                                 @if (row.Badge == ResultBadge.PersonalBest) { <span class="vt-badge vt-badge-pb">@L["BadgePersonalBest"]</span> }
                                 @if (row.Badge == ResultBadge.Record) { <span class="vt-badge vt-badge-record">@L["BadgeRecord"]</span> }
+                                @if (row.DernyPaced) { <DernyBadge /> }
                                 @if (FacilityHeader is not null && row.Facility is not null) { <span class="facility-inline">@row.Facility</span> }
                             </th>
                             <td class="numeric primary">@row.Primary</td>

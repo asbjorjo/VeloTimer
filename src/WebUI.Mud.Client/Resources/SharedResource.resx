@@ -1809,4 +1809,20 @@
   <data name="DefinitionConfigurationNowHelp" xml:space="preserve"><value>Changed limits and Multi settings apply from now. Changed course points (start, end and required points) apply to all history.</value></data>
   <data name="DefinitionItemNowHelp" xml:space="preserve"><value>Changed distance and limits apply from now. Earlier results keep the values that held then.</value></data>
   <data name="DefinitionAllHistoryEditHelp" xml:space="preserve"><value>Every value in the form replaces the values of every earlier version, and all results are recomputed in the background.</value></data>
+  <data name="Derny" xml:space="preserve"><value>Derny</value></data>
+  <data name="DernyPacedHint" xml:space="preserve"><value>Ridden while a derny was on track. Not counted in the Hall of Fame.</value></data>
+  <data name="DernyTransponders" xml:space="preserve"><value>Derny transponders</value></data>
+  <data name="DernyTranspondersHelp" xml:space="preserve"><value>Times at this facility that overlap a derny on track are marked derny-paced and left out of the Hall of Fame. Changes recompute the facility's history in the background.</value></data>
+  <data name="DernyTranspondersNone" xml:space="preserve"><value>No derny transponders at this facility.</value></data>
+  <data name="DernyTransponderAdd" xml:space="preserve"><value>Add a derny transponder</value></data>
+  <data name="DernyTransponderAddButton" xml:space="preserve"><value>Add derny</value></data>
+  <data name="DernyTransponderMark" xml:space="preserve"><value>Mark as derny</value></data>
+  <data name="DernyTransponderRemove" xml:space="preserve"><value>Remove derny mark</value></data>
+  <data name="DernyTransponderAdded" xml:space="preserve"><value>Derny transponder added. Times are being re-marked.</value></data>
+  <data name="DernyTransponderRemoved" xml:space="preserve"><value>Derny transponder removed. Times are being re-marked.</value></data>
+  <data name="DernyTransponderChangeFailed" xml:space="preserve"><value>The derny transponders could not be changed.</value></data>
+  <data name="DernyTranspondersLoadFailed" xml:space="preserve"><value>The derny transponders could not be loaded.</value></data>
+  <data name="DisplaysExcludeDernyPaced" xml:space="preserve"><value>Hide derny-paced times</value></data>
+  <data name="DisplaysExcludeDernyPacedHelp" xml:space="preserve"><value>Leaves out times ridden while a derny was on track.</value></data>
+  <data name="DisplaysExcludeDernyPacedLeaderboardHelp" xml:space="preserve"><value>Ranks each rider's best time ridden without a derny on track.</value></data>
 </root>

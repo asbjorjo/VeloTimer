@@ -413,6 +413,8 @@
                                 }
                             </div>
                             <MudText Typo="Typo.caption" Class="vt-muted">@L[panel.Kind == DisplayPanelKind.Leaderboard ? "DisplaysThresholdLeaderboardHelp" : "DisplaysThresholdHelp"]</MudText>
+                            <MudSwitch T="bool" @bind-Value="panel.ExcludeDernyPaced" Color="Color.Primary" Label="@L["DisplaysExcludeDernyPaced"]" data-testid="display-exclude-derny-paced" />
+                            <MudText Typo="Typo.caption" Class="vt-muted">@L[panel.Kind == DisplayPanelKind.Leaderboard ? "DisplaysExcludeDernyPacedLeaderboardHelp" : "DisplaysExcludeDernyPacedHelp"]</MudText>
                         }
                         @if (panel.Kind == DisplayPanelKind.LatestResults)
                         {
