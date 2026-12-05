@@ -49,10 +49,15 @@ public sealed class FacilityVisibilityEntry
     public bool Displays { get; set; }
     public DateTimeOffset? WebsiteUntilUtc { get; set; }
     public DateTimeOffset? DisplaysUntilUtc { get; set; }
+    /// <summary>
+    /// A facility admin switched live timing off here: live streams show nothing from this facility to anyone but
+    /// platform admins. Not a paid feature, so it is listed even without Website.
+    /// </summary>
+    public bool LiveTimingOff { get; set; }
 }
 
 /// <summary>
-/// Which facilities have which features in effect. Readers cache it under
+/// Which facilities have which features in effect, and which have live timing switched off. Readers cache it under
 /// <see cref="FacilitySubscriptionCacheKeys.Visibility"/> and evaluate end dates against the clock, so a cached copy
 /// never shows a feature past its end. A facility that is not listed has nothing in effect. Kept as a flat class with
 /// settable properties so the module cache serializer can round-trip it.
@@ -67,6 +72,10 @@ public sealed class FacilityVisibilitySnapshot
     /// <summary>The facilities with <paramref name="feature"/> in effect at <paramref name="now"/>.</summary>
     public IReadOnlyList<Guid> VisibleFacilities(string feature, DateTimeOffset now) =>
         Facilities.Where(entry => entry.Has(feature, now)).Select(entry => entry.FacilityId).Distinct().ToList();
+
+    /// <summary>The facilities whose live timing a facility admin switched off.</summary>
+    public IReadOnlyList<Guid> LiveTimingOffFacilities() =>
+        Facilities.Where(entry => entry.LiveTimingOff).Select(entry => entry.FacilityId).Distinct().ToList();
 }
 
 public static class FacilityVisibilityEntryExtensions

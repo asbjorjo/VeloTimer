@@ -42,6 +42,13 @@
     {
         <LoadState Loading="true" Rows="4" />
     }
+    else if (_view.Session is null && _view.LiveTimingOffFacilityId is not null)
+    {
+        <div data-testid="live-timing-off">
+            <EmptyState Title="@L["LiveTimingOff", string.IsNullOrEmpty(_facilityName) ? L["LiveTimingOffThisFacility"] : _facilityName]"
+                        Message="@L["LiveTimingOffHelp"]" Icon="@Icons.Material.Outlined.TimerOff" />
+        </div>
+    }
     else if (_view.Session is null)
     {
         <div data-testid="live-idle">
@@ -246,7 +253,7 @@
 
     private async Task FacilityAsync()
     {
-        if (_view.Session?.FacilityId is not { } facility || facility == _facilityId) return;
+        if ((_view.Session?.FacilityId ?? _view.LiveTimingOffFacilityId) is not { } facility || facility == _facilityId) return;
         _facilityId = facility;
         try { _facilityName = (await Facilities.GetFacilitiesAsync()).FirstOrDefault(f => f.Id == facility)?.Name ?? ""; }
         catch (HttpRequestException) { _facilityName = ""; }

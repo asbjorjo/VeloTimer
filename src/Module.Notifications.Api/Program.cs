@@ -9,6 +9,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.AddNotificationsApi();
 builder.AddModuleNotifications();
+// Facility notices: the facility must exist (Facilities references).
+VeloTime.Module.Common.AdministrationReferences.AddServices(builder.Services);
 builder.Services.AddHealthChecks()
     .AddCheck<NotificationsDatabaseHealthCheck>("notifications-storage", tags: ["ready"]);
 

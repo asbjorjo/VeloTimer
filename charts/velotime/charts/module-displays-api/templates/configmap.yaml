@@ -7,6 +7,8 @@ data:
   services__module-facilities-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "facilities")}}
   # Composed screen content reads the anonymous Statistics info-screen endpoints.
   services__module-statistics-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "statistics")}}
+  # Screens show their facility's active notices (anonymous Notifications reads).
+  services__module-notifications-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "notifications")}}
   # Permission snapshots (Module.Common AdministrationAuthorization) resolve https+http://module-access-api.
   services__module-access-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "access")}}
   OIDC_AUDIENCE: {{ .Values.oidcAudience | default .Values.global.oidcAudience | quote }}

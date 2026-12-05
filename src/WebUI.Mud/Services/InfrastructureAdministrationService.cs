@@ -17,7 +17,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
         var snapshots = await cache.GetAdminAsync(
             AccessPolicies.References, "admin-facility-list", "facility-snapshot-v2",
             async (IFacilitiesClient factoryClient, CancellationToken token) => await Execute(async () =>
-                FacilityLookupSnapshots.Facilities(await factoryClient.FacilityAllAsync(token))),
+                FacilityLookupSnapshots.Facilities(await factoryClient.FacilityAllAsync(cancellationToken: token))),
             [FacilitiesCacheTags.Relationships], cancellationToken);
         return snapshots.Select(FacilityLookupSnapshots.ToContract).OrderBy(facility => facility.Name).ToArray();
     }
@@ -34,7 +34,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     public Task<Facilities.FacilityDTO> SaveFacilityAsync(Guid? id, Facilities.SaveFacilityRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
-        var body = new SaveFacilityRequest { Name = request.Name, TimeZone = request.TimeZone };
+        var body = new SaveFacilityRequest { Name = request.Name, TimeZone = request.TimeZone, LiveTiming = request.LiveTiming };
         var response = await cache.WriteAndInvalidateAsync(
             () => id.HasValue ? facilities.UpdateFacilityAsync(id.Value, body, cancellationToken) : facilities.CreateFacilityAsync(body, cancellationToken),
             FacilitiesCacheTags.Relationships, "saving a facility");

@@ -110,6 +110,22 @@ internal static class StartupExtensions
         services.AddScoped<IStatisticsConfigurationSource, HttpStatisticsConfigurationSource>();
         services.AddScoped<StatisticsConfigurationHistory>();
         services.AddScoped<StatisticsRecomputeService>();
+        // Transponder battery warnings (docs/transponder-battery-warning.md): detected in the recompute transaction,
+        // delivered to Notifications by the live lane only.
+        services.AddOptions<BatteryWarningOptions>()
+            .Bind(configuration.GetSection(BatteryWarningOptions.Section))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddScoped<BatteryWarningDetector>();
+        if (!lane.IsReplay)
+        {
+            services.AddNotificationsClient()
+                .AddDefaultAccessTokenResiliency()
+                .AddClientCredentialsTokenHandler(ClientCredentialsClientName.Parse("velotime.statistics.processor"));
+            services.AddScoped<IBatteryWarningSender, NotificationsBatteryWarningSender>();
+            services.AddScoped<BatteryWarningDeliveryService>();
+            services.AddHostedService<BatteryWarningDeliveryWorker>();
+        }
         services.AddHostedService<StatisticsRecomputeWorker>();
         if (!lane.IsReplay)
         {

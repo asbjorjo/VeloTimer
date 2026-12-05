@@ -15,6 +15,7 @@ public static class NotificationHostingExtensions
             static client => client.BaseAddress = new("https+http://module-notifications-api"));
         if (!builder.Services.Any(service => service.ServiceType == typeof(TimeProvider))) builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddScoped<NotificationListReader>();
+        builder.Services.AddScoped<RecentFacilities>();
         builder.Services.AddScoped<INotificationsService, ServerNotificationsService>();
         builder.Services.AddScoped<NotificationsState>();
     }

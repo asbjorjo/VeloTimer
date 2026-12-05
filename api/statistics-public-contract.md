@@ -14,6 +14,9 @@ contracts described below.
 - Unsupported, malformed, empty, or duplicate query parameters return 400.
 - Only `IsValid` entries with a currently linked public StatsProfile contribute.
   Profiles are grouped by identity across transponders/configurations, not by name.
+- Timed categories leave out derny-paced entries (`DernyPaced`, see
+  [statistics-derny-contract.md](statistics-derny-contract.md)): each profile's best unpaced time ranks, and a
+  profile with only paced times is left out. Lap counts (`laps`) still count derny-paced laps.
 - Other timed categories retain shortest-duration selection and ordering: per profile, then earliest
   completion, then native UUID entry order. Facility-filtered timed Lap also retains
   shortest-duration selection and ordering. Global timed Lap instead selects each profile's highest
@@ -92,7 +95,10 @@ entry's `TimeEnd`; an omitted bound is open. An unknown item at the facility ret
 `latest` and `leaderboard` also take optional duration thresholds `durationBelow` and `durationAbove`: seconds as
 an invariant decimal (`12` or `12.5`, no exponent), above 0 and at most 86 400, strict (`durationBelow=12` keeps
 11.999 s, not 12 s); with both, `durationAbove < durationBelow`. Info screen panels use them for "better than" and
-"worse than" result thresholds.
+"worse than" result thresholds. Both also take `excludeDernyPaced` (`true` or `false`, default `false`; any other
+value is a 400): `true` leaves out entries ridden while a derny was on track (latest filters before the limit; a
+leaderboard ranks each profile's best unpaced time, a residual filter on the same probe). The cached all-time
+leaderboard keys on it.
 
 - `GET latest?itemId&limit&durationBelow&durationAbove` (operation `GetPublicFacilityLatestEntries`, default limit
   15) returns `PublicLatestEntriesDTO(Entries)`, newest first across all the item's configurations at the facility

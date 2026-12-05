@@ -40,6 +40,17 @@ test("nightly reload happens once during 03:00 in the display zone", () => {
     assert.equal(display.shouldNightlyReload(new Date("2026-11-29T03:00:00Z"), loaded, "UTC"), true);
 });
 
+test("facility notice turns follow the wall clock and leave other animations alone", () => {
+    const turn = { animationName: "vt-display-notice-turn-3", currentTime: 0 };
+    const pair = { animationName: "vt-display-notice-turn-2", currentTime: 0 };
+    const other = { animationName: "vt-fade", currentTime: 5 };
+    display.alignNoticeTurns({ getAnimations: () => [turn, pair, other] }, 100_000);
+    assert.equal(turn.currentTime, 100_000 % 24_000);
+    assert.equal(pair.currentTime, 100_000 % 16_000);
+    assert.equal(other.currentTime, 5);
+    display.alignNoticeTurns({}, 1); // browsers without getAnimations keep the CSS turns as they are
+});
+
 test("clock and version helpers", () => {
     assert.equal(display.formatClock(new Date("2026-07-01T10:05:09Z"), "Europe/Oslo"), "12:05");
     assert.equal(display.formatClock(new Date("2026-07-01T22:05:09Z"), "Europe/Oslo", true), "00:05:09");

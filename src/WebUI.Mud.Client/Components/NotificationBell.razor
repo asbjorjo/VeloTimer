@@ -28,6 +28,7 @@
                     <div class="vt-notice-head">
                         <StatusChip Tone="NotificationLabels.Tone(notice.Severity)" Icon="@NotificationLabels.Icon(notice.Severity)"
                                     Text="@NotificationLabels.Severity(notice.Severity, L)" />
+                        @if (notice.FacilityName is { Length: > 0 } facility) { <span class="vt-notice-facility">@facility</span> }
                         @if (hidden) { <span class="vt-notice-state">@L["NotificationsHidden"]</span> }
                     </div>
                     <h3 class="vt-notice-title">@text.Title</h3>

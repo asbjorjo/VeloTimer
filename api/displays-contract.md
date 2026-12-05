@@ -80,7 +80,7 @@ update:
 | `seasonStartMonth`, `seasonEndMonth` | 1–12 (defaults 9 and 3) |
 | `refreshSeconds` | 5–120 (default 10) |
 | `header` | `enabled`, `leftAssetId?`, `title?` (≤100), `titleAssetId?`, `subtitle?` (≤200), `rightAssetId?`, `showClock`, `style` |
-| `footer` | `enabled`, `text?` (≤200), `sponsorAssetIds` (≤6), `showUpdatedTime`, `showVeloTimeMark`, `style` |
+| `footer` | `enabled`, `text?` (≤200), `sponsorAssetIds` (≤6), `showUpdatedTime`, `showVeloTimeMark`, `style`, `showNotices` (the facility's notices, default `true`; rows saved before it existed read as `true`) |
 
 `style` (header and footer) is `standard` (default: a dark header in both themes, a footer in the theme's surface
 colour), `light` or `dark`; the last two fix the bar's background whatever the display `theme` is, e.g. a light header
@@ -96,8 +96,8 @@ fields get the defaults below. Normalising a normalised draft changes nothing.
 
 | Kind | Settings |
 | --- | --- |
-| `latestResults` | `itemId` required; `rows` 5–40 (default 20); `columns` non-empty, distinct (default `time`, `speed`); `highlightSeconds` 1–3600 or null (0 means off); `threshold` optional |
-| `leaderboard` | `itemId` and `period` required; `rows` 3–25 (default 10); `columns` as above without `split`; `threshold` optional |
+| `latestResults` | `itemId` required; `rows` 5–40 (default 20); `columns` non-empty, distinct (default `time`, `speed`); `highlightSeconds` 1–3600 or null (0 means off); `threshold` optional; `excludeDernyPaced` optional |
+| `leaderboard` | `itemId` and `period` required; `rows` 3–25 (default 10); `columns` as above without `split`; `threshold` optional; `excludeDernyPaced` optional |
 | `lapTotals` | `period` required; `measure` (default `laps`); `rows` 3–48 (default 24); `columnCount` 1–3 (default 1) |
 | `activity` | `period` required |
 | `text` | `text` 1–1000 characters (not trimmed; bold, italic and line breaks are rendered by the screen) |
@@ -105,6 +105,9 @@ fields get the defaults below. Normalising a normalised draft changes nothing.
 
 `hideTitle` applies to every kind: `true` leaves out the panel's title bar (title and period) on the screen; `false`
 is stored as null.
+
+`excludeDernyPaced`: `true` hides times ridden while a derny was on track (a leaderboard then ranks each rider's
+best unpaced time); `false` and other kinds store null. It is passed to Statistics as `excludeDernyPaced=true`.
 
 `threshold` (`DisplayThresholdDTO(direction, seconds)`) shows only results with a time `better` (strictly shorter)
 or `worse` (strictly longer) than `seconds`, e.g. 200 m results better than 12 s. `seconds` is rounded to
@@ -165,7 +168,8 @@ second. The UI converts to km/h or pace and to local time, and localizes period 
 
 | DTO | Fields |
 | --- | --- |
-| `DisplayContentDTO` | `id`, `version` (preview: `00000000-…` and `0`), `slug`, `name`, `theme`, `language`, `refreshSeconds`, `timeZone`, `facility`, `header` (`DisplayHeaderDTO`), `footer` (`DisplayFooterDTO`, `sponsorAssetIds` always a list), `pages`, `generatedAtUtc`, `isPreview`, `isInactive` (Info screens off at the facility: no pages, no facility name; see [facility-subscription-contract.md](facility-subscription-contract.md#info-screens-phase-3)) |
+| `DisplayContentDTO` | `id`, `version` (preview: `00000000-…` and `0`), `slug`, `name`, `theme`, `language`, `refreshSeconds`, `timeZone`, `facility`, `header` (`DisplayHeaderDTO`), `footer` (`DisplayFooterDTO`, `sponsorAssetIds` always a list), `pages`, `generatedAtUtc`, `isPreview`, `isInactive` (Info screens off at the facility: no pages, no facility name; see [facility-subscription-contract.md](facility-subscription-contract.md#info-screens-phase-3)), `notices` (`DisplayNoticeDTO` list, below) |
+| `DisplayNoticeDTO` | `id`, `severity` (`info`, `warning`, `error`), `title`, `body`: the facility's notices addressed to everyone that are active at composition time, in the display's language, most severe first. Read anonymously from Notifications (`GET /api/notifications/active?facilityId=`), cached per facility for the panel lifetime with a 12-hour last good list. Empty when `footer.showNotices` is off or nothing is known; null on an inactive screen. The frame shows at most 3 in the footer in place of its text, or in a footer bar of their own when the footer is off |
 | `DisplayContentFacilityDTO` | `id`, `name` (null when Facilities is unreachable or no longer knows it) |
 | `DisplayContentPageDTO` | `id`, `order` (zero-based rotation position), `title?` (replaces the header title), `durationSeconds`, `layout`, `panels` (by slot) |
 | `DisplayContentPanelDTO` | `id`, `slot`, `kind`, `title?`, `settings` (the normalised `DisplayPanelSettingsDTO`, so `columns`, `rows`, `measure`, `columnCount`, `highlightSeconds` are available to the renderer), `status`, `reason?`, `period?`, `itemName?`, and one data field: `latestResults?`, `leaderboard?`, `lapTotals?`, `activity?`, `text?`, `image?` |

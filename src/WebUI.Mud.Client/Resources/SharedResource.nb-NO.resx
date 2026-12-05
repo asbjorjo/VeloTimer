@@ -26,6 +26,13 @@
   <data name="NotificationsInfo" xml:space="preserve"><value>Informasjon</value></data>
   <data name="NotificationsWarning" xml:space="preserve"><value>Advarsel</value></data>
   <data name="NotificationsError" xml:space="preserve"><value>Feil</value></data>
+  <data name="NotificationsFacility" xml:space="preserve"><value>Anlegg</value></data>
+  <data name="NotificationsFacilityGlobal" xml:space="preserve"><value>Alle anlegg (felles)</value></data>
+  <data name="NotificationsFacilityGlobalHelp" xml:space="preserve"><value>Et felles varsel når alle i målgruppen, på alle sider.</value></data>
+  <data name="NotificationsFacilityHelp" xml:space="preserve"><value>Vises på anleggets sider og infoskjermer, og for ryttere som har det som hjemmeanlegg.</value></data>
+  <data name="NotificationsUnknownFacility" xml:space="preserve"><value>Ukjent anlegg</value></data>
+  <data name="NotificationsFacilityNotFound" xml:space="preserve"><value>Dette anlegget finnes ikke lenger.</value></data>
+  <data name="NotificationsFacilityRoleOnly" xml:space="preserve"><value>Et varsel for et anlegg kan bare gå til en anleggsrolle.</value></data>
   <data name="NotificationsAudience" xml:space="preserve"><value>Målgruppe</value></data>
   <data name="NotificationsAudienceEveryone" xml:space="preserve"><value>Alle (også anonyme)</value></data>
   <data name="NotificationsAudienceAuthenticated" xml:space="preserve"><value>Innloggede brukere</value></data>
@@ -1298,6 +1305,8 @@
   <data name="DisplaysTitleImage" xml:space="preserve"><value>Tittelbilde</value></data>
   <data name="DisplaysTitleImageHelp" xml:space="preserve"><value>Vises i stedet for tittelteksten.</value></data>
   <data name="DisplaysSubtitle" xml:space="preserve"><value>Undertittel</value></data>
+  <data name="DisplaysShowNotices" xml:space="preserve"><value>Vis varsler for anlegget</value></data>
+  <data name="DisplaysShowNoticesHelp" xml:space="preserve"><value>Anleggets gjeldende varsler til alle vises i bunnteksten i stedet for teksten, eller i en egen stripe når bunnteksten er av. Slå av for å ikke vise varsler på denne skjermen.</value></data>
   <data name="DisplaysShowClock" xml:space="preserve"><value>Vis klokke</value></data>
   <data name="DisplaysHeaderStyle" xml:space="preserve"><value>Bakgrunn for topptekst</value></data>
   <data name="DisplaysHeaderStyleStandard" xml:space="preserve"><value>Standard (mørk)</value></data>
@@ -1800,4 +1809,26 @@
   <data name="DefinitionConfigurationNowHelp" xml:space="preserve"><value>Endrede grenser og Multi-innstillinger gjelder fra nå. Endrede banepunkter (start, slutt og påkrevde punkter) gjelder hele historikken.</value></data>
   <data name="DefinitionItemNowHelp" xml:space="preserve"><value>Endret distanse og grenser gjelder fra nå. Tidligere resultater beholder verdiene som gjaldt da.</value></data>
   <data name="DefinitionAllHistoryEditHelp" xml:space="preserve"><value>Alle verdiene i skjemaet erstatter verdiene i alle tidligere versjoner, og alle resultater beregnes på nytt i bakgrunnen.</value></data>
+  <data name="Derny" xml:space="preserve"><value>Derny</value></data>
+  <data name="DernyPacedHint" xml:space="preserve"><value>Kjørt mens en derny var på banen. Teller ikke i Hall of Fame.</value></data>
+  <data name="DernyTransponders" xml:space="preserve"><value>Derny-transpondere</value></data>
+  <data name="DernyTranspondersHelp" xml:space="preserve"><value>Tider på dette anlegget som overlapper med en derny på banen merkes som derny-assistert og tas ikke med i Hall of Fame. Endringer beregner anleggets historikk på nytt i bakgrunnen.</value></data>
+  <data name="DernyTranspondersNone" xml:space="preserve"><value>Ingen derny-transpondere på dette anlegget.</value></data>
+  <data name="DernyTransponderAdd" xml:space="preserve"><value>Legg til en derny-transponder</value></data>
+  <data name="DernyTransponderAddButton" xml:space="preserve"><value>Legg til derny</value></data>
+  <data name="DernyTransponderMark" xml:space="preserve"><value>Merk som derny</value></data>
+  <data name="DernyTransponderRemove" xml:space="preserve"><value>Fjern derny-merking</value></data>
+  <data name="DernyTransponderAdded" xml:space="preserve"><value>Derny-transponder lagt til. Tidene merkes på nytt.</value></data>
+  <data name="DernyTransponderRemoved" xml:space="preserve"><value>Derny-transponder fjernet. Tidene merkes på nytt.</value></data>
+  <data name="DernyTransponderChangeFailed" xml:space="preserve"><value>Derny-transponderne kunne ikke endres.</value></data>
+  <data name="DernyTranspondersLoadFailed" xml:space="preserve"><value>Derny-transponderne kunne ikke lastes.</value></data>
+  <data name="DisplaysExcludeDernyPaced" xml:space="preserve"><value>Skjul derny-assisterte tider</value></data>
+  <data name="DisplaysExcludeDernyPacedHelp" xml:space="preserve"><value>Utelater tider kjørt mens en derny var på banen.</value></data>
+  <data name="DisplaysExcludeDernyPacedLeaderboardHelp" xml:space="preserve"><value>Rangerer hver rytters beste tid kjørt uten derny på banen.</value></data>
+  <data name="FacilityLiveTiming" xml:space="preserve"><value>Direkte tider</value></data>
+  <data name="FacilityLiveTimingHelp" xml:space="preserve"><value>Ryttere og trenerne deres kan følge rundetider direkte på Direkte-siden. Slå av for å stoppe direktetider fra dette anlegget, for eksempel under et løp. Rundene registreres fortsatt og vises i økter og resultater.</value></data>
+  <data name="LiveTimingOff" xml:space="preserve"><value>Direkte tider er slått av på {0}</value></data>
+  <data name="LiveTimingOffThisFacility" xml:space="preserve"><value>dette anlegget</value></data>
+  <data name="LiveTimingOffHelp" xml:space="preserve"><value>Anlegget har slått av direktetider for nå. Rundene dine registreres fortsatt og vises i Mine økter.</value></data>
+  <data name="LiveSquadTimingOff" xml:space="preserve"><value>Direkte tider av</value></data>
 </root>

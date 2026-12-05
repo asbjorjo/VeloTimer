@@ -97,6 +97,69 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     }
 
     [PostgreSqlStatisticsFact]
+    public async Task ReplayedPassingsOfATransponderShareOneRequestAndDeriveWhatLivePassingsDo()
+    {
+        await DefineLapAsync();
+        var (replayed, live) = (Guid.NewGuid(), Guid.NewGuid());
+        // Out of order on purpose: the shared request covers the earliest to the latest instant.
+        await ReplayAsync(replayed, 20, 0, 41);
+        await RecordAsync(live, 0, 20, 41);
+
+        await using (var db = Db())
+        {
+            var request = Assert.Single(await db.Set<RecomputeRequest>().Where(r => r.TransponderId == replayed).ToListAsync());
+            Assert.Equal(RecomputeReason.Replay, request.Reason);
+            Assert.Equal(2, request.ClaimPriority);
+            Assert.Equal((Stored(T0), Stored(T0.AddSeconds(41))), (request.FromUtc, request.ToUtc));
+            // Live passings keep one request each.
+            Assert.Equal(3, await db.Set<RecomputeRequest>().CountAsync(r => r.TransponderId == live));
+        }
+
+        Assert.Equal(live, (await StepAsync()).TransponderId);
+        Assert.Equal(replayed, (await StepAsync()).TransponderId);
+        Assert.Equal(RecomputeStepOutcome.Idle, (await StepAsync()).Outcome);
+        await using var verify = Db();
+        var laps = await verify.Set<StatisticsEntry>().GroupBy(e => e.TransponderId)
+            .ToDictionaryAsync(g => g.Key, g => g.OrderBy(e => e.TimeEnd).Select(e => e.Duration).ToList());
+        Assert.Equal(2, laps[replayed].Count);
+        Assert.Equal(laps[live], laps[replayed]);
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task AReplayedPassingNeverWidensARequestBeingRecomputedOrRetrying()
+    {
+        await DefineLapAsync();
+        var rider = Guid.NewGuid();
+        await ReplayAsync(rider, 0);
+
+        // The worker holds the row while it recomputes: a passing arriving meanwhile gets a row of its own.
+        await using (var worker = Db())
+        {
+            await using var claim = await worker.Database.BeginTransactionAsync();
+            await worker.Database.ExecuteSqlAsync($"SELECT id FROM statistics.recompute_request WHERE transponder_id = {rider} FOR UPDATE");
+            await ReplayAsync(rider, 20);
+            await claim.RollbackAsync();
+        }
+        await using (var db = Db())
+            Assert.Equal(2, await db.Set<RecomputeRequest>().CountAsync(r => r.TransponderId == rider));
+
+        // A row backing off after a failure keeps its range; the next passing widens the other, pending one.
+        await using (var db = Db())
+        {
+            var first = await db.Set<RecomputeRequest>().Where(r => r.TransponderId == rider).MinAsync(r => r.Id);
+            await db.Set<RecomputeRequest>().Where(r => r.Id != first && r.TransponderId == rider).ExecuteUpdateAsync(set => set
+                .SetProperty(r => r.Attempts, 1).SetProperty(r => r.NotBeforeUtc, time.GetUtcNow().UtcDateTime.AddMinutes(1)));
+        }
+        await ReplayAsync(rider, 41);
+        await using var verify = Db();
+        var ranges = await verify.Set<RecomputeRequest>().Where(r => r.TransponderId == rider).OrderBy(r => r.Id)
+            .Select(r => new { r.FromUtc, r.ToUtc, r.Attempts }).ToListAsync();
+        Assert.Equal(2, ranges.Count);
+        Assert.Equal((Stored(T0), Stored(T0.AddSeconds(41)), 0), (ranges[0].FromUtc, ranges[0].ToUtc, ranges[0].Attempts));
+        Assert.Equal((Stored(T0.AddSeconds(20)), Stored(T0.AddSeconds(20)), 1), (ranges[1].FromUtc, ranges[1].ToUtc, ranges[1].Attempts));
+    }
+
+    [PostgreSqlStatisticsFact]
     public async Task PassingsDeriveLapsAndAFullReplayChangesNoRowOrId()
     {
         var rider = Guid.NewGuid();
@@ -390,6 +453,221 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         Assert.Contains(after, e => e.IsValid && e.Duration == TimeSpan.FromSeconds(38));
     }
 
+    [PostgreSqlStatisticsFact]
+    public async Task APoorlyReadRecentSessionOfAnOwnedTransponderQueuesOneBatteryWarning()
+    {
+        var rider = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        owners.Periods.Add(new(Guid.NewGuid(), rider, owner, new DateTimeOffset(T0.AddMinutes(-1)), null));
+        await DefineLapAsync();
+        // 12 passings, 7 poor: 3 low strength, 2 low hits, 1 low battery, 1 with all three flags.
+        await RecordFlaggedAsync(rider,
+            (0, true, false, false), (20, true, false, false), (40, true, false, false), (60, false, true, false),
+            (80, false, true, false), (100, false, false, true), (120, true, true, true), (140, false, false, false),
+            (160, false, false, false), (180, false, false, false), (200, false, false, false), (220, false, false, false));
+        while ((await StepAsync(Battery())).Outcome != RecomputeStepOutcome.Idle) { }
+
+        TransponderBatteryWarning warning;
+        await using (var db = Db())
+        {
+            warning = await db.Set<TransponderBatteryWarning>().SingleAsync();
+            var session = await db.Set<RidingSession>().SingleAsync();
+            Assert.Equal((session.Id, rider, owner, Facility), (warning.SessionId, warning.TransponderId, warning.UserId, warning.FacilityId));
+            Assert.Equal((12, 7, 4, 3, 2), (warning.Passings, warning.PoorPassings, warning.LowStrengthPassings,
+                warning.LowHitsPassings, warning.LowBatteryPassings));
+            Assert.Null(warning.DeliveredAtUtc);
+        }
+
+        // A full recompute, and a second poor session inside the cooldown, never warn again.
+        await RecordFlaggedAsync(rider, Enumerable.Range(0, 12).Select(i => (7200 + i * 20, true, false, false)).ToArray());
+        await using (var db = Db())
+        {
+            StatisticsRecomputeScheduler.All(db, RecomputeReason.Manual, null);
+            await db.SaveChangesAsync();
+        }
+        while ((await StepAsync(Battery())).Outcome != RecomputeStepOutcome.Idle) { }
+        await using (var db = Db())
+            Assert.Equal(warning.Id, (await db.Set<TransponderBatteryWarning>().SingleAsync()).Id);
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task HalfPoorShortUnownedAndOldSessionsDoNotWarn()
+    {
+        var (half, few, unowned, old) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        foreach (var transponder in new[] { half, few, old })
+            owners.Periods.Add(new(Guid.NewGuid(), transponder, Guid.NewGuid(), new DateTimeOffset(T0.AddMinutes(-1)), null));
+        await DefineLapAsync();
+        // Exactly half is not more than half.
+        await RecordFlaggedAsync(half, Enumerable.Range(0, 10).Select(i => (i * 20, i % 2 == 0, false, false)).ToArray());
+        await RecordFlaggedAsync(few, Enumerable.Range(0, 9).Select(i => (i * 20, true, false, false)).ToArray());
+        await RecordFlaggedAsync(unowned, Enumerable.Range(0, 12).Select(i => (i * 20, true, true, true)).ToArray());
+        while ((await StepAsync(Battery())).Outcome != RecomputeStepOutcome.Idle) { }
+        // The session ended six hours before "now": outside the default three-hour window.
+        await RecordFlaggedAsync(old, Enumerable.Range(0, 12).Select(i => (i * 20, true, false, false)).ToArray());
+        while ((await StepAsync(new BatteryWarningOptions())).Outcome != RecomputeStepOutcome.Idle) { }
+
+        await using var db = Db();
+        Assert.Equal(4, await db.Set<RidingSession>().CountAsync());
+        Assert.Empty(await db.Set<TransponderBatteryWarning>().ToListAsync());
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task BatteryWarningDeliveryRetriesFailuresAndAbandonsStaleWarnings()
+    {
+        var (fresh, stale) = (Warning(time.GetUtcNow().UtcDateTime), Warning(time.GetUtcNow().UtcDateTime.AddDays(-2)));
+        await using (var db = Db())
+        {
+            db.AddRange(fresh, stale);
+            await db.SaveChangesAsync();
+        }
+        var sender = new RecordingSender { Failures = 1 };
+
+        Assert.Equal(2, await DeliverAsync(sender));
+        await using (var db = Db())
+        {
+            var failed = await db.Set<TransponderBatteryWarning>().SingleAsync(w => w.Id == fresh.Id);
+            Assert.Equal(1, failed.Attempts);
+            Assert.NotNull(failed.NotBeforeUtc);
+            Assert.Null(failed.DeliveredAtUtc);
+            Assert.NotNull((await db.Set<TransponderBatteryWarning>().SingleAsync(w => w.Id == stale.Id)).AbandonedAtUtc);
+        }
+        Assert.Equal(0, await DeliverAsync(sender)); // backing off
+
+        time.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(1, await DeliverAsync(sender));
+        var sent = Assert.Single(sender.Sent);
+        Assert.Equal(fresh.Id, sent.Warning.Id);
+        Assert.Equal(TimeSpan.FromDays(7), sent.Ends - sent.Starts);
+        await using (var db = Db())
+            Assert.NotNull((await db.Set<TransponderBatteryWarning>().SingleAsync(w => w.Id == fresh.Id)).DeliveredAtUtc);
+        Assert.Equal(0, await DeliverAsync(sender));
+    }
+
+    private static TransponderBatteryWarning Warning(DateTime detected) => new()
+    {
+        Id = Guid.NewGuid(), SessionId = Guid.NewGuid(), TransponderId = Guid.NewGuid(), UserId = Guid.NewGuid(), FacilityId = Facility,
+        SessionStartUtc = detected.AddHours(-1), SessionEndUtc = detected, Passings = 20, PoorPassings = 15, LowStrengthPassings = 15,
+        DetectedAtUtc = detected
+    };
+
+    private async Task<int> DeliverAsync(IBatteryWarningSender sender)
+    {
+        await using var db = Db();
+        return await new BatteryWarningDeliveryService(db, sender, Microsoft.Extensions.Options.Options.Create(new BatteryWarningOptions()),
+            NullLogger<BatteryWarningDeliveryService>.Instance, time).DeliverDueAsync(CancellationToken.None);
+    }
+
+    private sealed class RecordingSender : IBatteryWarningSender
+    {
+        public int Failures { get; set; }
+        public List<(TransponderBatteryWarning Warning, DateTime Starts, DateTime Ends)> Sent { get; } = [];
+
+        public Task SendAsync(TransponderBatteryWarning warning, DateTime startsAtUtc, DateTime endsAtUtc, CancellationToken cancellationToken)
+        {
+            if (Failures-- > 0) throw new HttpRequestException("Notifications is down");
+            Sent.Add((warning, startsAtUtc, endsAtUtc));
+            return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>Battery warning options with a window wide enough for <see cref="T0"/>, six hours before the test clock.</summary>
+    private static BatteryWarningOptions Battery() => new() { RecentWindow = TimeSpan.FromDays(1) };
+
+    private async Task RecordFlaggedAsync(Guid rider, params (int Second, bool LowStrength, bool LowHits, bool LowBattery)[] passings)
+    {
+        foreach (var passing in passings)
+        {
+            await using var db = Db();
+            await new PassingRecordedHandler(db, new StatisticsRecomputeSignal(), Metrics(), NullLogger<PassingRecordedHandler>.Instance, time)
+                .OnHandle(new PassingRecordedV1(Guid.NewGuid(), Installation, FinishLoop, rider, T0.AddSeconds(passing.Second),
+                    passing.LowBattery, passing.LowStrength, passing.LowHits), CancellationToken.None);
+        }
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task EntriesOverlappingADernyOnTrackAreDernyPacedWhicheverPassingsArriveFirst()
+    {
+        await DefineLapAsync();
+        var (rider, derny) = (Guid.NewGuid(), Guid.NewGuid());
+        await MarkDernyAsync(derny);
+        // The rider's laps are recomputed before the derny's passings arrive: the derny's recompute queues them again.
+        await RecordAsync(rider, 0, 20, 40, 60, 80, 100, 120, 140, 160);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        await RecordAsync(derny, 60, 80, 100);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        var late = await PacedLapsAsync(rider);
+
+        await using (var db = Db())
+        {
+            var presence = Assert.Single(await db.Set<DernyPresence>().ToListAsync());
+            Assert.Equal((derny, Facility, Stored(T0.AddSeconds(60)), Stored(T0.AddSeconds(100))),
+                (presence.TransponderId, presence.FacilityId, presence.TimeStart, presence.TimeEnd));
+        }
+        // Laps overlapping [60 s, 100 s] (ends included) are paced; the rest are not.
+        Assert.Equal([(40, true), (60, true), (80, true), (100, true), (0, false), (20, false), (120, false), (140, false)],
+            late.OrderByDescending(l => l.Paced).ThenBy(l => l.Start).ToList());
+
+        // A full recompute, where the derny may be recomputed before or after the rider, derives the same marks.
+        await using (var db = Db())
+        {
+            await db.Set<StatisticsEntry>().ExecuteDeleteAsync();
+            await db.Set<DernyPresence>().ExecuteDeleteAsync();
+            StatisticsRecomputeScheduler.All(db, RecomputeReason.Manual, null);
+            await db.SaveChangesAsync();
+        }
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        Assert.Equal(late.Order(), (await PacedLapsAsync(rider)).Order());
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task ADernyGapEndsItsPeriodAndUnmarkingTheDernyClearsTheMarks()
+    {
+        await DefineLapAsync();
+        var (rider, derny) = (Guid.NewGuid(), Guid.NewGuid());
+        await RecordAsync(rider, Enumerable.Range(0, 31).Select(i => i * 20).ToArray());
+        // Two periods on track: 0-40 s, then 400-440 s after a gap longer than two minutes.
+        await RecordAsync(derny, 0, 20, 40, 400, 420, 440);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        Assert.DoesNotContain(await PacedLapsAsync(rider), lap => lap.Paced);
+
+        await MarkDernyAsync(derny);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        await using (var db = Db())
+            Assert.Equal(2, await db.Set<DernyPresence>().CountAsync(p => p.TransponderId == derny));
+        Assert.Equal([0, 20, 40, 380, 400, 420, 440],
+            (await PacedLapsAsync(rider)).Where(l => l.Paced).Select(l => l.Start).Order().ToList());
+
+        await using (var db = Db())
+        {
+            await db.Set<DernyTransponder>().ExecuteDeleteAsync();
+            StatisticsRecomputeScheduler.Transponder(db, derny, null, null, RecomputeReason.Configuration);
+            await db.SaveChangesAsync();
+        }
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        await using (var db = Db())
+        {
+            Assert.Empty(await db.Set<DernyPresence>().ToListAsync());
+            Assert.False(await db.Set<StatisticsEntry>().AnyAsync(e => e.DernyPaced));
+        }
+    }
+
+    /// <summary>Marks the transponder as a derny at <see cref="Facility"/> and queues its history, as the admin endpoint does.</summary>
+    private async Task MarkDernyAsync(Guid derny)
+    {
+        await using var db = Db();
+        db.Add(new DernyTransponder { FacilityId = Facility, TransponderId = derny, CreatedAtUtc = DateTime.UtcNow });
+        StatisticsRecomputeScheduler.Transponder(db, derny, null, null, RecomputeReason.Configuration);
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>The rider's laps as (start second after <see cref="T0"/>, derny-paced).</summary>
+    private async Task<List<(int Start, bool Paced)>> PacedLapsAsync(Guid rider)
+    {
+        await using var db = Db();
+        return (await db.Set<StatisticsEntry>().Where(e => e.TransponderId == rider).ToListAsync())
+            .Select(e => ((int)Math.Round((e.TimeStart - T0).TotalSeconds), e.DernyPaced)).ToList();
+    }
+
     private async Task<SimpleStatisticsItemConfig> DefineLapAsync()
     {
         await using var db = Db();
@@ -417,7 +695,25 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         }
     }
 
-    private async Task<RecomputeStepResult> StepAsync()
+    /// <summary>Records passings through the replay lane (the <see cref="PassingRecordedV1.ReplayHeader"/> is set).</summary>
+    private async Task ReplayAsync(Guid rider, params int[] seconds)
+    {
+        foreach (var second in seconds)
+        {
+            await using var db = Db();
+            await new PassingRecordedHandler(db, new StatisticsRecomputeSignal(), Metrics(), NullLogger<PassingRecordedHandler>.Instance, time)
+            {
+                Context = WorkerHandlerTests.TestConsumerContext.Create(new Dictionary<string, object>
+                    { [PassingRecordedV1.ReplayHeader] = Guid.NewGuid().ToString() })
+            }.OnHandle(new PassingRecordedV1(Guid.NewGuid(), Installation, FinishLoop, rider, T0.AddSeconds(second), false, false, false),
+                CancellationToken.None);
+        }
+    }
+
+    /// <summary>An instant as PostgreSQL stores it (whole microseconds).</summary>
+    private static DateTime Stored(DateTime value) => value.AddTicks(-(value.Ticks % 10));
+
+    private async Task<RecomputeStepResult> StepAsync(BatteryWarningOptions? battery = null)
     {
         await using var db = Db();
         var history = new StatisticsConfigurationHistory(services.GetRequiredService<HybridCache>(), source);
@@ -425,7 +721,9 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         return await new StatisticsRecomputeService(db, history, new StatisticsOwnershipService(db, owners),
             Microsoft.Extensions.Options.Options.Create(new StatisticsRecomputeOptions()),
             Microsoft.Extensions.Options.Options.Create(new RiderLiveOptions()), hints,
-            Metrics(), NullLogger<StatisticsRecomputeService>.Instance, time).ProcessNextAsync(CancellationToken.None);
+            Metrics(), NullLogger<StatisticsRecomputeService>.Instance, time,
+            battery is null ? null : new BatteryWarningDetector(db, Microsoft.Extensions.Options.Options.Create(battery)))
+            .ProcessNextAsync(CancellationToken.None);
     }
 
     private async Task ChangeCourseConfigAsync(Guid facility, DateTime? from, DateTime? to)

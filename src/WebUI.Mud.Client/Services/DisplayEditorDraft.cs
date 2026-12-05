@@ -78,7 +78,7 @@ public sealed class DisplayEditorDraft
             {
                 Enabled = dto.Footer.Enabled, Text = dto.Footer.Text, SponsorAssetIds = [.. dto.Footer.SponsorAssetIds ?? []],
                 ShowUpdatedTime = dto.Footer.ShowUpdatedTime, ShowVeloTimeMark = dto.Footer.ShowVeloTimeMark,
-                Style = dto.Footer.Style
+                Style = dto.Footer.Style, ShowNotices = dto.Footer.ShowNotices
             },
             Pages = (dto.Pages ?? []).Select(page => new DisplayPageDraft
             {
@@ -93,7 +93,7 @@ public sealed class DisplayEditorDraft
         var zone = Zone(TimeZone);
         return new(FacilityId, Slug, Name, IsEnabled, Theme, Language, TimeZone, SeasonStartMonth, SeasonEndMonth, RefreshSeconds,
             new(Header.Enabled, Header.LeftAssetId, Blank(Header.Title), Header.TitleAssetId, Blank(Header.Subtitle), Header.RightAssetId, Header.ShowClock, Header.Style),
-            new(Footer.Enabled, Blank(Footer.Text), Footer.SponsorAssetIds.ToArray(), Footer.ShowUpdatedTime, Footer.ShowVeloTimeMark, Footer.Style),
+            new(Footer.Enabled, Blank(Footer.Text), Footer.SponsorAssetIds.ToArray(), Footer.ShowUpdatedTime, Footer.ShowVeloTimeMark, Footer.Style, Footer.ShowNotices),
             Pages.Select(page => new DisplayPageDTO(page.Layout, page.DurationSeconds,
                 page.Panels.OrderBy(panel => panel.Slot).Select(panel => panel.ToDto(zone)).ToArray(), Blank(page.Title), page.Id)).ToArray());
     }
@@ -129,6 +129,7 @@ public sealed class DisplayFooterDraft
     public bool ShowUpdatedTime { get; set; } = true;
     public bool ShowVeloTimeMark { get; set; } = true;
     public DisplayBarStyle Style { get; set; } = DisplayBarStyle.Standard;
+    public bool ShowNotices { get; set; } = true;
 }
 
 public sealed class DisplayPageDraft
@@ -185,6 +186,8 @@ public sealed class DisplayPanelDraft
     public int? HighlightSeconds { get; set; }
     /// <summary>Hides the panel's title bar (title and period) on the screen.</summary>
     public bool HideTitle { get; set; }
+    /// <summary>Latest results and leaderboards: leave out times ridden while a derny was on track.</summary>
+    public bool ExcludeDernyPaced { get; set; }
     /// <summary>Null: no threshold (all results are shown).</summary>
     public DisplayThresholdDirection? ThresholdDirection { get; set; }
     public double? ThresholdSeconds { get; set; }
@@ -230,7 +233,8 @@ public sealed class DisplayPanelDraft
             Measure = settings.Measure ?? DisplayLapMeasure.Laps, ColumnCount = settings.ColumnCount ?? 1, Text = settings.Text,
             AssetId = settings.AssetId, Fit = settings.Fit ?? DisplayImageFit.Fit, HighlightSeconds = settings.HighlightSeconds,
             ThresholdDirection = settings.Threshold?.Direction, ThresholdSeconds = settings.Threshold?.Seconds,
-            HideTitle = settings.HideTitle == true
+            HideTitle = settings.HideTitle == true,
+            ExcludeDernyPaced = settings.ExcludeDernyPaced == true
         };
         if (settings.Columns is { } columns) draft.Columns = [.. columns];
         if (settings.Period is { } period)
@@ -272,6 +276,7 @@ public sealed class DisplayPanelDraft
             _ => new DisplayPanelSettingsDTO()
         };
         settings = settings with { HideTitle = HideTitle ? true : null };
+        if (HasThreshold) settings = settings with { ExcludeDernyPaced = ExcludeDernyPaced ? true : null };
         return new(Slot, Kind, settings, string.IsNullOrWhiteSpace(Title) ? null : Title, Id);
     }
 

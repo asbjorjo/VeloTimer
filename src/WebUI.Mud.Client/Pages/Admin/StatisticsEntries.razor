@@ -134,7 +134,7 @@
                 <MudText Typo="Typo.caption">@L["StatisticsEntryStart"]: @Display.Timestamp(context.TimeStart)</MudText>
                 <MudText Typo="Typo.caption">@L["StatisticsEntryEnd"]: @Display.Timestamp(context.TimeEnd)</MudText>
             </MudTd>
-            <MudTd DataLabel="@L["Duration"]">@context.Duration.ToString("g", Display.NumberCulture)</MudTd>
+            <MudTd DataLabel="@L["Duration"]">@context.Duration.ToString("g", Display.NumberCulture)@if (context.DernyPaced) { <DernyBadge /> }</MudTd>
             <MudTd DataLabel="@L["SpeedInUnit", Display.SpeedUnit]">@Speed(context.SpeedMetresPerSecond)</MudTd>
             <MudTd DataLabel="@L["StatisticsValidity"]">
                 <StatusChip Tone="@(context.IsValid ? StatusTone.Success : StatusTone.Error)" Text="@L[context.IsValid ? "StatisticsValid" : "StatisticsInvalid"]" />

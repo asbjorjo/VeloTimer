@@ -37,7 +37,10 @@ public sealed record UnavailablePublicStatisticsConfigurationDTO(
     StatisticsConfigurationDTO Configuration,
     PublicStatisticsConfigurationUnavailableReason Reason);
 
-/// <summary>One recorded entry. SpeedKmh is km/h; Duration retains storage precision.</summary>
+/// <summary>
+/// One recorded entry. SpeedKmh is km/h; Duration retains storage precision. DernyPaced: ridden while a derny was on
+/// track at the facility.
+/// </summary>
 public sealed record PublicStatisticsResultDTO(
     Guid Id,
     string ProfileName,
@@ -46,7 +49,8 @@ public sealed record PublicStatisticsResultDTO(
     Guid FacilityId,
     TimeSpan Duration,
     double SpeedKmh,
-    DateTimeOffset TimeEnd);
+    DateTimeOffset TimeEnd,
+    bool DernyPaced = false);
 
 /// <summary>UTC PostgreSQL completion timestamp and native UUID key; never an anchor-row lookup.</summary>
 public sealed record PublicStatisticsCursorDTO(DateTimeOffset TimeEnd, Guid Id);

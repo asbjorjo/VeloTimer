@@ -31,18 +31,20 @@ public sealed class AccessPermissionMatrixTests
     [
         "Facilities.Admin", "Timing.Admin", "Statistics.Admin", "Displays.Admin", "CoursePointTimingLink.Write",
         "Administration.References", "Timing.Ownership.Read", "Transponder.Status.Admin", "Notifications.Admin", "Access.Admin",
-        "Timing.Installations.Admin", "Timing.View", "Transponders.Seen", "Statistics.Entries.Moderate", "Facilities.Subscriptions.Admin"
+        "Timing.Installations.Admin", "Timing.View", "Transponders.Seen", "Statistics.Entries.Moderate", "Facilities.Subscriptions.Admin",
+        "Notifications.Send"
     ];
 
     private static readonly string[] Permissions =
     [
         "access.manage", "facility.manage", "displays.manage", "timing.view", "timing.manage", "transponders.view",
         "entries.moderate", "statistics.definitions.manage", "statistics.recompute", "notifications.manage", "rider.view",
-        "timing.ownership.read", "facility.subscription.manage"
+        "timing.ownership.read", "facility.subscription.manage", "notifications.send"
     ];
 
     private static readonly string[] FacilityAdminPermissions =
-        ["facility.manage", "displays.manage", "timing.view", "timing.manage", "transponders.view", "entries.moderate", "access.manage"];
+        ["facility.manage", "displays.manage", "timing.view", "timing.manage", "transponders.view", "entries.moderate", "access.manage",
+         "notifications.manage"];
 
     /// <summary>
     /// One row of the matrix. The permission sets say what <c>Has(permission, scope)</c> answers on facility F, another
@@ -72,7 +74,7 @@ public sealed class AccessPermissionMatrixTests
 
         // Facility grants open the Anywhere entry gates only; the Platform policies stay closed (contract "Facility scope").
         ["facility-admin on F"] = (User, [Grant("facility-admin", "facility", FacilityF)],
-            new(["Facilities.Admin", "Displays.Admin", "CoursePointTimingLink.Write", "Access.Admin", "Timing.Installations.Admin",
+            new(["Facilities.Admin", "Displays.Admin", "CoursePointTimingLink.Write", "Access.Admin", "Timing.Installations.Admin", "Notifications.Admin",
                     "Timing.View", "Transponders.Seen", "Statistics.Entries.Moderate", "Administration.References"],
                 FacilityAdminPermissions, [], [], [], [], false)),
 
@@ -92,7 +94,8 @@ public sealed class AccessPermissionMatrixTests
 
         // Service realm roles map to platform permissions locally.
         ["statistics-processor service account"] = (() => ServiceAccount("statistics-processor"), [],
-            Everywhere(["Timing.Ownership.Read", "Administration.References"], ["timing.ownership.read"])),
+            Everywhere(["Timing.Ownership.Read", "Notifications.Send", "Administration.References"],
+                ["timing.ownership.read", "notifications.send"])),
 
         ["velotime-users-migration service account"] = (() => ServiceAccount("velotime-users-migration"), [],
             Everywhere(["Timing.Admin", "Statistics.Admin", "CoursePointTimingLink.Write", "Timing.Ownership.Read", "Administration.References",

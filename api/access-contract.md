@@ -114,7 +114,9 @@ route group or page when the permission is held on any facility, and the handler
 | `Transponders.Seen` | Anywhere | `transponders.view` | "Transponders seen here" for one facility |
 | `Statistics.Entries.Moderate` | Anywhere | `entries.moderate` | the entry's facility; facility moderators see private riders' entries with the rider hidden (`riderHidden`). `Statistics.Admin` no longer opens entry moderation |
 | `Facilities.Subscriptions.Admin` | Platform | `facility.subscription.manage` | switching a facility's Website and Info screens on or off ([facility-subscription-contract.md](facility-subscription-contract.md)); held by platform admins only, no role grants it |
-| `Timing.Admin`, `Transponder.Status.Admin`, `Statistics.Admin`, `Notifications.Admin` | Platform | unchanged | transponder register, ownerships, rejected passings, definitions, recompute and notices stay platform-wide |
+| `Notifications.Admin` | Anywhere | `notifications.manage` | the notice's facility (and the new one when it moves); global notices and notices to one user need the platform ([notifications plan](../docs/notifications-plan.md#facility-notices-issue-213)) |
+| `Timing.Admin`, `Transponder.Status.Admin`, `Statistics.Admin` | Platform | unchanged | transponder register, ownerships, rejected passings, definitions and recompute stay platform-wide |
+| `Notifications.Send` | Platform | `notifications.send` | sending a notice to one user (`PUT /api/system/notifications/{id}`); held by the `statistics-processor` service role (transponder battery warnings) and platform admins, no other role grants it |
 
 A failed object check returns 403 (object ids are not secret, so there is no 404 masking). Lists are filtered with
 `AccessSnapshotDTO.ObjectsWith(permission, "facility")` (null means every facility). Facility pickers in the WebUI

@@ -116,7 +116,7 @@ internal static class PublicStatisticsEndpoints
         var rows = await ordered.Take(PublicStatisticsQuery.FetchSize)
             .Select(entry => new PublicStatisticsResultDTO(entry.Id, entry.StatsProfile!.ProfileName,
                 entry.StatisticsItem.Id, entry.StatisticsItemConfig.Id, entry.Facility.Id,
-                entry.Duration, entry.Speed * 3.6d, new DateTimeOffset(entry.TimeEnd)))
+                entry.Duration, entry.Speed * 3.6d, new DateTimeOffset(entry.TimeEnd), entry.DernyPaced))
             .ToListAsync(cancellationToken);
         var lookahead = rows.Count > PublicStatisticsQuery.PageSize;
         if (lookahead) rows.RemoveAt(PublicStatisticsQuery.PageSize);

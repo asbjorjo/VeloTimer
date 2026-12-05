@@ -142,7 +142,7 @@ internal static class RiderLiveEndpoints
             DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var after) ? after : (DateTimeOffset?)null;
         var user = http.User;
         stillAllowed = WhileTokenValid(http, stillAllowed);
-        var stream = new RiderLiveStream(storage, token => gate.RecheckAsync(user, token), riders, subscription, options.Value,
+        var stream = new RiderLiveStream(storage, token => gate.RecheckLiveAsync(user, token), riders, subscription, options.Value,
             json.Value.SerializerOptions, metrics, time, stillAllowed);
         return TypedResults.ServerSentEvents(stream.RunAsync(resume, cancellationToken));
     }
@@ -225,7 +225,7 @@ internal static class RiderLiveEndpoints
         IOptions<JsonOptions> json, TimeProvider time, CancellationToken cancellationToken, DateTimeOffset? since = null)
     {
         if (RiderSessionEndpoints.Rider(user) is not { } rider) return TypedResults.Forbid();
-        return await ReadAsync(rider, http, storage, await gate.ScopeAsync(cancellationToken), options, json, time, since, cancellationToken);
+        return await ReadAsync(rider, http, storage, await gate.LiveScopeAsync(cancellationToken), options, json, time, since, cancellationToken);
     }
 
     private static async Task<Results<Ok<RiderLiveSessionDTO>, NoContent, StatusCodeHttpResult, ProblemHttpResult, ForbidHttpResult>> GetRiderSession(
@@ -236,21 +236,24 @@ internal static class RiderLiveEndpoints
         if (RiderSessionEndpoints.Rider(user) is not { } caller
             || !await MayViewAllAsync([riderId], user, caller, access.GetAsync, cancellationToken))
             return TypedResults.Forbid();
-        return await ReadAsync(riderId, http, storage, await gate.ScopeAsync(cancellationToken), options, json, time, since, cancellationToken);
+        return await ReadAsync(riderId, http, storage, await gate.LiveScopeAsync(cancellationToken), options, json, time, since, cancellationToken);
     }
 
     private static async Task<Results<Ok<RiderLiveSessionDTO>, NoContent, StatusCodeHttpResult, ProblemHttpResult, ForbidHttpResult>> ReadAsync(
-        Guid rider, HttpContext http, StatisticsDbContext storage, FacilityScope scope, IOptions<RiderLiveOptions> options,
+        Guid rider, HttpContext http, StatisticsDbContext storage, LiveScope scope, IOptions<RiderLiveOptions> options,
         IOptions<JsonOptions> json, TimeProvider time, DateTimeOffset? since, CancellationToken cancellationToken)
     {
         http.Response.Headers.CacheControl = "no-store";
-        // A live session at a facility without Website in effect answers 402, not "no live session".
-        if (!scope.IsUnrestricted && await RiderLiveReader.LiveFacilityAsync(storage, rider, options.Value.SessionGap,
-                time.GetUtcNow().UtcDateTime, cancellationToken) is { } facility && !scope.Allows(facility))
-            return FacilityInactive.Problem();
-        var live = await RiderLiveReader.ReadAsync(storage, rider, scope, options.Value.SessionGap, time.GetUtcNow().UtcDateTime,
+        var read = await RiderLiveReader.ReadAsync(storage, rider, scope, options.Value.SessionGap, time.GetUtcNow().UtcDateTime,
             since?.UtcDateTime, cancellationToken);
-        if (live is null) return TypedResults.NoContent();
+        // A live session at a facility without Website in effect answers 402, and one at a facility with live timing
+        // switched off 403, not "no live session".
+        switch (read.Block)
+        {
+            case RiderLiveBlock.FacilityInactive: return FacilityInactive.Problem();
+            case RiderLiveBlock.LiveTimingOff: return FacilityLiveTimingOff.Problem(read.FacilityId!.Value);
+        }
+        if (read.Live is not { } live) return TypedResults.NoContent();
 
         var etag = new EntityTagHeaderValue($"\"{Convert.ToHexStringLower(SHA256.HashData(
             JsonSerializer.SerializeToUtf8Bytes(live, json.Value.SerializerOptions)))[..32]}\"");

@@ -138,8 +138,10 @@ var displaysapi = builder.AddProject<Projects.VeloTime_Module_Displays_Api>("mod
     .WaitFor(velotimedb);
 
 statisticsapi.WithReference(facilityapi);
-facilityapi.WithReference(timingapi).WithReference(statisticsapi).WithReference(displaysapi);
-displaysapi.WithReference(facilityapi).WithReference(statisticsapi);
+facilityapi.WithReference(timingapi).WithReference(statisticsapi).WithReference(displaysapi).WithReference(notificationsapi);
+// Info screens show their facility's notices; facility notices check that the facility exists.
+displaysapi.WithReference(facilityapi).WithReference(statisticsapi).WithReference(notificationsapi);
+notificationsapi.WithReference(facilityapi);
 timingapi.WithReference(facilityapi).WithReference(statisticsapi);
 foreach (var moduleapi in new[] { facilityapi, statisticsapi, timingapi, profilesapi, notificationsapi, displaysapi })
 {
@@ -188,6 +190,7 @@ var statsproc = builder.AddProject<Projects.VeloTime_Module_Statistics_Processor
     .WithReference(servicebusconnection)
     .WithReference(facilityapi)
     .WithReference(timingapi)
+    .WithReference(notificationsapi)
     .WithReference(keycloak)
     .WithEnvironment("CLIENT_SECRET", statisticsprocsecret)
     .WaitFor(velotimedb)

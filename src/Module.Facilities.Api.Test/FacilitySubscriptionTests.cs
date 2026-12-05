@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using VeloTime.Module.Access.Interface;
@@ -67,6 +67,61 @@ public sealed class FacilitySubscriptionTests(FacilitiesApiFactory factory) : IC
         Assert.Equal(FacilityFeatures.All.Order(), subscription.Features.Select(feature => feature.Feature).Order());
         Assert.Empty(subscription.History);
         Assert.DoesNotContain((await Visibility()).Facilities, entry => entry.FacilityId == facility.Id);
+    }
+
+    [TimingAssociationPostgresFact]
+    public async Task FacilityAdmin_SwitchesLiveTimingOff_AndTheSnapshotCarriesIt()
+    {
+        using var platform = PlatformAdmin();
+        var facility = await CreateFacility(platform, "Velodrome");
+        var other = await CreateFacility(platform, "Other velodrome");
+        Assert.True(facility.LiveTiming);
+
+        using var admin = FacilityAdmin(facility.Id);
+        var saved = await admin.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}", new SaveFacilityRequest("Velodrome", "Europe/Oslo", LiveTiming: false));
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.False((await saved.Content.ReadFromJsonAsync<FacilityDTO>())!.LiveTiming);
+        Assert.False((await platform.GetFromJsonAsync<FacilityDTO>($"/api/facilities/facility/{facility.Id}"))!.LiveTiming);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PutAsJsonAsync($"/api/facilities/facility/{other.Id}",
+            new SaveFacilityRequest("Other velodrome", "Europe/Oslo", LiveTiming: false))).StatusCode);
+
+        // Listed without Website so platform admins' live streams skip it too; Website stays off.
+        var entry = Assert.Single((await Visibility()).Facilities, entry => entry.FacilityId == facility.Id);
+        Assert.True(entry.LiveTimingOff);
+        Assert.False(entry.Website);
+        Assert.DoesNotContain((await Visibility()).Facilities, entry => entry.FacilityId == other.Id);
+
+        // A save that leaves the switch out keeps it; switching it on takes the facility out of the snapshot again.
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}",
+            new { name = "Renamed velodrome", timeZone = "Europe/Oslo" })).StatusCode);
+        Assert.True(Assert.Single((await Visibility()).Facilities, entry => entry.FacilityId == facility.Id).LiveTimingOff);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}",
+            new SaveFacilityRequest("Velodrome", "Europe/Oslo", LiveTiming: true))).StatusCode);
+        Assert.DoesNotContain((await Visibility()).Facilities, entry => entry.FacilityId == facility.Id);
+    }
+
+    [TimingAssociationPostgresFact]
+    public async Task FacilityList_WithFeature_ListsOnlyFacilitiesWithItInEffect_Anonymously()
+    {
+        using var admin = PlatformAdmin();
+        var shown = await CreateFacility(admin, "Shown track");
+        var hidden = await CreateFacility(admin, "Hidden track");
+        Assert.Equal(HttpStatusCode.OK, (await Set(admin, shown.Id, FacilityFeatures.Website, true, 0)).StatusCode);
+
+        using var anonymous = factory.CreateClient();
+        anonymous.DefaultRequestHeaders.Add("X-Test-Anonymous", "1");
+        var website = (await anonymous.GetFromJsonAsync<List<FacilityDTO>>("/api/facilities/facility?feature=website"))!;
+        Assert.Contains(website, facility => facility.Id == shown.Id);
+        Assert.DoesNotContain(website, facility => facility.Id == hidden.Id);
+        Assert.DoesNotContain((await anonymous.GetFromJsonAsync<List<FacilityDTO>>("/api/facilities/facility?feature=displays"))!,
+            facility => facility.Id == shown.Id);
+
+        var all = (await anonymous.GetFromJsonAsync<List<FacilityDTO>>("/api/facilities/facility"))!;
+        Assert.Contains(all, facility => facility.Id == hidden.Id);
+
+        var unknown = await anonymous.GetAsync("/api/facilities/facility?feature=live");
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+        Assert.Equal("unknown_feature", await Code(unknown));
     }
 
     [TimingAssociationPostgresFact]

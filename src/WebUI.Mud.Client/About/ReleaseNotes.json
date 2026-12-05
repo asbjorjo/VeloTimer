@@ -2,12 +2,51 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
-      "date": "2026-12-04",
+      "date": "2026-12-05",
       "title": {
-        "en": "Version history and backdated changes for statistics configurations",
-        "nb": "Versjonshistorikk og tilbakedaterte endringer for statistikkonfigurasjoner"
+        "en": "Derny-paced times and a live timing switch",
+        "nb": "Derny-assisterte tider og en bryter for direkte tider"
       },
       "items": [
+        {
+          "audience": "admins",
+          "en": "Facility admins can switch live timing off for their facility under Edit facility, for example during a race. Riders and coaches then see that live timing is off instead of live times. Laps are still recorded and show up in sessions and results.",
+          "nb": "Anleggsadministratorer kan slå av direkte tider for anlegget sitt under Rediger anlegg, for eksempel under et løp. Ryttere og trenere ser da at direkte tider er slått av i stedet for direktetider. Rundene registreres fortsatt og vises i økter og resultater."
+        },
+        {
+          "audience": "everyone",
+          "en": "Times ridden while a derny is on track are marked Derny in your sessions, personal bests and results. They no longer count in the Hall of Fame times, but your laps still count toward lap totals.",
+          "nb": "Tider kjørt mens en derny er på banen merkes med Derny i øktene dine, personlige rekorder og resultater. De teller ikke lenger i Hall of Fame-tidene, men rundene teller fortsatt med i rundetotalene."
+        },
+        {
+          "audience": "admins",
+          "en": "Facility admins mark the derny's transponder on Transponders seen here: use Mark as derny in the row menu, or search for it under Derny transponders. Info screen latest results and leaderboard panels have a Hide derny-paced times switch.",
+          "nb": "Anleggsadministratorer merker dernyens transponder på Transpondere sett her: bruk Merk som derny i radmenyen, eller søk den opp under Derny-transpondere. Panelene for siste resultater og resultatlister på infoskjermer har en bryter for å skjule derny-assisterte tider."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "title": {
+        "en": "Facility notices, low transponder battery warnings and statistics configuration history",
+        "nb": "Varsler for anlegg, varsel om lavt transponderbatteri og historikk for statistikkonfigurasjoner"
+      },
+      "items": [
+        {
+          "audience": "everyone",
+          "en": "Notices can now be about one facility, such as a closed track or timing trouble on the back straight. You see them under the bell and in the banner on that facility's pages, and everywhere if it is your home facility or you rode there in the last 30 days. They are marked with the facility's name.",
+          "nb": "Varsler kan nå gjelde ett anlegg, for eksempel stengt bane eller problemer med tidtakingen på bortre langside. Du ser dem under bjella og i banneret på anleggets sider, og overalt hvis det er hjemmeanlegget ditt eller du har syklet der de siste 30 dagene. De er merket med navnet på anlegget."
+        },
+        {
+          "audience": "admins",
+          "en": "Facility admins can write notices for their own facilities under Notifications: pick the facility in the editor, or filter the list by facility. Info screens show the facility's current notices in the footer; switch them off with Show facility notices in the screen editor.",
+          "nb": "Anleggsadministratorer kan skrive varsler for sine egne anlegg under Varsler: velg anlegget i editoren, eller filtrer lista etter anlegg. Infoskjermer viser anleggets gjeldende varsler i bunnteksten; slå dem av med Vis varsler for anlegget i skjermeditoren."
+        },
+        {
+          "audience": "riders",
+          "en": "When more than half of the passings in one of your riding sessions are read with a poor signal, you get a notice that your transponder battery may be running low, with how many passings read poorly and why. It shows under the bell for a week, at most once a week per transponder.",
+          "nb": "Når mer enn halvparten av passeringene i en av øktene dine leses med dårlig signal, får du et varsel om at batteriet i transponderen kan være i ferd med å gå tomt, med hvor mange passeringer som ble lest dårlig og hvorfor. Det vises under bjella i en uke, høyst én gang i uka per transponder."
+        },
         {
           "audience": "admins",
           "en": "Statistics configurations show their version history: every earlier set of limits, distance and course points, the period it applied to, and what changed. Open it with Version history in the row menu under Statistics, Configurations.",

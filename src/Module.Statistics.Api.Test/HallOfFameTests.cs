@@ -70,6 +70,43 @@ public sealed class HallOfFameTests
         }
     }
 
+    [Theory]
+    [InlineData("lap", false)]
+    [InlineData("200m", false)]
+    public async Task Times_LeaveOutDernyPacedEntriesButLapsStillCountThem(string category, bool postgres) =>
+        await AssertDernyPaced(category, postgres);
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task PostgreSql_TimesLeaveOutDernyPacedEntries() => await AssertDernyPaced("lap", postgres: true);
+
+    private static async Task AssertDernyPaced(string category, bool postgres)
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres);
+        var config = Config(HallOfFameQuery.ItemName(category));
+        var (paced, unpaced, onlyPaced) = (Profile("Paced best"), Profile("Unpaced"), Profile("Only paced"));
+        var pacedBest = Entry(config, paced, 8);
+        pacedBest.DernyPaced = true;
+        var onlyPacedEntry = Entry(config, onlyPaced, 7);
+        onlyPacedEntry.DernyPaced = true;
+        await host.SeedAsync(pacedBest, Entry(config, paced, 12), Entry(config, unpaced, 10), onlyPacedEntry);
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+
+        // Each rider's best unpaced time; a rider with only derny-paced times is left out.
+        foreach (var query in new[] { $"category={category}", $"category={category}&facilityId={PublicStatisticsTestHost.Facility}" })
+        {
+            var times = (await Get(client, query)).Times;
+            Assert.Equal(["Unpaced", "Paced best"], times.Select(row => row.ProfileName));
+            Assert.Equal([TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(12)], times.Select(row => row.Duration));
+        }
+        if (category == "lap")
+        {
+            // Lap totals still count derny-paced laps.
+            var laps = (await Get(client, "category=laps")).Laps;
+            Assert.Equal(2, laps.Single(row => row.ProfileName == "Paced best").LapCount);
+            Assert.Equal(1, laps.Single(row => row.ProfileName == "Only paced").LapCount);
+        }
+    }
+
     [Fact]
     public async Task Laps_CountOnlyValidLapsAcrossTranspondersAndUseCurrentDistance() => await AssertLaps(false);
 

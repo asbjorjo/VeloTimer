@@ -26,7 +26,10 @@
     {
         <div class="@($"vt-banner vt-tone-{tone.ToString().ToLowerInvariant()}")" data-preview="banner">
             <MudIcon Icon="@NotificationLabels.Icon(Severity)" Size="Size.Small" Class="vt-banner-icon" />
-            <div class="vt-banner-text"><strong>@title</strong><span>@body</span></div>
+            <div class="vt-banner-text">
+                @if (FacilityName is { Length: > 0 }) { <span class="vt-banner-facility">@FacilityName</span> }
+                <strong>@title</strong><span>@body</span>
+            </div>
             @if (options.Count > 1) { <MudIcon Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" /> }
             @if (options.Count > 0) { <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" /> }
         </div>
@@ -35,6 +38,7 @@
     <article class="vt-notice vt-notice-preview-bell" data-preview="bell">
         <div class="vt-notice-head">
             <StatusChip Tone="tone" Icon="@NotificationLabels.Icon(Severity)" Text="@NotificationLabels.Severity(Severity, L)" />
+            @if (FacilityName is { Length: > 0 }) { <span class="vt-notice-facility">@FacilityName</span> }
         </div>
         <h4 class="vt-notice-title">@title</h4>
         <p class="vt-notice-body">@body</p>
@@ -50,5 +54,7 @@
 @code {
     [Parameter, EditorRequired] public NotificationContentDTO Content { get; set; } = default!;
     [Parameter] public NotificationSeverity Severity { get; set; }
+    /// <summary>The facility label of a facility notice; null for a global notice.</summary>
+    [Parameter] public string? FacilityName { get; set; }
     private bool _norwegian;
 }

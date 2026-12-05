@@ -47,6 +47,7 @@ public sealed record RiderSessionDetailDTO(RiderSessionSummaryDTO Session, IRead
 /// <param name="PreviousSessionId">The rider's latest earlier session with a valid result for the item.</param>
 /// <param name="PreviousSessionStart">Start of that session.</param>
 /// <param name="PreviousBestDuration">The rider's best valid result for the item in that session.</param>
+/// <param name="BestDernyPaced">The session best was ridden while a derny was on track.</param>
 public sealed record RiderSessionItemBestDTO(
     Guid StatisticsItemId,
     string Name,
@@ -60,9 +61,13 @@ public sealed record RiderSessionItemBestDTO(
     bool IsPersonalBest,
     Guid? PreviousSessionId,
     DateTimeOffset? PreviousSessionStart,
-    TimeSpan? PreviousBestDuration);
+    TimeSpan? PreviousBestDuration,
+    bool BestDernyPaced = false);
 
-/// <summary>One result of the rider in a session. Speed is metres per second; distance is metres when known.</summary>
+/// <summary>
+/// One result of the rider in a session. Speed is metres per second; distance is metres when known. DernyPaced: ridden
+/// while a derny was on track at the facility.
+/// </summary>
 public sealed record RiderSessionEntryDTO(
     Guid Id,
     Guid StatisticsItemId,
@@ -72,7 +77,8 @@ public sealed record RiderSessionEntryDTO(
     double Speed,
     double? DistanceMetres,
     bool IsValid,
-    StatisticsEntryInvalidReason? InvalidReason);
+    StatisticsEntryInvalidReason? InvalidReason,
+    bool DernyPaced = false);
 
 /// <summary>The session's samples in time order; Truncated means the session had more than the limit.</summary>
 public sealed record RiderSessionSamplesDTO(IReadOnlyList<RiderSessionSampleDTO> Samples, bool Truncated);
@@ -103,3 +109,9 @@ public sealed record RiderSessionBestPointDTO(Guid SessionId, DateTimeOffset Tim
 /// <param name="ProfileName">The rider's profile name.</param>
 /// <param name="IsPublic">Whether the rider shows on public statistics.</param>
 public sealed record RiderProfileDTO(Guid UserId, string ProfileName, bool IsPublic);
+
+/// <summary>
+/// The facilities where the signed-in rider rode in the last <paramref name="Days"/> days, most recent first (at most
+/// five). The WebUI shows these facilities' notices to the rider (issue #213).
+/// </summary>
+public sealed record RiderRecentFacilitiesDTO(IReadOnlyList<Guid> FacilityIds, int Days);

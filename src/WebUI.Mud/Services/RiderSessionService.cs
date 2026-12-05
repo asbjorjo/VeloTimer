@@ -35,7 +35,8 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
                 return new Contracts.RiderSessionDetailDTO(Map(detail.Session), detail.Bests.Select(best =>
                     new Contracts.RiderSessionItemBestDTO(best.StatisticsItemId, best.Name, best.ItemDistanceMetres, best.BestEntryId,
                         OptionalDuration(best.BestDuration), best.BestSpeed, best.BestTimeEnd, best.ValidCount, best.TotalCount,
-                        best.IsPersonalBest, best.PreviousSessionId, best.PreviousSessionStart, OptionalDuration(best.PreviousBestDuration))).ToList());
+                        best.IsPersonalBest, best.PreviousSessionId, best.PreviousSessionStart, OptionalDuration(best.PreviousBestDuration),
+                        best.BestDernyPaced)).ToList());
             });
         }
         catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
@@ -51,7 +52,8 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
                 ? await statistics.ListRiderRidingSessionEntriesAsync(rider, id, statisticsItemId, cancellationToken)
                 : await statistics.ListOwnRidingSessionEntriesAsync(id, statisticsItemId, cancellationToken)).Select(entry =>
                 new Contracts.RiderSessionEntryDTO(entry.Id, entry.StatisticsItemId, entry.TimeStart, entry.TimeEnd, Duration(entry.Duration),
-                    entry.Speed, entry.DistanceMetres, entry.IsValid, (Contracts.StatisticsEntryInvalidReason?)entry.InvalidReason)).ToList());
+                    entry.Speed, entry.DistanceMetres, entry.IsValid, (Contracts.StatisticsEntryInvalidReason?)entry.InvalidReason,
+                    entry.DernyPaced)).ToList());
 
     public Task<Contracts.RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
         AdministrationClientCall.Execute(async () =>
@@ -123,7 +125,8 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
         });
 
     private static Contracts.RiderPersonalResultDTO Map(RiderPersonalResultDTO result) => new(
-        result.EntryId, result.SessionId, result.FacilityId, result.TimeEnd, Duration(result.Duration), result.Speed, result.DistanceMetres);
+        result.EntryId, result.SessionId, result.FacilityId, result.TimeEnd, Duration(result.Duration), result.Speed, result.DistanceMetres,
+        result.DernyPaced);
 
     private static Contracts.RiderSessionSummaryDTO Map(RiderSessionSummaryDTO session) => new(
         session.Id, session.FacilityId, session.TimeStart, session.TimeEnd, Duration(session.TimeOnTrack), Duration(session.MovingTime),

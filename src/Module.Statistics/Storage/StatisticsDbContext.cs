@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Service.Recompute;
 
 namespace VeloTime.Module.Statistics.Storage;
 
@@ -39,6 +40,15 @@ public class StatisticsDbContext : BaseDbContext
             e.Property(r => r.LastError).HasMaxLength(2000);
             e.HasIndex(r => new { r.TransponderId, r.Id }).HasDatabaseName("ix_recompute_request_transponder_id");
             e.HasIndex(r => new { r.NotBeforeUtc, r.Id }).HasDatabaseName("ix_recompute_request_not_before_id");
+            // The worker claims in (priority, id) order; without this index every claim sorted the whole backlog.
+            // PostgreSQL-only (claims are): the expression and the filter use snake_case column names.
+            if (Database.IsNpgsql())
+            {
+                e.Property(r => r.ClaimPriority)
+                    .HasComputedColumnSql(RecomputeClaimOrder.PrioritySql, stored: true);
+                e.HasIndex(r => new { r.ClaimPriority, r.Id }).HasDatabaseName("ix_recompute_request_claim")
+                    .HasFilter("transponder_id IS NOT NULL");
+            }
             // Recompute job progress counts the job's remaining requests.
             e.HasIndex(r => r.CausationId).HasDatabaseName("ix_recompute_request_causation");
         });
@@ -78,6 +88,29 @@ public class StatisticsDbContext : BaseDbContext
         {
             e.HasKey(p => new { p.UserId, p.StatisticsItemId });
             e.HasOne<StatisticsItem>().WithMany().HasForeignKey(p => p.StatisticsItemId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<TransponderBatteryWarning>(e =>
+        {
+            e.Property(w => w.LastError).HasMaxLength(2000);
+            // One warning per session, so a recompute never warns twice about the same ride.
+            e.HasIndex(w => w.SessionId).IsUnique().HasDatabaseName("ux_transponder_battery_warning_session");
+            // The cooldown looks up a transponder's newest warning.
+            e.HasIndex(w => new { w.TransponderId, w.DetectedAtUtc }).HasDatabaseName("ix_transponder_battery_warning_transponder_detected");
+            // The delivery worker scans pending rows only.
+            e.HasIndex(w => new { w.NotBeforeUtc, w.DetectedAtUtc }).HasDatabaseName("ix_transponder_battery_warning_pending")
+                .HasFilter(Database.IsNpgsql() ? "delivered_at_utc IS NULL AND abandoned_at_utc IS NULL" : null);
+        });
+        modelBuilder.Entity<DernyTransponder>(e =>
+        {
+            e.HasKey(d => new { d.FacilityId, d.TransponderId });
+            // The recompute looks up the facilities where a transponder is a derny.
+            e.HasIndex(d => d.TransponderId).HasDatabaseName("ix_derny_transponder_transponder");
+        });
+        modelBuilder.Entity<DernyPresence>(e =>
+        {
+            e.HasKey(p => new { p.TransponderId, p.FacilityId, p.TimeStart });
+            // Rider recomputes read the presences at a facility that overlap their cluster.
+            e.HasIndex(p => new { p.FacilityId, p.TimeEnd, p.TimeStart }).HasDatabaseName("ix_derny_presence_facility_end");
         });
         modelBuilder.Entity<RidingSession>(e =>
         {
@@ -163,6 +196,7 @@ public class StatisticsDbContext : BaseDbContext
         modelBuilder.Entity<StatisticsEntry>(e =>
         {
             e.Property(s => s.IsValid).HasDefaultValue(true);
+            e.Property(s => s.DernyPaced).HasDefaultValue(false);
             e.Property(s => s.RequiredCoursePointsSatisfied).HasDefaultValue(true);
             e.Property(s => s.ManualInvalidationNote).HasMaxLength(500);
             if (Database.IsNpgsql())
@@ -192,13 +226,17 @@ public class StatisticsDbContext : BaseDbContext
             // the snake_case column name.
             if (Database.IsNpgsql())
             {
+                // derny_paced is included so probes that skip derny-paced times stay index-only: the filter reads the
+                // index tuple instead of the heap (a bool fits the tuple's alignment padding, so the index does not grow).
                 e.HasIndex(s => new { s.StatisticsItemKey, s.StatsProfileUserId, s.FacilityKey, s.Duration, s.TimeEnd, s.Id })
+                    .IncludeProperties(s => s.DernyPaced)
                     .HasFilter("is_valid")
                     .IsCreatedConcurrently()
                     .HasDatabaseName("ix_statistics_entry_rider_best");
                 e.HasIndex(s => new { s.StatisticsItemKey, s.StatsProfileUserId, s.Speed, s.TimeEnd, s.Id })
                     .IsDescending(false, false, true, false, false)
-                    .HasFilter("is_valid")
+                    // Only the Hall of Fame reads it, and the Hall of Fame never shows derny-paced times.
+                    .HasFilter("is_valid AND NOT derny_paced")
                     .IsCreatedConcurrently()
                     .HasDatabaseName("ix_statistics_entry_hall_of_fame_speed");
             }

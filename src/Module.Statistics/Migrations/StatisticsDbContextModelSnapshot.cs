@@ -18,11 +18,65 @@ namespace VeloTime.Module.Statistics.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("statistics")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "public", "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.DernyPresence", b =>
+                {
+                    b.Property<Guid>("TransponderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transponder_id");
+
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
+                    b.Property<DateTime>("TimeStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("time_start");
+
+                    b.Property<DateTime>("TimeEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("time_end");
+
+                    b.HasKey("TransponderId", "FacilityId", "TimeStart")
+                        .HasName("pk_derny_presence");
+
+                    b.HasIndex("FacilityId", "TimeEnd", "TimeStart")
+                        .HasDatabaseName("ix_derny_presence_facility_end");
+
+                    b.ToTable("derny_presence", "statistics");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.DernyTransponder", b =>
+                {
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
+                    b.Property<Guid>("TransponderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transponder_id");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.HasKey("FacilityId", "TransponderId")
+                        .HasName("pk_derny_transponder");
+
+                    b.HasIndex("TransponderId")
+                        .HasDatabaseName("ix_derny_transponder_transponder");
+
+                    b.ToTable("derny_transponder", "statistics");
+                });
 
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.ManualDecisionReview", b =>
                 {
@@ -223,6 +277,12 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("causation_id");
 
+                    b.Property<short>("ClaimPriority")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("smallint")
+                        .HasColumnName("claim_priority")
+                        .HasComputedColumnSql("CASE reason WHEN 'Passing' THEN 0 WHEN 'Replay' THEN 2 ELSE 1 END", true);
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
@@ -267,6 +327,10 @@ namespace VeloTime.Module.Statistics.Migrations
 
                     b.HasIndex("CausationId")
                         .HasDatabaseName("ix_recompute_request_causation");
+
+                    b.HasIndex("ClaimPriority", "Id")
+                        .HasDatabaseName("ix_recompute_request_claim")
+                        .HasFilter("transponder_id IS NOT NULL");
 
                     b.HasIndex("NotBeforeUtc", "Id")
                         .HasDatabaseName("ix_recompute_request_not_before_id");
@@ -571,6 +635,12 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("DernyPaced")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("derny_paced");
+
                     b.Property<double?>("DistanceMetres")
                         .HasColumnType("double precision")
                         .HasColumnName("distance_metres");
@@ -687,13 +757,15 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.HasIndex("StatisticsItemKey", "StatsProfileUserId", "Speed", "TimeEnd", "Id")
                         .IsDescending(false, false, true, false, false)
                         .HasDatabaseName("ix_statistics_entry_hall_of_fame_speed")
-                        .HasFilter("is_valid")
+                        .HasFilter("is_valid AND NOT derny_paced")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
                     b.HasIndex("StatisticsItemKey", "StatsProfileUserId", "FacilityKey", "Duration", "TimeEnd", "Id")
                         .HasDatabaseName("ix_statistics_entry_rider_best")
                         .HasFilter("is_valid")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("StatisticsItemKey", "StatsProfileUserId", "FacilityKey", "Duration", "TimeEnd", "Id"), new[] { "DernyPaced" });
 
                     b.ToTable("statistics_entry", "statistics", t =>
                         {
@@ -944,6 +1016,99 @@ namespace VeloTime.Module.Statistics.Migrations
                     NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("ProfileName"), new[] { "gin_trgm_ops" });
 
                     b.ToTable("stats_profile", "statistics");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.TransponderBatteryWarning", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("AbandonedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("abandoned_at_utc");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTime?>("DeliveredAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("delivered_at_utc");
+
+                    b.Property<DateTime>("DetectedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("detected_at_utc");
+
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("last_error");
+
+                    b.Property<int>("LowBatteryPassings")
+                        .HasColumnType("integer")
+                        .HasColumnName("low_battery_passings");
+
+                    b.Property<int>("LowHitsPassings")
+                        .HasColumnType("integer")
+                        .HasColumnName("low_hits_passings");
+
+                    b.Property<int>("LowStrengthPassings")
+                        .HasColumnType("integer")
+                        .HasColumnName("low_strength_passings");
+
+                    b.Property<DateTime?>("NotBeforeUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("not_before_utc");
+
+                    b.Property<int>("Passings")
+                        .HasColumnType("integer")
+                        .HasColumnName("passings");
+
+                    b.Property<int>("PoorPassings")
+                        .HasColumnType("integer")
+                        .HasColumnName("poor_passings");
+
+                    b.Property<DateTime>("SessionEndUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("session_end_utc");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<DateTime>("SessionStartUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("session_start_utc");
+
+                    b.Property<Guid>("TransponderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transponder_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_transponder_battery_warning");
+
+                    b.HasIndex("SessionId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_transponder_battery_warning_session");
+
+                    b.HasIndex("NotBeforeUtc", "DetectedAtUtc")
+                        .HasDatabaseName("ix_transponder_battery_warning_pending")
+                        .HasFilter("delivered_at_utc IS NULL AND abandoned_at_utc IS NULL");
+
+                    b.HasIndex("TransponderId", "DetectedAtUtc")
+                        .HasDatabaseName("ix_transponder_battery_warning_transponder_detected");
+
+                    b.ToTable("transponder_battery_warning", "statistics");
                 });
 
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.UnresolvedPassing", b =>

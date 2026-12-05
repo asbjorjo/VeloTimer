@@ -63,16 +63,20 @@ public sealed record PublicDurationThreshold(double? Below = null, double? Above
     public bool IsEmpty => Below is null && Above is null;
 }
 
-/// <summary>Validated latest-entries selection; Threshold keeps only entries inside it.</summary>
+/// <summary>
+/// Validated latest-entries selection; Threshold keeps only entries inside it; ExcludeDernyPaced leaves out entries
+/// that overlap a derny on track.
+/// </summary>
 public sealed record PublicLatestRequest(Guid FacilityId, Guid StatisticsItemId, int Limit,
-    PublicDurationThreshold? Threshold = null);
+    PublicDurationThreshold? Threshold = null, bool ExcludeDernyPaced = false);
 
 /// <summary>
 /// Validated leaderboard selection; the window is [From, To) in UTC, each bound optional. Threshold keeps only riders
-/// whose best in the window is inside it; ranks count the riders shown.
+/// whose best in the window is inside it; ranks count the riders shown. ExcludeDernyPaced ranks each rider's best
+/// unpaced time (derny-paced entries are left out before the best is taken).
 /// </summary>
 public sealed record PublicLeaderboardRequest(Guid FacilityId, Guid StatisticsItemId, DateTimeOffset? From, DateTimeOffset? To, int Limit,
-    PublicDurationThreshold? Threshold = null);
+    PublicDurationThreshold? Threshold = null, bool ExcludeDernyPaced = false);
 
 /// <summary>
 /// Validated lap-totals selection; the window is [From, To) in UTC, each bound optional. A null facility

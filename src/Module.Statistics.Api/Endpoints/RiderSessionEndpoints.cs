@@ -22,6 +22,9 @@ internal static class RiderSessionEndpoints
     internal const int MaxSamples = 5000;
     internal const int MaxSelectedItems = 50;
     internal const int MaxTrendSessions = 100;
+    /// <summary>A facility counts as the rider's for notices when they rode there within this many days (issue #213).</summary>
+    internal const int RecentFacilityDays = 30;
+    internal const int MaxRecentFacilities = 5;
 
     internal static void MapRiderSessionEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -41,6 +44,11 @@ internal static class RiderSessionEndpoints
             .WithSummary($"Get the signed-in rider's best valid result for a statistics item in each of their latest sessions (at most {MaxTrendSessions}), oldest first")
             .Produces<RiderItemTrendDTO>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+        me.MapGet("/recent-facilities", RecentFacilities).WithName("GetOwnRecentFacilities")
+            .WithSummary($"List the facilities where the signed-in rider rode in the last {RecentFacilityDays} days, most recent first (at most {MaxRecentFacilities})")
+            .Produces<RiderRecentFacilitiesDTO>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
         var sessions = me.MapGroup("/sessions");
@@ -220,6 +228,24 @@ internal static class RiderSessionEndpoints
         return TypedResults.Ok(new RiderSessionItemsDTO(ids.ToList()));
     }
 
+    /// <summary>Any session counts, warm-ups without a valid result included; facilities hidden by their subscription do not.</summary>
+    private static async Task<Results<Ok<RiderRecentFacilitiesDTO>, ForbidHttpResult>> RecentFacilities(
+        ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken)
+    {
+        if (Rider(user) is not { } rider) return TypedResults.Forbid();
+        http.Response.Headers.CacheControl = "no-store";
+        var since = (http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow().UtcDateTime.AddDays(-RecentFacilityDays);
+        var facilities = await Owned(storage, rider, await gate.ScopeAsync(cancellationToken))
+            .Where(s => s.TimeEnd >= since)
+            .GroupBy(s => s.FacilityId)
+            .Select(g => new { FacilityId = g.Key, Last = g.Max(s => s.TimeEnd) })
+            .OrderByDescending(f => f.Last).ThenBy(f => f.FacilityId)
+            .Take(MaxRecentFacilities)
+            .Select(f => f.FacilityId)
+            .ToListAsync(cancellationToken);
+        return TypedResults.Ok(new RiderRecentFacilitiesDTO(facilities, RecentFacilityDays));
+    }
+
     private static async Task<Results<Ok<RiderSessionsPageDTO>, ProblemHttpResult, ForbidHttpResult>> List(
         ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken,
         Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, int offset = 0, int pageSize = 20) =>
@@ -268,7 +294,7 @@ internal static class RiderSessionEndpoints
             .Select(e => new
             {
                 e.Id, StatisticsItemId = e.StatisticsItem.Id, Name = e.StatisticsItem.Name, ItemDistance = e.StatisticsItem.Distance,
-                e.TimeEnd, e.Duration, e.Speed, e.IsValid
+                e.TimeEnd, e.Duration, e.Speed, e.IsValid, e.DernyPaced
             })
             .ToListAsync(cancellationToken);
         var itemIds = entries.Select(e => e.StatisticsItemId).Distinct().ToList();
@@ -289,7 +315,7 @@ internal static class RiderSessionEndpoints
                 return new RiderSessionItemBestDTO(group.Key, first.Name, first.ItemDistance, best?.Id, best?.Duration, best?.Speed,
                     best is null ? null : Utc(best.TimeEnd), group.Count(e => e.IsValid), group.Count(),
                     best is not null && allTime.GetValueOrDefault(group.Key) == best.Id,
-                    before?.SessionId, before is null ? null : Utc(before.TimeStart), before?.Duration);
+                    before?.SessionId, before is null ? null : Utc(before.TimeStart), before?.Duration, best?.DernyPaced == true);
             })
             .OrderBy(b => b.ItemDistanceMetres).ThenBy(b => b.Name, StringComparer.Ordinal).ThenBy(b => b.StatisticsItemId)
             .ToList();
@@ -313,12 +339,12 @@ internal static class RiderSessionEndpoints
         if (statisticsItemId is { } item) query = query.Where(e => e.StatisticsItem.Id == item);
         var entries = await query
             .Select(e => new { e.Id, StatisticsItemId = e.StatisticsItem.Id, e.TimeStart, e.TimeEnd, e.Duration, e.Speed,
-                e.DistanceMetres, e.IsValid, e.InvalidReason })
+                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced })
             .ToListAsync(cancellationToken);
         return TypedResults.Ok<IReadOnlyList<RiderSessionEntryDTO>>(entries
             .OrderBy(e => e.TimeEnd).ThenBy(e => e.TimeStart).ThenBy(e => e.Id)
             .Select(e => new RiderSessionEntryDTO(e.Id, e.StatisticsItemId, Utc(e.TimeStart), Utc(e.TimeEnd), e.Duration, e.Speed,
-                e.DistanceMetres, e.IsValid, e.InvalidReason))
+                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced))
             .ToList());
     }
 

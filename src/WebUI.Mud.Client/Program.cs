@@ -41,6 +41,7 @@ builder.Services.AddScoped<ITransponderStatusService, TransponderStatusHttpServi
 builder.Services.AddScoped<IInfrastructureAdministrationService, InfrastructureAdministrationHttpService>();
 builder.Services.AddScoped<ILoopHealthAdministrationService, LoopHealthAdministrationHttpService>();
 builder.Services.AddScoped<ITranspondersSeenService, TranspondersSeenHttpService>();
+builder.Services.AddScoped<IDernyTransponderService, DernyTransponderHttpService>();
 builder.Services.AddScoped<IAdminLookupService, AdminLookupHttpService>();
 builder.Services.AddScoped<IProfileService, ProfileHttpService>();
 builder.Services.AddScoped<IAuthDebugService, AuthDebugHttpService>();

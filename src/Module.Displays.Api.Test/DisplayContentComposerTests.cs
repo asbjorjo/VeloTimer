@@ -18,7 +18,7 @@ public sealed class DisplayContentComposerTests
     private readonly TestClock clock = new(Now);
 
     private DisplayContentComposer Composer() =>
-        new(fake.StatisticsClient(), fake.FacilitiesClient(), cache, clock, NullLogger<DisplayContentComposer>.Instance);
+        new(fake.StatisticsClient(), fake.FacilitiesClient(), fake.NotificationsClient(), cache, clock, NullLogger<DisplayContentComposer>.Instance);
 
     internal static DisplayDraftDTO AllKinds(int refreshSeconds = 10) => Normalised(Draft(
         Page(DisplayPageLayout.TwoColumns,
@@ -68,6 +68,20 @@ public sealed class DisplayContentComposerTests
         Assert.Equal(("12", null), (latest["durationBelow"], latest["durationAbove"]));
         var leaderboard = HttpUtility.ParseQueryString(Assert.Single(fake.Calls("leaderboard")).Query);
         Assert.Equal((null, "13.25"), (leaderboard["durationBelow"], leaderboard["durationAbove"]));
+    }
+
+    [Fact]
+    public async Task HidingDernyPacedTimesIsSentToStatistics()
+    {
+        var display = Saved(Normalised(Draft(Page(DisplayPageLayout.TwoColumns,
+            Panel(0, DisplayPanelKind.LatestResults, new(ItemId: FakeDependencies.Item200, ExcludeDernyPaced: true)),
+            Panel(1, DisplayPanelKind.Leaderboard, new(ItemId: FakeDependencies.Item200, Period: new(DisplayPeriodKind.Today)))))));
+        Assert.True(display.Pages[0].Panels[0].Settings.ExcludeDernyPaced);
+        Assert.Null(display.Pages[0].Panels[1].Settings.ExcludeDernyPaced);
+        await Composer().ComposeAsync(display);
+
+        Assert.Equal("true", HttpUtility.ParseQueryString(Assert.Single(fake.Calls("latest")).Query)["excludeDernyPaced"]);
+        Assert.Null(HttpUtility.ParseQueryString(Assert.Single(fake.Calls("leaderboard")).Query)["excludeDernyPaced"]);
     }
 
     [Fact]
@@ -314,6 +328,48 @@ public sealed class DisplayContentComposerTests
         };
         await composer.ComposePreviewAsync(changed);
         Assert.Equal(requests + 1, fake.Count("leaderboard"));
+    }
+
+    [Fact]
+    public async Task ShowsTheFacilitysActiveNoticesInTheDisplayLanguage()
+    {
+        var warning = Guid.Parse("0f100000-0000-4000-8000-000000000001");
+        var info = Guid.Parse("0f100000-0000-4000-8000-000000000002");
+        fake.Notices.Add(FakeDependencies.Notice(info, "info", "Open late", "Åpent lenge", Now.AddHours(-2)));
+        fake.Notices.Add(FakeDependencies.Notice(warning, "warning", "Track closed", "Banen stengt", Now.AddHours(-1), Now.AddHours(1)));
+        // Starts later, ended, or about another facility: not shown.
+        fake.Notices.Add(FakeDependencies.Notice(Guid.NewGuid(), "error", "Later", "Senere", Now.AddHours(2)));
+        fake.Notices.Add(FakeDependencies.Notice(Guid.NewGuid(), "error", "Ended", "Slutt", Now.AddHours(-3), Now.AddMinutes(-1)));
+        fake.Notices.Add(FakeDependencies.Notice(Guid.NewGuid(), "error", "Elsewhere", "Annet sted", Now.AddHours(-1), facilityId: Guid.NewGuid()));
+        var draft = Normalised(Draft()) with { Language = DisplayLanguage.NorwegianBokmal };
+
+        var content = await Composer().ComposeAsync(Saved(draft));
+
+        Assert.Equal([(warning, DisplayNoticeSeverity.Warning, "Banen stengt"), (info, DisplayNoticeSeverity.Info, "Åpent lenge")],
+            content.Notices!.Select(n => (n.Id, n.Severity, n.Title)));
+        Assert.Equal("Banen stengt tekst", content.Notices![0].Body);
+        var query = HttpUtility.ParseQueryString(Assert.Single(fake.Calls("active")).Query);
+        Assert.Equal(FakeDependencies.FacilityId.ToString(), query["facilityId"]);
+
+        // A notice that has ended drops off at the next composition without a new read.
+        clock.Now = Now.AddHours(1).AddSeconds(1);
+        Assert.Equal([info], (await Composer().ComposeAsync(Saved(draft))).Notices!.Select(n => n.Id));
+    }
+
+    [Fact]
+    public async Task NoticesCanBeSwitchedOffAndFailuresShowNone()
+    {
+        fake.Notices.Add(FakeDependencies.Notice(Guid.NewGuid(), "warning", "Track closed", "Banen stengt", Now.AddHours(-1)));
+        var draft = Normalised(Draft());
+
+        var off = await Composer().ComposeAsync(Saved(draft with { Footer = draft.Footer with { ShowNotices = false } }));
+        Assert.Empty(off.Notices!);
+        Assert.Equal(0, fake.Count("active"));
+
+        fake.Fail("active");
+        var failed = await Composer().ComposeAsync(Saved(draft));
+        Assert.Empty(failed.Notices!);
+        Assert.All(failed.Pages.SelectMany(p => p.Panels), p => Assert.NotEqual(DisplayPanelStatus.Unavailable, p.Status));
     }
 
     [Fact]

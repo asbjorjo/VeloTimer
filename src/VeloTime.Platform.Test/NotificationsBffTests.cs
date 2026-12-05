@@ -46,7 +46,7 @@ public sealed class NotificationsBffTests
             parameter.Name?.Equals("sid", StringComparison.OrdinalIgnoreCase) == true);
         AssertSignature("HideNotificationAsync", "id", "body", "cancellationToken");
         AssertSignature("UnhideNotificationAsync", "id", "cancellationToken");
-        AssertSignature("GetActiveNotificationsAsync", "cancellationToken");
+        AssertSignature("GetActiveNotificationsAsync", "facilityId", "cancellationToken");
 
         void AssertSignature(string methodName, params string[] expected) =>
             Assert.Contains(clientMethods.Where(method => method.Name == methodName),

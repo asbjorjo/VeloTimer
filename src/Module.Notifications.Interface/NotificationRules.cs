@@ -14,15 +14,22 @@ public static class NotificationRules
     public const string NotAllowed = "not_allowed";
     public const string EndBeforeStart = "end_before_start";
     public const string Invalid = "invalid";
+    public const string NotFound = "not_found";
 
     public static IReadOnlyDictionary<string, string[]> Validate(NotificationContentDTO? content,
-        NotificationSeverity severity, NotificationAudienceDTO? audience, DateTimeOffset startsAtUtc, DateTimeOffset? endsAtUtc)
+        NotificationSeverity severity, NotificationAudienceDTO? audience, DateTimeOffset startsAtUtc, DateTimeOffset? endsAtUtc,
+        Guid? facilityId = null)
     {
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         Text(errors, "content.english", content?.English);
         Text(errors, "content.norwegianBokmal", content?.NorwegianBokmal);
         if (!Enum.IsDefined(severity)) errors["severity"] = [Invalid];
+        if (facilityId == Guid.Empty) errors["facilityId"] = [Invalid];
         Audience(errors, audience);
+        // A facility notice addressed to a role reaches holders of that role at the facility, so it must be a facility role.
+        if (facilityId is not null && audience is { Kind: NotificationAudienceKind.Role } && !errors.ContainsKey("audience.role")
+            && AccessRoles.Find(audience.Role)?.ObjectType != AccessObjectTypes.Facility)
+            errors["audience.role"] = [NotAllowed];
         if (startsAtUtc == default) errors["startsAtUtc"] = [Required];
         if (endsAtUtc is { } end && startsAtUtc != default && end <= startsAtUtc) errors["endsAtUtc"] = [EndBeforeStart];
         return errors;

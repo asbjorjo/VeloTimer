@@ -26,7 +26,10 @@ public static class RiderLiveEvents
 /// session changes.
 /// </summary>
 /// <param name="RiderId">The rider the event is about; every event carries it so squad streams can tell riders apart.</param>
-public sealed record RiderLiveSessionStateDTO(Guid RiderId, RiderSessionSummaryDTO? Session);
+/// <param name="Session">The live session, or null when the rider is not riding or it is not shown.</param>
+/// <param name="LiveTimingOffFacilityId">Set, with a null session, when the rider is riding at a facility whose admin
+/// switched live timing off: the session is recorded but not streamed.</param>
+public sealed record RiderLiveSessionStateDTO(Guid RiderId, RiderSessionSummaryDTO? Session, Guid? LiveTimingOffFacilityId = null);
 
 /// <summary>
 /// The rider's live riding session (its last passing less than the session gap ago) with its samples and the rider's

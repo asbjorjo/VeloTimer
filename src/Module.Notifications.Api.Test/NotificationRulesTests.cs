@@ -48,4 +48,19 @@ public sealed class NotificationRulesTests
     [InlineData(NotificationSeverity.Error, new[] { NotificationHideOption.Session })]
     public void HideOptionsFollowSeverity(NotificationSeverity severity, NotificationHideOption[] expected) =>
         Assert.Equal(expected, NotificationHideOptions.For(severity));
+
+    [Fact]
+    public void AFacilityNoticeNeedsAFacilityRoleAndAFacility()
+    {
+        var facility = Guid.NewGuid();
+        Assert.Empty(NotificationRules.Validate(Content, NotificationSeverity.Info, new(NotificationAudienceKind.Role, Role: "facility-admin"),
+            Start, null, facility));
+        Assert.Equal([NotificationRules.NotAllowed], NotificationRules.Validate(Content, NotificationSeverity.Info,
+            new(NotificationAudienceKind.Role, Role: "platform-admin"), Start, null, facility)["audience.role"]);
+        Assert.Equal([NotificationRules.Invalid], NotificationRules.Validate(Content, NotificationSeverity.Info,
+            new(NotificationAudienceKind.Everyone), Start, null, Guid.Empty)["facilityId"]);
+        // A global notice may still address a facility role (its holders at any facility).
+        Assert.Empty(NotificationRules.Validate(Content, NotificationSeverity.Info, new(NotificationAudienceKind.Role, Role: "facility-admin"),
+            Start, null));
+    }
 }
