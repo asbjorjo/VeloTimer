@@ -17,7 +17,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
         var snapshots = await cache.GetAdminAsync(
             AccessPolicies.References, "admin-facility-list", "facility-snapshot-v2",
             async (IFacilitiesClient factoryClient, CancellationToken token) => await Execute(async () =>
-                FacilityLookupSnapshots.Facilities(await factoryClient.FacilityAllAsync(token))),
+                FacilityLookupSnapshots.Facilities(await factoryClient.FacilityAllAsync(cancellationToken: token))),
             [FacilitiesCacheTags.Relationships], cancellationToken);
         return snapshots.Select(FacilityLookupSnapshots.ToContract).OrderBy(facility => facility.Name).ToArray();
     }

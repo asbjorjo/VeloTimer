@@ -15,7 +15,7 @@ public sealed class FacilitiesOpenApiContractTests(FacilitiesApiFactory factory)
         string path, string method, string schema, string[] errorStatuses)
     {
         using var client = factory.CreateClient();
-        using var document = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json"));
+        using var document = JsonDocument.Parse(await client.GetStringAsync(FacilitiesOpenApi.DocumentPath));
 
         var responses = document.RootElement.GetProperty("paths").GetProperty(path)
             .GetProperty(method).GetProperty("responses");

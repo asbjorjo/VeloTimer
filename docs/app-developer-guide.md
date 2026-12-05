@@ -4,7 +4,8 @@ For developers of pacing apps, watch faces, coach tools and scripts. You can sig
 while they ride, and get each new time pushed within a few seconds of the passing. A coach can also follow the riders
 they coach. Background: [live-rider-feed-plan.md](live-rider-feed-plan.md). The precise contract is in
 [api/rider-sessions-contract.md](../api/rider-sessions-contract.md#live), and the full API is in
-[api/VeloTime.Module.Statistics.Api.json](../api/VeloTime.Module.Statistics.Api.json).
+[api/VeloTime.Module.Statistics.Api.json](../api/VeloTime.Module.Statistics.Api.json). Track names and timing points
+come from the Facilities API ([Tracks and timing points](#tracks-and-timing-points)).
 
 Status: alpha. The API and its JSON can change without notice until VeloTime 2 is released.
 
@@ -13,15 +14,21 @@ Status: alpha. The API and its JSON can change without notice until VeloTime 2 i
 | | Development |
 | --- | --- |
 | API base | `https://api.development.veloti.me/api/statistics` |
+| Facilities API base | `https://api.development.veloti.me/api/facilities` |
 | Sign-in (OpenID Connect issuer) | `https://auth.development.veloti.me/realms/velotime` |
 | Discovery | `https://auth.development.veloti.me/realms/velotime/.well-known/openid-configuration` |
 | Client id | `velotime-apps` |
 | API reference (Swagger UI) | `https://api.development.veloti.me/api/statistics/swagger/` |
 | OpenAPI document | `https://api.development.veloti.me/api/statistics/openapi/v1.json` |
+| Facilities API reference | `https://api.development.veloti.me/api/facilities/swagger/` |
+| Facilities OpenAPI document | `https://api.development.veloti.me/api/facilities/openapi/v1.json` |
 
-The API reference lists every Statistics endpoint, not only the ones this guide covers. Use **Authorize** with a
-bearer token to try the signed-in endpoints. It is served on development only (Helm value
-`module-statistics-api.openApi.enabled`); running the API locally in Development serves it at the same paths.
+The API references list every endpoint, not only the ones this guide covers. Use **Authorize** with a bearer token to
+try the signed-in Statistics endpoints. Of the Facilities API, only the reads in
+[Tracks and timing points](#tracks-and-timing-points) are reachable from outside. The references are served on
+development only (Helm values `module-statistics-api.openApi.enabled` and `module-facilities-api.openApi.enabled`);
+running the APIs locally in Development serves them at the same paths. The Facilities API is not on the production
+API host yet.
 
 ## Signing in
 
@@ -102,6 +109,20 @@ A coach's account holds a coach grant for each rider who invited them on VeloTim
 
 Coach streams check the grants again every 5 minutes. They end when a rider removes the coach, and also when the
 access token they were opened with expires, so reconnect with a fresh token. A coach can have 10 coach streams open.
+
+## Tracks and timing points
+
+The Facilities API names the tracks and the timing points that samples refer to. These reads need no token.
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /facility?feature=website` | The tracks VeloTime shows, ordered by name: `id`, `name`, `timeZone` (IANA id). Use it for a track picker. Without `feature` the list also holds tracks without a subscription, whose lap times the Statistics API refuses with `402` |
+| `GET /facility/{id}/layouts` | The track's course layouts as they are now (`at=<UTC time>` for another instant). Each has `inUse` and `segments` with `order`, `length` (metres) and `start`/`end` course points (`id`, `name`). Follow `order` for track order; the layouts in use are the ones riders ride |
+| `GET /coursepoint/{id}` | One course point: `id`, `name` |
+| `GET /subscriptions` | The tracks with `website` in effect and when it ends, if you cache the track list |
+
+Samples name their points by `coursePointStartId` and `coursePointEndId`, and the live session's `facilityId` names
+the track. Cache names and layouts for a session; they change rarely. Unknown ids get `404`.
 
 ## Fair use
 
