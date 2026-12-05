@@ -218,7 +218,11 @@ public static partial class DisplayRules
             else if (columns.Any(c => !Enum.IsDefined(c))) e[path + ".columns"] = [Invalid];
             else if (columns.Distinct().Count() != columns.Count) e[path + ".columns"] = [Duplicate];
             else if (kind == DisplayPanelKind.Leaderboard && columns.Contains(DisplayResultColumn.Split)) e[path + ".columns"] = [NotAllowed];
-            normalised = normalised with { Columns = columns.ToArray(), Threshold = Threshold(e, path + ".threshold", settings.Threshold) };
+            normalised = normalised with
+            {
+                Columns = columns.ToArray(), Threshold = Threshold(e, path + ".threshold", settings.Threshold),
+                ExcludeDernyPaced = settings.ExcludeDernyPaced == true ? true : null
+            };
         }
         if (kind == DisplayPanelKind.LatestResults)
         {

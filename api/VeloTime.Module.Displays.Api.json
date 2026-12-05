@@ -2113,6 +2113,12 @@
               "null",
               "boolean"
             ]
+          },
+          "excludeDernyPaced": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },

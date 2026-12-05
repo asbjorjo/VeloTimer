@@ -96,8 +96,8 @@ fields get the defaults below. Normalising a normalised draft changes nothing.
 
 | Kind | Settings |
 | --- | --- |
-| `latestResults` | `itemId` required; `rows` 5–40 (default 20); `columns` non-empty, distinct (default `time`, `speed`); `highlightSeconds` 1–3600 or null (0 means off); `threshold` optional |
-| `leaderboard` | `itemId` and `period` required; `rows` 3–25 (default 10); `columns` as above without `split`; `threshold` optional |
+| `latestResults` | `itemId` required; `rows` 5–40 (default 20); `columns` non-empty, distinct (default `time`, `speed`); `highlightSeconds` 1–3600 or null (0 means off); `threshold` optional; `excludeDernyPaced` optional |
+| `leaderboard` | `itemId` and `period` required; `rows` 3–25 (default 10); `columns` as above without `split`; `threshold` optional; `excludeDernyPaced` optional |
 | `lapTotals` | `period` required; `measure` (default `laps`); `rows` 3–48 (default 24); `columnCount` 1–3 (default 1) |
 | `activity` | `period` required |
 | `text` | `text` 1–1000 characters (not trimmed; bold, italic and line breaks are rendered by the screen) |
@@ -105,6 +105,9 @@ fields get the defaults below. Normalising a normalised draft changes nothing.
 
 `hideTitle` applies to every kind: `true` leaves out the panel's title bar (title and period) on the screen; `false`
 is stored as null.
+
+`excludeDernyPaced`: `true` hides times ridden while a derny was on track (a leaderboard then ranks each rider's
+best unpaced time); `false` and other kinds store null. It is passed to Statistics as `excludeDernyPaced=true`.
 
 `threshold` (`DisplayThresholdDTO(direction, seconds)`) shows only results with a time `better` (strictly shorter)
 or `worse` (strictly longer) than `seconds`, e.g. 200 m results better than 12 s. `seconds` is rounded to
