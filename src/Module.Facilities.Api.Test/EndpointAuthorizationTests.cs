@@ -14,7 +14,7 @@ public sealed class EndpointAuthorizationTests
         "* /alive",
         "* /health",
         // The build-time OpenAPI document, mapped in Development only.
-        "GET /openapi/{documentName}.json",
+        "GET /api/facilities/openapi/v1.json",
         // Public facility, layout, course point and timing point reads (results and hall of fame pages).
         "GET /api/facilities/coursepoint/{id}",
         "GET /api/facilities/coursepoint/{id}/facility",

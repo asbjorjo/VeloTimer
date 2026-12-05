@@ -41,6 +41,8 @@ internal static class CoursePointEndpoints
             {
                 Id = facility.Id,
                 Name = facility.Name,
+                TimeZone = facility.TimeZone,
+                LiveTiming = facility.LiveTiming,
                 Layouts = facility.Layouts.Select(layout => layout.Id).ToList()
             });
     }

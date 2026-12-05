@@ -55,17 +55,32 @@ internal static class FacilityEndpoints
         return TypedResults.Ok(await CourseLayoutProjection.ToDtosAsync(storage, records, instant, cancellationToken));
     }
 
-    async static Task<Ok<List<FacilityDTO>>> ListFacilities(FacilityDbContext storage)
+    /// <summary>
+    /// Every facility, or with <paramref name="feature"/> only those that have it in effect. Apps list
+    /// <c>?feature=website</c>, the facilities the website shows; services that resolve facility names read them all.
+    /// </summary>
+    async static Task<Results<Ok<List<FacilityDTO>>, ProblemHttpResult>> ListFacilities([FromQuery] string? feature,
+        FacilityDbContext storage, FacilitySubscriptionService subscriptions, TimeProvider clock,
+        CancellationToken cancellationToken)
     {
+        var query = storage.Set<Facility>().AsQueryable();
+        if (feature is not null)
+        {
+            if (!FacilityFeatures.IsKnown(feature))
+                return TypedResults.Problem(detail: "The feature must be website or displays.", statusCode: 400,
+                    extensions: new Dictionary<string, object?> { ["code"] = "unknown_feature" });
+            var visible = (await subscriptions.VisibilityAsync(cancellationToken)).VisibleFacilities(feature, clock.GetUtcNow());
+            query = query.Where(facility => visible.Contains(facility.Id));
+        }
         return TypedResults.Ok(
-            await storage.Set<Facility>()
+            await query.OrderBy(f => f.Name).ThenBy(f => f.Id)
                         .Select(f => new FacilityDTO {
                             Id = f.Id,
                             Name = f.Name,
                             TimeZone = f.TimeZone,
                             LiveTiming = f.LiveTiming,
                             Layouts = f.Layouts.Select(l => l.Id).ToList()
-                        }).ToListAsync());
+                        }).ToListAsync(cancellationToken));
     }
 
     async static Task<Results<Ok<FacilityDTO>, NotFound>> GetFacilityById(Guid id, FacilityDbContext storage)
