@@ -226,13 +226,17 @@ public class StatisticsDbContext : BaseDbContext
             // the snake_case column name.
             if (Database.IsNpgsql())
             {
+                // derny_paced is included so probes that skip derny-paced times stay index-only: the filter reads the
+                // index tuple instead of the heap (a bool fits the tuple's alignment padding, so the index does not grow).
                 e.HasIndex(s => new { s.StatisticsItemKey, s.StatsProfileUserId, s.FacilityKey, s.Duration, s.TimeEnd, s.Id })
+                    .IncludeProperties(s => s.DernyPaced)
                     .HasFilter("is_valid")
                     .IsCreatedConcurrently()
                     .HasDatabaseName("ix_statistics_entry_rider_best");
                 e.HasIndex(s => new { s.StatisticsItemKey, s.StatsProfileUserId, s.Speed, s.TimeEnd, s.Id })
                     .IsDescending(false, false, true, false, false)
-                    .HasFilter("is_valid")
+                    // Only the Hall of Fame reads it, and the Hall of Fame never shows derny-paced times.
+                    .HasFilter("is_valid AND NOT derny_paced")
                     .IsCreatedConcurrently()
                     .HasDatabaseName("ix_statistics_entry_hall_of_fame_speed");
             }

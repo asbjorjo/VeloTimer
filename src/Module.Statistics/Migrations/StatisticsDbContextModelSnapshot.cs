@@ -757,13 +757,15 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.HasIndex("StatisticsItemKey", "StatsProfileUserId", "Speed", "TimeEnd", "Id")
                         .IsDescending(false, false, true, false, false)
                         .HasDatabaseName("ix_statistics_entry_hall_of_fame_speed")
-                        .HasFilter("is_valid")
+                        .HasFilter("is_valid AND NOT derny_paced")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
                     b.HasIndex("StatisticsItemKey", "StatsProfileUserId", "FacilityKey", "Duration", "TimeEnd", "Id")
                         .HasDatabaseName("ix_statistics_entry_rider_best")
                         .HasFilter("is_valid")
                         .HasAnnotation("Npgsql:CreatedConcurrently", true);
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("StatisticsItemKey", "StatsProfileUserId", "FacilityKey", "Duration", "TimeEnd", "Id"), new[] { "DernyPaced" });
 
                     b.ToTable("statistics_entry", "statistics", t =>
                         {
