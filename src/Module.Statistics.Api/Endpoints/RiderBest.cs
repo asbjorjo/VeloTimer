@@ -18,7 +18,8 @@ internal static class RiderBest
 {
     /// <summary>The best entry of every (public rider, facility) pair in scope; callers keep each rider's best.</summary>
     internal static IQueryable<StatisticsEntry> PerRiderAndFacility(StatisticsDbContext storage, Guid itemId,
-        Guid? facilityId, FacilityScope facilities, DateTime? from = null, DateTime? to = null, TimeSpan? below = null)
+        Guid? facilityId, FacilityScope facilities, DateTime? from = null, DateTime? to = null, TimeSpan? below = null,
+        bool excludeDernyPaced = false)
     {
         // Keys as scalar subqueries, so the probe compares the index columns directly.
         var itemKey = storage.Set<StatisticsItem>().Where(item => item.Id == itemId).Select(item => item.Key);
@@ -27,6 +28,8 @@ internal static class RiderBest
         if (from is { } start) entries = entries.Where(entry => entry.TimeEnd >= start);
         if (to is { } end) entries = entries.Where(entry => entry.TimeEnd < end);
         if (below is { } fasterThan) entries = entries.Where(entry => entry.Duration < fasterThan);
+        // A residual filter on the same probe: it walks past a rider's derny-paced times to their first unpaced one.
+        if (excludeDernyPaced) entries = entries.Where(entry => !entry.DernyPaced);
 
         IQueryable<Guid?> bestIds;
         var profiles = storage.Set<StatsProfile>();
@@ -70,9 +73,9 @@ internal static class RiderBest
     /// </summary>
     internal static async Task<List<Best>> PerRiderAsync(StatisticsDbContext storage, Guid itemId, Guid? facilityId,
         FacilityScope facilities, int limit, CancellationToken cancellationToken, DateTime? from = null, DateTime? to = null,
-        TimeSpan? below = null, TimeSpan? above = null)
+        TimeSpan? below = null, TimeSpan? above = null, bool excludeDernyPaced = false)
     {
-        var candidates = await PerRiderAndFacility(storage, itemId, facilityId, facilities, from, to, below)
+        var candidates = await PerRiderAndFacility(storage, itemId, facilityId, facilities, from, to, below, excludeDernyPaced)
             .Select(entry => new Best(entry.Id, entry.StatsProfileUserId!.Value, entry.StatsProfile!.ProfileName,
                 entry.Duration, entry.Speed, entry.TimeEnd, entry.Facility.Id))
             .ToListAsync(cancellationToken);

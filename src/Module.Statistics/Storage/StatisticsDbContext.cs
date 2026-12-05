@@ -100,6 +100,18 @@ public class StatisticsDbContext : BaseDbContext
             e.HasIndex(w => new { w.NotBeforeUtc, w.DetectedAtUtc }).HasDatabaseName("ix_transponder_battery_warning_pending")
                 .HasFilter(Database.IsNpgsql() ? "delivered_at_utc IS NULL AND abandoned_at_utc IS NULL" : null);
         });
+        modelBuilder.Entity<DernyTransponder>(e =>
+        {
+            e.HasKey(d => new { d.FacilityId, d.TransponderId });
+            // The recompute looks up the facilities where a transponder is a derny.
+            e.HasIndex(d => d.TransponderId).HasDatabaseName("ix_derny_transponder_transponder");
+        });
+        modelBuilder.Entity<DernyPresence>(e =>
+        {
+            e.HasKey(p => new { p.TransponderId, p.FacilityId, p.TimeStart });
+            // Rider recomputes read the presences at a facility that overlap their cluster.
+            e.HasIndex(p => new { p.FacilityId, p.TimeEnd, p.TimeStart }).HasDatabaseName("ix_derny_presence_facility_end");
+        });
         modelBuilder.Entity<RidingSession>(e =>
         {
             // No foreign keys from samples or entries: the worker replaces sessions, samples and entries together,
@@ -184,6 +196,7 @@ public class StatisticsDbContext : BaseDbContext
         modelBuilder.Entity<StatisticsEntry>(e =>
         {
             e.Property(s => s.IsValid).HasDefaultValue(true);
+            e.Property(s => s.DernyPaced).HasDefaultValue(false);
             e.Property(s => s.RequiredCoursePointsSatisfied).HasDefaultValue(true);
             e.Property(s => s.ManualInvalidationNote).HasMaxLength(500);
             if (Database.IsNpgsql())

@@ -226,7 +226,7 @@ internal static class RiderPersonalBestEndpoints
         entries.Select(entry => new ResultRow(entry.StatisticsItemKey, entry.StatisticsItem.Id,
             entry.StatisticsItem.Name, entry.StatisticsItem.Distance, entry.StatisticsItem.DistanceMode,
             new RiderPersonalResultDTO(entry.Id, entry.SessionId, entry.Facility.Id,
-                new DateTimeOffset(DateTime.SpecifyKind(entry.TimeEnd, DateTimeKind.Utc)), entry.Duration, entry.Speed, entry.DistanceMetres)));
+                new DateTimeOffset(DateTime.SpecifyKind(entry.TimeEnd, DateTimeKind.Utc)), entry.Duration, entry.Speed, entry.DistanceMetres, entry.DernyPaced)));
 
     /// <summary>
     /// The rider's valid laps of the default lap item and their distance (the Hall of Fame lap rules), or nulls when

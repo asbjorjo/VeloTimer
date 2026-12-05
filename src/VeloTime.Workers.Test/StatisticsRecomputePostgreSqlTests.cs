@@ -584,6 +584,90 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         }
     }
 
+    [PostgreSqlStatisticsFact]
+    public async Task EntriesOverlappingADernyOnTrackAreDernyPacedWhicheverPassingsArriveFirst()
+    {
+        await DefineLapAsync();
+        var (rider, derny) = (Guid.NewGuid(), Guid.NewGuid());
+        await MarkDernyAsync(derny);
+        // The rider's laps are recomputed before the derny's passings arrive: the derny's recompute queues them again.
+        await RecordAsync(rider, 0, 20, 40, 60, 80, 100, 120, 140, 160);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        await RecordAsync(derny, 60, 80, 100);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        var late = await PacedLapsAsync(rider);
+
+        await using (var db = Db())
+        {
+            var presence = Assert.Single(await db.Set<DernyPresence>().ToListAsync());
+            Assert.Equal((derny, Facility, Stored(T0.AddSeconds(60)), Stored(T0.AddSeconds(100))),
+                (presence.TransponderId, presence.FacilityId, presence.TimeStart, presence.TimeEnd));
+        }
+        // Laps overlapping [60 s, 100 s] (ends included) are paced; the rest are not.
+        Assert.Equal([(40, true), (60, true), (80, true), (100, true), (0, false), (20, false), (120, false), (140, false)],
+            late.OrderByDescending(l => l.Paced).ThenBy(l => l.Start).ToList());
+
+        // A full recompute, where the derny may be recomputed before or after the rider, derives the same marks.
+        await using (var db = Db())
+        {
+            await db.Set<StatisticsEntry>().ExecuteDeleteAsync();
+            await db.Set<DernyPresence>().ExecuteDeleteAsync();
+            StatisticsRecomputeScheduler.All(db, RecomputeReason.Manual, null);
+            await db.SaveChangesAsync();
+        }
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        Assert.Equal(late.Order(), (await PacedLapsAsync(rider)).Order());
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task ADernyGapEndsItsPeriodAndUnmarkingTheDernyClearsTheMarks()
+    {
+        await DefineLapAsync();
+        var (rider, derny) = (Guid.NewGuid(), Guid.NewGuid());
+        await RecordAsync(rider, Enumerable.Range(0, 31).Select(i => i * 20).ToArray());
+        // Two periods on track: 0-40 s, then 400-440 s after a gap longer than two minutes.
+        await RecordAsync(derny, 0, 20, 40, 400, 420, 440);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        Assert.DoesNotContain(await PacedLapsAsync(rider), lap => lap.Paced);
+
+        await MarkDernyAsync(derny);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        await using (var db = Db())
+            Assert.Equal(2, await db.Set<DernyPresence>().CountAsync(p => p.TransponderId == derny));
+        Assert.Equal([0, 20, 40, 380, 400, 420, 440],
+            (await PacedLapsAsync(rider)).Where(l => l.Paced).Select(l => l.Start).Order().ToList());
+
+        await using (var db = Db())
+        {
+            await db.Set<DernyTransponder>().ExecuteDeleteAsync();
+            StatisticsRecomputeScheduler.Transponder(db, derny, null, null, RecomputeReason.Configuration);
+            await db.SaveChangesAsync();
+        }
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        await using (var db = Db())
+        {
+            Assert.Empty(await db.Set<DernyPresence>().ToListAsync());
+            Assert.False(await db.Set<StatisticsEntry>().AnyAsync(e => e.DernyPaced));
+        }
+    }
+
+    /// <summary>Marks the transponder as a derny at <see cref="Facility"/> and queues its history, as the admin endpoint does.</summary>
+    private async Task MarkDernyAsync(Guid derny)
+    {
+        await using var db = Db();
+        db.Add(new DernyTransponder { FacilityId = Facility, TransponderId = derny, CreatedAtUtc = DateTime.UtcNow });
+        StatisticsRecomputeScheduler.Transponder(db, derny, null, null, RecomputeReason.Configuration);
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>The rider's laps as (start second after <see cref="T0"/>, derny-paced).</summary>
+    private async Task<List<(int Start, bool Paced)>> PacedLapsAsync(Guid rider)
+    {
+        await using var db = Db();
+        return (await db.Set<StatisticsEntry>().Where(e => e.TransponderId == rider).ToListAsync())
+            .Select(e => ((int)Math.Round((e.TimeStart - T0).TotalSeconds), e.DernyPaced)).ToList();
+    }
+
     private async Task<SimpleStatisticsItemConfig> DefineLapAsync()
     {
         await using var db = Db();

@@ -36,7 +36,8 @@ internal static class PublicFacilityStatisticsEndpoints
     // single-valued query so malformed or duplicate values produce a 400 ValidationProblem.
     private static async Task<Results<Ok<PublicLatestEntriesDTO>, ValidationProblem, ProblemHttpResult>> GetLatest(
         HttpContext http, StatisticsDbContext storage, StatisticsKeyCache keys, FacilityGate gate, CancellationToken cancellationToken,
-        string facilityId, string? itemId = null, string? limit = null, string? durationBelow = null, string? durationAbove = null)
+        string facilityId, string? itemId = null, string? limit = null, string? durationBelow = null, string? durationAbove = null,
+        string? excludeDernyPaced = null)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (Duplicates(http) is { } duplicates) return duplicates;
@@ -49,9 +50,10 @@ internal static class PublicFacilityStatisticsEndpoints
         if (await keys.FacilityKeyAsync(storage, request!.FacilityId, cancellationToken) is not { } facilityKey ||
             await keys.ItemKeyAsync(storage, request.StatisticsItemId, cancellationToken) is not { } itemKey)
             return TypedResults.Ok(new PublicLatestEntriesDTO([]));
-        // A threshold is a residual filter on the same index walk.
-        var rows = await Inside(PublicEntries(storage)
-                .Where(entry => entry.FacilityKey == facilityKey && entry.StatisticsItemKey == itemKey), request.Threshold)
+        // A threshold and the derny filter are residual filters on the same index walk.
+        var scoped = PublicEntries(storage).Where(entry => entry.FacilityKey == facilityKey && entry.StatisticsItemKey == itemKey);
+        if (request.ExcludeDernyPaced) scoped = scoped.Where(entry => !entry.DernyPaced);
+        var rows = await Inside(scoped, request.Threshold)
             .OrderByDescending(entry => entry.TimeEnd).ThenByDescending(entry => entry.Id)
             .Take(request.Limit)
             .Select(entry => new
@@ -70,7 +72,7 @@ internal static class PublicFacilityStatisticsEndpoints
         HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration, FacilityGate gate,
         CancellationToken cancellationToken,
         string facilityId, string? itemId = null, string? from = null, string? to = null, string? limit = null,
-        string? durationBelow = null, string? durationAbove = null)
+        string? durationBelow = null, string? durationAbove = null, string? excludeDernyPaced = null)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (Duplicates(http) is { } duplicates) return duplicates;
@@ -82,7 +84,7 @@ internal static class PublicFacilityStatisticsEndpoints
         // (today, this season) stay live.
         var rows = request!.From is null && request.To is null
             ? await PublicLeaderboardCache.GetOrComputeAsync(cache, configuration,
-                $"facility-leaderboard:{request.FacilityId:N}:{request.StatisticsItemId:N}:{request.Limit}{ThresholdKey(request.Threshold)}",
+                $"facility-leaderboard:{request.FacilityId:N}:{request.StatisticsItemId:N}:{request.Limit}{ThresholdKey(request.Threshold)}{(request.ExcludeDernyPaced ? ":unpaced" : "")}",
                 token => LeaderboardAsync(storage, request, token), cancellationToken)
             : await LeaderboardAsync(storage, request, cancellationToken);
         return TypedResults.Ok(new PublicLeaderboardDTO(rows.Select(row => new PublicLeaderboardRowDTO(
@@ -98,7 +100,7 @@ internal static class PublicFacilityStatisticsEndpoints
     {
         var bests = await RiderBest.PerRiderAsync(storage, request.StatisticsItemId, request.FacilityId, FacilityScope.All,
             request.Limit, cancellationToken, request.From?.UtcDateTime, request.To?.UtcDateTime,
-            Seconds(request.Threshold?.Below), Seconds(request.Threshold?.Above));
+            Seconds(request.Threshold?.Below), Seconds(request.Threshold?.Above), request.ExcludeDernyPaced);
         return Ranked(bests.Select(best => new LeaderboardRow
         {
             EntryId = best.EntryId, ProfileName = best.ProfileName, Duration = best.Duration, Speed = best.Speed,
