@@ -1,5 +1,6 @@
 @inherits PresentationComponentBase
 @page "/results"
+@page "/results/{FacilityId}/{ItemId}"
 @page "/results/{FacilityId}/{ItemId}/{ConfigurationId}"
 @using System.Globalization
 @using System.Net
@@ -51,7 +52,7 @@
                                Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(_facilities.Count == 0)">
                         @foreach (var facility in _facilities)
                         {
-                            <MudSelectItem T="Guid" Value="@facility.Id">@facility.Name</MudSelectItem>
+                            <MudSelectItem T="Guid" Value="@facility.Id">@facility.PickerName(L)</MudSelectItem>
                         }
                     </MudSelect>
                     <MudSelect T="Guid" Strict="true" InputId="public-statistics-item" Value="_selectedItemId" ValueChanged="ItemChangedAsync" Label="@L["StatisticsItem"]"
@@ -61,8 +62,12 @@
                             <MudSelectItem T="Guid" Value="@item.Id">@item.Name</MudSelectItem>
                         }
                     </MudSelect>
-                    <MudSelect T="Guid" Strict="true" InputId="public-statistics-configuration" Value="_selectedConfigurationId" ValueChanged="ConfigurationChangedAsync" Label="@L["StatisticsConfiguration"]"
+                    <MudSelect T="Guid" Strict="true" InputId="public-statistics-configuration" Value="@(_selectedConfigurationId ?? AllConfigurationsOption)" ValueChanged="ConfigurationChangedAsync" Label="@L["StatisticsConfiguration"]"
                                Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(CurrentConfigurations.Count == 0)">
+                        @if (CurrentConfigurations.Count > 0)
+                        {
+                            <MudSelectItem T="Guid" Value="@AllConfigurationsOption">@L["StatisticsAllConfigurations"]</MudSelectItem>
+                        }
                         @foreach (var option in CurrentConfigurations)
                         {
                             <MudSelectItem T="Guid" Value="@option.Id">@ConfigurationLabel(option, CurrentConfigurations)</MudSelectItem>
@@ -134,7 +139,10 @@
     private string _maximumSpeed = string.Empty;
     private Guid _selectedFacilityId;
     private Guid _selectedItemId;
-    private Guid _selectedConfigurationId;
+    // Null reads every configuration of the item at the facility (the /results/{facility}/{item} route).
+    private Guid? _selectedConfigurationId;
+    // Stands for "all configurations" in the configuration picker only; never sent or put in a URL.
+    private static readonly Guid AllConfigurationsOption = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
     private bool _discoveryLoading;
     private bool _resultsLoading;
     private bool _defaultUnavailable;
@@ -222,10 +230,11 @@
             return false;
         var segments = Navigation.ToBaseRelativePath(absolute.GetLeftPart(UriPartial.Path))
             .Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (segments.Length is not (1 or 4) || !string.Equals(segments[0], "results", StringComparison.OrdinalIgnoreCase))
+        if (segments.Length is not (1 or 3 or 4) || !string.Equals(segments[0], "results", StringComparison.OrdinalIgnoreCase))
             return false;
-        if (segments.Length == 4)
-            selection = new RouteSelection(Uri.UnescapeDataString(segments[1]), Uri.UnescapeDataString(segments[2]), Uri.UnescapeDataString(segments[3]));
+        if (segments.Length >= 3)
+            selection = new RouteSelection(Uri.UnescapeDataString(segments[1]), Uri.UnescapeDataString(segments[2]),
+                segments.Length == 4 ? Uri.UnescapeDataString(segments[3]) : null);
         return true;
     }
 
@@ -241,7 +250,7 @@
         try
         {
             var discoveryTask = Statistics.GetPublicDiscoveryAsync(request.Token);
-            var facilitiesTask = FacilityService.GetFacilitiesAsync(request.Token);
+            var facilitiesTask = FacilityService.GetVisibleFacilitiesAsync(request.Token);
             await Task.WhenAll(discoveryTask, facilitiesTask);
             if (_disposed || request.IsCancellationRequested || !ReferenceEquals(_discoveryRequest, request))
                 return;
@@ -290,7 +299,7 @@
         _defaultUnavailable = false;
         _selectedFacilityId = Guid.Empty;
         _selectedItemId = Guid.Empty;
-        _selectedConfigurationId = Guid.Empty;
+        _selectedConfigurationId = null;
 
         var parsedUri = Navigation.ToAbsoluteUri(uri);
         var rawQuery = QueryHelpers.ParseQuery(parsedUri.Query);
@@ -309,21 +318,29 @@
 
         Guid facilityId;
         Guid itemId;
-        Guid configurationId;
+        Guid? configurationId = null;
 
         if (routeSelection.Provided)
         {
             if (!Guid.TryParseExact(routeSelection.FacilityId, "D", out facilityId) ||
-                !Guid.TryParseExact(routeSelection.ItemId, "D", out itemId) ||
-                !Guid.TryParseExact(routeSelection.ConfigurationId, "D", out configurationId))
+                !Guid.TryParseExact(routeSelection.ItemId, "D", out itemId))
             {
                 _selectionError = L["PublicStatisticsInvalidSelection"].Value;
                 return;
             }
+            if (routeSelection.ConfigurationId is not null)
+            {
+                if (!Guid.TryParseExact(routeSelection.ConfigurationId, "D", out var pathConfigurationId) ||
+                    !ValidateAndMergePathId(query, "configurationId", pathConfigurationId))
+                {
+                    _selectionError = L["PublicStatisticsInvalidSelection"].Value;
+                    return;
+                }
+            }
 
             if (!ValidateAndMergePathId(query, "facilityId", facilityId) ||
                 !ValidateAndMergePathId(query, "itemId", itemId) ||
-                !ValidateAndMergePathId(query, "configurationId", configurationId))
+                !TryOptionalQueryId(query, "configurationId", out configurationId))
             {
                 _selectionError = L["PublicStatisticsInvalidSelection"].Value;
                 return;
@@ -338,14 +355,13 @@
                     !Guid.TryParseExact(facilityText, "D", out facilityId) ||
                     !query.TryGetValue("itemId", out var itemText) ||
                     !Guid.TryParseExact(itemText, "D", out itemId) ||
-                    !query.TryGetValue("configurationId", out var configText) ||
-                    !Guid.TryParseExact(configText, "D", out configurationId))
+                    !TryOptionalQueryId(query, "configurationId", out configurationId))
                 {
                     _selectionError = L["PublicStatisticsInvalidSelection"].Value;
                     return;
                 }
             }
-            else if (!TryResolveDefaults(out facilityId, out itemId, out configurationId))
+            else if (!TryResolveDefaults(out facilityId, out itemId))
             {
                 _defaultUnavailable = true;
                 return;
@@ -354,7 +370,8 @@
 
         query["facilityId"] = facilityId.ToString("D");
         query["itemId"] = itemId.ToString("D");
-        query["configurationId"] = configurationId.ToString("D");
+        if (configurationId is { } selectedConfiguration) query["configurationId"] = selectedConfiguration.ToString("D");
+        else query.Remove("configurationId");
 
         if (!TrySelectionIsAvailable(facilityId, itemId, configurationId))
         {
@@ -404,7 +421,17 @@
         return true;
     }
 
-    private bool TryResolveDefaults(out Guid facilityId, out Guid itemId, out Guid configurationId)
+    /// <summary>An absent key is no configuration (all of them); a present one must be a UUID.</summary>
+    private static bool TryOptionalQueryId(IReadOnlyDictionary<string, string?> query, string key, out Guid? id)
+    {
+        id = null;
+        if (!query.TryGetValue(key, out var text)) return true;
+        if (!Guid.TryParseExact(text, "D", out var parsed) || parsed == Guid.Empty) return false;
+        id = parsed;
+        return true;
+    }
+
+    private bool TryResolveDefaults(out Guid facilityId, out Guid itemId)
     {
         facilityId = _facilities.FirstOrDefault()?.Id ?? Guid.Empty;
         itemId = _discovery!.Items
@@ -412,25 +439,18 @@
             .OrderBy(item => item.Id.ToString("D"), StringComparer.Ordinal)
             .Select(item => item.Id)
             .FirstOrDefault();
-        var selectedFacilityId = facilityId;
-        var selectedItemId = itemId;
-        configurationId = _discovery.Configurations
-            .Where(configuration => configuration.FacilityId == selectedFacilityId && configuration.StatisticsItemId == selectedItemId)
-            .OrderBy(configuration => configuration.Id.ToString("D"), StringComparer.Ordinal)
-            .Select(configuration => configuration.Id)
-            .FirstOrDefault();
 
         _selectedFacilityId = facilityId;
         _selectedItemId = itemId;
-        _selectedConfigurationId = configurationId;
-        return facilityId != Guid.Empty && itemId != Guid.Empty && configurationId != Guid.Empty;
+        _selectedConfigurationId = null;
+        return facilityId != Guid.Empty && itemId != Guid.Empty && CurrentConfigurations.Count > 0;
     }
 
-    private bool TrySelectionIsAvailable(Guid facilityId, Guid itemId, Guid configurationId) =>
+    private bool TrySelectionIsAvailable(Guid facilityId, Guid itemId, Guid? configurationId) =>
         _facilities.Any(facility => facility.Id == facilityId) &&
         _discovery!.Items.Any(item => item.Id == itemId) &&
         _discovery.Configurations.Any(configuration =>
-            configuration.Id == configurationId &&
+            (configurationId is null || configuration.Id == configurationId) &&
             configuration.FacilityId == facilityId &&
             configuration.StatisticsItemId == itemId);
 
@@ -508,7 +528,7 @@
 
     private async Task ApplyFiltersAsync()
     {
-        if (_selectedFacilityId == Guid.Empty || _selectedItemId == Guid.Empty || _selectedConfigurationId == Guid.Empty)
+        if (_selectedFacilityId == Guid.Empty || _selectedItemId == Guid.Empty)
             return;
 
         var query = NewSelectionQuery(_selectedFacilityId, _selectedItemId, _selectedConfigurationId);
@@ -544,7 +564,7 @@
         _maximumDuration = string.Empty;
         _minimumSpeed = string.Empty;
         _maximumSpeed = string.Empty;
-        if (_selectedFacilityId == Guid.Empty || _selectedItemId == Guid.Empty || _selectedConfigurationId == Guid.Empty)
+        if (_selectedFacilityId == Guid.Empty || _selectedItemId == Guid.Empty)
             return;
         await NavigateToRequestAsync(new GetPublicStatisticsResultsRequest(
             _selectedFacilityId, _selectedItemId, _selectedConfigurationId));
@@ -556,13 +576,16 @@
             query[key] = value;
     }
 
-    private static Dictionary<string, string?> NewSelectionQuery(Guid facilityId, Guid itemId, Guid configurationId) =>
-        new(StringComparer.Ordinal)
+    private static Dictionary<string, string?> NewSelectionQuery(Guid facilityId, Guid itemId, Guid? configurationId)
+    {
+        var query = new Dictionary<string, string?>(StringComparer.Ordinal)
         {
             ["facilityId"] = facilityId.ToString("D"),
-            ["itemId"] = itemId.ToString("D"),
-            ["configurationId"] = configurationId.ToString("D")
+            ["itemId"] = itemId.ToString("D")
         };
+        if (configurationId is { } configuration) query["configurationId"] = configuration.ToString("D");
+        return query;
+    }
 
     private async Task NavigateToRequestAsync(GetPublicStatisticsResultsRequest request)
     {
@@ -580,7 +603,9 @@
         values.Remove("configurationId");
         using var form = new FormUrlEncodedContent(values);
         var queryString = await form.ReadAsStringAsync();
-        var path = $"/results/{request.FacilityId:D}/{request.StatisticsItemId:D}/{request.StatisticsItemConfigId:D}";
+        var path = request.StatisticsItemConfigId is { } configurationId
+            ? $"/results/{request.FacilityId:D}/{request.StatisticsItemId:D}/{configurationId:D}"
+            : $"/results/{request.FacilityId:D}/{request.StatisticsItemId:D}";
         return string.IsNullOrEmpty(queryString) ? path : $"{path}?{queryString}";
     }
 
@@ -588,34 +613,27 @@
     {
         if (facilityId == Guid.Empty || facilityId == _selectedFacilityId)
             return;
-        var firstConfiguration = FirstConfiguration(facilityId, _selectedItemId);
-        await NavigateToSelectionAsync(facilityId, _selectedItemId, firstConfiguration);
+        await NavigateToSelectionAsync(facilityId, _selectedItemId, null);
     }
 
     private async Task ItemChangedAsync(Guid itemId)
     {
         if (itemId == Guid.Empty || itemId == _selectedItemId)
             return;
-        var firstConfiguration = FirstConfiguration(_selectedFacilityId, itemId);
-        await NavigateToSelectionAsync(_selectedFacilityId, itemId, firstConfiguration);
+        await NavigateToSelectionAsync(_selectedFacilityId, itemId, null);
     }
 
-    private async Task ConfigurationChangedAsync(Guid configurationId)
+    private async Task ConfigurationChangedAsync(Guid option)
     {
-        if (configurationId == Guid.Empty || configurationId == _selectedConfigurationId ||
-            !CurrentConfigurations.Any(configuration => configuration.Id == configurationId))
+        Guid? configurationId = option == AllConfigurationsOption ? null : option;
+        if (configurationId == _selectedConfigurationId ||
+            configurationId is { } selected && !CurrentConfigurations.Any(configuration => configuration.Id == selected))
             return;
         await NavigateToSelectionAsync(_selectedFacilityId, _selectedItemId, configurationId);
     }
 
-    private Guid FirstConfiguration(Guid facilityId, Guid itemId) =>
-        _discovery!.Configurations
-            .Where(configuration => configuration.FacilityId == facilityId && configuration.StatisticsItemId == itemId)
-            .OrderBy(configuration => configuration.Id.ToString("D"), StringComparer.Ordinal)
-            .Select(configuration => configuration.Id)
-            .FirstOrDefault();
-
-    private async Task NavigateToSelectionAsync(Guid facilityId, Guid itemId, Guid configurationId)
+    // A facility or item change selects all of the item's configurations there.
+    private async Task NavigateToSelectionAsync(Guid facilityId, Guid itemId, Guid? configurationId)
     {
         var request = _activeRequest is null
             ? new GetPublicStatisticsResultsRequest(facilityId, itemId, configurationId)
@@ -627,13 +645,6 @@
                 Cursor = null,
                 Direction = null
             };
-
-        if (configurationId == Guid.Empty)
-        {
-            var path = $"/results/{facilityId:D}/{itemId:D}/{configurationId:D}";
-            Navigation.NavigateTo(path);
-            return;
-        }
         await NavigateToRequestAsync(request);
     }
 
@@ -686,9 +697,15 @@
 
     private string FormatResultDuration(TimeSpan duration) => Display.Duration(duration);
 
-    private IReadOnlyList<ResultsTableRow> ResultRows => _results?.Items.Select(result => new ResultsTableRow(result.ProfileName,
-        FormatResultDuration(result.Duration), Display.StatisticsSpeed(result.SpeedKmh), Date: Display.ShortTimestamp(result.TimeEnd),
-        DateTitle: Display.Timestamp(result.TimeEnd))).ToList() ?? [];
+    private IReadOnlyList<ResultsTableRow> ResultRows => _results?.Items.Select(ResultRow).ToList() ?? [];
+
+    // The speed header names the unit, so cells carry only the number; date and time stack on phones.
+    private ResultsTableRow ResultRow(PublicStatisticsResultDTO result)
+    {
+        var (date, time) = Display.ShortDateAndTime(result.TimeEnd);
+        return new ResultsTableRow(result.ProfileName, FormatResultDuration(result.Duration), Display.StatisticsSpeedValue(result.SpeedKmh),
+            Date: date, Time: time, DateTitle: Display.Timestamp(result.TimeEnd), DernyPaced: result.DernyPaced);
+    }
 
     private bool HasRangeFilters => _activeRequest is { } request &&
         (request.MinDuration.HasValue || request.MaxDuration.HasValue || request.MinSpeedKmh.HasValue || request.MaxSpeedKmh.HasValue);

@@ -1,6 +1,6 @@
 @page "/admin/statistics/entries"
 @inherits PresentationComponentBase
-@attribute [Authorize(Policy = AdministrationPolicies.Statistics)]
+@attribute [Authorize(Policy = AdministrationPolicies.EntriesModerate)]
 @using System.Globalization
 @using System.Net
 @using VeloTime.Module.Statistics.Interface.Data
@@ -35,11 +35,15 @@
             @foreach (var config in _configurations.Where(config => !_itemId.HasValue || config.StatisticsItemId == _itemId))
             { <MudSelectItem T="Guid?" Value="@((Guid?)config.Id)">@ConfigurationLabel(config)</MudSelectItem> }
         </MudSelect>
-        <div class="vt-filter-field"><TransponderPicker Value="_transponderFilter" ValueChanged="SelectTransponderFilter" Required="false" Disabled="Busy" /></div>
+        @* The transponder register is platform data; facility moderators filter by facility, item and time instead. *@
+        @if (_access.Satisfies(AdministrationPolicies.TransponderStatusAdmin))
+        {
+            <div class="vt-filter-field"><TransponderPicker Value="_transponderFilter" ValueChanged="SelectTransponderFilter" Required="false" Disabled="Busy" /></div>
+        }
         <MudSelect T="Guid?" @bind-Value="_facilityId" Label="@L["Facility"]" Disabled="Busy"
                    Variant="Variant.Outlined" Margin="Margin.Dense" Class="vt-filter-field">
             <MudSelectItem T="Guid?" Value="@((Guid?)null)">@L["HallOfFameAllFacilities"]</MudSelectItem>
-            @foreach (var facility in _facilities) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
+            @foreach (var facility in FacilityOptions) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
         </MudSelect>
         <MudButton OnClick="ApplyFilters" Disabled="Busy" Variant="Variant.Filled" Color="Color.Primary">@L["ApplyFilters"]</MudButton>
     </FilterBar>
@@ -67,7 +71,8 @@
             <MudTh aria-sort="@AriaSort(AdminStatisticsEntriesSort.Duration)">
                 <MudStack Spacing="1" Class="statistics-entry-header-filter">
                     <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Default"
-                               OnClick="() => SortBy(AdminStatisticsEntriesSort.Duration)"
+                               OnClick="() => SortBy(AdminStatisticsEntriesSort.Duration)" Disabled="@(_request.StatisticsItemId is null)"
+                               title="@(_request.StatisticsItemId is null ? L["StatisticsSortNeedsItem"].Value : null)"
                                aria-label="@L["StatisticsSortByDuration"]">
                         @L["Duration"] @if (IsActiveSort(AdminStatisticsEntriesSort.Duration)) { <MudIcon Icon="@SortIcon" /> }
                     </MudButton>
@@ -84,7 +89,8 @@
             <MudTh aria-sort="@AriaSort(AdminStatisticsEntriesSort.Speed)">
                 <MudStack Spacing="1" Class="statistics-entry-header-filter">
                     <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Default"
-                               OnClick="() => SortBy(AdminStatisticsEntriesSort.Speed)"
+                               OnClick="() => SortBy(AdminStatisticsEntriesSort.Speed)" Disabled="@(_request.StatisticsItemId is null)"
+                               title="@(_request.StatisticsItemId is null ? L["StatisticsSortNeedsItem"].Value : null)"
                                aria-label="@L["StatisticsSortBySpeed"]">
                         @L["SpeedInUnit", Display.SpeedUnit] @if (IsActiveSort(AdminStatisticsEntriesSort.Speed)) { <MudIcon Icon="@SortIcon" /> }
                     </MudButton>
@@ -120,7 +126,7 @@
                 <MudText Typo="Typo.caption">@L["Configuration"]: @ConfigurationLabel(context.StatisticsItemConfigId, context.StatisticsItemConfigType)</MudText>
             </MudTd>
             <MudTd DataLabel="@($"{L["Profile"]} / {L["Transponder"]}")">
-                <MudText>@(context.ProfileName ?? L["NoStatisticsProfile"].Value)</MudText>
+                <MudText>@RiderName(context)</MudText>
                 <MudText Typo="Typo.caption">@L["Transponder"]: @TransponderName(context.TransponderId)</MudText>
             </MudTd>
             <MudTd DataLabel="@($"{L["Facility"]} / {L["StatisticsEntryTime"]}")">
@@ -128,7 +134,7 @@
                 <MudText Typo="Typo.caption">@L["StatisticsEntryStart"]: @Display.Timestamp(context.TimeStart)</MudText>
                 <MudText Typo="Typo.caption">@L["StatisticsEntryEnd"]: @Display.Timestamp(context.TimeEnd)</MudText>
             </MudTd>
-            <MudTd DataLabel="@L["Duration"]">@context.Duration.ToString("g", Display.NumberCulture)</MudTd>
+            <MudTd DataLabel="@L["Duration"]">@context.Duration.ToString("g", Display.NumberCulture)@if (context.DernyPaced) { <DernyBadge /> }</MudTd>
             <MudTd DataLabel="@L["SpeedInUnit", Display.SpeedUnit]">@Speed(context.SpeedMetresPerSecond)</MudTd>
             <MudTd DataLabel="@L["StatisticsValidity"]">
                 <StatusChip Tone="@(context.IsValid ? StatusTone.Success : StatusTone.Error)" Text="@L[context.IsValid ? "StatisticsValid" : "StatisticsInvalid"]" />
@@ -286,6 +292,11 @@
 </MudContainer>
 
 @code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+    private FacilityAccess _access = FacilityAccess.For(null);
+    /// <summary>The facilities the user moderates entries at (every facility for a platform grant).</summary>
+    private IReadOnlyList<FacilityView> FacilityOptions =>
+        _access.Filter(_facilities, facility => facility.Id, VeloTime.Module.Access.Interface.AccessPermissions.EntriesModerate);
     private readonly CancellationTokenSource _lifetime = new();
     private IReadOnlyList<StatisticsItemDTO> _items = [];
     private IReadOnlyList<StatisticsConfigurationDTO> _configurations = [];
@@ -321,7 +332,11 @@
         public bool NamesLoaded { get; set; }
     }
 
-    protected override Task OnInitializedAsync() => Task.WhenAll(LoadReferences(), Load(_request));
+    protected override async Task OnInitializedAsync()
+    {
+        _access = await FacilityAccess.ForAsync(AuthenticationState);
+        await Task.WhenAll(LoadReferences(), Load(_request));
+    }
 
     protected override void OnParametersSet()
     {
@@ -348,8 +363,11 @@
         _referenceError = null;
         try
         {
-            var items = Administration.GetItemsAsync(_lifetime.Token);
-            var configurations = Administration.GetConfigurationsAsync(_lifetime.Token);
+            // Statistics definitions are platform data (Statistics.Admin); facility moderators filter without them.
+            var definitions = _access.Satisfies(AdministrationPolicies.Statistics);
+            var items = definitions ? Administration.GetItemsAsync(_lifetime.Token) : Task.FromResult<IReadOnlyList<StatisticsItemDTO>>([]);
+            var configurations = definitions ? Administration.GetConfigurationsAsync(_lifetime.Token)
+                : Task.FromResult<IReadOnlyList<StatisticsConfigurationDTO>>([]);
             var facilities = Facilities.GetFacilitiesAsync(_lifetime.Token);
             await Task.WhenAll(items, configurations, facilities);
             if (_lifetime.IsCancellationRequested) return;
@@ -586,8 +604,12 @@
     private Task ApplyFilters()
     {
         if (Busy) return Task.CompletedTask;
+        // Duration and speed sorts need an item (they only compare within one); clearing the item falls back to time.
+        var keepSort = _itemId is not null || _request.Sort == AdminStatisticsEntriesSort.TimeEnd;
         return Load(_request with
         {
+            Sort = keepSort ? _request.Sort : AdminStatisticsEntriesSort.TimeEnd,
+            Order = keepSort ? _request.Order : AdminStatisticsEntriesSortOrder.Descending,
             FacilityId = _facilityId,
             StatisticsItemId = _itemId,
             StatisticsItemConfigId = _configurationId,
@@ -741,7 +763,10 @@
     private string TransponderName(Guid id) => _transponderNames.GetValueOrDefault(id, L["UnknownTransponder"].Value);
     private string UserName(Guid? id) => id is { } user ? _userNames.GetValueOrDefault(user, L["Unknown"].Value) : L["Unknown"].Value;
     private string EntryName(AdminStatisticsEntryDTO entry) =>
-        $"{entry.StatisticsItemName}, {entry.ProfileName ?? L["NoStatisticsProfile"].Value}, {Display.Timestamp(entry.TimeEnd)}";
+        $"{entry.StatisticsItemName}, {RiderName(entry)}, {Display.Timestamp(entry.TimeEnd)}";
+    /// <summary>Facility moderators see a private rider's entries without the rider (api/statistics-entry-contributions-contract.md).</summary>
+    private string RiderName(AdminStatisticsEntryDTO entry) =>
+        entry.RiderHidden ? L["PrivateRider"].Value : entry.ProfileName ?? L["NoStatisticsProfile"].Value;
     private string FacilityName(Guid id) => _facilities.FirstOrDefault(facility => facility.Id == id)?.Name ?? L["Unknown"].Value;
     private string Reason(StatisticsEntryInvalidReason? reason) => reason.HasValue && Enum.IsDefined(reason.Value)
         ? L[$"StatisticsInvalidReason{reason.Value}"].Value : L["Unknown"].Value;

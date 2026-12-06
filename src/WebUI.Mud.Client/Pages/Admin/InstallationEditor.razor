@@ -2,7 +2,7 @@
 @page "/admin/timing/installations/new"
 @page "/admin/timing/installations/{InstallationId:guid}"
 @page "/admin/installations/{InstallationId:guid}"
-@attribute [Authorize(Policy = AdministrationPolicies.Timing)]
+@attribute [Authorize(Policy = AdministrationPolicies.Installations)]
 @using VeloTime.Module.Timing.Interface.Data
 @using CoursePoint = VeloTime.Module.Facilities.Interface.Data.CoursePointDTO
 @using Facility = VeloTime.Module.Facilities.Interface.Data.FacilityDTO
@@ -14,7 +14,7 @@
 @implements IDisposable
 
 <PageTitle>@L["InstallationEditor"]</PageTitle>
-<NavigationLock ConfirmExternalNavigation="@(_dirty || _pointEditing)" OnBeforeInternalNavigation="ConfirmNavigation" />
+<NavigationLock ConfirmExternalNavigation="@(_dirty || PointDirty)" OnBeforeInternalNavigation="ConfirmNavigation" />
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
     <PageHeader Title="@(_installation?.AgentId ?? L["NewInstallation"].Value)" Subtitle="@(_installation?.Description)">
         <Actions>
@@ -31,7 +31,9 @@
     {
         @if (_installation is not null)
         {
-            var (tone, statusText) = Status(_installation.LastSeen);
+            var (tone, statusText) = _installation.AgentStatus == "Revoked" ? (StatusTone.Error, L["AgentStatusRevoked"].Value)
+                : _installation is { AgentStatus: "Pending", LastSeen: null } ? (StatusTone.Warning, L["AgentStatusPending"].Value)
+                : Status(_installation.LastSeen);
             <div class="vt-tiles">
                 <StatTile Label="@L["Status"]" Value="@statusText" Tone="tone" TestId="installation-status" />
                 <StatTile Label="@L["LastSeen"]" Value="@(_installation.LastSeen is { } seen ? Display.ShortTimestamp(new DateTimeOffset(DateTime.SpecifyKind(seen, DateTimeKind.Utc))) : "-")" Tone="StatusTone.Info" />
@@ -49,8 +51,8 @@
                 <MudItem xs="12" md="6"><MudSelect T="string" @bind-Value="_system" @bind-Value:after="MarkDirty" Label="@L["TimingSystem"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _pointEditing || _installation?.LastSeen is not null)">
                     <MudSelectItem Value="@("Unknown")">@L["UnknownSystem"]</MudSelectItem><MudSelectItem Value="@("MyLaps_X2")">MyLaps X2</MudSelectItem><MudSelectItem Value="@("MyLaps_P3")">MyLaps P3</MudSelectItem>
                 </MudSelect></MudItem>
-                <MudItem xs="12" md="6"><MudSelect T="Guid?" @bind-Value="_facilityId" @bind-Value:after="MarkDirty" Label="@L["Facility"]" Clearable="true" Disabled="@(_busy || _pointEditing)">
-                    @foreach (var facility in _facilities) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
+                <MudItem xs="12" md="6"><MudSelect T="Guid?" @bind-Value="_facilityId" @bind-Value:after="MarkDirty" Label="@L["Facility"]" Clearable="@_access.OnPlatform(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage)" Disabled="@(_busy || _pointEditing)">
+                    @foreach (var facility in FacilityOptions) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
                 </MudSelect></MudItem>
                 <MudItem xs="12" md="6"><MudTextField @bind-Value="_description" @bind-Value:after="MarkDirty" Label="@L["Description"]" Disabled="@(_busy || _pointEditing)" /></MudItem>
             </MudGrid>
@@ -81,6 +83,9 @@
             </AdminTable>
                 </ChildContent>
             </PageSection>
+            </MudTabPanel>
+            <MudTabPanel Text="@L["AgentAccess"]" ID="@("access")">
+                <PageSection><AgentEnrollmentPanel Installation="_installation" CanManage="CanManageInstallation" Disabled="@(_busy || _pointEditing)" OnChanged="() => Load(false)" /></PageSection>
             </MudTabPanel>
             <MudTabPanel Text="@L["AgentCapabilities"]" ID="@("capabilities")">
                 <PageSection><AgentCapabilitiesPanel InstallationId="_installation.Id" Report="_installation.Capabilities" Disabled="_busy" /></PageSection>
@@ -168,6 +173,18 @@
 
 @code {
     [Parameter] public Guid? InstallationId { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+    private FacilityAccess _access = FacilityAccess.For(null);
+    /// <summary>
+    /// The facilities an installation may move to: those where the user manages timing, plus its current one so the
+    /// picker shows it. Only platform users may leave it unassigned.
+    /// </summary>
+    private IEnumerable<Facility> FacilityOptions => _facilities.Where(facility => facility.Id == _installation?.FacilityId ||
+        _access.OnFacility(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage, facility.Id));
+    /// <summary>Unassigned installations are the platform's (api/timing-loop-health-contract.md "Access").</summary>
+    private bool CanManageInstallation => _installation is { } installation && (installation.FacilityId == Guid.Empty
+        ? _access.OnPlatform(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage)
+        : _access.OnFacility(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage, installation.FacilityId));
     private readonly CancellationTokenSource _lifetime = new();
     private IDisposable? _unsavedRegistration;
     private IReadOnlyList<Facility> _facilities = [];
@@ -197,7 +214,7 @@
     private Guid? _loadedInstallationId;
     protected override Task OnParametersSetAsync()
     {
-        _unsavedRegistration ??= UnsavedChanges.Register(() => _dirty || _pointEditing);
+        _unsavedRegistration ??= UnsavedChanges.Register(() => _dirty || PointDirty);
         // Layout re-renders (theme, notices, drawers) re-send the cascaded display settings; only a new
         // installation route reloads, so an open timing point editor and the selected tab survive them.
         if (_loaded && _loadedInstallationId == InstallationId) return Task.CompletedTask;
@@ -213,8 +230,10 @@
         _conflictPreview = null; _pendingAssociationRequest = null;
         try
         {
+            _access = await FacilityAccess.ForAsync(AuthenticationState);
             _facilities = await Service.GetFacilitiesAsync(_lifetime.Token);
-            var installations = await Service.GetInstallationsAsync(_lifetime.Token);
+            // Only installations at facilities the user may see; another facility's installation reads as not found.
+            var installations = await Service.GetManagedInstallationsAsync(null, _lifetime.Token);
             _installation = InstallationId.HasValue ? installations.FirstOrDefault(installation => installation.Id == InstallationId) : null;
             if (InstallationId.HasValue && _installation is null) { _error = L["InstallationNotFound"]; _found = false; return; }
             _agentId = _installation?.AgentId ?? ""; _system = _installation?.TimingSystem.Name ?? "Unknown"; _description = _installation?.Description ?? "";
@@ -272,6 +291,7 @@
             _fromDraft.Time = new TimeSpan(local.Hour, local.Minute, 0);
             _fromDraft.Offset = local.Offset;
         }
+        _pointStart = PointState;
         await LoadAssociationSchedule(_coursePointId);
     }
     private async Task SavePoint()
@@ -480,13 +500,18 @@
         catch (Exception) { _error = L["TimingPointDeleteFailed"]; }
         finally { _busy = false; }
     }
+    private string _pointStart = "";
+    private string PointState => FormSnapshot.Of(_pointSystemId, _pointDescription, _coursePointId, _associationMode,
+        _fromUnbounded, _toUnbounded, _fromDraft.Wall, _toDraft.Wall);
+    private bool PointDirty => _pointEditing && PointState != _pointStart;
     private async Task CancelPoint()
     {
-        if (await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["DiscardTimingPointChanges"], yesText: L["Delete"], cancelText: L["KeepEditingAction"]) == true) { _pointEditing = false; _error = null; await Load(); }
+        if (!PointDirty) { _pointEditing = false; _error = null; _conflictPreview = null; _pendingAssociationRequest = null; return; }
+        if (await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["DiscardTimingPointChanges"], yesText: L["Discard"], cancelText: L["KeepEditingAction"]) == true) { _pointEditing = false; _error = null; await Load(); }
     }
     private async Task ConfirmNavigation(LocationChangingContext context)
     {
-        if ((_dirty || _pointEditing) && await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["DiscardInstallationChanges"], yesText: L["Delete"], cancelText: L["KeepEditingAction"]) != true) context.PreventNavigation();
+        if ((_dirty || PointDirty) && await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["DiscardInstallationChanges"], yesText: L["Discard"], cancelText: L["KeepEditingAction"]) != true) context.PreventNavigation();
     }
     private string ErrorFor(HttpRequestException exception) => exception.StatusCode switch
     {

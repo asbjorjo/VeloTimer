@@ -20,6 +20,8 @@ public sealed partial class StatisticsManualInvalidationTests
     [InlineData("user", HttpStatusCode.Forbidden)]
     [InlineData("timing-admin", HttpStatusCode.Forbidden)]
     [InlineData("facilities-admin", HttpStatusCode.Forbidden)]
+    // Entry moderation is entries.moderate (facility-admin or platform-admin), not statistics definitions.
+    [InlineData("statistics-admin", HttpStatusCode.Forbidden)]
     public async Task ListAndMutationRequireStatisticsAdministration(string? role, HttpStatusCode expected)
     {
         await using var host = await PublicStatisticsTestHost.CreateAsync();
@@ -191,7 +193,7 @@ public sealed partial class StatisticsManualInvalidationTests
         Assert.Null(backToFirst.Previous);
         Assert.Equal(entries[1].Id, Assert.Single((await Page(client, "isValid=false")).Items).Id);
         Assert.Equal(4, (await Page(client, "isValid=true")).Items.Count);
-        var query = $"facilityId={entries[0].FacilityId}&statisticsItemId={config.StatisticsItemId}&statisticsItemConfigId={config.Id}&transponderId={entries[0].TransponderId}&isValid=true";
+        var query = $"facilityId={entries[0].Facility.Id}&statisticsItemId={config.StatisticsItemId}&statisticsItemConfigId={config.Id}&transponderId={entries[0].TransponderId}&isValid=true";
         Assert.Equal(entries[0].Id, Assert.Single((await Page(client, query)).Items).Id);
         foreach (var filter in new[] { "facilityId", "statisticsItemId", "statisticsItemConfigId", "transponderId" })
             Assert.Empty((await Page(client, $"{filter}={Guid.NewGuid()}")).Items);
@@ -245,7 +247,7 @@ public sealed partial class StatisticsManualInvalidationTests
         await host.SeedAsync(entry);
         using var admin = Admin(host);
         using var publicClient = PublicStatisticsDiscoveryTests.Anonymous(host);
-        var results = $"/api/statistics/public/results?facilityId={entry.FacilityId}&itemId={config.StatisticsItemId}&configurationId={config.Id}";
+        var results = $"/api/statistics/public/results?facilityId={entry.Facility.Id}&itemId={config.StatisticsItemId}&configurationId={config.Id}";
         Assert.Single((await publicClient.GetFromJsonAsync<PublicStatisticsResultsPageDTO>(results))!.Items);
         Assert.Single((await publicClient.GetFromJsonAsync<List<BestStatisticsResultDTO>>("/api/statistics/best-results"))!);
         Assert.Single((await publicClient.GetFromJsonAsync<HallOfFameDTO>("/api/statistics/hall-of-fame?category=lap"))!.Times);
@@ -269,9 +271,9 @@ public sealed partial class StatisticsManualInvalidationTests
             StatisticsItemId = item.Id, ParentConfig = parent, ParentConfigId = parent.Id, Repetitions = 1 };
         var aggregate = new StatisticsEntry
         {
-            Id = Guid.NewGuid(), StatisticsItem = item, StatisticsItemId = item.Id,
-            StatisticsItemConfig = config, StatisticsItemConfigId = config.Id,
-            TransponderId = contributor.TransponderId, FacilityId = contributor.FacilityId,
+            Id = Guid.NewGuid(), StatisticsItem = item,
+            StatisticsItemConfig = config,
+            TransponderId = contributor.TransponderId, Facility = new() { Id = contributor.Facility.Id },
             TimeStart = contributor.TimeStart, TimeEnd = contributor.TimeEnd,
             Duration = contributor.Duration, Speed = contributor.Speed,
             IsValid = false, InvalidReason = StatisticsEntryInvalidReason.InvalidContributor
@@ -301,8 +303,8 @@ public sealed partial class StatisticsManualInvalidationTests
         StatisticsEntryInvalidReason? reason = null, bool checkpoints = true, DateTime? completed = null, TimeSpan? duration = null, double? speed = null) => new()
     {
         Id = Guid.Parse($"80000000-0000-0000-0000-{index:D12}"), StatisticsItem = config.StatisticsItem,
-        StatisticsItemId = config.StatisticsItemId, StatisticsItemConfig = config, StatisticsItemConfigId = config.Id,
-        FacilityId = PublicStatisticsTestHost.Facility, TransponderId = Guid.NewGuid(),
+        StatisticsItemConfig = config,
+        Facility = new() { Id = PublicStatisticsTestHost.Facility }, TransponderId = Guid.NewGuid(),
         StatsProfile = new() { UserId = Guid.NewGuid(), ProfileName = "Rider", IsPublic = true },
         TimeEnd = completed ?? Completed, TimeStart = reason == StatisticsEntryInvalidReason.NonPositiveDuration
             ? completed ?? Completed : (completed ?? Completed).AddSeconds(-10),
@@ -314,7 +316,7 @@ public sealed partial class StatisticsManualInvalidationTests
     private static HttpClient Admin(PublicStatisticsTestHost host)
     {
         var client = host.App.CreateClient();
-        client.DefaultRequestHeaders.Add("X-Test-Role", "statistics-admin");
+        client.DefaultRequestHeaders.Add("X-Test-Role", "velotime-admin");
         client.DefaultRequestHeaders.Add("X-Test-Subject", Actor.ToString());
         return client;
     }

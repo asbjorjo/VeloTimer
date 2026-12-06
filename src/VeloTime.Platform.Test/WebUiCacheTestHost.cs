@@ -7,6 +7,8 @@ using VeloTime.Module.Common;
 using VeloTime.WebUI.Mud.Client.Services;
 using VeloTime.WebUI.Mud.Services;
 using ZiggyCreatures.Caching.Fusion;
+using VeloTime.TestSupport;
+using VeloTime.Module.Access.Interface;
 
 namespace VeloTime.Platform.Test;
 
@@ -72,6 +74,7 @@ internal sealed class WebUiCacheTestHost : IDisposable
     {
         services.AddLogging();
         services.AddAdministrationAuthorization();
+        services.UseLegacyTestAccess();
         services.AddHttpContextAccessor();
         services.AddScoped<AuthenticationStateProvider, MutableAuthenticationState>();
         services.AddSingleton<WebUiCacheFactoryContext>();
@@ -88,7 +91,19 @@ internal sealed class WebUiCacheTestHost : IDisposable
         if (issuer is not null) claims.Add(new("iss", issuer));
         if (subject is not null) claims.Add(new("sub", subject));
         if (session is not null) claims.Add(new("sid", session));
-        if (admin) claims.Add(new(AdministrationAuthorization.PermissionClaimType, AdministrationAuthorization.GlobalPermission));
+        if (admin) claims.Add(new(LegacyTestAccess.PermissionClaimType, LegacyTestAccess.GlobalPermission));
+        return new(new ClaimsIdentity(claims, "test"));
+    }
+
+    /// <summary>
+    /// The same user as the WebAssembly client sees it: the server's Access snapshot arrives as
+    /// <see cref="AccessClaims"/>, which the client policies read instead of the former permission claims.
+    /// </summary>
+    internal static ClaimsPrincipal ClientPrincipal(string? issuer = "https://issuer.test", string? subject = "rider",
+        string? session = "session", bool admin = true)
+    {
+        List<Claim> claims = [.. Principal(issuer, subject, session, admin: false).Claims];
+        if (admin) claims.AddRange(AccessClaims.ToClaims(new AccessSnapshotDTO { PlatformAdministrator = true }));
         return new(new ClaimsIdentity(claims, "test"));
     }
 

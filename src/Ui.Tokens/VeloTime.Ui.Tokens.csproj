@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- VeloTime design tokens: framework-free CSS custom properties, self-hosted fonts, the theme switcher and the
+       info-screen stylesheet and script. No MudBlazor: plain HTML hosts (a display host, a Tizen web app) use the
+       same files. .NET hosts serve them from _content/VeloTime.Ui.Tokens/. See src/Ui.Tokens/README.md. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>2.3.0</Version>
+    <PackageId>VeloTime.Ui.Tokens</PackageId>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Description>VeloTime design tokens, fonts, theme switcher and info-screen assets.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

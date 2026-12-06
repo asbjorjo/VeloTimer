@@ -9,10 +9,12 @@ using VeloTime.Module.Statistics.Handlers;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service;
+using VeloTime.Module.Statistics.Service.Live;
 using VeloTime.Module.Statistics.Service.Recompute;
 using VeloTime.Module.Statistics.Storage;
 using VeloTime.Module.Timing.Interface.Messages;
 using StatisticsMetrics = VeloTime.Module.Statistics.Metrics;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Workers.Test;
 
@@ -47,7 +49,7 @@ public sealed class StatisticsRecomputeOperationsPostgreSqlTests : IAsyncLifetim
 
     public async Task InitializeAsync()
     {
-        admin = Environment.GetEnvironmentVariable("VELOTIME_TEST_STATISTICS_POSTGRES") ?? "";
+        admin = IntegrationEnvironment.Get("VELOTIME_TEST_STATISTICS_POSTGRES") ?? "";
         if (string.IsNullOrWhiteSpace(admin)) return;
         await Sql(admin, $"CREATE DATABASE \"{database}\"");
         connection = new NpgsqlConnectionStringBuilder(admin) { Database = database }.ConnectionString;
@@ -258,6 +260,7 @@ public sealed class StatisticsRecomputeOperationsPostgreSqlTests : IAsyncLifetim
         await history.EvictAsync([Installation], [Facility]);
         return await new StatisticsRecomputeService(db, history, new StatisticsOwnershipService(db, new NoOwners()),
             Microsoft.Extensions.Options.Options.Create(new StatisticsRecomputeOptions()),
+            Microsoft.Extensions.Options.Options.Create(new RiderLiveOptions()), new RecordingRiderLiveHints(),
             Metrics(), NullLogger<StatisticsRecomputeService>.Instance, time).ProcessNextAsync(CancellationToken.None);
     }
 

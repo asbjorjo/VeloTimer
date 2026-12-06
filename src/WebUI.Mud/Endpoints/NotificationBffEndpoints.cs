@@ -27,7 +27,7 @@ internal static class NotificationBffEndpoints
         var admin = endpoints.MapGroup("/api/admin/notifications").RequireAuthorization(new AuthorizeAttribute
         {
             AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme,
-            Policy = "Notifications.Admin"
+            Policy = VeloTime.Module.Access.Interface.AccessPolicies.Notifications
         });
         admin.AddEndpointFilter(Guard);
         admin.MapGet("", (INotificationsClient client, CancellationToken ct) =>
@@ -45,9 +45,12 @@ internal static class NotificationBffEndpoints
             client.EndNotificationAsync(id, body, ct));
     }
 
+    /// <summary>Global notices plus the page facility's (query <c>facilityId</c>) and the rider's home facility's.</summary>
     private static async Task<IResult> Active(HttpContext http, NotificationListReader reader, CancellationToken ct)
     {
-        var list = await reader.ReadAsync(await SignedIn(http), ct);
+        Guid? facility = Guid.TryParse(http.Request.Query[NotificationRoutes.FacilityQuery].FirstOrDefault(), out var id) && id != Guid.Empty
+            ? id : null;
+        var list = await reader.ReadAsync(await SignedIn(http), ct, facility);
         var entries = HiddenNoticeCookies.Read(http.Request.Cookies);
         var kept = HiddenNoticeCookies.Prune(entries, list);
         if (!HiddenNoticeCookies.SameEntries(entries, kept)) HiddenNoticeCookies.Write(http, kept);

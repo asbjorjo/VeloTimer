@@ -148,8 +148,8 @@ public sealed class DisplayPresentationTests
     {
         var gap = Settings(zone: "America/Sao_Paulo");
         Assert.Equal("LocalTimeGap", Assert.Throws<PresentationValidationException>(() => gap.DayRange(new(2018, 11, 4))).ResourceKey);
-        var repeated = Settings(zone: "America/Havana");
-        var day = new DateOnly(2026, 11, 1);
+        var repeated = Settings(zone: MidnightTransitions.Zone);
+        var day = MidnightTransitions.Find().Repeated;
         Assert.Equal("LocalTimeRepeated", Assert.Throws<PresentationValidationException>(() => repeated.DayRange(day)).ResourceKey);
         var offsets = repeated.Offsets(day.ToDateTime(TimeOnly.MinValue)); Assert.Equal(2, offsets.Length);
         var first = repeated.DayRange(day, offsets[0]); var second = repeated.DayRange(day, offsets[1]);
@@ -168,5 +168,32 @@ public sealed class DisplayPresentationTests
         Assert.False(EffectiveDisplaySettings.Unresolved.IsReady);
         Assert.Throws<PresentationValidationException>(() => EffectiveDisplaySettings.Unresolved.Local(instant));
         Assert.Equal("-", browser.Timestamp((DateTimeOffset?)null));
+    }
+
+    [Theory]
+    [InlineData("m", "en-GB", 250, "250 m")]
+    [InlineData("m", "en-GB", 4000, "4,000 m")]
+    [InlineData("m", "en-GB", 10000, "10,000 m")]
+    [InlineData("m", "en-GB", 10040, "10,040 m")]
+    [InlineData("m", "en-GB", 10060, "10.1 km")]
+    [InlineData("m", "en-GB", 12345, "12.3 km")]
+    [InlineData("m", "en-GB", 99960, "100.0 km")]
+    [InlineData("m", "en-GB", 100040, "100.0 km")]
+    [InlineData("m", "en-GB", 100060, "100 km")]
+    [InlineData("m", "en-GB", 123456, "123 km")]
+    [InlineData("m", "en-GB", 1234567, "1,235 km")]
+    [InlineData("m", "nb-NO", 412500, "413 km")]
+    [InlineData("ft", "en-US", 200000, "124 mi")]
+    [InlineData("m", "nb-NO", 9876, "9\u00a0876 m")]
+    [InlineData("m", "nb-NO", 12345, "12,3 km")]
+    [InlineData("ft", "en-US", 3000, "9,843 ft")]
+    [InlineData("ft", "en-US", 20000, "12.4 mi")]
+    public void Distance_SwitchesToKilometresOrMiles_OverTen(string unit, string culture, double metres, string expected)
+    {
+        var settings = EffectiveDisplaySettings.Create(new(unit, "km/h", "utc", null), "UTC", culture);
+        var text = settings.Distance(metres, "N0").Replace('\u202f', '\u00a0');
+        Assert.Equal(System.Text.RegularExpressions.Regex.Unescape(expected), text);
+        var (value, shown) = settings.DistanceParts(metres, "N0");
+        Assert.Equal(settings.Distance(metres, "N0"), $"{value} {shown}");
     }
 }

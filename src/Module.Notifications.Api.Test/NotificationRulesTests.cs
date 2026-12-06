@@ -30,9 +30,37 @@ public sealed class NotificationRulesTests
     }
 
     [Theory]
+    [InlineData("facility-admin", null)]
+    [InlineData("coach", null)]
+    [InlineData("velotime-admin", NotificationRules.Invalid)]
+    [InlineData("Coach", NotificationRules.Invalid)]
+    [InlineData(" ", NotificationRules.Required)]
+    public void RoleAudienceMustNameACatalogueRole(string role, string? expected)
+    {
+        var errors = NotificationRules.Validate(Content, NotificationSeverity.Info, new(NotificationAudienceKind.Role, Role: role), Start, null);
+        if (expected is null) Assert.False(errors.ContainsKey("audience.role"));
+        else Assert.Equal([expected], errors["audience.role"]);
+    }
+
+    [Theory]
     [InlineData(NotificationSeverity.Info, new[] { NotificationHideOption.Good })]
     [InlineData(NotificationSeverity.Warning, new[] { NotificationHideOption.Good, NotificationHideOption.Day })]
     [InlineData(NotificationSeverity.Error, new[] { NotificationHideOption.Session })]
     public void HideOptionsFollowSeverity(NotificationSeverity severity, NotificationHideOption[] expected) =>
         Assert.Equal(expected, NotificationHideOptions.For(severity));
+
+    [Fact]
+    public void AFacilityNoticeNeedsAFacilityRoleAndAFacility()
+    {
+        var facility = Guid.NewGuid();
+        Assert.Empty(NotificationRules.Validate(Content, NotificationSeverity.Info, new(NotificationAudienceKind.Role, Role: "facility-admin"),
+            Start, null, facility));
+        Assert.Equal([NotificationRules.NotAllowed], NotificationRules.Validate(Content, NotificationSeverity.Info,
+            new(NotificationAudienceKind.Role, Role: "platform-admin"), Start, null, facility)["audience.role"]);
+        Assert.Equal([NotificationRules.Invalid], NotificationRules.Validate(Content, NotificationSeverity.Info,
+            new(NotificationAudienceKind.Everyone), Start, null, Guid.Empty)["facilityId"]);
+        // A global notice may still address a facility role (its holders at any facility).
+        Assert.Empty(NotificationRules.Validate(Content, NotificationSeverity.Info, new(NotificationAudienceKind.Role, Role: "facility-admin"),
+            Start, null));
+    }
 }

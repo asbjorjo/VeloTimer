@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <NoDefaultLaunchSettingsFile>true</NoDefaultLaunchSettingsFile>
     <StaticWebAssetProjectMode>Default</StaticWebAssetProjectMode>
-	  <Version>2.1.0-alpha.90</Version>
+	  <Version>2.3.0</Version>
 	  <ContainerRepository>asbjorjo/velotime-webui-client</ContainerRepository>
 	  <ContainerImageTag>$(Version)</ContainerImageTag>
     <IsPublishable>false</IsPublishable>
@@ -23,6 +23,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="About\ReleaseNotes.json" LogicalName="VeloTime.WebUI.Mud.Client.About.ReleaseNotes.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Module.Access.Interface\VeloTime.Module.Access.Interface.csproj" />
+    <ProjectReference Include="..\Ui.Tokens\VeloTime.Ui.Tokens.csproj" />
+    <ProjectReference Include="..\Module.Displays.Interface\VeloTime.Module.Displays.Interface.csproj" />
     <ProjectReference Include="..\Module.Facilities.Interface\VeloTime.Module.Facilities.Interface.csproj" />
     <ProjectReference Include="..\Module.Notifications.Interface\VeloTime.Module.Notifications.Interface.csproj" />
     <ProjectReference Include="..\Module.Statistics.Interface\VeloTime.Module.Statistics.Interface.csproj" />

@@ -1,0 +1,51 @@
+@namespace VeloTime.WebUI.Mud.Client.Components.Displays
+@using VeloTime.Module.Displays.Interface
+@using VeloTime.Module.Displays.Interface.Data
+@* Best result per rider in the period: competition rank (podium marked), rider, then the configured columns. *@
+@if (Data.Rows.Count == 0)
+{
+    <p class="vt-display-panel-status" role="status">@Format["ScreenNoResults"]</p>
+}
+else
+{
+    <div class="vt-display-table" role="table">
+        <div class="vt-display-row vt-display-row-head" role="row">
+            <span class="vt-display-cell vt-display-cell-rank" role="columnheader">#</span>
+            <span class="vt-display-cell vt-display-cell-name" role="columnheader">@Format["ScreenColumnRider"]</span>
+            @foreach (var column in Columns)
+            {
+                <span class="vt-display-cell vt-display-cell-@DisplayFormat.Code(column)" role="columnheader">@DisplayColumns.Header(Format, column)</span>
+            }
+        </div>
+        <div class="vt-display-rows" role="rowgroup">
+            @foreach (var row in Data.Rows)
+            {
+                <div class="vt-display-row@(row.Rank is >= 1 and <= 3 ? $" vt-display-podium-{row.Rank}" : "")" role="row">
+                    <span class="vt-display-cell vt-display-cell-rank" role="cell">@row.Rank</span>
+                    <span class="vt-display-cell vt-display-cell-name" role="cell">@row.ProfileName</span>
+                    @foreach (var column in Columns)
+                    {
+                        <span class="vt-display-cell vt-display-cell-@DisplayFormat.Code(column)" role="cell">@Value(row, column)</span>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public DisplayLeaderboardDTO Data { get; set; } = default!;
+    [Parameter, EditorRequired] public DisplayPanelSettingsDTO Settings { get; set; } = default!;
+    [Parameter, EditorRequired] public DisplayFormat Format { get; set; } = default!;
+
+    private IReadOnlyList<DisplayResultColumn> Columns => (Settings.Columns ?? [DisplayResultColumn.Time, DisplayResultColumn.Speed])
+        .Where(column => Enum.IsDefined(column) && column != DisplayResultColumn.Split).Distinct().ToArray();
+
+    private string Value(DisplayLeaderboardRowDTO row, DisplayResultColumn column) => column switch
+    {
+        DisplayResultColumn.Time => Format.Duration(row.Duration),
+        DisplayResultColumn.Speed => Format.Speed(row.SpeedMetresPerSecond),
+        DisplayResultColumn.ClockTime => Format.ClockWithSeconds(row.TimeEndUtc),
+        _ => ""
+    };
+}

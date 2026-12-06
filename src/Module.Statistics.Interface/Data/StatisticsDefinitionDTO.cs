@@ -40,10 +40,16 @@ public sealed record SaveStatisticsItemRequest(
     public StatisticsDistanceMode? DistanceMode { get; init; }
 
     /// <summary>
-    /// PUT only: UTC instant from which changed distance, mode and bounds apply to results. Omitted means now.
-    /// Results before it keep the values that held then; backdating recomputes results from that instant.
+    /// PUT only: UTC instant from which the item's distance, mode and bounds apply to results. Omitted means changed
+    /// values apply from now. With an instant, the submitted values are set in every version from it, also where they
+    /// equal the current ones, so earlier values are replaced. Results before it keep the values that held then;
+    /// backdating recomputes results from that instant.
     /// </summary>
     public DateTime? EffectiveFromUtc { get; init; }
+
+    /// <summary>PUT only: true sets the submitted distance, mode and bounds in every version, from the start of history.
+    /// Cannot be combined with <see cref="EffectiveFromUtc"/>.</summary>
+    public bool? ApplyToAllHistory { get; init; }
 }
 
 public enum StatisticsConfigurationType
@@ -68,6 +74,12 @@ public sealed record StatisticsConfigurationDTO(
     /// inherits its Simple parent. An absent property in an older response also means none known.
     /// </summary>
     public StatisticsRequiredCoursePoints? RequiredCoursePoints { get; init; }
+
+    /// <summary>
+    /// Multi only (null for Simple): true keeps only each riding session's best window instead of every sliding
+    /// window of the parent's entries.
+    /// </summary>
+    public bool? SessionBestOnly { get; init; }
 }
 
 
@@ -91,16 +103,28 @@ public sealed record SaveStatisticsConfigurationRequest(
     /// </summary>
     public StatisticsRequiredCoursePoints? RequiredCoursePoints { get; init; }
 
+    /// <summary>
+    /// Multi only: true keeps only each riding session's best window (fastest valid, else fastest) instead of every
+    /// sliding window. On create, omitted or null means false; on update it preserves the current value. Simple
+    /// requests must omit it or set it to null.
+    /// </summary>
+    public bool? SessionBestOnly { get; init; }
+
     /// <summary>POST only: UTC instant from which the new configuration counts results. Omitted means all recorded history.</summary>
     public DateTime? ValidFromUtc { get; init; }
 
     /// <summary>
-    /// PUT only: UTC instant from which changed values apply to results. Results before it keep the values that held
-    /// then; backdating recomputes results from that instant. Omitted: changed course points (start, end, required
-    /// checkpoints and their layout) apply to all history, so replayed or older passings get the same checkpoint rules,
-    /// and every other changed value applies from now.
+    /// PUT only: UTC instant from which the submitted values apply to results. Every value of the configuration itself
+    /// is set in every version from it, also where it equals the current one, so earlier values are replaced. Results
+    /// before it keep the values that held then; backdating recomputes results from that instant. Omitted: changed
+    /// course points (start, end, required checkpoints and their layout) apply to all history, so replayed or older
+    /// passings get the same checkpoint rules, and every other changed value applies from now.
     /// </summary>
     public DateTime? EffectiveFromUtc { get; init; }
+
+    /// <summary>PUT only: true sets every submitted value in every version, from the start of history.
+    /// Cannot be combined with <see cref="EffectiveFromUtc"/>.</summary>
+    public bool? ApplyToAllHistory { get; init; }
 }
 
 /// <summary>
@@ -123,4 +147,14 @@ public sealed record StatisticsConfigurationVersionDTO(
     Guid? CoursePointEnd,
     StatisticsRequiredCoursePoints? RequiredCoursePoints,
     Guid? ParentConfigId,
-    int? Repetitions);
+    int? Repetitions)
+{
+    /// <summary>Multi only (null for Simple): whether the version keeps only each session's best window.</summary>
+    public bool? SessionBestOnly { get; init; }
+
+    /// <summary>
+    /// When the edit that wrote this version was saved (UTC). An edit replaces the version spanning its effective
+    /// instant and every later one, so later versions carry the time of the latest edit that reached them.
+    /// </summary>
+    public DateTime? CreatedAtUtc { get; init; }
+}

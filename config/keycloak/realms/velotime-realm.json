@@ -47,32 +47,12 @@
         }
       },
       {
-        "name": "facilities-admin",
-        "description": "Facilities administrator",
+        "name": "velotime-user-directory",
+        "description": "Read the user directory for the frontend's owner names and grant by email",
         "composite": true,
         "composites": {
           "client": {
-            "realm-management": ["query-users", "view-users"]
-          }
-        }
-      },
-      {
-        "name": "timing-admin",
-        "description": "Timing and transponder ownership administrator",
-        "composite": true,
-        "composites": {
-          "client": {
-            "realm-management": ["query-users", "view-users"]
-          }
-        }
-      },
-      {
-        "name": "statistics-admin",
-        "description": "Statistics definitions administrator",
-        "composite": true,
-        "composites": {
-          "client": {
-            "realm-management": ["query-users", "view-users"]
+            "realm-management": ["view-users", "query-users"]
           }
         }
       },
@@ -81,10 +61,6 @@
         "description": "Import users and their timing and statistics records",
         "composite": true,
         "composites": {
-          "realm": [
-            "timing-admin",
-            "statistics-admin"
-          ],
           "client": {
             "realm-management": [
               "query-users",
@@ -108,6 +84,19 @@
       "fullScopeAllowed": true,
       "redirectUris": ["*"],
       "webOrigins": ["*"]
+    },
+    {
+      "clientId": "velotime.webui.directory",
+      "name": "VeloTime Web UI user directory",
+      "enabled": true,
+      "secret": "${USER_DIRECTORY_SECRET}",
+      "clientAuthenticatorType": "client-secret",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
     },
     {
       "clientId": "velotime.users.migration",
@@ -304,6 +293,12 @@
         "default-roles-velotime",
         "velotime-admin"
       ]
+    },
+    {
+      "username": "service-account-velotime.webui.directory",
+      "enabled": true,
+      "serviceAccountClientId": "velotime.webui.directory",
+      "realmRoles": ["velotime-user-directory"]
     },
     {
       "username": "service-account-velotime.users.migration",

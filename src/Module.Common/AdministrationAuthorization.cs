@@ -1,108 +1,264 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using VeloTime.Module.Access.Interface;
+using VeloTime.Module.Access.Interface.Data;
 
 namespace VeloTime.Module.Common;
 
+/// <summary>
+/// Named administration policies (docs/access-control-plan.md). Each policy is a permission check over the caller's
+/// Access snapshot: grants stored by the Access service plus the break-glass <c>velotime-admin</c> and service-client
+/// realm roles. APIs check permissions, never roles; <see cref="AccessPolicies"/> holds the shared table.
+/// </summary>
 public static class AdministrationAuthorization
 {
-    public const string PermissionClaimType = "velotime_permission";
-    public const string GlobalPermission = "velotime.admin";
-    public const string FacilitiesPermission = "facilities.admin";
-    public const string TimingPermission = "timing.admin";
-    public const string StatisticsPermission = "statistics.admin";
-    public const string TimingLinkPermission = "coursepoint-timing-link.write";
-    public const string ReferencesPermission = "administration.references.read";
-    public const string OwnershipReadPermission = "timing.ownership.read";
-
-    public const string FacilitiesPolicy = "Facilities.Admin";
-    public const string TimingPolicy = "Timing.Admin";
-    public const string StatisticsPolicy = "Statistics.Admin";
-    public const string TimingLinkPolicy = "CoursePointTimingLink.Write";
-    public const string ReferencePolicy = "Administration.References";
-    public const string OwnershipReadPolicy = "Timing.Ownership.Read";
-    public const string TransponderStatusAdminPolicy = "Transponder.Status.Admin";
-
+    /// <summary>
+    /// Registers the shared policies and the snapshot resolver. Hosts without a bearer token to forward (the WebUI)
+    /// replace <see cref="IAccessSnapshotSource"/>; tests replace it with a fake.
+    /// </summary>
     public static IServiceCollection AddAdministrationAuthorization(this IServiceCollection services)
     {
-        services.TryAddEnumerable(ServiceDescriptor.Transient<IClaimsTransformation, RealmPermissionClaimsTransformation>());
-        services.AddAuthorizationBuilder()
-            .AddPolicy(FacilitiesPolicy, policy => RequireAnyPermission(policy, GlobalPermission, FacilitiesPermission))
-            .AddPolicy(TimingPolicy, policy => RequireAnyPermission(policy, GlobalPermission, TimingPermission))
-            .AddPolicy(StatisticsPolicy, policy => RequireAnyPermission(policy, GlobalPermission, StatisticsPermission))
-            .AddPolicy(TimingLinkPolicy, policy => RequireAnyPermission(policy, GlobalPermission, TimingLinkPermission))
-            .AddPolicy(ReferencePolicy, policy => RequireAnyPermission(policy, GlobalPermission, ReferencesPermission))
-            .AddPolicy(TransponderStatusAdminPolicy, policy => RequireAnyPermission(policy, GlobalPermission, FacilitiesPermission, TimingPermission, StatisticsPermission))
-            .AddPolicy(OwnershipReadPolicy, policy => RequireAnyPermission(policy, GlobalPermission, TimingPermission, OwnershipReadPermission));
+        services.AddHttpContextAccessor();
+        services.AddMemoryCache();
+        services.TryAddScoped<IAccessSnapshotResolver, AccessSnapshotResolver>();
+        services.AddHttpClient(HttpAccessSnapshotSource.ClientName,
+            static client => client.BaseAddress = new Uri("https+http://module-access-api"));
+        services.TryAddScoped<IAccessSnapshotSource, HttpAccessSnapshotSource>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IAuthorizationHandler, AccessAuthorizationHandler>());
+        var builder = services.AddAuthorizationBuilder();
+        foreach (var policy in AccessPolicies.All)
+            builder.AddPolicy(policy.Name, p => p.RequireAuthenticatedUser().AddRequirements(new AccessPolicyRequirement(policy)));
         return services;
     }
 
-    public static bool HasPermission(ClaimsPrincipal principal, string permission) =>
-        principal.HasClaim(PermissionClaimType, permission);
+    /// <summary>A resource check: <c>AuthorizeAsync(user, AccessScope.Facility(id), AdministrationAuthorization.Permission(...))</c>.</summary>
+    public static IAuthorizationRequirement Permission(string permission) => new AccessPermissionRequirement(permission);
 
-    private static void RequireAnyPermission(AuthorizationPolicyBuilder policy, params string[] permissions) =>
-        policy.RequireAuthenticatedUser().RequireAssertion(context => permissions.Any(permission => HasPermission(context.User, permission)));
-}
+    /// <summary>The caller's user id from the validated <c>sub</c> claim, or null.</summary>
+    public static Guid? UserId(ClaimsPrincipal principal) =>
+        Guid.TryParse(principal.FindFirstValue("sub") ?? principal.FindFirstValue(ClaimTypes.NameIdentifier), out var id) && id != Guid.Empty
+            ? id : null;
 
-public sealed class RealmPermissionClaimsTransformation : IClaimsTransformation
-{
-    private static readonly IReadOnlyDictionary<string, string[]> PermissionsByRealmRole = new Dictionary<string, string[]>(StringComparer.Ordinal)
-    {
-        ["statistics-processor"] = [AdministrationAuthorization.OwnershipReadPermission],
-        ["velotime-admin"] = [
-            AdministrationAuthorization.GlobalPermission,
-            AdministrationAuthorization.FacilitiesPermission,
-            AdministrationAuthorization.TimingPermission,
-            AdministrationAuthorization.StatisticsPermission,
-            AdministrationAuthorization.TimingLinkPermission,
-            AdministrationAuthorization.ReferencesPermission],
-        ["facilities-admin"] = [AdministrationAuthorization.FacilitiesPermission, AdministrationAuthorization.TimingLinkPermission, AdministrationAuthorization.ReferencesPermission],
-        ["timing-admin"] = [AdministrationAuthorization.TimingPermission, AdministrationAuthorization.TimingLinkPermission, AdministrationAuthorization.ReferencesPermission],
-        ["statistics-admin"] = [AdministrationAuthorization.StatisticsPermission, AdministrationAuthorization.ReferencesPermission]
-    };
-
-    public Task<ClaimsPrincipal> TransformAsync(ClaimsPrincipal principal)
+    /// <summary>The Keycloak realm roles in the caller's <c>realm_access</c> claim.</summary>
+    public static IEnumerable<string> RealmRoles(ClaimsPrincipal principal)
     {
         foreach (var identity in principal.Identities.Where(identity => identity.IsAuthenticated))
+        foreach (var claim in identity.FindAll("realm_access"))
         {
-            foreach (var realmAccess in identity.FindAll("realm_access").ToArray())
+            List<string> roles = [];
+            try
             {
-                try
-                {
-                    using var document = JsonDocument.Parse(realmAccess.Value);
-                    if (document.RootElement.ValueKind != JsonValueKind.Object ||
-                        !document.RootElement.TryGetProperty("roles", out var roles) ||
-                        roles.ValueKind != JsonValueKind.Array)
-                    {
-                        continue;
-                    }
-
-                    foreach (var role in roles.EnumerateArray())
-                    {
-                        if (role.ValueKind != JsonValueKind.String || role.GetString() is not { Length: > 0 } roleName ||
-                            !PermissionsByRealmRole.TryGetValue(roleName, out var permissions))
-                        {
-                            continue;
-                        }
-
-                        foreach (var permission in permissions)
-                        {
-                            if (!identity.HasClaim(AdministrationAuthorization.PermissionClaimType, permission))
-                            {
-                                identity.AddClaim(new Claim(AdministrationAuthorization.PermissionClaimType, permission, ClaimValueTypes.String, realmAccess.Issuer));
-                            }
-                        }
-                    }
-                }
-                catch (JsonException)
-                {
-                }
+                using var document = JsonDocument.Parse(claim.Value);
+                if (document.RootElement.ValueKind == JsonValueKind.Object &&
+                    document.RootElement.TryGetProperty("roles", out var array) && array.ValueKind == JsonValueKind.Array)
+                    roles.AddRange(array.EnumerateArray().Where(role => role.ValueKind == JsonValueKind.String)
+                        .Select(role => role.GetString()!).Where(role => role.Length > 0));
             }
+            catch (JsonException)
+            {
+            }
+            foreach (var role in roles) yield return role;
         }
+    }
 
-        return Task.FromResult(principal);
+    /// <summary>
+    /// The part of a snapshot that comes from the token alone: <c>velotime-admin</c> makes a platform admin and
+    /// service-client roles map to their platform permissions. No call to Access is needed for these.
+    /// </summary>
+    public static AccessSnapshotDTO RealmSnapshot(ClaimsPrincipal principal)
+    {
+        var snapshot = AccessSnapshotDTO.Empty(UserId(principal) ?? Guid.Empty);
+        foreach (var role in RealmRoles(principal))
+        {
+            if (role == AccessRealmRoles.PlatformAdministrator) snapshot.PlatformAdministrator = true;
+            if (AccessRealmRoles.ServicePermissions.TryGetValue(role, out var permissions))
+                snapshot.Merge(new AccessSnapshotDTO
+                {
+                    Permissions = permissions.Select(permission => new AccessPermissionEntry(permission, AccessObjectTypes.Platform, null)).ToList()
+                });
+        }
+        return snapshot;
+    }
+
+    /// <summary>Whether the token belongs to a Keycloak service account (no human grants to look up).</summary>
+    public static bool IsServiceAccount(ClaimsPrincipal principal) =>
+        principal.FindFirstValue("preferred_username")?.StartsWith("service-account-", StringComparison.Ordinal) == true;
+}
+
+public sealed class AccessPolicyRequirement(AccessPolicyDefinition policy) : IAuthorizationRequirement
+{
+    public AccessPolicyDefinition Policy { get; } = policy;
+}
+
+public sealed class AccessPermissionRequirement(string permission) : IAuthorizationRequirement
+{
+    public string Permission { get; } = permission;
+}
+
+/// <summary>Evaluates named policies and resource checks (resource = <see cref="AccessScope"/>) against the caller's snapshot.</summary>
+public sealed class AccessAuthorizationHandler(IAccessSnapshotResolver resolver) : IAuthorizationHandler
+{
+    public async Task HandleAsync(AuthorizationHandlerContext context)
+    {
+        var pending = context.PendingRequirements.Where(r => r is AccessPolicyRequirement or AccessPermissionRequirement).ToList();
+        if (pending.Count == 0 || context.User.Identity?.IsAuthenticated != true) return;
+        var snapshot = await resolver.GetAsync(context.User, CancellationToken.None);
+        foreach (var requirement in pending)
+        {
+            var satisfied = requirement switch
+            {
+                AccessPolicyRequirement policy => policy.Policy.IsSatisfiedBy(snapshot),
+                AccessPermissionRequirement permission when context.Resource is AccessScope scope => snapshot.Has(permission.Permission, scope),
+                AccessPermissionRequirement permission => snapshot.Has(permission.Permission, AccessScope.Platform),
+                _ => false
+            };
+            if (satisfied) context.Succeed(requirement);
+        }
+    }
+}
+
+public interface IAccessSnapshotResolver
+{
+    /// <summary>The caller's effective permissions: realm roles merged with their Access grants.</summary>
+    Task<AccessSnapshotDTO> GetAsync(ClaimsPrincipal user, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Like <see cref="GetAsync"/>, but ignores the answer this request already got, for long-lived requests (live
+    /// streams) that re-check grants while they run. The shared 30-second cache still applies.
+    /// </summary>
+    Task<AccessSnapshotDTO> RecheckAsync(ClaimsPrincipal user, CancellationToken cancellationToken) => GetAsync(user, cancellationToken);
+}
+
+/// <summary>Loads a user's grant snapshot from Access. The resolver caches the result per user.</summary>
+public interface IAccessSnapshotSource
+{
+    Task<AccessSnapshotDTO> LoadAsync(ClaimsPrincipal user, CancellationToken cancellationToken);
+
+    /// <summary>False for sources whose answer depends on more than the user id (test fakes); the resolver then never caches.</summary>
+    bool Cacheable => true;
+}
+
+/// <summary>
+/// Merges the realm-role snapshot with the user's Access grants. Grants are cached per user for 30 seconds in the
+/// shared module cache when the host has one (Access evicts on change, the backplane reaches every replica), otherwise
+/// in memory; a request reuses its first answer.
+/// </summary>
+public sealed class AccessSnapshotResolver(
+    IAccessSnapshotSource source,
+    IServiceProvider services,
+    IMemoryCache memory,
+    IHttpContextAccessor accessor,
+    ILogger<AccessSnapshotResolver> logger) : IAccessSnapshotResolver
+{
+    public static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(30);
+    private static readonly object ItemKey = new();
+
+    public Task<AccessSnapshotDTO> GetAsync(ClaimsPrincipal user, CancellationToken cancellationToken) =>
+        GetAsync(user, reuseRequest: true, cancellationToken);
+
+    public Task<AccessSnapshotDTO> RecheckAsync(ClaimsPrincipal user, CancellationToken cancellationToken) =>
+        GetAsync(user, reuseRequest: false, cancellationToken);
+
+    private async Task<AccessSnapshotDTO> GetAsync(ClaimsPrincipal user, bool reuseRequest, CancellationToken cancellationToken)
+    {
+        var snapshot = AdministrationAuthorization.RealmSnapshot(user);
+        // Break-glass admins still load their grants: coach grants they gave themselves (testing) live in Access only.
+        if (AdministrationAuthorization.IsServiceAccount(user)) return snapshot;
+        // sub, or NameIdentifier on hosts that map inbound claims (Timing, Statistics, Facilities).
+        var subject = AdministrationAuthorization.UserId(user)?.ToString("N")
+                      ?? user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(subject)) return snapshot;
+
+        var items = accessor.HttpContext?.Items;
+        if (reuseRequest && items?[ItemKey] is (string cachedSubject, AccessSnapshotDTO cached) && cachedSubject == subject)
+            return Copy(snapshot.Merge(cached));
+
+        var grants = await LoadCachedAsync(user, subject, cancellationToken);
+        if (items is not null) items[ItemKey] = (subject, grants);
+        return Copy(snapshot.Merge(grants));
+    }
+
+    private async Task<AccessSnapshotDTO> LoadCachedAsync(ClaimsPrincipal user, string subject, CancellationToken cancellationToken)
+    {
+        var key = Guid.TryParse(subject, out var id) ? AccessCacheKeys.Snapshot(id) : $"velotime:access:snapshot:v1:{subject}";
+        try
+        {
+            if (!source.Cacheable) return await source.LoadAsync(user, cancellationToken);
+            if (services.GetService<HybridCache>() is { } hybrid)
+                return await hybrid.GetOrCreateAsync(key, (source, user), static async (state, ct) => await state.source.LoadAsync(state.user, ct),
+                    new HybridCacheEntryOptions { Expiration = Lifetime, LocalCacheExpiration = Lifetime },
+                    [AccessCacheKeys.SnapshotTag], cancellationToken);
+            return await memory.GetOrCreateAsync(key, async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = Lifetime;
+                return await source.LoadAsync(user, cancellationToken);
+            }) ?? AccessSnapshotDTO.Empty(id);
+        }
+        catch (AccessSnapshotUnavailableException exception)
+        {
+            // Fail closed: no grants until Access answers again. Nothing is cached, so the next check retries.
+            logger.LogWarning(exception, "Access snapshot unavailable; denying grant-based permissions for this request.");
+            return AccessSnapshotDTO.Empty(id);
+        }
+    }
+
+    private static AccessSnapshotDTO Copy(AccessSnapshotDTO snapshot) => new()
+    {
+        UserId = snapshot.UserId,
+        PlatformAdministrator = snapshot.PlatformAdministrator,
+        Permissions = snapshot.Permissions.Select(p => new AccessPermissionEntry(p.Permission, p.ObjectType, p.ObjectId)).ToList()
+    };
+}
+
+public sealed class AccessSnapshotUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>Asks Access for the caller's grants with the caller's own bearer token (module APIs).</summary>
+public sealed class HttpAccessSnapshotSource(IHttpClientFactory clients, IHttpContextAccessor accessor) : IAccessSnapshotSource
+{
+    public const string ClientName = "velotime-access-snapshot";
+
+    public async Task<AccessSnapshotDTO> LoadAsync(ClaimsPrincipal user, CancellationToken cancellationToken)
+    {
+        var id = AdministrationAuthorization.UserId(user);
+        if (id is null) return AccessSnapshotDTO.Empty(Guid.Empty);
+        if (!AuthenticationHeaderValue.TryParse(accessor.HttpContext?.Request.Headers.Authorization.ToString(), out var authorization) ||
+            !string.Equals(authorization.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase))
+            return AccessSnapshotDTO.Empty(id.Value);
+        return await AccessSnapshotHttp.LoadAsync(clients.CreateClient(ClientName), authorization, id.Value, cancellationToken);
+    }
+}
+
+public static class AccessSnapshotHttp
+{
+    public static async Task<AccessSnapshotDTO> LoadAsync(HttpClient client, AuthenticationHeaderValue authorization, Guid userId,
+        CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, AccessRoutes.MySnapshot);
+        request.Headers.Authorization = authorization;
+        try
+        {
+            using var response = await client.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+                throw new AccessSnapshotUnavailableException($"Access answered {(int)response.StatusCode}.");
+            var snapshot = await response.Content.ReadFromJsonAsync<AccessSnapshotDTO>(cancellationToken)
+                           ?? throw new AccessSnapshotUnavailableException("Access returned no snapshot.");
+            if (snapshot.UserId != userId) throw new AccessSnapshotUnavailableException("Access returned another user's snapshot.");
+            return snapshot;
+        }
+        catch (HttpRequestException exception) { throw new AccessSnapshotUnavailableException("Access unreachable.", exception); }
+        catch (JsonException exception) { throw new AccessSnapshotUnavailableException("Access returned an unreadable snapshot.", exception); }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new AccessSnapshotUnavailableException("Access timed out.", exception);
+        }
     }
 }

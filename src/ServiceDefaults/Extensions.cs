@@ -117,19 +117,16 @@ namespace Microsoft.Extensions.Hosting
 
         public static WebApplication MapDefaultEndpoints(this WebApplication app)
         {
-            // Adding health checks endpoints to applications in non-development environments has security implications.
-            // See https://aka.ms/dotnet/aspire/healthchecks for details before enabling these endpoints in non-development environments.
-            if (app.Environment.IsDevelopment())
-            {
-                // All health checks must pass for app to be considered ready to accept traffic after starting
-                app.MapHealthChecks(HealthEndpointPath);
+            // Kubernetes probes use these in every environment (docs/production-cluster-plan.md Part 2). Both answer only
+            // "Healthy", "Degraded" or "Unhealthy", with no check details.
+            // Readiness: every registered check must pass (including the database and cache checks a service adds).
+            app.MapHealthChecks(HealthEndpointPath);
 
-                // Only health checks tagged with the "live" tag must pass for app to be considered alive
-                app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
-                {
-                    Predicate = r => r.Tags.Contains("live")
-                });
-            }
+            // Liveness: only checks tagged "live", so a dependency outage never restarts the process.
+            app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
+            {
+                Predicate = r => r.Tags.Contains("live")
+            });
 
             return app;
         }

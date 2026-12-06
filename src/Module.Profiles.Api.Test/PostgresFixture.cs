@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using VeloTime.Module.Profiles.Storage;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Profiles.Api.Test;
 
@@ -9,7 +10,7 @@ public sealed class PostgresFactAttribute : FactAttribute
 {
     public PostgresFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(PostgresFixture.ConfigurationKey)))
+        if (IntegrationEnvironment.IsMissing(PostgresFixture.ConfigurationKey))
             Skip = $"Requires {PostgresFixture.ConfigurationKey}; see this project's README.md.";
     }
 }
@@ -18,7 +19,7 @@ public sealed class PostgresTheoryAttribute : TheoryAttribute
 {
     public PostgresTheoryAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(PostgresFixture.ConfigurationKey)))
+        if (IntegrationEnvironment.IsMissing(PostgresFixture.ConfigurationKey))
             Skip = $"Requires {PostgresFixture.ConfigurationKey}; see this project's README.md.";
     }
 }
@@ -34,7 +35,7 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        var configured = Environment.GetEnvironmentVariable(ConfigurationKey);
+        var configured = IntegrationEnvironment.Get(ConfigurationKey);
         if (string.IsNullOrWhiteSpace(configured)) return;
         var admin = new NpgsqlConnectionStringBuilder(configured) { Pooling = false };
         // Explicit control-plane connection only. Never migrate, clear, or delete an existing application DB.

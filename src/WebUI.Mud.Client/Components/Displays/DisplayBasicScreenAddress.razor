@@ -1,0 +1,45 @@
+@namespace VeloTime.WebUI.Mud.Client.Components.Displays
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+@* The no-JavaScript ("basic") screen address of a saved display, /display/{slug}/basic, with copy and open actions,
+   for kiosk browsers that do not run JavaScript. *@
+<div class="vt-display-basic-address" data-testid="display-basic-address">
+    <div class="vt-display-basic-address-label">@L["DisplaysBasicScreen"]</div>
+    <div class="vt-display-basic-address-row">
+        <code class="vt-display-slug vt-display-basic-address-url" data-testid="display-basic-url">@Address</code>
+        <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick="Copy" aria-label="@L["DisplaysCopyBasicAddress"]"
+                       title="@L["DisplaysCopyBasicAddress"]" data-testid="display-basic-copy" />
+        <MudButton Href="@(Enabled ? Path : null)" Target="_blank" rel="noopener" Variant="Variant.Text" Size="Size.Small"
+                   StartIcon="@Icons.Material.Filled.OpenInNew" Disabled="@(!Enabled)"
+                   title="@(Enabled ? null : L["DisplaysOpenScreenDisabled"].Value)">@L["DisplaysOpenBasicScreen"]</MudButton>
+    </div>
+    <MudText Typo="Typo.caption" Class="vt-muted d-block">@L["DisplaysBasicScreenHelp"]</MudText>
+</div>
+
+@code {
+    /// <summary>The saved slug.</summary>
+    [Parameter, EditorRequired] public string Slug { get; set; } = "";
+    /// <summary>Whether the saved display is turned on, so the screen can be opened.</summary>
+    [Parameter] public bool Enabled { get; set; }
+
+    /// <summary>The basic screen path for a slug.</summary>
+    public static string PathFor(string slug) => $"/display/{Uri.EscapeDataString(slug)}/basic";
+
+    private string Path => PathFor(Slug);
+    private string Address => Navigation.ToAbsoluteUri(Path).ToString();
+
+    private async Task Copy()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", Address);
+            Snackbar.Add(L["DisplaysBasicAddressCopied"], Severity.Success);
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException or InvalidOperationException)
+        {
+            // No clipboard access (insecure origin, denied permission or prerendering): the address stays selectable.
+            Snackbar.Add(L["DisplaysBasicAddressCopyFailed"], Severity.Warning);
+        }
+    }
+}

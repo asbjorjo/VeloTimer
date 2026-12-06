@@ -7,7 +7,7 @@
 	<EnableSdkContainerSupport>False</EnableSdkContainerSupport>
 	<IsPackable>false</IsPackable>
   <IsPublishable>false</IsPublishable>
-	<Version>2.1.0-alpha.90</Version>
+	<Version>2.3.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -30,6 +30,11 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\TestSupport\TimingTestAgents.cs" Link="TestSupport\TimingTestAgents.cs" />
+    <Compile Include="..\TestSupport\IntegrationEnvironment.cs" Link="TestSupport\IntegrationEnvironment.cs" />
   </ItemGroup>
 
 </Project>

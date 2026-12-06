@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using VeloTime.Module.Profiles.Interface.Data;
 using VeloTime.Module.Profiles.Service;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Profiles.Api.Test;
 
@@ -45,6 +46,8 @@ public sealed class ProfilesApiFactory : WebApplicationFactory<Program>
             }));
         builder.ConfigureTestServices(services =>
         {
+            // Access snapshots from the test principal (former realm roles and permission claims).
+            services.UseLegacyTestAccess();
             foreach (var registration in services.Where(service => service.ServiceType == typeof(HybridCache)).ToArray())
                 services.Remove(registration);
             services.AddSingleton<HybridCache>(Cache);

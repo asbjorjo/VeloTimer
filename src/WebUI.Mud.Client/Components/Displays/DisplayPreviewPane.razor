@@ -1,0 +1,186 @@
+@namespace VeloTime.WebUI.Mud.Client.Components.Displays
+@using System.Globalization
+@using VeloTime.Module.Displays.Interface
+@using VeloTime.Module.Displays.Interface.Data
+@inject IDisplaysAdministrationService Displays
+@implements IDisposable
+@* Live preview of an unsaved info-screen draft: the screen's own DisplayFrame inside a box with the chosen
+   resolution's aspect ratio. The draft is composed by POST /api/admin/displays/preview, debounced, and the last good
+   content stays up while a newer draft is invalid or the preview fails. *@
+<section class="vt-display-preview-pane" aria-label="@L["DisplaysPreview"]" data-testid="display-preview">
+    <div class="vt-display-preview-toolbar">
+        <h2 class="vt-editor-group-title">@L["DisplaysPreview"]</h2>
+        <MudSpacer />
+        <MudSelect T="string" Value="_presetKey" ValueChanged="SelectPreset" Label="@L["DisplaysResolution"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                   Class="vt-display-preview-preset" data-testid="display-preview-preset">
+            @foreach (var preset in DisplayPreviewPreset.All)
+            {
+                <MudSelectItem T="string" Value="preset.Key">@PresetLabel(preset)</MudSelectItem>
+            }
+            <MudSelectItem T="string" Value="DisplayPreviewPreset.CustomKey">@L["DisplaysResolutionCustom"]</MudSelectItem>
+        </MudSelect>
+    </div>
+    @if (_presetKey == DisplayPreviewPreset.CustomKey)
+    {
+        <div class="vt-display-preview-custom">
+            <MudNumericField T="int" @bind-Value="_customWidth" Label="@L["DisplaysWidthPixels"]" Min="DisplayPreviewPreset.MinimumPixels" Max="DisplayPreviewPreset.MaximumPixels"
+                             Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <span aria-hidden="true">×</span>
+            <MudNumericField T="int" @bind-Value="_customHeight" Label="@L["DisplaysHeightPixels"]" Min="DisplayPreviewPreset.MinimumPixels" Max="DisplayPreviewPreset.MaximumPixels"
+                             Variant="Variant.Outlined" Margin="Margin.Dense" />
+        </div>
+    }
+    <div class="vt-display-preview-controls">
+        <MudButtonGroup Variant="Variant.Outlined" Size="Size.Small" aria-label="@L["DisplaysStepPages"]">
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" OnClick="() => Step(-1)" Disabled="PageCount < 2" aria-label="@L["DisplaysPreviousPage"]" title="@L["DisplaysPreviousPage"]" />
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" OnClick="() => Step(1)" Disabled="PageCount < 2" aria-label="@L["DisplaysNextPage"]" title="@L["DisplaysNextPage"]" />
+        </MudButtonGroup>
+        <span class="vt-display-preview-step" data-testid="display-preview-step">
+            @(PageCount == 0 ? L["DisplaysNoPages"] : L["DisplaysPageOf", PageNumber, PageCount])
+        </span>
+        <MudSpacer />
+        @if (_loading) { <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="@L["DisplaysPreviewUpdating"]" /> }
+        <MudButton Href="@ScreenHref" Target="_blank" rel="noopener" Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.OpenInNew"
+                   Disabled="@(ScreenHref is null)" title="@(ScreenEnabled ? null : L["DisplaysOpenScreenDisabled"].Value)">@L["DisplaysOpenScreen"]</MudButton>
+    </div>
+    @if (_invalid)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">@L["DisplaysPreviewInvalid"]</MudAlert>
+    }
+    else if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2" role="alert">
+            <span>@L[_error]</span>
+            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="RefreshAsync" Disabled="_loading">@L["Retry"]</MudButton>
+        </MudAlert>
+    }
+    @if (_content?.IsInactive == true)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2" data-testid="display-inactive">@L["DisplayInactiveBanner"]</MudAlert>
+    }
+    @if (FallsBackToEnglish)
+    {
+        <MudText Typo="Typo.caption" Class="vt-muted d-block mb-2">@L["DisplaysPreviewLanguageNote"]</MudText>
+    }
+    <div class="vt-display-preview-stage@(Portrait ? " vt-display-preview-stage-portrait" : "")" data-aspect="@Aspect">
+        @if (_content is { } content)
+        {
+            <div class="vt-display-preview" style="--vt-display-aspect: @Aspect">
+                <DisplayFrame Content="@content" PageIndex="@_step" />
+            </div>
+        }
+        else
+        {
+            <div class="vt-display-preview vt-display-preview-empty" style="--vt-display-aspect: @Aspect">
+                @if (_loading) { <MudProgressCircular Indeterminate="true" aria-label="@L["DisplaysPreviewUpdating"]" /> }
+                else { <span>@L["DisplaysPreviewEmpty"]</span> }
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    /// <summary>The draft to compose; null while it fails local validation (the last preview stays).</summary>
+    [Parameter] public DisplayDraftDTO? Draft { get; set; }
+    /// <summary>Changes when the draft changes; a new value schedules a preview.</summary>
+    [Parameter] public string? Signature { get; set; }
+    /// <summary>The saved slug, for "Open screen".</summary>
+    [Parameter] public string? ScreenSlug { get; set; }
+    /// <summary>Whether the saved display is enabled; a disabled screen answers 404.</summary>
+    [Parameter] public bool ScreenEnabled { get; set; }
+    [Parameter] public int DebounceMilliseconds { get; set; } = 600;
+    /// <summary>Each composed preview, so the editor can flag panels that are not configured.</summary>
+    [Parameter] public EventCallback<DisplayContentDTO> OnContent { get; set; }
+
+    private CancellationTokenSource? _pending;
+    private bool _disposed;
+    private string? _requested;
+    private DisplayContentDTO? _content;
+    private DisplayDraftDTO? _last;
+    private string? _error;
+    private bool _loading, _invalid;
+    private int _step;
+    private string _presetKey = DisplayPreviewPreset.Default.Key;
+    private int _customWidth = 1920, _customHeight = 1080;
+
+    private (int Width, int Height) Box => DisplayPreviewPreset.Find(_presetKey) is { } preset
+        ? (preset.Width, preset.Height)
+        : (DisplayPreviewPreset.Clamp(_customWidth), DisplayPreviewPreset.Clamp(_customHeight));
+    private string Aspect => DisplayPreviewPreset.AspectOf(Box.Width, Box.Height);
+    private bool Portrait => Box.Height > Box.Width;
+    private int PageCount => _content?.Pages?.Count ?? 0;
+    private int PageNumber => PageCount == 0 ? 0 : ((_step % PageCount) + PageCount) % PageCount + 1;
+    private string? ScreenHref => ScreenEnabled && !string.IsNullOrEmpty(ScreenSlug) ? $"/display/{Uri.EscapeDataString(ScreenSlug)}" : null;
+
+    /// <summary>
+    /// WebAssembly loads resources for the admin's own language only, so Norwegian screen text in the preview falls
+    /// back to English there; the screen itself renders on the server in the display's language.
+    /// </summary>
+    private bool FallsBackToEnglish => RendererInfo.Name == "WebAssembly" && _content?.Language == DisplayLanguage.NorwegianBokmal &&
+        CultureInfo.CurrentUICulture.Name != "nb-NO";
+
+    private string PresetLabel(DisplayPreviewPreset preset) =>
+        L[preset.IsPortrait ? "DisplaysResolutionPortrait" : "DisplaysResolutionLandscape", preset.Width, preset.Height];
+
+    protected override void OnParametersSet()
+    {
+        if (Signature == _requested) return;
+        _requested = Signature;
+        _invalid = Draft is null;
+        if (Draft is null) { _pending?.Cancel(); return; }
+        _last = Draft;
+        // Prerendering has no circuit to update; the interactive render asks.
+        if (!RendererInfo.IsInteractive) return;
+        _ = Compose(Draft, DebounceMilliseconds);
+    }
+
+    /// <summary>Composes the current draft now.</summary>
+    public Task RefreshAsync() => _last is { } draft ? Compose(draft, 0) : Task.CompletedTask;
+
+    private void SelectPreset(string key) => _presetKey = key;
+
+    private void Step(int by) => _step = PageCount == 0 ? 0 : (((_step + by) % PageCount) + PageCount) % PageCount;
+
+    private async Task Compose(DisplayDraftDTO draft, int delay)
+    {
+        if (_disposed) return;
+        // Cancel and release the superseded request; it observes its own token, which stays readable after disposal.
+        var previous = _pending;
+        var pending = _pending = new CancellationTokenSource();
+        var token = pending.Token;
+        previous?.Cancel();
+        previous?.Dispose();
+        try
+        {
+            if (delay > 0) await Task.Delay(delay, token);
+            if (token.IsCancellationRequested || _disposed) return;
+            _loading = true;
+            await InvokeAsync(StateHasChanged);
+            var content = await Displays.PreviewAsync(draft, token);
+            if (token.IsCancellationRequested || _disposed) return;
+            _content = content;
+            _error = null;
+            if (OnContent.HasDelegate) await OnContent.InvokeAsync(content);
+            if (PageCount > 0) _step = Math.Min(_step, PageCount - 1); else _step = 0;
+        }
+        catch (Exception) when (token.IsCancellationRequested || _disposed) { return; }
+        catch (DisplayUiException e) { _error = e.Status == 400 ? "DisplaysPreviewInvalid" : e.ResourceKey; }
+        catch (Exception) { _error = "DisplaysPreviewFailed"; }
+        finally
+        {
+            if (!_disposed && ReferenceEquals(_pending, pending))
+            {
+                _loading = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _pending?.Cancel();
+        _pending?.Dispose();
+        _pending = null;
+    }
+}

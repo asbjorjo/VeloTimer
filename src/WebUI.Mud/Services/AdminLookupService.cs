@@ -1,5 +1,5 @@
 using System.Net;
-using VeloTime.Module.Common;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Statistics.Client;
 using VeloTime.Module.Timing.Client;
 using VeloTime.WebUI.Mud.Client.Services;
@@ -19,7 +19,7 @@ public sealed class AdminLookupService(ITimingClient timing, IStatisticsClient s
     public Task<TransponderOptionPage> SearchTranspondersAsync(string search, int page = 0, CancellationToken cancellationToken = default) =>
         AdministrationClientCall.Execute(async () =>
         {
-            await cache.RequirePolicyAsync(AdministrationAuthorization.ReferencePolicy, cancellationToken);
+            await cache.RequirePolicyAsync(AccessPolicies.References, cancellationToken);
             search = search?.Trim() ?? "";
             if (page < 0 || page > int.MaxValue / PageSize || search.Length > 100)
                 throw new HttpRequestException("Page must be nonnegative and the search at most 100 characters.", null, HttpStatusCode.BadRequest);
@@ -27,8 +27,15 @@ public sealed class AdminLookupService(ITimingClient timing, IStatisticsClient s
             IReadOnlyList<Guid> ownerIds = [];
             if (search.Length >= 2)
             {
-                var profiles = await statistics.SearchOwnerProfilesAsync(search, 0, PageSize, cancellationToken);
-                ownerIds = profiles?.Profiles?.Select(profile => profile.UserId).Where(id => id != Guid.Empty).Distinct().ToList() ?? [];
+                try
+                {
+                    var profiles = await statistics.SearchOwnerProfilesAsync(search, 0, PageSize, cancellationToken);
+                    ownerIds = profiles?.Profiles?.Select(profile => profile.UserId).Where(id => id != Guid.Empty).Distinct().ToList() ?? [];
+                }
+                catch (VeloTime.Module.Statistics.Client.ApiException exception) when (exception.StatusCode == 403)
+                {
+                    // Owner search is platform data; facility administrators search labels and codes only.
+                }
             }
             var result = await timing.LookupTranspondersAsync(page, PageSize, search, false, ownerIds, cancellationToken)
                 ?? throw new InvalidDataException("The transponder lookup response is missing.");
@@ -38,7 +45,7 @@ public sealed class AdminLookupService(ITimingClient timing, IStatisticsClient s
     public Task<IReadOnlyList<TransponderOption>> ResolveTranspondersAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken = default) =>
         AdministrationClientCall.Execute(async () =>
         {
-            await cache.RequirePolicyAsync(AdministrationAuthorization.ReferencePolicy, cancellationToken);
+            await cache.RequirePolicyAsync(AccessPolicies.References, cancellationToken);
             var distinct = ValidateIds(ids);
             if (distinct.Length == 0) return (IReadOnlyList<TransponderOption>)[];
             var items = await timing.ResolveTranspondersAsync(distinct, cancellationToken)
@@ -49,7 +56,7 @@ public sealed class AdminLookupService(ITimingClient timing, IStatisticsClient s
     public Task<IReadOnlyList<UserNameOption>> ResolveUserNamesAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken = default) =>
         AdministrationClientCall.Execute(async () =>
         {
-            await cache.RequirePolicyAsync(AdministrationAuthorization.ReferencePolicy, cancellationToken);
+            await cache.RequirePolicyAsync(AccessPolicies.References, cancellationToken);
             var distinct = ValidateIds(ids);
             var names = await ProfileNamesAsync(distinct, cancellationToken);
             return (IReadOnlyList<UserNameOption>)distinct.Select(id => new UserNameOption(id, names.GetValueOrDefault(id))).ToList();
@@ -69,7 +76,17 @@ public sealed class AdminLookupService(ITimingClient timing, IStatisticsClient s
     private async Task<Dictionary<Guid, string?>> ProfileNamesAsync(Guid[] ids, CancellationToken cancellationToken)
     {
         if (ids.Length == 0) return [];
-        var profiles = await statistics.ResolveOwnerProfilesAsync(new ResolveOwnerProfilesRequest { UserIds = ids }, cancellationToken);
+        ICollection<OwnerProfileDTO> profiles;
+        try
+        {
+            profiles = await statistics.ResolveOwnerProfilesAsync(new ResolveOwnerProfilesRequest { UserIds = ids }, cancellationToken);
+        }
+        catch (VeloTime.Module.Statistics.Client.ApiException exception) when (exception.StatusCode == 403)
+        {
+            // Owner names are platform data (Transponder.Status.Admin). Facility administrators still get the
+            // transponder labels and codes, without the owners (docs/access-control-plan.md decision 4).
+            return [];
+        }
         if (profiles is null || profiles.Any(profile => !ids.Contains(profile.UserId)))
             throw new InvalidDataException("The owner profile response is invalid.");
         return profiles.GroupBy(profile => profile.UserId).ToDictionary(group => group.Key, group => group.First().ProfileName);

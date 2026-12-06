@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Statistics.Api.Endpoints;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 
@@ -61,9 +62,48 @@ public sealed class HallOfFameTests
         if (postgres)
         {
             var sql = string.Join("\n", host.Sql.Commands.Select(command => command.Text));
-            Assert.Contains("ROW_NUMBER() OVER(PARTITION BY", sql, StringComparison.OrdinalIgnoreCase);
+            // One indexed LIMIT 1 probe per public profile, never a window over the item's history.
+            Assert.DoesNotContain("ROW_NUMBER()", sql, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("LIMIT 1", sql, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("NOT EXISTS", sql, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("LIMIT", sql, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Theory]
+    [InlineData("lap", false)]
+    [InlineData("200m", false)]
+    public async Task Times_LeaveOutDernyPacedEntriesButLapsStillCountThem(string category, bool postgres) =>
+        await AssertDernyPaced(category, postgres);
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task PostgreSql_TimesLeaveOutDernyPacedEntries() => await AssertDernyPaced("lap", postgres: true);
+
+    private static async Task AssertDernyPaced(string category, bool postgres)
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres);
+        var config = Config(HallOfFameQuery.ItemName(category));
+        var (paced, unpaced, onlyPaced) = (Profile("Paced best"), Profile("Unpaced"), Profile("Only paced"));
+        var pacedBest = Entry(config, paced, 8);
+        pacedBest.DernyPaced = true;
+        var onlyPacedEntry = Entry(config, onlyPaced, 7);
+        onlyPacedEntry.DernyPaced = true;
+        await host.SeedAsync(pacedBest, Entry(config, paced, 12), Entry(config, unpaced, 10), onlyPacedEntry);
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+
+        // Each rider's best unpaced time; a rider with only derny-paced times is left out.
+        foreach (var query in new[] { $"category={category}", $"category={category}&facilityId={PublicStatisticsTestHost.Facility}" })
+        {
+            var times = (await Get(client, query)).Times;
+            Assert.Equal(["Unpaced", "Paced best"], times.Select(row => row.ProfileName));
+            Assert.Equal([TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(12)], times.Select(row => row.Duration));
+        }
+        if (category == "lap")
+        {
+            // Lap totals still count derny-paced laps.
+            var laps = (await Get(client, "category=laps")).Laps;
+            Assert.Equal(2, laps.Single(row => row.ProfileName == "Paced best").LapCount);
+            Assert.Equal(1, laps.Single(row => row.ProfileName == "Only paced").LapCount);
         }
     }
 
@@ -101,7 +141,8 @@ public sealed class HallOfFameTests
         Assert.DoesNotContain("userId", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("transponder", json, StringComparison.OrdinalIgnoreCase);
         if (postgres)
-            Assert.Contains(host.Sql.Commands, command => command.Text.Contains("GROUP BY") && command.Text.Contains("LIMIT"));
+            Assert.Contains(host.Sql.Commands, command => command.Text.Contains("GROUP BY s.stats_profile_user_id")
+                && !command.Text.Contains("profile_name", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -206,10 +247,14 @@ public sealed class HallOfFameTests
         Assert.Equal(333.33, Assert.Single(facilityLaps, row => row.ProfileName == "Second").TotalDistanceMetres, 8);
         Assert.All(facilityLaps, row => Assert.Equal(1, row.LapCount));
         if (postgres)
-            Assert.Contains(host.Sql.Commands, command => command.Text.Contains("GROUP BY", StringComparison.OrdinalIgnoreCase)
-                && command.Text.Contains("SUM(", StringComparison.OrdinalIgnoreCase)
-                && command.Text.Contains("COUNT(", StringComparison.OrdinalIgnoreCase)
-                && command.Text.Contains("LIMIT", StringComparison.OrdinalIgnoreCase));
+        {
+            // All-time lap totals read the trigger-kept running totals, never a pass over every lap entry.
+            Assert.Contains(host.Sql.Commands, command => command.Text.Contains("statistics_entry_total", StringComparison.Ordinal)
+                && command.Text.Contains("GROUP BY", StringComparison.OrdinalIgnoreCase)
+                && command.Text.Contains("SUM(", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(host.Sql.Commands, command => command.Text.Contains("FROM statistics.statistics_entry AS", StringComparison.Ordinal)
+                && command.Text.Contains("GROUP BY", StringComparison.OrdinalIgnoreCase));
+        }
     }
 
     [Fact]
@@ -255,12 +300,140 @@ public sealed class HallOfFameTests
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Leaderboards_AreReusedWithinTheCacheWindowPerCategoryAndFacility()
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(hallOfFameCacheSeconds: 300);
+        var lap = Config("Lap");
+        var profile = Profile("Rider");
+        await host.SeedAsync(Entry(lap, profile, 20));
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single((await Get(client, "category=lap")).Times).Duration);
+        Assert.Equal(1, Assert.Single((await Get(client, "category=laps")).Laps).LapCount);
+
+        await host.MutateAsync(storage =>
+        {
+            storage.Attach(lap);
+            storage.Attach(profile);
+            storage.Add(Entry(lap, profile, 15));
+            return Task.CompletedTask;
+        });
+        Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single((await Get(client, "category=lap")).Times).Duration);
+        Assert.Equal(1, Assert.Single((await Get(client, "category=laps")).Laps).LapCount);
+        // A different facility selection is its own leaderboard.
+        Assert.Equal(2, Assert.Single((await Get(client, $"category=laps&facilityId={PublicStatisticsTestHost.Facility}")).Laps).LapCount);
+
+        // A profile visibility change evicts cached leaderboards at once.
+        using var admin = host.App.CreateClient();
+        admin.DefaultRequestHeaders.Add("X-Test-Role", "statistics-admin");
+        using var hide = await admin.PutAsJsonAsync($"/api/statistics/profiles/{profile.UserId}",
+            new UpdateStatsProfileRequest("Rider", false));
+        Assert.Equal(HttpStatusCode.OK, hide.StatusCode);
+        Assert.Empty((await Get(client, "category=lap")).Times);
+        Assert.Empty((await Get(client, "category=laps")).Laps);
+    }
+
     private static async Task<HallOfFameDTO> Get(HttpClient client, string query)
     {
         using var response = await client.GetAsync(HallOfFameQuery.Path + "?" + query);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<HallOfFameDTO>())!;
     }
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task PostgreSql_RunningTotalsFollowEveryEntryWrite()
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres: true);
+        var config = Config("Lap");
+        var first = Profile("First");
+        var second = Profile("Second");
+        Guid moved = Guid.NewGuid(), invalidated = Guid.NewGuid(), reassigned = Guid.NewGuid(), deleted = Guid.NewGuid();
+        await host.SeedAsync(
+            Entry(config, first, 20),
+            Entry(config, first, 21, distance: 250),
+            Entry(config, first, 22, id: moved, distance: 260.5),
+            Entry(config, first, 23, id: invalidated, distance: 0),
+            Entry(config, second, 24, id: reassigned, distance: 333.33),
+            Entry(config, second, 25, id: deleted),
+            Entry(config, null, 26));
+        await AssertTotalsMatchEntriesAsync(host);
+        await AssertHoursMatchEntriesAsync(host);
+
+        // Set-based and single-row writes of every kind the recompute, validity and ownership paths make.
+        await host.MutateAsync(async storage =>
+        {
+            await storage.Database.ExecuteSqlRawAsync(
+                "INSERT INTO statistics.statistics_facility (id) VALUES ({0}) ON CONFLICT DO NOTHING; " +
+                "UPDATE statistics.statistics_entry SET facility_key = (SELECT key FROM statistics.statistics_facility WHERE id = {0}), " +
+                "distance_metres = 300 WHERE id = {1}",
+                PublicStatisticsTestHost.OtherFacility, moved);
+            await storage.Database.ExecuteSqlRawAsync(
+                "UPDATE statistics.statistics_entry SET is_valid = FALSE, invalid_reason = 0 WHERE id = {0}", invalidated);
+            await storage.Database.ExecuteSqlRawAsync(
+                "UPDATE statistics.statistics_entry SET stats_profile_user_id = {0} WHERE id = {1}", first.UserId, reassigned);
+            await storage.Database.ExecuteSqlRawAsync("DELETE FROM statistics.statistics_entry WHERE id = {0}", deleted);
+            // An entry moves to another hour: one hour loses it, the other gains it.
+            await storage.Database.ExecuteSqlRawAsync(
+                "UPDATE statistics.statistics_entry SET time_end = time_end + interval '2 hours' WHERE duration = interval '20 seconds'");
+            await storage.Database.ExecuteSqlRawAsync("UPDATE statistics.statistics_entry SET distance_metres = distance_metres");
+        });
+        await AssertTotalsMatchEntriesAsync(host);
+        await AssertHoursMatchEntriesAsync(host);
+
+        var laps = (await Get(host.App.CreateClient(), "category=laps")).Laps;
+        var lapper = Assert.Single(laps);
+        Assert.Equal(("First", 4L), (lapper.ProfileName, lapper.LapCount));
+        Assert.Equal(250 + 250 + 300 + 333.33, lapper.TotalDistanceMetres, 8);
+
+        await host.MutateAsync(storage => storage.Database.ExecuteSqlRawAsync("DELETE FROM statistics.statistics_entry"));
+        await AssertTotalsMatchEntriesAsync(host);
+        await AssertHoursMatchEntriesAsync(host);
+    }
+
+    /// <summary>The trigger-kept totals equal a fresh aggregate of the valid, profile-linked entries.</summary>
+    private static Task AssertTotalsMatchEntriesAsync(PublicStatisticsTestHost host) => host.MutateAsync(async storage =>
+    {
+        var entries = await storage.Set<StatisticsEntry>().AsNoTracking()
+            .Where(entry => entry.IsValid && entry.StatsProfileUserId != null).ToListAsync();
+        var expected = entries
+            .GroupBy(entry => (entry.StatisticsItemKey, User: entry.StatsProfileUserId!.Value, entry.FacilityKey))
+            .Select(group => (group.Key.StatisticsItemKey, group.Key.User, group.Key.FacilityKey, (long)group.Count(),
+                (long)group.Count(entry => entry.DistanceMetres is null),
+                (long)group.Count(entry => entry.DistanceMetres is > 0 and <= double.MaxValue),
+                Math.Round(group.Where(entry => entry.DistanceMetres is > 0 and <= double.MaxValue).Sum(entry => entry.DistanceMetres!.Value), 6),
+                (long)group.Count(entry => entry.DistanceMetres is { } d && !(d > 0 && d <= double.MaxValue))))
+            .OrderBy(row => row.Item1).ThenBy(row => row.Item2).ThenBy(row => row.Item3).ToList();
+        var actual = (await storage.Set<StatisticsEntryTotal>().AsNoTracking().Where(total => total.EntryCount != 0).ToListAsync())
+            .Select(total => (total.StatisticsItemKey, total.StatsProfileUserId, total.FacilityKey, total.EntryCount,
+                total.NullDistanceCount, total.PositiveDistanceCount, Math.Round((double)total.PositiveDistanceSum, 6), total.BadDistanceCount))
+            .OrderBy(row => row.Item1).ThenBy(row => row.Item2).ThenBy(row => row.Item3).ToList();
+        Assert.Equal(expected, actual);
+    });
+
+    /// <summary>The trigger-kept hours equal a fresh per-hour aggregate and best entry of the valid, profile-linked entries.</summary>
+    private static Task AssertHoursMatchEntriesAsync(PublicStatisticsTestHost host) => host.MutateAsync(async storage =>
+    {
+        var entries = await storage.Set<StatisticsEntry>().AsNoTracking()
+            .Where(entry => entry.IsValid && entry.StatsProfileUserId != null).ToListAsync();
+        var expected = entries
+            .GroupBy(entry => (entry.StatisticsItemKey, entry.FacilityKey,
+                Hour: new DateTime(entry.TimeEnd.Ticks - entry.TimeEnd.Ticks % TimeSpan.TicksPerHour, DateTimeKind.Utc),
+                User: entry.StatsProfileUserId!.Value))
+            .Select(group =>
+            {
+                return (group.Key.StatisticsItemKey, group.Key.FacilityKey, group.Key.Hour, group.Key.User, (long)group.Count(),
+                    (long)group.Count(entry => entry.DistanceMetres is null),
+                    (long)group.Count(entry => entry.DistanceMetres is > 0 and <= double.MaxValue),
+                    Math.Round(group.Where(entry => entry.DistanceMetres is > 0 and <= double.MaxValue).Sum(entry => entry.DistanceMetres!.Value), 6),
+                    (long)group.Count(entry => entry.DistanceMetres is { } d && !(d > 0 && d <= double.MaxValue)));
+            })
+            .OrderBy(row => row.Item1).ThenBy(row => row.Item2).ThenBy(row => row.Item3).ThenBy(row => row.Item4).ToList();
+        var actual = (await storage.Set<StatisticsEntryHour>().AsNoTracking().ToListAsync())
+            .Select(hour => (hour.StatisticsItemKey, hour.FacilityKey, hour.HourStart.ToUniversalTime(), hour.StatsProfileUserId, hour.EntryCount,
+                hour.NullDistanceCount, hour.PositiveDistanceCount, Math.Round((double)hour.PositiveDistanceSum, 6), hour.BadDistanceCount))
+            .OrderBy(row => row.Item1).ThenBy(row => row.Item2).ThenBy(row => row.Item3).ThenBy(row => row.Item4).ToList();
+        Assert.Equal(expected, actual);
+    });
 
     private static StatsProfile Profile(string name, bool isPublic = true) =>
         new() { UserId = Guid.NewGuid(), ProfileName = name, IsPublic = isPublic };
@@ -276,7 +449,7 @@ public sealed class HallOfFameTests
         {
             Id = id ?? Guid.NewGuid(), StatisticsItem = config.StatisticsItem, StatisticsItemConfig = config,
             StatsProfile = profile, TransponderId = Guid.NewGuid(), Duration = TimeSpan.FromSeconds(seconds),
-            Speed = (distance ?? 250d) / seconds, DistanceMetres = distance, FacilityId = facility ?? PublicStatisticsTestHost.Facility,
+            Speed = (distance ?? 250d) / seconds, DistanceMetres = distance, Facility = new() { Id = facility ?? PublicStatisticsTestHost.Facility },
             TimeStart = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
             TimeEnd = new DateTime(2026, 1, 1, 0, 0, seconds, DateTimeKind.Utc)
         };

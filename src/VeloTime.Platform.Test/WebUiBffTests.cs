@@ -36,7 +36,7 @@ public sealed partial class WebUiBffTests
         using var client = CreateClient(app);
         await client.GetAsync($"signin?role={role}");
         Assert.Equal(facilities ? HttpStatusCode.OK : HttpStatusCode.Forbidden,
-            (await client.PostAsJsonAsync("api/admin/facilities", new FacilitiesContracts.SaveFacilityRequest("Track"))).StatusCode);
+            (await client.PostAsJsonAsync("api/admin/facilities", new FacilitiesContracts.SaveFacilityRequest("Track", "Europe/Oslo"))).StatusCode);
         Assert.Equal(timing ? HttpStatusCode.OK : HttpStatusCode.Forbidden,
             (await client.PostAsJsonAsync("api/admin/timing/installations", new TimingContracts.SaveInstallationRequest(ResourceId, "agent", "Unknown", ""))).StatusCode);
         Assert.Equal(linking ? HttpStatusCode.NoContent : HttpStatusCode.Forbidden,
@@ -53,8 +53,8 @@ public sealed partial class WebUiBffTests
         Assert.Empty(await service.GetFacilitiesAsync());
         Assert.Empty(await service.GetLayoutsAsync(ResourceId));
         Assert.Empty(await service.GetInstallationsAsync());
-        Assert.Equal(ResourceId, (await service.SaveFacilityAsync(null, new("Track"))).Id);
-        Assert.Equal("Renamed", (await service.SaveFacilityAsync(ResourceId, new("Renamed"))).Name);
+        Assert.Equal(ResourceId, (await service.SaveFacilityAsync(null, new("Track", "Europe/Oslo"))).Id);
+        Assert.Equal("Renamed", (await service.SaveFacilityAsync(ResourceId, new("Renamed", "Europe/Oslo"))).Name);
         var startId = Guid.NewGuid(); var endId = Guid.NewGuid();
         var layout = new FacilitiesContracts.SaveCourseLayoutRequest([new(startId, "Start"), new(endId, "End")], [new(Guid.NewGuid(), startId, endId, 250)]);
         Assert.Equal(ResourceId, (await service.CreateLayoutAsync(ResourceId, layout)).Id);
@@ -88,7 +88,7 @@ public sealed partial class WebUiBffTests
         await using var app = await CreateAppAsync();
         using var client = CreateClient(app, antiforgery: false);
         await client.GetAsync("signin?role=velotime-admin");
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("api/admin/facilities", new FacilitiesContracts.SaveFacilityRequest("Track"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("api/admin/facilities", new FacilitiesContracts.SaveFacilityRequest("Track", "Europe/Oslo"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"api/admin/coursepoints/{ResourceId}/timing-link", new FacilitiesContracts.SetCoursePointTimingLinkRequest(null))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"api/admin/timing/installations/{ResourceId}/points", new TimingContracts.SaveTimingPointRequest("loop", "Finish"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.DeleteAsync($"api/admin/facilities/{ResourceId}")).StatusCode);
@@ -324,36 +324,10 @@ public sealed partial class WebUiBffTests
         Assert.Equal(8, proxy.Calls.Count);
     }
 
-    [Fact]
-    public async Task StatisticsEndpoint_ForwardsPagination()
-    {
-        var cursor = new DateTime(2026, 10, 22, 12, 0, 0, DateTimeKind.Utc);
-        var statistics = PlatformServiceTests.TestProxy.Create<IStatisticsService>((_, arguments) =>
-        {
-            Assert.Equal(cursor, arguments[0]);
-            Assert.Equal(true, arguments[1]);
-            Assert.Equal(25, arguments[2]);
-            return new[] { new SampleView { TransponderLabel = "rider", StartPoint = "Start", EndPoint = "Finish" } };
-        });
-        var builder = WebApplication.CreateBuilder();
-        builder.WebHost.UseTestServer();
-        builder.Services.AddSingleton(statistics);
-        await using var app = builder.Build();
-        app.MapGroup("/api").MapStatisticsEndpoints();
-        await app.StartAsync();
-        using var client = app.GetTestClient();
-
-        var response = await client.GetAsync($"/api/statistics/samples?cursor={Uri.EscapeDataString(cursor.ToString("O"))}&isNextPage=true&pageSize=25");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("rider", Assert.Single((await response.Content.ReadFromJsonAsync<SampleView[]>())!).TransponderLabel);
-    }
-
     [Theory]
     [InlineData("facilities")]
     [InlineData("facilities/fa886b15-035b-43fe-984a-04c8ce566122/layouts")]
     [InlineData("layouts/fa886b15-035b-43fe-984a-04c8ce566122")]
-    [InlineData("statistics/samples")]
     public async Task PublicReads_DoNotRequireLogin(string path)
     {
         await using var app = await CreateAppAsync();
@@ -461,19 +435,6 @@ public sealed partial class WebUiBffTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    [Theory]
-    [InlineData("pageSize=0")]
-    [InlineData("pageSize=-1")]
-    [InlineData("cursor=invalid")]
-    [InlineData("isNextPage=invalid")]
-    public async Task StatisticsEndpoint_RejectsInvalidPagination(string query)
-    {
-        await using var app = await CreateAppAsync();
-        using var client = CreateClient(app);
-        using var response = await client.GetAsync("api/statistics/samples?" + query);
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-    }
-
     [Fact]
     public async Task BestResultsHttpService_ForwardsFiltersAnonymouslyAndReturnsNamedRows()
     {
@@ -540,23 +501,6 @@ public sealed partial class WebUiBffTests
         await Assert.ThrowsAsync<HttpRequestException>(() => new StatisticsHttpService(client).GetBestResultsAsync());
     }
 
-    [Fact]
-    public async Task StatisticsHttpService_ForwardsPaginationAndReturnsSamples()
-    {
-        var cursor = new DateTime(2026, 10, 22, 12, 0, 0, DateTimeKind.Utc);
-        var statistics = PlatformServiceTests.TestProxy.Create<IStatisticsService>((_, arguments) =>
-        {
-            Assert.Equal(cursor, arguments[0]);
-            Assert.Equal(true, arguments[1]);
-            Assert.Equal(17, arguments[2]);
-            Assert.IsType<CancellationToken>(arguments[3]);
-            return Array.Empty<SampleView>();
-        });
-        await using var app = await CreateAppAsync(statistics);
-        using var client = CreateClient(app);
-        Assert.Empty(await new StatisticsHttpService(client).GetSamplesAsync(cursor, true, 17));
-    }
-
     [Theory]
     [InlineData(404, 404)]
     [InlineData(403, 403)]
@@ -567,10 +511,10 @@ public sealed partial class WebUiBffTests
             throw new VeloTime.Module.Statistics.Client.ApiException("secret", upstreamStatus, "secret upstream body", null!, null!));
         await using var app = await CreateAppAsync(statistics);
         using var client = CreateClient(app);
-        using var response = await client.GetAsync("api/statistics/samples");
+        using var response = await client.GetAsync("api/statistics/best-results");
         Assert.Equal(expectedStatus, (int)response.StatusCode);
         Assert.DoesNotContain("secret", await response.Content.ReadAsStringAsync());
-        await Assert.ThrowsAsync<HttpRequestException>(() => new StatisticsHttpService(client).GetSamplesAsync(null, false, 10));
+        await Assert.ThrowsAsync<HttpRequestException>(() => new StatisticsHttpService(client).GetBestResultsAsync());
     }
 
     [Fact]
@@ -641,6 +585,9 @@ public sealed partial class WebUiBffTests
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1893456000), view.ExpiresAt);
     }
 
+    /// <summary>Signs in a facility moderator: <c>entries.moderate</c> on one facility only.</summary>
+    internal const string FacilityModeratorSignIn = "signin?grant=entries.moderate|facility|aaaaaaaa-0000-0000-0000-000000000001";
+
     private static async Task<WebApplication> CreateAppAsync(IStatisticsService? statistics = null, IStatisticsAdministrationService? administration = null, IInfrastructureAdministrationService? infrastructure = null, IAuthDebugService? authDebug = null,
         ITransponderManagementService? transponders = null, ITransponderOwnerService? owners = null,
         ITransponderStatusService? status = null, VeloTime.Module.Profiles.Client.IProfilesClient? profiles = null, IAdminLookupService? lookups = null)
@@ -662,6 +609,9 @@ public sealed partial class WebUiBffTests
                 new Claim("iss", "https://issuer.test"), new Claim("sub", "rider"), new Claim("sid", "session")], "Cookies");
             if (context.Request.Query.TryGetValue("role", out var role))
                 identity.AddClaim(new Claim("realm_access", System.Text.Json.JsonSerializer.Serialize(new { roles = new[] { role.ToString() } })));
+            // Facility grants in the snapshot claim format: grant=entries.moderate|facility|{id} (repeatable).
+            foreach (var grant in context.Request.Query["grant"])
+                identity.AddClaim(new Claim(VeloTime.Module.Access.Interface.AccessClaims.ClaimType, grant!));
             await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
             return Results.NoContent();
         });
@@ -695,7 +645,8 @@ public sealed partial class WebUiBffTests
             throw new NotSupportedException("Admin lookups require an explicit test response.")));
         services.AddSingleton(owners ?? PlatformServiceTests.TestProxy.Create<ITransponderOwnerService>((_, _) =>
             throw new NotSupportedException("Owner lookups require an explicit test response.")));
-        services.AddSingleton(statistics ?? PlatformServiceTests.TestProxy.Create<IStatisticsService>((_, _) => Array.Empty<SampleView>()));
+        services.AddSingleton(statistics ?? PlatformServiceTests.TestProxy.Create<IStatisticsService>((_, _) =>
+            throw new NotSupportedException("Statistics reads require an explicit test response.")));
         services.AddSingleton(administration ?? PlatformServiceTests.TestProxy.Create<IStatisticsAdministrationService>((method, _) => method.Name switch
         {
             nameof(IStatisticsAdministrationService.GetItemsAsync) => (IReadOnlyList<StatisticsItemDTO>)Array.Empty<StatisticsItemDTO>(),
@@ -734,7 +685,7 @@ public sealed partial class WebUiBffTests
         }));
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((method, _) => method.Name switch
         {
-            nameof(IFacilityService.GetFacilitiesAsync) => Array.Empty<FacilityView>(),
+            nameof(IFacilityService.GetFacilitiesAsync) or nameof(IFacilityService.GetVisibleFacilitiesAsync) => Array.Empty<FacilityView>(),
             nameof(IFacilityService.GetFacilityLayoutsAsync) => Array.Empty<CourseLayoutView>(),
             nameof(IFacilityService.GetCourseLayoutDetailAsync) => new CourseLayoutDetailView { Id = ResourceId, Segments = [] },
             nameof(IFacilityService.GetInstallationsAsync) => new[] { new InstallationView { Id = ResourceId } },

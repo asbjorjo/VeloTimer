@@ -1,0 +1,124 @@
+/* VeloTime design tokens ("Track lines"): fonts and CSS custom properties, no framework.
+   Colour scheme: light by default; dark when the document (or any element) carries data-vt-theme="dark" or the
+   class vt-theme-dark; with no data-vt-theme on <html>, the browser's prefers-color-scheme decides.
+   The scheme colours are mirrored in VeloTimePalette.cs (a test keeps them identical).
+   Fonts are self-hosted (SIL OFL, see fonts/). */
+@font-face {
+    font-family: "Inter";
+    font-style: normal;
+    font-display: swap;
+    font-weight: 100 900;
+    src: url("fonts/inter-latin-wght-normal.woff2") format("woff2-variations");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: "Inter";
+    font-style: normal;
+    font-display: swap;
+    font-weight: 100 900;
+    src: url("fonts/inter-latin-ext-wght-normal.woff2") format("woff2-variations");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face { font-family: "Barlow Semi Condensed"; font-style: normal; font-display: swap; font-weight: 500; src: url("fonts/barlow-semi-condensed-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Semi Condensed"; font-style: normal; font-display: swap; font-weight: 600; src: url("fonts/barlow-semi-condensed-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Semi Condensed"; font-style: normal; font-display: swap; font-weight: 700; src: url("fonts/barlow-semi-condensed-latin-700-normal.woff2") format("woff2"); }
+
+/* Brand, type and shape: the same in both schemes. */
+:root {
+    --vt-track-blue: #1F4FE0;
+    --vt-sprint-red: #E5322D;
+    --vt-azure: #12A5D6;
+    --vt-timber: #C98A4B;
+    --vt-ink: #111827;
+    --vt-gold: #E8B931;
+    --vt-silver: #C3CAD6;
+    --vt-bronze: var(--vt-timber);
+    --vt-stripe: linear-gradient(90deg, var(--vt-track-blue) 0 33.3%, var(--vt-sprint-red) 33.3% 66.6%, var(--vt-azure) 66.6%);
+    --vt-font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --vt-font-display: "Barlow Semi Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+    --vt-radius: 8px;
+    --vt-radius-card: 12px;
+    --vt-appbar-height: 64px;
+}
+
+/* Light scheme. */
+:root, [data-vt-theme="light"], .vt-theme-light {
+    --vt-primary: #1F4FE0;
+    --vt-on-primary: #FFFFFF;
+    --vt-secondary: #E5322D;
+    --vt-tertiary: #12A5D6;
+    --vt-info: #12A5D6;
+    --vt-success: #16A34A;
+    --vt-warning: #D97706;
+    --vt-error: #DC2626;
+    --vt-bg: #F6F7FB;
+    --vt-bg-gray: #F5F5F5;
+    --vt-surface: #FFFFFF;
+    --vt-text: #111827;
+    --vt-text-muted: #5B6475;
+    --vt-text-disabled: #00000060;
+    --vt-icon: #5B6475;
+    --vt-line: #E3E6EF;
+    --vt-hover: #5B64750F;
+    --vt-row-hover: #EEF2FD;
+    --vt-appbar: #111827;
+    --vt-on-appbar: #FFFFFF;
+}
+
+/* Dark scheme: chosen explicitly, or by the browser when the document has not chosen. */
+[data-vt-theme="dark"], .vt-theme-dark {
+    --vt-primary: #6C8CFF;
+    --vt-on-primary: #FFFFFF;
+    --vt-secondary: #FF6A5C;
+    --vt-tertiary: #4CC9F0;
+    --vt-info: #4CC9F0;
+    --vt-success: #4ADE80;
+    --vt-warning: #FBBF24;
+    --vt-error: #F87171;
+    --vt-bg: #0B1020;
+    --vt-bg-gray: #27272F;
+    --vt-surface: #141A2E;
+    --vt-text: #E6E9F2;
+    --vt-text-muted: #9AA3B8;
+    --vt-text-disabled: #FFFFFF33;
+    --vt-icon: #9AA3B8;
+    --vt-line: #252D45;
+    --vt-hover: #9AA3B80F;
+    --vt-row-hover: #1B2340;
+    --vt-appbar: #141A2E;
+    --vt-on-appbar: #FFFFFF;
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-vt-theme]) {
+        --vt-primary: #6C8CFF;
+        --vt-on-primary: #FFFFFF;
+        --vt-secondary: #FF6A5C;
+        --vt-tertiary: #4CC9F0;
+        --vt-info: #4CC9F0;
+        --vt-success: #4ADE80;
+        --vt-warning: #FBBF24;
+        --vt-error: #F87171;
+        --vt-bg: #0B1020;
+        --vt-bg-gray: #27272F;
+        --vt-surface: #141A2E;
+        --vt-text: #E6E9F2;
+        --vt-text-muted: #9AA3B8;
+        --vt-text-disabled: #FFFFFF33;
+        --vt-icon: #9AA3B8;
+        --vt-line: #252D45;
+        --vt-hover: #9AA3B80F;
+        --vt-row-hover: #1B2340;
+        --vt-appbar: #141A2E;
+        --vt-on-appbar: #FFFFFF;
+    }
+}
+
+/* Status tones used by chips, tiles, banners and loop strips. */
+:root, [data-vt-theme], .vt-theme-light, .vt-theme-dark {
+    --vt-tone-neutral: var(--vt-text-muted);
+    --vt-tone-success: var(--vt-success);
+    --vt-tone-warning: var(--vt-warning);
+    --vt-tone-error: var(--vt-error);
+    --vt-tone-info: var(--vt-info);
+    --vt-tone-live: var(--vt-sprint-red);
+}

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Client;
+using VeloTime.TestSupport;
 using VeloTime.WebUI.Mud.Client.ViewModel;
 using VeloTime.WebUI.Mud.Services;
 using Directory = VeloTime.WebUI.KeycloakAdmin;
@@ -61,10 +62,10 @@ public sealed class TransponderOwnerServiceTests
     }
 
     [Theory]
-    [InlineData(AdministrationAuthorization.FacilitiesPermission, true)]
-    [InlineData(AdministrationAuthorization.FacilitiesPermission, false)]
-    [InlineData(AdministrationAuthorization.StatisticsPermission, true)]
-    [InlineData(AdministrationAuthorization.StatisticsPermission, false)]
+    [InlineData(LegacyTestAccess.FacilitiesPermission, true)]
+    [InlineData(LegacyTestAccess.FacilitiesPermission, false)]
+    [InlineData(LegacyTestAccess.StatisticsPermission, true)]
+    [InlineData(LegacyTestAccess.StatisticsPermission, false)]
     public async Task DomainAdministrators_ResolveNamesWithoutGainingSearch(string permission, bool httpRequest)
     {
         using var context = new TestContext(
@@ -297,13 +298,13 @@ public sealed class TransponderOwnerServiceTests
         internal TransponderOwnerService Service { get; }
 
         internal TestContext(IStatisticsClient statistics, Directory.IKeycloakAdminClient accounts, bool administration = true,
-            bool httpRequest = true, string permission = AdministrationAuthorization.TimingPermission)
+            bool httpRequest = true, string permission = LegacyTestAccess.TimingPermission)
         {
             var principal = new ClaimsPrincipal(new ClaimsIdentity([
-                new Claim(ClaimTypes.NameIdentifier, OwnerId.ToString()),
-                .. administration ? new[] { new Claim(AdministrationAuthorization.PermissionClaimType, permission) } : []
+                new Claim("sub", OwnerId.ToString()),
+                .. administration ? new[] { new Claim(LegacyTestAccess.PermissionClaimType, permission) } : []
             ], "test"));
-            services = new ServiceCollection().AddLogging().AddAdministrationAuthorization().BuildServiceProvider();
+            services = new ServiceCollection().AddLogging().AddAdministrationAuthorization().UseLegacyTestAccess().BuildServiceProvider();
             var accessor = new HttpContextAccessor { HttpContext = httpRequest ? new DefaultHttpContext { User = principal } : null };
             Service = new TransponderOwnerService(statistics, accounts, accessor, new TestStateProvider(principal),
                 services.GetRequiredService<IAuthorizationService>());

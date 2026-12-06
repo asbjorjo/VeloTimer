@@ -26,7 +26,7 @@ public sealed partial class WebUiBffTests
             });
             await using var app = await CreateAppAsync(administration: administration);
             using var client = CreateClient(app);
-            await client.GetAsync("signin?role=statistics-admin");
+            await client.GetAsync(FacilityModeratorSignIn);
             var browser = new StatisticsAdministrationHttpService(client);
             foreach (var sort in Enum.GetValues<AdminStatisticsEntriesSort>())
             foreach (var order in Enum.GetValues<AdminStatisticsEntriesSortOrder>())

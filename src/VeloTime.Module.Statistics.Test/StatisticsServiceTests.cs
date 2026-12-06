@@ -1,3 +1,4 @@
+using VeloTime.TestSupport;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
@@ -59,13 +60,13 @@ public sealed partial class StatisticsServiceTests
 
         var entry = Assert.Single(Derive(config, first, completion));
 
-        Assert.Equal(config.Id, entry.StatisticsItemConfigId);
-        Assert.Equal(config.StatisticsItem.Id, entry.StatisticsItemId);
+        Assert.Equal(config.Key, entry.StatisticsItemConfigKey);
+        Assert.Equal(config.StatisticsItem.Key, entry.StatisticsItemKey);
         Assert.Equal(time, entry.TimeStart);
         Assert.Equal(completion.TimeEnd, entry.TimeEnd);
         Assert.Equal(TimeSpan.FromSeconds(50), entry.Duration);
         Assert.Equal(400d / 50, entry.Speed, precision: 8);
-        Assert.Equal(facilityId, entry.FacilityId);
+        Assert.Equal(StatisticsTestKeys.FacilityKey(facilityId), entry.FacilityKey);
         Assert.Equal(DeterministicId.SimpleEntry(config.Id, first.StartPassingId, completion.EndPassingId), entry.Id);
     }
 
@@ -180,7 +181,7 @@ public sealed partial class StatisticsServiceTests
         if (hasPreviousLapAtAnotherFacility)
             samples.Add(CreateSample(transponderId, redPoint, finishPoint, time.AddSeconds(-30), time.AddSeconds(-24), Guid.NewGuid()));
 
-        var entry = Assert.Single(Derive(config, samples), e => e.FacilityId == facilityId);
+        var entry = Assert.Single(Derive(config, samples), e => e.FacilityKey == StatisticsTestKeys.FacilityKey(facilityId));
 
         AssertCompletedEntry(entry, config, time, time.AddSeconds(6), facilityId);
     }
@@ -200,8 +201,8 @@ public sealed partial class StatisticsServiceTests
 
         var entry = Assert.Single(EntryDerivation.Multi(aggregate, StatisticsDurationBounds.Unbounded, [secondEntry, firstEntry]));
 
-        Assert.Equal(aggregate.Id, entry.StatisticsItemConfigId);
-        Assert.Equal(aggregate.StatisticsItem.Id, entry.StatisticsItemId);
+        Assert.Equal(aggregate.Key, entry.StatisticsItemConfigKey);
+        Assert.Equal(aggregate.StatisticsItem.Key, entry.StatisticsItemKey);
         Assert.Equal(timeStart, entry.TimeStart);
         Assert.Equal(finalEnd, entry.TimeEnd);
         Assert.Equal(TimeSpan.FromSeconds(20), entry.Duration);
@@ -226,7 +227,43 @@ public sealed partial class StatisticsServiceTests
         var entry = Assert.Single(EntryDerivation.Multi(aggregate, StatisticsDurationBounds.Unbounded, [first, second, elsewhere]));
 
         Assert.False(entry.IsValid);
-        Assert.Equal(facilityId, entry.FacilityId);
+        Assert.Equal(StatisticsTestKeys.FacilityKey(facilityId), entry.FacilityKey);
+    }
+
+    [Fact]
+    public void SessionBest_KeepsFastestValidWindowPerFacilityAndManualDecisions()
+    {
+        var transponderId = Guid.NewGuid();
+        var facilityId = Guid.NewGuid();
+        var parent = CreateSimpleConfig(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Parent", 100);
+        var aggregate = CreateMultiConfig(parent, 2, "Two laps", 200);
+        var time = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        // Laps of 12, 10, 9 and 11 s: windows of 22, 19 and 20 s. The 19 s window is manually invalidated.
+        var laps = new[] { 12, 10, 9, 11 }.Aggregate(new List<StatisticsEntry>(), (list, seconds) =>
+        {
+            var start = list.Count == 0 ? time : list[^1].TimeEnd;
+            list.Add(CreateEntry(transponderId, parent, start, start.AddSeconds(seconds), facilityId));
+            return list;
+        });
+        var elsewhereFacility = Guid.NewGuid();
+        var elsewhere = CreateEntry(transponderId, parent, time.AddMinutes(5), time.AddMinutes(5).AddSeconds(30), elsewhereFacility);
+        var elsewhereSecond = CreateEntry(transponderId, parent, elsewhere.TimeEnd, elsewhere.TimeEnd.AddSeconds(30), elsewhereFacility);
+        elsewhereSecond.IsValid = false;
+        var windows = EntryDerivation.Multi(aggregate, StatisticsDurationBounds.Unbounded, [.. laps, elsewhere, elsewhereSecond]);
+        Assert.Equal(4, windows.Count);
+        var manual = windows.Single(window => window.Duration == TimeSpan.FromSeconds(19));
+        manual.IsValid = false;
+        manual.InvalidReason = Interface.Data.StatisticsEntryInvalidReason.ManuallyInvalidated;
+
+        var kept = EntryDerivation.SessionBest(windows);
+
+        Assert.Equal(3, kept.Count);
+        Assert.Contains(manual, kept);
+        Assert.Contains(kept, window => window.FacilityKey == StatisticsTestKeys.FacilityKey(facilityId) && window.IsValid && window.Duration == TimeSpan.FromSeconds(20));
+        // No valid window at the other facility: its fastest window still stands for the session.
+        Assert.False(Assert.Single(kept, window => window.FacilityKey == elsewhere.FacilityKey).IsValid);
+        Assert.Equal(kept.OrderBy(window => window.TimeEnd).ThenBy(window => window.Id), kept);
+        Assert.Equal(kept, EntryDerivation.SessionBest(windows.Reverse()));
     }
 
     private static IReadOnlyList<StatisticsEntry> Derive(SimpleStatisticsItemConfig config, params IEnumerable<Sample> samples) =>
@@ -255,20 +292,20 @@ public sealed partial class StatisticsServiceTests
             Duration = timeEnd - timeStart,
             Distance = 50,
             Speed = 50 / (timeEnd - timeStart).TotalSeconds,
-            FacilityId = facilityId
+            FacilityKey = StatisticsTestKeys.FacilityKey(facilityId)
         };
     }
 
     private static void AssertCompletedEntry(StatisticsEntry entry, SimpleStatisticsItemConfig config,
         DateTime timeStart, DateTime timeEnd, Guid facilityId)
     {
-        Assert.Equal(config.Id, entry.StatisticsItemConfigId);
-        Assert.Equal(config.StatisticsItem.Id, entry.StatisticsItemId);
+        Assert.Equal(config.Key, entry.StatisticsItemConfigKey);
+        Assert.Equal(config.StatisticsItem.Key, entry.StatisticsItemKey);
         Assert.Equal(timeStart, entry.TimeStart);
         Assert.Equal(timeEnd, entry.TimeEnd);
         Assert.Equal(timeEnd - timeStart, entry.Duration);
         Assert.Equal(config.StatisticsItem.Distance / (timeEnd - timeStart).TotalSeconds, entry.Speed, precision: 8);
-        Assert.Equal(facilityId, entry.FacilityId);
+        Assert.Equal(StatisticsTestKeys.FacilityKey(facilityId), entry.FacilityKey);
         Assert.True(entry.IsValid);
     }
 
@@ -279,7 +316,8 @@ public sealed partial class StatisticsServiceTests
             Id = id,
             CoursePointStart = startPoint,
             CoursePointEnd = endPoint,
-            StatisticsItem = new StatisticsItem { Id = Guid.NewGuid(), Name = name, Distance = distance },
+            Key = StatisticsTestKeys.NextKey(),
+            StatisticsItem = new StatisticsItem { Id = Guid.NewGuid(), Key = StatisticsTestKeys.NextKey(), Name = name, Distance = distance },
             StatisticsItemId = Guid.NewGuid()
         };
     }
@@ -292,7 +330,8 @@ public sealed partial class StatisticsServiceTests
             ParentConfig = parent,
             ParentConfigId = parent.Id,
             Repetitions = repetitions,
-            StatisticsItem = new StatisticsItem { Id = Guid.NewGuid(), Name = name, Distance = distance },
+            Key = StatisticsTestKeys.NextKey(),
+            StatisticsItem = new StatisticsItem { Id = Guid.NewGuid(), Key = StatisticsTestKeys.NextKey(), Name = name, Distance = distance },
             StatisticsItemId = Guid.NewGuid()
         };
     }
@@ -304,14 +343,14 @@ public sealed partial class StatisticsServiceTests
             Id = Guid.NewGuid(),
             TransponderId = transponderId,
             StatisticsItem = config.StatisticsItem,
-            StatisticsItemId = config.StatisticsItem.Id,
+            StatisticsItemKey = config.StatisticsItem.Key,
             StatisticsItemConfig = config,
-            StatisticsItemConfigId = config.Id,
+            StatisticsItemConfigKey = config.Key,
             TimeStart = timeStart,
             TimeEnd = timeEnd,
             Duration = timeEnd - timeStart,
             Speed = config.StatisticsItem.Distance / (float)(timeEnd - timeStart).TotalSeconds,
-            FacilityId = facilityId
+            FacilityKey = StatisticsTestKeys.FacilityKey(facilityId)
         };
     }
 

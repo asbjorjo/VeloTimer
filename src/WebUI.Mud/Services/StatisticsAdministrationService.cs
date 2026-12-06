@@ -1,8 +1,8 @@
 using System.Net;
 using System.Globalization;
 using System.Text.Json;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Statistics.Client;
-using VeloTime.Module.Common;
 using VeloTime.WebUI.Mud.Client.Services;
 using Contracts = VeloTime.Module.Statistics.Interface.Data;
 using TimingContracts = VeloTime.Module.Timing.Interface.Data;
@@ -14,7 +14,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 {
     public Task<StatisticsEntryContributionsDTO> GetEntryContributionsAsync(Guid entryId, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.EntriesModerate, cancellationToken);
         AdminStatisticsEntrySamplesDTO response;
         Contracts.AdminStatisticsSampleDTO[] samples;
         try
@@ -87,7 +87,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
     public async Task<IReadOnlyDictionary<Guid, string>> GetCoursePointNamesAsync(IReadOnlyList<Guid> coursePointIds,
         CancellationToken cancellationToken = default)
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.References, cancellationToken);
         if (coursePointIds is null || coursePointIds.Count > 1000 || coursePointIds.Contains(Guid.Empty))
             throw new HttpRequestException("Supply at most 1000 nonempty course-point IDs.", null, HttpStatusCode.BadRequest);
         try
@@ -124,7 +124,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 
     public Task<Contracts.AdminStatisticsEntriesPageDTO> ListEntriesAsync(Contracts.GetAdminStatisticsEntriesRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.EntriesModerate, cancellationToken);
         var page = await client.ListAdminStatisticsEntriesAsync(request.FacilityId, request.StatisticsItemId,
             request.StatisticsItemConfigId, request.TransponderId, request.IsValid,
             request.Cursor is { } cursor ? StatisticsEntriesQuery.EncodeCursor(cursor) : null,
@@ -138,7 +138,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 
     public Task<Contracts.AdminStatisticsEntryDTO> SetManualInvalidationAsync(Guid id, Contracts.StatisticsEntryManualInvalidationRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.EntriesModerate, cancellationToken);
         var entry = await client.SetStatisticsEntryManualInvalidationAsync(id, new StatisticsEntryManualInvalidationRequest
         {
             IsManuallyInvalidated = request.IsManuallyInvalidated, Note = request.Note
@@ -179,7 +179,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             entry.SpeedMetresPerSecond is { } speed && double.IsFinite(speed) ? speed : null,
             entry.IsValid, entry.InvalidReason is { } reason ? (Contracts.StatisticsEntryInvalidReason)reason : null,
             entry.IsManuallyInvalidated, entry.ManualInvalidationChangedByUserId, entry.ManualInvalidationChangedAtUtc,
-            entry.ManualInvalidationNote);
+            entry.ManualInvalidationNote, entry.RiderHidden, entry.DernyPaced);
     }
 
     public Task<IReadOnlyList<Contracts.StatisticsItemDTO>> GetItemsAsync(CancellationToken cancellationToken = default) =>
@@ -191,7 +191,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
     private async Task<IReadOnlyList<Contracts.StatisticsItemDTO>> GetItemsCoreAsync(CancellationToken cancellationToken)
     {
         var snapshots = await cache.GetAdminAsync(
-            AdministrationAuthorization.StatisticsPolicy, "statistics-admin-items", "statistics-item-distance-mode-v2",
+            AccessPolicies.Statistics, "statistics-admin-items", "statistics-item-distance-mode-v2",
             (IStatisticsClient factoryClient, CancellationToken token) => Execute(async () =>
                 (await factoryClient.ListStatisticsItemsAsync(token)
                     ?? throw new InvalidDataException("The statistics item list is missing."))
@@ -203,7 +203,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
     private async Task<IReadOnlyList<Contracts.StatisticsConfigurationDTO>> GetConfigurationsCoreAsync(CancellationToken cancellationToken)
     {
         var snapshots = await cache.GetAdminAsync(
-            AdministrationAuthorization.StatisticsPolicy, "statistics-admin-configurations", "all-configurations-required-points-v3",
+            AccessPolicies.Statistics, "statistics-admin-configurations", "all-configurations-required-points-v3",
             (IStatisticsClient factoryClient, CancellationToken token) => Execute(async () =>
                 (await factoryClient.ListStatisticsConfigurationsAsync(null, token)
                     ?? throw new InvalidDataException("The statistics configuration list is missing."))
@@ -213,15 +213,47 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         return snapshots.Select(snapshot => snapshot.ToContract()).ToArray();
     }
 
+    public Task<IReadOnlyList<Contracts.StatisticsConfigurationVersionDTO>> GetConfigurationVersionsAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
+        var versions = await client.ListStatisticsConfigurationVersionsAsync(id, cancellationToken)
+            ?? throw new InvalidDataException("The statistics configuration versions are missing.");
+        return (IReadOnlyList<Contracts.StatisticsConfigurationVersionDTO>)versions.Select(version => MapVersion(version, id)).ToArray();
+    });
+
+    private static Contracts.StatisticsConfigurationVersionDTO MapVersion(StatisticsConfigurationVersionDTO version, Guid configurationId)
+    {
+        if (version is null || version.Id == Guid.Empty || version.StatisticsItemConfigId != configurationId ||
+            version.StatisticsItemId == Guid.Empty || !Enum.IsDefined((Contracts.StatisticsDistanceMode)version.DistanceMode) ||
+            (version.ValidFromUtc is { } from && version.ValidToUtc is { } to && to <= from))
+            throw new InvalidDataException("The statistics configuration version is invalid.");
+        var required = version.RequiredCoursePoints is { } requirements
+            ? new Contracts.StatisticsRequiredCoursePoints(requirements.CourseLayoutId,
+                requirements.CoursePointIds?.ToArray() ?? throw new InvalidDataException("The statistics configuration version is invalid."))
+            : null;
+        return new Contracts.StatisticsConfigurationVersionDTO(version.Id, version.StatisticsItemConfigId, version.StatisticsItemId,
+            version.ValidFromUtc?.UtcDateTime, version.ValidToUtc?.UtcDateTime, version.Distance,
+            (Contracts.StatisticsDistanceMode)version.DistanceMode,
+            StatisticsDurationTransport.Parse(version.ItemMinDuration), StatisticsDurationTransport.Parse(version.ItemMaxDuration),
+            StatisticsDurationTransport.Parse(version.MinDuration), StatisticsDurationTransport.Parse(version.MaxDuration),
+            version.CoursePointStart, version.CoursePointEnd, required, version.ParentConfigId, version.Repetitions)
+        {
+            SessionBestOnly = version.SessionBestOnly,
+            CreatedAtUtc = version.CreatedAtUtc?.UtcDateTime
+        };
+    }
+
     public Task SaveItemAsync(Guid? id, Contracts.SaveStatisticsItemRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
         var body = new SaveStatisticsItemRequest
         {
             Name = request.Name, Description = request.Description, Distance = request.Distance,
             DistanceMode = (int?)request.DistanceMode,
             MinDuration = StatisticsDurationTransport.Format(request.MinDuration),
-            MaxDuration = StatisticsDurationTransport.Format(request.MaxDuration)
+            MaxDuration = StatisticsDurationTransport.Format(request.MaxDuration),
+            EffectiveFromUtc = id.HasValue ? Utc(request.EffectiveFromUtc) : null,
+            ApplyToAllHistory = id.HasValue && request.ApplyToAllHistory == true ? true : null
         };
         var response = await cache.WriteAndInvalidateAsync(
             () => id.HasValue ? client.UpdateStatisticsItemAsync(id.Value, body, cancellationToken) : client.CreateStatisticsItemAsync(body, cancellationToken),
@@ -232,7 +264,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 
     public Task DeleteItemAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
         await AdministrationClientCall.ExecuteNoContent(() => client.DeleteStatisticsItemAsync(id, cancellationToken));
         await cache.InvalidateTagAsync(DefinitionsTag, "deleting a statistics item");
         return true;
@@ -240,18 +272,22 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 
     public Task SaveConfigurationAsync(Guid? id, Contracts.SaveStatisticsConfigurationRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
         var body = new SaveStatisticsConfigurationRequest
         {
             StatisticsItemId = request.StatisticsItemId, Type = (int)request.Type, CoursePointStart = request.CoursePointStart,
             CoursePointEnd = request.CoursePointEnd, ParentConfigId = request.ParentConfigId, Repetitions = request.Repetitions,
+            SessionBestOnly = request.SessionBestOnly,
             MinDuration = StatisticsDurationTransport.Format(request.MinDuration),
             MaxDuration = StatisticsDurationTransport.Format(request.MaxDuration),
             RequiredCoursePoints = request.RequiredCoursePoints is { } requirements ? new StatisticsRequiredCoursePoints
             {
                 CourseLayoutId = requirements.CourseLayoutId,
                 CoursePointIds = requirements.CoursePointIds?.ToArray()
-            } : null
+            } : null,
+            ValidFromUtc = id.HasValue ? null : Utc(request.ValidFromUtc),
+            EffectiveFromUtc = id.HasValue ? Utc(request.EffectiveFromUtc) : null,
+            ApplyToAllHistory = id.HasValue && request.ApplyToAllHistory == true ? true : null
         };
         var response = await cache.WriteAndInvalidateAsync(
             () => id.HasValue ? client.UpdateStatisticsConfigurationAsync(id.Value, body, cancellationToken) : client.CreateStatisticsConfigurationAsync(body, cancellationToken),
@@ -264,11 +300,16 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 
     public Task DeleteConfigurationAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
         await AdministrationClientCall.ExecuteNoContent(() => client.DeleteStatisticsConfigurationAsync(id, cancellationToken));
         await cache.InvalidateTagAsync(DefinitionsTag, "deleting a statistics configuration");
         return true;
     });
+
+    /// <summary>An effective instant as UTC; an unspecified kind is already UTC (the contract's convention).</summary>
+    private static DateTimeOffset? Utc(DateTime? value) => value is { } time
+        ? new DateTimeOffset(time.Kind == DateTimeKind.Local ? time.ToUniversalTime() : DateTime.SpecifyKind(time, DateTimeKind.Utc))
+        : null;
 
     private static Contracts.StatisticsItemDTO Map(StatisticsItemDTO item, Guid? expectedId = null)
     {
@@ -299,12 +340,16 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         return new Contracts.StatisticsConfigurationDTO(config.Id, config.StatisticsItemId, (Contracts.StatisticsConfigurationType)config.Type,
             config.CoursePointStart, config.CoursePointEnd, config.ParentConfigId, config.Repetitions,
             StatisticsDurationTransport.Parse(config.MinDuration), StatisticsDurationTransport.Parse(config.MaxDuration))
-        { RequiredCoursePoints = StatisticsRequiredPointsTransport.Map(config) };
+        {
+            RequiredCoursePoints = StatisticsRequiredPointsTransport.Map(config),
+            SessionBestOnly = (Contracts.StatisticsConfigurationType)config.Type == Contracts.StatisticsConfigurationType.Multi
+                ? config.SessionBestOnly ?? false : null
+        };
     }
 
     public Task<Contracts.RecomputeOverviewDTO> GetRecomputeOverviewAsync(CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
         var overview = await client.GetStatisticsRecomputeOverviewAsync(cancellationToken)
             ?? throw new InvalidDataException("The statistics recompute overview is missing.");
         var backlog = overview.Backlog ?? throw new InvalidDataException("The statistics recompute backlog is missing.");
@@ -318,7 +363,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
 
     public Task<Contracts.RecomputeJobDTO> CreateRecomputeJobAsync(Contracts.CreateRecomputeJobRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.StatisticsPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
         try
         {
             return MapJob(await client.CreateStatisticsRecomputeJobAsync(new CreateRecomputeJobRequest
@@ -331,6 +376,18 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         {
             throw new HttpRequestException(message, exception, HttpStatusCode.BadRequest);
         }
+    });
+
+    public Task<Contracts.DatabaseStorageDTO> GetDatabaseStorageAsync(CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
+        var storage = await client.GetDatabaseStorageAsync(cancellationToken)
+            ?? throw new InvalidDataException("The database storage report is missing.");
+        return new Contracts.DatabaseStorageDTO(storage.DatabaseBytes, (storage.Tables ?? []).Select(table =>
+            new Contracts.DatabaseTableSizeDTO(table.Schema ?? "", table.Table ?? "", table.TotalBytes, table.HeapBytes,
+                table.IndexBytes, table.ToastBytes, table.EstimatedRows,
+                (table.Indexes ?? []).Select(index => new Contracts.DatabaseIndexSizeDTO(index.Name ?? "", index.Bytes)).ToArray()))
+            .ToArray());
     });
 
     private static Contracts.RecomputeJobDTO MapJob(RecomputeJobDTO? job)

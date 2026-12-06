@@ -3,6 +3,7 @@ using SlimMessageBus.Host.AzureServiceBus;
 using SlimMessageBus.Host.Outbox;
 using SlimMessageBus.Host.Outbox.PostgreSql.DbContext;
 using VeloTime.Agent.Interface;
+using VeloTime.Module.Common.Operations;
 using VeloTime.Agent.Interface.Messages.Control;
 using VeloTime.Module.Timing.Interface.Messages;
 using VeloTime.Module.Timing.Storage;
@@ -14,6 +15,13 @@ public static class TimingOutboxExtensions
     public const string Topic = "velotime-timing";
 
     /// <summary>How long a command to an agent stays deliverable; an offline agent must not act on stale commands.</summary>
+    /// <summary>Configuration key for the outbox poll batch size (<see cref="DefaultPollBatchSize"/> when unset).</summary>
+    public const string PollBatchSizeKey = "Messaging:Outbox:PollBatchSize";
+    public const int DefaultPollBatchSize = 100;
+    // At most one Service Bus bulk chunk (MaxMessagesPerTransaction = 100) per topic per poll: SlimMessageBus keeps sending
+    // later chunks after a failed one, so a larger poll could let later events overtake a failure.
+    public const int MaxPollBatchSize = 100;
+
     public static readonly TimeSpan AgentCommandTimeToLive = TimeSpan.FromMinutes(15);
 
     /// <summary>
@@ -21,8 +29,10 @@ public static class TimingOutboxExtensions
     /// Timing.Api and Timing.Processor both write to and dispatch from the same outbox table,
     /// so both hosts must be able to produce every message type that either of them enqueues.
     /// </summary>
-    public static MessageBusBuilder AddTimingEventsWithOutbox(this MessageBusBuilder mbb)
+    public static MessageBusBuilder AddTimingEventsWithOutbox(this MessageBusBuilder mbb, int pollBatchSize = DefaultPollBatchSize)
     {
+        if (pollBatchSize is < 1 or > MaxPollBatchSize)
+            throw new ArgumentOutOfRangeException(nameof(pollBatchSize), $"The Timing outbox poll batch size must be between 1 and {MaxPollBatchSize}.");
         mbb.Produce<TransponderOwnershipChanged>(producer => producer
             .DefaultTopic(Topic)
             .WithModifier((message, transportMessage) =>
@@ -68,18 +78,24 @@ public static class TimingOutboxExtensions
         {
             options.PostgreSqlSettings.DatabaseSchemaName = "timing";
             options.MaintainSequence = true;
-            // A failed oldest event must not be overtaken by a later event in the same batch.
-            options.PollBatchSize = 1;
+            // Each poll locks the oldest events in timestamp order and sends them per topic as Service Bus batches.
+            // The bulk send reports only a delivered prefix: the first failed batch stops the rest, and the failed
+            // events and every later one on that topic stay pending, so a failed oldest event is never overtaken.
+            options.PollBatchSize = pollBatchSize;
             options.PollIdleSleep = TimeSpan.FromSeconds(5);
             options.MaxDeliveryAttempts = int.MaxValue;
+            // Delivered messages are purged an hour after they were written; pending ones are never touched. Each run
+            // deletes in batches until nothing old is left. A short age matters during replays, which write millions of
+            // rows within hours (after the dev legacy replays, three-day retention held 1.2M delivered rows, 1.1 GiB, in timing).
             options.MessageCleanup = new OutboxMessageCleanupSettings
             {
                 Enabled = true,
-                BatchSize = 100,
-                Age = TimeSpan.FromDays(3),
-                Interval = TimeSpan.FromHours(1)
+                BatchSize = 1000,
+                Age = TimeSpan.FromHours(1),
+                Interval = TimeSpan.FromMinutes(10)
             };
         });
+        mbb.AddOutboxDeliveryMetrics("timing");
         return mbb;
     }
 }

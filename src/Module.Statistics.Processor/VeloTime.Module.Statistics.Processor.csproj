@@ -11,7 +11,7 @@
     <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0</ContainerBaseImage>
     <IsPublishable>True</IsPublishable>
     <EnableSdkContainerSupport>True</EnableSdkContainerSupport>
-	<Version>2.1.0-alpha.90</Version>
+	<Version>2.3.0</Version>
 	<ContainerRepository>asbjorjo/velotime-module-statistics-processor</ContainerRepository>
 	<ContainerImageTag>$(Version)</ContainerImageTag>
   </PropertyGroup>
@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Module.Facilities.Client\VeloTime.Module.Facilities.Client.csproj" />
+    <ProjectReference Include="..\Module.Notifications.Client\VeloTime.Module.Notifications.Client.csproj" />
     <ProjectReference Include="..\Module.Statistics\VeloTime.Module.Statistics.csproj" />
     <ProjectReference Include="..\Module.Timing.Client\VeloTime.Module.Timing.Client.csproj" />
     <ProjectReference Include="..\ServiceDefaults\VeloTime.ServiceDefaults.csproj" />

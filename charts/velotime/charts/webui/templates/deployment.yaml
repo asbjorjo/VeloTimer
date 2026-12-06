@@ -1,1 +1,1 @@
-{{ include "velotime.deployment" . -}}
+{{ include "velotime.deployment" . }}

@@ -35,6 +35,7 @@ using ZiggyCreatures.Caching.Fusion.Serialization.SystemTextJson;
 using StatisticsMetrics = VeloTime.Module.Statistics.Metrics;
 using TimingMetrics = VeloTime.Module.Timing.Metrics;
 using StatisticsSample = VeloTime.Module.Statistics.Model.Sample;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Workers.Test.ReplaySafe;
 
@@ -104,7 +105,7 @@ internal sealed class CurrentPipelineWorld : IPipelineWorld
 
     public static async Task<IPipelineWorld> CreateAsync(Redelivery redelivery)
     {
-        var admin = Environment.GetEnvironmentVariable(RequirementFactAttribute.PostgresVariable)
+        var admin = IntegrationEnvironment.Get(RequirementFactAttribute.PostgresVariable)
                     ?? throw new InvalidOperationException($"{RequirementFactAttribute.PostgresVariable} is not set.");
         var world = new CurrentPipelineWorld(admin, redelivery);
         world.timing = await world.CreateDatabaseAsync("timing");
@@ -353,15 +354,17 @@ internal sealed class CurrentPipelineWorld : IPipelineWorld
             passings = await db.Set<Passing>().CountAsync();
         }
         await using var stats = StatisticsDb();
+        var facilities = await FacilityIdsAsync(stats);
+        var items = await ItemIdsAsync(stats);
         var samples = (await stats.Set<StatisticsSample>().AsNoTracking().ToListAsync())
             .Select(s => new SampleRow(s.Id, Name(riders, s.TransponderId), Name(coursePointNames, s.CoursePointStartId),
                 Name(coursePointNames, s.CoursePointEndId), Utc(s.TimeStart), Utc(s.TimeEnd), s.Distance,
-                Name(facilityNames, s.FacilityId)))
+                Name(facilityNames, facilities[s.FacilityKey])))
             .ToList();
         var entries = (await stats.Set<StatisticsEntry>().AsNoTracking().ToListAsync())
-            .Select(e => new EntryRow(e.Id, Name(riders, e.TransponderId), Name(itemNames, e.StatisticsItemId),
+            .Select(e => new EntryRow(e.Id, Name(riders, e.TransponderId), Name(itemNames, items[e.StatisticsItemKey]),
                 Utc(e.TimeStart), Utc(e.TimeEnd), e.Duration, e.DistanceMetres, e.IsValid, e.InvalidReason?.ToString(),
-                e.ManualInvalidationNote, Name(facilityNames, e.FacilityId)))
+                e.ManualInvalidationNote, Name(facilityNames, facilities[e.FacilityKey])))
             .ToList();
         return new PipelineSnapshot(samples, entries, passings);
     }
@@ -376,10 +379,17 @@ internal sealed class CurrentPipelineWorld : IPipelineWorld
                 .ToDictionary(t => t.Id, t => names.GetValueOrDefault(t.SystemId, t.SystemId));
         }
         await using var stats = StatisticsDb();
+        var items = await ItemIdsAsync(stats);
         return (await stats.Set<ManualDecisionReview>().AsNoTracking().OrderBy(r => r.CreatedAtUtc).ThenBy(r => r.Id).ToListAsync())
-            .Select(r => new ManualDecisionReviewRow(r.EntryId, Name(riders, r.TransponderId), Name(itemNames, r.StatisticsItemId), r.Note ?? ""))
+            .Select(r => new ManualDecisionReviewRow(r.EntryId, Name(riders, r.TransponderId), Name(itemNames, items[r.StatisticsItemKey]), r.Note ?? ""))
             .ToList();
     }
+
+    private static Task<Dictionary<short, Guid>> FacilityIdsAsync(StatisticsDbContext stats) =>
+        stats.Set<StatisticsFacility>().AsNoTracking().ToDictionaryAsync(f => f.Key, f => f.Id);
+
+    private static Task<Dictionary<int, Guid>> ItemIdsAsync(StatisticsDbContext stats) =>
+        stats.Set<StatisticsItem>().AsNoTracking().ToDictionaryAsync(i => i.Key, i => i.Id);
 
     // ---- Message handling -------------------------------------------------------------------
 
@@ -483,7 +493,9 @@ internal sealed class CurrentPipelineWorld : IPipelineWorld
 
     private StatisticsRecomputeService RecomputeService(StatisticsDbContext db) => new(db, History(),
         new StatisticsOwnershipService(db, new NoOwners()),
-        Microsoft.Extensions.Options.Options.Create(new StatisticsRecomputeOptions()), new StatisticsMetrics(Meters),
+        Microsoft.Extensions.Options.Options.Create(new StatisticsRecomputeOptions()),
+        Microsoft.Extensions.Options.Options.Create(new VeloTime.Module.Statistics.Service.Live.RiderLiveOptions()),
+        new RecordingRiderLiveHints(), new StatisticsMetrics(Meters),
         NullLogger<StatisticsRecomputeService>.Instance);
 
     /// <summary>The owners' history read straight from their databases, where production reads their APIs.</summary>

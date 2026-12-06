@@ -21,7 +21,7 @@ public static class EntryDerivation
     {
         var item = config.StatisticsItem ?? throw new ArgumentException("The configuration must include its item.", nameof(config));
         var entries = new Dictionary<Guid, StatisticsEntry>();
-        foreach (var group in samples.GroupBy(s => (s.TransponderId, s.FacilityId)))
+        foreach (var group in samples.GroupBy(s => (s.TransponderId, s.FacilityKey)))
         {
             var session = group.ToList();
             var completions = session.Where(s => s.CoursePointEndId == config.CoursePointEnd)
@@ -56,7 +56,7 @@ public static class EntryDerivation
             .FirstOrDefault();
         if (start is null) return null;
         return Create(config, bounds, completion.TransponderId, start.StartPassingId, start.TimeStart,
-            completion.EndPassingId, completion.TimeEnd, completion.FacilityId, checkpointsSatisfied: true);
+            completion.EndPassingId, completion.TimeEnd, completion.FacilityKey, checkpointsSatisfied: true);
     }
 
     /// <summary>
@@ -70,7 +70,7 @@ public static class EntryDerivation
         var result = OrderedCourseAttempt.Evaluate(Evidence(session, start.Time, completion.TimeEnd).Select(Edge),
             start.Time, completion.TimeEnd, config.CoursePointStart, config.CoursePointEnd, config.RequiredCoursePointIds);
         return Create(config, bounds, completion.TransponderId, start.PassingId, start.Time,
-            completion.EndPassingId, completion.TimeEnd, completion.FacilityId, result.RequiredCoursePointsSatisfied);
+            completion.EndPassingId, completion.TimeEnd, completion.FacilityKey, result.RequiredCoursePointsSatisfied);
     }
 
     /// <summary>
@@ -128,7 +128,7 @@ public static class EntryDerivation
         if (!MatchesLoopDistance(total, loop))
             return Reject(rejections, "lap sample distances do not equal exactly one closed-loop distance", completion, config);
         return Create(config, bounds, completion.TransponderId, start.PassingId, start.Time, completion.EndPassingId,
-            completion.TimeEnd, completion.FacilityId, ordered.RequiredCoursePointsSatisfied, loop);
+            completion.TimeEnd, completion.FacilityKey, ordered.RequiredCoursePointsSatisfied, loop);
     }
 
     /// <summary>
@@ -137,6 +137,7 @@ public static class EntryDerivation
     /// it (ordered by end, then ID; invalid parents are never skipped). The window is valid only when exactly
     /// that many parents of the same transponder and facility lie within it and all are valid.
     /// Callers pass one session's entries, so windows never span sessions (decision §6.3).
+    /// <paramref name="config"/> must include its item and its parent configuration's key.
     /// </summary>
     public static IReadOnlyList<StatisticsEntry> Multi(MultiStatisticsItemConfig config, StatisticsDurationBounds bounds,
         IEnumerable<StatisticsEntry> parentEntries)
@@ -144,8 +145,8 @@ public static class EntryDerivation
         var item = config.StatisticsItem ?? throw new ArgumentException("The configuration must include its item.", nameof(config));
         if (config.Repetitions <= 0) return [];
         var entries = new Dictionary<Guid, StatisticsEntry>();
-        foreach (var group in parentEntries.Where(e => e.StatisticsItemConfigId == config.ParentConfigId)
-                     .GroupBy(e => (e.TransponderId, e.FacilityId)))
+        foreach (var group in parentEntries.Where(e => e.StatisticsItemConfigKey == config.ParentConfig.Key)
+                     .GroupBy(e => (e.TransponderId, e.FacilityKey)))
         {
             var newestFirst = group.OrderByDescending(e => e.TimeEnd).ThenByDescending(e => e.Id).ToList();
             for (var i = 0; i + config.Repetitions <= newestFirst.Count; i++)
@@ -162,9 +163,9 @@ public static class EntryDerivation
                 {
                     Id = id,
                     TransponderId = group.Key.TransponderId,
-                    FacilityId = group.Key.FacilityId,
-                    StatisticsItemId = item.Id,
-                    StatisticsItemConfigId = config.Id,
+                    FacilityKey = group.Key.FacilityKey,
+                    StatisticsItemKey = item.Key,
+                    StatisticsItemConfigKey = config.Key,
                     TimeStart = first.TimeStart,
                     TimeEnd = last.TimeEnd,
                     Duration = duration,
@@ -175,6 +176,27 @@ public static class EntryDerivation
             }
         }
         return [.. entries.Values.OrderBy(e => e.TimeEnd).ThenBy(e => e.Id)];
+    }
+
+    /// <summary>
+    /// The windows a <see cref="MultiStatisticsItemConfig.SessionBestOnly"/> configuration keeps from one session's
+    /// <see cref="Multi"/> windows (with manual decisions already carried): per transponder and facility, the
+    /// fastest valid window, or the fastest window when none is valid. Manually invalidated windows are kept too,
+    /// so their decisions survive and the next fastest valid window takes over as the session's best.
+    /// Ties go to the earlier end, then the lower ID, so a recompute keeps the same window.
+    /// </summary>
+    public static IReadOnlyList<StatisticsEntry> SessionBest(IEnumerable<StatisticsEntry> windows)
+    {
+        var kept = new List<StatisticsEntry>();
+        foreach (var group in windows.GroupBy(e => (e.TransponderId, e.FacilityKey)))
+        {
+            var manual = group.Where(e => e.InvalidReason == StatisticsEntryInvalidReason.ManuallyInvalidated).ToList();
+            var best = group.Where(e => e.IsValid).OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).FirstOrDefault()
+                ?? group.Except(manual).OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).FirstOrDefault();
+            kept.AddRange(manual);
+            if (best is not null) kept.Add(best);
+        }
+        return [.. kept.OrderBy(e => e.TimeEnd).ThenBy(e => e.Id)];
     }
 
     private readonly record struct AttemptStartPoint(DateTime Time, Guid PassingId);
@@ -206,7 +228,7 @@ public static class EntryDerivation
         && a.CoursePointStartId == b.CoursePointStartId && a.CoursePointEndId == b.CoursePointEndId;
 
     private static StatisticsEntry Create(SimpleStatisticsItemConfig config, StatisticsDurationBounds bounds, Guid transponderId,
-        Guid startPassingId, DateTime start, Guid endPassingId, DateTime end, Guid facilityId, bool checkpointsSatisfied,
+        Guid startPassingId, DateTime start, Guid endPassingId, DateTime end, short facilityKey, bool checkpointsSatisfied,
         double? distanceMetres = null)
     {
         var duration = end - start;
@@ -216,12 +238,12 @@ public static class EntryDerivation
             TransponderId = transponderId,
             TimeStart = start,
             TimeEnd = end,
-            StatisticsItemId = config.StatisticsItem.Id,
-            StatisticsItemConfigId = config.Id,
+            StatisticsItemKey = config.StatisticsItem.Key,
+            StatisticsItemConfigKey = config.Key,
             Duration = duration,
             Speed = (distanceMetres ?? config.StatisticsItem.Distance) / duration.TotalSeconds,
             DistanceMetres = distanceMetres,
-            FacilityId = facilityId,
+            FacilityKey = facilityKey,
             RequiredCoursePointsSatisfied = checkpointsSatisfied
         };
         StatisticsValidityEvaluator.Apply(entry, StatisticsValidityEvaluator.Evaluate(duration,

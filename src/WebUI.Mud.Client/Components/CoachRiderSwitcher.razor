@@ -1,0 +1,29 @@
+@* "Riders I coach" on My riding: Me or one coached rider. Renders nothing for users who coach nobody. *@
+@if (Riders.Count > 0)
+{
+    <MudSelect T="string" Value="@(Selected?.ToString("D") ?? string.Empty)" ValueChanged="Changed" Label="@L["CoachViewing"]"
+               Variant="Variant.Outlined" Dense="true" Class="vt-select-wide" ToStringFunc="Label" data-testid="coach-switcher">
+        <MudSelectItem T="string" Value="@string.Empty">@L["CoachMe"]</MudSelectItem>
+        @foreach (var rider in Riders)
+        {
+            <MudSelectItem T="string" Value="@rider.Id.ToString("D")">@Name(rider)</MudSelectItem>
+        }
+    </MudSelect>
+}
+
+@code {
+    /// <summary>The coached riders, with names; empty hides the switcher.</summary>
+    [Parameter] public IReadOnlyList<CoachedRider> Riders { get; set; } = [];
+
+    /// <summary>The rider shown, or null for the signed-in rider.</summary>
+    [Parameter] public Guid? Selected { get; set; }
+
+    [Parameter] public EventCallback<Guid?> SelectedChanged { get; set; }
+
+    private string Name(CoachedRider rider) => rider.Name ?? L["CoachRiderUnnamed"];
+
+    private string Label(string? value) =>
+        RiderSessionRoutes.ParseRider(value) is { } id ? Riders.FirstOrDefault(r => r.Id == id) is { } rider ? Name(rider) : L["CoachRiderUnnamed"] : L["CoachMe"];
+
+    private Task Changed(string? value) => SelectedChanged.InvokeAsync(RiderSessionRoutes.ParseRider(value));
+}

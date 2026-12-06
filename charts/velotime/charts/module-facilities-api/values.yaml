@@ -24,15 +24,40 @@ ports:
 - name: http
   containerPort: 8080
   protocol: TCP
+# Serve the OpenAPI document (/api/facilities/openapi/v1.json) and Swagger UI (/api/facilities/swagger/). The
+# document is public; keep it off in production.
+openApi:
+  enabled: false
+# Apps (docs/app-developer-guide.md) read facilities, layouts and course points on the API host. Off by default: a
+# cluster that opts in sets parentRefs and the API hostname, which must not be the WebUI host, where the BFF serves
+# its own /api/facilities. Only anonymous GET reads go out; everything else stays in the cluster.
 httpRoute:
-  enabled: true
+  enabled: false
   parentRefs:
   - name: gateway
   rules:
   - matches:
     - path:
         type: PathPrefix
-        value: /api/facilities
+        value: /api/facilities/facility
+      method: GET
+    - path:
+        type: PathPrefix
+        value: /api/facilities/coursepoint
+      method: GET
+    - path:
+        type: Exact
+        value: /api/facilities/subscriptions
+      method: GET
+    # API docs; they answer 404 unless openApi.enabled.
+    - path:
+        type: PathPrefix
+        value: /api/facilities/openapi
+      method: GET
+    - path:
+        type: PathPrefix
+        value: /api/facilities/swagger
+      method: GET
 service:
   type: ClusterIP
   port: 80

@@ -1,0 +1,137 @@
+@using System.Globalization
+@using VeloTime.Module.Statistics.Interface.Data
+@inject IStatisticsAdministrationService Administration
+@implements IDisposable
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.subtitle1" Class="mb-1 vt-wrap">@Title</MudText>
+        <MudText Typo="Typo.body2" Class="mb-4 mud-text-secondary">@L["ConfigurationHistoryHelp"]</MudText>
+        @if (_loading)
+        {
+            <LoadState Loading="true" Rows="3" />
+        }
+        else if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error">@_error</MudAlert>
+        }
+        else if (_versions.Count == 0)
+        {
+            <MudText>@L["NoConfigurationVersions"]</MudText>
+        }
+        else
+        {
+            <MudStack Spacing="3">
+                @foreach (var row in Rows())
+                {
+                    <MudPaper Outlined="true" Class="pa-3" data-testid="configuration-version">
+                        <div class="d-flex flex-wrap align-center gap-2 mb-2">
+                            <MudText Typo="Typo.subtitle2">@Period(row.Version)</MudText>
+                            @if (row.Version.ValidToUtc is null)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Text">@L["ConfigurationVersionCurrent"]</MudChip>
+                            }
+                        </div>
+                        @if (row.Version.CreatedAtUtc is { } recorded)
+                        {
+                            <MudText Typo="Typo.caption" Class="d-block mb-2">@L["ConfigurationVersionRecorded", Settings.Timestamp(recorded)]</MudText>
+                        }
+                        <MudGrid Spacing="0">
+                            @foreach (var value in row.Values)
+                            {
+                                <MudItem xs="12" sm="5" Class="pt-2"><MudText Typo="Typo.body2" Class="mud-text-secondary">@value.Label</MudText></MudItem>
+                                <MudItem xs="12" sm="7" Class="pt-sm-2 pb-2 pb-sm-0 d-flex flex-wrap align-center gap-2">
+                                    <MudText Typo="Typo.body2" Class="vt-wrap">@value.Text</MudText>
+                                    @if (value.Changed)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ma-0">@L["ConfigurationVersionChanged"]</MudChip>
+                                    }
+                                </MudItem>
+                            }
+                        </MudGrid>
+                    </MudPaper>
+                }
+            </MudStack>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Close()">@L["Close"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter, EditorRequired] public Guid ConfigurationId { get; set; }
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    /// <summary>Dialogs render outside the layout's display-settings cascade, so the page passes its settings.</summary>
+    [Parameter, EditorRequired] public EffectiveDisplaySettings Settings { get; set; } = EffectiveDisplaySettings.Unresolved;
+    [Parameter, EditorRequired] public Func<Guid?, string> PointName { get; set; } = _ => "";
+    [Parameter, EditorRequired] public Func<Guid?, string> ParentName { get; set; } = _ => "";
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<StatisticsConfigurationVersionDTO> _versions = [];
+    private bool _loading = true;
+    private string? _error;
+
+    private sealed record VersionValue(string Label, string Text, bool Changed);
+    private sealed record VersionRow(StatisticsConfigurationVersionDTO Version, IReadOnlyList<VersionValue> Values);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { _versions = await Administration.GetConfigurationVersionsAsync(ConfigurationId, _lifetime.Token); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = L["ConfigurationVersionsLoadFailed"]; }
+        finally { _loading = false; }
+    }
+
+    /// <summary>Newest first; each value is marked when it differs from the version before it.</summary>
+    private IEnumerable<VersionRow> Rows()
+    {
+        var ordered = _versions.OrderBy(version => version.ValidFromUtc ?? DateTime.MinValue).ToList();
+        var rows = new List<VersionRow>(ordered.Count);
+        IReadOnlyList<(string Label, string Text)>? previous = null;
+        foreach (var version in ordered)
+        {
+            var values = Values(version);
+            rows.Add(new(version, values.Select(value => new VersionValue(value.Label, value.Text,
+                previous?.FirstOrDefault(old => old.Label == value.Label) is { Label: not null } old && old.Text != value.Text)).ToList()));
+            previous = values;
+        }
+        rows.Reverse();
+        return rows;
+    }
+
+    private List<(string Label, string Text)> Values(StatisticsConfigurationVersionDTO version)
+    {
+        var values = new List<(string, string)>
+        {
+            (L["Distance"], version.DistanceMode == StatisticsDistanceMode.CourseLayout ? L["StatisticsFromCourseLayout"] : Settings.Distance(version.Distance)),
+            (L["ConfigurationVersionItemLimits"], Range(version.ItemMinDuration, version.ItemMaxDuration)),
+            (L["ConfigurationVersionLimits"], Range(version.MinDuration, version.MaxDuration))
+        };
+        if (version.ParentConfigId is null)
+        {
+            values.Add((L["StartCoursepoint"], PointName(version.CoursePointStart)));
+            values.Add((L["EndCoursepoint"], PointName(version.CoursePointEnd)));
+            values.Add((L["ConfigurationVersionRequiredPoints"], version.RequiredCoursePoints?.CoursePointIds is { Count: > 0 } required
+                ? string.Join(", ", required.Select(id => PointName(id))) : L["None"]));
+        }
+        else
+        {
+            values.Add((L["SimpleParentConfiguration"], ParentName(version.ParentConfigId)));
+            values.Add((L["Repetitions"], version.Repetitions?.ToString(CultureInfo.CurrentCulture) ?? "-"));
+            values.Add((L["SessionBestOnly"], version.SessionBestOnly == true ? L["ConfigurationVersionYes"] : L["ConfigurationVersionNo"]));
+        }
+        return values;
+    }
+
+    private string Range(TimeSpan? minimum, TimeSpan? maximum) => minimum is null && maximum is null
+        ? L["ThresholdUnbounded"]
+        : $"{(minimum is { } min ? Settings.Duration(min) : L["ThresholdUnbounded"].Value)} — {(maximum is { } max ? Settings.Duration(max) : L["ThresholdUnbounded"].Value)}";
+
+    private string Period(StatisticsConfigurationVersionDTO version) => L["ConfigurationVersionPeriod",
+        version.ValidFromUtc is { } from ? Settings.Timestamp(from) : L["ConfigurationVersionStartOfHistory"].Value,
+        version.ValidToUtc is { } to ? Settings.Timestamp(to) : L["ConfigurationVersionNoEnd"].Value];
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

@@ -34,8 +34,10 @@ public static class StartupExtensions
         services.AddScoped<LoopStatusService>();
         services.AddScoped<LoopHealthQuery>();
         services.AddScoped<LoopHealthService>();
+        services.AddScoped<TranspondersSeenService>();
         services.AddScoped<TransponderService>();
         services.AddScoped<PassingReplayRequestService>();
+        services.AddScoped<AgentRegistrationService>();
         
         services.AddSingleton<Metrics>();
 

@@ -31,13 +31,17 @@ services:
       agent-db:
         condition: service_healthy
     environment:
-      # Must stay velotimer-v1: Timing keys the installation and its timing points on it.
+      # Must stay velotimer-v1: Timing keys the installation and its timing points on it. The agent checks that the
+      # enrollment code belongs to this ID.
       VELOTIME_AGENT: velotimer-v1
       Legacy__TrackSlug: ${LEGACY_TRACK_SLUG:-sola-arena}
       Legacy__CutoverUtc: ${LEGACY_CUTOVER_UTC:-}
       ConnectionStrings__velotimerdb: ${VELOTIMER_V1_DB:?set VELOTIMER_V1_DB in .env}
       ConnectionStrings__AgentDb: Host=agent-db;Port=5432;Database=agent;Username=agent;Password=${AGENT_DB_PASSWORD}
-      ConnectionStrings__MessageBus: ${MESSAGE_BUS:?set MESSAGE_BUS in .env}
+      # Enrollment (docs/agent-onboarding-plan.md): the agent trades the code for its own secret on first start and
+      # keeps it in the agent store, then fetches short-lived Service Bus tokens from the Timing API.
+      Agent__ApiUrl: ${VELOTIME_API_URL:?set VELOTIME_API_URL in .env}
+      Agent__EnrollmentCode: ${ENROLLMENT_CODE:-}
       # Replay tuning; the defaults are in src/Agent.Legacy/LegacyOptions.cs (LegacyDefaults).
       Agent__Replay__ChunkSize: ${REPLAY_CHUNK_SIZE:-500}
       Agent__Replay__ChunkPause: ${REPLAY_CHUNK_PAUSE:-00:00:00.100}

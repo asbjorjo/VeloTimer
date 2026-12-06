@@ -68,18 +68,20 @@ Statistics API (definition edits) ──────────▶ same, in-pro
 
 - The agent sends `PassingObservedV1 { SourcePassingId, AgentId, Time, TransponderType, TransponderId, LoopId, flags }`. `SourcePassingId` is the agent's local passing ID, derived deterministically with `VeloTime.Agent.Identity.PassingId.Create` ([#141](https://github.com/asbjorjo/VeloTimer/issues/141)). Timing deduplicates on `(AgentId, SourcePassingId)`. If the same ID arrives with a different payload, Timing rejects it and records a conflict for review (an existing confirmed decision).
 - Timing persists the `Passing` and an outbox row `PassingRecordedV1 { PassingId, InstallationId, TimingPointId, TransponderId, Time, flags }` in **one transaction**, using SlimMessageBus's PostgreSQL outbox, which Timing.Api already uses for ownership.
-- **Timing stops deriving samples for Statistics.** `TimingSampleComplete` is deleted. Timing's own `Sample` table and the "previous passing" cache are removed. `SampleEndpoint` computes adjacent pairs on read with a window function (`LAG() OVER (PARTITION BY installation, transponder ORDER BY time, id)`). This removes T2, T3 and T4 outright, because there is nothing left to get out of order.
+- **Timing stops deriving samples for Statistics.** `TimingSampleComplete` is deleted. Timing's own `Sample` table and the "previous passing" cache are removed. `SampleEndpoint` computes adjacent pairs on read with a window function (`LAG() OVER (PARTITION BY installation, transponder ORDER BY time, id)`); it was later removed with the other raw sample lists (access control phase 4). This removes T2, T3 and T4 outright, because there is nothing left to get out of order.
 - Statistics stores its own `PassingFact` copy, idempotent on `PassingId` (unique key). A duplicate delivery inserts nothing and only re-marks the same range dirty, which is harmless.
 
 ### 3.2 Recompute unit: the riding session
 
-A **session** is a maximal run of one transponder's passings at one facility in which consecutive passings are less than `SessionGap` apart. `SessionGap` is configurable, defaulting to 30 minutes. Sessions are small (tens to a few hundred passings), and no lap, required-point attempt or Multi window spans one. So "recompute the session(s) overlapping [t₀, t₁)" is cheap, and it is always correct.
+A **session** is a maximal run of one transponder's passings at one facility in which consecutive passings are less than `SessionGap` apart. `SessionGap` is configurable, defaulting to 1 hour (30 minutes until 2026-12-01). Sessions are small (tens to a few hundred passings), and no lap, required-point attempt or Multi window spans one. So "recompute the session(s) overlapping [t₀, t₁)" is cheap, and it is always correct.
 
 - In-order live passing: only the tail of the current session changes. The worker recomputes from the previous passing onward, which keeps latency low.
 - Late passing: it may fall inside a session, extend one, or join two sessions. The worker recomputes the merged session.
 - Config change over [from, to): the worker recomputes every session overlapping the interval for the affected facility, timing points or item.
 
 **Decided:** Multi windows are confined to one session; no cross-session chaining. Today they can chain across arbitrary gaps.
+
+**Session best only (2026-12-01):** a Multi configuration with `SessionBestOnly` keeps, per session, transponder and facility, only the fastest valid window (the fastest window when none is valid) plus any manually invalidated windows, so a manual decision survives and the next fastest valid window becomes the session's best. It is a versioned value like `Repetitions`. The migration turned it on for every Multi configuration of an item of 3000 m or more and queued a full-history recompute; 500 m and 1000 m keep every sliding window.
 
 **Persisted (2026-11-28):** the worker stores each session in `statistics.riding_session` (transponder, facility, first and last passing, start and end time, passing count, sample count and total sample distance in metres), diff-applied in the same transaction as its samples and entries. A session's ID is UUIDv5 over its first passing (`session:v1:{passing}`), so a session growing at its tail keeps its ID; a late passing that merges two sessions keeps the earlier one's ID and deletes the later one, and a split inserts a session for the new first passing. `sample.session_id` and `statistics_entry.session_id` link derived rows to their session; they are not part of those rows' identity and have no foreign key, because a moved row can point at a session inserted later in the same transaction. A changed `SessionGap` only takes effect for ranges that are recomputed, so queue a full-history recompute after changing it.
 
@@ -155,7 +157,7 @@ Statistics does not copy config into its own tables. It reads each owner's time-
 ## 6. Decisions (all decided 2026-11-27)
 
 1. ~~Threshold versioning~~ **Decided 2026-11-27: dated limits.** Duration/speed thresholds are versioned like all other config. A new limit applies from its `ValidFrom`. Applying a limit to older history needs an explicitly backdated start, which triggers a recompute from that date.
-2. ~~`SessionGap` default~~ **Decided 2026-11-27: 30 min, configurable.**
+2. ~~`SessionGap` default~~ **Decided 2026-11-27: 30 min, configurable. Raised to 1 hour on 2026-12-01.**
 3. **Decided: Multi windows stay within one session**; no cross-session chaining.
 4. **Decided: do not merge #132.** Close it once Phase 2 lands, reusing its precision helper, fixtures and test scenarios.
 5. **Decided: no outbound result-change events** until a consumer exists.

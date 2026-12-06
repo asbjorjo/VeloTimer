@@ -183,7 +183,7 @@ public sealed class StatisticsEndpointTests(StatisticsApiFactory factory) : ICla
             storage.Add(new StatisticsEntry
             {
                 Id = Guid.NewGuid(), StatisticsItem = item, StatisticsItemConfig = config, TransponderId = Guid.NewGuid(),
-                FacilityId = Guid.NewGuid(), TimeStart = DateTime.UtcNow.AddMinutes(-1), TimeEnd = DateTime.UtcNow,
+                Facility = new() { Id = Guid.NewGuid() }, TimeStart = DateTime.UtcNow.AddMinutes(-1), TimeEnd = DateTime.UtcNow,
                 Duration = TimeSpan.FromMinutes(1), Speed = 250d / 60
             });
             await storage.SaveChangesAsync();
@@ -200,53 +200,6 @@ public sealed class StatisticsEndpointTests(StatisticsApiFactory factory) : ICla
         Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"/api/statistics/admin/configurations/{configId}")).StatusCode);
         await using var verification = factory.Services.CreateAsyncScope();
         Assert.Single(verification.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<StatisticsEntry>());
-    }
-
-    [Fact]
-    public async Task SampleEndpoint_ReturnsEmptyCursorPage()
-    {
-        using var client = factory.CreateClient();
-        var cursor = Uri.EscapeDataString(DateTime.UtcNow.AddHours(1).ToString("O"));
-
-        var response = await client.GetAsync($"/api/statistics/sample?Cursor={cursor}&IsNextPage=true&PageSize=10");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var page = await response.Content.ReadFromJsonAsync<GetSamplesResponse>();
-        Assert.NotNull(page);
-        Assert.Empty(page.Samples);
-        Assert.Null(page.Next);
-        Assert.Null(page.Previous);
-    }
-
-    [Fact]
-    public async Task SampleEndpoint_ConvertsSpeedToKilometersPerHour()
-    {
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
-            storage.Add(new Sample
-            {
-                Id = Guid.NewGuid(),
-                TimeStart = DateTime.UtcNow.AddSeconds(-10),
-                TimeEnd = DateTime.UtcNow,
-                TransponderId = Guid.NewGuid(),
-                CoursePointStartId = Guid.NewGuid(),
-                CoursePointEndId = Guid.NewGuid(),
-                Duration = TimeSpan.FromSeconds(10),
-                Distance = 50,
-                Speed = 5,
-                FacilityId = Guid.NewGuid()
-            });
-            await storage.SaveChangesAsync();
-        }
-
-        using var client = factory.CreateClient();
-        var response = await client.GetAsync("/api/statistics/sample");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var page = await response.Content.ReadFromJsonAsync<GetSamplesResponse>();
-        Assert.NotNull(page);
-        Assert.Equal(18, Assert.Single(page.Samples).Speed);
     }
 
     [Fact]

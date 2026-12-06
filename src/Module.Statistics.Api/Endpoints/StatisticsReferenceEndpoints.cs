@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Storage;
@@ -9,11 +10,12 @@ internal static class StatisticsReferenceEndpoints
 {
     internal static void MapStatisticsReferenceEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var references = endpoints.MapGroup("/references").RequireAuthorization(AdministrationAuthorization.ReferencePolicy);
+        var references = endpoints.MapGroup("/references").RequireAuthorization(AccessPolicies.References);
         references.MapGet("/facilities/{id:guid}/dependencies", async (Guid id, StatisticsDbContext storage, CancellationToken cancellationToken) =>
         {
-            var count = await storage.Set<Sample>().CountAsync(sample => sample.FacilityId == id, cancellationToken) +
-                await storage.Set<StatisticsEntry>().CountAsync(entry => entry.FacilityId == id, cancellationToken);
+            var count = await storage.Set<Sample>().CountAsync(sample => storage.Set<StatisticsFacility>()
+                    .Any(facility => facility.Id == id && facility.Key == sample.FacilityKey), cancellationToken) +
+                await storage.Set<StatisticsEntry>().CountAsync(entry => entry.Facility.Id == id, cancellationToken);
             return Results.Ok(new DependencySummary(count, $"This facility has {count} recorded statistics sample(s) or result(s)."));
         }).Produces<DependencySummary>();
         references.MapGet("/coursepoints/{id:guid}/dependencies", async (Guid id, StatisticsDbContext storage, CancellationToken cancellationToken) =>

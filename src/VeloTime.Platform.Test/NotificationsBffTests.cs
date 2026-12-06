@@ -15,6 +15,8 @@ using VeloTime.Module.Notifications.Interface;
 using VeloTime.Module.Notifications.Interface.Data;
 using VeloTime.WebUI.Mud.Endpoints;
 using VeloTime.WebUI.Mud.Notifications;
+using VeloTime.Module.Common;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Platform.Test;
 
@@ -44,7 +46,7 @@ public sealed class NotificationsBffTests
             parameter.Name?.Equals("sid", StringComparison.OrdinalIgnoreCase) == true);
         AssertSignature("HideNotificationAsync", "id", "body", "cancellationToken");
         AssertSignature("UnhideNotificationAsync", "id", "cancellationToken");
-        AssertSignature("GetActiveNotificationsAsync", "cancellationToken");
+        AssertSignature("GetActiveNotificationsAsync", "facilityId", "cancellationToken");
 
         void AssertSignature(string methodName, params string[] expected) =>
             Assert.Contains(clientMethods.Where(method => method.Name == methodName),
@@ -296,8 +298,8 @@ public sealed class NotificationsBffTests
             options.Events.OnRedirectToLogin = context => { context.Response.StatusCode = 401; return Task.CompletedTask; };
             options.Events.OnRedirectToAccessDenied = context => { context.Response.StatusCode = 403; return Task.CompletedTask; };
         });
-        builder.Services.AddAuthorization(options => options.AddPolicy("Notifications.Admin", policy =>
-            policy.RequireAuthenticatedUser().RequireClaim("velotime_permission", "velotime.admin")));
+        builder.Services.AddAdministrationAuthorization();
+        builder.Services.UseLegacyTestAccess();
         builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
         var app = builder.Build();
         app.UseAuthentication(); app.UseAuthorization(); app.UseAntiforgery();
@@ -305,7 +307,7 @@ public sealed class NotificationsBffTests
         {
             var claims = new List<Claim> { new("sub", "rider"), new("iss", "https://identity.invalid"),
                 new(ClaimTypes.NameIdentifier, "rider") };
-            claims.Add(new("velotime_permission", admin ? "velotime.admin" : "velotime.facilities.admin"));
+            claims.Add(new(LegacyTestAccess.PermissionClaimType, admin ? LegacyTestAccess.GlobalPermission : LegacyTestAccess.FacilitiesPermission));
             await http.SignInAsync(new ClaimsPrincipal(new ClaimsIdentity(claims, "Cookies")));
             return Results.NoContent();
         });

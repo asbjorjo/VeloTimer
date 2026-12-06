@@ -1,6 +1,9 @@
 namespace VeloTime.Module.Facilities.Interface.Data;
 
-public sealed record SaveFacilityRequest(string Name);
+/// <param name="TimeZone">Required IANA time zone id, for example Europe/Oslo.</param>
+/// <param name="LiveTiming">Whether riders and coaches may follow live times from this facility. Left out, a new
+/// facility has it on and an update keeps the current setting.</param>
+public sealed record SaveFacilityRequest(string Name, string TimeZone, bool? LiveTiming = null);
 public sealed record SaveCoursePointRequest(Guid Id, string Name);
 public sealed record SaveCourseSegmentRequest(Guid Id, Guid StartId, Guid EndId, double Length);
 public sealed record SaveCourseLayoutRequest(IReadOnlyList<SaveCoursePointRequest> Points, IReadOnlyList<SaveCourseSegmentRequest> Segments);

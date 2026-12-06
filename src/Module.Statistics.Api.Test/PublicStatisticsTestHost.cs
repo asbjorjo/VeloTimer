@@ -8,6 +8,7 @@ using Npgsql;
 using VeloTime.Module.Statistics.Api.Endpoints;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Storage;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Statistics.Api.Test;
 
@@ -18,6 +19,11 @@ namespace VeloTime.Module.Statistics.Api.Test;
 internal sealed class PublicStatisticsTestHost : IAsyncDisposable
 {
     public const string PostgreSqlEnvironment = "VELOTIMER_PUBLIC_STATISTICS_POSTGRES";
+    /// <summary>The CI integration job's Statistics admin connection, used when the specific variable is unset.</summary>
+    public const string CiPostgreSqlEnvironment = "VELOTIME_TEST_STATISTICS_POSTGRES";
+
+    public static string? PostgreSqlAdminConnection =>
+        IntegrationEnvironment.FirstOf(PostgreSqlEnvironment, CiPostgreSqlEnvironment);
     public static readonly Guid Facility = Guid.Parse("10000000-0000-0000-0000-000000000001");
     public static readonly Guid OtherFacility = Guid.Parse("10000000-0000-0000-0000-000000000002");
     public static readonly Guid Start = Guid.Parse("20000000-0000-0000-0000-000000000001");
@@ -25,12 +31,13 @@ internal sealed class PublicStatisticsTestHost : IAsyncDisposable
     public readonly PointDependencies Points = new();
     public readonly SqlCapture Sql = new();
     private StatisticsApiFactory root = null!;
+    public TestFacilityVisibilityState Visibility => root.Visibility;
     public WebApplicationFactory<Program> App { get; private set; } = null!;
     private string? adminConnection;
     private string? database;
 
     public static async Task<PublicStatisticsTestHost> CreateAsync(bool postgres = false,
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null, int hallOfFameCacheSeconds = 0)
     {
         var host = new PublicStatisticsTestHost();
         try
@@ -38,8 +45,8 @@ internal sealed class PublicStatisticsTestHost : IAsyncDisposable
             string? connection = null;
             if (postgres)
             {
-                host.adminConnection = Environment.GetEnvironmentVariable(PostgreSqlEnvironment)
-                    ?? throw new InvalidOperationException($"Set {PostgreSqlEnvironment} to an isolated test PostgreSQL server.");
+                host.adminConnection = PostgreSqlAdminConnection
+                    ?? throw new InvalidOperationException($"Set {PostgreSqlEnvironment} or {CiPostgreSqlEnvironment} to an isolated test PostgreSQL server.");
                 host.database = "velotimer_public_tests_" + Guid.NewGuid().ToString("N");
                 await using var admin = new NpgsqlConnection(host.adminConnection);
                 await admin.OpenAsync();
@@ -56,7 +63,8 @@ internal sealed class PublicStatisticsTestHost : IAsyncDisposable
             host.Points.Facilities[End] = Facility;
             host.Points.Names[Start] = "Start";
             host.Points.Names[End] = "Finish";
-            host.root = new StatisticsApiFactory { PostgreSqlConnectionString = connection };
+            host.root = new StatisticsApiFactory { PostgreSqlConnectionString = connection, PublicLeaderboardCacheSeconds = hallOfFameCacheSeconds };
+            host.root.Visibility.Known = () => host.Points.Facilities.Values.OfType<Guid>().ToList();
             host.App = host.root.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             {
                 foreach (var descriptor in services.Where(service =>
@@ -69,7 +77,10 @@ internal sealed class PublicStatisticsTestHost : IAsyncDisposable
                 configureServices?.Invoke(services);
             }));
             await using var scope = host.App.Services.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<StatisticsDbContext>().Database.EnsureCreatedAsync();
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            await storage.Database.EnsureCreatedAsync();
+            await StatisticsEntryTotals.InstallAsync(storage);
+            await StatisticsEntryHours.InstallAsync(storage);
             return host;
         }
         catch
@@ -151,6 +162,9 @@ internal sealed class PublicStatisticsTestHost : IAsyncDisposable
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
             CancellationToken cancellationToken = default)
         {
+            // The visibility stand-in's own lookups are not part of the endpoint under test.
+            if (command.CommandText.Contains(TestFacilityVisibility.Tag, StringComparison.Ordinal))
+                return ValueTask.FromResult(result);
             Commands.Enqueue((command.CommandText,
                 command.Parameters.Cast<DbParameter>().Select(parameter => parameter.Value).ToArray()));
             return ValueTask.FromResult(result);
@@ -162,7 +176,8 @@ public sealed class PublicStatisticsPostgreSqlFactAttribute : FactAttribute
 {
     public PublicStatisticsPostgreSqlFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(PublicStatisticsTestHost.PostgreSqlEnvironment)))
-            Skip = $"Requires {PublicStatisticsTestHost.PostgreSqlEnvironment}; PostgreSQL-specific behavior is not validated by SQLite.";
+        if (IntegrationEnvironment.IsMissing(PublicStatisticsTestHost.PostgreSqlEnvironment)
+            && IntegrationEnvironment.IsMissing(PublicStatisticsTestHost.CiPostgreSqlEnvironment))
+            Skip = $"Requires {PublicStatisticsTestHost.PostgreSqlEnvironment} or {PublicStatisticsTestHost.CiPostgreSqlEnvironment}; PostgreSQL-specific behavior is not validated by SQLite.";
     }
 }

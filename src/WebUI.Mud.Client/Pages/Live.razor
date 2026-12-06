@@ -1,0 +1,331 @@
+@page "/live"
+@attribute [Authorize]
+@inherits PresentationComponentBase
+@using System.Globalization
+@using System.Net
+@using System.Text.Json
+@using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inject IRiderLiveService LiveService
+@inject IRiderSessionService Sessions
+@inject IFacilityService Facilities
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+@* Live lap times for pacing (docs/live-rider-feed-plan.md phases 2 and 3): the rider's live session from the stream, the
+   running lap, the latest times of the chosen source and optional spoken callouts, set per device. A coach picks a
+   coached rider with ?rider= (the same switcher as My sessions) or opens the squad page. *@
+<PageTitle>@Title</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
+    <PageHeader Title="@Title" Subtitle="@Subtitle">
+        <Actions>
+            <CoachRiderSwitcher Riders="_coached" Selected="_rider" SelectedChanged="RiderChanged" />
+            @if (_coached.Count > 0)
+            {
+                <MudButton Variant="Variant.Outlined" Href="@RiderLiveRoutes.SquadPage" StartIcon="@Icons.Material.Outlined.Groups"
+                           data-testid="live-squad-link">@L["LiveSquad"]</MudButton>
+            }
+            <StatusChip Tone="@ConnectionTone" Text="@L[ConnectionKey]" State="@ConnectionKey" Class="vt-live-connection" />
+        </Actions>
+    </PageHeader>
+
+    @if (_forbidden)
+    {
+        <EmptyState Title="@L["CoachNoAccess"]" Message="@L["CoachNoAccessHelp"]" Icon="@Icons.Material.Outlined.Lock" />
+    }
+    else if (_refused is not null)
+    {
+        <ErrorState Message="@L[_refused]" OnRetry="Restart" />
+    }
+    else if (!_view.Known)
+    {
+        <LoadState Loading="true" Rows="4" />
+    }
+    else if (_view.Session is null && _view.LiveTimingOffFacilityId is not null)
+    {
+        <div data-testid="live-timing-off">
+            <EmptyState Title="@L["LiveTimingOff", string.IsNullOrEmpty(_facilityName) ? L["LiveTimingOffThisFacility"] : _facilityName]"
+                        Message="@L["LiveTimingOffHelp"]" Icon="@Icons.Material.Outlined.TimerOff" />
+        </div>
+    }
+    else if (_view.Session is null)
+    {
+        <div data-testid="live-idle">
+            <EmptyState Title="@L["LiveIdle"]" Message="@L["LiveIdleHelp"]" Icon="@Icons.Material.Outlined.Timer" />
+        </div>
+    }
+    else
+    {
+        var times = _view.Times(_source);
+        var best = _view.Best(_source);
+        var last = times.FirstOrDefault();
+        <div class="vt-tiles vt-live-tiles" data-testid="live-tiles">
+            <StatTile Label="@L["LiveLast"]" Value="@(last is null ? "-" : Display.Duration(last.Duration, 2))" Tone="StatusTone.Info"
+                      Caption="@(last is null ? null : RiderSessionFormat.Speed(Display, last.Speed))" Class="vt-live-last" TestId="live-last" />
+            <StatTile Label="@L["LiveBest"]" Value="@(best is null ? "-" : Display.Duration(best.Duration, 2))"
+                      Caption="@(best is null ? null : RiderSessionFormat.Speed(Display, best.Speed))" TestId="live-best" />
+            <StatTile Label="@L["LiveSinceLastPassing"]" Value="@SinceLastPassing" TestId="live-running" />
+            <StatTile Label="@L["SessionTimeOnTrack"]" Value="@RiderSessionFormat.Span(_view.Session.TimeOnTrack)" />
+            <StatTile Label="@L["Distance"]" Value="@RiderSessionFormat.Distance(Display, _view.Session.DistanceMetres)" />
+        </div>
+
+        <PageSection Title="@L["LiveTimes"]" Subtitle="@L["LiveTimesNote"]" TestId="live-times">
+            <Actions>
+                <MudSelect T="string" Value="@SourceKey(_source)" ValueChanged="SourceChanged" Label="@L["LiveSource"]"
+                           Variant="Variant.Outlined" Dense="true" Class="vt-select-wide" data-testid="live-source">
+                    <MudSelectItem T="string" Value="@string.Empty">@L["LiveSourceSamples"]</MudSelectItem>
+                    @foreach (var item in _view.Items)
+                    {
+                        <MudSelectItem T="string" Value="@item.Id.ToString("D")">@item.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </Actions>
+            <ChildContent>
+                <ResultsTable Rows="@Rows(times, best)" ShowRank="false" RiderHeader="@L["LiveClock"]" PrimaryHeader="@L["Time"]"
+                              SecondaryHeader="@L["Speed"]" EmptyText="@L["LiveNoTimes"]" RegionLabel="@L["LiveTimes"]" Class="vt-live-times" />
+            </ChildContent>
+        </PageSection>
+    }
+
+    <PageSection Title="@L["LiveCallouts"]" Subtitle="@L[_speech ? "LiveCalloutsNote" : "LiveCalloutsUnsupported"]" TestId="live-callouts">
+        <div class="vt-live-callouts">
+            <MudSwitch T="bool" Value="_settings.Enabled" ValueChanged="CalloutsChanged" Color="Color.Primary" Disabled="@(!_speech)"
+                       Label="@L["LiveCalloutsEnabled"]" data-testid="live-callouts-enabled" />
+            <MudSelect T="RiderLiveCalloutFormat" Value="_settings.Format" ValueChanged="FormatChanged" Label="@L["LiveCalloutFormat"]"
+                       Variant="Variant.Outlined" Dense="true" Disabled="@(!_speech)" Class="vt-select-wide">
+                <MudSelectItem T="RiderLiveCalloutFormat" Value="RiderLiveCalloutFormat.Short">@L["LiveCalloutShort"]</MudSelectItem>
+                <MudSelectItem T="RiderLiveCalloutFormat" Value="RiderLiveCalloutFormat.Full">@L["LiveCalloutFull"]</MudSelectItem>
+            </MudSelect>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.VolumeUp" Disabled="@(!_speech)" OnClick="TestCallout">
+                @L["LiveCalloutTest"]
+            </MudButton>
+        </div>
+    </PageSection>
+</MudContainer>
+
+@code {
+    [Parameter, SupplyParameterFromQuery(Name = RiderSessionRoutes.RiderQuery)] public string? RiderQuery { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    public const string ModulePath = "./live.js";
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(3);
+    private static readonly JsonSerializerOptions SettingsJson = new(JsonSerializerDefaults.Web);
+
+    private readonly RiderLiveView _view = new();
+    private CancellationTokenSource _lifetime = new();
+    private PeriodicTimer? _clock;
+    private IJSObjectReference? _module;
+    private RiderLiveSource _source = RiderLiveSource.Samples;
+    private CalloutSettings _settings = new();
+    private bool _speech;
+    private bool _connected;
+    private string? _refused;
+    private bool _forbidden;
+    private bool _started;
+    private bool _coachLoaded;
+    private Guid? _rider;
+    private IReadOnlyList<CoachedRider> _coached = [];
+    private string _facilityName = "";
+    private Guid? _facilityId;
+
+    /// <summary>Per-device callout settings (browser storage), off until the rider turns them on.</summary>
+    private sealed record CalloutSettings(bool Enabled = false, RiderLiveCalloutFormat Format = RiderLiveCalloutFormat.Short, Guid? Source = null);
+
+    private string Title => _rider is null ? L["LiveTitle"] : L["LiveCoachTitle", RiderName];
+
+    private string RiderName => _coached.FirstOrDefault(r => r.Id == _rider)?.Name ?? L["CoachRiderUnnamed"];
+
+    private string Subtitle => _view.Session is { } session
+        ? $"{_facilityName} · {L["LiveSince", RiderSessionFormat.Clock(Display, session.TimeStart)]}".TrimStart(' ', '·')
+        : L["LiveDescription"];
+
+    private string ConnectionKey => _connected ? "LiveConnected" : "LiveReconnecting";
+    private StatusTone ConnectionTone => _connected ? StatusTone.Live : StatusTone.Warning;
+
+    private string SinceLastPassing => _view.LastPassing is { } last
+        ? RiderSessionFormat.Span(TimeSpan.FromSeconds(Math.Max(0, Math.Floor((DateTimeOffset.UtcNow - last).TotalSeconds))))
+        : "-";
+
+    /// <summary>Picks up <c>?rider=</c> (the coach switcher navigates) and restarts the stream when it changes.</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        var rider = RiderSessionRoutes.ParseRider(RiderQuery);
+        var changed = rider != _rider;
+        _rider = rider;
+        if (!_coachLoaded || (rider is { } selected && _coached.All(r => r.Id != selected)))
+        {
+            _coachLoaded = true;
+            var coached = CoachedRiders.Ids(AuthenticationState is null ? null : (await AuthenticationState).User);
+            if (coached.Count > 0 || rider is not null)
+                _coached = await CoachedRiders.LoadAsync(coached, rider, Sessions, _lifetime.Token);
+        }
+        if (changed && _started) Restart();
+    }
+
+    private void RiderChanged(Guid? rider) => Navigation.NavigateTo(RiderLiveRoutes.Page(rider));
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !RendererInfo.IsInteractive) return;
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModulePath);
+            _speech = await _module.InvokeAsync<bool>("speechSupported");
+            if (await _module.InvokeAsync<string?>("loadSettings") is { Length: > 0 } stored)
+                _settings = JsonSerializer.Deserialize<CalloutSettings>(stored, SettingsJson) ?? new();
+            if (_settings.Source is { } source) _source = new RiderLiveSource(source);
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or JsonException)
+        {
+            _speech = false;
+        }
+        _started = true;
+        _ = RunAsync(_lifetime.Token);
+        _ = TickAsync(_lifetime.Token);
+        StateHasChanged();
+    }
+
+    /// <summary>Reads the stream until the page closes, reconnecting after an error or when the server ends it.</summary>
+    private async Task RunAsync(CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                var messages = await LiveService.OpenAsync(_rider, cancellationToken);
+                _view.Reset();
+                _connected = true;
+                _refused = null;
+                _forbidden = false;
+                await InvokeAsync(StateHasChanged);
+                await foreach (var message in messages.WithCancellation(cancellationToken))
+                {
+                    var known = _view.Known;
+                    var added = _view.Apply(message);
+                    if (message.EventType == RiderLiveEvents.Session) await FacilityAsync();
+                    // Only rows that arrive while the page is open are called out, not the snapshot on (re)connect.
+                    if (known && added.Count > 0) await CalloutAsync(added);
+                    if (message.EventType != RiderLiveEvents.Heartbeat) await InvokeAsync(StateHasChanged);
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.Forbidden)
+            {
+                // Not (or no longer) this rider's coach.
+                _forbidden = true;
+                _connected = false;
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
+            catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                _refused = "LiveTooManyStreams";
+                _connected = false;
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
+            catch (Exception exception) when (exception is HttpRequestException or IOException or JsonException)
+            {
+                // Dropped connection or a restart upstream: try again shortly.
+            }
+            _connected = false;
+            await InvokeAsync(StateHasChanged);
+            try { await Task.Delay(RetryDelay, cancellationToken); }
+            catch (OperationCanceledException) { return; }
+        }
+    }
+
+    /// <summary>Redraws the running lap once a second.</summary>
+    private async Task TickAsync(CancellationToken cancellationToken)
+    {
+        _clock = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await _clock.WaitForNextTickAsync(cancellationToken))
+                if (_view.Session is not null) await InvokeAsync(StateHasChanged);
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task FacilityAsync()
+    {
+        if ((_view.Session?.FacilityId ?? _view.LiveTimingOffFacilityId) is not { } facility || facility == _facilityId) return;
+        _facilityId = facility;
+        try { _facilityName = (await Facilities.GetFacilitiesAsync()).FirstOrDefault(f => f.Id == facility)?.Name ?? ""; }
+        catch (HttpRequestException) { _facilityName = ""; }
+    }
+
+    private async Task CalloutAsync(IReadOnlyList<Guid> added)
+    {
+        if (!_settings.Enabled || !_speech || _module is null) return;
+        var latest = added.Select(id => _view.Find(_source, id)).OfType<RiderLiveTime>().MaxBy(t => t.TimeEnd);
+        if (latest is null) return;
+        await SpeakAsync(RiderLiveCallout.Text(latest.Duration, _settings.Format, Display.NumberCulture));
+    }
+
+    private Task TestCallout() =>
+        SpeakAsync(RiderLiveCallout.Text(_view.Best(_source)?.Duration ?? TimeSpan.FromSeconds(22.2), _settings.Format, Display.NumberCulture));
+
+    private async Task SpeakAsync(string text)
+    {
+        if (_module is null) return;
+        try { await _module.InvokeAsync<bool>("speak", text, CultureInfo.CurrentUICulture.Name); }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException) { }
+    }
+
+    private async Task CalloutsChanged(bool enabled) => await SaveAsync(_settings with { Enabled = enabled });
+
+    private async Task FormatChanged(RiderLiveCalloutFormat format) => await SaveAsync(_settings with { Format = format });
+
+    private async Task SourceChanged(string value)
+    {
+        _source = Guid.TryParse(value, out var item) ? new RiderLiveSource(item) : RiderLiveSource.Samples;
+        await SaveAsync(_settings with { Source = _source.StatisticsItemId });
+    }
+
+    private async Task SaveAsync(CalloutSettings settings)
+    {
+        _settings = settings;
+        if (_module is null) return;
+        try { await _module.InvokeVoidAsync("saveSettings", JsonSerializer.Serialize(settings, SettingsJson)); }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException) { }
+    }
+
+    private void Restart()
+    {
+        _refused = null;
+        _forbidden = false;
+        _connected = false;
+        _facilityId = null;
+        _facilityName = "";
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+        _lifetime = new();
+        _view.Reset();
+        _ = RunAsync(_lifetime.Token);
+        _ = TickAsync(_lifetime.Token);
+    }
+
+    private static string SourceKey(RiderLiveSource source) => source.StatisticsItemId?.ToString("D") ?? "";
+
+    private IReadOnlyList<ResultsTableRow> Rows(IReadOnlyList<RiderLiveTime> times, RiderLiveTime? best) => times.Take(30)
+        .Select(time => new ResultsTableRow(RiderSessionFormat.Clock(Display, time.TimeEnd), Display.Duration(time.Duration, 2),
+            RiderSessionFormat.Speed(Display, time.Speed), Highlight: time.Id == best?.Id))
+        .ToList();
+
+    public async ValueTask DisposeAsync()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+        _clock?.Dispose();
+        if (_module is not null)
+        {
+            try { await _module.DisposeAsync(); }
+            catch (JSDisconnectedException) { }
+        }
+    }
+}

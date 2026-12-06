@@ -1,4 +1,8 @@
 @using VeloTime.WebUI.Mud.Client
+@using VeloTime.WebUI.Mud.Client.Theme
+@inject ThemeState ThemeState
+@inject NavigationManager NavigationManager
+@implements IDisposable
 @* Admin rail on admin pages; on small screens also the public and rider links. *@
 
 <MudNavMenu aria-label="@(ShowAll ? L["MainNavigation"] : L["AdminNavigation"])">
@@ -10,37 +14,105 @@
         <MudNavLink Href="hall-of-fame" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.WorkspacePremium">@L["HallOfFame"]</MudNavLink>
         <AuthorizeView>
             <div class="vt-rail-heading">@L["AreaMyRiding"]</div>
+            <MudNavLink Href="live" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Timer">@L["LiveTitle"]</MudNavLink>
             <MudNavLink Href="sessions" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.DirectionsBike">@L["MySessions"]</MudNavLink>
+            <MudNavLink Href="personal-bests" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.EmojiEvents">@L["PersonalBestsTitle"]</MudNavLink>
             <MudNavLink Href="transponders" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Sensors">@L["MyTransponders"]</MudNavLink>
+            <MudNavLink Href="profile" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AccountCircle">@L["AccountTitle"]</MudNavLink>
         </AuthorizeView>
     }
     <AuthorizeView Context="signedIn"><Authorized>
-    <AuthorizeView Policy="@AdministrationPolicies.Timing" Context="timingAccess">
+    @* Phase 2 entry gates: a facility grant opens its pages; the platform-only pages need a platform grant. *@
+    @{ var access = FacilityAccess.For(signedIn.User); }
+    @if (TimingPolicies.Any(access.Satisfies))
+    {
         <div class="vt-rail-heading">@L["AdminTimingGroup"]</div>
+    }
+    <AuthorizeView Policy="@AdministrationPolicies.Installations" Context="installationsAccess">
         <MudNavLink Href="admin/timing/installations" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Router">@L["Installations"]</MudNavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AdministrationPolicies.TimingView" Context="timingViewAccess">
         <MudNavLink Href="admin/timing/loop-health" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.MonitorHeart">@L["LoopHealthTitle"]</MudNavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AdministrationPolicies.TranspondersSeen" Context="transpondersSeenAccess">
+        <MudNavLink Href="admin/timing/transponders-seen" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.SettingsInputAntenna">@L["TranspondersSeenTitle"]</MudNavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AdministrationPolicies.Timing" Context="timingAccess">
         <MudNavLink Href="admin/timing/transponders" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Sensors">@L["Transponders"]</MudNavLink>
-        <MudNavLink Href="admin/timing/samples" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.List">@L["PassingSamples"]</MudNavLink>
     </AuthorizeView>
     <AuthorizeView Policy="@AdministrationPolicies.Facilities" Context="facilitiesAccess">
         <div class="vt-rail-heading">@L["AdminFacilitiesGroup"]</div>
         <MudNavLink Href="admin/facilities" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Stadium">@L["Facilities"]</MudNavLink>
     </AuthorizeView>
-    <AuthorizeView Policy="@AdministrationPolicies.Statistics" Context="statisticsAccess">
+    @if (StatisticsPolicies.Any(access.Satisfies))
+    {
         <div class="vt-rail-heading">@L["AdminStatisticsGroup"]</div>
+    }
+    <AuthorizeView Policy="@AdministrationPolicies.EntriesModerate" Context="entriesAccess">
         <MudNavLink Href="admin/statistics/entries" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.FactCheck">@L["StatisticsEntries"]</MudNavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AdministrationPolicies.Statistics" Context="statisticsAccess">
         <MudNavLink Href="admin/statistics/items" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Straighten">@L["Items"]</MudNavLink>
         <MudNavLink Href="admin/statistics/configurations" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Tune">@L["Configurations"]</MudNavLink>
         <MudNavLink Href="admin/statistics/recompute" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Autorenew">@L["StatisticsRecompute"]</MudNavLink>
+        <MudNavLink Href="admin/statistics/storage" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Storage">@L["DatabaseStorage"]</MudNavLink>
+    </AuthorizeView>
+    <AuthorizeView Policy="@AdministrationPolicies.Displays" Context="displaysAccess">
+        <div class="vt-rail-heading">@L["AdminDisplaysGroup"]</div>
+        <MudNavLink Href="admin/displays" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Tv">@L["DisplaysTitle"]</MudNavLink>
     </AuthorizeView>
     <AuthorizeView Policy="Notifications.Admin" Context="notificationsAccess">
         <div class="vt-rail-heading">@L["AdminCommunicationGroup"]</div>
         <MudNavLink Href="admin/notifications" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Campaign">@L["Notifications"]</MudNavLink>
     </AuthorizeView>
+    <AuthorizeView Policy="@AdministrationPolicies.Access" Context="accessAccess">
+        <div class="vt-rail-heading">@L["AdminAccessGroup"]</div>
+        <MudNavLink Href="admin/access" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AdminPanelSettings">@L["AccessTitle"]</MudNavLink>
+    </AuthorizeView>
     </Authorized></AuthorizeView>
+    @if (ShowAll)
+    {
+        @* The app bar hides language and theme on phones; they live here instead. *@
+        <div class="vt-rail-heading">@L["LanguageAndTheme"]</div>
+        <div class="vt-drawer-settings">
+            <LanguageSelector />
+            <div class="vt-theme-switch" role="group" aria-label="@L["ThemeMode"]">
+                @foreach (var (mode, icon, label) in ThemeModes)
+                {
+                    <MudIconButton Icon="@icon" Size="Size.Small" OnClick="@(() => ThemeState.SetAsync(mode))"
+                                   Class="@(ThemeState.Mode == mode ? "active" : null)" aria-pressed="@(ThemeState.Mode == mode ? "true" : "false")"
+                                   aria-label="@L[label]" title="@L[label]" />
+                }
+            </div>
+        </div>
+        <AuthorizeView>
+            <form action="authentication/logout" method="post" class="vt-drawer-signout">
+                <AntiforgeryToken />
+                <input type="hidden" name="ReturnUrl" value="@NavigationManager.ToBaseRelativePath(NavigationManager.Uri)" />
+                <MudButton ButtonType="ButtonType.Submit" StartIcon="@Icons.Material.Filled.Logout" Variant="Variant.Text" FullWidth="true" Class="justify-start px-4">@L["SignOut"]</MudButton>
+            </form>
+        </AuthorizeView>
+    }
 </MudNavMenu>
 
 @code {
+    private static readonly string[] TimingPolicies =
+        [AdministrationPolicies.Installations, AdministrationPolicies.TimingView, AdministrationPolicies.TranspondersSeen, AdministrationPolicies.Timing];
+    private static readonly string[] StatisticsPolicies = [AdministrationPolicies.EntriesModerate, AdministrationPolicies.Statistics];
+
     /// <summary>True in the small-screen drawer, which also carries the public and rider links.</summary>
     [Parameter] public bool ShowAll { get; set; }
+
+    private static readonly (string Mode, string Icon, string Label)[] ThemeModes =
+    [
+        (ThemeState.System, Icons.Material.Filled.BrightnessAuto, "ThemeSystem"),
+        (ThemeState.Light, Icons.Material.Filled.LightMode, "ThemeLight"),
+        (ThemeState.Dark, Icons.Material.Filled.DarkMode, "ThemeDark"),
+    ];
+
+    protected override void OnInitialized() => ThemeState.Changed += Refresh;
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => ThemeState.Changed -= Refresh;
 }

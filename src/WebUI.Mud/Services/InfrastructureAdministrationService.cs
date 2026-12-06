@@ -1,6 +1,6 @@
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Facilities.Client;
 using VeloTime.Module.Facilities.Interface;
-using VeloTime.Module.Common;
 using VeloTime.Module.Timing.Client;
 using VeloTime.WebUI.Mud.Client.Services;
 using Facilities = VeloTime.Module.Facilities.Interface.Data;
@@ -15,9 +15,9 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     public async Task<IReadOnlyList<Facilities.FacilityDTO>> GetFacilitiesAsync(CancellationToken cancellationToken = default)
     {
         var snapshots = await cache.GetAdminAsync(
-            AdministrationAuthorization.ReferencePolicy, "admin-facility-list", "facility-snapshot-v1",
+            AccessPolicies.References, "admin-facility-list", "facility-snapshot-v2",
             async (IFacilitiesClient factoryClient, CancellationToken token) => await Execute(async () =>
-                FacilityLookupSnapshots.Facilities(await factoryClient.FacilityAllAsync(token))),
+                FacilityLookupSnapshots.Facilities(await factoryClient.FacilityAllAsync(cancellationToken: token))),
             [FacilitiesCacheTags.Relationships], cancellationToken);
         return snapshots.Select(FacilityLookupSnapshots.ToContract).OrderBy(facility => facility.Name).ToArray();
     }
@@ -26,15 +26,15 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     {
         // Layout projections include the current timing association. Do not retain them in the
         // WebUI cache: a scheduled boundary can change that mapping without another write.
-        await cache.RequirePolicyAsync(AdministrationAuthorization.ReferencePolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.References, cancellationToken);
         var snapshots = await Execute(async () =>
             FacilityLookupSnapshots.Layouts(await facilities.LayoutsAllAsync(facilityId, cancellationToken: cancellationToken), facilityId));
         return snapshots.Select(FacilityLookupSnapshots.ToContract).ToArray();
     }
     public Task<Facilities.FacilityDTO> SaveFacilityAsync(Guid? id, Facilities.SaveFacilityRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.FacilitiesPolicy, cancellationToken);
-        var body = new SaveFacilityRequest { Name = request.Name };
+        await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
+        var body = new SaveFacilityRequest { Name = request.Name, TimeZone = request.TimeZone, LiveTiming = request.LiveTiming };
         var response = await cache.WriteAndInvalidateAsync(
             () => id.HasValue ? facilities.UpdateFacilityAsync(id.Value, body, cancellationToken) : facilities.CreateFacilityAsync(body, cancellationToken),
             FacilitiesCacheTags.Relationships, "saving a facility");
@@ -45,14 +45,30 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     });
     public Task DeleteFacilityAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.FacilitiesPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
         await ExecuteNoContent(() => facilities.DeleteFacilityAsync(id, cancellationToken));
         await cache.InvalidateTagAsync(FacilitiesCacheTags.Relationships, "deleting a facility");
         return true;
     });
+    public Task<Facilities.FacilityVisibilitySnapshot> GetFacilityVisibilityAsync(CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
+        return FacilitySubscriptionMapping.ToContract(await facilities.GetFacilityVisibilityAsync(cancellationToken));
+    });
+    public Task<Facilities.FacilitySubscriptionDTO> GetFacilitySubscriptionAsync(Guid facilityId, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
+        return FacilitySubscriptionMapping.ToContract(await facilities.GetFacilitySubscriptionAsync(facilityId, cancellationToken), facilityId);
+    });
+    public Task<Facilities.FacilitySubscriptionDTO> SetFacilitySubscriptionAsync(Guid facilityId, string feature, Facilities.SetFacilitySubscriptionRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.FacilitySubscriptions, cancellationToken);
+        var body = new SetFacilitySubscriptionRequest { Active = request.Active, ValidUntilUtc = request.ValidUntilUtc, Note = request.Note, Version = request.Version };
+        return FacilitySubscriptionMapping.ToContract(await facilities.SetFacilitySubscriptionAsync(facilityId, feature, body, cancellationToken), facilityId);
+    });
     public Task<Facilities.CourseLayoutDTO> CreateLayoutAsync(Guid facilityId, Facilities.SaveCourseLayoutRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.FacilitiesPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
         var body = new SaveCourseLayoutRequest { Points = ToClientPoints(request.Points), Segments = ToClientSegments(request.Segments) };
         var response = await cache.WriteAndInvalidateAsync(
             () => facilities.CreateCourseLayoutAsync(facilityId, body, cancellationToken),
@@ -61,7 +77,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     });
     public Task<Facilities.CourseLayoutHistoryDTO> GetLayoutHistoryAsync(Guid facilityId, Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.ReferencePolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.References, cancellationToken);
         var history = await facilities.GetCourseLayoutHistoryAsync(facilityId, id, cancellationToken);
         if (history is null || history.LayoutId != id || history.Assignments is null || history.Revisions is null ||
             history.Assignments.Any(interval => interval is null || !IsValidInterval(interval.ValidFromUtc, interval.ValidToUtc)) ||
@@ -86,7 +102,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     });
     public Task<Facilities.SetCourseLayoutRevisionResponse> SetLayoutRevisionAsync(Guid facilityId, Guid id, Facilities.SetCourseLayoutRevisionRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.FacilitiesPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
         var body = new VeloTime.Module.Facilities.Client.SetCourseLayoutRevisionRequest
         {
             Points = ToClientPoints(request.Points),
@@ -131,7 +147,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     });
     public Task<Facilities.SetFacilityLayoutAssignmentResponse> SetLayoutAssignmentAsync(Guid facilityId, Guid id, Facilities.SetFacilityLayoutAssignmentRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.FacilitiesPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
         var body = new VeloTime.Module.Facilities.Client.SetFacilityLayoutAssignmentRequest
         {
             InUse = request.InUse, ValidFromUtc = request.ValidFromUtc, ValidToUtc = request.ValidToUtc
@@ -163,14 +179,14 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
                 preview.ConfirmationToken);
     public Task DeleteLayoutAsync(Guid facilityId, Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.FacilitiesPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
         await ExecuteNoContent(() => facilities.DeleteCourseLayoutAsync(facilityId, id, cancellationToken));
         await cache.InvalidateTagAsync(FacilitiesCacheTags.Relationships, "deleting a course layout");
         return true;
     });
     public Task SetTimingLinkAsync(Guid pointId, Guid? timingPointId, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.TimingLinkPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.TimingLink, cancellationToken);
         // Intentionally discard the returned CoursePointDTO: this mutation only needs completion,
         // and callers refresh the authoritative current mapping separately after cache invalidation.
         await ExecuteNoContent(() => facilities.SetCoursePointTimingLinkAsync(pointId,
@@ -180,7 +196,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     });
     public Task<IReadOnlyList<Facilities.CoursePointTimingAssociationSnapshot>> GetCoursePointTimingAssociationsAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.TimingLinkPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.TimingLink, cancellationToken);
         var associations = await facilities.GetCoursePointTimingAssociationsAsync(id, cancellationToken);
         if (associations is null || associations.Any(association =>
                 association is null || association.CoursePointId != id || association.TimingPointId == Guid.Empty ||
@@ -193,7 +209,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     });
     public Task SetCoursePointTimingAssociationAsync(Guid id, Facilities.SetCoursePointTimingAssociationRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.TimingLinkPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.TimingLink, cancellationToken);
         try
         {
             var body = new VeloTime.Module.Facilities.Client.SetCoursePointTimingAssociationRequest
@@ -269,13 +285,20 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     }
     public async Task<IReadOnlyList<Timing.InstallationDTO>> GetInstallationsAsync(CancellationToken cancellationToken = default)
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.ReferencePolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.References, cancellationToken);
         return await Execute<IReadOnlyList<Timing.InstallationDTO>>(async () =>
             (await timing.InstallationsAllAsync(null, cancellationToken)).Select(ToDto).OrderBy(installation => installation.AgentId).ToList());
     }
+    public async Task<IReadOnlyList<Timing.InstallationDTO>> GetManagedInstallationsAsync(Guid? facilityId = null, CancellationToken cancellationToken = default)
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.TimingView, cancellationToken);
+        return await Execute<IReadOnlyList<Timing.InstallationDTO>>(async () =>
+            (await timing.ListManagedInstallationsAsync(facilityId is { } id && id != Guid.Empty ? id : null, cancellationToken))
+            .Select(ToDto).OrderBy(installation => installation.AgentId).ToList());
+    }
     public Task<Timing.InstallationDTO> SaveInstallationAsync(Guid? id, Timing.SaveInstallationRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.TimingPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
         var body = new VeloTime.Module.Timing.Client.SaveInstallationRequest { FacilityId = request.FacilityId, AgentId = request.AgentId, TimingSystem = request.TimingSystem, Description = request.Description };
         var response = id.HasValue ? await timing.UpdateManagedInstallationAsync(id.Value, body, cancellationToken) : await timing.CreateManagedInstallationAsync(body, cancellationToken);
         if (response is null || response.Id == Guid.Empty || (id.HasValue && response.Id != id.Value) ||
@@ -283,16 +306,31 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
             throw new InvalidDataException("The saved installation has unexpected entity IDs.");
         return ToDto(response);
     });
-    public Task DeleteInstallationAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AdministrationAuthorization.TimingPolicy, cancellationToken); await ExecuteNoContent(() => timing.DeleteManagedInstallationAsync(id, cancellationToken)); return true; });
-    public Task RefreshInstallationCapabilitiesAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AdministrationAuthorization.TimingPolicy, cancellationToken); await ExecuteNoContent(() => timing.RefreshInstallationCapabilitiesAsync(id, cancellationToken)); return true; });
+    public Task DeleteInstallationAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken); await ExecuteNoContent(() => timing.DeleteManagedInstallationAsync(id, cancellationToken)); return true; });
+    public Task<Timing.EnrollmentCodeDTO> IssueAgentEnrollmentCodeAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
+        return ToDto(await timing.IssueAgentEnrollmentCodeAsync(id, cancellationToken));
+    });
+    public Task<Timing.InstallationDTO> RevokeAgentAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
+        return ToDto(await timing.RevokeAgentAsync(id, cancellationToken));
+    });
+    public Task<Timing.EnrollmentCodeDTO> ReactivateAgentAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
+        return ToDto(await timing.ReactivateAgentAsync(id, cancellationToken));
+    });
+    public Task RefreshInstallationCapabilitiesAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken); await ExecuteNoContent(() => timing.RefreshInstallationCapabilitiesAsync(id, cancellationToken)); return true; });
     public Task<IReadOnlyList<Timing.PassingReplayRequestDTO>> GetPassingReplaysAsync(Guid installationId, CancellationToken cancellationToken = default) => Execute<IReadOnlyList<Timing.PassingReplayRequestDTO>>(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.TimingPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
         return (await timing.ListPassingReplaysAsync(installationId, null, cancellationToken)).Select(ToDto).ToList();
     });
     public Task<Timing.PassingReplayRequestDTO> RequestPassingReplayAsync(Guid installationId, Timing.CreatePassingReplayRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.TimingPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
         var body = new VeloTime.Module.Timing.Client.CreatePassingReplayRequest
         {
             Mode = request.Mode, FromUtc = new DateTimeOffset(DateTime.SpecifyKind(request.FromUtc, DateTimeKind.Utc)),
@@ -302,16 +340,16 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     });
     public Task<Timing.TimingPointDTO> SaveTimingPointAsync(Guid installationId, Guid? id, Timing.SaveTimingPointRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        await cache.RequirePolicyAsync(AdministrationAuthorization.TimingPolicy, cancellationToken);
+        await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
         var body = new VeloTime.Module.Timing.Client.SaveTimingPointRequest { SystemId = request.SystemId, Description = request.Description };
         var response = id.HasValue ? await timing.UpdateTimingPointAsync(installationId, id.Value, body, cancellationToken) : await timing.CreateTimingPointAsync(installationId, body, cancellationToken);
         if (response is null || response.Id == Guid.Empty || (id.HasValue && response.Id != id.Value))
             throw new InvalidDataException("The saved timing point has an unexpected entity ID.");
         return ToDto(response);
     });
-    public Task DeleteTimingPointAsync(Guid installationId, Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AdministrationAuthorization.TimingPolicy, cancellationToken); await ExecuteNoContent(() => timing.DeleteTimingPointAsync(installationId, id, cancellationToken)); return true; });
+    public Task DeleteTimingPointAsync(Guid installationId, Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken); await ExecuteNoContent(() => timing.DeleteTimingPointAsync(installationId, id, cancellationToken)); return true; });
 
-    private static Facilities.FacilityDTO ToDto(VeloTime.Module.Facilities.Client.FacilityDTO facility) => new() { Id = facility.Id, Name = facility.Name, Layouts = facility.Layouts.ToList() };
+    private static Facilities.FacilityDTO ToDto(VeloTime.Module.Facilities.Client.FacilityDTO facility) => new() { Id = facility.Id, Name = facility.Name, TimeZone = facility.TimeZone, Layouts = facility.Layouts.ToList() };
     private static Facilities.CoursePointDTO ToDto(VeloTime.Module.Facilities.Client.CoursePointDTO point) => new() { Id = point.Id, Name = point.Name, TimingPointId = point.TimingPointId };
     private static Facilities.CourseLayoutDTO ToDto(VeloTime.Module.Facilities.Client.CourseLayoutDTO layout) =>
         FacilityLookupSnapshots.ToContract(FacilityLookupSnapshots.From(layout));
@@ -325,11 +363,18 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
         return new()
         {
             Id = installation.Id, AgentId = installation.AgentId, FacilityId = installation.FacilityId, Description = installation.Description,
+            AgentStatus = string.IsNullOrEmpty(installation.AgentStatus) ? "Pending" : installation.AgentStatus,
+            EnrollmentCodeExpiresAtUtc = installation.EnrollmentCodeExpiresAtUtc?.UtcDateTime,
+            AgentTokenFetchedAtUtc = installation.AgentTokenFetchedAtUtc?.UtcDateTime,
             LastSeen = installation.LastSeen?.UtcDateTime, TimingSystem = new Timing.TimingSystemDTO { Name = installation.TimingSystem.Name },
             TimingPoints = installation.TimingPoints.Select(ToDto).ToList(),
             Capabilities = ToDto(installation.Capabilities)
         };
     }
+    private static Timing.EnrollmentCodeDTO ToDto(VeloTime.Module.Timing.Client.EnrollmentCodeDTO code) =>
+        code is null || string.IsNullOrWhiteSpace(code.Code) || string.IsNullOrWhiteSpace(code.AgentId)
+            ? throw new InvalidDataException("The enrollment code response is invalid.")
+            : new() { AgentId = code.AgentId, Code = code.Code, ExpiresAtUtc = code.ExpiresAtUtc.UtcDateTime };
     private static Timing.PassingReplayRequestDTO ToDto(VeloTime.Module.Timing.Client.PassingReplayRequestDTO replay)
     {
         if (replay is null || replay.RequestId == Guid.Empty) throw new InvalidDataException("The passing replay response is invalid.");

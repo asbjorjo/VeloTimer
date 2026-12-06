@@ -82,8 +82,28 @@ public class StatisticsService(
             return new Contracts.PublicStatisticsResultsPageDTO(
                 response.Items.Select(row => new Contracts.PublicStatisticsResultDTO(
                     row.Id, row.ProfileName, row.StatisticsItemId, row.StatisticsItemConfigId, row.FacilityId,
-                    TimeSpan.Parse(row.Duration, CultureInfo.InvariantCulture), row.SpeedKmh, row.TimeEnd)).ToList(),
+                    TimeSpan.Parse(row.Duration, CultureInfo.InvariantCulture), row.SpeedKmh, row.TimeEnd, row.DernyPaced)).ToList(),
                 MapCursor(response.Previous), MapCursor(response.Next));
+        }, cancellationToken);
+    }
+
+    public Task<Contracts.PublicLapTotalsDTO> GetLapTotalsAsync(Contracts.PublicLapTotalsRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var query = Contracts.PublicFacilityStatisticsQuery.ToQuery(request);
+        string? Value(string key) => query.TryGetValue(key, out var value) ? value : null;
+        return PublicCall(async () =>
+        {
+            var response = request.FacilityId is { } facility
+                ? await statistics.GetPublicFacilityLapTotalsAsync(facility.ToString("D"), Value("from"), Value("to"),
+                    Value("limit"), Value("measure"), cancellationToken)
+                : await statistics.GetPublicLapTotalsAsync(Value("from"), Value("to"), Value("limit"), Value("measure"),
+                    cancellationToken);
+            if (response.Rows.Count > request.Limit)
+                throw new HttpRequestException("The lap totals response exceeded its row limit.", null, HttpStatusCode.BadGateway);
+            return new Contracts.PublicLapTotalsDTO(response.IsAvailable, response.StatisticsItemId,
+                response.Rows.Select(row => new Contracts.PublicLapTotalsRowDTO(row.Rank, row.ProfileName, row.LapCount,
+                    row.TotalDistanceMetres)).ToList());
         }, cancellationToken);
     }
 
@@ -104,10 +124,11 @@ public class StatisticsService(
         }
         catch (Module.Statistics.Client.ApiException exception)
         {
-            var status = exception.StatusCode is 400 or 401 or 403 or 404 or 409 or 503
+            var status = exception.StatusCode is 400 or 401 or 402 or 403 or 404 or 409 or 503
                 ? (HttpStatusCode)exception.StatusCode : HttpStatusCode.BadGateway;
             throw new HttpRequestException(exception.StatusCode == 400
                 ? "Select an available configuration and valid public statistics filters."
+                : exception.StatusCode == 402 ? "This facility's results are not published."
                 : "Public statistics could not be loaded.", exception, status);
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
@@ -135,9 +156,14 @@ public class StatisticsService(
                 names.Add(id, await GetFacilityNameAsync(id, cancellationToken));
             }
 
-            return results.Select(result => new BestStatisticsResultView(
-                result.Id, result.StatisticsItemName, result.ProfileName, names[result.FacilityId],
-                TimeSpan.Parse(result.Duration, CultureInfo.InvariantCulture), result.Speed)).ToList();
+            var items = await GetItemDistancesAsync(cancellationToken);
+            return BestStatisticsResultView.Sort(results.Select(result =>
+            {
+                var item = items.GetValueOrDefault(result.StatisticsItemId);
+                return new BestStatisticsResultView(
+                    result.Id, result.StatisticsItemName, result.ProfileName, names[result.FacilityId],
+                    TimeSpan.Parse(result.Duration, CultureInfo.InvariantCulture), result.Speed, item.Distance, item.IsLap);
+            }));
         }
         catch (Module.Statistics.Client.ApiException exception)
         {
@@ -146,6 +172,25 @@ public class StatisticsService(
         catch (Module.Facilities.Client.ApiException exception)
         {
             throw new HttpRequestException("Result facilities could not be loaded.", exception, HttpStatusCode.BadGateway);
+        }
+    }
+
+    /// <summary>Item distances and lap flags for ordering result lists; ordering falls back to item names when discovery is unavailable.</summary>
+    private async Task<IReadOnlyDictionary<Guid, (double? Distance, bool IsLap)>> GetItemDistancesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var discovery = await GetPublicDiscoveryAsync(cancellationToken);
+            return discovery.Items.ToDictionary(item => item.Id, item =>
+            {
+                var lap = item.DistanceMode == Contracts.StatisticsDistanceMode.CourseLayout;
+                return (lap || item.Distance <= 0 ? (double?)null : item.Distance, lap);
+            });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception exception) when (exception is HttpRequestException or Module.Statistics.Client.ApiException or InvalidDataException or OperationCanceledException)
+        {
+            return new Dictionary<Guid, (double?, bool)>();
         }
     }
 
@@ -168,31 +213,6 @@ public class StatisticsService(
             throw new HttpRequestException("The activity response was invalid.", exception, HttpStatusCode.BadGateway);
         }
     }
-
-    public async Task<IEnumerable<SampleView>> GetSamplesAsync(DateTime? cursor, bool isNextPage, int pageSize, CancellationToken cancellationToken = default)
-    {
-        var samples = new List<SampleView>();
-        var rawsamples = await statistics.SampleAsync(cursor, isNextPage, pageSize, cancellationToken);
-        foreach (var sample in rawsamples.Samples)
-        {
-            samples.Add(new SampleView
-            {
-                Time = sample.Time.DateTime,
-                TransponderId = sample.TransponderId,
-                TransponderLabel = sample.TransponderId.ToString(),
-                StartPoint = await GetCoursePointNameAsync(sample.CoursePointStartId, cancellationToken),
-                EndPoint = await GetCoursePointNameAsync(sample.CoursePointEndId, cancellationToken),
-                Distance = sample.Distance,
-                Duration = TimeSpan.Parse(sample.Duration),
-                Speed = sample.Speed
-            });
-        }
-
-        return samples;
-    }
-
-    private Task<string> GetCoursePointNameAsync(Guid coursePointId, CancellationToken cancellationToken) =>
-        CoursePointNames.GetAsync(cache, coursePointId, cancellationToken);
 
     private Task<string> GetFacilityNameAsync(Guid facilityId, CancellationToken cancellationToken) =>
         cache.GetPublicAsync(

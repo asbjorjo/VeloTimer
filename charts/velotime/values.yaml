@@ -1,7 +1,7 @@
 global:
   image:
     repository: ghcr.io/asbjorjo/
-    tag: 2.1.0-alpha.90
+    tag: 2.3.0
   oidcAudience: ""
   oidcAuthority: ""
   imagePullSecrets:
@@ -28,6 +28,10 @@ module-statistics-api:
 module-timing-api:
   cache: *sharedCache
 module-profiles-api:
+  cache: *sharedCache
+module-displays-api:
+  cache: *sharedCache
+module-access-api:
   cache: *sharedCache
 module-statistics-processor:
   cache: *sharedCache
@@ -60,13 +64,23 @@ messageBusTopology:
   # Durations use .NET TimeSpan format, e.g. "00:01:00".
   # Must match the topology.json bundled with the provisioner.
   topics:
+    # Passing topics take a whole replay backlog, so they get the largest Standard-tier size (5 GB; the
+    # default is 1 GB). The topology job also raises it on existing topics.
     - name: velotime-agent
+      maxSizeInMegabytes: 5120
       subscriptions:
+        # Live passings: one session per transponder. Replayed passings (ReplayRequestId set) go to the
+        # session-free replay lane so they never hold up live riders (production cluster plan, Part 3).
         - name: timing
           requiresSession: true
           rules:
             - name: PassingObservedV1
-              sqlFilter: MessageName = 'PassingObservedV1'
+              sqlFilter: MessageName = 'PassingObservedV1' AND ReplayRequestId IS NULL
+        - name: timing-replay
+          requiresSession: false
+          rules:
+            - name: PassingObservedV1
+              sqlFilter: MessageName = 'PassingObservedV1' AND ReplayRequestId IS NOT NULL
         - name: infrastructure
           requiresSession: false
           rules:
@@ -83,16 +97,22 @@ messageBusTopology:
     - name: velotime-agent-control
       subscriptions: []
     - name: velotime-timing
+      maxSizeInMegabytes: 5120
       subscriptions:
         - name: statistics
           requiresSession: true
           rules:
             - name: PassingRecordedV1
-              sqlFilter: MessageName = 'PassingRecordedV1'
+              sqlFilter: MessageName = 'PassingRecordedV1' AND Replay IS NULL
             - name: TransponderOwnershipChanged
               sqlFilter: MessageName = 'TransponderOwnershipChanged'
             - name: InstallationFacilityChangedV1
               sqlFilter: MessageName = 'InstallationFacilityChangedV1'
+        - name: statistics-replay
+          requiresSession: false
+          rules:
+            - name: PassingRecordedV1
+              sqlFilter: MessageName = 'PassingRecordedV1' AND Replay IS NOT NULL
     - name: velotime-facilities
       subscriptions:
         - name: statistics
@@ -114,3 +134,21 @@ migrationJobs:
     timing: {}
     profiles: {}
     notifications: {}
+    displays: {}
+    access: {}
+# Dev seed data (Sola Arena facility, timing installation, statistics items and info screens).
+# Runs as a hook after the schema migration Jobs, so it needs no migrations of its own.
+# Off by default; enable only in environments that should get the seed data.
+bootstrap:
+  enabled: false
+  backoffLimit: 1
+  activeDeadlineSeconds: 600
+  # Secret with ConnectionStrings__velotimedb for a user that can write the Facilities,
+  # Statistics, Timing and Displays schemas. Leave empty to render a chart-managed Secret
+  # from database (defaults to module-facilities-api.database).
+  existingSecret: ""
+  database: {}
+  image:
+    pullPolicy: Always
+  podAnnotations:
+    instrumentation.opentelemetry.io/inject-dotnet: "true"

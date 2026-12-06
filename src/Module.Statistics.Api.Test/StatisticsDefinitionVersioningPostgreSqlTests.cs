@@ -109,7 +109,7 @@ public sealed class StatisticsDefinitionVersioningPostgreSqlTests
         var response = await h.Client.PostAsJsonAsync("/api/statistics/admin/configurations", multiRequest);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var multi = (await response.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!;
-        await h.Host.SeedAsync(Entry(simple), Entry(multi));
+        await h.Host.SeedAsync(await Entry(h.Host, simple), await Entry(h.Host, multi));
 
         Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ConfigUrl(simple.Id),
             ConfigRequest(item.Id) with { CoursePointEnd = PublicStatisticsTestHost.Start, EffectiveFromUtc = X })).StatusCode);
@@ -124,6 +124,96 @@ public sealed class StatisticsDefinitionVersioningPostgreSqlTests
             ConfigRequest(other.Id))).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await h.Client.DeleteAsync(ConfigUrl(simple.Id))).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await h.Client.DeleteAsync(ItemUrl(item.Id))).StatusCode);
+    }
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task SessionBestOnlyIsMultiOnlyVersionedAndPreservedWhenOmitted()
+    {
+        await using var h = await Harness.Create();
+        var item = await h.CreateItem();
+        var simple = await h.CreateConfig(item.Id);
+        Assert.Null(simple.SessionBestOnly);
+        Assert.Equal(HttpStatusCode.BadRequest, (await h.Client.PostAsJsonAsync("/api/statistics/admin/configurations",
+            ConfigRequest(item.Id) with { SessionBestOnly = false })).StatusCode);
+
+        var multiRequest = new SaveStatisticsConfigurationRequest(item.Id, StatisticsConfigurationType.Multi, null, null, simple.Id, 12)
+            { SessionBestOnly = true };
+        var response = await h.Client.PostAsJsonAsync("/api/statistics/admin/configurations", multiRequest);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var multi = (await response.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!;
+        Assert.True(multi.SessionBestOnly);
+
+        // Omitted on update keeps the value; an explicit change is a dated, recomputed edit.
+        var kept = await h.Client.PutAsJsonAsync(ConfigUrl(multi.Id), multiRequest with { SessionBestOnly = null, Repetitions = 16 });
+        Assert.True((await kept.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!.SessionBestOnly);
+        var changed = await h.Client.PutAsJsonAsync(ConfigUrl(multi.Id), multiRequest with { SessionBestOnly = false, Repetitions = 16, EffectiveFromUtc = X });
+        Assert.False((await changed.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!.SessionBestOnly);
+        var versions = await h.Versions(multi.Id);
+        // History before X keeps every session's best only; from X on (including the later repetitions edit) it doesn't.
+        Assert.Equal([true, false, false], versions.Select(v => v.SessionBestOnly!.Value).ToList());
+        Assert.Equal(X, versions[0].ValidToUtc);
+        Assert.Contains(await h.Requests(), r => r.FromUtc == X && r.Reason == RecomputeReason.Definition);
+        Assert.All(await h.Versions(simple.Id), v => Assert.Null(v.SessionBestOnly));
+    }
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task DatedEditSetsCurrentValuesInEarlierVersionsAndKeepsItemValues()
+    {
+        await using var h = await Harness.Create();
+        var item = await h.CreateItem();
+        var config = await h.CreateConfig(item.Id);
+        var later = X.AddHours(1);
+        // History: unbounded until X, 30 s until later, 25 s from later; the item distance changes at later.
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ConfigUrl(config.Id),
+            ConfigRequest(item.Id) with { MaxDuration = TimeSpan.FromSeconds(30), EffectiveFromUtc = X })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ConfigUrl(config.Id),
+            ConfigRequest(item.Id) with { MaxDuration = TimeSpan.FromSeconds(25), EffectiveFromUtc = later })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ItemUrl(item.Id),
+            new SaveStatisticsItemRequest("Lap", "", 333) { EffectiveFromUtc = later })).StatusCode);
+        await h.ClearRequests();
+
+        // Submitting the current 25 s from X replaces the 30 s; the item's later distance stays dated.
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ConfigUrl(config.Id),
+            ConfigRequest(item.Id) with { MaxDuration = TimeSpan.FromSeconds(25), EffectiveFromUtc = X })).StatusCode);
+        var versions = await h.Versions(config.Id);
+        Assert.Equal([(null, X, 250f, (TimeSpan?)null), (X, later, 250f, TimeSpan.FromSeconds(25)), (later, null, 333f, TimeSpan.FromSeconds(25))],
+            versions.Select(v => (v.ValidFromUtc, v.ValidToUtc, v.Distance, v.MaxDuration)).ToList());
+        Assert.Contains(await h.Requests(), r => r.FromUtc == X && r.Reason == RecomputeReason.Definition);
+
+        // The same dated edit again changes nothing and schedules nothing.
+        await h.ClearRequests();
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ConfigUrl(config.Id),
+            ConfigRequest(item.Id) with { MaxDuration = TimeSpan.FromSeconds(25), EffectiveFromUtc = X })).StatusCode);
+        Assert.Equal(3, (await h.Versions(config.Id)).Count);
+        Assert.Empty(await h.Requests());
+    }
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task AllHistoryEditSetsSubmittedValuesInEveryVersion()
+    {
+        await using var h = await Harness.Create();
+        var item = await h.CreateItem();
+        var config = await h.CreateConfig(item.Id);
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ConfigUrl(config.Id),
+            ConfigRequest(item.Id) with { MaxDuration = TimeSpan.FromSeconds(30), EffectiveFromUtc = X })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ItemUrl(item.Id),
+            new SaveStatisticsItemRequest("Lap", "", 250, TimeSpan.FromSeconds(9)) { EffectiveFromUtc = X })).StatusCode);
+        await h.ClearRequests();
+
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ConfigUrl(config.Id),
+            ConfigRequest(item.Id) with { MaxDuration = TimeSpan.FromSeconds(30), ApplyToAllHistory = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsJsonAsync(ItemUrl(item.Id),
+            new SaveStatisticsItemRequest("Lap", "", 250, TimeSpan.FromSeconds(9)) { ApplyToAllHistory = true })).StatusCode);
+
+        var versions = await h.Versions(config.Id);
+        Assert.Equal(2, versions.Count);
+        Assert.All(versions, v => Assert.Equal((TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(9)), (v.MaxDuration!.Value, v.ItemMinDuration!.Value)));
+        Assert.Contains(await h.Requests(), r => r.FromUtc is null && r.Reason == RecomputeReason.Definition);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await h.Client.PutAsJsonAsync(ConfigUrl(config.Id),
+            ConfigRequest(item.Id) with { ApplyToAllHistory = true, EffectiveFromUtc = X })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await h.Client.PutAsJsonAsync(ItemUrl(item.Id),
+            new SaveStatisticsItemRequest("Lap", "", 250) { ApplyToAllHistory = true, EffectiveFromUtc = X })).StatusCode);
     }
 
     [PublicStatisticsPostgreSqlFact]
@@ -152,10 +242,21 @@ public sealed class StatisticsDefinitionVersioningPostgreSqlTests
     private static string ConfigUrl(Guid id) => $"/api/statistics/admin/configurations/{id}";
     private static SaveStatisticsConfigurationRequest ConfigRequest(Guid item) => new(item,
         StatisticsConfigurationType.Simple, PublicStatisticsTestHost.Start, PublicStatisticsTestHost.End, null, null);
-    private static StatisticsEntry Entry(StatisticsConfigurationDTO config) => new()
+    private static async Task<StatisticsEntry> Entry(PublicStatisticsTestHost host, StatisticsConfigurationDTO config)
     {
-        Id = Guid.NewGuid(), StatisticsItemId = config.StatisticsItemId, StatisticsItemConfigId = config.Id,
-        TransponderId = Guid.NewGuid(), FacilityId = PublicStatisticsTestHost.Facility,
+        var (itemKey, configKey) = (0, 0);
+        await host.MutateAsync(async storage =>
+        {
+            itemKey = await storage.Set<StatisticsItem>().Where(i => i.Id == config.StatisticsItemId).Select(i => i.Key).SingleAsync();
+            configKey = await storage.Set<StatisticsItemConfig>().Where(c => c.Id == config.Id).Select(c => c.Key).SingleAsync();
+        });
+        return Entry(config, itemKey, configKey);
+    }
+
+    private static StatisticsEntry Entry(StatisticsConfigurationDTO config, int itemKey, int configKey) => new()
+    {
+        Id = Guid.NewGuid(), StatisticsItemKey = itemKey, StatisticsItemConfigKey = configKey,
+        TransponderId = Guid.NewGuid(), Facility = new() { Id = PublicStatisticsTestHost.Facility },
         TimeStart = X.AddMinutes(-10), TimeEnd = X.AddMinutes(-10).AddSeconds(18),
         Duration = TimeSpan.FromSeconds(18), Speed = 250d / 18
     };

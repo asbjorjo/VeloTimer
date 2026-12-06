@@ -16,18 +16,25 @@ internal static class PublicStatisticsEndpoints
         group.MapGet("/discovery", GetDiscovery).WithName("GetPublicStatisticsDiscovery")
             .ProducesProblem(400).ProducesProblem(502).ProducesProblem(503);
         group.MapGet("/results", GetResults).WithName("GetPublicStatisticsResults")
-            .ProducesProblem(400).ProducesProblem(502).ProducesProblem(503);
+            .ProducesProblem(400).ProducesProblem(402).ProducesProblem(502).ProducesProblem(503);
     }
 
     private static async Task<Results<Ok<PublicStatisticsDiscoveryDTO>, ProblemHttpResult>> GetDiscovery(
-        HttpContext http, PublicStatisticsDiscovery discovery, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
+        HttpContext http, PublicStatisticsDiscovery discovery, FacilityGate gate, ILoggerFactory loggerFactory,
+        CancellationToken cancellationToken)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (http.Request.Query.Count != 0)
             return TypedResults.Problem("Discovery does not accept query parameters.", statusCode: 400);
         try
         {
-            return TypedResults.Ok(await discovery.GetAsync(cancellationToken));
+            // Configurations at facilities without Website in effect are left out, as if they did not exist.
+            var visible = await gate.ScopeAsync(cancellationToken);
+            var found = await discovery.GetAsync(cancellationToken);
+            return TypedResults.Ok(visible.IsUnrestricted ? found : found with
+            {
+                Configurations = found.Configurations.Where(configuration => visible.Allows(configuration.FacilityId)).ToList()
+            });
         }
         catch (Exception exception) when (IsDependencyFailure(exception, cancellationToken))
         {
@@ -38,7 +45,7 @@ internal static class PublicStatisticsEndpoints
     // Explicit wire parameters expose the shared query contract in generated OpenAPI/NSwag.
     // Parsing uses raw single-valued query strings so malformed/duplicate values produce 400.
     private static async Task<Results<Ok<PublicStatisticsResultsPageDTO>, ValidationProblem, ProblemHttpResult>> GetResults(
-        HttpContext http, StatisticsDbContext storage, PublicStatisticsDiscovery discovery,
+        HttpContext http, StatisticsDbContext storage, StatisticsKeyCache keys, PublicStatisticsDiscovery discovery, FacilityGate gate,
         ILoggerFactory loggerFactory, CancellationToken cancellationToken,
         string? facilityId = null, string? itemId = null, string? configurationId = null,
         string? name = null, string? minTime = null, string? maxTime = null,
@@ -52,26 +59,39 @@ internal static class PublicStatisticsEndpoints
         if (!PublicStatisticsQuery.TryParse(queryValues, out var request, out var errors))
             return TypedResults.ValidationProblem(errors);
 
+        IReadOnlyList<Guid> configurations;
         try
         {
-            if (!await discovery.IsSelectionAvailableAsync(request!, cancellationToken))
-                return TypedResults.Problem("Select an available configuration matching the item and facility.", statusCode: 400);
+            configurations = await discovery.AvailableConfigurationsAsync(request!, cancellationToken);
+            if (configurations.Count == 0)
+                return TypedResults.Problem(request!.StatisticsItemConfigId is null
+                    ? "Select an item with an available configuration at the facility."
+                    : "Select an available configuration matching the item and facility.", statusCode: 400);
         }
         catch (Exception exception) when (IsDependencyFailure(exception, cancellationToken))
         {
             return DependencyProblem(exception, loggerFactory);
         }
 
-        return TypedResults.Ok(await QueryPage(storage, request!, cancellationToken));
+        if (!await gate.AllowsAsync(request!.FacilityId, cancellationToken)) return FacilityInactive.Problem();
+        return TypedResults.Ok(await QueryPage(storage, keys, request, configurations, cancellationToken));
     }
 
-    internal static async Task<PublicStatisticsResultsPageDTO> QueryPage(
-        StatisticsDbContext storage, GetPublicStatisticsResultsRequest request, CancellationToken cancellationToken)
+    /// <param name="configurations">The available configurations to read: the selected one, or all of the item's at the facility.</param>
+    internal static async Task<PublicStatisticsResultsPageDTO> QueryPage(StatisticsDbContext storage, StatisticsKeyCache keys,
+        GetPublicStatisticsResultsRequest request, IReadOnlyCollection<Guid> configurations, CancellationToken cancellationToken)
     {
+        // Constant facility and item keys, so the (facility, item, time) index is read in order; the configuration
+        // keys are checked against the index's included column.
+        if (await keys.FacilityKeyAsync(storage, request.FacilityId, cancellationToken) is not { } facilityKey ||
+            await keys.ItemKeyAsync(storage, request.StatisticsItemId, cancellationToken) is not { } itemKey)
+            return new([], null, null);
+        var configKeys = await storage.Set<StatisticsItemConfig>().AsNoTracking()
+            .Where(c => configurations.Contains(c.Id)).Select(c => c.Key).ToArrayAsync(cancellationToken);
         var filtered = storage.Set<StatisticsEntry>().AsNoTracking()
             .Where(entry => entry.IsValid && entry.StatsProfile != null && entry.StatsProfile.IsPublic &&
-                entry.FacilityId == request.FacilityId && entry.StatisticsItemId == request.StatisticsItemId &&
-                entry.StatisticsItemConfigId == request.StatisticsItemConfigId);
+                entry.FacilityKey == facilityKey && entry.StatisticsItemKey == itemKey &&
+                configKeys.Contains(entry.StatisticsItemConfigKey));
         if (request.Name is not null)
         {
             var pattern = "%" + request.Name.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
@@ -95,8 +115,8 @@ internal static class PublicStatisticsEndpoints
             : pageQuery.OrderByDescending(entry => entry.TimeEnd).ThenByDescending(entry => entry.Id);
         var rows = await ordered.Take(PublicStatisticsQuery.FetchSize)
             .Select(entry => new PublicStatisticsResultDTO(entry.Id, entry.StatsProfile!.ProfileName,
-                entry.StatisticsItemId, entry.StatisticsItemConfigId, entry.FacilityId,
-                entry.Duration, entry.Speed * 3.6d, new DateTimeOffset(entry.TimeEnd)))
+                entry.StatisticsItem.Id, entry.StatisticsItemConfig.Id, entry.Facility.Id,
+                entry.Duration, entry.Speed * 3.6d, new DateTimeOffset(entry.TimeEnd), entry.DernyPaced))
             .ToListAsync(cancellationToken);
         var lookahead = rows.Count > PublicStatisticsQuery.PageSize;
         if (lookahead) rows.RemoveAt(PublicStatisticsQuery.PageSize);

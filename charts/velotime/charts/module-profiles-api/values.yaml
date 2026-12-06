@@ -11,6 +11,10 @@ database:
   port: 5432
   user: velotime
   password: ""
+ports:
+- name: http
+  containerPort: 8080
+  protocol: TCP
 image:
   pullPolicy: IfNotPresent
 migration:

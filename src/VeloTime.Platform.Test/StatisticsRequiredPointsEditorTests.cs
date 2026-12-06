@@ -32,13 +32,15 @@ public sealed class StatisticsRequiredPointsEditorTests
             test.Host.Refresh();
             Assert.Equal(test.Facilities.SavedLayout.Id, test.Field<Guid?>("_layoutId"));
             Assert.Equal(new[] { Id(1), Id(2) }, test.Draft.Selected);
-            Assert.True(test.Tracker.HasUnsavedChanges);
+            // Opening an editor is not a change: it closes without asking until something is edited.
+            Assert.False(test.Tracker.HasUnsavedChanges);
             if (layoutFails)
             {
                 Assert.NotNull(test.Field<string?>("_referenceError"));
                 Assert.Contains("no requirements have been cleared", test.Html);
             }
             test.Set("_thresholds", new StatisticsThresholdDraft(TimeSpan.FromSeconds(10), null, 250, DisplayTestRendering.Utc));
+            Assert.True(test.Tracker.HasUnsavedChanges);
             test.Host.Refresh();
             await test.Invoke("Save");
             var request = Assert.Single(test.Requests);
@@ -109,6 +111,8 @@ public sealed class StatisticsRequiredPointsEditorTests
         await test.Run(async () =>
         {
             await test.Invoke("EditConfiguration", test.Config);
+            Assert.False(test.Tracker.HasUnsavedChanges);
+            test.Set("_repetitions", 3);
             test.SaveFailure = status;
             test.Host.Refresh();
             await test.Invoke("Save");
@@ -310,6 +314,8 @@ public sealed class StatisticsRequiredPointsEditorTests
         public readonly CourseLayoutDetailView SavedLayout = Layout(id: Id(101));
         public bool Fail;
         public TaskCompletionSource<CourseLayoutDetailView>? Pending;
+        public Task<IEnumerable<FacilityView>> GetVisibleFacilitiesAsync(CancellationToken cancellationToken = default) =>
+            GetFacilitiesAsync(cancellationToken);
         public Task<IEnumerable<FacilityView>> GetFacilitiesAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IEnumerable<FacilityView>>([new() { Id = Id(300), Name = "Facility" }]);
         public Task<IEnumerable<CourseLayoutView>> GetFacilityLayoutsAsync(Guid facilityId, CancellationToken cancellationToken = default) =>

@@ -1,4 +1,6 @@
-﻿namespace VeloTime.Module.Statistics.Api.Endpoints;
+﻿using VeloTime.Module.Statistics.Api.Live;
+
+namespace VeloTime.Module.Statistics.Api.Endpoints;
 
 internal static class StatisticsEndpoints
 {
@@ -6,17 +8,21 @@ internal static class StatisticsEndpoints
     {
         var statistics = routeBuilder.MapGroup("/api/statistics").WithTags(["Statistics"]);
 
-        statistics.MapSampleEndpoints();
         statistics.MapBestStatisticsResultsEndpoints();
         statistics.MapActivityEndpoints();
         statistics.MapHallOfFameEndpoints();
         statistics.MapPublicStatisticsEndpoints();
+        statistics.MapPublicFacilityStatisticsEndpoints();
         statistics.MapStatsProfileEndpoints();
         statistics.MapOwnerProfileEndpoints();
         statistics.MapRiderSessionEndpoints();
+        statistics.MapRiderPersonalBestEndpoints();
+        statistics.MapRiderLiveEndpoints();
         statistics.MapStatisticsDefinitionEndpoints();
         statistics.MapAdminStatisticsEntryEndpoints();
         statistics.MapAdminRecomputeEndpoints();
+        statistics.MapDernyTransponderEndpoints();
+        statistics.MapAdminStorageEndpoints();
         statistics.MapStatisticsReferenceEndpoints();
     }
 }

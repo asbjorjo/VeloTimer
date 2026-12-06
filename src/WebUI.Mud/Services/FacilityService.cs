@@ -6,8 +6,63 @@ using VeloTime.Module.Facilities.Interface;
 
 namespace VeloTime.WebUI.Mud.Services
 {
-    public class FacilityService(IFacilitiesClient facilities, ITimingClient timing, WebUiCache cache) : IFacilityService
+    public class FacilityService(IFacilitiesClient facilities, ITimingClient timing, WebUiCache cache,
+        VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility? visibility = null, IHttpContextAccessor? httpContextAccessor = null,
+        Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider? authenticationStateProvider = null,
+        ILogger<FacilityService>? logger = null) : IFacilityService
     {
+        /// <summary>
+        /// The facilities riders can pick (docs/facility-subscription-plan.md, phase 2): those with Website in effect, or
+        /// every facility for platform admins. Statistics enforces the same rule on the data, so if the visibility
+        /// snapshot cannot be read the full list is shown rather than an empty picker.
+        /// </summary>
+        public async Task<IEnumerable<FacilityView>> GetVisibleFacilitiesAsync(CancellationToken cancellationToken = default)
+        {
+            var all = await GetFacilitiesAsync(cancellationToken);
+            if (visibility is null) return all;
+            var user = await CurrentUserAsync();
+            var administrator = user is not null && VeloTime.Module.Access.Interface.AccessClaims.FromClaims(user).PlatformAdministrator;
+            try
+            {
+                var visible = (await VeloTime.Module.Facilities.Interface.Data.FacilityVisibilityExtensions.VisibleFacilitiesAsync(
+                    visibility, FacilityFeatures.Website, cancellationToken: cancellationToken)).ToHashSet();
+                // Platform admins keep every facility, those without Website labelled "Disabled". Copies, because the
+                // listed views are shared through the cache.
+                return administrator
+                    ? all.Select(facility => visible.Contains(facility.Id) ? facility : new FacilityView
+                    {
+                        Id = facility.Id, Name = facility.Name, TimeZone = facility.TimeZone, Installations = facility.Installations,
+                        LayoutId = facility.LayoutId, IsSelected = facility.IsSelected, WebsiteOff = true
+                    }).ToArray()
+                    : all.Where(facility => visible.Contains(facility.Id)).ToArray();
+            }
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger?.LogWarning(exception, "Facility visibility could not be read; listing every facility.");
+                return all;
+            }
+        }
+
+        /// <summary>
+        /// The caller: the request's user in a BFF call (signed in or not), else the circuit's user. The Blazor
+        /// authentication state throws outside a component, as in a BFF call from a signed-out visitor, so it is only a
+        /// fallback and never fails the lookup.
+        /// </summary>
+        private async Task<System.Security.Claims.ClaimsPrincipal?> CurrentUserAsync()
+        {
+            if (httpContextAccessor?.HttpContext?.User is { } requestUser
+                && (requestUser.Identity?.IsAuthenticated == true || authenticationStateProvider is null)) return requestUser;
+            if (authenticationStateProvider is null) return null;
+            try
+            {
+                return (await authenticationStateProvider.GetAuthenticationStateAsync()).User;
+            }
+            catch (InvalidOperationException)
+            {
+                return httpContextAccessor?.HttpContext?.User;
+            }
+        }
+
         public async Task<CourseLayoutDetailView> GetCourseLayoutDetailAsync(Guid layoutId, CancellationToken cancellationToken = default)
         {
             // Detail views expose current timing-point IDs. A scheduled boundary can change
@@ -55,7 +110,7 @@ namespace VeloTime.WebUI.Mud.Services
         private async Task<IEnumerable<FacilityView>> GetFacilityListAsync(CancellationToken token)
         {
             var f = await cache.GetPublicAsync(
-                "facility-list", "facility-view-v1", "all",
+                "facility-list", "facility-view-v2", "all",
                 async (IFacilitiesClient factoryClient, CancellationToken factoryToken) =>
                     FacilityLookupSnapshots.Facilities(await factoryClient.FacilityAllAsync(cancellationToken: factoryToken)),
                 [FacilitiesCacheTags.Relationships], token);
@@ -64,6 +119,7 @@ namespace VeloTime.WebUI.Mud.Services
             {
                 Id = facility.Id,
                 Name = facility.Name,
+                TimeZone = facility.TimeZone,
                 LayoutId = facility.LayoutIds.ToArray(),
             }).OrderBy(facility => facility.Name).ToArray();
         }

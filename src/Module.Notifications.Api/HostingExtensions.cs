@@ -14,9 +14,7 @@ public static class HostingExtensions
     {
         builder.AddModuleAuthentication();
         builder.Services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, o => o.MapInboundClaims = false);
-        builder.Services.AddAuthorizationBuilder().AddPolicy(NotificationAuthorization.AdministrationPolicy,
-            p => p.RequireAuthenticatedUser().RequireClaim(NotificationAuthorization.PermissionClaimType,
-                NotificationAuthorization.GlobalAdministrationPermission));
+        // Notifications.Admin comes from the shared Access policies (notifications.manage on the platform).
         builder.Services.AddProblemDetails();
         builder.Services.AddOpenApi(o =>
         {
@@ -37,7 +35,8 @@ public static class HostingExtensions
                     schema.Properties["code"] = new OpenApiSchema { Type = JsonSchemaType.String };
                 }
                 if (context.JsonTypeInfo.Type == typeof(Interface.Data.CreateNotificationRequest) ||
-                    context.JsonTypeInfo.Type == typeof(Interface.Data.UpdateNotificationRequest))
+                    context.JsonTypeInfo.Type == typeof(Interface.Data.UpdateNotificationRequest) ||
+                    context.JsonTypeInfo.Type == typeof(Interface.Data.SendUserNotificationRequest))
                     schema.Required?.Remove("endsAtUtc");
                 return Task.CompletedTask;
             });

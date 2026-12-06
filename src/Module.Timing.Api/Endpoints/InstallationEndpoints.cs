@@ -10,6 +10,8 @@ using VeloTime.Module.Timing.Mapping;
 using VeloTime.Module.Common;
 using VeloTime.Module.Timing.Service;
 using SlimMessageBus;
+using System.Security.Claims;
+using VeloTime.Module.Access.Interface;
 
 namespace VeloTime.Module.Timing.Api.Endpoints;
 
@@ -19,13 +21,19 @@ internal static class InstallationEndpoints
     {
         var installations = builder.MapGroup("/installations");
 
-        installations.MapGet("", ListInstallations);
-        installations.MapGet("{id}", GetInstallationById);
-        installations.MapGet("{id}/facility-assignments", GetFacilityAssignments).WithName("GetInstallationFacilityAssignments");
-        installations.MapPost("", CreateInstallation).RequireAuthorization(AdministrationAuthorization.TimingPolicy).AddEndpointFilter<AdministrationDependencyFilter>();
-        installations.MapPut("{id}", UpdateInstallation).RequireAuthorization(AdministrationAuthorization.TimingPolicy).AddEndpointFilter<AdministrationDependencyFilter>();
-        
-        installations.MapDelete("{id}", DeleteInstallation).RequireAuthorization(AdministrationAuthorization.TimingPolicy).AddEndpointFilter<AdministrationDependencyFilter>();
+        // Reads need any authenticated caller (users through the WebUI BFF, the Statistics processor's service account).
+        installations.MapGet("", ListInstallations).RequireAuthorization();
+        installations.MapGet("{id}", GetInstallationById).RequireAuthorization();
+        installations.MapGet("{id}/facility-assignments", GetFacilityAssignments).WithName("GetInstallationFacilityAssignments")
+            .RequireAuthorization();
+        // Facility-scoped like /admin/installations: creating needs the platform, edits need the current and new facility.
+        installations.MapPost("", CreateInstallation).RequireAuthorization(AccessPolicies.Installations).AddEndpointFilter<AdministrationDependencyFilter>()
+            .Produces(StatusCodes.Status403Forbidden);
+        installations.MapPut("{id}", UpdateInstallation).RequireAuthorization(AccessPolicies.Installations).AddEndpointFilter<AdministrationDependencyFilter>()
+            .Produces(StatusCodes.Status403Forbidden);
+
+        installations.MapDelete("{id}", DeleteInstallation).RequireAuthorization(AccessPolicies.Installations).AddEndpointFilter<AdministrationDependencyFilter>()
+            .RequireInstallationManage();
     }
     static async Task<Ok<IEnumerable<InstallationDTO>>> ListInstallations(TimingDbContext storage, [FromQuery] Guid? FacilityId)
     {
@@ -64,10 +72,13 @@ internal static class InstallationEndpoints
         return TypedResults.Ok(assignments.Select(a => a.ToDto()).ToList());
     }
 
-    static async Task<Results<Created<InstallationDTO>, NotFound>> CreateInstallation(InstallationDTO installationData, TimingDbContext storage,
+    static async Task<Results<Created<InstallationDTO>, NotFound, ForbidHttpResult>> CreateInstallation(InstallationDTO installationData, TimingDbContext storage,
         TimingAdministrationService administration, HybridCache cache, ICacheInvalidationOperations invalidation,
-        ILogger<TimingDbContext> logger, IServiceProvider services, CancellationToken cancellationToken)
+        ILogger<TimingDbContext> logger, IServiceProvider services, ClaimsPrincipal user, IAccessSnapshotResolver access,
+        CancellationToken cancellationToken)
     {
+        if (!(await access.GetAsync(user, cancellationToken)).Has(AccessPermissions.TimingManage, AccessScope.Platform))
+            return TypedResults.Forbid();
         var system = await administration.ValidateInstallationAsync(null, new(installationData.FacilityId == Guid.Empty ? null : installationData.FacilityId,
             installationData.AgentId, installationData.TimingSystem?.Name ?? "", installationData.Description), cancellationToken);
         if (installationData.Id == Guid.Empty || installationData.TimingPoints.Any(point => point.Id == Guid.Empty || string.IsNullOrWhiteSpace(point.SystemId)) ||
@@ -102,9 +113,13 @@ internal static class InstallationEndpoints
         return TypedResults.Created($"/api/timing/installations/{installationData.Id}", installation.ToDto());
     }
 
-    static async Task<Results<Ok, NotFound>> UpdateInstallation(Guid id, InstallationDTO installationData, TimingAdministrationService administration, CancellationToken cancellationToken)
+    static async Task<Results<Ok, NotFound, ForbidHttpResult>> UpdateInstallation(Guid id, InstallationDTO installationData, TimingAdministrationService administration,
+        ClaimsPrincipal user, IAccessSnapshotResolver access, TimingDbContext storage, CancellationToken cancellationToken)
     {
         if (installationData.Id != id) throw new ArgumentException("The installation ID must match the route.");
+        var facilityId = installationData.FacilityId == Guid.Empty ? (Guid?)null : installationData.FacilityId;
+        if (!await TimingAccess.CanSaveInstallationAsync(user, access, storage, id, facilityId, null, cancellationToken))
+            return TypedResults.Forbid();
         await administration.SaveInstallationAsync(id, new(installationData.FacilityId == Guid.Empty ? null : installationData.FacilityId,
             installationData.AgentId, installationData.TimingSystem?.Name ?? "", installationData.Description), cancellationToken);
         return TypedResults.Ok();

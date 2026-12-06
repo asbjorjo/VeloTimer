@@ -16,7 +16,9 @@ public sealed record EffectiveDisplaySettings(DisplayPreferenceDTO Preference, T
     public string ZoneLabel => Zone?.Id ?? "";
     public static EffectiveDisplaySettings Create(DisplayPreferenceDTO value, string browserZone, string browserLocale, CultureInfo? uiCulture = null)
     {
-        if (!ProfileDateTimeCultureCodes.IsSupportedPreference(value.DateTimeCulture)) throw new PresentationValidationException("DisplaySettingsInvalid");
+        if (!ProfileDateTimeCultureCodes.IsSupportedPreference(value.DateTimeCulture) ||
+            !ProfileHourCycleCodes.IsSupportedPreference(value.HourCycle) ||
+            !ProfileDateFormatCodes.IsSupportedPreference(value.DateFormat)) throw new PresentationValidationException("DisplaySettingsInvalid");
         if (value.TimeMode != "timeZone" && value.TimeZoneId is not null) throw new PresentationValidationException("DisplaySettingsInvalid");
         if (value.DistanceUnit is not ("m" or "ft") || value.SpeedUnit is not ("km/h" or "mph" or "m/s")) throw new PresentationValidationException("DisplaySettingsInvalid");
         var id = value.TimeMode switch { "utc" => "UTC", "browser" => browserZone, "timeZone" => value.TimeZoneId, _ => throw new PresentationValidationException("DisplaySettingsInvalid") };
@@ -28,7 +30,8 @@ public sealed record EffectiveDisplaySettings(DisplayPreferenceDTO Preference, T
             ProfileDateTimeCultureCodes.Browser => CultureInfo.GetCultureInfo(browserLocale),
             _ => CultureInfo.GetCultureInfo(value.DateTimeCulture)
         };
-        return new(value, TimeZoneInfo.FindSystemTimeZoneById(id), CultureInfo.GetCultureInfo(browserLocale), dateTimeCulture);
+        return new(value, TimeZoneInfo.FindSystemTimeZoneById(id), CultureInfo.GetCultureInfo(browserLocale),
+            ClockFormat.WithDateFormat(ClockFormat.WithHourCycle(dateTimeCulture, value.HourCycle), value.DateFormat));
     }
     public double DistanceFromMetres(double metres) => DistanceUnit == "ft" ? Length.FromMeters(metres).Feet : Length.FromMeters(metres).Meters;
     public double DistanceToMetres(double value) => DistanceUnit == "ft" ? Length.FromFeet(value).Meters : Length.FromMeters(value).Meters;
@@ -38,9 +41,19 @@ public sealed record EffectiveDisplaySettings(DisplayPreferenceDTO Preference, T
         return SpeedUnit switch { "mph" => speed.MilesPerHour, "m/s" => speed.MetersPerSecond, _ => speed.KilometersPerHour };
     }
     public double SpeedToKilometresPerHour(double value) => (SpeedUnit switch { "mph" => Speed.FromMilesPerHour(value), "m/s" => Speed.FromMetersPerSecond(value), _ => Speed.FromKilometersPerHour(value) }).KilometersPerHour;
-    public string Distance(double metres, string format = "G") => $"{DistanceFromMetres(metres).ToString(format, NumberCulture)} {DistanceUnit}";
+    /// <summary>Distances over 10 km (10 mi when the rider shows feet) read in kilometres (miles) with one decimal; shorter ones stay in metres (feet).</summary>
+    public const double LongDistanceThreshold = DistanceFormat.LongDistanceThreshold;
+    /// <summary>Over 100 km (100 mi) the kilometres (miles) show without decimals.</summary>
+    public const double WholeDistanceThreshold = DistanceFormat.WholeDistanceThreshold;
+    /// <summary>A distance as value and unit, for tiles that show the unit apart. See <see cref="Distance"/> and <see cref="DistanceFormat"/>.</summary>
+    public (string Value, string Unit) DistanceParts(double metres, string format = "G") =>
+        DistanceFormat.Parts(metres, DistanceUnit == "ft", NumberCulture, format);
+    /// <summary>A distance in the rider's unit; over 10 km (10 mi) it switches to kilometres (miles), whole numbers over 100.</summary>
+    public string Distance(double metres, string format = "G") => DistanceParts(metres, format) is var (value, unit) ? $"{value} {unit}" : "";
     public string Duration(TimeSpan duration, int decimals = 3) => TimeFormat.Duration(duration, NumberCulture, decimals);
     public string StatisticsSpeed(double kmh) => $"{SpeedFromKilometresPerHour(kmh).ToString("N3", NumberCulture)} {SpeedUnit}";
+    /// <summary>The <see cref="StatisticsSpeed"/> number without its unit, for table cells whose header names the unit.</summary>
+    public string StatisticsSpeedValue(double kmh) => SpeedFromKilometresPerHour(kmh).ToString("N3", NumberCulture);
     public string SpeedDraft(double? kmh) => kmh.HasValue ? SpeedFromKilometresPerHour(kmh.Value).ToString("R", NumberCulture) : "";
     public bool TrySpeedDraft(string text, out double? kmh)
     {
@@ -58,6 +71,12 @@ public sealed record EffectiveDisplaySettings(DisplayPreferenceDTO Preference, T
     public string Timestamp(DateTimeOffset? instant) => instant.HasValue ? $"{Local(instant.Value).ToString("G", DateTimeCulture)} {Local(instant.Value).ToString("zzz", CultureInfo.InvariantCulture)} [{ZoneLabel}]" : "-";
     /// <summary>Date and short time in the display zone, for table cells; <see cref="Timestamp(DateTimeOffset?)"/> gives the full form.</summary>
     public string ShortTimestamp(DateTimeOffset instant) => Local(instant).ToString("g", DateTimeCulture);
+    /// <summary>Short date and short time in the display zone, as separate parts for cells that stack them on narrow screens.</summary>
+    public (string Date, string Time) ShortDateAndTime(DateTimeOffset instant)
+    {
+        var local = Local(instant);
+        return (local.ToString("d", DateTimeCulture), local.ToString("t", DateTimeCulture));
+    }
     public string Timestamp(DateTime? utc) => Timestamp(utc.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(utc.Value, DateTimeKind.Utc)) : null);
     public DateOnly CalendarDate(DateTimeOffset instant) => DateOnly.FromDateTime(Local(instant).DateTime);
     public TimeSpan[] Offsets(DateTime wall)

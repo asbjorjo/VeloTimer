@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
@@ -15,7 +16,7 @@ internal static class StatisticsDefinitionEndpoints
 {
     internal static void MapStatisticsDefinitionEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var definitions = endpoints.MapGroup("/admin").RequireAuthorization(AdministrationAuthorization.StatisticsPolicy);
+        var definitions = endpoints.MapGroup("/admin").RequireAuthorization(AccessPolicies.Statistics);
         definitions.MapGet("/items", ListItems).WithName("ListStatisticsItems");
         definitions.MapPost("/items", CreateItem).WithName("CreateStatisticsItem");
         definitions.MapPut("/items/{id:guid}", UpdateItem).WithName("UpdateStatisticsItem");
@@ -88,6 +89,8 @@ internal static class StatisticsDefinitionEndpoints
             if (item is null) return TypedResults.NotFound();
             var mode = request.DistanceMode ?? item.DistanceMode;
             if (ValidateItem(request, mode) is { } error) return Invalid(error);
+            if (request.ApplyToAllHistory == true && request.EffectiveFromUtc is not null)
+                return Invalid("Use either ApplyToAllHistory or EffectiveFromUtc, not both.");
             var configs = await storage.Set<StatisticsItemConfig>()
                 .Where(config => config.StatisticsItemId == id).ToListAsync(cancellationToken);
             if (configs.Any(config => StatisticsDurationBounds.Effective(request.MinDuration, request.MaxDuration,
@@ -113,8 +116,10 @@ internal static class StatisticsDefinitionEndpoints
             item.Description = request.Description ?? "";
             item.Distance = request.Distance;
             item.DistanceMode = mode;
-            await StatisticsConfigVersioning.ApplyItemFromAsync(storage, before, item, EffectiveFrom(request.EffectiveFromUtc),
-                DateTime.UtcNow, cancellationToken);
+            // A dated edit (or one for all history) sets the submitted values in every version it reaches.
+            var allHistory = request.ApplyToAllHistory == true;
+            await StatisticsConfigVersioning.ApplyItemFromAsync(storage, before, item, allHistory ? null : EffectiveFrom(request.EffectiveFromUtc),
+                DateTime.UtcNow, cancellationToken, overwrite: allHistory || request.EffectiveFromUtc is not null);
             cacheKeys = configs.SelectMany(CacheKeysFor).ToArray();
             await storage.SaveChangesAsync(cancellationToken);
             await storage.Database.CurrentTransaction!.CommitAsync(cancellationToken);
@@ -131,7 +136,7 @@ internal static class StatisticsDefinitionEndpoints
         var item = await storage.Set<StatisticsItem>().FindAsync([id], cancellationToken);
         if (item is null) return TypedResults.NotFound();
         var configs = await storage.Set<StatisticsItemConfig>().CountAsync(config => config.StatisticsItemId == id, cancellationToken);
-        var results = await storage.Set<StatisticsEntry>().CountAsync(entry => entry.StatisticsItemId == id, cancellationToken);
+        var results = await storage.Set<StatisticsEntry>().CountAsync(entry => entry.StatisticsItem.Id == id, cancellationToken);
         if (configs > 0 || results > 0) return Conflict($"This item is referenced by {configs} configuration(s) and {results} result(s).");
         storage.Remove(item);
         await storage.SaveChangesAsync(cancellationToken);
@@ -159,6 +164,7 @@ internal static class StatisticsDefinitionEndpoints
             if (request.CoursePointStart.GetValueOrDefault() == Guid.Empty ||
                 request.CoursePointEnd.GetValueOrDefault() == Guid.Empty) return "Start and end coursepoints are required.";
             if (request.ParentConfigId is not null || request.Repetitions is not null) return "Simple configurations cannot have a parent or repetitions.";
+            if (request.SessionBestOnly is not null) return "Only Multi configurations can keep only each session's best window.";
             if (item.DistanceMode == StatisticsDistanceMode.CourseLayout)
             {
                 if (request.CoursePointStart != request.CoursePointEnd) return "CourseLayout requires a Simple loop with identical start and end.";
@@ -227,7 +233,8 @@ internal static class StatisticsDefinitionEndpoints
                 ? new SimpleStatisticsItemConfig { StatisticsItem = null!, CoursePointStart = request.CoursePointStart!.Value, CoursePointEnd = request.CoursePointEnd!.Value,
                     RequiredCourseLayoutId = request.RequiredCoursePoints?.CourseLayoutId,
                     RequiredCoursePointIds = request.RequiredCoursePoints?.CoursePointIds?.ToArray() ?? [] }
-                : new MultiStatisticsItemConfig { StatisticsItem = null!, ParentConfig = null!, ParentConfigId = request.ParentConfigId!.Value, Repetitions = request.Repetitions!.Value };
+                : new MultiStatisticsItemConfig { StatisticsItem = null!, ParentConfig = null!, ParentConfigId = request.ParentConfigId!.Value, Repetitions = request.Repetitions!.Value,
+                    SessionBestOnly = request.SessionBestOnly ?? false };
             config.Id = Guid.NewGuid();
             config.StatisticsItemId = request.StatisticsItemId;
             config.MinDuration = request.MinDuration;
@@ -262,6 +269,8 @@ internal static class StatisticsDefinitionEndpoints
             if (config.StatisticsItemId != existingItemId)
                 return Conflict("The configuration moved to another item. Retry with current state.");
             if (ToDto(config).Type != request.Type) return Invalid("Configuration type cannot be changed.");
+            if (request.ApplyToAllHistory == true && request.EffectiveFromUtc is not null)
+                return Invalid("Use either ApplyToAllHistory or EffectiveFromUtc, not both.");
             // Results are identified by their configuration and item, so moving one is a new definition.
             if (request.StatisticsItemId != config.StatisticsItemId)
                 return Conflict("A configuration cannot move to another item. Create a new configuration instead.");
@@ -290,11 +299,12 @@ internal static class StatisticsDefinitionEndpoints
             {
                 multi.ParentConfigId = request.ParentConfigId!.Value;
                 multi.Repetitions = request.Repetitions!.Value;
+                if (request.SessionBestOnly is { } sessionBestOnly) multi.SessionBestOnly = sessionBestOnly;
             }
             cacheKeys = oldCacheKeys.Concat(CacheKeysFor(config)).ToArray();
             // Without an effective date, changed course points apply to all history and other values from now.
             await StatisticsConfigVersioning.ApplyEditAsync(storage, before, StatisticsConfigVersioning.Snapshot(config.StatisticsItem, config),
-                request.EffectiveFromUtc, DateTime.UtcNow, cancellationToken);
+                request.EffectiveFromUtc, DateTime.UtcNow, cancellationToken, allHistory: request.ApplyToAllHistory == true);
             await storage.SaveChangesAsync(cancellationToken);
             await storage.Database.CurrentTransaction!.CommitAsync(cancellationToken);
             return TypedResults.Ok(ToDto(config));
@@ -315,7 +325,11 @@ internal static class StatisticsDefinitionEndpoints
                 version.CoursePointStart == Guid.Empty ? null : version.CoursePointStart,
                 version.CoursePointEnd == Guid.Empty ? null : version.CoursePointEnd,
                 version.RequiredCoursePointIds.Length == 0 ? null : new(version.RequiredCourseLayoutId, version.RequiredCoursePointIds.ToArray()),
-                version.ParentConfigId, version.Repetitions))
+                version.ParentConfigId, version.Repetitions)
+            {
+                SessionBestOnly = version.ParentConfigId is null ? null : version.SessionBestOnly,
+                CreatedAtUtc = Utc(version.CreatedAtUtc)
+            })
             .ToList());
 
     /// <summary>Serializes definition edits of one item (and its configurations' version histories).</summary>
@@ -335,7 +349,7 @@ internal static class StatisticsDefinitionEndpoints
         var config = await storage.Set<StatisticsItemConfig>().FindAsync([id], cancellationToken);
         if (config is null) return TypedResults.NotFound();
         var children = await storage.Set<MultiStatisticsItemConfig>().CountAsync(child => child.ParentConfigId == id, cancellationToken);
-        var results = await storage.Set<StatisticsEntry>().CountAsync(entry => entry.StatisticsItemConfigId == id, cancellationToken);
+        var results = await storage.Set<StatisticsEntry>().CountAsync(entry => entry.StatisticsItemConfig.Id == id, cancellationToken);
         if (children > 0 || results > 0) return Conflict($"This configuration is referenced by {children} child configuration(s) and {results} result(s).");
         var cacheKeys = CacheKeysFor(config).ToArray();
         storage.Remove(config);
@@ -363,7 +377,8 @@ internal static class StatisticsDefinitionEndpoints
     {
         SimpleStatisticsItemConfig simple => new(simple.Id, simple.StatisticsItemId, StatisticsConfigurationType.Simple, simple.CoursePointStart, simple.CoursePointEnd, null, null, simple.MinDuration, simple.MaxDuration)
         { RequiredCoursePoints = simple.RequiredCoursePointIds.Length == 0 ? null : new(simple.RequiredCourseLayoutId, simple.RequiredCoursePointIds.ToArray()) },
-        MultiStatisticsItemConfig multi => new(multi.Id, multi.StatisticsItemId, StatisticsConfigurationType.Multi, null, null, multi.ParentConfigId, multi.Repetitions, multi.MinDuration, multi.MaxDuration),
+        MultiStatisticsItemConfig multi => new(multi.Id, multi.StatisticsItemId, StatisticsConfigurationType.Multi, null, null, multi.ParentConfigId, multi.Repetitions, multi.MinDuration, multi.MaxDuration)
+        { SessionBestOnly = multi.SessionBestOnly },
         _ => throw new InvalidOperationException("Unknown configuration type.")
     };
     private static ProblemHttpResult Invalid(string detail) => TypedResults.Problem(detail: detail, statusCode: StatusCodes.Status400BadRequest);

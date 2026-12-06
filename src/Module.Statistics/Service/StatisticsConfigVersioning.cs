@@ -31,7 +31,8 @@ public static class StatisticsConfigVersioning
         RequiredCourseLayoutId = (config as SimpleStatisticsItemConfig)?.RequiredCourseLayoutId,
         RequiredCoursePointIds = (config as SimpleStatisticsItemConfig)?.RequiredCoursePointIds.ToArray() ?? [],
         ParentConfigId = (config as MultiStatisticsItemConfig)?.ParentConfigId,
-        Repetitions = (config as MultiStatisticsItemConfig)?.Repetitions
+        Repetitions = (config as MultiStatisticsItemConfig)?.Repetitions,
+        SessionBestOnly = (config as MultiStatisticsItemConfig)?.SessionBestOnly ?? false
     };
 
     /// <summary>
@@ -54,20 +55,27 @@ public static class StatisticsConfigVersioning
     /// <summary>
     /// Applies the values that differ between <paramref name="before"/> and <paramref name="after"/> (snapshots
     /// of the same configuration) to its history from <paramref name="from"/> (null: all of it) onward, and marks
-    /// that range dirty. Returns false, changing nothing, when no value differs.
+    /// that range dirty. Values in <paramref name="overwrite"/> are set to <paramref name="after"/>'s in every
+    /// version from that instant, also where they equal <paramref name="before"/>: a dated edit replaces earlier
+    /// values with the ones submitted. Versions whose values do not change are kept as they are. Returns false,
+    /// changing nothing, when no version changes.
     /// </summary>
     public static async Task<bool> ApplyFromAsync(StatisticsDbContext storage, StatisticsConfigVersion before,
-        StatisticsConfigVersion after, DateTime? from, DateTime now, CancellationToken cancellationToken)
+        StatisticsConfigVersion after, DateTime? from, DateTime now, CancellationToken cancellationToken,
+        StatisticsValueScope overwrite = StatisticsValueScope.None)
     {
         if (before.StatisticsItemConfigId != after.StatisticsItemConfigId)
             throw new ArgumentException("Both snapshots must describe the same configuration.", nameof(after));
-        if (SameValues(before, after)) return false;
+        if (overwrite == StatisticsValueScope.None && SameValues(before, after)) return false;
         from = Utc(from);
         var versions = await storage.Set<StatisticsConfigVersion>()
             .Where(v => v.StatisticsItemConfigId == after.StatisticsItemConfigId).ToListAsync(cancellationToken);
+        var changed = false;
         foreach (var version in versions.Where(v => v.Overlaps(from, null)))
         {
-            var patched = Patch(version, before, after);
+            var patched = Patch(version, before, after, overwrite);
+            if (SameValues(version, patched)) continue;
+            changed = true;
             if (from is { } start && (version.ValidFromUtc is not { } begin || begin < start))
             {
                 // Close the version spanning the instant; its remainder continues with the new values.
@@ -81,23 +89,30 @@ public static class StatisticsConfigVersioning
                 storage.Add(Copy(patched, version.ValidFromUtc, version.ValidToUtc, now));
             }
         }
+        if (!changed) return false;
         StatisticsRecomputeScheduler.All(storage, RecomputeReason.Definition, after.StatisticsItemConfigId, from);
         return true;
     }
 
     /// <summary>
-    /// Applies a configuration edit as the admin API does. With <paramref name="effectiveFrom"/> every changed value
-    /// applies from that instant. Without it, changed course points (start, end, required checkpoints and their
+    /// Applies a configuration edit as the admin API does. With <paramref name="effectiveFrom"/>, or
+    /// <paramref name="allHistory"/> for the start of history, every value of the configuration itself (bounds, course
+    /// points, Multi parent, repetitions and session-best retention) is set in every version from that instant, so a
+    /// dated edit can also bring earlier versions back to the current values; the item's values in each version stay.
+    /// Without either, changed course points (start, end, required checkpoints and their
     /// layout) apply to all history, because they define what an entry measures: an entry that skipped a required
     /// checkpoint must not count before the edit either, also when its passings are replayed later. Every other
-    /// changed value (duration bounds, Multi parent and repetitions) applies from <paramref name="now"/>.
+    /// changed value (duration bounds, Multi parent, repetitions and session-best retention) applies from <paramref name="now"/>.
     /// Saves between the two steps, so call it inside the caller's transaction.
     /// </summary>
     public static async Task<bool> ApplyEditAsync(StatisticsDbContext storage, StatisticsConfigVersion before,
-        StatisticsConfigVersion after, DateTime? effectiveFrom, DateTime now, CancellationToken cancellationToken)
+        StatisticsConfigVersion after, DateTime? effectiveFrom, DateTime now, CancellationToken cancellationToken,
+        bool allHistory = false)
     {
-        if (effectiveFrom is not null)
-            return await ApplyFromAsync(storage, before, after, effectiveFrom, now, cancellationToken);
+        if (allHistory && effectiveFrom is not null)
+            throw new ArgumentException("An edit applies either to all history or from an instant.", nameof(allHistory));
+        if (allHistory || effectiveFrom is not null)
+            return await ApplyFromAsync(storage, before, after, effectiveFrom, now, cancellationToken, StatisticsValueScope.Configuration);
         var course = WithCoursePoints(before, after);
         var changed = await ApplyFromAsync(storage, before, course, null, now, cancellationToken);
         // ApplyFromAsync reads the stored versions, so the all-history step must be saved before the next one.
@@ -123,21 +138,25 @@ public static class StatisticsConfigVersioning
             RequiredCourseLayoutId = after.RequiredCourseLayoutId,
             RequiredCoursePointIds = after.RequiredCoursePointIds.ToArray(),
             ParentConfigId = before.ParentConfigId,
-            Repetitions = before.Repetitions
+            Repetitions = before.Repetitions,
+            SessionBestOnly = before.SessionBestOnly
         };
     }
 
     /// <summary>
     /// Applies an item edit to every configuration of the item from <paramref name="from"/> onward.
     /// <paramref name="before"/> is the item as it was; the tracked <paramref name="item"/> holds the new values.
+    /// With <paramref name="overwrite"/> the item's distance, mode and bounds are set in every version from that
+    /// instant, not only the values that changed.
     /// </summary>
     public static async Task<bool> ApplyItemFromAsync(StatisticsDbContext storage, StatisticsItem before, StatisticsItem item,
-        DateTime? from, DateTime now, CancellationToken cancellationToken)
+        DateTime? from, DateTime now, CancellationToken cancellationToken, bool overwrite = false)
     {
         var configs = await storage.Set<StatisticsItemConfig>().Where(c => c.StatisticsItemId == item.Id).ToListAsync(cancellationToken);
         var changed = false;
         foreach (var config in configs)
-            changed |= await ApplyFromAsync(storage, Snapshot(before, config), Snapshot(item, config), from, now, cancellationToken);
+            changed |= await ApplyFromAsync(storage, Snapshot(before, config), Snapshot(item, config), from, now, cancellationToken,
+                overwrite ? StatisticsValueScope.Item : StatisticsValueScope.None);
         return changed;
     }
 
@@ -148,12 +167,14 @@ public static class StatisticsConfigVersioning
         DistanceMode = item.DistanceMode, MinDuration = item.MinDuration, MaxDuration = item.MaxDuration
     };
 
-    /// <summary>The version as a transient Simple configuration with its item, for derivation.</summary>
-    public static SimpleStatisticsItemConfig ToSimpleConfig(this StatisticsConfigVersion version) => new()
+    /// <summary>The version as a transient Simple configuration with its item, for derivation. The keys are the
+    /// configuration's and the item's <c>Key</c>, which derived entries store.</summary>
+    public static SimpleStatisticsItemConfig ToSimpleConfig(this StatisticsConfigVersion version, int configKey, int itemKey) => new()
     {
         Id = version.StatisticsItemConfigId,
+        Key = configKey,
         StatisticsItemId = version.StatisticsItemId,
-        StatisticsItem = Item(version),
+        StatisticsItem = Item(version, itemKey),
         MinDuration = version.MinDuration,
         MaxDuration = version.MaxDuration,
         CoursePointStart = version.CoursePointStart,
@@ -162,25 +183,29 @@ public static class StatisticsConfigVersioning
         RequiredCoursePointIds = version.RequiredCoursePointIds
     };
 
-    /// <summary>The version as a transient Multi configuration with its item, for derivation.</summary>
-    public static MultiStatisticsItemConfig ToMultiConfig(this StatisticsConfigVersion version) => new()
+    /// <summary>The version as a transient Multi configuration with its item and its parent's key, for derivation.</summary>
+    public static MultiStatisticsItemConfig ToMultiConfig(this StatisticsConfigVersion version, int configKey, int itemKey,
+        int parentConfigKey) => new()
     {
         Id = version.StatisticsItemConfigId,
+        Key = configKey,
         StatisticsItemId = version.StatisticsItemId,
-        StatisticsItem = Item(version),
+        StatisticsItem = Item(version, itemKey),
         MinDuration = version.MinDuration,
         MaxDuration = version.MaxDuration,
-        ParentConfig = null!,
+        ParentConfig = new() { Id = version.ParentConfigId ?? Guid.Empty, Key = parentConfigKey, StatisticsItem = null! },
         ParentConfigId = version.ParentConfigId ?? Guid.Empty,
-        Repetitions = version.Repetitions ?? 0
+        Repetitions = version.Repetitions ?? 0,
+        SessionBestOnly = version.SessionBestOnly
     };
 
     public static StatisticsDurationBounds Bounds(this StatisticsConfigVersion version) =>
         StatisticsDurationBounds.Effective(version.ItemMinDuration, version.ItemMaxDuration, version.MinDuration, version.MaxDuration);
 
-    private static StatisticsItem Item(StatisticsConfigVersion version) => new()
+    private static StatisticsItem Item(StatisticsConfigVersion version, int key) => new()
     {
         Id = version.StatisticsItemId,
+        Key = key,
         Distance = version.Distance,
         DistanceMode = version.DistanceMode,
         MinDuration = version.ItemMinDuration,
@@ -192,31 +217,38 @@ public static class StatisticsConfigVersioning
         && a.ItemMaxDuration == b.ItemMaxDuration && a.MinDuration == b.MinDuration && a.MaxDuration == b.MaxDuration
         && a.CoursePointStart == b.CoursePointStart && a.CoursePointEnd == b.CoursePointEnd
         && a.RequiredCourseLayoutId == b.RequiredCourseLayoutId && a.RequiredCoursePointIds.SequenceEqual(b.RequiredCoursePointIds)
-        && a.ParentConfigId == b.ParentConfigId && a.Repetitions == b.Repetitions && a.StatisticsItemId == b.StatisticsItemId;
+        && a.ParentConfigId == b.ParentConfigId && a.Repetitions == b.Repetitions && a.SessionBestOnly == b.SessionBestOnly && a.StatisticsItemId == b.StatisticsItemId;
 
-    /// <summary><paramref name="version"/> with every value that differs between before and after set to after's.</summary>
-    private static StatisticsConfigVersion Patch(StatisticsConfigVersion version, StatisticsConfigVersion before, StatisticsConfigVersion after)
+    /// <summary>
+    /// <paramref name="version"/> with every value that differs between before and after set to after's, and every
+    /// value in <paramref name="overwrite"/> set to after's.
+    /// </summary>
+    private static StatisticsConfigVersion Patch(StatisticsConfigVersion version, StatisticsConfigVersion before, StatisticsConfigVersion after,
+        StatisticsValueScope overwrite)
     {
-        T Pick<T>(T current, T was, T now) => EqualityComparer<T>.Default.Equals(was, now) ? current : now;
-        var points = before.RequiredCourseLayoutId == after.RequiredCourseLayoutId
+        var item = overwrite.HasFlag(StatisticsValueScope.Item);
+        var own = overwrite.HasFlag(StatisticsValueScope.Configuration);
+        T Pick<T>(T current, T was, T now, bool force) => force || !EqualityComparer<T>.Default.Equals(was, now) ? now : current;
+        var points = !own && before.RequiredCourseLayoutId == after.RequiredCourseLayoutId
             && before.RequiredCoursePointIds.SequenceEqual(after.RequiredCoursePointIds);
         return new StatisticsConfigVersion
         {
             StatisticsItemConfigId = version.StatisticsItemConfigId,
-            StatisticsItemId = Pick(version.StatisticsItemId, before.StatisticsItemId, after.StatisticsItemId),
-            Distance = Pick(version.Distance, before.Distance, after.Distance),
-            DistanceMode = Pick(version.DistanceMode, before.DistanceMode, after.DistanceMode),
-            ItemMinDuration = Pick(version.ItemMinDuration, before.ItemMinDuration, after.ItemMinDuration),
-            ItemMaxDuration = Pick(version.ItemMaxDuration, before.ItemMaxDuration, after.ItemMaxDuration),
-            MinDuration = Pick(version.MinDuration, before.MinDuration, after.MinDuration),
-            MaxDuration = Pick(version.MaxDuration, before.MaxDuration, after.MaxDuration),
-            CoursePointStart = Pick(version.CoursePointStart, before.CoursePointStart, after.CoursePointStart),
-            CoursePointEnd = Pick(version.CoursePointEnd, before.CoursePointEnd, after.CoursePointEnd),
+            StatisticsItemId = Pick(version.StatisticsItemId, before.StatisticsItemId, after.StatisticsItemId, false),
+            Distance = Pick(version.Distance, before.Distance, after.Distance, item),
+            DistanceMode = Pick(version.DistanceMode, before.DistanceMode, after.DistanceMode, item),
+            ItemMinDuration = Pick(version.ItemMinDuration, before.ItemMinDuration, after.ItemMinDuration, item),
+            ItemMaxDuration = Pick(version.ItemMaxDuration, before.ItemMaxDuration, after.ItemMaxDuration, item),
+            MinDuration = Pick(version.MinDuration, before.MinDuration, after.MinDuration, own),
+            MaxDuration = Pick(version.MaxDuration, before.MaxDuration, after.MaxDuration, own),
+            CoursePointStart = Pick(version.CoursePointStart, before.CoursePointStart, after.CoursePointStart, own),
+            CoursePointEnd = Pick(version.CoursePointEnd, before.CoursePointEnd, after.CoursePointEnd, own),
             // Required checkpoints and their layout are validated together, so they change together.
             RequiredCourseLayoutId = points ? version.RequiredCourseLayoutId : after.RequiredCourseLayoutId,
             RequiredCoursePointIds = points ? version.RequiredCoursePointIds : after.RequiredCoursePointIds.ToArray(),
-            ParentConfigId = Pick(version.ParentConfigId, before.ParentConfigId, after.ParentConfigId),
-            Repetitions = Pick(version.Repetitions, before.Repetitions, after.Repetitions)
+            ParentConfigId = Pick(version.ParentConfigId, before.ParentConfigId, after.ParentConfigId, own),
+            Repetitions = Pick(version.Repetitions, before.Repetitions, after.Repetitions, own),
+            SessionBestOnly = Pick(version.SessionBestOnly, before.SessionBestOnly, after.SessionBestOnly, own)
         };
     }
 
@@ -239,9 +271,24 @@ public static class StatisticsConfigVersioning
         RequiredCourseLayoutId = values.RequiredCourseLayoutId,
         RequiredCoursePointIds = values.RequiredCoursePointIds.ToArray(),
         ParentConfigId = values.ParentConfigId,
-        Repetitions = values.Repetitions
+        Repetitions = values.Repetitions,
+        SessionBestOnly = values.SessionBestOnly
     };
 
+    /// <summary>UTC at the persisted microsecond, so a version boundary and its recompute range match the stored row.</summary>
     private static DateTime? Utc(DateTime? value) =>
-        value is { } time ? DateTime.SpecifyKind(time.Kind == DateTimeKind.Local ? time.ToUniversalTime() : time, DateTimeKind.Utc) : null;
+        value is { } time
+            ? StatisticsStoragePrecision.Timestamp(DateTime.SpecifyKind(time.Kind == DateTimeKind.Local ? time.ToUniversalTime() : time, DateTimeKind.Utc))
+            : null;
+}
+
+/// <summary>Which values a dated edit sets in every version it reaches, also where they did not change.</summary>
+[Flags]
+public enum StatisticsValueScope
+{
+    None = 0,
+    /// <summary>The item's distance, distance mode and duration bounds.</summary>
+    Item = 1,
+    /// <summary>The configuration's own bounds, course points, Multi parent, repetitions and session-best retention.</summary>
+    Configuration = 2
 }

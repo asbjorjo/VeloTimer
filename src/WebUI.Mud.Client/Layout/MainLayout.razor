@@ -15,9 +15,17 @@
 <MudLayout>
     <MudAppBar Elevation="0" Class="vt-appbar">
         <span class="@(_area == AppArea.Admin ? null : "d-md-none")">
-            <MudStaticNavDrawerToggle DrawerId="nav-drawer" Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" aria-label="@L["ToggleNavigation"]" />
+            @if (RendererInfo.IsInteractive)
+            {
+                @* Interactive pages toggle the bound state, so MudDrawer keeps the layout margin, overlay and outside-click close in step. *@
+                <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" aria-label="@L["ToggleNavigation"]" OnClick="ToggleDrawer" />
+            }
+            else
+            {
+                <MudStaticNavDrawerToggle DrawerId="nav-drawer" Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" aria-label="@L["ToggleNavigation"]" />
+            }
         </span>
-        <a href="" class="vt-brand ml-2 mr-6" aria-label="@L["HomeLink"]">
+        <a href="" class="vt-brand ml-1 ml-sm-2 mr-2 mr-md-6" aria-label="@L["HomeLink"]">
             <svg class="vt-brand-mark" width="34" height="22" viewBox="0 0 34 22" aria-hidden="true">
                 <rect x="1.5" y="1.5" width="31" height="19" rx="9.5" fill="none" stroke="#12A5D6" stroke-width="3" />
                 <rect x="6" y="6" width="22" height="10" rx="5" fill="none" stroke="#E5322D" stroke-width="2.5" />
@@ -25,7 +33,7 @@
             <span>VeloTime</span>
         </a>
         <nav class="d-none d-md-flex gap-1" aria-label="@L["MainNavigation"]">
-            <MudButton Href="" Class="@AreaClass(AppArea.Results)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.Results)">@L["AreaResults"]</MudButton>
+            <MudButton Href="./" Class="@AreaClass(AppArea.Results)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.Results)">@L["AreaResults"]</MudButton>
             <AuthorizeView>
                 <MudButton Href="sessions" Class="@AreaClass(AppArea.MyRiding)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.MyRiding)">@L["AreaMyRiding"]</MudButton>
             </AuthorizeView>
@@ -37,22 +45,36 @@
         <MudSpacer />
         <NotificationsLoader />
         <NotificationBell />
-        <LanguageSelector IsAppBar="true" />
-        <MudMenu Icon="@ThemeIcon" Color="Color.Inherit" aria-label="@L["ThemeMode"]" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-            <MudMenuItem Icon="@Icons.Material.Filled.BrightnessAuto" OnClick="@(() => SetTheme(ThemeState.System))">@L["ThemeSystem"]@Check(ThemeState.System)</MudMenuItem>
-            <MudMenuItem Icon="@Icons.Material.Filled.LightMode" OnClick="@(() => SetTheme(ThemeState.Light))">@L["ThemeLight"]@Check(ThemeState.Light)</MudMenuItem>
-            <MudMenuItem Icon="@Icons.Material.Filled.DarkMode" OnClick="@(() => SetTheme(ThemeState.Dark))">@L["ThemeDark"]@Check(ThemeState.Dark)</MudMenuItem>
-        </MudMenu>
+        @* Language and theme live in the menu drawer on phones, so the bar keeps room for the account menu. *@
+        <div class="d-none d-sm-flex align-center">
+            <LanguageSelector IsAppBar="true" />
+            <MudMenu Icon="@ThemeIcon" Color="Color.Inherit" aria-label="@L["ThemeMode"]" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                <MudMenuItem Icon="@Icons.Material.Filled.BrightnessAuto" OnClick="@(() => SetTheme(ThemeState.System))">@L["ThemeSystem"]@Check(ThemeState.System)</MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Filled.LightMode" OnClick="@(() => SetTheme(ThemeState.Light))">@L["ThemeLight"]@Check(ThemeState.Light)</MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Filled.DarkMode" OnClick="@(() => SetTheme(ThemeState.Dark))">@L["ThemeDark"]@Check(ThemeState.Dark)</MudMenuItem>
+            </MudMenu>
+        </div>
         <AuthorizeView>
             <Authorized Context="auth">
-                <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" aria-label="@L["AccountMenu"]">
+                <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" aria-label="@L["AccountMenu"]" Class="vt-account-menu">
                     <ActivatorContent Context="menu">
-                        <MudAvatar Size="Size.Small" Class="vt-avatar" aria-label="@L["AccountMenu"]">@Initials(auth.User)</MudAvatar>
+                        <button type="button" class="vt-account-trigger" @onclick="menu.ToggleAsync" aria-haspopup="menu"
+                                aria-label="@($"{L["AccountMenu"]}: {DisplayName(auth.User)}")" title="@L["AccountMenu"]">
+                            <span class="vt-avatar">@Initials(auth.User)</span>
+                            <span class="vt-account-name d-none d-lg-inline">@DisplayName(auth.User)</span>
+                            <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" Class="d-none d-sm-inline" />
+                        </button>
                     </ActivatorContent>
                     <ChildContent>
-                        <MudText Typo="Typo.subtitle2" Class="px-4 pt-2 pb-1">@DisplayName(auth.User)</MudText>
+                        <div class="vt-account-menu-header">
+                            <span class="vt-avatar">@Initials(auth.User)</span>
+                            <span class="vt-account-menu-name">@DisplayName(auth.User)</span>
+                        </div>
+                        <MudDivider />
                         <MudMenuItem Href="profile" Icon="@Icons.Material.Filled.AccountCircle">@L["AccountTitle"]</MudMenuItem>
+                        <MudMenuItem Href="live" Icon="@Icons.Material.Filled.Timer">@L["LiveTitle"]</MudMenuItem>
                         <MudMenuItem Href="sessions" Icon="@Icons.Material.Filled.DirectionsBike">@L["MySessions"]</MudMenuItem>
+                        <MudMenuItem Href="personal-bests" Icon="@Icons.Material.Filled.EmojiEvents">@L["PersonalBestsTitle"]</MudMenuItem>
                         <MudMenuItem Href="transponders" Icon="@Icons.Material.Filled.Sensors">@L["MyTransponders"]</MudMenuItem>
                         <MudDivider />
                         <form action="authentication/logout" method="post">
@@ -69,7 +91,8 @@
             </NotAuthorized>
         </AuthorizeView>
     </MudAppBar>
-    <MudDrawer id="nav-drawer" @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="0"
+    @* Keyed by area: MudLayout only reserves room for a drawer whose variant was set when it was created, so a drawer switched to Responsive in place overlays the page. *@
+    <MudDrawer @key="_area == AppArea.Admin" id="nav-drawer" @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="0"
                Variant="@(_area == AppArea.Admin ? DrawerVariant.Responsive : DrawerVariant.Temporary)" Breakpoint="Breakpoint.Md">
         @if (_area != AppArea.Admin)
         {
@@ -150,15 +173,24 @@
     ];
     private static readonly IReadOnlyList<SectionLink> MyRidingLinks =
     [
+        new("live", "LiveTitle", NavLinkMatch.Prefix),
         new("sessions", "MySessions", NavLinkMatch.Prefix),
+        new("personal-bests", "PersonalBestsTitle", NavLinkMatch.Prefix),
         new("transponders", "MyTransponders", NavLinkMatch.Prefix),
     ];
     private static readonly (string Policy, string Home)[] AdminHomes =
     [
-        (AdministrationPolicies.Timing, "admin/timing/installations"),
+        // The first page the user may open: facility grants open the entry gates, platform grants everything.
+        (AdministrationPolicies.Installations, "admin/timing/installations"),
+        (AdministrationPolicies.TimingView, "admin/timing/loop-health"),
+        (AdministrationPolicies.TranspondersSeen, "admin/timing/transponders-seen"),
+        (AdministrationPolicies.Timing, "admin/timing/transponders"),
         (AdministrationPolicies.Facilities, "admin/facilities"),
-        (AdministrationPolicies.Statistics, "admin/statistics/entries"),
+        (AdministrationPolicies.EntriesModerate, "admin/statistics/entries"),
+        (AdministrationPolicies.Statistics, "admin/statistics/items"),
         ("Notifications.Admin", "admin/notifications"),
+        (AdministrationPolicies.Displays, "admin/displays"),
+        (AdministrationPolicies.Access, "admin/access"),
     ];
 
     private bool _drawerOpen;
@@ -194,6 +226,8 @@
         return initials.Length > 0 ? initials : "?";
     }
 
+    private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+
     private void LocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
     {
         var area = AppAreas.FromPath(NavigationManager.ToBaseRelativePath(args.Location));
@@ -219,6 +253,23 @@
         }
     }
 
+    // Signed in: a theme picked anywhere in the UI is saved to the account as well as the cookie.
+    // A failed save keeps the cookie choice; the account value is only read again on the next load.
+    private async Task SaveThemeChoice(string mode)
+    {
+        try { await Preferences.SaveThemeModeAsync(mode, _lifetime.Token); }
+        catch (Exception) { }
+    }
+
+    // Signed in: once the account snapshot loads, its saved theme replaces the cookie choice.
+    private async Task ApplySavedTheme()
+    {
+        if (!Preferences.AccountLoaded) return;
+        try { await ThemeState.ApplySavedAsync(Preferences.Effective.Preference.ThemeMode); }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+    }
+
     private void ThemeChanged() { if (!_lifetime.IsCancellationRequested) _ = InvokeAsync(StateHasChanged); }
     private readonly CancellationTokenSource _lifetime = new();
     private string? _preferenceError;
@@ -237,6 +288,7 @@
         Authentication.AuthenticationStateChanged += AuthenticationChanged;
         ThemeState.Seed(InitialDarkMode);
         ThemeState.Changed += ThemeChanged;
+        ThemeState.Chosen += SaveThemeChoice;
         NavigationManager.LocationChanged += LocationChanged;
         _area = AppAreas.FromPath(NavigationManager.ToBaseRelativePath(NavigationManager.Uri));
         _drawerOpen = _area == AppArea.Admin;
@@ -308,6 +360,7 @@
             var signedIn = authState.User.Identity?.IsAuthenticated == true;
             if (retry) await Preferences.RetryAsync(signedIn, _lifetime.Token, _uiCulture);
             else await Preferences.InitializeAsync(signedIn, _lifetime.Token, _uiCulture);
+            await ApplySavedTheme();
         }
         catch (OperationCanceledException) { }
         catch (HttpRequestException exception) { _preferenceError = exception.StatusCode switch
@@ -340,6 +393,7 @@
         Preferences.Changed -= PreferencesChanged;
         Authentication.AuthenticationStateChanged -= AuthenticationChanged;
         ThemeState.Changed -= ThemeChanged;
+        ThemeState.Chosen -= SaveThemeChoice;
         NavigationManager.LocationChanged -= LocationChanged;
         _lifetime.Cancel();
         _lifetime.Dispose();

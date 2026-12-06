@@ -8,6 +8,7 @@ public static class ProfilePreferenceRoutes
     public const string UpdateDisplayPreference = "/api/profiles/me/preferences/display";
     public const string SupportedTimeZoneCatalogue = "/api/profiles/me/preferences/time-zones";
     public const string HomeFacility = "/api/profiles/me/preferences/home-facility";
+    public const string UpdateThemeMode = "/api/profiles/me/preferences/display/theme";
 }
 
 public static class ProfileLanguageCodes
@@ -48,6 +49,48 @@ public static class ProfileDateTimeCultureCodes
         culture is null or Browser or English or NorwegianBokmal;
 }
 
+/// <summary>12- or 24-hour clock for shown times, independent of the date/time culture and UI language.</summary>
+public static class ProfileHourCycleCodes
+{
+    /// <summary>12-hour clock with AM/PM.</summary>
+    public const string TwelveHour = "h12";
+    /// <summary>24-hour clock (00-23).</summary>
+    public const string TwentyFourHour = "h23";
+
+    /// <summary>Null follows the date/time culture; non-null codes must match exactly.</summary>
+    public static bool IsSupportedPreference(string? hourCycle) =>
+        hourCycle is null or TwelveHour or TwentyFourHour;
+}
+
+/// <summary>
+/// Numeric date format for shown dates, independent of the date/time culture and UI language. Each code is the
+/// pattern it shows: year-month-day, day.month.year, day/month/year or month/day/year, with two-digit day and month.
+/// </summary>
+public static class ProfileDateFormatCodes
+{
+    public const string Iso = "yyyy-MM-dd";
+    public const string DayMonthYearDots = "dd.MM.yyyy";
+    public const string DayMonthYearSlashes = "dd/MM/yyyy";
+    public const string MonthDayYearSlashes = "MM/dd/yyyy";
+
+    /// <summary>Null follows the date/time culture; non-null codes must match exactly.</summary>
+    public static bool IsSupportedPreference(string? dateFormat) =>
+        dateFormat is null or Iso or DayMonthYearDots or DayMonthYearSlashes or MonthDayYearSlashes;
+}
+
+/// <summary>Light/dark theme override. Null (never chosen) keeps whatever the browser already uses.</summary>
+public static class ProfileThemeModeCodes
+{
+    public const string System = "system";
+    public const string Light = "light";
+    public const string Dark = "dark";
+
+    public static bool IsSupportedMode(string? mode) => mode is System or Light or Dark;
+
+    /// <summary>Null means the account has no saved theme; otherwise one of the three modes.</summary>
+    public static bool IsSupportedPreference(string? mode) => mode is null || IsSupportedMode(mode);
+}
+
 public static class ProfilePreferenceErrorCodes
 {
     public const string InvalidLanguage = "profiles.invalid_language";
@@ -60,4 +103,7 @@ public static class ProfilePreferenceErrorCodes
     public const string TimeZoneRequired = "profiles.time_zone_required";
     public const string TimeZoneNotAllowed = "profiles.time_zone_not_allowed";
     public const string InvalidFacility = "profiles.invalid_facility";
+    public const string InvalidThemeMode = "profiles.invalid_theme_mode";
+    public const string InvalidHourCycle = "profiles.invalid_hour_cycle";
+    public const string InvalidDateFormat = "profiles.invalid_date_format";
 }

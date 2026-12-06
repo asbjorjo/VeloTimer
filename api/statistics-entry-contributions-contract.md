@@ -9,8 +9,9 @@ late-arriving rows. Timestamps use UTC offsets and quantities use base SI units.
 
 `GET /api/statistics/admin/entries/{id:guid}/samples`
 
-Operation ID: `GetAdminStatisticsEntrySamples`. Requires the existing global or
-Statistics administration policy. An unknown entry returns 404. This administrative
+Operation ID: `GetAdminStatisticsEntrySamples`. Requires `entries.moderate` on the
+entry's facility (see [Entry moderation scope](#entry-moderation-scope-access-control-phase-2)).
+An unknown entry returns 404, another facility's entry 403. This administrative
 endpoint includes entries regardless of privacy or linkage status.
 
 The entry supplies the authoritative transponder and inclusive time bounds. A sample
@@ -41,13 +42,36 @@ serialized as a nonstandard JSON number. Duration is the stored `TimeSpan`, seri
 as a constant-format string. Course-point and facility IDs are identifiers, not names.
 Successful, 404, and 409 handler responses set `Cache-Control: no-store`.
 
+## Entry moderation scope (access-control phase 2)
+
+The `/api/statistics/admin/entries` group (`ListAdminStatisticsEntries`,
+`GetAdminStatisticsEntrySamples`, `SetStatisticsEntryManualInvalidation`) is behind
+`Statistics.Entries.Moderate`, an entry gate that opens for `entries.moderate` on any
+facility (`facility-admin`, or `platform-admin` / `velotime-admin` on the platform); see
+[access-contract.md](access-contract.md#facility-scope-phase-2). `Statistics.Admin`
+(statistics definitions) no longer opens these routes. Each handler checks the entry's
+stored `FacilityId`:
+
+- The list returns only entries at facilities the caller moderates, combined with the
+  `facilityId` filter (another facility yields an empty page, not 403).
+- Samples and manual invalidation answer 403 (bodyless) for an entry at another facility,
+  after the 404 for an unknown entry.
+- Private riders (decision 2 in [the plan](../docs/access-control-plan.md#decisions)):
+  only platform moderators see who rode a private rider's entry. For callers who moderate
+  only some facilities, such entries are listed with `statsProfileUserId` and
+  `profileName` null and `riderHidden: true` (`AdminStatisticsEntryDTO.RiderHidden`,
+  default false). The same masking applies to the manual-invalidation response.
+
 ## Timing passings
 
 `GET /api/timing/passings?transponderId={uuid}&from={utc}&to={utc}`
 
-Operation ID: `GetTransponderPassings`. Requires the existing global, Facilities,
-Timing, or Statistics administration policy. Transponder ownership alone does not grant
-access.
+Operation ID: `GetTransponderPassings`. Requires `transponders.view` or
+`entries.moderate` on any facility (or the platform), and then one of them on the
+facility of **every** returned passing, taken at the passing's time (an unassigned
+installation is the platform's); otherwise 403. A facility
+moderator therefore loads the entry dialog's passings for entries at their facility.
+Transponder ownership alone does not grant access.
 
 All three query parameters are mandatory, single-valued, and case-sensitive.
 `transponderId` is a nonempty D-format UUID. Bounds use

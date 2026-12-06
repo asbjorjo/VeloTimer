@@ -18,3 +18,46 @@ Notifications use no Service Bus topic and no SignalR backplane, and WebUI needs
 `MessageBus` connection. See [docs/notifications-platform.md](../../docs/notifications-platform.md)
 for upgrading from the old platform (the unused `velotime-notifications` topic is not
 deleted by the topology job).
+
+# Displays deployment notes
+
+The Displays API (info screens, see [docs/info-screens-plan.md](../../docs/info-screens-plan.md))
+is included in the chart by default with its own image
+(`ghcr.io/asbjorjo/velotime-module-displays-api`, chart `global.image.tag`). The
+`displays` migration hook (`velotime-module-displays-migration`) runs before the API,
+controlled by `module-displays-api.migration.enabled` and `migrationJobs.domains.displays`.
+There is no Displays processor and no Service Bus topic.
+
+The API is internal only: the Service stays `ClusterIP` and the chart creates no API
+HTTPRoute. WebUI discovers it through `services__module-displays-api__http__0`. The
+Displays API calls the Facilities API to check facility references on save, and the
+Facilities API calls the Displays API before deleting a facility; both ConfigMaps carry
+the matching `http://module-*-api/` discovery entries.
+
+If `module-displays-api.existingSecret` is set, it must include
+`ConnectionStrings__velotimedb` and `ConnectionStrings__cache` (the shared Valkey cache,
+used for composed screen snapshots). Administrators need a Displays grant on the Access
+page or the `velotime-admin` Keycloak realm role.
+
+# Access deployment notes
+
+The Access API (app-owned authorization, see
+[docs/access-control-plan.md](../../docs/access-control-plan.md)) is included in the chart by
+default with its own image (`ghcr.io/asbjorjo/velotime-module-access-api`, chart
+`global.image.tag`). The `access` migration hook (`velotime-module-access-migration`) runs
+last, controlled by `module-access-api.migration.enabled` and `migrationJobs.domains.access`.
+There is no Access processor, no Service Bus connection and no Keycloak client secret.
+
+The API is internal only: the Service stays `ClusterIP` and the chart creates no API
+HTTPRoute. Every module API and WebUI load the caller's permission snapshot from it, so
+each of their ConfigMaps carries `services__module-access-api__http__0:
+http://module-access-api/`. The Access API itself calls no other module API.
+
+If `module-access-api.existingSecret` is set, it must include
+`ConnectionStrings__velotimedb` and `ConnectionStrings__cache` (the shared Valkey cache, which
+holds the permission snapshots other services read and Access evicts on grant changes).
+
+The per-module human realm roles (`facilities-admin`, `timing-admin`, `statistics-admin`,
+`displays-admin`) are gone; grant platform roles on the Access page instead. A realm
+import does not change an existing realm, so delete those four roles by hand there, and
+remove `timing-admin`/`statistics-admin` from the `velotime-users-migration` composite.

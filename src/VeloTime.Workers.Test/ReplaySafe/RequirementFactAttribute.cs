@@ -1,3 +1,4 @@
+using VeloTime.TestSupport;
 namespace VeloTime.Workers.Test.ReplaySafe;
 
 /// <summary>
@@ -19,7 +20,7 @@ public sealed class RequirementFactAttribute : FactAttribute
 
     public RequirementFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(PostgresVariable)))
+        if (IntegrationEnvironment.IsMissing(PostgresVariable))
             Skip = $"Set {PostgresVariable} to run PostgreSQL requirement tests.";
     }
 

@@ -1,6 +1,8 @@
-using Microsoft.AspNetCore.Http.HttpResults;
+﻿using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Access.Interface;
+using VeloTime.Module.Facilities.Interface;
 using VeloTime.Module.Facilities.Interface.Data;
 using VeloTime.Module.Facilities.Model;
 using VeloTime.Module.Facilities.Storage;
@@ -9,6 +11,7 @@ using VeloTime.Module.Facilities.Service;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.Extensions.Logging;
+using System.Security.Claims;
 
 namespace VeloTime.Module.Facilities.Api.Endpoints;
 
@@ -24,9 +27,11 @@ internal static class FacilityEndpoints
         // Effective-time consumers resolve each instant locally from this whole history, so it is never
         // output-cached; consumers cache it per facility and evict on change events.
         facilities.MapGet("{id:guid}/course-history", GetFacilityCourseHistory).WithName("GetFacilityCourseHistory");
-        facilities.MapPost("", CreateFacility).WithName("CreateFacility").RequireAuthorization(AdministrationAuthorization.FacilitiesPolicy);
-        facilities.MapPut("{id:guid}", UpdateFacility).WithName("UpdateFacility").RequireAuthorization(AdministrationAuthorization.FacilitiesPolicy);
-        facilities.MapDelete("{id:guid}", DeleteFacility).WithName("DeleteFacility").RequireAuthorization(AdministrationAuthorization.FacilitiesPolicy)
+        // Facilities.Admin opens these for facility.manage anywhere; creating and deleting need it on the platform,
+        // updating on the facility itself.
+        facilities.MapPost("", CreateFacility).WithName("CreateFacility").RequireAuthorization(AccessPolicies.Facilities);
+        facilities.MapPut("{id:guid}", UpdateFacility).WithName("UpdateFacility").RequireAuthorization(AccessPolicies.Facilities);
+        facilities.MapDelete("{id:guid}", DeleteFacility).WithName("DeleteFacility").RequireAuthorization(AccessPolicies.Facilities)
             .AddEndpointFilter<AdministrationDependencyFilter>();
     }
 
@@ -50,15 +55,32 @@ internal static class FacilityEndpoints
         return TypedResults.Ok(await CourseLayoutProjection.ToDtosAsync(storage, records, instant, cancellationToken));
     }
 
-    async static Task<Ok<List<FacilityDTO>>> ListFacilities(FacilityDbContext storage)
+    /// <summary>
+    /// Every facility, or with <paramref name="feature"/> only those that have it in effect. Apps list
+    /// <c>?feature=website</c>, the facilities the website shows; services that resolve facility names read them all.
+    /// </summary>
+    async static Task<Results<Ok<List<FacilityDTO>>, ProblemHttpResult>> ListFacilities([FromQuery] string? feature,
+        FacilityDbContext storage, FacilitySubscriptionService subscriptions, TimeProvider clock,
+        CancellationToken cancellationToken)
     {
+        var query = storage.Set<Facility>().AsQueryable();
+        if (feature is not null)
+        {
+            if (!FacilityFeatures.IsKnown(feature))
+                return TypedResults.Problem(detail: "The feature must be website or displays.", statusCode: 400,
+                    extensions: new Dictionary<string, object?> { ["code"] = "unknown_feature" });
+            var visible = (await subscriptions.VisibilityAsync(cancellationToken)).VisibleFacilities(feature, clock.GetUtcNow());
+            query = query.Where(facility => visible.Contains(facility.Id));
+        }
         return TypedResults.Ok(
-            await storage.Set<Facility>()
+            await query.OrderBy(f => f.Name).ThenBy(f => f.Id)
                         .Select(f => new FacilityDTO {
                             Id = f.Id,
                             Name = f.Name,
+                            TimeZone = f.TimeZone,
+                            LiveTiming = f.LiveTiming,
                             Layouts = f.Layouts.Select(l => l.Id).ToList()
-                        }).ToListAsync());
+                        }).ToListAsync(cancellationToken));
     }
 
     async static Task<Results<Ok<FacilityDTO>, NotFound>> GetFacilityById(Guid id, FacilityDbContext storage)
@@ -74,45 +96,91 @@ internal static class FacilityEndpoints
         {
             Id = facility.Id,
             Name = facility.Name,
+            TimeZone = facility.TimeZone,
+            LiveTiming = facility.LiveTiming,
             Layouts = facility.Layouts.Select(l => l.Id).ToList()
         });
     }
 
-    private static async Task<Results<Created<FacilityDTO>, ProblemHttpResult>> CreateFacility(SaveFacilityRequest request, FacilityDbContext storage, CancellationToken cancellationToken)
+    private static async Task<Results<Created<FacilityDTO>, ProblemHttpResult>> CreateFacility(SaveFacilityRequest request, FacilityDbContext storage,
+        HybridCache cache, ILogger<FacilityDbContext> logger, ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Name)) return TypedResults.Problem(detail: "Facility name is required.", statusCode: 400);
-        var facility = new Facility { Id = Guid.NewGuid(), Name = request.Name.Trim() };
+        if (!await FacilityAccess.ManagesAsync(user, access, null, cancellationToken))
+            return FacilityAccess.Forbidden("Creating a facility needs facility.manage on the platform.");
+        if (Invalid(request) is { } problem) return problem;
+        var facility = new Facility { Id = Guid.NewGuid(), Name = request.Name.Trim(), TimeZone = request.TimeZone.Trim(), LiveTiming = request.LiveTiming ?? true };
         storage.Add(facility);
         await storage.SaveChangesAsync(cancellationToken);
-        return TypedResults.Created($"/api/facilities/facility/{facility.Id}", new FacilityDTO { Id = facility.Id, Name = facility.Name, Layouts = [] });
+        if (!facility.LiveTiming) await FacilityVisibilityCache.EvictAsync(cache, logger);
+        return TypedResults.Created($"/api/facilities/facility/{facility.Id}", ToDto(facility));
     }
 
     private static async Task<Results<Ok<FacilityDTO>, NotFound, ProblemHttpResult>> UpdateFacility(Guid id, SaveFacilityRequest request,
         FacilityDbContext storage, HybridCache cache, IOutputCacheStore output, ICacheInvalidationOperations invalidation,
-        ILogger<FacilityDbContext> logger, CancellationToken cancellationToken)
+        ILogger<FacilityDbContext> logger, ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken cancellationToken)
     {
+        if (!await FacilityAccess.ManagesAsync(user, access, id, cancellationToken))
+            return FacilityAccess.Forbidden("Updating a facility needs facility.manage on it.");
         var facility = await storage.Set<Facility>().Include(facility => facility.Layouts).SingleOrDefaultAsync(facility => facility.Id == id, cancellationToken);
         if (facility is null) return TypedResults.NotFound();
-        if (string.IsNullOrWhiteSpace(request.Name)) return TypedResults.Problem(detail: "Facility name is required.", statusCode: 400);
+        if (Invalid(request) is { } problem) return problem;
         facility.Name = request.Name.Trim();
+        facility.TimeZone = request.TimeZone.Trim();
+        var liveTiming = request.LiveTiming ?? facility.LiveTiming;
+        var liveTimingChanged = facility.LiveTiming != liveTiming;
+        facility.LiveTiming = liveTiming;
         await storage.SaveChangesAsync(cancellationToken);
         await FacilitiesOutputCache.InvalidateRelationshipsWithOperationsAsync(cache, output, logger, invalidation);
-        return TypedResults.Ok(new FacilityDTO { Id = facility.Id, Name = facility.Name, Layouts = facility.Layouts.Select(layout => layout.Id).ToList() });
+        // Live streams read the switch from the visibility snapshot.
+        if (liveTimingChanged) await FacilityVisibilityCache.EvictAsync(cache, logger);
+        return TypedResults.Ok(ToDto(facility));
     }
 
-    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteFacility(Guid id, FacilityDbContext storage, IAdministrationReferences references, CancellationToken cancellationToken)
+    private static FacilityDTO ToDto(Facility facility) => new()
     {
+        Id = facility.Id,
+        Name = facility.Name,
+        TimeZone = facility.TimeZone,
+        LiveTiming = facility.LiveTiming,
+        Layouts = facility.Layouts.Select(layout => layout.Id).ToList()
+    };
+
+    private static ProblemHttpResult? Invalid(SaveFacilityRequest request) =>
+        string.IsNullOrWhiteSpace(request.Name) ? TypedResults.Problem(detail: "Facility name is required.", statusCode: 400)
+        : string.IsNullOrWhiteSpace(request.TimeZone) ? TypedResults.Problem(detail: "Facility time zone is required.", statusCode: 400)
+        : !FacilityTimeZone.IsValid(request.TimeZone.Trim()) ? TypedResults.Problem(detail: "Facility time zone must be an IANA time zone id, for example Europe/Oslo.", statusCode: 400)
+        : null;
+
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteFacility(Guid id, FacilityDbContext storage, IAdministrationReferences references,
+        ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken cancellationToken)
+    {
+        if (!await FacilityAccess.ManagesAsync(user, access, null, cancellationToken))
+            return FacilityAccess.Forbidden("Deleting a facility needs facility.manage on the platform.");
         var facility = await storage.Set<Facility>().FindAsync([id], cancellationToken);
         if (facility is null) return TypedResults.NotFound();
         var layouts = await storage.Set<CourseLayout>().CountAsync(layout => layout.FacilityId == id, cancellationToken);
         if (layouts > 0) return TypedResults.Problem(detail: $"This facility still has {layouts} course layout(s).", statusCode: 409);
-        foreach (var module in new[] { "timing", "statistics" })
+        foreach (var module in new[] { "timing", "statistics", "displays", "notifications" })
         {
             var dependencies = await references.GetDependenciesAsync(module, "facilities", id, cancellationToken);
             if (dependencies.Count > 0) return TypedResults.Problem(detail: dependencies.Description, statusCode: 409);
         }
+        // The facility's subscription and its history go with it.
+        storage.RemoveRange(await storage.Set<FacilitySubscription>().Where(row => row.FacilityId == id).ToListAsync(cancellationToken));
+        storage.RemoveRange(await storage.Set<FacilitySubscriptionChange>().Where(row => row.FacilityId == id).ToListAsync(cancellationToken));
         storage.Remove(facility);
-        await storage.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await storage.SaveChangesAsync(cancellationToken);
+        }
+        // A layout or association added after the checks above blocks the delete through ON DELETE RESTRICT:
+        // PostgreSQL 18 reports it as 23001 restrict_violation, older versions as 23503 foreign_key_violation.
+        catch (DbUpdateException exception) when (exception.InnerException is Npgsql.PostgresException
+                   { SqlState: Npgsql.PostgresErrorCodes.RestrictViolation or Npgsql.PostgresErrorCodes.ForeignKeyViolation })
+        {
+            return TypedResults.Problem(detail: "This facility gained course layouts or timing associations while deleting; reload and try again.",
+                statusCode: 409);
+        }
         return TypedResults.NoContent();
     }
 }

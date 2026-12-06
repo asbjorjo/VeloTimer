@@ -99,6 +99,8 @@ public class TimingDbContext : BaseDbContext
                 .HasConversion(AgentCapabilityJson.Converter, AgentCapabilityJson.Comparer)
                 .IsRequired();
             if (Database.IsNpgsql()) capabilities.HasColumnType("jsonb");
+            e.HasIndex(i => i.AgentId).IsUnique();
+            e.Property(i => i.AgentStatus).HasConversion<string>().HasMaxLength(16);
             e.HasMany(i => i.TimingPoints)
                 .WithOne(tp => tp.Installation)
                 .IsRequired();
@@ -106,6 +108,14 @@ public class TimingDbContext : BaseDbContext
                 .WithOne(a => a.Installation)
                 .HasForeignKey(a => a.InstallationId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<AgentCredential>(e =>
+        {
+            e.HasOne<Installation>().WithMany().HasForeignKey(c => c.InstallationId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(c => c.Kind).HasConversion<string>().HasMaxLength(16);
+            e.Property(c => c.SecretHash).HasMaxLength(64);
+            e.HasIndex(c => c.SecretHash).IsUnique();
+            e.HasIndex(c => new { c.InstallationId, c.Kind });
         });
         modelBuilder.Entity<PassingReplayRequest>(e =>
         {

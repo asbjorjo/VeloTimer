@@ -1,0 +1,44 @@
+@using VeloTime.WebUI.Mud.Client.Components.Displays
+@using VeloTime.Module.Displays.Interface
+@* Plain VeloTime page for an unknown or disabled screen (404), a screen that could not be loaded (503, retried by
+   a meta refresh) or an inactive screen (402: Info screens off at its facility, retried by a meta refresh). Language
+   follows the browser, since there is no display to take it from, except on an inactive screen. *@
+<html lang="@Format.LanguageTag" class="vt-display-document vt-display-theme-dark">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    @if (RetrySeconds is { } retry)
+    {
+        <meta http-equiv="refresh" content="@(RefreshUrl is { } url ? $"{retry};url={url}" : retry.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
+    }
+    <title>@Format[TitleKey] · VeloTime</title>
+    <link rel="stylesheet" href="/_content/VeloTime.Ui.Tokens/velotime-tokens.css" />
+    <link rel="stylesheet" href="/_content/VeloTime.Ui.Tokens/velotime-display.css" />
+    <link rel="stylesheet" href="/css/velotime.css" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+</head>
+<body class="vt-display-screen-body">
+    <main class="vt-display-notice">
+        <span class="vt-display-mark">VeloTime</span>
+        <h1 class="vt-display-notice-title">@Format[TitleKey]</h1>
+        <p class="vt-display-notice-text">@Format[TextKey]</p>
+    </main>
+</body>
+</html>
+
+@code {
+    [Parameter] public DisplayLanguage Language { get; set; } = DisplayLanguage.English;
+    /// <summary>False: not found. True: unavailable, with <see cref="RetrySeconds"/>.</summary>
+    [Parameter] public bool Unavailable { get; set; }
+    /// <summary>The screen exists but Info screens are not in effect at its facility.</summary>
+    [Parameter] public bool Inactive { get; set; }
+    [Parameter] public int? RetrySeconds { get; set; }
+    /// <summary>Relative URL the refresh loads instead of the current one, e.g. to keep a basic screen basic.</summary>
+    [Parameter] public string? RefreshUrl { get; set; }
+
+    private DisplayFormat Format = default!;
+    protected override void OnParametersSet() => Format = DisplayFormat.For(Language, "UTC");
+    private string TitleKey => Inactive ? "ScreenInactiveTitle" : Unavailable ? "ScreenUnavailableTitle" : "ScreenNotFoundTitle";
+    private string TextKey => Inactive ? "ScreenInactiveText" : Unavailable ? "ScreenUnavailableText" : "ScreenNotFoundText";
+}

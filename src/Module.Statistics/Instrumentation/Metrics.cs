@@ -20,6 +20,9 @@ public class Metrics
     private readonly Counter<long> _revalidationUnprovenLegacyLineage;
     private readonly Counter<long> _revalidationInconsistentLineage;
     private readonly Counter<long> _revalidationFailures;
+    private readonly Counter<long> _liveHints;
+    private readonly Histogram<double> _liveHintLatency;
+    private readonly UpDownCounter<long> _liveStreams;
     private BacklogObservation? _backlog;
 
     private sealed record BacklogObservation(StatisticsBacklogSnapshot Snapshot, DateTime ObservedAtUtc);
@@ -41,6 +44,9 @@ public class Metrics
         _revalidationDependentItemsScheduled = meter.CreateCounter<long>("velotime.module.statistics.revalidation.dependent_items_scheduled", description: "Dependent Multi item jobs scheduled by parent validity changes");
         _revalidationUnprovenLegacyLineage = meter.CreateCounter<long>("velotime.module.statistics.revalidation.unproven_legacy_lineage", description: "Legacy Multi entries classified InvalidContributor because contributors could not be proven");
         _revalidationInconsistentLineage = meter.CreateCounter<long>("velotime.module.statistics.revalidation.inconsistent_lineage", description: "Multi entries classified InvalidContributor because recorded lineage was inconsistent");
+        _liveHints = meter.CreateCounter<long>("velotime.module.statistics.live.hints", description: "Live rider hints published by the recompute worker, by whether the publish succeeded");
+        _liveHintLatency = meter.CreateHistogram<double>("velotime.module.statistics.live.hint_latency", unit: "s", description: "Time from the latest passing in a recompute to its live hint being published");
+        _liveStreams = meter.CreateUpDownCounter<long>("velotime.module.statistics.live.streams", unit: "{stream}", description: "Open live rider streams");
         _revalidationFailures = meter.CreateCounter<long>("velotime.module.statistics.revalidation.failures", description: "Failed (rolled back) revalidation attempts, by transient flag");
 
         // Backlog gauges (plan Phase 5) report the processor's latest sample (see ObserveBacklog); nothing before the first.
@@ -102,4 +108,14 @@ public class Metrics
     }
 
     public void RecomputeFailed() => _recomputeFailures.Add(1);
+
+    public void LiveHintPublished(bool published, double? latencySeconds)
+    {
+        _liveHints.Add(1, new KeyValuePair<string, object?>("published", published));
+        if (latencySeconds is { } latency) _liveHintLatency.Record(Math.Max(0, latency));
+    }
+
+    public void LiveStreamOpened() => _liveStreams.Add(1);
+
+    public void LiveStreamClosed() => _liveStreams.Add(-1);
 }

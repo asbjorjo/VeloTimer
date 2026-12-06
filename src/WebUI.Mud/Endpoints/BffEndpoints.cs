@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using VeloTime.Module.Access.Interface;
 using VeloTime.WebUI.Mud.Client.Services;
 using VeloTime.WebUI.Mud.Client.ViewModel;
 using ProfileClientContracts = VeloTime.Module.Profiles.Client;
@@ -55,7 +56,7 @@ internal static class BffEndpoints
                 };
                 http.RequestServices.GetRequiredService<ILoggerFactory>()
                     .CreateLogger("WebUI.Bff").LogError("BFF request failed for {Path}: {ExceptionType}, status {Status}",
-                        http.Request.Path, exception.GetType().Name, status);
+                        http.Request.Path.ToString().Replace("\r", string.Empty).Replace("\n", string.Empty), exception.GetType().Name, status);
                 if (exception is Module.Profiles.Client.ApiException { StatusCode: StatusCodes.Status400BadRequest } profileError &&
                     !string.IsNullOrWhiteSpace(profileError.Response))
                 {
@@ -72,6 +73,9 @@ internal static class BffEndpoints
 
         api.MapGet("/facilities", async (IFacilityService service, CancellationToken cancellationToken) =>
             TypedResults.Ok((await service.GetFacilitiesAsync(cancellationToken)).ToArray())).AllowAnonymous();
+        // The facilities rider-facing pickers list: Website in effect, or all of them for platform admins.
+        api.MapGet("/facilities/visible", async (IFacilityService service, CancellationToken cancellationToken) =>
+            TypedResults.Ok((await service.GetVisibleFacilitiesAsync(cancellationToken)).ToArray())).AllowAnonymous();
         api.MapGet("/facilities/{facilityId:guid}/layouts", async (Guid facilityId,
             IFacilityService service, CancellationToken cancellationToken) =>
             TypedResults.Ok((await service.GetFacilityLayoutsAsync(facilityId, cancellationToken)).ToArray())).AllowAnonymous();
@@ -97,7 +101,7 @@ internal static class BffEndpoints
 
             await service.UpdateInstallationAsync(installation, cancellationToken);
             return Results.NoContent();
-        }).RequireAuthorization(VeloTime.Module.Common.AdministrationAuthorization.TimingPolicy);
+        }).RequireAuthorization(AccessPolicies.Installations);
 
         api.MapStatisticsEndpoints();
         api.MapRiderSessionEndpoints();
@@ -107,6 +111,8 @@ internal static class BffEndpoints
         api.MapTransponderOwnerEndpoints();
         api.MapInfrastructureAdministrationEndpoints();
         api.MapLoopHealthEndpoints();
+        api.MapTranspondersSeenEndpoints();
+        api.MapDernyTransponderEndpoints();
         api.MapAdminLookupEndpoints();
 
         api.MapGet("/debug/auth/token", async (IAuthDebugService service, CancellationToken cancellationToken) =>
@@ -121,7 +127,15 @@ internal static class BffEndpoints
             IDisplayPreferenceService preferences,
             CancellationToken cancellationToken) =>
             Results.Ok(await preferences.SaveAsync(new VeloTime.Module.Profiles.Interface.Data.UpdateDisplayPreferenceRequest(
-                request.DistanceUnit, request.SpeedUnit, request.TimeMode, request.TimeZoneId, request.DateTimeCulture), cancellationToken)));
+                request.DistanceUnit, request.SpeedUnit, request.TimeMode, request.TimeZoneId, request.DateTimeCulture,
+                request.HourCycle, request.DateFormat), cancellationToken)));
+        api.MapPut("/profile/preferences/display/theme", async (
+            VeloTime.Module.Profiles.Interface.Data.UpdateThemePreferenceRequest? request,
+            IDisplayPreferenceService preferences,
+            CancellationToken cancellationToken) =>
+            !VeloTime.Module.Profiles.Interface.ProfileThemeModeCodes.IsSupportedMode(request?.ThemeMode)
+                ? Results.BadRequest()
+                : Results.Ok(await preferences.SaveThemeModeAsync(request!.ThemeMode!, cancellationToken)));
         api.MapGet("/profile/preferences/time-zones", async (IDisplayPreferenceService preferences, CancellationToken cancellationToken) =>
         {
             return Results.Ok(await preferences.GetTimeZonesAsync(cancellationToken));

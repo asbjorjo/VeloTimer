@@ -12,10 +12,12 @@ The OpenAPI document is a build output of each Api project: `OpenApiDocumentsDir
 | Client | Consumers |
 | --- | --- |
 | `Module.Timing.Client` | `WebUI.Mud`, `Module.Statistics.Processor`, `Users.Migration` |
-| `Module.Facilities.Client` | `WebUI.Mud`, `Module.Statistics`, `Module.Statistics.Processor`, `Module.Facilities.Api.Test` |
-| `Module.Statistics.Client` | `WebUI.Mud`, `Users.Migration` |
+| `Module.Facilities.Client` | `WebUI.Mud`, `Module.Statistics`, `Module.Statistics.Processor`, `Module.Displays`, `Module.Facilities.Api.Test` |
+| `Module.Statistics.Client` | `WebUI.Mud`, `Users.Migration`, `Module.Displays` |
 | `Module.Profiles.Client` | `WebUI.Mud`, `Module.Profiles.Api.Test` |
 | `Module.Notifications.Client` | `WebUI.Mud` |
+| `Module.Displays.Client` | none yet (WebUI.Mud from info screens phase 3) |
+| `Module.Access.Client` | `WebUI.Mud` (Module.Common calls the snapshot route with a plain `HttpClient` over `Module.Access.Interface` DTOs) |
 
 Recheck with `grep -l "Module.<Domain>.Client" src/*/*.csproj` if in doubt.
 

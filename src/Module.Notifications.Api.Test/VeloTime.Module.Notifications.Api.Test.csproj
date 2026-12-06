@@ -21,4 +21,14 @@
     <ProjectReference Include="..\Module.Notifications\VeloTime.Module.Notifications.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\TestSupport\LegacyTestAccess.cs" Link="TestSupport\LegacyTestAccess.cs" />
+    <Compile Include="..\TestSupport\EndpointAuthorizationInventory.cs" Link="TestSupport\EndpointAuthorizationInventory.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\TestSupport\IntegrationEnvironment.cs" Link="TestSupport\IntegrationEnvironment.cs" />
+  </ItemGroup>
+
 </Project>

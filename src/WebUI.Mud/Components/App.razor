@@ -1,15 +1,17 @@
 ﻿<!DOCTYPE html>
-<html lang="@documentLanguage">
+<html lang="@documentLanguage" data-vt-theme="@(initialDarkMode ? "dark" : "light")">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />  
     <link href=@Assets["_content/MudBlazor/MudBlazor.min.css"] rel="stylesheet" />
+    <link href=@Assets["_content/VeloTime.Ui.Tokens/velotime-tokens.css"] rel="stylesheet" />
+    <link href=@Assets["_content/VeloTime.Ui.Tokens/velotime-display.css"] rel="stylesheet" />
     <link href=@Assets["css/velotime.css"] rel="stylesheet" />
     <link href=@Assets["VeloTime.WebUI.Mud.styles.css"] rel="stylesheet" />
     <meta name="color-scheme" content="light dark" />
-    <script src=@Assets["theme.js"]></script>
+    <script src=@Assets["_content/VeloTime.Ui.Tokens/theme.js"]></script>
     <ImportMap />
     <link rel="icon" type="image/png" href="favicon.png" />
     <HeadOutlet @rendermode="PageRenderMode" />
@@ -35,7 +37,7 @@
     private IComponentRenderMode? PageRenderMode =>
         HttpContext.AcceptsInteractiveRouting() ? InteractiveAuto : null;
 
-    // Resolved by wwwroot/theme.js from the chosen mode and the browser's colour scheme.
+    // Resolved by theme.js (src/Ui.Tokens) from the chosen mode and the browser's colour scheme.
     private bool initialDarkMode => HttpContext.Request.Cookies["velotime-dark"] == "1";
 
     private string documentLanguage =>

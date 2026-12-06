@@ -12,11 +12,25 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using VeloTime.Module.Notifications.Storage;
 using System.IdentityModel.Tokens.Jwt;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Notifications.Api.Test;
 
 public sealed class NotificationsApiFactory(PostgresFixture database) : WebApplicationFactory<Program>
 {
+    /// <summary>The one facility Facilities does not know.</summary>
+    public static readonly Guid MissingFacility = Guid.Parse("0dead000-0000-4000-8000-000000000000");
+
+    private sealed class TestFacilities : VeloTime.Module.Common.IAdministrationReferences
+    {
+        public Task<VeloTime.Module.Common.EntityReference?> GetAsync(string module, string kind, Guid id, CancellationToken cancellationToken) =>
+            Task.FromResult(module == "facilities" && kind == "facilities" && id != MissingFacility
+                ? new VeloTime.Module.Common.EntityReference(id, id) : null);
+
+        public Task<VeloTime.Module.Common.DependencySummary> GetDependenciesAsync(string module, string kind, Guid id, CancellationToken cancellationToken) =>
+            Task.FromResult(new VeloTime.Module.Common.DependencySummary(0, ""));
+    }
+
     private readonly RSA signingKey = RSA.Create(2048);
     public const string Issuer = "https://issuer.example/realm";
     public const string Audience = "https://build.invalid";
@@ -46,6 +60,11 @@ public sealed class NotificationsApiFactory(PostgresFixture database) : WebAppli
             }));
         builder.ConfigureTestServices(services =>
         {
+            // Access snapshots from the test principal (former realm roles and permission claims).
+            services.UseLegacyTestAccess();
+            // Facility notices check their facility in Facilities: every facility exists except MissingFacility.
+            services.RemoveAll<VeloTime.Module.Common.IAdministrationReferences>();
+            services.AddSingleton<VeloTime.Module.Common.IAdministrationReferences>(new TestFacilities());
             var contextRegistrations = new[]
             {
                 typeof(NotificationsDbContext), typeof(DbContextOptions<NotificationsDbContext>),

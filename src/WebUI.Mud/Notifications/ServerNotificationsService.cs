@@ -21,10 +21,10 @@ public sealed class ServerNotificationsService(
     IJSRuntime js,
     AntiforgeryStateProvider antiforgery) : INotificationsService
 {
-    public async Task<NotificationsRead> ActiveAsync(string? etag, CancellationToken ct)
+    public async Task<NotificationsRead> ActiveAsync(string? etag, CancellationToken ct, Guid? facilityId = null)
     {
         var state = await authentication.GetAuthenticationStateAsync();
-        var list = await reader.ReadAsync(state.User.Identity?.IsAuthenticated == true, ct);
+        var list = await reader.ReadAsync(state.User.Identity?.IsAuthenticated == true, ct, facilityId);
         // In a circuit the HttpContext is the long-lived hub connection, whose cookies are stale.
         if (httpContextAccessor.HttpContext is not { } http || http.Request.Path.StartsWithSegments("/_blazor"))
             return new(list, null, IncludesBrowserHides: false);

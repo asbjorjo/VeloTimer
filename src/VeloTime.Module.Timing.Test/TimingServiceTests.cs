@@ -1,3 +1,4 @@
+using VeloTime.TestSupport;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
@@ -19,6 +20,82 @@ namespace VeloTime.Module.Timing.Test;
 
 public sealed class TimingServiceTests
 {
+    [Fact]
+    public async Task AgentService_RefusesUnknownAgentsAndLeavesNothingBehind()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        var refused = await Assert.ThrowsAsync<AgentNotAllowedException>(() =>
+            database.GatedAgentService.RegisterPassingAsync(Observation("stranger", "p-1", "not-a-chip", "loop-1", DateTime.UtcNow)));
+
+        Assert.Equal(AgentRejection.UnknownAgent, refused.Reason);
+        Assert.Empty(await database.Storage.Set<Installation>().ToListAsync());
+        Assert.Empty(await database.Storage.Set<Transponder>().ToListAsync());
+        Assert.Empty(await database.Storage.Set<RejectedPassing>().ToListAsync());
+        Assert.Empty(database.Bus.Published);
+    }
+
+    [Fact]
+    public async Task AgentService_RecordsOnlyForEnrolledAgents()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var installation = new Installation { Id = Guid.NewGuid(), AgentId = "registered" };
+        database.Storage.Add(installation);
+        await database.Storage.SaveChangesAsync();
+
+        // Registered but not enrolled: refused.
+        var pending = await Assert.ThrowsAsync<AgentNotAllowedException>(() =>
+            database.GatedAgentService.RegisterPassingAsync(Observation("registered", "p-1", "106187718", "loop-1", DateTime.UtcNow)));
+        Assert.Equal(AgentRejection.PendingAgent, pending.Reason);
+
+        var code = await database.Registrations.IssueEnrollmentCodeAsync(installation.Id, CancellationToken.None);
+        Assert.NotNull(await database.Registrations.EnrollAsync(code.Code, CancellationToken.None));
+        var recorded = await database.GatedAgentService.RegisterPassingAsync(Observation("registered", "p-1", "106187718", "loop-1", DateTime.UtcNow));
+        Assert.Equal(PassingRegistrationOutcome.Recorded, recorded.Outcome);
+
+        await database.Registrations.RevokeAsync(installation.Id, CancellationToken.None);
+        var refused = await Assert.ThrowsAsync<AgentNotAllowedException>(() =>
+            database.GatedAgentService.RegisterPassingAsync(Observation("registered", "p-2", "106187718", "loop-1", DateTime.UtcNow)));
+        Assert.Equal(AgentRejection.RevokedAgent, refused.Reason);
+    }
+
+    [Fact]
+    public async Task Registrations_IssueOneLiveCodeAndRevokeClearsIt()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var installation = new Installation { Id = Guid.NewGuid(), AgentId = "new-venue" };
+        database.Storage.Add(installation);
+        await database.Storage.SaveChangesAsync();
+
+        var first = await database.Registrations.IssueEnrollmentCodeAsync(installation.Id, CancellationToken.None);
+        var second = await database.Registrations.IssueEnrollmentCodeAsync(installation.Id, CancellationToken.None);
+
+        Assert.Matches("^VT(-[A-Z2-7]{5}){4}$", second.Code);
+        Assert.NotEqual(first.Code, second.Code);
+        Assert.Equal("new-venue", second.AgentId);
+        Assert.InRange(second.ExpiresAtUtc - DateTime.UtcNow, TimeSpan.FromHours(47.9), TimeSpan.FromHours(48));
+        var codes = await database.Storage.Set<AgentCredential>().AsNoTracking().OrderBy(c => c.CreatedAt).ToListAsync();
+        Assert.Equal(2, codes.Count);
+        Assert.NotNull(codes[0].RevokedAt);
+        Assert.Null(codes[1].RevokedAt);
+        // Only the hash is stored, of the code as an operator might type it.
+        Assert.Equal(AgentRegistrationService.Hash(AgentRegistrationService.NormaliseCode(second.Code.ToLowerInvariant().Replace("-", " "))), codes[1].SecretHash);
+        Assert.DoesNotContain(codes, c => c.SecretHash.Contains(second.Code[3..8], StringComparison.OrdinalIgnoreCase));
+
+        var revoked = await database.Registrations.RevokeAsync(installation.Id, CancellationToken.None);
+        Assert.Equal(AgentStatus.Revoked, revoked.AgentStatus);
+        Assert.All(await database.Storage.Set<AgentCredential>().AsNoTracking().ToListAsync(), c => Assert.NotNull(c.RevokedAt));
+        await Assert.ThrowsAsync<VeloTime.Module.Common.AdministrationConflictException>(() =>
+            database.Registrations.IssueEnrollmentCodeAsync(installation.Id, CancellationToken.None));
+
+        var reactivated = await database.Registrations.ReactivateAsync(installation.Id, CancellationToken.None);
+        Assert.Equal(AgentStatus.Pending, (await database.Storage.Set<Installation>().AsNoTracking().SingleAsync()).AgentStatus);
+        Assert.Single(await database.Storage.Set<AgentCredential>().AsNoTracking().Where(c => c.RevokedAt == null).ToListAsync());
+        Assert.NotEqual(second.Code, reactivated.Code);
+        await Assert.ThrowsAsync<VeloTime.Module.Common.AdministrationConflictException>(() =>
+            database.Registrations.ReactivateAsync(installation.Id, CancellationToken.None));
+    }
+
     [Fact]
     public async Task InstallationService_CreatesAndLooksUpInstallationsAndTimingPoints()
     {
@@ -393,7 +470,7 @@ public sealed class TimingServiceTests
         // Nothing is resolved for a rejected observation: no configuration rows, no fact, no event.
         Assert.Empty(await database.Storage.Set<Passing>().ToListAsync());
         Assert.Empty(await database.Storage.Set<Transponder>().ToListAsync());
-        Assert.Empty(await database.Storage.Set<Installation>().ToListAsync());
+        Assert.Empty(await database.Storage.Set<TimingPoint>().ToListAsync());
         Assert.Empty(database.Bus.Published);
         Assert.Equal([("rejected", reason.ToString()), ("rejected", reason.ToString())], outcomes.Recorded);
     }
@@ -501,6 +578,25 @@ public sealed class TimingServiceTests
     }
 
     [Fact]
+    public async Task ReplayedPassings_CarryTheReplayHeaderAndLivePassingsDoNot()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var replay = await SeedReplayAsync(database, "replay-agent");
+        var time = new DateTime(2026, 11, 20, 12, 0, 0, DateTimeKind.Utc);
+        database.Bus.Published.Clear();
+        database.Bus.PublishedHeaders.Clear();
+
+        await database.AgentService.RegisterPassingAsync(Observation("replay-agent", "live-1", "106187718", "loop-1", time));
+        await database.AgentService.RegisterPassingAsync(
+            Observation("replay-agent", "replay-1", "106187718", "loop-1", time.AddMinutes(1)) with { ReplayRequestId = replay.Id });
+
+        Assert.Equal(2, database.Bus.Published.OfType<PassingRecordedV1>().Count());
+        Assert.Null(database.Bus.PublishedHeaders[0]);
+        var headers = Assert.IsAssignableFrom<IDictionary<string, object>>(database.Bus.PublishedHeaders[1]);
+        Assert.Equal(replay.Id.ToString(), headers[PassingRecordedV1.ReplayHeader]);
+    }
+
+    [Fact]
     public async Task ReplayedPassings_CountEachOutcomeOnTheirReplayRequest()
     {
         await using var database = await TestDatabase.CreateAsync();
@@ -583,6 +679,7 @@ public sealed class TimingServiceTests
     public class RecordingBus : DispatchProxy
     {
         public List<object?> Published { get; } = [];
+        public List<IDictionary<string, object>?> PublishedHeaders { get; } = [];
         public List<bool> PublishedInTransaction { get; } = [];
         public Exception? Failure { get; set; }
         public TimingDbContext? Storage { get; set; }
@@ -592,6 +689,7 @@ public sealed class TimingServiceTests
             if (targetMethod?.Name != "Publish") throw new NotSupportedException(targetMethod?.Name);
             if (Failure is not null) return Task.FromException(Failure);
             Published.Add(args?.FirstOrDefault());
+            PublishedHeaders.Add(args?.OfType<IDictionary<string, object>>().FirstOrDefault());
             PublishedInTransaction.Add(Storage?.Database.CurrentTransaction is not null);
             return Task.CompletedTask;
         }
@@ -613,13 +711,19 @@ public sealed class TimingServiceTests
             var bus = DispatchProxy.Create<IMessageBus, RecordingBus>();
             Bus = (RecordingBus)(object)bus;
             Bus.Storage = storage;
-            AgentService = new AgentService(InstallationService, storage, bus, new Metrics(services.GetRequiredService<IMeterFactory>()));
+            GatedAgentService = new AgentService(InstallationService, storage, bus, new Metrics(services.GetRequiredService<IMeterFactory>()));
+            AgentService = new TimingTestAgents.RegisteringAgentService(GatedAgentService, storage);
+            Registrations = new AgentRegistrationService(storage, cache);
         }
 
         public TimingDbContext Storage { get; }
         public InstallationService InstallationService { get; }
         public TransponderService TransponderService { get; }
-        public AgentService AgentService { get; }
+        /// <summary>Registers each observation's agent first, as an administrator would.</summary>
+        public IAgentService AgentService { get; }
+        /// <summary>The service as the processor runs it: unregistered agents are refused.</summary>
+        public AgentService GatedAgentService { get; }
+        public AgentRegistrationService Registrations { get; }
         public RecordingBus Bus { get; }
 
         public static async Task<TestDatabase> CreateAsync()

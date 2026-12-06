@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Displays.Storage;
 using VeloTime.Module.Facilities.Model;
 using VeloTime.Module.Facilities.Storage;
 using VeloTime.Module.Statistics.Model;
@@ -17,6 +18,7 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
         var timingContext = scope.ServiceProvider.GetRequiredService<TimingDbContext>();
         var facilityContext = scope.ServiceProvider.GetRequiredService<FacilityDbContext>();
         var statisticsContext = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+        var displaysContext = scope.ServiceProvider.GetRequiredService<DisplaysDbContext>();
         
         var installations = await timingContext.Set<Installation>().Where(i => i.AgentId == TimingData.Installation.AgentId).ToListAsync();
         Installation installation;
@@ -32,6 +34,12 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
             await timingContext.SaveChangesAsync();
         }
 
+
+        if (!await timingContext.Set<Installation>().AnyAsync(i => i.AgentId == TimingData.LegacyInstallation.AgentId))
+        {
+            await timingContext.AddAsync(TimingData.LegacyInstallation);
+            await timingContext.SaveChangesAsync();
+        }
 
         var sola = await timingContext.Set<Installation>()
             .Include(i => i.TimingPoints)
@@ -162,8 +170,8 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
             s3000m = new() { Name = "3000m", Description = "3000m", Distance = 3000 };
             IEnumerable<MultiStatisticsItemConfig> s3000msola = new List<MultiStatisticsItemConfig>
             {
-                new() { StatisticsItem = s3000m, ParentConfig = pursuits.ElementAt(0), Repetitions = 12 },
-                new() { StatisticsItem = s3000m, ParentConfig = pursuits.ElementAt(1), Repetitions = 12 },
+                new() { StatisticsItem = s3000m, ParentConfig = pursuits.ElementAt(0), Repetitions = 12, SessionBestOnly = true },
+                new() { StatisticsItem = s3000m, ParentConfig = pursuits.ElementAt(1), Repetitions = 12, SessionBestOnly = true },
             };
             await statisticsContext.AddRangeAsync(s3000msola);
         }
@@ -173,8 +181,8 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
             s4000m = new() { Name = "4000m", Description = "4000m", Distance = 4000 };
             IEnumerable<MultiStatisticsItemConfig> s4000msola = new List<MultiStatisticsItemConfig>
             {
-                new() { StatisticsItem = s4000m, ParentConfig = pursuits.ElementAt(0), Repetitions = 16 },
-                new() { StatisticsItem = s4000m, ParentConfig = pursuits.ElementAt(1), Repetitions = 16 },
+                new() { StatisticsItem = s4000m, ParentConfig = pursuits.ElementAt(0), Repetitions = 16, SessionBestOnly = true },
+                new() { StatisticsItem = s4000m, ParentConfig = pursuits.ElementAt(1), Repetitions = 16, SessionBestOnly = true },
             };
             await statisticsContext.AddRangeAsync(s4000msola);
         }
@@ -187,6 +195,8 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
         foreach (var config in unversioned)
             StatisticsConfigVersioning.Create(statisticsContext, config.StatisticsItem, config, null, DateTime.UtcNow);
         await statisticsContext.SaveChangesAsync();
+
+        await DisplaysData.SeedAsync(displaysContext, facility.Id, new(lap.Id, s200m.Id, s4000m.Id), DateTimeOffset.UtcNow, cancellationToken);
 
         hostApplicationLifetime.StopApplication();
     }

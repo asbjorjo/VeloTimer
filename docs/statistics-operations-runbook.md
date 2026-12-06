@@ -34,6 +34,8 @@ All gauges are sampled from the database by a background monitor, so every repli
 | `velotime.module.statistics.manual_decision_reviews.backlog` and `.oldest_age` (s) | Manual invalidations a recompute could not keep (plan §5.4). | Warn when the oldest is more than 7 days old. |
 | `velotime.messaging.outbox.oldest_age` `{outbox=timing\|facility}` (s) (VeloTime.Messaging) | Age of the oldest undelivered outbox message. | Warn above 5 min, page above 30 min. |
 | `velotime.messaging.outbox.pending` and `.aborted` `{outbox}` | Undelivered and aborted outbox messages. | Any aborted message. |
+| `velotime.messaging.outbox.sent` and `.send_failures` (counters) `{outbox=timing\|agent}` | Messages delivered, and messages left pending by a failed send. | `send_failures` rate above 0 for 10 min. |
+| `velotime.messaging.outbox.dispatch.size` and `.dispatch.duration` (s) `{outbox, outcome}` | Messages per outbox poll (up to the poll batch size, default 100) and time from lock to outcome. | Informational. Polls that stay full mean the outbox is catching up. |
 | `velotime.messaging.dead_letter.messages` `{topic, subscription}` | Messages in a subscription's DLQ, capped at the peek limit (default 1000). | Any value above 0. |
 | `velotime.messaging.dead_letter.new` (counter) `{topic, subscription}` | Dead letters first seen since the host started. | Rate above 0. |
 
@@ -46,6 +48,16 @@ Which host reports what:
 | Statistics.Processor | Statistics backlog gauges; DLQs `velotime-timing/statistics` and `velotime-facilities/statistics` |
 | Timing.Processor | Outbox `timing` (shared with Timing.Api); DLQs `velotime-agent/timing` and `velotime-agent/infrastructure`; loop health gauges (see [timing-loop-health-runbook.md](timing-loop-health-runbook.md)) |
 | Facilities.Api | Outbox `facility` |
+| Agents (meter VeloTime.Agent) | Outbox `agent`: the gauges above plus `velotime.messaging.outbox.enqueued` `{message_type}`; one series per agent host |
+
+### Statistics falls behind during track sessions
+
+Passings travel agent outbox → `velotime-agent/timing` → Timing outbox → `velotime-timing/statistics` → recompute queue. Find the first hop whose backlog grows:
+
+1. **Agent outbox** (`outbox=agent`): `pending` growing while `sent` keeps up with nothing failing means sends are too slow; check `dispatch.size` (polls of 1 mean `MessageBus:OutboxPollBatchSize` is 1).
+2. **Timing outbox** (`outbox=timing`): the same, for `Messaging:Outbox:PollBatchSize` on Timing.Api and Timing.Processor.
+3. **Processor sessions**: passings are sessioned per transponder, and a session processor keeps a session until no message arrives for `SessionIdleTimeout`. With too few slots, the first riders hold them and the rest wait. Timing.Processor and Statistics.Processor read `Messaging:Consumer:MaxConcurrentSessions` (default 32) and `Messaging:Consumer:SessionIdleTimeout` (default 1 s). Raise the slots when more riders than that are on track at once; each slot can hold a database connection.
+4. **Recompute queue**: `recompute.oldest_request_age` growing means derivation is the bottleneck.
 
 With an OTLP-to-Prometheus pipeline, dots become underscores and the unit is appended, for example `velotime_module_statistics_recompute_oldest_request_age_seconds`. An example rule:
 
@@ -78,9 +90,15 @@ What happens next:
 
 - The job inserts one `Manual` recompute request, and the processor picks it up within `Statistics:Recompute:IdlePollInterval` (30 s by default). The API cannot wake the worker.
 - The worker splits a range request into one request per transponder that has facts in the range. The job's total is set then, and the job shows as *Running*.
-- Each transponder's range is widened to whole riding sessions (passings less than `SessionGap`, 30 min, apart), so results just outside the range can change too.
+- Each transponder's range is widened to whole riding sessions (passings less than `SessionGap`, 1 hour, apart), so results just outside the range can change too.
 - Live passings are always claimed before bulk work, so a large recompute does not delay live results.
 - A job is *Completed* when none of its requests remain. *Retrying* counts transponders whose recompute failed and is waiting for its backoff, and the last error is shown.
+
+## Database size
+
+**Admin → Statistics → Database storage** (`/admin/statistics/storage`, Statistics admins) shows the database size and every application table with its heap, TOAST, index total and planner row estimate, largest first; select a table for its indexes. It reads `pg_database_size`, `pg_total_relation_size`, `pg_relation_size` and `pg_indexes_size` from the catalog, through `GET /api/statistics/admin/storage`, and is never cached. Use it before and after a replay or a full recompute to measure growth per passing; one synthetic year was ~29 GB of Statistics data (review 2026-12-01).
+
+Derived rows (entries, samples, hour and total rollups, manual decision reviews) store small integer keys for the item, configuration, configuration version (`integer`) and facility (`smallint`, from `statistics.statistics_facility`) instead of UUIDs; APIs still take and return UUIDs. Join on `key` when querying these tables by hand. The release that introduced the keys deleted derived data, kept manual invalidations and reviews, and queued a full recompute.
 
 ## Procedures
 
@@ -124,8 +142,10 @@ The table is filled as each transponder is recomputed. **After deploying the rel
 When a recompute changes or removes an entry that an administrator invalidated, the decision is kept in `statistics.manual_decision_review`. There is no admin page for these yet ([#144](https://github.com/asbjorjo/VeloTimer/issues/144)). Until there is, review them in the database:
 
 ```sql
-SELECT created_at_utc, outcome, transponder_id, statistics_item_id, time_start, time_end, duration, note, changed_by_user_id
-FROM statistics.manual_decision_review ORDER BY created_at_utc;
+SELECT r.created_at_utc, r.outcome, r.transponder_id, i.name AS item, r.time_start, r.time_end, r.duration, r.note, r.changed_by_user_id
+FROM statistics.manual_decision_review AS r
+JOIN statistics.statistics_item AS i ON i.key = r.statistics_item_key
+ORDER BY r.created_at_utc;
 ```
 
 Re-apply the invalidation to the replacing entry on *Statistics entries* if it still applies, then delete the review row.
@@ -182,6 +202,22 @@ Timing counts its outcomes as the replayed passings arrive, so they can lag *Com
 conflicts with reason `DuplicateObservation` from a `Source` replay mean the agent derives passing IDs differently
 when it reads live and when it replays. Report that to the agent's implementer rather than replaying again.
 
+Replayed passings take their own lane, so a long replay does not hold up riders on track. Timing and Statistics route
+anything with the `ReplayRequestId` (Timing) or `Replay` (Statistics) message property to the session-free
+`velotime-agent / timing-replay` and `velotime-timing / statistics-replay` subscriptions, consumed by the
+`module-timing-processor-replay` and `module-statistics-processor-replay` Deployments. The Timing replay lane waits
+while more than `Timing:Replay:MaxPendingOutbox` (default 500) events are undelivered in `timing.smb_outbox`, and
+Statistics queues replayed passings with recompute reason `Replay`, claimed after live passings and configuration
+work. Replayed passings of one transponder widen that transponder's pending `Replay` request instead of adding a row
+each, so the queue holds about one row per replayed transponder however many passings arrive; a claim reads the first
+row of the `ix_recompute_request_claim` index (`claim_priority`, `id`) instead of sorting the queue. Statistics does
+not slow its replay intake when recompute lags: the passing facts are stored either way, and holding the backlog in
+Service Bus instead would run into the topic size quota. Pace a long replay at the agent instead. The agent sends at most `Agent:Replay:MaxPassingsPerSecond` (default 200) replayed passings per second. A replay
+that seems stuck usually means a replay Deployment is scaled to 0 or not running: check the two replay subscriptions'
+active message counts and the replay pods. With KEDA autoscaling (`replay.autoscaling.enabled`) the replay pods are at
+0 while nothing is replayed and start within about 30 seconds of the first replayed passing; `kubectl -n velotime get
+scaledobject` shows whether KEDA can read the subscriptions.
+
 Inspect requests:
 
 ```sql
@@ -221,7 +257,7 @@ refuses it while its replay runs.
 
 | Setting | Default | Host |
 |---|---|---|
-| `Statistics:Recompute:SessionGap` | 00:30:00 | Statistics.Processor |
+| `Statistics:Recompute:SessionGap` | 01:00:00 | Statistics.Processor |
 | `Statistics:Recompute:IdlePollInterval` | 00:00:30 | Statistics.Processor |
 | `Statistics:Recompute:FailureDelay` / `MaxFailureDelay` | 00:00:05 / 00:05:00 | Statistics.Processor |
 

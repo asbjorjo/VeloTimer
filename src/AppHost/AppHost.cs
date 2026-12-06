@@ -34,6 +34,8 @@ IResourceBuilder<ProjectResource> statisticsmigrator;
 IResourceBuilder<ProjectResource> timingmigrator;
 IResourceBuilder<ProjectResource> profilesmigrator;
 IResourceBuilder<ProjectResource> notificationsmigrator;
+IResourceBuilder<ProjectResource> displaysmigrator;
+IResourceBuilder<ProjectResource> accessmigrator;
 IResourceBuilder<IResourceWithConnectionString> velotimedb;
 
 var k8s = builder.AddKubernetesEnvironment("k8s");
@@ -42,6 +44,7 @@ var servicebusconnection = builder.AddConnectionString("MessageBus");
 var statisticsprocsecret = builder.AddParameter("StatisticsProcessorSecret", secret: true);
 var timingprocsecret = builder.AddParameter("TimingProcessorSecret", secret: true);
 var usermigrationsecret = builder.AddParameter("UserMigrationSecret", secret: true);
+var userdirectorysecret = builder.AddParameter("UserDirectorySecret", secret: true);
 
 var velotimerdb = builder.AddConnectionString("VeloTimerDb");
 var velotimeridentitydb = builder.AddConnectionString("VeloTimerIdentityDb");
@@ -55,6 +58,7 @@ var keycloak = builder.AddKeycloak("keycloak", 8888, keycloakadminuser, keycloak
     .WithEnvironment("STATISTICS_PROCESSOR_SECRET", statisticsprocsecret)
     .WithEnvironment("TIMING_PROCESSOR_SECRET", timingprocsecret)
     .WithEnvironment("USER_MIGRATION_SECRET", usermigrationsecret)
+    .WithEnvironment("USER_DIRECTORY_SECRET", userdirectorysecret)
     .WithOtlpExporter();
 
 var postgres = builder.AddPostgres("postgres")
@@ -78,6 +82,16 @@ if (builder.Environment.IsDevelopment())
     cache.WithRedisInsight();
     postgres.WithDbGate();
 }
+
+// App-owned authorization (docs/access-control-plan.md). Every module API and the frontend load the caller's
+// permission snapshot from it; the shared cache holds those snapshots. No Service Bus and no client secret.
+var accessapi = builder.AddProject<Projects.VeloTime_Module_Access_Api>("module-access-api")
+    .WithHttpEndpoint(name: "http")
+    .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
+    .WithReference(cache)
+    .WithReference(velotimedb)
+    .WithReference(keycloak)
+    .WaitFor(velotimedb);
 
 var facilityapi = builder.AddProject<Projects.VeloTime_Module_Facilities_Api>("module-facilities-api")
     .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
@@ -103,6 +117,7 @@ var timingapi = builder.AddProject<Projects.VeloTime_Module_Timing_Api>("module-
 var profilesapi = builder.AddProject<Projects.VeloTime_Module_Profiles_Api>("module-profiles-api")
     .WithHttpEndpoint(name: "http")
     .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
+    .WithReference(cache)
     .WithReference(velotimedb)
     .WithReference(keycloak)
     .WaitFor(velotimedb);
@@ -112,10 +127,26 @@ var notificationsapi = builder.AddProject<Projects.VeloTime_Module_Notifications
     .WithReference(velotimedb)
     .WithReference(keycloak)
     .WaitFor(velotimedb);
+// Info screens (docs/info-screens-plan.md). The cache holds composed panels and last seen; Statistics and
+// Facilities are read anonymously for the composed content.
+var displaysapi = builder.AddProject<Projects.VeloTime_Module_Displays_Api>("module-displays-api")
+    .WithHttpEndpoint(name: "http")
+    .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
+    .WithReference(cache)
+    .WithReference(velotimedb)
+    .WithReference(keycloak)
+    .WaitFor(velotimedb);
 
 statisticsapi.WithReference(facilityapi);
-facilityapi.WithReference(timingapi).WithReference(statisticsapi);
+facilityapi.WithReference(timingapi).WithReference(statisticsapi).WithReference(displaysapi).WithReference(notificationsapi);
+// Info screens show their facility's notices; facility notices check that the facility exists.
+displaysapi.WithReference(facilityapi).WithReference(statisticsapi).WithReference(notificationsapi);
+notificationsapi.WithReference(facilityapi);
 timingapi.WithReference(facilityapi).WithReference(statisticsapi);
+foreach (var moduleapi in new[] { facilityapi, statisticsapi, timingapi, profilesapi, notificationsapi, displaysapi })
+{
+    moduleapi.WithReference(accessapi);
+}
 
 var users = builder.AddProject<Projects.VeloTime_Users_Migration>("users-migration")
     .WithReference(velotimerdb)
@@ -148,7 +179,10 @@ var frontend = builder.AddProject<Projects.VeloTime_WebUI_Mud>("frontend")
     .WithReference(statisticsapi)
     .WithReference(profilesapi)
     .WithReference(notificationsapi)
-    .WithReference(timingapi);
+    .WithReference(displaysapi)
+    .WithReference(accessapi)
+    .WithReference(timingapi)
+    .WithEnvironment("USER_DIRECTORY_CLIENT_SECRET", userdirectorysecret);
 
 var statsproc = builder.AddProject<Projects.VeloTime_Module_Statistics_Processor>("module-statistics-processor")
     .WithReference(cache)
@@ -156,6 +190,7 @@ var statsproc = builder.AddProject<Projects.VeloTime_Module_Statistics_Processor
     .WithReference(servicebusconnection)
     .WithReference(facilityapi)
     .WithReference(timingapi)
+    .WithReference(notificationsapi)
     .WithReference(keycloak)
     .WithEnvironment("CLIENT_SECRET", statisticsprocsecret)
     .WaitFor(velotimedb)
@@ -170,19 +205,48 @@ var timingproc = builder.AddProject<Projects.VeloTime_Module_Timing_Processor>("
     .WithEnvironment("CLIENT_SECRET", timingprocsecret)
     .WaitFor(velotimedb)
     .WithExplicitStart();
+// Replay lanes (docs/production-cluster-plan.md Part 3): the same processors consuming only replayed passings.
+var timingreplayproc = builder.AddProject<Projects.VeloTime_Module_Timing_Processor>("module-timing-replay-processor")
+    .WithReference(cache)
+    .WithReference(velotimedb)
+    .WithReference(servicebusconnection)
+    .WithReference(keycloak)
+    .WithEnvironment("CLIENT_SECRET", timingprocsecret)
+    .WithEnvironment("Timing__Processor__Mode", "Replay")
+    .WaitFor(velotimedb)
+    .WithExplicitStart();
+var statsreplayproc = builder.AddProject<Projects.VeloTime_Module_Statistics_Processor>("module-statistics-replay-processor")
+    .WithReference(cache)
+    .WithReference(velotimedb)
+    .WithReference(servicebusconnection)
+    .WithReference(facilityapi)
+    .WithReference(timingapi)
+    .WithReference(keycloak)
+    .WithEnvironment("CLIENT_SECRET", statisticsprocsecret)
+    .WithEnvironment("Statistics__Processor__Mode", "Replay")
+    .WaitFor(velotimedb)
+    .WaitFor(facilityapi)
+    .WaitFor(timingapi)
+    .WithExplicitStart();
 
-// The topology job needs a Manage-rights connection string distinct from the runtime MessageBus
-// connection. Without it, local development relies on topology that already exists.
+// The topology job and the agent subscription reconciler need a Manage-rights connection string distinct from the
+// runtime MessageBus connection. Without it, local development relies on topology and agent subscriptions that
+// already exist.
 if (!string.IsNullOrWhiteSpace(builder.Configuration["ConnectionStrings:MessageBusManagement"]))
 {
     var servicebusmanagement = builder.AddConnectionString("MessageBusManagement");
     var messagebustopology = builder.AddProject<Projects.VeloTime_MessageBus_Topology>("messagebus-topology")
         .WithReference(servicebusmanagement);
+    // The Timing processor's AgentSubscriptionReconciler creates each active agent's control subscription; agents no
+    // longer provision their own (docs/agent-onboarding-plan.md, section 4).
+    timingproc.WithReference(servicebusmanagement);
     facilityapi.WaitForCompletion(messagebustopology);
     statisticsapi.WaitForCompletion(messagebustopology);
     timingapi.WaitForCompletion(messagebustopology);
     statsproc.WaitForCompletion(messagebustopology);
     timingproc.WaitForCompletion(messagebustopology);
+    statsreplayproc.WaitForCompletion(messagebustopology);
+    timingreplayproc.WaitForCompletion(messagebustopology);
 }
 
 if (seed)
@@ -213,12 +277,20 @@ if (migrate)
     notificationsmigrator = builder.AddProject<Projects.VeloTime_Module_Notifications_Migration>("module-notifications-migration")
         .WaitFor(velotimedb)
         .WithReference(velotimedb);
+    displaysmigrator = builder.AddProject<Projects.VeloTime_Module_Displays_Migration>("module-displays-migration")
+        .WaitFor(velotimedb)
+        .WithReference(velotimedb);
+    accessmigrator = builder.AddProject<Projects.VeloTime_Module_Access_Migration>("module-access-migration")
+        .WaitFor(velotimedb)
+        .WithReference(velotimedb);
 
     facilityapi.WaitForCompletion(facilitiesmigrator);
     statisticsapi.WaitForCompletion(statisticsmigrator);
     timingapi.WaitForCompletion(timingmigrator);
     profilesapi.WaitForCompletion(profilesmigrator);
     notificationsapi.WaitForCompletion(notificationsmigrator);
+    displaysapi.WaitForCompletion(displaysmigrator);
+    accessapi.WaitForCompletion(accessmigrator);
     statsproc.WaitForCompletion(statisticsmigrator);
     timingproc.WaitForCompletion(timingmigrator);
 
@@ -227,6 +299,7 @@ if (migrate)
         bootstrap.WaitForCompletion(facilitiesmigrator);
         bootstrap.WaitForCompletion(statisticsmigrator);
         bootstrap.WaitForCompletion(timingmigrator);
+        bootstrap.WaitForCompletion(displaysmigrator);
     }
 }
 

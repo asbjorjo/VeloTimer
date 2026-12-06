@@ -5,35 +5,35 @@ namespace VeloTime.WebUI.Mud.Client.Services;
 
 public sealed class RiderSessionHttpService(HttpClient httpClient) : IRiderSessionService
 {
-    public async Task<RiderSessionsPageDTO> ListAsync(Guid? facilityId, DateTimeOffset? from, DateTimeOffset? to, int offset, int pageSize,
+    public async Task<RiderSessionsPageDTO> ListAsync(Guid? riderId, Guid? facilityId, DateTimeOffset? from, DateTimeOffset? to, int offset, int pageSize,
         CancellationToken cancellationToken = default) =>
-        await httpClient.GetFromJsonAsync<RiderSessionsPageDTO>(RiderSessionRoutes.ListUrl(facilityId, from, to, offset, pageSize), cancellationToken)
+        await httpClient.GetFromJsonAsync<RiderSessionsPageDTO>(RiderSessionRoutes.ListUrl(facilityId, from, to, offset, pageSize, riderId), cancellationToken)
         ?? throw new HttpRequestException("The sessions response was empty.");
 
-    public async Task<RiderSessionDetailDTO?> GetAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<RiderSessionDetailDTO?> GetAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default)
     {
-        using var response = await httpClient.GetAsync($"{RiderSessionRoutes.Sessions}/{id:D}", cancellationToken);
+        using var response = await httpClient.GetAsync($"{RiderSessionRoutes.SessionsUrl(riderId)}/{id:D}", cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound) return null;
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<RiderSessionDetailDTO>(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<RiderSessionEntryDTO>> GetEntriesAsync(Guid id, Guid? statisticsItemId,
+    public async Task<IReadOnlyList<RiderSessionEntryDTO>> GetEntriesAsync(Guid? riderId, Guid id, Guid? statisticsItemId,
         CancellationToken cancellationToken = default) =>
         await httpClient.GetFromJsonAsync<List<RiderSessionEntryDTO>>(
-            $"{RiderSessionRoutes.Sessions}/{id:D}/entries" + (statisticsItemId is { } item ? $"?statisticsItemId={item:D}" : ""),
+            $"{RiderSessionRoutes.SessionsUrl(riderId)}/{id:D}/entries" + (statisticsItemId is { } item ? $"?statisticsItemId={item:D}" : ""),
             cancellationToken) ?? [];
 
-    public async Task<RiderSessionSamplesDTO> GetSamplesAsync(Guid id, CancellationToken cancellationToken = default) =>
-        await httpClient.GetFromJsonAsync<RiderSessionSamplesDTO>($"{RiderSessionRoutes.Sessions}/{id:D}/samples", cancellationToken)
+    public async Task<RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<RiderSessionSamplesDTO>($"{RiderSessionRoutes.SessionsUrl(riderId)}/{id:D}/samples", cancellationToken)
         ?? new RiderSessionSamplesDTO([], false);
 
-    public async Task<RiderItemTrendDTO> GetTrendAsync(Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
-        await httpClient.GetFromJsonAsync<RiderItemTrendDTO>(RiderSessionRoutes.TrendUrl(statisticsItemId, limit), cancellationToken)
+    public async Task<RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<RiderItemTrendDTO>(RiderSessionRoutes.TrendUrl(statisticsItemId, limit, riderId), cancellationToken)
         ?? new RiderItemTrendDTO(statisticsItemId, []);
 
-    public async Task<IReadOnlyList<Guid>> GetSelectedItemsAsync(CancellationToken cancellationToken = default) =>
-        (await httpClient.GetFromJsonAsync<RiderSessionItemsDTO>(RiderSessionRoutes.SelectedItems, cancellationToken))?.StatisticsItemIds ?? [];
+    public async Task<IReadOnlyList<Guid>> GetSelectedItemsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
+        (await httpClient.GetFromJsonAsync<RiderSessionItemsDTO>(RiderSessionRoutes.SelectedItemsUrl(riderId), cancellationToken))?.StatisticsItemIds ?? [];
 
     public async Task<IReadOnlyList<Guid>> SaveSelectedItemsAsync(IReadOnlyList<Guid> statisticsItemIds, CancellationToken cancellationToken = default)
     {
@@ -41,4 +41,21 @@ public sealed class RiderSessionHttpService(HttpClient httpClient) : IRiderSessi
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<RiderSessionItemsDTO>(cancellationToken))?.StatisticsItemIds ?? [];
     }
+
+    public async Task<RiderProfileDTO?> GetRiderProfileAsync(Guid riderId, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.GetAsync(RiderSessionRoutes.ProfileUrl(riderId), cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<RiderProfileDTO>(cancellationToken);
+    }
+
+    public async Task<RiderPersonalBestsDTO> GetPersonalBestsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<RiderPersonalBestsDTO>(RiderSessionRoutes.PersonalBestsUrl(riderId), cancellationToken)
+        ?? throw new HttpRequestException("The personal bests response was empty.");
+
+    public async Task<RiderItemTopResultsDTO> GetTopResultsAsync(Guid? riderId, Guid statisticsItemId, int limit,
+        CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<RiderItemTopResultsDTO>(RiderSessionRoutes.TopResultsUrl(statisticsItemId, limit, riderId), cancellationToken)
+        ?? new RiderItemTopResultsDTO(statisticsItemId, false, []);
 }

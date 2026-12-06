@@ -38,7 +38,7 @@ public sealed record DerivationRejection(string Reason, DateTime Time, Guid? Con
 /// <summary>Pure session and sample construction over facts (plan §3.2, §5.2).</summary>
 public static class SessionBuilder
 {
-    public static readonly TimeSpan DefaultSessionGap = TimeSpan.FromMinutes(30);
+    public static readonly TimeSpan DefaultSessionGap = TimeSpan.FromHours(1);
 
     /// <summary>A sample at least this long is a pause, not riding, and is left out of moving time.</summary>
     public static readonly TimeSpan MovingPause = TimeSpan.FromMinutes(2);
@@ -80,9 +80,10 @@ public static class SessionBuilder
 
     /// <summary>
     /// One sample per pair of consecutive passings. A zero-duration pair (equal instants at different
-    /// loops) and a pair whose distance the layout cannot resolve produce no sample.
+    /// loops) and a pair whose distance the layout cannot resolve produce no sample. <paramref name="facilityKey"/> is
+    /// the <see cref="StatisticsFacility.Key"/> of the session's facility.
     /// </summary>
-    public static IReadOnlyList<Sample> Samples(SessionPassings session, FacilityCourseHistory course,
+    public static IReadOnlyList<Sample> Samples(SessionPassings session, FacilityCourseHistory course, short facilityKey,
         ICollection<DerivationRejection>? rejections = null)
     {
         var samples = new List<Sample>();
@@ -111,7 +112,7 @@ public static class SessionBuilder
                 StartPassingId = start.PassingId,
                 EndPassingId = end.PassingId,
                 TransponderId = session.TransponderId,
-                FacilityId = session.FacilityId,
+                FacilityKey = facilityKey,
                 CoursePointStartId = start.CoursePointId,
                 CoursePointEndId = end.CoursePointId,
                 TimeStart = start.Time,

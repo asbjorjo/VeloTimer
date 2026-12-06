@@ -125,8 +125,8 @@ public sealed partial class CookiePolicyTests
         app.UseAntiforgery();
         app.MapGet("/write", (HttpContext http) =>
         {
-            http.Response.Cookies.Append("essential", "1", new CookieOptions { IsEssential = true });
-            http.Response.Cookies.Append("optional", "1");
+            http.Response.Cookies.Append("essential", "1", new CookieOptions { IsEssential = true, Secure = true });
+            http.Response.Cookies.Append("optional", "1", new CookieOptions { Secure = true });
             HiddenNoticeCookies.Write(http, new Dictionary<Guid, HiddenNoticeCookies.Entry>
             {
                 [Guid.NewGuid()] = new(Guid.NewGuid(), VeloTime.Module.Notifications.Interface.NotificationHideOption.Good, DateTimeOffset.UtcNow)

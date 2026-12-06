@@ -68,7 +68,7 @@ else
         {
             var results = await Service.GetBestResultsAsync(FacilityId, From, To, request.Token);
             if (!request.IsCancellationRequested)
-                _results = results;
+                _results = BestStatisticsResultView.Sort(results);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception exception) when (exception is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException)

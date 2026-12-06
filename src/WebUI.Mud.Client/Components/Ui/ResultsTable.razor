@@ -1,5 +1,5 @@
 @* Leaderboard table: rank with podium colours, rider, primary value (time or count), secondary value
-   (speed or distance), optional facility and date, PB/record badges and the signed-in rider highlighted.
+   (speed or distance), optional facility and date (with an optional time that stacks under it on phones), PB/record badges and the signed-in rider highlighted.
    Values arrive preformatted. FixedRows reserves a stable footprint for skeletons and short lists. *@
 <div class="vt-results @Class" aria-busy="@(Loading ? "true" : "false")">
     <span class="mud-sr-only" role="status">@(Loading ? LoadingText : "")</span>
@@ -20,7 +20,7 @@
                     <th scope="col">@RiderHeader</th>
                     <th scope="col" class="numeric" aria-sort="@PrimarySort">@PrimaryHeader</th>
                     @if (SecondaryHeader is not null) { <th scope="col" class="numeric" aria-sort="@SecondarySort">@SecondaryHeader</th> }
-                    @if (FacilityHeader is not null) { <th scope="col">@FacilityHeader</th> }
+                    @if (FacilityHeader is not null) { <th scope="col" class="facility-header">@FacilityHeader</th> }
                     @if (DateHeader is not null) { <th scope="col">@DateHeader</th> }
                 </tr>
             </thead>
@@ -61,11 +61,16 @@
                                 @if (row.Href is not null) { <a href="@row.Href">@row.Rider</a> } else { @row.Rider }
                                 @if (row.Badge == ResultBadge.PersonalBest) { <span class="vt-badge vt-badge-pb">@L["BadgePersonalBest"]</span> }
                                 @if (row.Badge == ResultBadge.Record) { <span class="vt-badge vt-badge-record">@L["BadgeRecord"]</span> }
+                                @if (row.DernyPaced) { <DernyBadge /> }
+                                @if (FacilityHeader is not null && row.Facility is not null) { <span class="facility-inline">@row.Facility</span> }
                             </th>
                             <td class="numeric primary">@row.Primary</td>
                             @if (SecondaryHeader is not null) { <td class="numeric">@row.Secondary</td> }
-                            @if (FacilityHeader is not null) { <td title="@row.Facility">@row.Facility</td> }
-                            @if (DateHeader is not null) { <td title="@row.DateTitle">@row.Date</td> }
+                            @if (FacilityHeader is not null) { <td class="facility" title="@row.Facility">@row.Facility</td> }
+                            @if (DateHeader is not null)
+                            {
+                                <td class="date" title="@row.DateTitle">@row.Date@if (row.Time is not null) { @(" ")<span class="time-part">@row.Time</span> }</td>
+                            }
                         </tr>
                     }
                     @for (var index = Rows.Count; index < (FixedRows ?? 0); index++)

@@ -23,7 +23,7 @@ using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 using Microsoft.AspNetCore.Authorization;
 using SlimMessageBus;
-using VeloTime.Module.Common;
+using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Common;
 using VeloTime.Module.Facilities.Client;
 using VeloTime.Module.Statistics.Client;
@@ -37,8 +37,12 @@ namespace VeloTime.Platform.Test;
 
 public sealed class PlatformServiceTests
 {
+    private static readonly Guid AccessUserId = Guid.Parse("6f1d3c0a-2b7e-4d5f-9a8c-1e2f3a4b5c6d");
+    private static readonly Guid GrantedObject = Guid.Parse("0b8f6a52-37a4-4f0e-9d1c-5a2b3c4d5e6f");
+    private static readonly Guid OtherObject = Guid.Parse("7c1e2d3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f");
+
     [Fact]
-    public async Task WebUiUserInfo_PropagatesRealmPermissionsToAuthenticationTicket()
+    public async Task WebUiUserInfo_CarriesTheAccessSnapshotToTheTicketAndTheClientPolicies()
     {
         const string scheme = "VeloTimeOIDC";
         var services = new ServiceCollection();
@@ -49,46 +53,59 @@ public sealed class PlatformServiceTests
             options.Authority = "https://keycloak.example/realms/velotime";
         });
         services.AddAdministrationAuthorization();
+        var source = new FakeAccessSnapshotSource(new AccessPermissionEntry(AccessPermissions.TimingManage, AccessObjectTypes.Platform, null));
+        UseSource(services, source);
+        services.AddTransient<IClaimsTransformation, VeloTime.WebUI.Mud.Access.AccessClaimsTransformation>();
         var configuration = typeof(VeloTime.WebUI.Mud.OidcEvents).Assembly.GetType(
             "Microsoft.Extensions.DependencyInjection.CookieOidcServiceCollectionExtensions")!;
         configuration.GetMethod("ConfigureCookieOidc")!.Invoke(null,
             [services, CookieAuthenticationDefaults.AuthenticationScheme, scheme]);
         using var provider = services.BuildServiceProvider();
         var options = provider.GetRequiredService<IOptionsMonitor<Microsoft.AspNetCore.Authentication.OpenIdConnect.OpenIdConnectOptions>>().Get(scheme);
-        using var userInfo = System.Text.Json.JsonDocument.Parse("""{"realm_access":{"roles":["timing-admin"]}}""");
-        var identity = new ClaimsIdentity("oidc");
+        // timing-admin is a former per-module realm role: on its own it grants nothing.
+        using var userInfo = System.Text.Json.JsonDocument.Parse("""{"realm_access":{"roles":["velotime-user","timing-admin"]}}""");
+        var identity = new ClaimsIdentity([new Claim("sub", AccessUserId.ToString())], "oidc");
         foreach (var action in options.ClaimActions)
         {
             action.Run(userInfo.RootElement, identity, options.ClaimsIssuer ?? options.Authority!);
         }
 
-        var principal = await provider.GetRequiredService<IClaimsTransformation>()
-            .TransformAsync(new ClaimsPrincipal(identity));
+        var transformation = provider.GetRequiredService<IClaimsTransformation>();
+        var principal = await transformation.TransformAsync(new ClaimsPrincipal(identity));
         var ticket = new AuthenticationTicket(principal, CookieAuthenticationDefaults.AuthenticationScheme);
         var restored = TicketSerializer.Default.Deserialize(TicketSerializer.Default.Serialize(ticket))!;
 
         Assert.True(options.GetClaimsFromUserInfoEndpoint);
-        Assert.True(AdministrationAuthorization.HasPermission(restored.Principal, AdministrationAuthorization.TimingPermission));
-        Assert.False(AdministrationAuthorization.HasPermission(restored.Principal, AdministrationAuthorization.FacilitiesPermission));
+        Assert.Contains("timing-admin", AdministrationAuthorization.RealmRoles(restored.Principal));
+        var carried = AccessClaims.FromClaims(restored.Principal);
+        Assert.False(carried.PlatformAdministrator);
+        var entry = Assert.Single(carried.Permissions);
+        Assert.Equal((AccessPermissions.TimingManage, AccessObjectTypes.Platform, (Guid?)null), (entry.Permission, entry.ObjectType, entry.ObjectId));
+        Assert.Equal(1, source.Calls);
+        // The loaded marker survives the cookie, so a restored ticket is not transformed (or looked up) again.
+        Assert.Same(restored.Principal, await transformation.TransformAsync(restored.Principal));
+        Assert.Equal(1, source.Calls);
 
-        var clientServices = new ServiceCollection();
-        clientServices.AddLogging();
-        clientServices.AddAuthorizationCore(VeloTime.WebUI.Mud.Client.AdministrationPolicies.Configure);
-        using var clientProvider = clientServices.BuildServiceProvider();
-        var authorization = clientProvider.GetRequiredService<IAuthorizationService>();
+        var authorization = ClientAuthorization();
         Assert.True((await authorization.AuthorizeAsync(restored.Principal, VeloTime.WebUI.Mud.Client.AdministrationPolicies.Timing)).Succeeded);
+        Assert.True((await authorization.AuthorizeAsync(restored.Principal, VeloTime.WebUI.Mud.Client.AdministrationPolicies.TimingLink)).Succeeded);
         Assert.False((await authorization.AuthorizeAsync(restored.Principal, VeloTime.WebUI.Mud.Client.AdministrationPolicies.Facilities)).Succeeded);
+        Assert.False((await authorization.AuthorizeAsync(restored.Principal, VeloTime.WebUI.Mud.Client.AdministrationPolicies.TransponderStatusAdmin)).Succeeded);
     }
 
     [Theory]
-    [InlineData("velotime-admin", 6, System.Net.HttpStatusCode.OK, "Development", "https://development.veloti.me")]
-    [InlineData("timing-admin", 3, System.Net.HttpStatusCode.OK, "Development", "https://development.veloti.me")]
-    [InlineData("facilities-admin", 3, System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
-    [InlineData("statistics-admin", 2, System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
-    [InlineData("user", 0, System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
-    [InlineData("timing-admin", 3, System.Net.HttpStatusCode.OK, "Production", "https://veloti.me")]
-    [InlineData("timing-admin", 3, System.Net.HttpStatusCode.OK, "Staging", "https://preview.example")]
-    public async Task ApiBearerAuthentication_PropagatesTokenRealmPermissions(string role, int permissionCount, System.Net.HttpStatusCode timingStatus, string environment, string audience)
+    [InlineData("velotime-admin", false, true, "", System.Net.HttpStatusCode.OK, "Development", "https://development.veloti.me")]
+    [InlineData("statistics-processor", false, false, AccessPermissions.TimingOwnershipRead + "," + AccessPermissions.NotificationsSend, System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
+    [InlineData("velotime-users-migration", false, false, AccessPermissions.TimingManage + "," + AccessPermissions.StatisticsDefinitionsManage, System.Net.HttpStatusCode.OK, "Development", "https://development.veloti.me")]
+    [InlineData("timing-admin", false, false, "", System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
+    [InlineData("facilities-admin", false, false, "", System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
+    [InlineData("velotime-user", false, false, "", System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
+    [InlineData("velotime-user", true, false, AccessPermissions.TimingManage, System.Net.HttpStatusCode.OK, "Development", "https://development.veloti.me")]
+    [InlineData("velotime-user", true, false, AccessPermissions.TimingManage, System.Net.HttpStatusCode.OK, "Production", "https://veloti.me")]
+    [InlineData("velotime-admin", false, true, "", System.Net.HttpStatusCode.OK, "Production", "https://veloti.me")]
+    [InlineData("velotime-admin", false, true, "", System.Net.HttpStatusCode.OK, "Staging", "https://preview.example")]
+    public async Task ApiBearerAuthentication_ResolvesTheAccessSnapshotFromTheToken(string role, bool timingGrant, bool platformAdministrator,
+        string permissions, System.Net.HttpStatusCode timingStatus, string environment, string audience)
     {
         const string issuer = "https://keycloak.example/realms/velotime";
         var key = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(System.Security.Cryptography.RandomNumberGenerator.GetBytes(64));
@@ -97,6 +114,10 @@ public sealed class PlatformServiceTests
         builder.Configuration["ConnectionStrings:keycloak"] = issuer;
         builder.Configuration["OIDC_AUDIENCE"] = audience;
         builder.AddModuleAuthentication();
+        var source = timingGrant
+            ? new FakeAccessSnapshotSource(new AccessPermissionEntry(AccessPermissions.TimingManage, AccessObjectTypes.Platform, null))
+            : new FakeAccessSnapshotSource();
+        UseSource(builder.Services, source);
         builder.Services.Configure<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions>(
             Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme, options =>
             {
@@ -106,9 +127,9 @@ public sealed class PlatformServiceTests
         await using var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
-        app.MapGet("/permissions", (ClaimsPrincipal user) => user.FindAll(AdministrationAuthorization.PermissionClaimType)
-            .Select(claim => claim.Value).ToArray()).RequireAuthorization();
-        app.MapGet("/timing", () => "allowed").RequireAuthorization(AdministrationAuthorization.TimingPolicy);
+        app.MapGet("/snapshot", (ClaimsPrincipal user, IAccessSnapshotResolver resolver, CancellationToken ct) => resolver.GetAsync(user, ct))
+            .RequireAuthorization();
+        app.MapGet("/timing", () => "allowed").RequireAuthorization(AccessPolicies.Timing);
         await app.StartAsync();
         using var client = app.GetTestClient();
         var descriptor = new Microsoft.IdentityModel.Tokens.SecurityTokenDescriptor
@@ -119,24 +140,30 @@ public sealed class PlatformServiceTests
             SigningCredentials = new Microsoft.IdentityModel.Tokens.SigningCredentials(key, Microsoft.IdentityModel.Tokens.SecurityAlgorithms.HmacSha256),
             Claims = new Dictionary<string, object>
             {
-                ["sub"] = "test-user",
+                ["sub"] = AccessUserId.ToString(),
                 ["realm_access"] = System.Text.Json.JsonSerializer.SerializeToElement(new { roles = new[] { role } })
             }
         };
         var tokenHandler = new Microsoft.IdentityModel.JsonWebTokens.JsonWebTokenHandler();
         client.DefaultRequestHeaders.Authorization = new("Bearer", tokenHandler.CreateToken(descriptor));
 
-        var response = await client.GetAsync("/permissions");
+        var response = await client.GetAsync("/snapshot");
         Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
-        var permissions = System.Text.Json.JsonSerializer.Deserialize<string[]>(await response.Content.ReadAsStringAsync())!;
-        Assert.Equal(permissionCount, permissions.Length);
+        var snapshot = (await System.Net.Http.Json.HttpContentJsonExtensions.ReadFromJsonAsync<AccessSnapshotDTO>(response.Content))!;
+        Assert.Equal(platformAdministrator, snapshot.PlatformAdministrator);
+        Assert.Equal(permissions.Split(',', StringSplitOptions.RemoveEmptyEntries).Order(),
+            snapshot.Permissions.Select(entry => entry.Permission).Order());
+        Assert.All(snapshot.Permissions, entry => Assert.Equal(AccessObjectTypes.Platform, entry.ObjectType));
         Assert.Equal(timingStatus, (await client.GetAsync("/timing")).StatusCode);
+        // Every human caller's grants are looked up, the break-glass role too (coach grants an admin gave themselves);
+        // the realm role alone still makes the platform admin, so an unavailable Access never locks it out.
+        Assert.True(source.Calls > 0, "The caller's grants were never loaded.");
 
         foreach (var invalidAudience in new[] { "untrusted-api", "velotime.api", "https://another-environment.example", audience + "/", null })
         {
             descriptor.Audience = invalidAudience;
             client.DefaultRequestHeaders.Authorization = new("Bearer", tokenHandler.CreateToken(descriptor));
-            Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await client.GetAsync("/permissions")).StatusCode);
+            Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await client.GetAsync("/snapshot")).StatusCode);
         }
     }
 
@@ -163,33 +190,108 @@ public sealed class PlatformServiceTests
         }
     }
 
-    [Theory]
-    [InlineData("velotime-admin", true, true, true, true, true, 6)]
-    [InlineData("facilities-admin", true, false, false, true, true, 3)]
-    [InlineData("timing-admin", false, true, false, true, true, 3)]
-    [InlineData("statistics-admin", false, false, true, false, true, 2)]
-    [InlineData("user", false, false, false, false, false, 0)]
-    public async Task AdministrationPolicies_UsePermissionClaimsOnly(string realmRole, bool facilities, bool timing, bool statistics, bool linking, bool references, int expectedPermissionCount)
-    {
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddAdministrationAuthorization();
-        using var provider = services.BuildServiceProvider();
-        var principal = new ClaimsPrincipal(new ClaimsIdentity([
-            new Claim("realm_access", System.Text.Json.JsonSerializer.Serialize(new { roles = new[] { realmRole } }))
-        ], "test"));
-        var transformation = provider.GetRequiredService<IClaimsTransformation>();
-        await transformation.TransformAsync(principal);
-        await transformation.TransformAsync(principal);
+    private const string AllPolicies = AccessPolicies.Facilities + "," + AccessPolicies.Timing + "," + AccessPolicies.Statistics + "," +
+        AccessPolicies.Displays + "," + AccessPolicies.TimingLink + "," + AccessPolicies.References + "," + AccessPolicies.OwnershipRead + "," +
+        AccessPolicies.TransponderStatus + "," + AccessPolicies.Notifications + "," + AccessPolicies.Access + "," +
+        AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate + "," + AccessPolicies.FacilitySubscriptions + "," + AccessPolicies.NotificationsSend;
 
+    [Theory]
+    [InlineData("velotime-admin", true, "", AllPolicies)]
+    [InlineData("statistics-processor", false, AccessPermissions.TimingOwnershipRead + "," + AccessPermissions.NotificationsSend,
+        AccessPolicies.OwnershipRead + "," + AccessPolicies.NotificationsSend + "," + AccessPolicies.References)]
+    [InlineData("velotime-users-migration", false, AccessPermissions.TimingManage + "," + AccessPermissions.StatisticsDefinitionsManage,
+        AccessPolicies.Timing + "," + AccessPolicies.Statistics + "," + AccessPolicies.TimingLink + "," + AccessPolicies.OwnershipRead + "," + AccessPolicies.References + "," +
+        AccessPolicies.Installations + "," + AccessPolicies.TimingView)]
+    [InlineData("facilities-admin", false, "", "")]
+    [InlineData("timing-admin", false, "", "")]
+    [InlineData("statistics-admin", false, "", "")]
+    [InlineData("displays-admin", false, "", "")]
+    [InlineData("velotime-user", false, "", "")]
+    public async Task AdministrationPolicies_FollowTheRealmSnapshotWithoutGrants(string realmRole, bool platformAdministrator, string permissions, string allowed)
+    {
+        var principal = User(realmRole);
+        var realm = AdministrationAuthorization.RealmSnapshot(principal);
+        Assert.Equal(AccessUserId, realm.UserId);
+        Assert.Equal(platformAdministrator, realm.PlatformAdministrator);
+        Assert.Equal(permissions.Split(',', StringSplitOptions.RemoveEmptyEntries).Order(), realm.Permissions.Select(entry => entry.Permission).Order());
+        Assert.All(realm.Permissions, entry => Assert.Equal((AccessObjectTypes.Platform, (Guid?)null), (entry.ObjectType, entry.ObjectId)));
+
+        using var provider = AccessServices(new FakeAccessSnapshotSource());
+        await AssertPolicies(provider.GetRequiredService<IAuthorizationService>(), principal, allowed);
+        await AssertPolicies(ClientAuthorization(), Client(realm), allowed);
         Assert.Empty(principal.FindAll(ClaimTypes.Role));
-        Assert.Equal(expectedPermissionCount, principal.FindAll(AdministrationAuthorization.PermissionClaimType).Count());
-        var authorization = provider.GetRequiredService<IAuthorizationService>();
-        Assert.Equal(facilities, (await authorization.AuthorizeAsync(principal, AdministrationAuthorization.FacilitiesPolicy)).Succeeded);
-        Assert.Equal(timing, (await authorization.AuthorizeAsync(principal, AdministrationAuthorization.TimingPolicy)).Succeeded);
-        Assert.Equal(statistics, (await authorization.AuthorizeAsync(principal, AdministrationAuthorization.StatisticsPolicy)).Succeeded);
-        Assert.Equal(linking, (await authorization.AuthorizeAsync(principal, AdministrationAuthorization.TimingLinkPolicy)).Succeeded);
-        Assert.Equal(references, (await authorization.AuthorizeAsync(principal, AdministrationAuthorization.ReferencePolicy)).Succeeded);
+    }
+
+    [Theory]
+    [InlineData(AccessRoles.PlatformAdmin, AccessObjectTypes.Platform, AllPolicies)]
+    [InlineData(AccessRoles.StatisticsDefinitionsAdmin, AccessObjectTypes.Platform, AccessPolicies.Statistics + "," + AccessPolicies.References)]
+    // Grants on one object satisfy the entry gates (Anywhere policies) only; the platform policies need a platform grant.
+    [InlineData(AccessRoles.FacilityAdmin, AccessObjectTypes.Facility, AccessPolicies.Facilities + "," + AccessPolicies.Displays + "," +
+        AccessPolicies.TimingLink + "," + AccessPolicies.Access + "," + AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," +
+        AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate + "," + AccessPolicies.Notifications + "," + AccessPolicies.References)]
+    [InlineData(AccessRoles.FacilityDisplayAdmin, AccessObjectTypes.Facility, AccessPolicies.Displays + "," + AccessPolicies.References)]
+    [InlineData(AccessRoles.FacilityTimingViewer, AccessObjectTypes.Facility,
+        AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.References)]
+    [InlineData(AccessRoles.Coach, AccessObjectTypes.Rider, AccessPolicies.References)]
+    public async Task AdministrationPolicies_FollowGrantsOnServerAndClientAlike(string role, string objectType, string allowed)
+    {
+        Guid? objectId = objectType == AccessObjectTypes.Platform ? null : GrantedObject;
+        var grants = AccessRoles.Find(role)!.Permissions.Select(permission => new AccessPermissionEntry(permission, objectType, objectId)).ToArray();
+        var source = new FakeAccessSnapshotSource(grants);
+        using var provider = AccessServices(source);
+        var server = provider.GetRequiredService<IAuthorizationService>();
+        var principal = User("velotime-user");
+
+        await AssertPolicies(server, principal, allowed);
+        Assert.True(source.Calls > 0);
+        await AssertPolicies(ClientAuthorization(), Client(new AccessSnapshotDTO { UserId = AccessUserId, Permissions = [.. grants] }), allowed);
+
+        foreach (var permission in AccessPermissions.All)
+        {
+            var held = grants.Any(grant => grant.Permission == permission);
+            Assert.Equal(held, (await server.AuthorizeAsync(principal, new AccessScope(objectType, objectId),
+                AdministrationAuthorization.Permission(permission))).Succeeded);
+            if (objectType == AccessObjectTypes.Platform) continue;
+            Assert.False((await server.AuthorizeAsync(principal, new AccessScope(objectType, OtherObject),
+                AdministrationAuthorization.Permission(permission))).Succeeded);
+            Assert.False((await server.AuthorizeAsync(principal, null, AdministrationAuthorization.Permission(permission))).Succeeded);
+        }
+    }
+
+    [Fact]
+    public async Task ClientPolicies_ReadOnlyAccessClaims()
+    {
+        // The client no longer reads realm roles or the former velotime_permission claims; the server's
+        // AccessClaimsTransformation is the only way a snapshot reaches it.
+        var legacy = new ClaimsPrincipal(new ClaimsIdentity([
+            new Claim("sub", AccessUserId.ToString()),
+            new Claim("realm_access", System.Text.Json.JsonSerializer.Serialize(new { roles = new[] { "velotime-admin" } })),
+            new Claim("velotime_permission", "velotime.admin")
+        ], "test"));
+        var client = ClientAuthorization();
+        await AssertPolicies(client, legacy, "");
+        await AssertPolicies(client, Client(new AccessSnapshotDTO { UserId = AccessUserId, PlatformAdministrator = true }), AllPolicies);
+    }
+
+    [Fact]
+    public async Task ServerAndClientPolicies_MatchTheSharedPolicyTable()
+    {
+        var names = AccessPolicies.All.Select(policy => policy.Name).ToArray();
+        Assert.Equal(names.Length, names.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(names.Order(), AllPolicies.Split(',').Order());
+        // Servers use AccessPolicies directly; the former AdministrationAuthorization aliases are gone (phase 4).
+        Assert.Empty(Constants(typeof(AdministrationAuthorization)));
+        Assert.Subset(names.ToHashSet(), Constants(typeof(VeloTime.WebUI.Mud.Client.AdministrationPolicies)).ToHashSet());
+
+        var client = new AuthorizationOptions();
+        VeloTime.WebUI.Mud.Client.AdministrationPolicies.Configure(client);
+        using var provider = AccessServices(new FakeAccessSnapshotSource());
+        var server = provider.GetRequiredService<IAuthorizationPolicyProvider>();
+        foreach (var name in names)
+        {
+            Assert.NotNull(client.GetPolicy(name));
+            Assert.NotNull(await server.GetPolicyAsync(name));
+        }
     }
 
     [Theory]
@@ -197,25 +299,90 @@ public sealed class PlatformServiceTests
     [InlineData("null")]
     [InlineData("{\"roles\":\"velotime-admin\"}")]
     [InlineData("{\"roles\":[null,1,{}]}")]
-    public async Task PermissionClaims_IgnoreMalformedRealmAccess(string realmAccess)
+    public void RealmSnapshot_IgnoresMalformedRealmAccess(string realmAccess)
     {
         var principal = new ClaimsPrincipal(new ClaimsIdentity([new Claim("realm_access", realmAccess)], "test"));
-        await new RealmPermissionClaimsTransformation().TransformAsync(principal);
-        Assert.Empty(principal.FindAll(AdministrationAuthorization.PermissionClaimType));
+        Assert.Empty(AdministrationAuthorization.RealmRoles(principal));
+        var snapshot = AdministrationAuthorization.RealmSnapshot(principal);
+        Assert.False(snapshot.PlatformAdministrator);
+        Assert.Empty(snapshot.Permissions);
     }
 
     [Fact]
     public async Task PermissionPolicies_RejectUnauthenticatedIdentity()
     {
+        var source = new FakeAccessSnapshotSource(new AccessPermissionEntry(AccessPermissions.TimingManage, AccessObjectTypes.Platform, null));
+        using var provider = AccessServices(source);
+        var principal = new ClaimsPrincipal(new ClaimsIdentity([
+            new Claim("sub", AccessUserId.ToString()),
+            new Claim("realm_access", System.Text.Json.JsonSerializer.Serialize(new { roles = new[] { "velotime-admin" } })),
+            new Claim(AccessClaims.ClaimType, AccessClaims.PlatformAdministratorValue)
+        ]));
+        Assert.Empty(AdministrationAuthorization.RealmRoles(principal));
+        Assert.False((await provider.GetRequiredService<IAuthorizationService>()
+            .AuthorizeAsync(principal, AccessPolicies.Timing)).Succeeded);
+        Assert.False((await ClientAuthorization().AuthorizeAsync(principal, AccessPolicies.Timing)).Succeeded);
+        Assert.Equal(0, source.Calls);
+    }
+
+    private static ClaimsPrincipal User(params string[] realmRoles) => new(new ClaimsIdentity([
+        new Claim("sub", AccessUserId.ToString()),
+        new Claim("realm_access", System.Text.Json.JsonSerializer.Serialize(new { roles = realmRoles }))
+    ], "test"));
+
+    private static ClaimsPrincipal Client(AccessSnapshotDTO snapshot) =>
+        new(new ClaimsIdentity([new Claim("sub", AccessUserId.ToString()), .. AccessClaims.ToClaims(snapshot)], "test"));
+
+    private static IAuthorizationService ClientAuthorization()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddAuthorizationCore(VeloTime.WebUI.Mud.Client.AdministrationPolicies.Configure);
+        return services.BuildServiceProvider().GetRequiredService<IAuthorizationService>();
+    }
+
+    private static ServiceProvider AccessServices(IAccessSnapshotSource source)
+    {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddAdministrationAuthorization();
-        using var provider = services.BuildServiceProvider();
-        var principal = new ClaimsPrincipal(new ClaimsIdentity([
-            new Claim(AdministrationAuthorization.PermissionClaimType, AdministrationAuthorization.GlobalPermission)
-        ]));
-        Assert.False((await provider.GetRequiredService<IAuthorizationService>()
-            .AuthorizeAsync(principal, AdministrationAuthorization.TimingPolicy)).Succeeded);
+        UseSource(services, source);
+        return services.BuildServiceProvider();
+    }
+
+    private static void UseSource(IServiceCollection services, IAccessSnapshotSource source)
+    {
+        foreach (var descriptor in services.Where(d => d.ServiceType == typeof(IAccessSnapshotSource)).ToList()) services.Remove(descriptor);
+        services.AddSingleton(source);
+    }
+
+    private static async Task AssertPolicies(IAuthorizationService authorization, ClaimsPrincipal principal, string allowed)
+    {
+        var expected = allowed.Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+        foreach (var policy in AccessPolicies.All)
+            Assert.True(expected.Contains(policy.Name) == (await authorization.AuthorizeAsync(principal, policy.Name)).Succeeded,
+                $"{policy.Name} should {(expected.Contains(policy.Name) ? "succeed" : "fail")}.");
+    }
+
+    private static IEnumerable<string> Constants(Type type) => type.GetFields(BindingFlags.Public | BindingFlags.Static)
+        .Where(field => field.IsLiteral && field.FieldType == typeof(string))
+        .Select(field => (string)field.GetRawConstantValue()!);
+
+    private sealed class FakeAccessSnapshotSource(params AccessPermissionEntry[] grants) : IAccessSnapshotSource
+    {
+        private int calls;
+        public int Calls => Volatile.Read(ref calls);
+        public bool Cacheable => false;
+
+        public Task<AccessSnapshotDTO> LoadAsync(ClaimsPrincipal user, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref calls);
+            return Task.FromResult(new AccessSnapshotDTO
+            {
+                UserId = AdministrationAuthorization.UserId(user) ?? Guid.Empty,
+                Permissions = grants.Select(grant => new AccessPermissionEntry(grant.Permission, grant.ObjectType, grant.ObjectId)).ToList()
+            });
+        }
     }
 
     [Theory]
@@ -246,10 +413,13 @@ public sealed class PlatformServiceTests
         Assert.Equal("ix_snake_case_entity_created_at", entityType.GetIndexes().Single().GetDatabaseName());
     }
 
-    [Fact]
-    public async Task ServiceDefaults_MapsHealthAndAlivenessEndpointsInDevelopment()
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public async Task ServiceDefaults_MapsHealthAndAlivenessEndpointsInEveryEnvironment(string environment)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        // Kubernetes readiness and liveness probes need them in production (docs/production-cluster-plan.md Part 2).
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment });
         builder.WebHost.UseTestServer();
         builder.AddDefaultHealthChecks();
         await using var app = builder.Build();
@@ -440,12 +610,12 @@ public sealed class PlatformServiceTests
     public async Task FacilityService_MapsAndOrdersFacilitiesLayoutsAndInstallations()
     {
         var facilityId = Guid.NewGuid();
-        var facility = new FacilityDTO { Id = facilityId, Name = "North track", Layouts = [Guid.NewGuid()] };
+        var facility = new FacilityDTO { Id = facilityId, Name = "North track", TimeZone = "Europe/Oslo", Layouts = [Guid.NewGuid()] };
         var facilities = TestProxy.Create<IFacilitiesClient>((method, _) => method.Name switch
         {
             nameof(IFacilitiesClient.FacilityAllAsync) => new List<FacilityDTO>
             {
-                new() { Id = Guid.NewGuid(), Name = "Zulu", Layouts = [] },
+                new() { Id = Guid.NewGuid(), Name = "Zulu", TimeZone = "Pacific/Auckland", Layouts = [] },
                 facility
             },
             nameof(IFacilitiesClient.Facility2Async) => facility,
@@ -468,10 +638,90 @@ public sealed class PlatformServiceTests
         var installations = (await service.GetInstallationsAsync(facilityId, CancellationToken.None)).ToList();
 
         Assert.Equal("North track", allFacilities[0].Name);
+        Assert.Equal(["Europe/Oslo", "Pacific/Auckland"], allFacilities.Select(f => f.TimeZone));
         Assert.Equal(1, layoutDetail.Segments.First().Order);
         Assert.Equal(Guid.Empty, layoutDetail.Segments.Single(segment => segment.Order == 2).StartPoint.TimingPoint);
         Assert.Equal("Start - Finish", layouts.Single().Segments.First().Name);
         Assert.Equal("North track", installations.Single().FacilityName);
+    }
+
+    [Fact]
+    public async Task FacilityService_VisibleFacilitiesListOnlyWebsiteFacilitiesExceptForPlatformAdmins()
+    {
+        var open = Guid.NewGuid();
+        var closed = Guid.NewGuid();
+        var facilities = TestProxy.Create<IFacilitiesClient>((method, _) => method.Name switch
+        {
+            nameof(IFacilitiesClient.FacilityAllAsync) => new List<FacilityDTO>
+            {
+                new() { Id = open, Name = "Open", TimeZone = "Europe/Oslo", Layouts = [] },
+                new() { Id = closed, Name = "Closed", TimeZone = "Europe/Oslo", Layouts = [] },
+            },
+            _ => throw new NotSupportedException(method.Name)
+        });
+        var timing = TestProxy.Create<ITimingClient>((method, _) => throw new NotSupportedException(method.Name));
+        var visibility = new StaticVisibility(new VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot
+        {
+            Facilities = [new() { FacilityId = open, Website = true }, new() { FacilityId = closed, Website = true, WebsiteUntilUtc = DateTimeOffset.UtcNow.AddMinutes(-1) }]
+        });
+        using var cacheHost = new WebUiCacheTestHost(facilities);
+        var anonymous = new Microsoft.AspNetCore.Http.HttpContextAccessor { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() };
+        var service = new FacilityService(facilities, timing, cacheHost.Cache, visibility, anonymous);
+        Assert.Equal(["Open"], (await service.GetVisibleFacilitiesAsync()).Select(facility => facility.Name));
+        Assert.Equal(["Closed", "Open"], (await service.GetFacilitiesAsync(CancellationToken.None)).Select(facility => facility.Name));
+
+        var admin = new Microsoft.AspNetCore.Http.HttpContextAccessor
+        {
+            HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext { User = TestAccessRendering.PlatformAdministrator() }
+        };
+        var adminService = new FacilityService(facilities, timing, cacheHost.Cache, visibility, admin);
+        // Platform admins keep every facility; those without Website are marked for the pickers' "Disabled" label.
+        Assert.Equal([("Closed", true), ("Open", false)],
+            (await adminService.GetVisibleFacilitiesAsync()).Select(facility => (facility.Name, facility.WebsiteOff)));
+        Assert.All(await adminService.GetFacilitiesAsync(CancellationToken.None), facility => Assert.False(facility.WebsiteOff));
+        var disabled = (await adminService.GetVisibleFacilitiesAsync()).First();
+        var culture = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            var localization = new Microsoft.Extensions.DependencyInjection.ServiceCollection().AddLogging()
+                .AddLocalization(options => options.ResourcesPath = "Resources").BuildServiceProvider();
+            var labels = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<
+                Microsoft.Extensions.Localization.IStringLocalizer<VeloTime.WebUI.Mud.Client.SharedResource>>(localization);
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en");
+            Assert.Equal("Closed · Disabled", disabled.PickerName(labels));
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("nb-NO");
+            Assert.Equal("Closed · Deaktivert", disabled.PickerName(labels));
+        }
+        finally { System.Globalization.CultureInfo.CurrentUICulture = culture; }
+
+        // A signed-out BFF call: the Blazor authentication state has none outside a component and throws; the request's
+        // anonymous user is used instead of failing the call (which the BFF answered with 502).
+        // HttpContextAccessor keeps one shared slot: put the anonymous request back after the admin one above.
+        anonymous.HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        var bffAuthentication = new Microsoft.AspNetCore.Components.Server.ServerAuthenticationStateProvider();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => bffAuthentication.GetAuthenticationStateAsync());
+        var signedOut = new FacilityService(facilities, timing, cacheHost.Cache, visibility, anonymous, bffAuthentication);
+        Assert.Equal(["Open"], (await signedOut.GetVisibleFacilitiesAsync()).Select(facility => facility.Name));
+        var noRequest = new FacilityService(facilities, timing, cacheHost.Cache, visibility, new Microsoft.AspNetCore.Http.HttpContextAccessor(), bffAuthentication);
+        Assert.Equal(["Open"], (await noRequest.GetVisibleFacilitiesAsync()).Select(facility => facility.Name));
+        // In a circuit the authentication state names the platform admin.
+        var circuit = new Microsoft.AspNetCore.Components.Server.ServerAuthenticationStateProvider();
+        circuit.SetAuthenticationState(Task.FromResult(new Microsoft.AspNetCore.Components.Authorization.AuthenticationState(TestAccessRendering.PlatformAdministrator())));
+        var circuitAdmin = new FacilityService(facilities, timing, cacheHost.Cache, visibility, anonymous, circuit);
+        Assert.Equal(["Closed", "Open"], (await circuitAdmin.GetVisibleFacilitiesAsync()).Select(facility => facility.Name));
+
+        // Statistics enforces visibility on the data; the picker falls back to every facility rather than none.
+        visibility.Failure = new HttpRequestException("Facilities is down");
+        Assert.Equal(["Closed", "Open"], (await service.GetVisibleFacilitiesAsync()).Select(facility => facility.Name));
+    }
+
+    private sealed class StaticVisibility(VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot snapshot)
+        : VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility
+    {
+        public Exception? Failure { get; set; }
+
+        public Task<VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot> GetAsync(CancellationToken cancellationToken = default) =>
+            Failure is { } failure ? Task.FromException<VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot>(failure) : Task.FromResult(snapshot);
     }
 
     [Fact]
@@ -484,7 +734,7 @@ public sealed class PlatformServiceTests
         var facilities = TestProxy.Create<IFacilitiesClient>((method, _) => method.Name switch
         {
             nameof(IFacilitiesClient.Facility2Async) => new FacilityDTO { Id = facilityId, Name = "Arena", Layouts = [] },
-            nameof(IFacilitiesClient.FacilityAllAsync) => new List<FacilityDTO> { new() { Id = facilityId, Name = "Arena", Layouts = [] } },
+            nameof(IFacilitiesClient.FacilityAllAsync) => new List<FacilityDTO> { new() { Id = facilityId, Name = "Arena", TimeZone = "Europe/Oslo", Layouts = [] } },
             _ => throw new NotSupportedException(method.Name)
         });
         var apiInstallation = CreateInstallation(facilityId);
@@ -517,60 +767,6 @@ public sealed class PlatformServiceTests
         Assert.Equal("Arena", installations.Single().FacilityName);
         Assert.Equal("Edited", updated!.Description);
         Assert.Equal(timingPointId, Assert.Single(updated.TimingPoints).Id);
-    }
-
-    [Fact]
-    public async Task StatisticsService_MapsSamplesAndCachesCoursePointNames()
-    {
-        var startId = Guid.NewGuid();
-        var endId = Guid.NewGuid();
-        var statistics = TestProxy.Create<IStatisticsClient>((method, _) => method.Name == nameof(IStatisticsClient.SampleAsync)
-            ? new GetSamplesResponse
-            {
-                Samples = [
-                    new Module.Statistics.Client.SampleDTO
-                    {
-                        Time = DateTimeOffset.UtcNow,
-                        TransponderId = Guid.NewGuid(),
-                        CoursePointStartId = startId,
-                        CoursePointEndId = endId,
-                        Distance = 600,
-                        Duration = "00:00:30",
-                        Speed = 72
-                    },
-                    new Module.Statistics.Client.SampleDTO
-                    {
-                        Time = DateTimeOffset.UtcNow,
-                        TransponderId = Guid.NewGuid(),
-                        CoursePointStartId = startId,
-                        CoursePointEndId = endId,
-                        Distance = 500,
-                        Duration = "00:00:25",
-                        Speed = 72
-                    }
-                ]
-            }
-            : throw new NotSupportedException(method.Name));
-        var facility = TestProxy.Create<IFacilitiesClient>((method, args) =>
-        {
-            if (method.Name != nameof(IFacilitiesClient.CoursepointAsync))
-            {
-                throw new NotSupportedException(method.Name);
-            }
-
-            var coursePointId = args[0] is Guid id ? id : throw new InvalidOperationException("Missing course point ID.");
-            return new CoursePointDTO { Id = coursePointId, Name = coursePointId == startId ? "Start" : "Finish" };
-        });
-        using var cache = new WebUiCacheTestHost(facility);
-        var service = new StatisticsService(statistics, cache.Cache);
-
-        var result = (await service.GetSamplesAsync(null, true, 10)).ToList();
-
-        Assert.Equal(2, result.Count);
-        Assert.Equal("Start", result[0].StartPoint);
-        Assert.Equal("Finish", result[0].EndPoint);
-        Assert.Equal(TimeSpan.FromSeconds(30), result[0].Duration);
-        Assert.Equal(2, ((TestProxy)(object)facility).Calls.Count);
     }
 
     [Fact]

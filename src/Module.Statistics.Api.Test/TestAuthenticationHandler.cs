@@ -25,6 +25,9 @@ public sealed class TestAuthenticationHandler(
             new(ClaimTypes.NameIdentifier, Request.Headers["X-Test-Subject"].FirstOrDefault() ?? "test-user"),
             new(ClaimTypes.Name, "Test User")
         };
+        // X-Test-Username sets preferred_username (service accounts are "service-account-{client}").
+        if (Request.Headers.TryGetValue("X-Test-Username", out var username))
+            claims.Add(new Claim("preferred_username", username.ToString()));
         if (Request.Headers.TryGetValue("X-Test-Scope", out var scope) && scope == "Statistics.Write")
         {
             claims.Add(new Claim("scope", "Statistics.Write"));
@@ -37,6 +40,11 @@ public sealed class TestAuthenticationHandler(
                 roles = role.ToString().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             })));
         }
+
+        // X-Test-Grant: "{permission}|facility|{id}" adds a facility-scoped Access grant (LegacyTestAccess claim format).
+        foreach (var grant in Request.Headers["X-Test-Grant"])
+            if (!string.IsNullOrEmpty(grant))
+                claims.Add(new Claim(VeloTime.Module.Access.Interface.AccessClaims.ClaimType, grant));
 
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, AuthenticationSchemeName));
         var ticket = new AuthenticationTicket(principal, AuthenticationSchemeName);

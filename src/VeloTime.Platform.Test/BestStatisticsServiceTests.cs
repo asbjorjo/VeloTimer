@@ -14,8 +14,22 @@ public sealed class BestStatisticsServiceTests
         var from = DateTimeOffset.UtcNow.AddDays(-30);
         var to = from.AddDays(30);
         using var cancellation = new CancellationTokenSource();
+        var lapItem = Guid.NewGuid();
+        var sprintItem = Guid.NewGuid();
         var statistics = PlatformServiceTests.TestProxy.Create<IStatisticsClient>((method, args) =>
         {
+            // Item definitions give each result its distance and lap flag for ordering.
+            if (method.Name == nameof(IStatisticsClient.GetPublicStatisticsDiscoveryAsync))
+                return new PublicStatisticsDiscoveryDTO
+                {
+                    Items =
+                    [
+                        new StatisticsItemDTO { Id = sprintItem, Name = "Sprint", Description = "", Distance = 200 },
+                        new StatisticsItemDTO { Id = lapItem, Name = "Lap", Description = "", Distance = 0, DistanceMode = 1 }
+                    ],
+                    Configurations = [],
+                    UnavailableConfigurations = []
+                };
             Assert.Equal(nameof(IStatisticsClient.GetBestStatisticsResultsAsync), method.Name);
             Assert.Equal(facilityId, args[0]);
             Assert.Equal(from, args[1]);
@@ -23,10 +37,10 @@ public sealed class BestStatisticsServiceTests
             Assert.Equal(cancellation.Token, args[3]);
             return new List<BestStatisticsResultDTO>
             {
-                new() { Id = Guid.NewGuid(), StatisticsItemName = "Lap", ProfileName = "Public rider",
-                    FacilityId = facilityId, Duration = "00:00:20.1234567", Speed = 45 },
-                new() { Id = Guid.NewGuid(), StatisticsItemName = "Sprint", ProfileName = "Another rider",
-                    FacilityId = facilityId, Duration = "00:00:15", Speed = 48 }
+                new() { Id = Guid.NewGuid(), StatisticsItemId = sprintItem, StatisticsItemName = "Sprint", ProfileName = "Another rider",
+                    FacilityId = facilityId, Duration = "00:00:15", Speed = 48 },
+                new() { Id = Guid.NewGuid(), StatisticsItemId = lapItem, StatisticsItemName = "Lap", ProfileName = "Public rider",
+                    FacilityId = facilityId, Duration = "00:00:20.1234567", Speed = 45 }
             };
         });
         var facilities = PlatformServiceTests.TestProxy.Create<IFacilitiesClient>((method, args) =>
@@ -45,6 +59,9 @@ public sealed class BestStatisticsServiceTests
         Assert.Equal("Public rider", rows[0].ProfileName);
         Assert.Equal(TimeSpan.Parse("00:00:20.1234567"), rows[0].Duration);
         Assert.Equal(45, rows[0].Speed);
+        // The lap is listed first even though the API returned it last; the sprint carries its distance.
+        Assert.True(rows[0].IsLapItem);
+        Assert.Equal(200, rows[1].ItemDistanceMetres);
         Assert.Single(((PlatformServiceTests.TestProxy)(object)facilities).Calls);
     }
 

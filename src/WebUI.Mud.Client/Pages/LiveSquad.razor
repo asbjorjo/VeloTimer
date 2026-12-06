@@ -1,0 +1,257 @@
+@page "/live/squad"
+@attribute [Authorize]
+@inherits PresentationComponentBase
+@using System.Net
+@using System.Text.Json
+@using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inject IRiderLiveService LiveService
+@inject IRiderSessionService Sessions
+@inject NavigationManager Navigation
+@implements IDisposable
+
+@* Squad live (docs/live-rider-feed-plan.md phase 3): one card per coached rider from one squad stream, riders on track
+   first. ?riders= picks a subset (at most RiderLiveRoutes.MaxSquadRiders); a card opens that rider's Live page. *@
+<PageTitle>@L["LiveSquadTitle"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
+    <PageHeader Title="@L["LiveSquadTitle"]" Subtitle="@L["LiveSquadDescription"]">
+        <Actions>
+            @if (_riders.Count > 0)
+            {
+                <StatusChip Tone="@(_connected ? StatusTone.Live : StatusTone.Warning)" Text="@L[_connected ? "LiveConnected" : "LiveReconnecting"]"
+                            State="@(_connected ? "LiveConnected" : "LiveReconnecting")" Class="vt-live-connection" />
+            }
+        </Actions>
+    </PageHeader>
+
+    @if (!_loaded)
+    {
+        <LoadState Loading="true" Rows="4" />
+    }
+    else if (_coached.Count == 0)
+    {
+        <EmptyState Title="@L["RidersICoachEmpty"]" Message="@L["LiveSquadNoRidersHelp"]" Icon="@Icons.Material.Outlined.Groups" />
+    }
+    else
+    {
+        <div class="vt-live-squad-controls">
+            <MudSelect T="Guid" MultiSelection="true" SelectedValues="_riders" SelectedValuesChanged="RidersChanged"
+                       Label="@L["LiveSquadRiders"]" HelperText="@L["LiveSquadRidersHelp", RiderLiveRoutes.MaxSquadRiders]"
+                       Variant="Variant.Outlined" Dense="true" Class="vt-select-wide" ToStringFunc="Name"
+                       MultiSelectionTextFunc="@(values => L["LiveSquadRidersSelected", values.Count])" data-testid="live-squad-riders">
+                @foreach (var rider in _coached)
+                {
+                    <MudSelectItem T="Guid" Value="@rider.Id">@Name(rider.Id)</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="string" Value="@(_source.StatisticsItemId?.ToString("D") ?? "")" ValueChanged="SourceChanged" Label="@L["LiveSource"]"
+                       Variant="Variant.Outlined" Dense="true" Class="vt-select-wide" data-testid="live-source">
+                <MudSelectItem T="string" Value="@string.Empty">@L["LiveSourceSamples"]</MudSelectItem>
+                @foreach (var item in Items)
+                {
+                    <MudSelectItem T="string" Value="@item.Id.ToString("D")">@item.Name</MudSelectItem>
+                }
+            </MudSelect>
+        </div>
+
+        @if (_forbidden)
+        {
+            <EmptyState Title="@L["CoachNoAccess"]" Message="@L["CoachNoAccessHelp"]" Icon="@Icons.Material.Outlined.Lock" />
+        }
+        else if (_refused is not null)
+        {
+            <ErrorState Message="@L[_refused]" OnRetry="Restart" />
+        }
+        else if (_riders.Count == 0)
+        {
+            <EmptyState Title="@L["LiveSquadNoneSelected"]" Icon="@Icons.Material.Outlined.Groups" />
+        }
+        else if (!_view.Known)
+        {
+            <LoadState Loading="true" Rows="4" />
+        }
+        else
+        {
+            <div class="vt-live-squad" data-testid="live-squad">
+                @foreach (var rider in Ordered)
+                {
+                    var view = _view.Rider(rider);
+                    var times = view.Times(_source);
+                    var last = times.FirstOrDefault();
+                    var best = view.Best(_source);
+                    var riding = view.Session is not null;
+                    var liveOff = !riding && view.LiveTimingOffFacilityId is not null;
+                    <a class="vt-stat-tile vt-live-rider @(riding ? "vt-tone-live" : "vt-live-rider-idle")" href="@RiderLiveRoutes.Page(rider)"
+                       data-testid="live-squad-rider" data-riding="@(riding ? "true" : "false")" data-live-timing-off="@(liveOff ? "true" : "false")">
+                        <div class="vt-live-rider-head">
+                            <span class="vt-overline">@Name(rider)</span>
+                            <StatusChip Tone="@(riding ? StatusTone.Live : liveOff ? StatusTone.Warning : StatusTone.Neutral)"
+                                        Text="@L[riding ? "LiveSquadRiding" : liveOff ? "LiveSquadTimingOff" : "LiveSquadNotRiding"]" />
+                        </div>
+                        <div class="vt-stat-value">@(last is null ? "-" : Display.Duration(last.Duration, 2))</div>
+                        @if (riding)
+                        {
+                            <div class="vt-live-rider-facts">
+                                <span>@L["LiveSquadBest", best is null ? "-" : Display.Duration(best.Duration, 2)]</span>
+                                <span>@L["LiveSquadAgo", SinceLastPassing(view)]</span>
+                                <span>@L["LiveSquadCount", times.Count]</span>
+                            </div>
+                        }
+                    </a>
+                }
+            </div>
+        }
+    }
+</MudContainer>
+
+@code {
+    [Parameter, SupplyParameterFromQuery(Name = "riders")] public string? RidersQuery { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(3);
+
+    private readonly RiderLiveSquadView _view = new();
+    private CancellationTokenSource _lifetime = new();
+    private PeriodicTimer? _clock;
+    private IReadOnlyList<CoachedRider> _coached = [];
+    private IReadOnlyCollection<Guid> _riders = [];
+    private RiderLiveSource _source = RiderLiveSource.Samples;
+    private bool _loaded, _connected, _forbidden, _started;
+    private string? _refused;
+
+    private string Name(Guid rider) => _coached.FirstOrDefault(r => r.Id == rider)?.Name ?? L["CoachRiderUnnamed"];
+
+    /// <summary>Riders on track first, then the rest, each by name, so cards do not jump around with every lap.</summary>
+    private IEnumerable<Guid> Ordered => _riders
+        .OrderBy(r => _view.Rider(r).Session is null)
+        .ThenBy(r => Name(r), StringComparer.CurrentCultureIgnoreCase);
+
+    /// <summary>The statistics items any selected rider has results for in their live session.</summary>
+    private IReadOnlyList<(Guid Id, string Name)> Items => _riders.SelectMany(r => _view.Rider(r).Items)
+        .DistinctBy(i => i.Id).ToList();
+
+    /// <summary>Time since the rider's last passing, short: "22 s", "3:05", "1:02:05".</summary>
+    private static string SinceLastPassing(RiderLiveView view)
+    {
+        if (view.LastPassing is not { } last) return "-";
+        var seconds = (long)Math.Max(0, Math.Floor((DateTimeOffset.UtcNow - last).TotalSeconds));
+        return seconds < 60 ? $"{seconds} s"
+            : seconds < 3600 ? $"{seconds / 60}:{seconds % 60:00}"
+            : $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}";
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!_loaded)
+        {
+            var coached = CoachedRiders.Ids(AuthenticationState is null ? null : (await AuthenticationState).User);
+            if (coached.Count > 0) _coached = await CoachedRiders.LoadAsync(coached, null, Sessions, _lifetime.Token);
+            _loaded = true;
+        }
+        var requested = (RidersQuery ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(value => Guid.TryParse(value, out var id) ? id : Guid.Empty)
+            .Where(id => _coached.Any(r => r.Id == id)).Distinct().ToList();
+        var riders = (RidersQuery is null ? _coached.Select(r => r.Id) : requested).Take(RiderLiveRoutes.MaxSquadRiders).ToList();
+        if (riders.SequenceEqual(_riders)) return;
+        _riders = riders;
+        if (_started) Restart();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender || !RendererInfo.IsInteractive) return;
+        _started = true;
+        Restart();
+    }
+
+    private void RidersChanged(IEnumerable<Guid>? riders)
+    {
+        var selected = (riders ?? []).Take(RiderLiveRoutes.MaxSquadRiders).Select(r => r.ToString("D"));
+        Navigation.NavigateTo($"{RiderLiveRoutes.SquadPage}?riders={string.Join(',', selected)}");
+    }
+
+    private void SourceChanged(string value) =>
+        _source = Guid.TryParse(value, out var item) ? new RiderLiveSource(item) : RiderLiveSource.Samples;
+
+    /// <summary>Reads the squad stream until the page closes, reconnecting after an error or when the server ends it.</summary>
+    private async Task RunAsync(IReadOnlyList<Guid> riders, CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                var messages = await LiveService.OpenSquadAsync(riders, cancellationToken);
+                _view.Reset();
+                _connected = true;
+                _refused = null;
+                _forbidden = false;
+                await InvokeAsync(StateHasChanged);
+                await foreach (var message in messages.WithCancellation(cancellationToken))
+                {
+                    _view.Apply(message);
+                    if (message.EventType != RiderLiveEvents.Heartbeat) await InvokeAsync(StateHasChanged);
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.Forbidden)
+            {
+                // A rider stopped being coached by the caller; reloading the page drops them from the list.
+                _forbidden = true;
+                _connected = false;
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
+            catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                _refused = "LiveTooManyStreams";
+                _connected = false;
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
+            catch (Exception exception) when (exception is HttpRequestException or IOException or JsonException)
+            {
+                // Dropped connection or a restart upstream: try again shortly.
+            }
+            _connected = false;
+            await InvokeAsync(StateHasChanged);
+            try { await Task.Delay(RetryDelay, cancellationToken); }
+            catch (OperationCanceledException) { return; }
+        }
+    }
+
+    /// <summary>Redraws the time since each rider's last passing once a second.</summary>
+    private async Task TickAsync(CancellationToken cancellationToken)
+    {
+        _clock?.Dispose();
+        _clock = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await _clock.WaitForNextTickAsync(cancellationToken))
+                if (_riders.Any(r => _view.Rider(r).Session is not null)) await InvokeAsync(StateHasChanged);
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private void Restart()
+    {
+        _refused = null;
+        _forbidden = false;
+        _connected = false;
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+        _lifetime = new();
+        _view.Reset();
+        if (_riders.Count > 0) _ = RunAsync(_riders.ToList(), _lifetime.Token);
+        _ = TickAsync(_lifetime.Token);
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+        _clock?.Dispose();
+    }
+}

@@ -13,12 +13,15 @@ public class StatisticsEntry
     public DateTime TimeStart { get; set; }
     public DateTime TimeEnd { get; set; }
     public StatisticsItem StatisticsItem { get; init; } = default!;
-    public Guid StatisticsItemId { get; init; }
+    /// <summary><see cref="Model.StatisticsItem.Key"/> of the item.</summary>
+    public int StatisticsItemKey { get; init; }
     public StatisticsItemConfig StatisticsItemConfig { get; init; } = default!;
-    public Guid StatisticsItemConfigId { get; init; }
-    /// <summary>The configuration version the entry was derived with (the one holding at <see cref="TimeEnd"/>).
-    /// Not part of the identity, so a new version only updates the entries it changes.</summary>
-    public Guid StatisticsConfigVersionId { get; set; }
+    /// <summary><see cref="Model.StatisticsItemConfig.Key"/> of the configuration.</summary>
+    public int StatisticsItemConfigKey { get; init; }
+    /// <summary><see cref="StatisticsConfigVersion.Key"/> of the configuration version the entry was derived with (the
+    /// one holding at <see cref="TimeEnd"/>). Not part of the identity, so a new version only updates the entries it
+    /// changes. No foreign key.</summary>
+    public int StatisticsConfigVersionKey { get; set; }
     public Guid TransponderId { get; init; }
     public StatsProfile? StatsProfile { get; set; }
     public Guid? StatsProfileUserId { get; set; }
@@ -26,7 +29,9 @@ public class StatisticsEntry
     public double Speed { get; set; }
     /// <summary>Distance in metres captured for this entry, when known.</summary>
     public double? DistanceMetres { get; set; }
-    public Guid FacilityId { get; set; }
+    public StatisticsFacility Facility { get; set; } = default!;
+    /// <summary><see cref="StatisticsFacility.Key"/> of the facility.</summary>
+    public short FacilityKey { get; set; }
     /// <summary>The <see cref="RidingSession"/> the entry was derived in. Not part of the identity.</summary>
     public Guid SessionId { get; set; }
     /// <summary>Checkpoint outcome, independent of InvalidReason. False is retained even when another
@@ -34,6 +39,12 @@ public class StatisticsEntry
     /// contributor validity). Each recompute re-evaluates it from the session's passings.</summary>
     public bool RequiredCoursePointsSatisfied { get; set; } = true;
     public bool IsValid { get; set; } = true;
+    /// <summary>
+    /// The entry overlaps a period a derny was on track at its facility (<see cref="DernyPresence"/>). Derny-paced
+    /// entries stay valid and count toward lap totals, but are left out of Hall of Fame times and can be hidden on
+    /// info screens. Each recompute re-evaluates it.
+    /// </summary>
+    public bool DernyPaced { get; set; }
     public StatisticsEntryInvalidReason? InvalidReason { get; set; }
     public Guid? ManualInvalidationChangedByUserId { get; set; }
     public DateTimeOffset? ManualInvalidationChangedAtUtc { get; set; }

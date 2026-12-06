@@ -37,9 +37,13 @@ public class LoopHealthService(TimingDbContext storage)
         return new DateTime(time.Ticks - (ticks % bucket.Ticks + bucket.Ticks) % bucket.Ticks, DateTimeKind.Utc);
     }
 
-    public async Task<LoopHealthOverview> GetOverviewAsync(DateTime nowUtc, CancellationToken cancellationToken = default)
+    /// <param name="facilityIds">Only installations currently assigned to these facilities; null lists every installation.</param>
+    public async Task<LoopHealthOverview> GetOverviewAsync(DateTime nowUtc, CancellationToken cancellationToken = default,
+        IReadOnlyCollection<Guid>? facilityIds = null)
     {
-        var installations = await storage.Set<Installation>().AsNoTracking()
+        var scoped = storage.Set<Installation>().AsNoTracking();
+        if (facilityIds is not null) scoped = scoped.Where(i => facilityIds.Contains(i.Facility));
+        var installations = await scoped
             .OrderBy(i => i.Description).ThenBy(i => i.AgentId)
             .Select(i => new
             {
@@ -49,8 +53,13 @@ public class LoopHealthService(TimingDbContext storage)
             .ToListAsync(cancellationToken);
 
         var passingSince = nowUtc - OverviewPassingWindow;
-        var passings = await storage.Set<Passing>().AsNoTracking()
-            .Where(p => p.Time >= passingSince && p.Time <= nowUtc)
+        var passingQuery = storage.Set<Passing>().AsNoTracking().Where(p => p.Time >= passingSince && p.Time <= nowUtc);
+        if (facilityIds is not null)
+        {
+            var installationIds = installations.Select(i => i.Id).ToList();
+            passingQuery = passingQuery.Where(p => installationIds.Contains(p.InstallationId));
+        }
+        var passings = await passingQuery
             .GroupBy(p => p.TimingPointId)
             .Select(g => new
             {

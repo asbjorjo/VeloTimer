@@ -13,9 +13,10 @@ public sealed class NotificationsHttpService(HttpClient http) : INotificationsSe
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public async Task<NotificationsRead> ActiveAsync(string? etag, CancellationToken ct)
+    public async Task<NotificationsRead> ActiveAsync(string? etag, CancellationToken ct, Guid? facilityId = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "api/notifications/active");
+        var path = facilityId is { } id ? $"api/notifications/active?{NotificationRoutes.FacilityQuery}={id:D}" : "api/notifications/active";
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
         // The ETag is ours to send; keep the browser cache out of the way.
         request.SetBrowserRequestCache(BrowserRequestCache.NoStore);
         if (etag is not null && EntityTagHeaderValue.TryParse(etag, out var tag)) request.Headers.IfNoneMatch.Add(tag);

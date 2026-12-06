@@ -7,7 +7,7 @@
     <EnableSdkContainerDebugging>True</EnableSdkContainerDebugging>
     <IsPublishable>True</IsPublishable>
     <DockerfileContext>..\..</DockerfileContext>
-	<Version>2.1.0-alpha.90</Version>
+	<Version>2.3.0</Version>
 	<InvariantGlobalization>true</InvariantGlobalization>
 	<EnableSdkContainerSupport>True</EnableSdkContainerSupport>
     <ContainerRepository>asbjorjo/velotime-bootstrap</ContainerRepository>
@@ -16,6 +16,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Module.Displays\VeloTime.Module.Displays.csproj" />
     <ProjectReference Include="..\Module.Facilities\VeloTime.Module.Facilities.csproj" />
     <ProjectReference Include="..\Module.Statistics\VeloTime.Module.Statistics.csproj" />
     <ProjectReference Include="..\Module.Timing\VeloTime.Module.Timing.csproj" />

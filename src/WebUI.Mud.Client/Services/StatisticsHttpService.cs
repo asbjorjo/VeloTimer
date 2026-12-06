@@ -61,23 +61,14 @@ public class StatisticsHttpService(HttpClient httpClient) : IStatisticsService
             ?? throw new HttpRequestException("The activity response was empty.");
     }
 
-    public async Task<IEnumerable<SampleView>> GetSamplesAsync(DateTime? cursor, bool isNextPage, int pageSize, CancellationToken cancellationToken = default)
+    public async Task<PublicLapTotalsDTO> GetLapTotalsAsync(PublicLapTotalsRequest request, CancellationToken cancellationToken = default)
     {
-        var parameters = new Dictionary<string, string>
-        {
-            ["pageSize"] = pageSize.ToString(CultureInfo.InvariantCulture),
-            ["isNextPage"] = isNextPage ? "true" : "false"
-        };
-
-        if (cursor.HasValue)
-        {
-            parameters["cursor"] = cursor.Value.ToString("O", CultureInfo.InvariantCulture);
-        }
-
+        var parameters = PublicFacilityStatisticsQuery.ToQuery(request);
+        if (request.FacilityId is { } facility)
+            parameters["facilityId"] = facility.ToString("D");
         using var query = new FormUrlEncodedContent(parameters);
-        var url = "api/statistics/samples?" + await query.ReadAsStringAsync(cancellationToken);
-        var samples = await httpClient.GetFromJsonAsync<IEnumerable<SampleView>>(url, cancellationToken) ?? Enumerable.Empty<SampleView>();
-
-        return samples;
+        var url = "api/statistics/lap-totals?" + await query.ReadAsStringAsync(cancellationToken);
+        return await httpClient.GetFromJsonAsync<PublicLapTotalsDTO>(url, cancellationToken)
+            ?? throw new HttpRequestException("The lap totals response was empty.");
     }
 }

@@ -183,10 +183,20 @@ namespace VeloTime.Module.Facilities.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("LiveTiming")
+                        .HasColumnType("boolean")
+                        .HasColumnName("live_timing");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("name");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("time_zone");
 
                     b.HasKey("Id")
                         .HasName("pk_facility");
@@ -232,6 +242,106 @@ namespace VeloTime.Module.Facilities.Migrations
 
                             t.HasCheckConstraint("ck_facility_layout_assignment_interval", "valid_from_utc IS NULL OR valid_to_utc IS NULL OR valid_from_utc < valid_to_utc");
                         });
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Facilities.Model.FacilitySubscription", b =>
+                {
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
+                    b.Property<string>("Feature")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("feature");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<DateTimeOffset>("ChangedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at_utc");
+
+                    b.Property<string>("ChangedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("changed_by");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("source");
+
+                    b.Property<DateTimeOffset?>("ValidUntilUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_until_utc");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("FacilityId", "Feature")
+                        .HasName("pk_facility_subscription");
+
+                    b.ToTable("facility_subscription", "facility");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Facilities.Model.FacilitySubscriptionChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<DateTimeOffset>("ChangedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at_utc");
+
+                    b.Property<string>("ChangedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("changed_by");
+
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
+                    b.Property<string>("Feature")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("feature");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTimeOffset?>("ValidUntilUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_until_utc");
+
+                    b.HasKey("Id")
+                        .HasName("pk_facility_subscription_change");
+
+                    b.HasIndex("FacilityId", "ChangedAtUtc")
+                        .HasDatabaseName("ix_facility_subscription_change_facility_id_changed_at_utc");
+
+                    b.ToTable("facility_subscription_change", "facility");
                 });
 
             modelBuilder.Entity("VeloTime.Module.Facilities.Model.CourseLayout", b =>
@@ -317,6 +427,26 @@ namespace VeloTime.Module.Facilities.Migrations
                         .HasConstraintName("fk_facility_layout_assignment_facility_facility_id");
 
                     b.Navigation("CourseLayout");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Facilities.Model.FacilitySubscription", b =>
+                {
+                    b.HasOne("VeloTime.Module.Facilities.Model.Facility", null)
+                        .WithMany()
+                        .HasForeignKey("FacilityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_facility_subscription_facility_facility_id");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Facilities.Model.FacilitySubscriptionChange", b =>
+                {
+                    b.HasOne("VeloTime.Module.Facilities.Model.Facility", null)
+                        .WithMany()
+                        .HasForeignKey("FacilityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_facility_subscription_change_facility_facility_id");
                 });
 
             modelBuilder.Entity("VeloTime.Module.Facilities.Model.CourseLayout", b =>

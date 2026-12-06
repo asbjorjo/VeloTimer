@@ -15,6 +15,7 @@ using VeloTime.Module.Statistics.Storage;
 using VeloTime.Module.Statistics.Api.Endpoints;
 using ZiggyCreatures.Caching.Fusion;
 using ZiggyCreatures.Caching.Fusion.Serialization.SystemTextJson;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Statistics.Api.Test;
 
@@ -22,7 +23,10 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection connection = new("Data Source=:memory:");
     public Action<IServiceCollection>? ConfigureAdditionalServices { get; init; }
+    public InMemoryRiderLiveHints LiveHints { get; } = new();
+    public TestFacilityVisibilityState Visibility { get; } = new();
     public string? PostgreSqlConnectionString { get; init; }
+    public int PublicLeaderboardCacheSeconds { get; init; }
     private string? postgresAdminConnectionString;
     private string? ownedPostgresConnectionString;
     private string? ownedPostgresDatabase;
@@ -39,10 +43,15 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:velotimedb"] = "Host=localhost;Database=statistics-tests;Username=test;Password=test",
-            ["ConnectionStrings:cache"] = "localhost:6379"
+            ["ConnectionStrings:cache"] = "localhost:6379",
+            // Tests seed and re-query within one host; leaderboard reuse is covered separately.
+            ["Statistics:PublicLeaderboardCacheSeconds"] = PublicLeaderboardCacheSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["Statistics:PublicLiveTotalsCacheSeconds"] = PublicLeaderboardCacheSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
         }));
         builder.ConfigureServices(services =>
         {
+            // Access snapshots from the test principal (former realm roles and permission claims).
+            services.UseLegacyTestAccess();
             // Endpoint tests use SQLite/in-memory services, not the PostgreSQL
             // outbox. Real transactional messaging tests must keep these services.
             foreach (var descriptor in services.Where(descriptor => descriptor.ServiceType == typeof(IHostedService)
@@ -55,10 +64,12 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
             RemoveServices<IDbContextOptionsConfiguration<StatisticsDbContext>>(services);
             var postgresConnectionString = PostgreSqlConnectionString ?? ownedPostgresConnectionString;
             if (postgresConnectionString is { } postgres)
-                services.AddDbContext<StatisticsDbContext>(options => options.UseNpgsql(postgres).UseSnakeCaseNamingConvention());
+                services.AddDbContext<StatisticsDbContext>(options => options.UseNpgsql(postgres).UseSnakeCaseNamingConvention()
+                    .AddInterceptors(new StatisticsFacilityTestInterceptor()));
             else
             {
-                services.AddDbContext<StatisticsDbContext>(options => options.UseSqlite(connection));
+                services.AddDbContext<StatisticsDbContext>(options => options.UseSqlite(connection)
+                    .AddInterceptors(new StatisticsFacilityTestInterceptor()));
                 services.AddScoped<StatisticsDbContext>(provider =>
                     new TestStatisticsDbContext(provider.GetRequiredService<DbContextOptions<StatisticsDbContext>>()));
             }
@@ -73,6 +84,13 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
                 }))
                 .AsHybridCache();
             services.AddSingleton<ICoursePointReferences, TestCoursePointReferences>();
+            // Facility visibility from Statistics rows; tests hide facilities through TestFacilityVisibility.
+            RemoveServices<VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility>(services);
+            services.AddSingleton(Visibility);
+            services.AddSingleton<VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility, TestFacilityVisibility>();
+            // Live hints stay in process; tests publish through LiveHints.
+            RemoveServices<Service.Live.IRiderLiveHints>(services);
+            services.AddSingleton<Service.Live.IRiderLiveHints>(LiveHints);
             services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = TestAuthenticationHandler.AuthenticationSchemeName;
@@ -87,7 +105,7 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
 
     public async Task InitializeDatabaseAsync()
     {
-        var postgres = Environment.GetEnvironmentVariable("VELOTIME_TEST_POSTGRES");
+        var postgres = IntegrationEnvironment.Get("VELOTIME_TEST_POSTGRES");
         if (PostgreSqlConnectionString is null && !string.IsNullOrWhiteSpace(postgres) && ownedPostgresDatabase is null)
         {
             postgresAdminConnectionString = postgres;
@@ -109,6 +127,8 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
             if (!postgresSchemaCreated)
             {
                 await storage.Database.EnsureCreatedAsync();
+                await StatisticsEntryTotals.InstallAsync(storage);
+                await StatisticsEntryHours.InstallAsync(storage);
                 postgresSchemaCreated = true;
             }
             else

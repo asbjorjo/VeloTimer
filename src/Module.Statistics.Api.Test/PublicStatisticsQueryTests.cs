@@ -151,6 +151,21 @@ public sealed class PublicStatisticsQueryTests
     }
 
     [Fact]
+    public void TryParse_TreatsAbsentConfigurationAsAllConfigurationsAndOmitsItFromTheQuery()
+    {
+        var query = Query();
+        query.Remove("configurationId");
+
+        Assert.True(PublicStatisticsQuery.TryParse(query, out var request, out var errors), string.Join(", ", errors.Keys));
+        Assert.Null(request!.StatisticsItemConfigId);
+        Assert.DoesNotContain("configurationId", PublicStatisticsQuery.ToQuery(request).Keys);
+        Assert.Empty(PublicStatisticsQuery.Validate(ValidRequest() with { StatisticsItemConfigId = null }));
+        query["configurationId"] = "";
+        Assert.False(PublicStatisticsQuery.TryParse(query, out _, out errors));
+        Assert.Contains("configurationId", errors.Keys);
+    }
+
+    [Fact]
     public void TryParse_RejectsUnknownKeysAndMalformedSelectionIds()
     {
         var query = Query();

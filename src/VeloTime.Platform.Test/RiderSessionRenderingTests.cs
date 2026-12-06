@@ -30,7 +30,7 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains("Speed over the session", html);
         Assert.Contains("data-chart=\"speed\"", html);
         Assert.Contains("Time per attempt", html);
-        Assert.Contains("data-chart=\"item-times\"", html);
+        Assert.Contains("data-chart=\"item-times-set-1\"", html);
         Assert.Contains("0:17.500", html);
         Assert.Contains("Only the first 5,000 readings", html);
         Assert.DoesNotContain("Nothing to chart", html);
@@ -38,9 +38,16 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains("0.600 s faster", html);
         Assert.Contains("±0.354 s (0:17.750)", html); // two valid laps: 17.5 s and 18 s
         Assert.Contains("Fastest flying 500 m", html);
-        Assert.Contains("data-table=\"sets\"", html);
+        Assert.Contains("data-list=\"sets\"", html);
+        Assert.Contains("aria-expanded=\"true\"", html); // a single set opens by itself
+        Assert.Contains("data-entries=\"set-1\"", html);
+        Assert.Contains("data-chart-switch=\"set-1\"", html);
+        Assert.DoesNotContain("data-chart=\"speed-set-1\"", html); // time per attempt is the default
+        Assert.DoesNotContain("data-entries=\"session\"", html);
         Assert.Contains("Fastest flying 1,000 m", html);
         Assert.Contains($"href=\"api/me/sessions/{SessionId:D}/entries.csv\"", html);
+        Assert.Contains($"href=\"api/me/sessions/{SessionId:D}/activity.fit\"", html);
+        Assert.Contains($"href=\"api/me/sessions/{SessionId:D}/activity.tcx\"", html);
         Assert.Contains("download", html);
         Assert.Contains("<svg", html);
     }
@@ -51,8 +58,22 @@ public sealed class RiderSessionRenderingTests
         var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: true));
 
         Assert.Contains("The speed data could not be loaded.", html);
+        Assert.Contains("data-entries=\"session\"", html); // without sets the results show for the whole session
         Assert.Contains("Time per attempt", html);
         Assert.Contains("0:17.500", html);
+    }
+
+    [Fact]
+    public async Task Detail_ShowsSetsClosedWhenThereAreSeveral()
+    {
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, breakAfter: 30));
+
+        Assert.Contains("data-set=\"2\"", html);
+        Assert.Contains("aria-expanded=\"false\"", html);
+        Assert.DoesNotContain("aria-expanded=\"true\"", html);
+        Assert.DoesNotContain("data-table=\"entries\"", html);
+        Assert.DoesNotContain("data-chart=\"speed-set-", html);
+        Assert.Contains("0:17.500", html); // set bests still show on the closed row
     }
 
     [Fact]
@@ -69,7 +90,7 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains("1 km", html); // the saved item comes first
     }
 
-    private static async Task<string> Render(bool samplesFail, bool list = false)
+    private static async Task<string> Render(bool samplesFail, bool list = false, int? breakAfter = null)
     {
         var detail = new RiderSessionDetailDTO(
             new(SessionId, FacilityId, Start, Start.AddMinutes(30), TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(25), 10000, 6.6, 15,
@@ -87,7 +108,8 @@ public sealed class RiderSessionRenderingTests
             new(Guid.NewGuid(), Kilometre, Start.AddMinutes(9), Start.AddMinutes(10), TimeSpan.FromSeconds(75), 1000 / 75.0, 1000, true, null)
         ];
         var samples = new RiderSessionSamplesDTO(Enumerable.Range(1, 60)
-            .Select(i => new RiderSessionSampleDTO(Start.AddSeconds(20 * (i - 1)), Start.AddSeconds(20 * i), TimeSpan.FromSeconds(20), 250, 12.5))
+            .Select(i => new RiderSessionSampleDTO(Start.AddSeconds(20 * (i - 1)), Start.AddSeconds(20 * i),
+                TimeSpan.FromSeconds(i == breakAfter ? 300 : 20), 250, 12.5))
             .ToList(), Truncated: true);
 
         var services = new ServiceCollection();
@@ -113,7 +135,7 @@ public sealed class RiderSessionRenderingTests
         }));
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((method, _) => method.Name switch
         {
-            nameof(IFacilityService.GetFacilitiesAsync) => (IEnumerable<FacilityView>)[new FacilityView { Id = FacilityId, Name = "Arena" }],
+            nameof(IFacilityService.GetFacilitiesAsync) or nameof(IFacilityService.GetVisibleFacilitiesAsync) => (IEnumerable<FacilityView>)[new FacilityView { Id = FacilityId, Name = "Arena" }],
             _ => throw new NotSupportedException(method.Name)
         }));
         await using var provider = services.BuildServiceProvider();

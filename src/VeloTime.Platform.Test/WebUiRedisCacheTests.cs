@@ -34,6 +34,7 @@ using ZiggyCreatures.Caching.Fusion;
 using Xunit.Abstractions;
 using Profiles = VeloTime.Module.Profiles.Client;
 using Facilities = VeloTime.Module.Facilities.Client;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Platform.Test;
 
@@ -41,7 +42,7 @@ public sealed class WebUiRedisFactAttribute : FactAttribute
 {
     public WebUiRedisFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOTIME_TEST_REDIS")))
+        if (IntegrationEnvironment.IsMissing("VELOTIME_TEST_REDIS"))
             Skip = "Requires actual Redis: set VELOTIME_TEST_REDIS.";
     }
 }
@@ -104,8 +105,10 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         var upstream = new Upstream();
         using var first = new UiHost(upstream);
         var user = WebUiCacheTestHost.Principal($"https://expiry/{Guid.NewGuid():N}");
-        var started = Stopwatch.StartNew();
         Assert.Equal("m", (await ReadDisplay(first, user)).DistanceUnit);
+        // Start after the first read: host start-up before the entry is written must not count
+        // towards its lifetime, or the entry is still warm at the 31s check on a slow runner.
+        var started = Stopwatch.StartNew();
         var fusion = first.Services.GetRequiredService<IFusionCache>();
         Assert.Equal(TimeSpan.FromMinutes(5), fusion.DefaultEntryOptions.Duration);
         Assert.Equal(TimeSpan.FromMinutes(1), fusion.DefaultEntryOptions.MemoryCacheDuration);
@@ -119,10 +122,15 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         Assert.NotNull(ttl);
         Assert.InRange(ttl.Value.TotalSeconds, 27, 30);
         upstream.SetDisplay(user, "ft");
-        await Task.Delay(TimeSpan.FromSeconds(27) - started.Elapsed);
-        Assert.Equal("m", (await ReadDisplay(first, user)).DistanceUnit); // real L1 still warm
+        // Start the cold host before the wait: its start-up takes seconds on a loaded runner and would push its first
+        // read past the 30s expiry.
         using (var cold = new UiHost(upstream))
+        {
+            _ = cold.Services;
+            await Task.Delay(TimeSpan.FromSeconds(27) - started.Elapsed);
+            Assert.Equal("m", (await ReadDisplay(first, user)).DistanceUnit); // real L1 still warm
             Assert.Equal("m", (await ReadDisplay(cold, user)).DistanceUnit); // real L2 still warm
+        }
         Assert.Equal(1, upstream.Count("display", "GET"));
         await Task.Delay(TimeSpan.FromSeconds(31) - started.Elapsed);
         Assert.Equal("ft", (await ReadDisplay(first, user)).DistanceUnit);
@@ -206,7 +214,9 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         Assert.Equal("Before", coldSegment.StartPoint.Name);
         Assert.Equal("End", coldSegment.EndPoint.Name);
         Assert.Equal(1, upstream.Count("admin", "GET"));
-        Assert.Equal(1, upstream.Count($"/api/facilities/layouts/{upstream.LayoutId}", "GET"));
+        // Layout details carry current timing-point IDs and are never cached (FacilityService),
+        // so each host reads them from the API.
+        Assert.Equal(2, upstream.Count($"/api/facilities/layouts/{upstream.LayoutId}", "GET"));
     }
 
     [WebUiRedisFact]
@@ -234,18 +244,6 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         using var expiredRestart = new UiHost(upstream);
         Assert.Equal("ft", (await ReadDisplay(expiredRestart, user)).DistanceUnit);
         output.WriteLine($"Late-factory/restart value converged after {completed.Elapsed.TotalSeconds:F2}s from late factory completion.");
-    }
-
-    [WebUiRedisFact]
-    public async Task SamplesKeepUtcAndBaseSiThroughActualTypedClient()
-    {
-        var upstream = new Upstream();
-        using var host = new UiHost(upstream);
-        host.State.User = WebUiCacheTestHost.Principal($"https://units/{Guid.NewGuid():N}");
-        await using var scope = host.Services.CreateAsyncScope();
-        var sample = Assert.Single(await scope.ServiceProvider.GetRequiredService<IStatisticsService>().GetSamplesAsync(null, false, 10));
-        Assert.Equal(100, sample.Distance);
-        Assert.Equal(TimeSpan.FromSeconds(20), sample.Duration);
     }
 
     [WebUiRedisFact]
@@ -285,9 +283,9 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
     [WebUiRedisFact]
     public async Task RealFacilitiesMutation_ComposedOutputFreshnessIsSeparateFromHealthyBackplanePropagation()
     {
-        Assert.False(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOTIME_TEST_POSTGRES")),
+        Assert.False(IntegrationEnvironment.IsMissing("VELOTIME_TEST_POSTGRES"),
             "This regression requires PostgreSQL; it must not silently run with SQLite.");
-        var redis = Environment.GetEnvironmentVariable("VELOTIME_TEST_REDIS")!;
+        var redis = IntegrationEnvironment.Get("VELOTIME_TEST_REDIS")!;
         using var apiA = new FacilitiesApiFactory { UseProductionRedisCache = true, RedisConnectionString = redis };
         await apiA.InitializeDatabaseAsync();
         string connection;
@@ -304,13 +302,13 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
                              d.ServiceType == typeof(IDbContextOptionsConfiguration<FacilityDbContext>) ||
                              d.ServiceType == typeof(IOutputCacheStore)).ToArray())
                     services.Remove(descriptor);
-                services.AddDbContext<FacilityDbContext>(options => options.UseNpgsql(connection));
+                services.AddDbContext<FacilityDbContext>(options => options.UseNpgsql(connection).UseSnakeCaseNamingConvention());
                 services.AddOutputCache(); // actual time-based per-host output store, not fixture clock
             }
         };
         using var writer = apiA.CreateClient();
         using var rawB = apiB.CreateClient();
-        using var created = await writer.PostAsJsonAsync("/api/facilities/facility", new { name = "Before" });
+        using var created = await writer.PostAsJsonAsync("/api/facilities/facility", new { name = "Before", timeZone = "Europe/Oslo" });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var facility = (await created.Content.ReadFromJsonAsync<VeloTime.Module.Facilities.Interface.Data.FacilityDTO>())!;
         var start = Guid.NewGuid();
@@ -335,24 +333,24 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         using var warm = new HttpRequestMessage(HttpMethod.Get, $"/api/facilities/coursepoint/{start}");
         warm.Headers.Add("X-Test-Anonymous", "true");
         Assert.Equal(HttpStatusCode.OK, (await rawB.SendAsync(warm)).StatusCode);
-        Assert.Equal("Before", await ReadSampleName(uiA, user));
-        Assert.Equal("Before", await ReadSampleName(uiB, user));
+        Assert.Equal("Before", await ReadCoursePointName(uiA, user, start));
+        Assert.Equal("Before", await ReadCoursePointName(uiB, user, start));
         using var updated = await writer.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}/layouts/{layout.Id}/revision", LayoutRequest("After"));
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
         var committed = Stopwatch.StartNew();
-        // API owner's existing tag reaches the independent UI host, but a remote
-        // API output response is allowed to refill it with the old value.
+        // API owner's existing tag reaches the independent UI host, which reads through
+        // API B. API B's per-host output store may still serve the old value for up to its
+        // 30-second lifetime, so the composed response converges within that bound.
         await Poll(async () =>
         {
-            await ReadSampleName(uiB, user);
-            return upstreamB.Count($"/api/facilities/coursepoint/{start}", "GET") == 1;
+            await ReadCoursePointName(uiB, user, start);
+            return upstreamB.Count($"/api/facilities/coursepoint/{start}", "GET") >= 1;
         }, TimeSpan.FromSeconds(3));
-        Assert.Equal("Before", await ReadSampleName(uiB, user));
-        output.WriteLine($"Owner tag triggered remote UI factory in {committed.Elapsed.TotalMilliseconds:F1}ms; composed response still stale due to API B output.");
-        await Task.Delay(TimeSpan.FromSeconds(31));
-        Assert.Equal("After", await ReadSampleName(uiB, user));
+        output.WriteLine($"Owner tag triggered remote UI factory in {committed.Elapsed.TotalMilliseconds:F1}ms.");
+        await Poll(async () => await ReadCoursePointName(uiB, user, start) == "After", TimeSpan.FromSeconds(35));
+        Assert.Equal("After", await ReadCoursePointName(uiB, user, start));
         using var restarted = new UiHost(upstreamB);
-        Assert.Equal("After", await ReadSampleName(restarted, user));
+        Assert.Equal("After", await ReadCoursePointName(restarted, user, start));
         output.WriteLine($"Composed output converged after {committed.Elapsed.TotalSeconds:F2}s in this schedule; this is not a universal 30s freshness SLA.");
     }
 
@@ -444,14 +442,13 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         return Assert.Single((await scope.ServiceProvider.GetRequiredService<IFacilityService>().GetCourseLayoutDetailAsync(id)).Segments).Distance;
     }
 
-    private static async Task<string> ReadSampleName(UiHost host, ClaimsPrincipal user)
+    private static async Task<string> ReadCoursePointName(UiHost host, ClaimsPrincipal user, Guid id)
     {
         host.State.User = user;
         await using var scope = host.Services.CreateAsyncScope();
-        var sample = Assert.Single(await scope.ServiceProvider.GetRequiredService<IStatisticsService>().GetSamplesAsync(null, false, 10));
-        Assert.Equal(100, sample.Distance);
-        Assert.Equal(TimeSpan.FromSeconds(20), sample.Duration);
-        return sample.StartPoint;
+        var names = await scope.ServiceProvider.GetRequiredService<IStatisticsAdministrationService>()
+            .GetCoursePointNamesAsync([id]);
+        return names[id];
     }
 
     private static async Task Poll(Func<Task<bool>> predicate, TimeSpan deadline)
@@ -480,16 +477,18 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Development");
-            builder.UseSetting("ConnectionStrings:cache", Environment.GetEnvironmentVariable("VELOTIME_TEST_REDIS")!);
+            builder.UseSetting("ConnectionStrings:cache", IntegrationEnvironment.Get("VELOTIME_TEST_REDIS")!);
             builder.ConfigureTestServices(services =>
             {
                 // These fixtures exercise actual Redis caching and delegated HTTP clients,
-                // not broker delivery. Retain cache/Redis hosted services; exclude only
-                // the unrelated notification transport consumer requiring a live broker.
-                var transport = Assert.Single(services, descriptor =>
+                // not broker delivery. Retain cache/Redis hosted services; exclude only a
+                // message bus consumer requiring a live broker, if WebUI registers one.
+                foreach (var transport in services.Where(descriptor =>
                     descriptor.ServiceType == typeof(IHostedService)
-                    && descriptor.ImplementationType?.Name == "MessageBusHostedService");
-                services.Remove(transport);
+                    && descriptor.ImplementationType?.Name == "MessageBusHostedService").ToArray())
+                    services.Remove(transport);
+                // Access snapshots from the test principal, not the Access API.
+                services.UseLegacyTestAccess();
                 foreach (var descriptor in services.Where(d => d.ServiceType == typeof(AuthenticationStateProvider)).ToArray())
                     services.Remove(descriptor);
                 services.AddSingleton<AuthenticationStateProvider>(State);
@@ -598,22 +597,18 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
             }
             else if (kind == "language") response = new { language = (string?)null };
             else if (kind == "time-zones") response = new[] { new { id = "Europe/Oslo", displayName = "Oslo" } };
-            else if (path == "/api/statistics/sample")
-                response = new { next = (DateTimeOffset?)null, previous = (DateTimeOffset?)null, isFirstPage = true,
-                    samples = new[] { new { time = DateTimeOffset.UtcNow, transponderId = Guid.NewGuid(),
-                    coursePointStartId = CoursePointId, coursePointEndId = CoursePointId, distance = 100, duration = "00:00:20", speed = 18 } } };
             else if (path.Contains("installations"))
                 response = new[] { new { id = Guid.NewGuid(), facilityId = FacilityId, agentId = "agent", description = "Live", timingSystem = new { name = "X2" } } };
             else if (path.Contains("coursepoint"))
                 response = new { id = CoursePointId, name = Name, timingPointId = (Guid?)null };
             else if (kind == "admin")
-                response = new[] { new { id = FacilityId, name = Name, layouts = new[] { LayoutId } } };
+                response = new[] { new { id = FacilityId, name = Name, timeZone = "Europe/Oslo", layouts = new[] { LayoutId } } };
             else if (path.Contains("layouts"))
             {
                 response = new { id = LayoutId, facilityId = FacilityId, segments = new[] { new { id = SegmentId, order = 1,
                     length = Length, start = new { id = StartPointId, name = Name }, end = new { id = EndPointId, name = "End" } } } };
             }
-            else if (path.Contains("facility")) response = new { id = FacilityId, name = Name, layouts = new[] { LayoutId } };
+            else if (path.Contains("facility")) response = new { id = FacilityId, name = Name, timeZone = "Europe/Oslo", layouts = new[] { LayoutId } };
             else throw new NotSupportedException(path);
             return new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(response), Encoding.UTF8, "application/json") };
         }

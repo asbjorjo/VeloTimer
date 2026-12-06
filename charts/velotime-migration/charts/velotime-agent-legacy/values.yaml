@@ -9,13 +9,18 @@ global:
     - name: ghcr
 image:
   pullPolicy: Always
-# Must stay velotimer-v1: Timing keys the installation and its timing points on it.
+# Must stay velotimer-v1: Timing keys the installation and its timing points on it. The agent checks that its
+# enrollment code belongs to this ID.
 agentId: velotimer-v1
+# The Timing API the agent enrolls with and fetches Service Bus tokens from (docs/agent-onboarding-plan.md, section 6).
+# Empty falls back to static mode, which needs ConnectionStrings__MessageBus in the Secret.
+apiUrl: http://module-timing-api/
 trackSlug: sola-arena
 # RFC 3339 UTC time the live X2 agent took over; empty means no limit.
 cutoverUtc: ""
 # Secret with ConnectionStrings__velotimerdb (the v1 database, as for users-migration),
-# ConnectionStrings__AgentDb (agent store, schema agent) and ConnectionStrings__MessageBus.
+# ConnectionStrings__AgentDb (agent store, schema agent, which also keeps the agent's identity) and
+# Agent__EnrollmentCode (from Admin → Timing installations → velotimer-v1 → Agent access; only the first start uses it).
 existingSecret: velotime-agent-legacy
 extraEnv: {}
 resources: {}

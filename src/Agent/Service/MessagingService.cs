@@ -226,6 +226,7 @@ public class MessagingService(IMessageBus messageBus, AgentDbContext dbContext, 
             if (transaction != null) await transaction.DisposeAsync();
         }
         activity?.SetStatus(ActivityStatusCode.Ok);
+        metrics.OutboxEnqueued(typeof(TMessage).Name, accepted);
         if (processedPassing) metrics.ProcessedPassing(accepted, activity);
     }
 }

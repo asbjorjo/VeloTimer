@@ -24,19 +24,23 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
     {
         await using var test = new Harness();
         await test.Start();
+        Assert.All(test.SortButtons("duration", "speed"), button => Assert.True(button.Disabled)); // need an item filter
+        Assert.False(Assert.Single(test.SortButtons("completion")).Disabled);
+        await test.ApplyItem();
+        Assert.All(test.SortButtons("duration", "speed"), button => Assert.False(button.Disabled));
         await test.ClickSort("duration");
         Assert.Equal(AdminStatisticsEntriesSort.Duration, test.Last.Sort);
         Assert.Equal(AdminStatisticsEntriesSortOrder.Ascending, test.Last.Order);
+        // Each header edit applies after its 350 ms debounce; wait for it rather than a fixed delay.
         await test.Edit(0, "-00:00:01.0000001");
-        await test.Settle();
-        Assert.Equal(TimeSpan.FromTicks(-10000001), test.Last.MinDuration);
+        await test.WaitForLast(request => request.MinDuration == TimeSpan.FromTicks(-10000001));
         await test.Edit(1, "00:00:02");
-        await test.Settle();
-        Assert.Equal(TimeSpan.FromSeconds(2), test.Last.MaxDuration);
+        await test.WaitForLast(request => request.MaxDuration == TimeSpan.FromSeconds(2));
         await test.Validity(false);
         await test.Edit(2, "10");
-        await test.Settle();
+        await test.WaitForLast(request => request.MinSpeedMetresPerSecond.HasValue);
         await test.Edit(3, "20");
+        await test.WaitForLast(request => request.MaxSpeedMetresPerSecond.HasValue);
         await test.Settle();
         var criteria = test.Last;
         await test.ClickText("Next results");
@@ -48,7 +52,7 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         await test.ClickText("Refresh");
         Assert.Equal(paged, test.Last);
         await test.Edit(0, "-00:00:02");
-        await test.Settle();
+        await test.WaitForLast(request => request.MinDuration == TimeSpan.FromSeconds(-2));
         criteria = criteria with { MinDuration = TimeSpan.FromSeconds(-2) };
         Assert.Equal(criteria, test.Last); // header edit also resets a previous-page cursor
         await test.ClickSort("duration");
@@ -83,6 +87,7 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         await test.Edit(2, "2");
         await test.Edit(2, draft);
         Assert.Equal(count, test.Queries.Count); // oninput is not an immediate request
+        await test.WaitForQueries(count + 1);
         await test.Settle();
         Assert.Equal(count + 1, test.Queries.Count);
         Assert.Equal(si, test.Last.MinSpeedMetresPerSecond!.Value, 9);
@@ -111,9 +116,10 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         Assert.Equal(si, test.Last.MinSpeedMetresPerSecond!.Value, 9);
         await test.Edit(2, "");
         await test.Edit(3, "");
-        await test.Settle();
-        Assert.Null(test.Last.MinSpeedMetresPerSecond);
+        // The cleared range is submitted after the debounce; a fixed wait is flaky on loaded runners.
+        await test.WaitForLast(request => request.MinSpeedMetresPerSecond is null && request.MaxSpeedMetresPerSecond is null);
         await test.Edit(0, "00:00:02");
+        await test.WaitForLast(request => request.MinDuration == TimeSpan.FromSeconds(2));
         await test.Settle();
         var validRange = test.Last;
         var beforeInvalidDuration = test.Queries.Count;
@@ -126,11 +132,9 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         }
         await test.Edit(0, "");
         await test.Edit(1, "");
-        await test.Settle();
-        Assert.Null(test.Last.MinDuration);
-        Assert.Null(test.Last.MaxDuration);
+        await test.WaitForLast(request => request.MinDuration is null && request.MaxDuration is null);
         await test.Edit(0, "-00:00:01");
-        await test.Settle();
+        await test.WaitForLast(request => request.MinDuration == TimeSpan.FromSeconds(-1));
         await test.ClickSort("speed");
         var headers = test.Last;
         await test.ClickText("Apply filters");
@@ -146,11 +150,12 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         await test.Start();
         test.AssertResponsiveHeader();
         test.AssertHeaderControls();
+        await test.ApplyItem();
 
         var pending = new TaskCompletionSource<AdminStatisticsEntriesPageDTO>(TaskCreationOptions.RunContinuationsAsynchronously);
         test.Respond = (_, _) => pending.Task;
         var loading = test.ClickSort("duration");
-        await test.WaitForQueries(2);
+        await test.WaitForQueries(3);
         test.AssertResponsiveHeader();
         test.AssertHeaderControls();
         Assert.All(test.Renderer.Components<MudTextField<string>>(), field => Assert.False(field.Disabled));
@@ -211,17 +216,18 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
     {
         await using var test = new Harness();
         await test.Start();
+        await test.ApplyItem();
         var fields = test.Renderer.Components<MudTextField<string>>().ToArray();
         var old = new TaskCompletionSource<AdminStatisticsEntriesPageDTO>(TaskCreationOptions.RunContinuationsAsynchronously);
         var latest = new TaskCompletionSource<AdminStatisticsEntriesPageDTO>(TaskCreationOptions.RunContinuationsAsynchronously);
         test.Respond = (_, _) => old.Task;
         var oldEvent = test.ClickSort("duration");
-        await test.WaitForQueries(2);
+        await test.WaitForQueries(3);
         Assert.Equal(fields, test.Renderer.Components<MudTextField<string>>());
         Assert.All(fields, field => Assert.False(field.Disabled));
         test.Respond = (_, _) => latest.Task;
         await test.Edit(0, "-00:00:02");
-        await test.WaitForQueries(3);
+        await test.WaitForQueries(4);
         Assert.True(test.Tokens[^2].IsCancellationRequested);
         Assert.Equal(TimeSpan.FromSeconds(-2), test.Last.MinDuration);
         latest.SetResult(new([], null, null));
@@ -229,7 +235,7 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
         Assert.Equal(fields, test.Renderer.Components<MudTextField<string>>()); // empty result keeps controls mounted
         if (oldOutcome == "failure") old.SetException(new HttpRequestException("stale failure must not appear"));
         else if (oldOutcome == "cancellation") old.SetCanceled();
-        else old.SetResult(test.Page(test.Queries[1]));
+        else old.SetResult(test.Page(test.Queries[2]));
         await oldEvent;
         await test.Settle();
         Assert.Empty(test.Renderer.Components<MudTable<AdminStatisticsEntryDTO>>().Single().Items);
@@ -361,6 +367,16 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
                     value.ToString()!.Contains(label, StringComparison.OrdinalIgnoreCase));
                 Assert.True(Renderer.IsNativeButton(button));
             }
+        }
+        public IReadOnlyList<MudButton> SortButtons(params string[] labels) => Renderer.Components<MudButton>().Where(button =>
+            button.UserAttributes?.TryGetValue("aria-label", out var value) == true &&
+            labels.Any(label => value.ToString()!.Contains(label, StringComparison.OrdinalIgnoreCase))).ToList();
+        // Duration and speed sorts need an applied item filter.
+        public async Task ApplyItem()
+        {
+            await Renderer.Dispatcher.InvokeAsync(() => Renderer.Components<MudSelect<Guid?>>().First().ValueChanged.InvokeAsync(Guid.NewGuid()));
+            await ClickText("Apply filters");
+            await Settle();
         }
         public Task ClickSort(string label) => Renderer.Dispatcher.InvokeAsync(() =>
         {

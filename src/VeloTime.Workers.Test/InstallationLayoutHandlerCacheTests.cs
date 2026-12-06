@@ -202,7 +202,7 @@ public sealed class InstallationLayoutHandlerCacheTests
             await using (var seed = new TimingDbContext(new DbContextOptionsBuilder<TimingDbContext>().UseSqlite(connection).Options))
             {
                 await seed.Database.EnsureCreatedAsync();
-                seed.Add(new Installation { Id = installationId, AgentId = AgentId, Description = "", TimingSystem = TimingSystem.Unknown });
+                seed.Add(new Installation { Id = installationId, AgentId = AgentId, Description = "", TimingSystem = TimingSystem.Unknown, AgentStatus = AgentStatus.Active });
                 seed.Add(new TimingPoint { Id = Guid.NewGuid(), InstallationId = installationId, Installation = null!, SystemId = "existing-loop", Description = "" });
                 await seed.SaveChangesAsync();
             }

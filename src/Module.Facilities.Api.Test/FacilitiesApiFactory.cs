@@ -20,6 +20,7 @@ using VeloTime.Module.Facilities.Storage;
 using VeloTime.Module.Common;
 using ZiggyCreatures.Caching.Fusion;
 using ZiggyCreatures.Caching.Fusion.Serialization.SystemTextJson;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Facilities.Api.Test;
 
@@ -46,7 +47,7 @@ public sealed class FacilitiesApiFactory : WebApplicationFactory<Program>
         // Satisfy production's required setting; replace publisher/startup below.
         // This is a test credential, never used to connect to a broker.
         builder.UseSetting("ConnectionStrings:MessageBus", "Endpoint=sb://localhost/;SharedAccessKeyName=test;SharedAccessKey=dGVzdA==");
-        var redis = RedisConnectionString ?? Environment.GetEnvironmentVariable("VELOTIME_TEST_REDIS");
+        var redis = RedisConnectionString ?? IntegrationEnvironment.Get("VELOTIME_TEST_REDIS");
         if (UseProductionRedisCache)
         {
             if (string.IsNullOrWhiteSpace(redis))
@@ -61,6 +62,8 @@ public sealed class FacilitiesApiFactory : WebApplicationFactory<Program>
         }));
         builder.ConfigureServices(services =>
         {
+            // Access snapshots from the test principal (former realm roles and permission claims).
+            services.UseLegacyTestAccess();
             foreach (var descriptor in services.Where(descriptor => descriptor.ServiceType == typeof(IHostedService)
                 && (descriptor.ImplementationType?.Namespace?.StartsWith("SlimMessageBus", StringComparison.Ordinal) == true
                     || descriptor.ImplementationType?.Name == "TimingAssociationOutboxStartup")).ToList())
@@ -113,7 +116,7 @@ public sealed class FacilitiesApiFactory : WebApplicationFactory<Program>
         References.Dependencies = 0;
         References.Unavailable = false;
         References.FacilityId = Guid.Empty;
-        var postgres = Environment.GetEnvironmentVariable("FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION");
+        var postgres = IntegrationEnvironment.Get("FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION");
         if (SqliteFilePath is null && !string.IsNullOrWhiteSpace(postgres) && postgresTestDatabase is null)
         {
             var adminSettings = new NpgsqlConnectionStringBuilder(postgres);
@@ -185,8 +188,16 @@ public sealed class FacilitiesApiFactory : WebApplicationFactory<Program>
         public Guid FacilityId { get; set; }
         public Task<EntityReference?> GetAsync(string module, string kind, Guid id, CancellationToken cancellationToken) =>
             Unavailable ? throw new ReferenceUnavailableException() : Task.FromResult<EntityReference?>(new(id, FacilityId));
-        public Task<DependencySummary> GetDependenciesAsync(string module, string kind, Guid id, CancellationToken cancellationToken) =>
-            Unavailable ? throw new ReferenceUnavailableException() : Task.FromResult(new DependencySummary(Dependencies, "Related timing/statistics records must be removed first."));
+        /// <summary>When set, only this module reports dependencies.</summary>
+        public string? DependentModule { get; set; }
+        public List<string> DependencyModules { get; } = [];
+        public Task<DependencySummary> GetDependenciesAsync(string module, string kind, Guid id, CancellationToken cancellationToken)
+        {
+            lock (DependencyModules) DependencyModules.Add(module);
+            if (Unavailable) throw new ReferenceUnavailableException();
+            var count = DependentModule is null || DependentModule == module ? Dependencies : 0;
+            return Task.FromResult(new DependencySummary(count, "Related timing/statistics records must be removed first."));
+        }
     }
 
     protected override void Dispose(bool disposing)

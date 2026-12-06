@@ -14,6 +14,12 @@ dependencies:
 - name: module-notifications-api
   repository: file://charts/module-notifications-api
   version: 0.1.0
+- name: module-displays-api
+  repository: file://charts/module-displays-api
+  version: 0.1.0
+- name: module-access-api
+  repository: file://charts/module-access-api
+  version: 0.1.0
 - name: module-statistics-processor
   repository: file://charts/module-statistics-processor
   version: 0.2.0
@@ -28,6 +34,6 @@ dependencies:
   version: 0.7.6
 - name: velotime-library
   repository: file://../velotime-library
-  version: 0.2.0
-digest: sha256:bb68e65b470c6652be03fd1e4aee6f9d57aeaa44539a1d5a00b3fa3874869e2a
-generated: "2026-11-06T10:19:15.571837168Z"
+  version: 0.2.1
+digest: sha256:f87f6aa5182cf200ca38680e1a87246b45b804d4bd2e475a2a0ab8100a78989f
+generated: "2026-12-06T11:44:56.63512966Z"

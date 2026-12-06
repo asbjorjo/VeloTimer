@@ -53,7 +53,7 @@ public sealed class PublicStatisticsTransportTests
                 Items = [new StatisticsItemDTO { Id = request.StatisticsItemId, Name = "Lap", Description = "250m", Distance = 250 }],
                 Configurations = [new PublicStatisticsConfigurationDTO
                 {
-                    Id = request.StatisticsItemConfigId, StatisticsItemId = request.StatisticsItemId,
+                    Id = request.StatisticsItemConfigId!.Value, StatisticsItemId = request.StatisticsItemId,
                     FacilityId = request.FacilityId, Type = (int)Contracts.StatisticsConfigurationType.Multi,
                     CoursePointStart = ResourceId(5), CoursePointStartName = "Start",
                     CoursePointEnd = ResourceId(6), CoursePointEndName = "", ParentConfigId = parent, Repetitions = 3
@@ -156,7 +156,7 @@ public sealed class PublicStatisticsTransportTests
     {
         var request = Request();
         var row = new Contracts.PublicStatisticsResultDTO(ResourceId(4), "Public rider", request.StatisticsItemId,
-            request.StatisticsItemConfigId, request.FacilityId, TimeSpan.FromTicks(12_345_678), 37.123456789, Timestamp());
+            request.StatisticsItemConfigId!.Value, request.FacilityId, TimeSpan.FromTicks(12_345_678), 37.123456789, Timestamp());
         return new([row], new(Timestamp().AddSeconds(1), ResourceId(10)), new(Timestamp(), row.Id));
     }
     private static Guid ResourceId(int value) => Guid.Parse($"{value:x8}-0000-0000-0000-000000000001");

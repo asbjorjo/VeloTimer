@@ -10,6 +10,7 @@ internal static class StatisticsEndpoints
         endpoints.MapGet("/statistics/public/discovery", GetPublicDiscovery).AllowAnonymous();
         endpoints.MapGet("/statistics/public/results", GetPublicResults).AllowAnonymous();
         endpoints.MapGet("/statistics/hall-of-fame", GetHallOfFame).AllowAnonymous();
+        endpoints.MapGet("/statistics/lap-totals", GetLapTotals).AllowAnonymous();
 
         endpoints.MapGet("/statistics/best-results", async (IStatisticsService statistics, CancellationToken cancellationToken,
             Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null) =>
@@ -29,17 +30,6 @@ internal static class StatisticsEndpoints
 
             return Results.Ok(await statistics.GetActivityAsync(start, to, facilityId, cancellationToken));
         }).AllowAnonymous();
-
-        endpoints.MapGet("/statistics/samples", async (IStatisticsService statistics, CancellationToken cancellationToken,
-            DateTime? cursor = null, bool isNextPage = false, int pageSize = 10) =>
-        {
-            if (pageSize <= 0)
-            {
-                return Results.BadRequest();
-            }
-
-            return Results.Ok((await statistics.GetSamplesAsync(cursor, isNextPage, pageSize, cancellationToken)).ToArray());
-        }).AllowAnonymous();
     }
 
     private static async Task<IResult> GetHallOfFame(HttpContext http, IStatisticsService statistics,
@@ -54,6 +44,25 @@ internal static class StatisticsEndpoints
             return Results.ValidationProblem(errors);
         return await PublicResponse(http, async () =>
             Results.Ok(await statistics.GetHallOfFameAsync(request, cancellationToken)));
+    }
+
+    /// <summary>Today's lap count and distance ranking: the Statistics lap-totals query, optionally at one facility.</summary>
+    private static async Task<IResult> GetLapTotals(HttpContext http, IStatisticsService statistics,
+        CancellationToken cancellationToken)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        var duplicates = http.Request.Query.Where(pair => pair.Value.Count != 1)
+            .ToDictionary(pair => pair.Key, _ => new[] { "Supply each parameter exactly once." });
+        if (duplicates.Count != 0) return Results.ValidationProblem(duplicates);
+        var values = http.Request.Query.ToDictionary(pair => pair.Key, pair => (string?)pair.Value[0]);
+        PublicLapTotalsRequest? request;
+        Dictionary<string, string[]> errors;
+        var valid = values.Remove("facilityId", out var facilityId)
+            ? PublicFacilityStatisticsQuery.TryParseLapTotals(facilityId, values, out request, out errors)
+            : PublicFacilityStatisticsQuery.TryParseAllFacilityLapTotals(values, out request, out errors);
+        if (!valid) return Results.ValidationProblem(errors);
+        return await PublicResponse(http, async () =>
+            Results.Ok(await statistics.GetLapTotalsAsync(request!, cancellationToken)));
     }
 
     private static async Task<IResult> GetPublicDiscovery(HttpContext http, IStatisticsService statistics,
@@ -94,7 +103,7 @@ internal static class StatisticsEndpoints
             status = status is 400 or 401 or 403 or 404 or 409 or 503 ? status : 502;
             http.RequestServices.GetRequiredService<ILoggerFactory>()
                 .CreateLogger("WebUI.PublicStatistics")
-                .LogWarning("Public statistics request failed for {Path}, status {Status}", http.Request.Path, status);
+                .LogWarning("Public statistics request failed for {Path}, status {Status}", http.Request.Path.ToString().Replace("\r", string.Empty).Replace("\n", string.Empty), status);
             return Results.Problem(statusCode: status, detail: status switch
             {
                 400 => "Select an available configuration and valid public statistics filters.",

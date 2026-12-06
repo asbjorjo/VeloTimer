@@ -8,10 +8,20 @@ on:
         required: false
         type: string
         default: ''
+      release-as:
+        description: Exact version to release instead of the one versionize derives (optional)
+        required: false
+        type: string
+        default: ''
   workflow_call:
     inputs:
       prerelease:
         description: Prerelease tag (optional)
+        required: false
+        type: string
+        default: ''
+      release-as:
+        description: Exact version to release instead of the one versionize derives (optional)
         required: false
         type: string
         default: ''
@@ -39,10 +49,24 @@ jobs:
     env:
       OIDC_AUDIENCE: https://build.invalid
     steps:
+      # Release commits and tags are pushed with the release bot app's token when it is
+      # configured (docs/release-bot-setup.md), so they can bypass branch rulesets.
+      # Without it, the built-in GITHUB_TOKEN is used as before.
+      - name: Create release bot token
+        id: release-bot
+        if: vars.RELEASE_BOT_APP_ID != ''
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: '0'
-          ref: ${{ github.ref }}
+          # The commit this run was started for, which Development Release has just tested,
+          # not whatever the branch points at by now.
+          ref: ${{ github.sha }}
+          token: ${{ steps.release-bot.outputs.token || secrets.GITHUB_TOKEN }}
 
       - name: Setup .NET 10.0
         uses: actions/setup-dotnet@v4
@@ -61,10 +85,22 @@ jobs:
         id: bump
         env:
           PRERELEASE: ${{ inputs.prerelease }}
+          RELEASE_AS: ${{ inputs.release-as }}
+          PUBLISH_REF: ${{ github.ref }}
         run: |
+          # A later push has its own run queued behind this one, which publishes both.
+          git fetch --quiet origin "$PUBLISH_REF"
+          if [[ "$(git rev-parse FETCH_HEAD)" != "$(git rev-parse HEAD)" ]]; then
+            echo "::notice ::$PUBLISH_REF has moved past ${GITHUB_SHA::8}; the run for the newer push publishes it."
+            echo "released=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           args=(--exit-insignificant-commits)
           if [[ -n "$PRERELEASE" ]]; then
             args+=(--pre-release "$PRERELEASE")
+          fi
+          if [[ -n "$RELEASE_AS" ]]; then
+            args+=(--release-as "$RELEASE_AS")
           fi
           set +e
           output=$(dotnet tool run versionize -- "${args[@]}" 2>&1)
@@ -91,8 +127,30 @@ jobs:
           fi
           echo "version=$APP_VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Login to GitHub Container Registry
+      # Claim the version before building anything, so a push that lands meanwhile can't
+      # leave packages and images out of step with the branch: if the branch moved, nothing
+      # has been published yet and the run for the newer push publishes both.
+      - name: Push version commit and tag
         if: steps.bump.outputs.released == 'true'
+        id: claim
+        env:
+          PUBLISH_REF: ${{ github.ref }}
+          APP_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if git push --atomic origin "HEAD:$PUBLISH_REF" "refs/tags/v$APP_VERSION"; then
+            echo "claimed=true" >> "$GITHUB_OUTPUT"
+          else
+            git fetch --quiet origin "$PUBLISH_REF"
+            if git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD && [[ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]]; then
+              echo "::notice ::$PUBLISH_REF moved past ${GITHUB_SHA::8} during the run; the run for the newer push publishes it."
+              echo "claimed=false" >> "$GITHUB_OUTPUT"
+            else
+              exit 1
+            fi
+          fi
+
+      - name: Login to GitHub Container Registry
+        if: steps.claim.outputs.claimed == 'true'
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -100,28 +158,28 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build Solution
-        if: steps.bump.outputs.released == 'true'
+        if: steps.claim.outputs.claimed == 'true'
         run: dotnet build VeloTimer.sln --configuration Release
 
       - name: Build Package
-        if: steps.bump.outputs.released == 'true'
+        if: steps.claim.outputs.claimed == 'true'
         run: dotnet pack --output nupkgs --configuration Release
 
       - name: Push to Nuget
-        if: steps.bump.outputs.released == 'true'
+        if: steps.claim.outputs.claimed == 'true'
         run: dotnet nuget push "nupkgs/*.nupkg" -s https://nuget.pkg.github.com/asbjorjo/index.json -k ${{secrets.GITHUB_TOKEN}} --skip-duplicate
 
       - name: Push to GHCR
-        if: steps.bump.outputs.released == 'true'
+        if: steps.claim.outputs.claimed == 'true'
         run: dotnet publish VeloTimer.sln --configuration Release /t:PublishContainer -p ContainerRegistry=ghcr.io
 
       - name: Update chart versions
-        if: steps.bump.outputs.released == 'true' && inputs.prerelease != ''
+        if: steps.claim.outputs.claimed == 'true' && inputs.prerelease != ''
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -e
-          for chart in velotime velotime-bootstrap velotime-migration; do
+          for chart in velotime velotime-migration; do
             yq -i '.global.image.tag = strenv(APP_VERSION)' "charts/$chart/values.yaml"
             yq -i '.appVersion = strenv(APP_VERSION)' "charts/$chart/Chart.yaml"
             git add "charts/$chart/values.yaml" "charts/$chart/Chart.yaml"
@@ -130,15 +188,22 @@ jobs:
             git commit -m "chore(charts): set image tag to ${APP_VERSION}"
           fi
 
-      - name: Push changes to GitHub
-        if: steps.bump.outputs.released == 'true'
+      # The chart commit only touches the image tag, so it can go on top of anything merged
+      # while the images were built. The version tag stays on the version commit.
+      - name: Push chart image tag
+        if: steps.claim.outputs.claimed == 'true' && inputs.prerelease != ''
         env:
           PUBLISH_REF: ${{ github.ref }}
-          APP_VERSION: ${{ steps.version.outputs.version }}
-        run: git push --atomic origin "HEAD:$PUBLISH_REF" "refs/tags/v$APP_VERSION"
+        run: |
+          for _ in 1 2 3; do
+            if git push origin "HEAD:$PUBLISH_REF"; then exit 0; fi
+            git fetch --quiet origin "$PUBLISH_REF"
+            git rebase FETCH_HEAD
+          done
+          exit 1
 
       - name: Record published version and commit
-        if: steps.bump.outputs.released == 'true'
+        if: steps.claim.outputs.claimed == 'true'
         id: published
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}

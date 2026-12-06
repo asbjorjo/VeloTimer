@@ -77,14 +77,23 @@ public static class NotificationRoutes
     public const string Administration = "/api/admin/notifications";
     public const string AdministrationItem = "/api/admin/notifications/{id:guid}";
     public const string End = "/api/admin/notifications/{id:guid}/end";
+    /// <summary>Service clients send a notice to one user (idempotent on the id the caller chooses).</summary>
+    public const string SendToUser = "/api/system/notifications/{id:guid}";
+    /// <summary>Open facility notices, for the Facilities deletion check.</summary>
+    public const string FacilityDependencies = "/api/notifications/references/facilities/{id:guid}/dependencies";
+    /// <summary>Query parameter of <see cref="Active"/>, repeatable: facilities whose notices to include with the global ones.</summary>
+    public const string FacilityQuery = "facilityId";
 }
 
-/// <summary>Use the existing permission transformation; no new Administrator role.</summary>
+/// <summary>
+/// The shared Access policy for notification administration: notifications.manage anywhere. Platform holders manage
+/// every notice; facility holders (facility admins) manage their facilities' notices only.
+/// </summary>
 public static class NotificationAuthorization
 {
     public const string AdministrationPolicy = "Notifications.Admin";
-    public const string GlobalAdministrationPermission = "velotime.admin";
-    public const string PermissionClaimType = "velotime_permission";
+    /// <summary>notifications.send on the platform: service clients sending a notice to one user.</summary>
+    public const string SendPolicy = "Notifications.Send";
 }
 
 public static class NotificationLimits
@@ -96,6 +105,8 @@ public static class NotificationLimits
     /// <summary>Upper bound on the unpaged active list; more is logged as a warning and truncated.</summary>
     public const int MaximumActive = 50;
     public const int HideForDaySeconds = 86_400;
+    /// <summary>At most this many facilities per active-list read; extra ids are ignored.</summary>
+    public const int MaximumFacilities = 10;
 }
 
 /// <summary>ProblemDetails extension "code" values.</summary>

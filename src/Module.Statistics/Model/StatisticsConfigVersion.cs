@@ -17,6 +17,8 @@ namespace VeloTime.Module.Statistics.Model;
 public class StatisticsConfigVersion
 {
     public Guid Id { get; init; }
+    /// <summary>Compact surrogate key that entries store instead of <see cref="Id"/>. Database-generated.</summary>
+    public int Key { get; set; }
     public Guid StatisticsItemConfigId { get; init; }
     public StatisticsItemConfig StatisticsItemConfig { get; init; } = null!;
     public Guid StatisticsItemId { get; init; }
@@ -42,6 +44,8 @@ public class StatisticsConfigVersion
     public Guid? ParentConfigId { get; init; }
     /// <summary>Multi only.</summary>
     public int? Repetitions { get; init; }
+    /// <summary>Multi only; see <see cref="MultiStatisticsItemConfig.SessionBestOnly"/>.</summary>
+    public bool SessionBestOnly { get; init; }
 
     public bool Contains(DateTime instant) =>
         (ValidFromUtc is not { } from || from <= instant) && (ValidToUtc is not { } to || instant < to);

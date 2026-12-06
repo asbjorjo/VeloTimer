@@ -53,6 +53,10 @@ Task<DisplayPreferenceDTO> GetAsync(
 Task<DisplayPreferenceDTO> SetAsync(
     string issuer, string subject, UpdateDisplayPreferenceRequest request,
     CancellationToken cancellationToken = default);
+
+Task<DisplayPreferenceDTO> SetThemeModeAsync(
+    string issuer, string subject, string? themeMode,
+    CancellationToken cancellationToken = default);
 ```
 
 `DisplayPreferenceService` is registered as a scoped concrete service by
@@ -60,6 +64,14 @@ Task<DisplayPreferenceDTO> SetAsync(
 are no-tracking and return `m` / `km/h` / `browser` / null when no row exists;
 this default is not persisted. Writes replace the complete snapshot and return
 that submitted value without rereading. They do not update language preferences.
+
+The theme mode (`themeMode`: `system`, `light` or `dark`, null when never chosen)
+lives on the same row but has its own write, `SetThemeModeAsync`
+(`PUT /api/profiles/me/preferences/display/theme` with `{"themeMode":"dark"}`).
+A snapshot write never changes it, and a theme write never changes the units and
+time settings; both return the whole snapshot. A first theme write inserts the
+default units and time settings. Null tells the WebUI to keep the browser's own
+cookie choice, like an unset language preference (issue #182).
 
 Distance codes are exactly `m` or `ft`; speed codes are exactly `km/h`, `mph`,
 or `m/s`; time modes are exactly `browser`, `utc`, or `timeZone`. Browser and
@@ -92,7 +104,16 @@ a check constraint accepting only the two canonical languages. The following
 `20261031115140_display_preference` migration creates
 `profiles.display_preference` with exact-collation issuer/subject keys,
 supported-code checks, and a time-mode / time-zone nullability check. It performs
-no backfill and leaves the language table untouched. EF migration history uses `ef.__ef_migrations_history`, matching shared storage
+no backfill and leaves the language table untouched.
+`20261130073712_AddDisplayPreferenceThemeMode` adds the nullable `theme_mode`
+column with a check for the three modes; existing rows read as never chosen.
+`20261130122317_AddDisplayPreferenceHourCycle` adds the nullable `hour_cycle`
+column (`h12` 12-hour, `h23` 24-hour, null follows the date/time culture). It is
+part of the display snapshot (`UpdateDisplayPreferenceRequest.HourCycle`), so a
+snapshot write that omits it resets it to null; theme writes keep it.
+`AddDisplayPreferenceDateFormat` adds the nullable `date_format` column the same
+way (`yyyy-MM-dd`, `dd.MM.yyyy`, `dd/MM/yyyy`, `MM/dd/yyyy`; null follows the
+date/time culture). EF migration history uses `ef.__ef_migrations_history`, matching shared storage
 registration. There is no seed, backfill, cross-service access, audit history, or
 outbox event.
 The current common base context does not generate row-history tables.

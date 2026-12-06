@@ -23,6 +23,58 @@ namespace VeloTime.Module.Timing.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("VeloTime.Module.Timing.Model.AgentCredential", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("InstallationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("installation_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<string>("SecretHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("secret_hash");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_agent_credential");
+
+                    b.HasIndex("SecretHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_agent_credential_secret_hash");
+
+                    b.HasIndex("InstallationId", "Kind")
+                        .HasDatabaseName("ix_agent_credential_installation_id_kind");
+
+                    b.ToTable("agent_credential", "timing");
+                });
+
             modelBuilder.Entity("VeloTime.Module.Timing.Model.Installation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -39,6 +91,12 @@ namespace VeloTime.Module.Timing.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("agent_id");
+
+                    b.Property<string>("AgentStatus")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("agent_status");
 
                     b.Property<string>("AgentType")
                         .HasColumnType("text")
@@ -75,6 +133,10 @@ namespace VeloTime.Module.Timing.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_installation");
+
+                    b.HasIndex("AgentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_installation_agent_id");
 
                     b.ToTable("installation", "timing");
                 });
@@ -736,6 +798,16 @@ namespace VeloTime.Module.Timing.Migrations
                     b.ToTable("transponder", "timing");
 
                     b.HasDiscriminator().HasValue(1);
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Timing.Model.AgentCredential", b =>
+                {
+                    b.HasOne("VeloTime.Module.Timing.Model.Installation", null)
+                        .WithMany()
+                        .HasForeignKey("InstallationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_agent_credential_installation_installation_id");
                 });
 
             modelBuilder.Entity("VeloTime.Module.Timing.Model.InstallationFacilityAssignment", b =>

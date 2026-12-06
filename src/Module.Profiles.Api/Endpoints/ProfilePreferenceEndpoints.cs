@@ -43,6 +43,13 @@ internal static class ProfilePreferenceEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
+        endpoints.MapPut(ProfilePreferenceRoutes.UpdateThemeMode, UpdateThemeMode)
+            .RequireAuthorization()
+            .WithName("UpdateThemePreference")
+            .WithSummary("Set the authenticated user's theme mode without changing other display preferences")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
         endpoints.MapGet(ProfilePreferenceRoutes.HomeFacility, GetHomeFacility)
             .RequireAuthorization()
             .WithName("GetHomeFacilityPreference")
@@ -165,6 +172,33 @@ internal static class ProfilePreferenceEndpoints
         return TypedResults.Ok(preference);
     }
 
+    private static async Task<Results<Ok<DisplayPreferenceDTO>, ProblemHttpResult>> UpdateThemeMode(
+        ClaimsPrincipal user,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] UpdateThemePreferenceRequest? request,
+        DisplayPreferenceService preferences,
+        HybridCache cache,
+        ICacheInvalidationOperations invalidation,
+        ILogger<Program> logger,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetIdentity(user, out var issuer, out var subject))
+        {
+            return InvalidIdentity<DisplayPreferenceDTO>();
+        }
+
+        if (!ProfileThemeModeCodes.IsSupportedMode(request?.ThemeMode))
+        {
+            return PreferenceProblem("Invalid theme mode", "Theme mode must be exactly 'system', 'light', or 'dark'.",
+                ProfilePreferenceErrorCodes.InvalidThemeMode);
+        }
+
+        var preference = await preferences.SetThemeModeAsync(issuer, subject, request!.ThemeMode, cancellationToken);
+        await ProfilePreferenceCache.InvalidateAsync(
+            cache, invalidation, logger, ProfilePreferenceCache.DisplayPreferenceKey(issuer, subject),
+            nameof(UpdateThemeMode));
+        return TypedResults.Ok(preference);
+    }
+
     private static Ok<IReadOnlyList<TimeZoneOptionDTO>> GetTimeZones() => TypedResults.Ok(TimeZones);
 
     private static ProblemHttpResult? ValidateDisplayPreference(UpdateDisplayPreferenceRequest? request)
@@ -203,6 +237,16 @@ internal static class ProfilePreferenceEndpoints
         if (!ProfileDateTimeCultureCodes.IsSupportedPreference(request.DateTimeCulture))
         {
             return PreferenceProblem("Invalid date/time culture", "Date/time culture must be null or exactly 'browser', 'en', or 'nb-NO'.", ProfilePreferenceErrorCodes.InvalidDateTimeCulture);
+        }
+
+        if (!ProfileHourCycleCodes.IsSupportedPreference(request.HourCycle))
+        {
+            return PreferenceProblem("Invalid hour cycle", "Hour cycle must be null or exactly 'h12' or 'h23'.", ProfilePreferenceErrorCodes.InvalidHourCycle);
+        }
+
+        if (!ProfileDateFormatCodes.IsSupportedPreference(request.DateFormat))
+        {
+            return PreferenceProblem("Invalid date format", "Date format must be null or exactly 'yyyy-MM-dd', 'dd.MM.yyyy', 'dd/MM/yyyy' or 'MM/dd/yyyy'.", ProfilePreferenceErrorCodes.InvalidDateFormat);
         }
 
         return null;

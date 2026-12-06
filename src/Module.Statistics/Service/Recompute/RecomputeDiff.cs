@@ -96,8 +96,8 @@ public static class RecomputeDiff
     private static bool IsManual(StatisticsEntry entry) => entry.InvalidReason == StatisticsEntryInvalidReason.ManuallyInvalidated;
 
     private static bool SameMeasurement(StatisticsEntry a, StatisticsEntry b) =>
-        a.StatisticsItemConfigId == b.StatisticsItemConfigId && a.TransponderId == b.TransponderId
-        && a.FacilityId == b.FacilityId && a.TimeStart == b.TimeStart && a.TimeEnd == b.TimeEnd
+        a.StatisticsItemConfigKey == b.StatisticsItemConfigKey && a.TransponderId == b.TransponderId
+        && a.FacilityKey == b.FacilityKey && a.TimeStart == b.TimeStart && a.TimeEnd == b.TimeEnd
         && a.Duration == b.Duration && a.DistanceMetres == b.DistanceMetres && a.Speed.Equals(b.Speed);
 
     private static ManualDecisionReview Review(StatisticsEntry entry, ManualDecisionReviewOutcome outcome, DateTime now) => new()
@@ -106,9 +106,9 @@ public static class RecomputeDiff
         EntryId = entry.Id,
         Outcome = outcome,
         TransponderId = entry.TransponderId,
-        StatisticsItemId = entry.StatisticsItemId,
-        StatisticsItemConfigId = entry.StatisticsItemConfigId,
-        FacilityId = entry.FacilityId,
+        StatisticsItemKey = entry.StatisticsItemKey,
+        StatisticsItemConfigKey = entry.StatisticsItemConfigKey,
+        FacilityKey = entry.FacilityKey,
         TimeStart = entry.TimeStart,
         TimeEnd = entry.TimeEnd,
         Duration = entry.Duration,
@@ -133,7 +133,7 @@ public static class RecomputeDiff
         Set(to.CourseLayoutId, from.CourseLayoutId, v => to.CourseLayoutId = v);
         Set(to.ClosedLoopDistanceMetres, from.ClosedLoopDistanceMetres, v => to.ClosedLoopDistanceMetres = v);
         Set(to.Speed, from.Speed, v => to.Speed = v);
-        Set(to.FacilityId, from.FacilityId, v => to.FacilityId = v);
+        Set(to.FacilityKey, from.FacilityKey, v => to.FacilityKey = v);
         Set(to.SessionId, from.SessionId, v => to.SessionId = v);
         return changed;
 
@@ -173,8 +173,8 @@ public static class RecomputeDiff
 
     private static bool Copy(StatisticsEntry from, StatisticsEntry to)
     {
-        if (from.TransponderId != to.TransponderId || from.StatisticsItemConfigId != to.StatisticsItemConfigId
-            || from.StatisticsItemId != to.StatisticsItemId)
+        if (from.TransponderId != to.TransponderId || from.StatisticsItemConfigKey != to.StatisticsItemConfigKey
+            || from.StatisticsItemKey != to.StatisticsItemKey)
             throw new InvalidOperationException($"Statistics entry {to.Id} changed its identity.");
         var changed = false;
         Set(to.TimeStart, from.TimeStart, v => to.TimeStart = v);
@@ -182,16 +182,17 @@ public static class RecomputeDiff
         Set(to.Duration, from.Duration, v => to.Duration = v);
         Set(to.Speed, from.Speed, v => to.Speed = v);
         Set(to.DistanceMetres, from.DistanceMetres, v => to.DistanceMetres = v);
-        Set(to.FacilityId, from.FacilityId, v => to.FacilityId = v);
+        Set(to.FacilityKey, from.FacilityKey, v => to.FacilityKey = v);
         Set(to.SessionId, from.SessionId, v => to.SessionId = v);
         Set(to.RequiredCoursePointsSatisfied, from.RequiredCoursePointsSatisfied, v => to.RequiredCoursePointsSatisfied = v);
         Set(to.IsValid, from.IsValid, v => to.IsValid = v);
+        Set(to.DernyPaced, from.DernyPaced, v => to.DernyPaced = v);
         Set(to.InvalidReason, from.InvalidReason, v => to.InvalidReason = v);
         Set(to.ManualInvalidationChangedByUserId, from.ManualInvalidationChangedByUserId, v => to.ManualInvalidationChangedByUserId = v);
         Set(to.ManualInvalidationChangedAtUtc, from.ManualInvalidationChangedAtUtc, v => to.ManualInvalidationChangedAtUtc = v);
         Set(to.ManualInvalidationNote, from.ManualInvalidationNote, v => to.ManualInvalidationNote = v);
         Set(to.StatsProfileUserId, from.StatsProfileUserId, v => to.StatsProfileUserId = v);
-        Set(to.StatisticsConfigVersionId, from.StatisticsConfigVersionId, v => to.StatisticsConfigVersionId = v);
+        Set(to.StatisticsConfigVersionKey, from.StatisticsConfigVersionKey, v => to.StatisticsConfigVersionKey = v);
         return changed;
 
         void Set<T>(T current, T value, Action<T> assign)

@@ -23,6 +23,8 @@ using Yarp.ReverseProxy.Transforms;
 using VeloTime.Module.Profiles.Client;
 using VeloTime.WebUI.Mud.Notifications;
 using VeloTime.WebUI.Mud.Privacy;
+using VeloTime.WebUI.Mud.Displays;
+using VeloTime.WebUI.Mud.Access;
 
 const string VELOTIME_OIDC_SCHEME = "VeloTimeOIDC";
 
@@ -134,16 +136,20 @@ builder.Services
     .AddDefaultAccessTokenResiliency()
     .AddUserAccessTokenHandler();
 
+// User directory reads (owner names, grant by email) use the frontend's own service account, so administrators need
+// no Keycloak roles: the BFF checks AccessPolicies before every lookup (api/access-contract.md "User directory").
+builder.AddUserDirectoryIdentity();
 builder.Services
     .AddHttpClient<VeloTime.WebUI.KeycloakAdmin.IKeycloakAdminClient, VeloTime.WebUI.KeycloakAdmin.KeycloakAdminClient>(client =>
         client.BaseAddress = new Uri("https+http://keycloak/"))
     .AddDefaultAccessTokenResiliency()
-    .AddUserAccessTokenHandler();
+    .AddClientCredentialsTokenHandler(UserDirectoryIdentity.ClientName);
 
 builder.Services
     .AddFacilitiesClient()
     .AddDefaultAccessTokenResiliency()
     .AddUserAccessTokenHandler();
+builder.Services.AddFacilityVisibility();
 builder.Services
     .AddStatisticsClient()
     .AddDefaultAccessTokenResiliency()
@@ -169,15 +175,32 @@ builder.Services.AddScoped<IAuthDebugService, AuthDebugService>();
 builder.Services.AddScoped<IFacilityService, FacilityService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<IRiderSessionService, RiderSessionService>();
+// The live stream stays open for hours: no resilience handler (its total timeout would end it) and no client timeout.
+// RemoveAllResilienceHandlers is experimental, but the only way to drop the default handler from one client.
+#pragma warning disable EXTEXP0001
+builder.Services
+    .AddHttpClient(RiderLiveService.HttpClientName, client =>
+    {
+        client.BaseAddress = new("https+http://module-statistics-api");
+        client.Timeout = Timeout.InfiniteTimeSpan;
+    })
+    .RemoveAllResilienceHandlers()
+    .AddUserAccessTokenHandler();
+#pragma warning restore EXTEXP0001
+builder.Services.AddScoped<IRiderLiveService, RiderLiveService>();
 builder.Services.AddScoped<IStatisticsAdministrationService, StatisticsAdministrationService>();
 builder.Services.AddScoped<ITransponderManagementService, TransponderManagementService>();
 builder.Services.AddScoped<ITransponderOwnerService, TransponderOwnerService>();
 builder.Services.AddScoped<ITransponderStatusService, TransponderStatusService>();
 builder.Services.AddScoped<IInfrastructureAdministrationService, InfrastructureAdministrationService>();
 builder.Services.AddScoped<ILoopHealthAdministrationService, LoopHealthAdministrationService>();
+builder.Services.AddScoped<ITranspondersSeenService, TranspondersSeenService>();
+builder.Services.AddScoped<IDernyTransponderService, DernyTransponderService>();
 builder.Services.AddScoped<IAdminLookupService, AdminLookupService>();
 builder.Services.AddScoped<ITimingService, TimingService>();
 builder.AddWebUiNotifications();
+builder.AddWebUiDisplays();
+builder.AddWebUiAccess();
 
 var app = builder.Build();
 
@@ -209,6 +232,8 @@ app.UseRequestLocalization();
 app.UseAuthorization();
 app.UseAntiforgery();
 
+// Kubernetes readiness and liveness probes (docs/production-cluster-plan.md Part 2).
+app.MapDefaultEndpoints();
 app.MapStaticAssets();
 
 app.MapRazorComponents<App>()
@@ -219,6 +244,9 @@ app.MapRazorComponents<App>()
 app.MapGroup("/authentication").MapLoginAndLogout();
 app.MapBffEndpoints();
 app.MapNotificationBffEndpoints();
+app.MapDisplayScreenEndpoints();
+app.MapDisplayAdministrationBffEndpoints();
+app.MapAccessBffEndpoints();
 app.MapLanguageSelectionEndpoints();
 app.MapCookieConsentEndpoints();
 

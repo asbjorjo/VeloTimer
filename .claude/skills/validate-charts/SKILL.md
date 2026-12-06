@@ -1,11 +1,11 @@
 ---
 name: validate-charts
-description: Validate VeloTimer Helm charts locally the way charts CI does (dependency update, lint, template, and the Python chart tests). Use after changing anything under charts/, src/MessageBus.Topology/topology.json, or chart-facing image or config values. Chart CI runs only for master, so v2 changes are not validated otherwise.
+description: Validate VeloTimer Helm charts locally the way charts CI does (dependency update, lint, template, and the Python chart tests). Use after changing anything under charts/, src/MessageBus.Topology/topology.json, or chart-facing image or config values. The CI charts job runs the same checks on every pull request.
 ---
 
 # Validate Helm charts
 
-Four charts live in `charts/`: `velotime-library` (shared templates), `velotime-bootstrap`, `velotime-migration`, and `velotime` (application, including the Service Bus topology hook). `charts/tests/` holds Python `unittest` regression tests that render the charts with `helm template`.
+Three charts live in `charts/`: `velotime-library` (shared templates), `velotime-migration`, and `velotime` (application, including the Service Bus topology, schema migration and optional bootstrap hooks). `charts/tests/` holds Python `unittest` regression tests that render the charts with `helm template`.
 
 ## Steps
 
@@ -18,14 +18,14 @@ helm repo list 2>/dev/null | grep -q '^valkey' || helm repo add valkey https://v
 for chart in charts/velotime/charts/*/ charts/velotime-migration/charts/*/; do
   helm dependency update "$chart"
 done
-for chart in velotime-library velotime-bootstrap velotime-migration velotime; do
+for chart in velotime-library velotime-migration velotime; do
   helm dependency update "charts/$chart"
 done
 
-for chart in velotime-library velotime-bootstrap velotime-migration velotime; do
+for chart in velotime-library velotime-migration velotime; do
   helm lint "charts/$chart"
 done
-for chart in velotime-bootstrap velotime-migration velotime; do
+for chart in velotime-migration velotime; do
   helm template "$chart" "charts/$chart" > /dev/null
 done
 
@@ -41,6 +41,7 @@ Run a single test module with `-p 'test_messagebus_topology.py'`.
 
 - `test_messagebus_topology.py`: the hook Job ordering, secret handling, schema validation, and that the `messageBusTopology` defaults in `charts/velotime/values.yaml` equal `src/MessageBus.Topology/topology.json`.
 - `test_migration_hooks.py`: the ordering and failure behavior of the schema-migration hooks.
+- `test_bootstrap_hook.py`: the optional seed-data hook runs after every migration hook.
 - `test_*_messagebus.py`, `test_notifications_platform.py`: per-service wiring, images, and runtime dependencies.
 
 ## Also check

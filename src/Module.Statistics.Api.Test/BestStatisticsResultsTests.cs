@@ -58,7 +58,9 @@ public sealed class BestStatisticsResultsTests(StatisticsApiFactory factory) : I
         Assert.Equal(3, Assert.Single(await Get($"facilityId={OtherFacility}")).Duration.TotalSeconds);
         Assert.Equal(1, Assert.Single(await Get($"to={Uri.EscapeDataString(lower.ToString("O"))}")).Duration.TotalSeconds);
         Assert.Equal(2, Assert.Single(await Get($"facilityId={Facility}&from={Uri.EscapeDataString(Now.ToString("O"))}")).Duration.TotalSeconds);
-        Assert.Empty(await Get($"facilityId={Guid.NewGuid()}"));
+        var empty = Guid.NewGuid();
+        factory.Visibility.WebsiteUntil[empty] = DateTimeOffset.UtcNow.AddDays(1);
+        Assert.Empty(await Get($"facilityId={empty}"));
     }
 
     [Fact]
@@ -150,7 +152,7 @@ public sealed class BestStatisticsResultsTests(StatisticsApiFactory factory) : I
             Id = Guid.NewGuid(), StatisticsItem = item, CoursePointStart = Guid.NewGuid(), CoursePointEnd = Guid.NewGuid()
         },
         StatsProfile = profile ?? new StatsProfile { UserId = Guid.NewGuid(), ProfileName = "Public rider" },
-        TransponderId = Guid.NewGuid(), FacilityId = facility ?? Facility,
+        TransponderId = Guid.NewGuid(), Facility = new() { Id = facility ?? Facility },
         TimeStart = end.AddSeconds(-seconds), TimeEnd = end,
         Duration = TimeSpan.FromSeconds(seconds), Speed = item.Distance / seconds
     };
@@ -158,7 +160,7 @@ public sealed class BestStatisticsResultsTests(StatisticsApiFactory factory) : I
     private static StatisticsEntry CopyWithoutProfile(StatisticsEntry entry) => new()
     {
         Id = entry.Id, StatisticsItem = entry.StatisticsItem, StatisticsItemConfig = entry.StatisticsItemConfig,
-        TransponderId = entry.TransponderId, FacilityId = entry.FacilityId,
+        TransponderId = entry.TransponderId, Facility = new() { Id = entry.Facility.Id },
         TimeStart = entry.TimeStart, TimeEnd = entry.TimeEnd, Duration = entry.Duration, Speed = entry.Speed
     };
 }

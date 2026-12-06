@@ -18,19 +18,27 @@ using VeloTime.Module.Timing.Storage;
 using VeloTime.Module.Common;
 using ZiggyCreatures.Caching.Fusion;
 using ZiggyCreatures.Caching.Fusion.Serialization.SystemTextJson;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Timing.Api.Test;
 
-public sealed class TimingApiFactory : WebApplicationFactory<Program>
+public class TimingApiFactory : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection connection = new("Data Source=:memory:");
     public TestReferences References { get; } = new();
     public RecordingOwnershipMessageBus Messages { get; } = RecordingOwnershipMessageBus.Create();
     public TestClock Clock { get; } = new();
+    public const string AgentTokenNamespace = "velotime-test.servicebus.windows.net";
+    // Test-only signing keys, built at run time so they don't read as committed secrets.
+    public static readonly string AgentTokenSendKey = Convert.ToBase64String("send-key-for-tests"u8);
+    public static readonly string AgentTokenListenKey = Convert.ToBase64String("listen-key-for-tests"u8);
     private string? postgresAdminConnectionString;
     private string? postgresTestConnectionString;
     private string? postgresTestDatabase;
     private bool postgresSchemaCreated;
+
+    /// <summary>The admin connection for a disposable PostgreSQL test database; SQLite in memory when unset.</summary>
+    protected virtual string? PostgresAdminConnectionString => IntegrationEnvironment.Get("VELOTIME_TEST_POSTGRES");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -40,10 +48,14 @@ public sealed class TimingApiFactory : WebApplicationFactory<Program>
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:velotimedb"] = "Host=localhost;Database=timing-tests;Username=test;Password=test",
-            ["ConnectionStrings:cache"] = "localhost:6379"
+            ["ConnectionStrings:cache"] = "localhost:6379",
+            ["ConnectionStrings:AgentTokenSend"] = $"Endpoint=sb://{AgentTokenNamespace}/;SharedAccessKeyName=agent-token-send;SharedAccessKey={AgentTokenSendKey}",
+            ["ConnectionStrings:AgentTokenListen"] = $"Endpoint=sb://{AgentTokenNamespace}/;SharedAccessKeyName=agent-token-listen;SharedAccessKey={AgentTokenListenKey}"
         }));
         builder.ConfigureServices(services =>
         {
+            // Access snapshots from the test principal (former realm roles and permission claims).
+            services.UseLegacyTestAccess();
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
             services.RemoveAll<TimingDbContext>();
@@ -52,7 +64,7 @@ public sealed class TimingApiFactory : WebApplicationFactory<Program>
             services.AddDbContext<TimingDbContext>(options =>
             {
                 if (postgresTestConnectionString is null) options.UseSqlite(connection);
-                else options.UseNpgsql(postgresTestConnectionString);
+                else options.UseNpgsql(postgresTestConnectionString).UseSnakeCaseNamingConvention();
             });
 
             foreach (var descriptor in services.Where(descriptor => descriptor.ServiceType == typeof(IHostedService)
@@ -86,7 +98,7 @@ public sealed class TimingApiFactory : WebApplicationFactory<Program>
         References.Dependencies = 0;
         References.Unavailable = false;
         Messages.Reset();
-        var postgres = Environment.GetEnvironmentVariable("VELOTIME_TEST_POSTGRES");
+        var postgres = PostgresAdminConnectionString;
         if (!string.IsNullOrWhiteSpace(postgres) && postgresTestDatabase is null)
         {
             postgresAdminConnectionString = postgres;

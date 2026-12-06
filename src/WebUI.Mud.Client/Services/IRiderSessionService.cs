@@ -2,26 +2,40 @@ using VeloTime.Module.Statistics.Interface.Data;
 
 namespace VeloTime.WebUI.Mud.Client.Services;
 
-/// <summary>The signed-in rider's own riding sessions (docs/rider-sessions-plan.md). Quantities are SI units.</summary>
+/// <summary>
+/// Riding sessions (docs/rider-sessions-plan.md). <c>riderId</c> null means the signed-in rider's own sessions
+/// (<c>/me</c>); a rider id reads that rider's sessions as their coach (api/access-contract.md "Coach access (phase 3)"),
+/// read-only. Quantities are SI units.
+/// </summary>
 public interface IRiderSessionService
 {
-    Task<RiderSessionsPageDTO> ListAsync(Guid? facilityId, DateTimeOffset? from, DateTimeOffset? to, int offset, int pageSize,
+    Task<RiderSessionsPageDTO> ListAsync(Guid? riderId, Guid? facilityId, DateTimeOffset? from, DateTimeOffset? to, int offset, int pageSize,
         CancellationToken cancellationToken = default);
 
     /// <summary>The session, or null when it is unknown or another rider's.</summary>
-    Task<RiderSessionDetailDTO?> GetAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<RiderSessionDetailDTO?> GetAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<RiderSessionEntryDTO>> GetEntriesAsync(Guid id, Guid? statisticsItemId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<RiderSessionEntryDTO>> GetEntriesAsync(Guid? riderId, Guid id, Guid? statisticsItemId, CancellationToken cancellationToken = default);
 
-    Task<RiderSessionSamplesDTO> GetSamplesAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>The rider's best per session for one item over their latest sessions, oldest first.</summary>
-    Task<RiderItemTrendDTO> GetTrendAsync(Guid statisticsItemId, int limit, CancellationToken cancellationToken = default);
+    Task<RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default);
 
     /// <summary>The rider's selected statistics items in their order; empty means every item ridden.</summary>
-    Task<IReadOnlyList<Guid>> GetSelectedItemsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Guid>> GetSelectedItemsAsync(Guid? riderId, CancellationToken cancellationToken = default);
 
+    /// <summary>Replaces the signed-in rider's own selection (coaches cannot edit it, decision 5).</summary>
     Task<IReadOnlyList<Guid>> SaveSelectedItemsAsync(IReadOnlyList<Guid> statisticsItemIds, CancellationToken cancellationToken = default);
+
+    /// <summary>A coached rider's profile name for the switcher, or null when the rider has no statistics profile.</summary>
+    Task<RiderProfileDTO?> GetRiderProfileAsync(Guid riderId, CancellationToken cancellationToken = default);
+
+    /// <summary>The rider's all-time best per statistics item and their lap count.</summary>
+    Task<RiderPersonalBestsDTO> GetPersonalBestsAsync(Guid? riderId, CancellationToken cancellationToken = default);
+
+    /// <summary>The rider's best results for one item that do not overlap in time, best first.</summary>
+    Task<RiderItemTopResultsDTO> GetTopResultsAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Shared routes and query building for the BFF and its browser client.</summary>
@@ -30,19 +44,57 @@ public static class RiderSessionRoutes
     public const string Sessions = "api/me/sessions";
     public const string SelectedItems = "api/me/session-items";
     public const int TrendSessions = 30;
+    public const int PageSize = 20;
+    public const int TopResults = 10;
+    public const int MaxTopResults = 50;
 
-    public static string TrendUrl(Guid statisticsItemId, int limit) => $"api/me/items/{statisticsItemId:D}/session-bests?limit={limit}";
+    /// <summary>The query parameter that carries a coached rider on the My riding pages.</summary>
+    public const string RiderQuery = "rider";
+
+    /// <summary><c>api/me</c> for the signed-in rider, <c>api/riders/{riderId}</c> for a coached rider.</summary>
+    public static string Root(Guid? riderId) => riderId is { } rider ? $"api/riders/{rider:D}" : "api/me";
+
+    public static string SessionsUrl(Guid? riderId) => $"{Root(riderId)}/sessions";
+
+    public static string SelectedItemsUrl(Guid? riderId) => $"{Root(riderId)}/session-items";
+
+    public static string ProfileUrl(Guid riderId) => $"{Root(riderId)}/profile";
+
+    public static string TrendUrl(Guid statisticsItemId, int limit, Guid? riderId = null) =>
+        $"{Root(riderId)}/items/{statisticsItemId:D}/session-bests?limit={limit}";
+
+    public static string PersonalBestsUrl(Guid? riderId) => $"{Root(riderId)}/personal-bests";
+
+    public static string TopResultsUrl(Guid statisticsItemId, int limit, Guid? riderId = null) =>
+        $"{Root(riderId)}/items/{statisticsItemId:D}/personal-bests?limit={limit}";
+
+    /// <summary>The personal bests page, for the signed-in rider or a coached rider.</summary>
+    public static string PersonalBestsPage(Guid? riderId) => riderId is { } rider ? $"personal-bests?{RiderQuery}={rider:D}" : "personal-bests";
 
     /// <summary>The session's results as CSV, served by the BFF as a file download.</summary>
-    public static string CsvUrl(Guid sessionId) => $"{Sessions}/{sessionId:D}/entries.csv";
-    public const int PageSize = 20;
+    public static string CsvUrl(Guid sessionId, Guid? riderId = null) => $"{SessionsUrl(riderId)}/{sessionId:D}/entries.csv";
 
-    public static string ListUrl(Guid? facilityId, DateTimeOffset? from, DateTimeOffset? to, int offset, int pageSize)
+    /// <summary>The session as an activity file (<c>fit</c> or <c>tcx</c>) for Strava, Garmin and other training logs
+    /// (docs/session-export-plan.md), served by the BFF as a file download.</summary>
+    public static string ActivityUrl(Guid sessionId, string format, Guid? riderId = null) =>
+        $"{SessionsUrl(riderId)}/{sessionId:D}/activity.{format}";
+
+    public static string ListUrl(Guid? facilityId, DateTimeOffset? from, DateTimeOffset? to, int offset, int pageSize, Guid? riderId = null)
     {
         var query = new List<string> { $"offset={offset}", $"pageSize={pageSize}" };
         if (facilityId is { } facility) query.Add($"facilityId={facility:D}");
         if (from is { } start) query.Add($"from={Uri.EscapeDataString(start.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture))}");
         if (to is { } end) query.Add($"to={Uri.EscapeDataString(end.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture))}");
-        return $"{Sessions}?{string.Join('&', query)}";
+        return $"{SessionsUrl(riderId)}?{string.Join('&', query)}";
     }
+
+    /// <summary>The session list page, for the signed-in rider or a coached rider.</summary>
+    public static string ListPage(Guid? riderId) => riderId is { } rider ? $"sessions?{RiderQuery}={rider:D}" : "sessions";
+
+    /// <summary>A session detail page, keeping the coached rider in the URL.</summary>
+    public static string DetailPage(Guid sessionId, Guid? riderId) =>
+        riderId is { } rider ? $"sessions/{sessionId:D}?{RiderQuery}={rider:D}" : $"sessions/{sessionId:D}";
+
+    /// <summary>The rider id in a <c>?rider=</c> query value, or null for the signed-in rider.</summary>
+    public static Guid? ParseRider(string? value) => Guid.TryParse(value, out var rider) && rider != Guid.Empty ? rider : null;
 }

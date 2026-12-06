@@ -1,0 +1,16 @@
+@namespace VeloTime.WebUI.Mud.Client.Components.Displays
+@using VeloTime.Module.Displays.Interface.Data
+@* Riding activity in the period as four stat tiles. *@
+<div class="vt-display-tiles">
+    <StatTile Class="vt-display-tile" Tone="StatusTone.Live" Label="@Format["ScreenActivityOnTrack"]" Value="@Format.Count(Data.ActiveNow)" />
+    <StatTile Class="vt-display-tile" Label="@Format["ScreenActivitySessions"]" Value="@Format.Count(Data.Sessions)" />
+    <StatTile Class="vt-display-tile" Label="@Format["ScreenActivityRiders"]" Value="@Format.Count(Data.Riders)" />
+    <StatTile Class="vt-display-tile" Label="@Format["ScreenActivityDistance"]" Value="@Distance.Value" Unit="@Distance.Unit" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DisplayActivityDTO Data { get; set; } = default!;
+    [Parameter, EditorRequired] public DisplayFormat Format { get; set; } = default!;
+
+    private (string Value, string Unit) Distance => Format.DistanceParts(Data.DistanceMetres);
+}

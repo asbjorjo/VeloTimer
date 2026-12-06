@@ -206,6 +206,9 @@ public sealed class PassingReplayService(
     private sealed class Progress(DateTimeOffset start)
     {
         public DateTimeOffset LastReport { get; set; } = start;
+
+        /// <summary>Earliest start of the next chunk under <see cref="ReplayOptions.MaxPassingsPerSecond"/>.</summary>
+        public DateTimeOffset NextChunkAt { get; set; } = start;
     }
 
     private int ChunkSize => Math.Max(1, options.Value.ChunkSize);
@@ -216,7 +219,7 @@ public sealed class PassingReplayService(
         var afterId = request.CheckpointId ?? Guid.Empty;
         while (true)
         {
-            await WaitForOutboxAsync(request, cancellationToken);
+            await WaitForOutboxAsync(request, progress, cancellationToken);
             List<Passing> chunk;
             await using (var scope = scopes.CreateAsyncScope())
             {
@@ -251,7 +254,7 @@ public sealed class PassingReplayService(
 
         async Task FlushAsync(DateTime? checkpointTime)
         {
-            await WaitForOutboxAsync(request, cancellationToken);
+            await WaitForOutboxAsync(request, progress, cancellationToken);
             await PublishChunkAsync(request, chunk, storeIfAbsent: true, checkpointTime, null, rejectedSinceFlush, progress, cancellationToken);
             chunk.Clear();
             rejectedSinceFlush = 0;
@@ -380,12 +383,18 @@ public sealed class PassingReplayService(
         public string Reason { get; } = reason;
     }
 
-    /// <summary>Waits until the agent is not paused and the outbox has room for another chunk.</summary>
-    private async Task WaitForOutboxAsync(ReplayRequest request, CancellationToken cancellationToken)
+    /// <summary>
+    /// Waits until the agent is not paused, the replay is within <see cref="ReplayOptions.MaxPassingsPerSecond"/> and the
+    /// outbox has room for another chunk.
+    /// </summary>
+    private async Task WaitForOutboxAsync(ReplayRequest request, Progress progress, CancellationToken cancellationToken)
     {
         var maxPending = Math.Max(1, options.Value.MaxPendingOutbox ?? ChunkSize);
         cancellationToken.ThrowIfCancellationRequested();
         await HoldWhilePausedAsync(request, cancellationToken);
+        var early = progress.NextChunkAt - time.GetUtcNow();
+        if (early > TimeSpan.Zero)
+            await Task.Delay(early, time, cancellationToken);
         while (await backlog.PendingAsync(cancellationToken) > maxPending)
             await Task.Delay(options.Value.ChunkPause, time, cancellationToken);
         // A pause that arrived while the outbox drained.
@@ -436,6 +445,13 @@ public sealed class PassingReplayService(
         {
             (request.Read, request.Published, request.NewInAgentStore, request.Rejected, request.CheckpointTime, request.CheckpointId, request.UpdatedAtUtc) = before;
             throw;
+        }
+        // Pace the replay so it cannot fill the topic faster than the replay lane drains it.
+        if (options.Value.MaxPassingsPerSecond is > 0 and var rate && published > 0)
+        {
+            var now = time.GetUtcNow();
+            var from = progress.NextChunkAt > now - TimeSpan.FromSeconds(1) ? progress.NextChunkAt : now;
+            progress.NextChunkAt = from + TimeSpan.FromSeconds(published / (double)rate);
         }
         if (time.GetUtcNow() - progress.LastReport >= options.Value.ProgressInterval)
         {

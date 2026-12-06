@@ -17,6 +17,23 @@ discard restores the saved selection. Language changes reload the UI: the defaul
 follows that language, while explicit overrides remain in effect. Numeric input
 and output retain their existing formatting.
 
+**Clock** picks a 12- or 24-hour clock independently of the UI language and the
+date/time format: **Follow date and time format (default)**, **24-hour** or
+**12-hour (AM/PM)**, persisted as `hourCycle` `null`, `h23` or `h12` in the same
+snapshot. `ClockFormat.WithHourCycle` rewrites the short and long time patterns
+of the effective date/time culture (dates untouched), so every "t", "T", "g" and
+"G" format, the time pickers and the session and loop-health chart axes follow
+it.
+
+**Date format** likewise overrides only the numeric short date: **Follow date and
+time format (default)**, `2026-11-30` (ISO 8601), `30.11.2026`, `30/11/2026` or
+`11/30/2026`, persisted as `dateFormat` null, `yyyy-MM-dd`, `dd.MM.yyyy`,
+`dd/MM/yyyy` or `MM/dd/yyyy`. `ClockFormat.WithDateFormat` sets the culture's short
+date pattern (quoting `/`), so "d", "g", "G", date pickers and chart date labels
+follow it; written dates with month names ("D") keep the culture's wording.
+Signed out, the clock and date format follow the culture. Info screens (`/display/{slug}`)
+are facility-wide and keep their own fixed 24-hour clock.
+
 Named zones are searchable by IANA ID and catalogue label. Failed saves retain
 the draft and keep the previous settings effective. Retry or discard explicitly.
 Other unfinished editors keep a settings change pending until those edits are
@@ -41,6 +58,38 @@ reuse their exact canonical values. Preference changes do not navigate, reset
 paging, or change results. Durations/rolling observation windows are unchanged.
 Samples, public results, and best-results API speeds are **km/h**, not m/s.
 
+## Theme
+
+The System/Light/Dark choice lives in the `velotime-theme` cookie, with the
+resolved `velotime-dark` flag for the server's first paint (`wwwroot/theme.js`,
+`ThemeState`). Signed out, that is all. Signed in, the account's saved
+`themeMode` wins once display preferences load: `ThemeState.ApplySavedAsync`
+rewrites both cookies, so later first paints use it with no flash. A theme picked
+anywhere (top bar, side rail, Account) is saved to the account as well as the
+cookie. An account that never picked a theme (null) keeps the browser's cookie
+choice and is not overwritten by it, the same rule as language. A choice made in
+the current session beats a saved value that loads later; a failed save keeps
+the cookie choice.
+
+## What's new (release notes)
+
+**About → VeloTime** (`/about/velotime`) lists a hand-written "What's new" for
+riders, coaches and facility admins. It is not the Versionize `CHANGELOG.md`,
+which stays the developer record of commit subjects.
+
+The source is [About/ReleaseNotes.json](About/ReleaseNotes.json), embedded in the
+client assembly and read by `About/ReleaseNotes`. Each release is one day
+(`date`, newest first) with a short `title` and a list of `items`. Every title and
+item has `en` and `nb` text, and each item has an `audience`: `everyone`, `riders`,
+`coaches` or `admins`. Everyone sees every item; items for a group get a label.
+
+When a feature or fix that users will notice merges into `v2`, add an item to
+today's release (or a new release at the top) in the same pull request. Write one
+or two plain sentences that say what the user can do and where, in the app's own
+words (Today, My riding, Account), and leave out internal names, issue numbers and
+backend-only changes. `ReleaseNotesTests` checks both languages, the audiences and
+the date order.
+
 ## Implemented integration behavior
 
 `WebUI.Mud` registers scoped `DisplayPreferenceService` and
@@ -64,10 +113,11 @@ The preference BFF routes are in the cookie-authenticated `/api` group, return
 | --- | --- |
 | GET `/api/profile/preferences/display` | Return complete `DisplayPreferenceDTO`; an account without saved settings receives m/km/h/browser, null zone ID and null date/time override without an insert. |
 | PUT `/api/profile/preferences/display` | Accept complete `UpdateDisplayPreferenceRequest`, including nullable `dateTimeCulture`; return the successfully saved `DisplayPreferenceDTO` as 200 JSON. Browser/UTC mode clears the zone ID; named mode requires a supported IANA ID. |
+| PUT `/api/profile/preferences/display/theme` | Accept `UpdateThemePreferenceRequest` (`themeMode` exactly `system`, `light` or `dark`); save only the theme and return the whole saved `DisplayPreferenceDTO`. |
 | GET `/api/profile/preferences/time-zones` | Return the supported server catalogue as `TimeZoneOptionDTO` values (`id`, `displayName`). |
 
 The BFF proxies the additive Profiles API routes
-`GET/PUT /api/profiles/me/preferences/display` and
+`GET/PUT /api/profiles/me/preferences/display`, `PUT /api/profiles/me/preferences/display/theme` and
 `GET /api/profiles/me/preferences/time-zones`. Upstream validation and authorization
 errors (including 400/422 and 401/403), conflicts, and availability failures remain
 failures; a successful default is not substituted after an error. Backend

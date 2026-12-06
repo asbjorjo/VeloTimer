@@ -1,0 +1,129 @@
+namespace VeloTime.Module.Displays.Interface.Data;
+
+/// <summary>
+/// The composed content of one display: its configuration plus live panel data, as rendered by the screen and the
+/// admin preview. Times are UTC and quantities SI (durations as TimeSpan, distances in metres, speeds in metres per
+/// second); the UI converts and localizes. A preview has <c>Id = Guid.Empty</c>, <c>Version = 0</c> and
+/// <c>IsPreview = true</c>; its pages and panels without an id get placeholder ids (see api/displays-contract.md).
+/// <c>GeneratedAtUtc</c> is the composition time and is excluded from the public ETag. <c>IsInactive</c> is true when
+/// Info screens (or Website) are not in effect at the facility: a saved screen then has no pages and no facility name,
+/// and a preview keeps its pages so editors can keep working (docs/facility-subscription-plan.md).
+/// </summary>
+public sealed record DisplayContentDTO(
+    Guid Id,
+    long Version,
+    string Slug,
+    string Name,
+    DisplayTheme Theme,
+    DisplayLanguage Language,
+    int RefreshSeconds,
+    string TimeZone,
+    DisplayContentFacilityDTO Facility,
+    DisplayHeaderDTO Header,
+    DisplayFooterDTO Footer,
+    IReadOnlyList<DisplayContentPageDTO> Pages,
+    DateTimeOffset GeneratedAtUtc,
+    bool IsPreview = false,
+    bool IsInactive = false,
+    IReadOnlyList<DisplayNoticeDTO>? Notices = null);
+
+/// <summary>
+/// A notice about the display's facility that is active at composition time and addressed to everyone, in the display's
+/// language, most severe first (Notifications facility scope, issue #213). Empty when the footer's ShowNotices is off,
+/// when the screen is inactive, and when Notifications cannot be reached and no last good list is known.
+/// </summary>
+public sealed record DisplayNoticeDTO(Guid Id, DisplayNoticeSeverity Severity, string Title, string Body);
+
+/// <summary>Name is null when Facilities could not be reached or no longer knows the facility.</summary>
+public sealed record DisplayContentFacilityDTO(Guid Id, string? Name);
+
+/// <summary>Pages in rotation order (Order is zero-based); Title replaces the header title while shown.</summary>
+public sealed record DisplayContentPageDTO(
+    Guid Id,
+    int Order,
+    string? Title,
+    int DurationSeconds,
+    DisplayPageLayout Layout,
+    IReadOnlyList<DisplayContentPanelDTO> Panels);
+
+/// <summary>
+/// One panel by slot, with its normalised settings echoed and the composed data for its kind: exactly one of
+/// LatestResults, Leaderboard, LapTotals, Activity, Text or Image is set when Status is <c>ok</c>, none otherwise, except
+/// that LapTotals (with IsAvailable false) is also set for notConfigured/noDefaultLapItem.
+/// Period is the resolved period of period-based kinds (leaderboard, lapTotals, activity), also when not ok.
+/// ItemName is the Statistics item's name for item-based kinds (latestResults, leaderboard), when known.
+/// </summary>
+public sealed record DisplayContentPanelDTO(
+    Guid Id,
+    int Slot,
+    DisplayPanelKind Kind,
+    string? Title,
+    DisplayPanelSettingsDTO Settings,
+    DisplayPanelStatus Status,
+    DisplayPanelStatusReason? Reason = null,
+    DisplayResolvedPeriodDTO? Period = null,
+    string? ItemName = null,
+    DisplayLatestResultsDTO? LatestResults = null,
+    DisplayLeaderboardDTO? Leaderboard = null,
+    DisplayLapTotalsDTO? LapTotals = null,
+    DisplayActivityDTO? Activity = null,
+    DisplayTextDTO? Text = null,
+    DisplayImageDTO? Image = null);
+
+/// <summary>
+/// A period resolved to UTC bounds <c>[FromUtc, ToUtc)</c> in the display's time zone at request time; a null bound
+/// is open (allTime has neither). Days echoes lastNDays. SeasonStartYear and SeasonEndYear are set for season and
+/// previousSeason (equal when the season does not span a year end), so the UI can show "2026/27".
+/// </summary>
+public sealed record DisplayResolvedPeriodDTO(
+    DisplayPeriodKind Kind,
+    DateTimeOffset? FromUtc,
+    DateTimeOffset? ToUtc,
+    int? Days = null,
+    int? SeasonStartYear = null,
+    int? SeasonEndYear = null);
+
+/// <summary>Newest first. IsNew is true when the entry ended within the panel's highlightSeconds of GeneratedAtUtc.</summary>
+public sealed record DisplayLatestResultsDTO(IReadOnlyList<DisplayLatestResultRowDTO> Rows);
+
+/// <summary>SplitDurations are in completion order; empty for Simple items (no split column).</summary>
+public sealed record DisplayLatestResultRowDTO(
+    Guid EntryId,
+    string ProfileName,
+    TimeSpan Duration,
+    double SpeedMetresPerSecond,
+    double? DistanceMetres,
+    DateTimeOffset TimeEndUtc,
+    IReadOnlyList<TimeSpan> SplitDurations,
+    bool IsNew);
+
+/// <summary>Best entry per rider in the period; Rank is a competition rank (1, 1, 3).</summary>
+public sealed record DisplayLeaderboardDTO(IReadOnlyList<DisplayLeaderboardRowDTO> Rows);
+
+public sealed record DisplayLeaderboardRowDTO(
+    int Rank,
+    Guid EntryId,
+    string ProfileName,
+    TimeSpan Duration,
+    double SpeedMetresPerSecond,
+    DateTimeOffset TimeEndUtc);
+
+/// <summary>
+/// Lap count and distance per rider for the facility's default lap item, ranked by Measure. IsAvailable is false
+/// (and the panel status notConfigured with reason noDefaultLapItem) when the facility has no default lap item.
+/// </summary>
+public sealed record DisplayLapTotalsDTO(bool IsAvailable, DisplayLapMeasure Measure, IReadOnlyList<DisplayLapTotalsRowDTO> Rows);
+
+public sealed record DisplayLapTotalsRowDTO(int Rank, string ProfileName, long LapCount, double DistanceMetres);
+
+/// <summary>
+/// Public riding activity at the facility in the period: ActiveNow counts riders whose session in the period had a
+/// passing within ActiveWindow; Sessions, Riders and DistanceMetres (metres) cover the period up to now.
+/// </summary>
+public sealed record DisplayActivityDTO(int ActiveNow, int Sessions, int Riders, double DistanceMetres, TimeSpan ActiveWindow);
+
+/// <summary>Panel text: bold (**), italic (*) and line breaks are rendered by the UI.</summary>
+public sealed record DisplayTextDTO(string Text);
+
+/// <summary>Image asset, served by GET /api/displays/assets/{AssetId}.</summary>
+public sealed record DisplayImageDTO(Guid AssetId, DisplayImageFit Fit);

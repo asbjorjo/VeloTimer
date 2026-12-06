@@ -1,9 +1,13 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Access.Interface;
+using Microsoft.Extensions.Caching.Hybrid;
 using VeloTime.Module.Common;
+using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Storage;
 using VeloTime.Module.Statistics.Service;
@@ -20,11 +24,20 @@ internal static class StatsProfileEndpoints
 
         profiles.MapGet("", GetAllStatsProfiles)
             .WithName("GetAllStatsProfiles")
+            .WithSummary("List statistics profiles: public ones and the caller's own, or every profile for platform statistics administrators and service accounts")
             .Produces<List<StatsProfileResponse>>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized);
+
+        profiles.MapPost("/public-names", ResolvePublicProfileNames)
+            .WithName("ResolvePublicProfileNames")
+            .WithSummary($"Resolve the profile names of up to {ResolvePublicProfileNamesRequest.MaxUserIds} users whose statistics profile is public; other users are left out")
+            .Produces<IReadOnlyList<PublicProfileNameDTO>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized);
 
         profiles.MapGet("{userId}", GetStatsProfileById)
             .WithName("GetStatsProfileById")
+            .WithSummary("Get a statistics profile; a private profile is 404 unless the caller is its owner, their coach, a platform statistics administrator or a service account")
             .Produces<StatsProfileResponse>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status404NotFound);
@@ -35,7 +48,7 @@ internal static class StatsProfileEndpoints
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status409Conflict)
             .Produces(StatusCodes.Status401Unauthorized)
-            .RequireAuthorization(AdministrationAuthorization.StatisticsPolicy);
+            .RequireAuthorization(AccessPolicies.Statistics);
 
         profiles.MapPost("/ensure", EnsureStatsProfile)
             .WithName("EnsureStatsProfile")
@@ -46,11 +59,11 @@ internal static class StatsProfileEndpoints
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden)
-            .RequireAuthorization(AdministrationAuthorization.StatisticsPolicy);
+            .RequireAuthorization(AccessPolicies.Statistics);
 
         profiles.MapPut("{userId}", UpdateStatsProfile)
             .WithName("UpdateStatsProfile")
-            .RequireAuthorization(AdministrationAuthorization.StatisticsPolicy)
+            .RequireAuthorization(AccessPolicies.Statistics)
             .Produces<StatsProfileResponse>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
@@ -58,41 +71,70 @@ internal static class StatsProfileEndpoints
 
         profiles.MapDelete("{userId}", DeleteStatsProfile)
             .WithName("DeleteStatsProfile")
-            .RequireAuthorization(AdministrationAuthorization.StatisticsPolicy)
+            .RequireAuthorization(AccessPolicies.Statistics)
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status404NotFound);
     }
 
     /// <summary>
-    /// Get all statistics profiles
+    /// Whether the caller sees every profile, private ones included: a service account or a holder of
+    /// <c>statistics.definitions.manage</c> on the platform (the existing admin tools, decision 2).
+    /// </summary>
+    private static async Task<bool> SeesAllProfilesAsync(ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken cancellationToken) =>
+        AdministrationAuthorization.IsServiceAccount(user) ||
+        (await access.GetAsync(user, cancellationToken)).Has(AccessPermissions.StatisticsDefinitionsManage, AccessScope.Platform);
+
+    /// <summary>
+    /// Get the statistics profiles the caller may see: public profiles and the caller's own, or all of them for
+    /// platform statistics administrators and service accounts.
     /// </summary>
     private static async Task<Ok<List<StatsProfileResponse>>> GetAllStatsProfiles(
-        StatisticsDbContext storage)
+        ClaimsPrincipal user,
+        IAccessSnapshotResolver access,
+        StatisticsDbContext storage,
+        CancellationToken cancellationToken)
     {
-        var profiles = await storage.Set<StatsProfile>()
-            .AsNoTracking()
+        var query = storage.Set<StatsProfile>().AsNoTracking();
+        if (!await SeesAllProfilesAsync(user, access, cancellationToken))
+        {
+            var caller = AdministrationAuthorization.UserId(user);
+            query = caller is { } self
+                ? query.Where(p => p.IsPublic || p.UserId == self)
+                : query.Where(p => p.IsPublic);
+        }
+
+        var profiles = await query
             .Select(p => new StatsProfileResponse(
                 p.UserId,
                 p.ProfileName,
                 p.IsPublic))
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         return TypedResults.Ok(profiles);
     }
 
     /// <summary>
-    /// Get a specific statistics profile by user ID
+    /// Get a specific statistics profile by user ID. A private profile is reported as missing unless the caller is
+    /// its owner, holds <c>rider.view</c> on exactly that rider (a coach), or sees every profile.
     /// </summary>
     private static async Task<Results<Ok<StatsProfileResponse>, NotFound>> GetStatsProfileById(
         Guid userId,
-        StatisticsDbContext storage)
+        ClaimsPrincipal user,
+        IAccessSnapshotResolver access,
+        StatisticsDbContext storage,
+        CancellationToken cancellationToken)
     {
         var profile = await storage.Set<StatsProfile>()
             .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.UserId == userId);
+            .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
 
         if (profile == null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (!profile.IsPublic && AdministrationAuthorization.UserId(user) != userId && !await MayReadPrivateAsync(userId, user, access, cancellationToken))
         {
             return TypedResults.NotFound();
         }
@@ -101,6 +143,35 @@ internal static class StatsProfileEndpoints
             profile.UserId,
             profile.ProfileName,
             profile.IsPublic));
+    }
+
+    private static async Task<bool> MayReadPrivateAsync(Guid userId, ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken cancellationToken)
+    {
+        if (AdministrationAuthorization.IsServiceAccount(user)) return true;
+        var snapshot = await access.GetAsync(user, cancellationToken);
+        return snapshot.Has(AccessPermissions.StatisticsDefinitionsManage, AccessScope.Platform) ||
+               snapshot.HasGrantOn(AccessPermissions.RiderView, AccessScope.Rider(userId));
+    }
+
+    /// <summary>
+    /// Resolve a bounded batch of public profile names for any signed-in user. Users without a profile or with a private
+    /// one are left out, whoever asks.
+    /// </summary>
+    private static async Task<Results<Ok<IReadOnlyList<PublicProfileNameDTO>>, ProblemHttpResult>> ResolvePublicProfileNames(
+        ResolvePublicProfileNamesRequest request,
+        StatisticsDbContext storage,
+        CancellationToken cancellationToken)
+    {
+        if (request?.UserIds is null || request.UserIds.Count > ResolvePublicProfileNamesRequest.MaxUserIds ||
+            request.UserIds.Any(id => id == Guid.Empty))
+            return TypedResults.Problem(detail: $"Provide at most {ResolvePublicProfileNamesRequest.MaxUserIds} valid user IDs.", statusCode: 400);
+        var ids = request.UserIds.Distinct().ToArray();
+        if (ids.Length == 0) return TypedResults.Ok<IReadOnlyList<PublicProfileNameDTO>>([]);
+        var names = await storage.Set<StatsProfile>().AsNoTracking()
+            .Where(profile => profile.IsPublic && ids.Contains(profile.UserId))
+            .Select(profile => new PublicProfileNameDTO(profile.UserId, profile.ProfileName))
+            .ToListAsync(cancellationToken);
+        return TypedResults.Ok<IReadOnlyList<PublicProfileNameDTO>>(names);
     }
 
     /// <summary>
@@ -150,7 +221,10 @@ internal static class StatsProfileEndpoints
     private static async Task<Results<Ok<StatsProfileResponse>, NotFound, BadRequest<string>>> UpdateStatsProfile(
         Guid userId,
         UpdateStatsProfileRequest request,
-        StatisticsDbContext storage)
+        StatisticsDbContext storage,
+        HybridCache cache,
+        ICacheInvalidationOperations invalidation,
+        ILoggerFactory loggerFactory)
     {
         if (string.IsNullOrWhiteSpace(request.ProfileName))
         {
@@ -170,6 +244,7 @@ internal static class StatsProfileEndpoints
         profile.IsPublic = request.IsPublic;
 
         await storage.SaveChangesAsync();
+        await EvictPublicLeaderboardsAsync(cache, invalidation, loggerFactory);
 
         return TypedResults.Ok(new StatsProfileResponse(
             profile.UserId,
@@ -182,7 +257,10 @@ internal static class StatsProfileEndpoints
     /// </summary>
     private static async Task<Results<NoContent, NotFound>> DeleteStatsProfile(
         Guid userId,
-        StatisticsDbContext storage)
+        StatisticsDbContext storage,
+        HybridCache cache,
+        ICacheInvalidationOperations invalidation,
+        ILoggerFactory loggerFactory)
     {
         var profile = await storage.Set<StatsProfile>()
             .FirstOrDefaultAsync(p => p.UserId == userId);
@@ -194,8 +272,32 @@ internal static class StatsProfileEndpoints
 
         storage.Set<StatsProfile>().Remove(profile);
         await storage.SaveChangesAsync();
+        await EvictPublicLeaderboardsAsync(cache, invalidation, loggerFactory);
 
         return TypedResults.NoContent();
+    }
+
+    /// <summary>
+    /// Cached leaderboards carry profile names and visibility, so evict them after a committed change.
+    /// The change itself is durable; an eviction failure is logged and the leaderboards catch up when
+    /// their entries expire.
+    /// </summary>
+    private static async Task EvictPublicLeaderboardsAsync(HybridCache cache, ICacheInvalidationOperations invalidation,
+        ILoggerFactory loggerFactory)
+    {
+        var logger = loggerFactory.CreateLogger("StatsProfiles");
+        try
+        {
+            await StatisticsCacheInvalidation.InvalidateAsync(cache, logger, [], [StatisticsCacheTags.PublicLeaderboards], invalidation);
+        }
+        catch (AggregateException)
+        {
+            // InvalidateAsync already logged the failed eviction.
+        }
+        catch (InvalidOperationException exception)
+        {
+            logger.LogError(exception, "Public leaderboard cache eviction could not run after a profile change.");
+        }
     }
 }
 

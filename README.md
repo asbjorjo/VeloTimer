@@ -17,7 +17,7 @@
 *** for contributors-url, forks-url, etc. This is an optional, concise syntax you may use.
 *** https://www.markdownguide.org/basic-syntax/#reference-style-links
 -->
-[![Build pre-release](https://github.com/asbjorjo/VeloTimer/actions/workflows/development-release.yml/badge.svg?branch=v2)](https://github.com/asbjorjo/VeloTimer/actions/workflows/development-release.yml)
+[![Build pre-release](https://github.com/asbjorjo/VeloTimer/actions/workflows/development-release.yml/badge.svg?branch=develop)](https://github.com/asbjorjo/VeloTimer/actions/workflows/development-release.yml)
 <br/>
 [![Contributors][contributors-shield]][contributors-url]
 [![Forks][forks-shield]][forks-url]
@@ -106,7 +106,7 @@ Date filters retain their selected zone and UTC interval if preferences later ch
 The public Statistics results view uses `/statistics/{facilityId}/{itemId}/{configurationId}`.
 The initial `/statistics` selection is the first alphabetical facility, item named
 `Lap`, and first eligible configuration (stable ID tie-breakers). The existing
-best-times homepage and raw samples page remain separate and unchanged.
+best-times homepage remains separate and unchanged.
 
 Each row is an individual recorded result with public profile name, elapsed duration
 and average speed in **km/h**. Private profiles and entries without a linked profile
@@ -299,9 +299,13 @@ not a deployment-wide freshness guarantee.
 <!-- ROADMAP -->
 ## Publishing
 
-Pushes to `v2` automatically run the
-[Development Release workflow](.github/workflows/development-release.yml), which
-calls the reusable [Publish workflow](.github/workflows/publish.yml) with the
+Pushes to `develop` (the development branch, called `v2` until the 2.1.0
+cutover) automatically run the
+[Development Release workflow](.github/workflows/development-release.yml). It first
+runs the full [CI workflow](.github/workflows/ci.yml) (checks, unit, charts,
+PostgreSQL/Valkey integration and the Release publish test) on the pushed commit;
+only when that passes does it call the reusable
+[Publish workflow](.github/workflows/publish.yml) with the
 `alpha` prerelease identifier. Versionize retains its
 `--exit-insignificant-commits` behavior: pushes without significant commits do not
 publish a new version and leave the rolling prerelease unchanged. Such runs stop
@@ -315,12 +319,45 @@ publishing, the development workflow creates or updates the single
 [rolling alpha prerelease](https://github.com/asbjorjo/VeloTimer/releases/tag/alpha)
 and moves its `alpha` tag to the exact published commit. It is never marked as
 the latest stable release. Failed publishes do not advance the rolling release.
-Helm chart packages are not published by this workflow.
+Helm chart packages are not published by the development workflow.
 
 Development runs are serialized without cancelling active publishing; newer
-pushes may replace pending runs. Workflow-generated pushes use `GITHUB_TOKEN`
-and do not recursively trigger publishing. Repository policies must allow that
-token to write packages, push version commits/tags, and move the `alpha` tag.
+pushes may replace pending runs. Publish releases the commit its run tested. If
+`develop` has moved on by the time it starts, or before it has pushed the version
+commit and tag (which it does before building anything), it publishes nothing and
+the run for the newer push releases both. The chart image tag commit is rebased
+onto anything merged while the images were built. Version commits, chart tag commits and version
+tags are pushed with the release bot GitHub App's token when the repository has
+it configured, so they can bypass branch rulesets; otherwise with `GITHUB_TOKEN`.
+See [release bot setup](docs/release-bot-setup.md). The Development Release
+workflow skips pushes made by the release bot (`velotime-release-bot[bot]`), so
+publishing does not trigger itself. Packages, images and the `alpha`
+tag still use `GITHUB_TOKEN`, which must be allowed to write packages and move
+the `alpha` tag.
+
+Pushes to `master` (the promotion PR from `develop`, merged with a merge commit) run the
+[Production Release workflow](.github/workflows/production-release.yml): the full
+CI, then Publish with no prerelease label, so versionize releases the stable
+version (`2.1.0-alpha.N` plus a `feat` commit gives `2.1.0`). It then publishes the
+Helm charts for that version to GHCR (chart version = release version, at
+`oci://ghcr.io/asbjorjo/charts/velotime` and `.../velotime-migration`), creates the `v<version>` GitHub Release
+marked latest, and merges `master` back into `develop` so the next alphas build on
+the released version. A manual run can set `release_as` to force a version;
+versionize refuses one below the current version or one whose tag exists.
+
+Promotion PRs into `master` use **Create a merge commit**, never squash: `master`
+then holds `develop`'s commits, so `develop` is not shown hundreds of commits
+ahead, and `git log --first-parent master` lists one merge per release. The
+merge commit takes the PR title as its subject (repository setting), so title
+promotion PRs like any other, for example `feat(platform): release VeloTime 2.3.0`;
+Versionize reads that type. Commits into `develop` stay squash-merged.
+
+If nothing landed on `develop` since the promotion, the back-merge fast-forwards
+`develop` to `master`. Otherwise it is a merge commit, which conflicts on the
+release version files (`<Version>` in each `.csproj`, the charts' `Chart.yaml` and
+`values.yaml`, and `CHANGELOG.md`) when `develop` has published another alpha since;
+the job resolves those hunks to `master`'s side. If anything else conflicts, the
+job fails with a summary and the merge is done by hand.
 
 Manual Publish runs remain available: leave `prerelease` empty for the existing
 stable publishing behavior or supply an identifier such as `alpha` or `beta`.
@@ -353,11 +390,11 @@ Public reads:
 * `GET /api/facilities`
 * `GET /api/facilities/{facilityId}/layouts`
 * `GET /api/layouts/{layoutId}`
-* `GET /api/statistics/samples?cursor=...&isNextPage=false&pageSize=10`
 * `GET /api/statistics/best-results?facilityId=...&from=...&to=...`
 
-The front page shows one fastest public result per statistics item across all
-facilities for the rolling last 30 days. Each row includes the statistics profile
+The `StatisticsTable` component shows one fastest public result per statistics item
+(the front page no longer shows its rolling last-30-days table, which was slow on large
+histories; Hall of Fame covers best results). Each row includes the statistics profile
 name, average speed in km/h, elapsed time, and facility name. Speed and elapsed
 seconds display three decimal places; both columns are right-aligned. Hidden profiles and
 results without a linked statistics profile are excluded before selecting winners.
@@ -372,6 +409,78 @@ are resolved by earliest completion time, then result ID. Items without eligible
 results are omitted. The Statistics API exposes the same best-results route and
 filters; the WebUI BFF resolves facility names without exposing backend services
 to the browser. The table distinguishes loading, empty data, and retryable errors.
+
+### Design tokens
+
+Colours, fonts and the theme switcher live in the framework-free `VeloTime.Ui.Tokens` library
+([src/Ui.Tokens](src/Ui.Tokens/README.md)), so a future display host or a Tizen screen app can share them without
+MudBlazor. WebUI's `velotime.css` styles pages and the Components/Ui set with its `--vt-*` custom properties only
+(never `--mud-palette-*`), and `VeloTimeTheme` builds the MudBlazor palette from `VeloTimePalette`, which a test keeps
+identical to `velotime-tokens.css`. The library is packed and published with the other packages on each release.
+
+### Info screens
+
+`/display/{slug}` renders a facility info screen as one static HTML document (no Blazor circuit, app shell,
+cookie banner or cookies), in the display's language and theme, with page 0 inline so it shows without script.
+`display.js` (in the design tokens library, served at `/_content/VeloTime.Ui.Tokens/display.js`) polls `GET /bff/displays/{slug}/frame?page={n}` every `refreshSeconds` with `If-None-Match`
+and swaps the frame only on 200, rotates pages on their durations, keeps the last content with an "offline since"
+marker during outages (retrying with backoff up to 60 s; while offline it rotates only through frames it has
+cached), and reloads after a save (`X-Display-Version`), when the frame answers VeloTime's own 404
+(`application/problem+json` with `code` `displays.not_found`) and once a night between 03:00 and 04:00 display
+time. Any other 404 counts as an outage. Before reloading it probes `GET /display/{slug}` and reloads only on a 200 or
+a 404 carrying `X-VeloTime-Display: 1` (set on the screen document and its 404 and 503 pages); otherwise it keeps the
+last content, shows offline and tries again on a later poll, so a proxy error page never replaces the screen. The other anonymous BFF reads are `GET /bff/displays/{slug}/content`
+(the Displays content JSON and ETag passed through, 304 on a match) and `GET /bff/displays/assets/{id}` (asset bytes
+with the API's ETag, immutable caching, `nosniff` and the asset CSP). WebUI reads Displays without a token through
+the `displays-anonymous` client, which does not retry and gives up after 8 s (the screen retries on its own
+schedule). An unknown or disabled slug is a plain 404 page that retries every 5 minutes; a
+Displays outage on first load is a 503 page that retries after 30 s. See
+[docs/info-screens-plan.md](docs/info-screens-plan.md) and the `DisplayFrame` components in
+`WebUI.Mud.Client/Components/Displays`; `node --test src/VeloTime.Platform.Test/DisplayScreen.test.mjs` (run in CI)
+covers the script's timing rules and its poll, rotation and reload loop.
+
+**Basic screens.** Kiosk browsers that do not run JavaScript use `/display/{slug}/basic`: the server renders one page
+as a complete document with no `<script>` and a `<meta http-equiv="refresh">` to the next page,
+`/display/{slug}/basic/{page}` (page 0 is `/display/{slug}/basic`; pages 0–19 as for frames, wrapping around the
+page count, 400 outside that range). Each page shows for its own duration when the display has several pages, else the
+page reloads itself after `refreshSeconds`; every reload fetches fresh data. The clock shows the render time (HH:mm,
+it does not tick) and "Updated" the composition time. Headers, CSP, `no-cache`, the `X-VeloTime-Display` marker and
+the absence of cookies match the script screen; the 404 and 503 pages of a basic URL refresh back to
+`/display/{slug}/basic`. There is no offline marker: a failed reload shows whatever the browser shows, as v1 did. For
+engines without container queries, every container-unit size in `velotime-display.css` (src/Ui.Tokens) is preceded by the same value in
+viewport units (the screen document's frame is the viewport), custom properties and `var()` declarations take
+container units only under `@supports (width: 1cqmin)`, and portrait screens stack columns with a
+`@media (max-aspect-ratio: 999/1000)` rule scoped to `.vt-display-screen`; the admin preview keeps container units.
+The editor's General tab shows the basic address with a copy button and an "Open basic screen" link, and the list's
+row actions can open it.
+
+Admins with the `Displays.Admin` policy (`displays.manage` on the platform, see [Access control](#access-control)) manage screens under
+**Info screens** in the admin rail. `/admin/displays` lists every screen with its address, facility, page count,
+on/off state and last seen time (browser-local; "Online" within two minutes), filtered by facility and text, with
+actions to edit, open the screen, duplicate (the copy starts turned off) and delete. `/admin/displays/{id}` edits
+one screen in tabs (General, Header and footer, Pages with a panel drawer per slot, Images) and saves the whole draft
+in one `PUT` with its version: a version conflict offers to reload the other admin's version or keep the draft and
+save over it, and API validation errors show at the fields and in a summary. Images (PNG, JPEG, WebP, SVG up to
+1 MB) are shared by all screens; an image in use cannot be deleted, and the editor lists the screens that use it.
+Beside the tabs (below them on narrow screens) a live preview renders the unsaved draft with the screen's own
+`DisplayFrame` in a box of the chosen resolution's aspect ratio (1920×1080 by default, 1280×720, 1366×768,
+3840×2160, 1080×1920 portrait, 1024×768 or custom), composed by the Displays preview endpoint about half a second
+after each change, with page stepping and an "Open screen" link. In WebAssembly rendering, Norwegian screen text in
+the preview may fall back to English (the browser loads resources for the admin's own language only); the screen
+itself always renders on the server. WebAssembly reaches the Displays admin API through the cookie-authenticated
+BFF routes under `/api/admin/displays` (same paths and bodies as the API, antiforgery on writes, `no-store`, problem
+`code`, `errors` and `displays` passed through); server rendering calls the API directly with the user's token.
+
+**Dev seeds.** Bootstrap (AppHost `seed`, or the `velotime` chart with `bootstrap.enabled`, which runs it as a hook after all
+schema migrations) adds three enabled Norwegian screens for Sola Arena in `Europe/Oslo` that recreate the v1 screens,
+each only when its slug is absent, so admin edits survive later runs:
+`/display/sola-laps` shows the 35 latest Lap results (time and speed);
+`/display/sola-records` rotates five pages every 12 s (all time, today, this month, season and previous season), each
+with the top 5 for Lap, 200m and 4000m and the top 3 lap totals ("Rundejeger"; v1's 3000m table does not fit the four
+panel slots); and `/display/sola-lap-challenge` shows the top 24 lap totals in two columns, like v1's Sola 300, over
+a custom period for the Christmas window, 24–31 December in Oslo (from 24 December 00:00 to 1 January 00:00): this
+year's from July, last year's before July. The screen shows zeros until the window opens; an admin can change the
+period in the editor.
 
 ### Hall of Fame
 
@@ -407,6 +516,12 @@ one of `lap`, `200m`, `1000m`, `3000m`, `4000m`, or `laps`.
 Facility is optional. The new API uses metres and metres per second; the UI
 formats values using locale and display preferences. Existing statistics endpoints
 retain their contracts. See the [public API contract](api/statistics-public-contract.md).
+
+The Today page ranks today's public riders by lap count or distance through the anonymous BFF route
+`GET /api/statistics/lap-totals?from=...&facilityId=...&measure=laps|distance&limit=...`
+(facility optional), which forwards to the Statistics lap-totals query for that facility or
+`/api/statistics/public/lap-totals` across all facilities. Windows running up to now are reused for
+`Statistics:PublicLiveTotalsCacheSeconds` (default 15).
 
 Cookie-authenticated operations:
 
@@ -454,9 +569,10 @@ profile name. The BFF routes behind this are `GET /api/admin/lookups/transponder
 `POST /api/admin/lookups/users/resolve`, open to every administrator role (the
 `Administration.References` policy). They use Timing `GET /api/timing/transponders/lookup`
 (repeatable `ownerId` matches) and `POST /api/timing/transponders/resolve`, and the
-Statistics owner-profile search and resolve routes, which now accept any
-administrator. Owner names come from Statistics only, so they need no Keycloak
-directory permissions.
+Statistics owner-profile search and resolve routes, which need the
+`Transponder.Status.Admin` policy (`transponders.view` on the platform); other
+administrators see users without names. Owner names come from Statistics only, so
+they need no Keycloak directory permissions.
 
 **Breaking API change:** the Timing `GET /api/timing/transponders` and
 `GET /api/timing/my/transponders` endpoints, and the corresponding WebUI BFF
@@ -539,21 +655,111 @@ create a new layout instead. Relationship cache entries are invalidated after ed
 Layout or timing-point saves that succeed before a separate link operation fails
 report the partial save explicitly and retain the saved ID for retry.
 
-Keycloak realm roles are mapped at authentication into explicit `velotime_permission`
-claims. The `velotime-admin` permission grants all modules; `facilities-admin`,
-`timing-admin`, and `statistics-admin` grant their respective modules. Timing admins
-also receive the scoped coursepoint/timing-point linking permission, without broader
-Facilities write access. APIs, BFF routes, pages, and navigation all use named
-permission policies; they do not authorize with role checks. Ordinary accounts do not
-receive administrator permissions automatically.
+#### Facility subscriptions
+
+Platform admins switch each facility's paid features, **Website** and **Info screens**, on or off from the
+Subscription action on the admin Facilities page, with an optional last day and a note; the list shows both as
+status chips, and facility admins can read but not change them. Info screens need Website. Agents keep sending
+passings while a feature is off. See [api/facility-subscription-contract.md](api/facility-subscription-contract.md)
+and [docs/facility-subscription-plan.md](docs/facility-subscription-plan.md). After deploying phase 1 every existing
+facility has both features on; new facilities start with both off.
+
+While Website is off, Statistics hides the facility's results, sessions, Hall of fame rows and live timing from
+everyone but platform admins (reads of that facility answer `402` with problem code
+`facility.subscription_inactive`), and rider pickers leave the facility out; facility admin pages keep working and show a
+banner. Statistics API reads the snapshot through the Facilities API (`module-facilities-api`, already configured), so
+deploy Facilities before Statistics API. If Facilities is down, Statistics keeps its last snapshot; a freshly started
+Statistics API that never read one hides every facility until Facilities answers.
+
+While Info screens (or Website) is off, the facility's screens show a "Screen not active" page (`402`) with no data and
+check back every minute or so, so they come back by themselves when it is switched on; the editor's preview still
+works and shows a banner. Displays reads the same snapshot through the Facilities API it already uses; while no
+snapshot was ever read, screens show the usual "unavailable" page and retry.
+
+#### Access control
+
+Keycloak handles sign-in only. Who may do what comes from the Access module (`Module.Access`, schema `access`;
+see [docs/access-control-plan.md](docs/access-control-plan.md) and [api/access-contract.md](api/access-contract.md)).
+A grant gives one user one role on one object: the platform, a facility or a rider. The fixed role catalogue is
+`platform-admin`, `statistics-definitions-admin` (platform), `facility-admin`, `facility-display-admin`,
+`facility-timing-viewer` (facility) and `coach` (rider). Roles expand to permissions such as `displays.manage` or
+`transponders.view`; services check permissions, never role names.
+
+Every API, BFF route, page and navigation entry uses the named policies in `AccessPolicies`
+(`Module.Access.Interface`), shared by the servers and the WebAssembly client. A service builds the caller's
+snapshot from two parts: the realm roles in the token (`velotime-admin` is the break-glass platform admin;
+the service roles `statistics-processor` and `velotime-users-migration` map to platform permissions) and the
+caller's grants, fetched from Access `GET /api/access/me/snapshot` with the caller's own token. The grant part is
+cached for 30 seconds in the shared module cache (key `velotime:access:snapshot:v1:{userId}`); Access removes the
+key when a user's grants change and the Redis backplane evicts it on every replica. If Access is unreachable and
+nothing is cached, protected routes fail closed with 503. The WebUI adds the snapshot to the signed-in user as
+`velotime_access` claims so the browser shows the same navigation; servers always re-check.
+
+The WebUI reads Keycloak's user directory (owner names, grant by email) with its own service account, client
+`velotime.webui.directory` with realm role `velotime-user-directory` (realm-management `view-users` and
+`query-users`). Set its secret as `USER_DIRECTORY_CLIENT_SECRET` on the WebUI; the BFF checks `AccessPolicies`
+before every lookup, so administrators need no Keycloak roles.
+
+Phase 2 opens the facility pages ([api/access-contract.md](api/access-contract.md#facility-scope-phase-2)). The
+*Anywhere* policies (`Facilities.Admin`, `Displays.Admin`, `CoursePointTimingLink.Write`, `Access.Admin`,
+`Timing.Installations.Admin`, `Timing.View`, `Transponders.Seen`, `Statistics.Entries.Moderate`) are entry gates:
+a grant on any facility opens the page, and every API then checks the facility of the object and filters lists to
+permitted facilities. The admin rail, the admin home and every facility picker show only what the user may use:
+a `facility-admin` sees their facility's installations, loop health, transponders seen, layouts, displays, entry
+moderation and access; a `facility-display-admin` sees displays; a `facility-timing-viewer` sees loop health and
+transponders seen (read-only). Creating or deleting a facility or an installation, unassigned installations, the
+transponder register, ownerships, statistics definitions, recompute and notices stay platform-only. A refused
+object check is shown as "You do not have permission". Facility moderators see private riders' entries as
+"Private rider". `/admin/access` lists
+and revokes grants, grants a role to an exact email address (platform admins only) and creates single-use invite
+links (`/invite/{token}`, valid for seven days). A facility admin manages access on their own facility; the last
+facility admin can only be removed by a platform admin. Granting by email looks the account up in Keycloak with
+the signed-in admin's delegated token, so it needs the read-only `query-users`/`view-users` client roles described
+below (the `velotime-admin` composite has them); admins without them use invite links. A grant by email records
+the account's first and last name (else its username) as the holder name, which `/admin/access` shows when the
+holder has no Statistics profile name. The audit of an object's grants and invites (granted, revoked, left, invite
+created, revoked or accepted; newest first) is served to the same managers by Access `GET /api/access/audit` and the
+BFF `GET /api/admin/access/audit` ([api/access-contract.md](api/access-contract.md#audit)), shown as "Access history" on
+`/admin/access`; a rider sees their own coach history under Account → Privacy through `GET /api/access/me/coach-history`.
+
+Phase 3 adds coaches ([api/access-contract.md](api/access-contract.md#coach-access-phase-3)). A rider manages them
+under Account → Privacy (`/profile?tab=privacy`): "Coaches" lists live coach grants by the name recorded when the
+coach accepted ("Unknown coach" for older grants) with their start and optional end date, removes a coach after a
+confirmation, and "Invite a coach" creates a single-use `/invite/{token}` link (seven days, optional end date for
+the access) shown once with a copy button; open invites can be withdrawn. "Riders I coach" on the same tab lists the
+riders the user coaches, links to their sessions and offers "Stop coaching". On My sessions, a user who coaches at
+least one rider gets a "Showing" switcher (Me or a coached rider, by Statistics profile name, else "Rider"); the
+rider is kept in the URL (`/sessions?rider={id}`, `/sessions/{id}?rider={id}`) and the same list, detail and charts
+are shown read-only, without the session item selection. The pages read through the BFF routes
+`/api/riders/{riderId}/…`, and Statistics refuses anyone who is not the rider or their coach, platform admins
+included (shown as "You do not have coach access to this rider"). For testing, a platform admin can make themselves
+coach of any rider on `/admin/access` ("Coach a rider"), without an invite; the rider sees and can remove it. An accepted coach invite continues to that
+rider's sessions.
+
+Phase 4 closes the remaining anonymous Timing reads ([api/access-contract.md](api/access-contract.md#timing-reads-and-removed-routes)).
+`GET /api/timing/installations`, `GET /api/timing/installations/{id}` and
+`GET /api/timing/installations/{id}/facility-assignments` need any authenticated caller (no policy): the WebUI calls
+them with the signed-in user's token behind its authenticated BFF routes, and the Statistics processor with its
+service-account token. The unused `GET /api/timing/agents` routes and the raw sample lists (Timing
+`GET /api/timing/sample`, Statistics `GET /api/statistics/sample`, the BFF `GET /api/statistics/samples` and the
+`/admin/timing/samples` page) are removed. Rider-session samples and entry contributions are separate and unchanged.
+
+The old human realm roles `facilities-admin`, `timing-admin`, `statistics-admin` and `displays-admin` no longer
+grant anything. After deploying, give existing administrators a `platform-admin` (or narrower) grant from
+`/admin/access` while signed in with `velotime-admin`, then remove the old roles from Keycloak.
 
 Statistics profile mutations (`POST /api/statistics/profiles` and
-`PUT`/`DELETE /api/statistics/profiles/{userId}`) require the `statistics-admin`
-or `velotime-admin` realm role through the Statistics administrator permission
-policy. A `Statistics.Write` scope alone no longer grants write access.
-Profile list and detail reads remain available to authenticated callers.
-The users-migration service account must include `statistics-admin` (or
-`velotime-admin`) in its access token's `realm_access.roles`; assigning a role
+`PUT`/`DELETE /api/statistics/profiles/{userId}`) require the `Statistics.Admin`
+policy (`statistics.definitions.manage` on the platform). A `Statistics.Write` scope alone no longer grants write access.
+Profile reads keep private profile names private. `GET /api/statistics/profiles` returns public profiles plus the
+caller's own; platform holders of `statistics.definitions.manage` (including `velotime-admin` and the
+users-migration service role) and service accounts get every profile. `GET /api/statistics/profiles/{userId}` answers
+404 for a private profile unless the caller is its owner, a coach of that rider (`rider.view` on the rider), a
+platform `statistics.definitions.manage` holder or a service account. Any signed-in caller can resolve public names
+in bulk with `POST /api/statistics/profiles/public-names` (`ResolvePublicProfileNames`, body `{ userIds }`, at most
+200 ids): it returns `[{ userId, profileName }]` for public profiles only and leaves everyone else out.
+The users-migration service account must include the `velotime-users-migration` realm role
+in its access token's `realm_access.roles`; assigning a role
 in Keycloak is insufficient if client scope mappings exclude it from the token.
 Obtain a fresh service-account token after changing role or scope mappings.
 
@@ -569,9 +775,9 @@ Creation and ensure reject an empty user ID or blank profile name.
 
 #### Legacy ownership migration
 
-The users-migration service account also needs `timing-admin` (or `velotime-admin`)
-in its access token. The checked-in `velotime-users-migration` composite role grants
-both Timing and Statistics administration; existing realms must be updated separately.
+The users-migration service account needs the `velotime-users-migration` realm role in its
+access token, which Access maps to `timing.manage` and `statistics.definitions.manage` on the
+platform; existing realms must be updated separately.
 
 Before any ownership writes, the worker validates legacy periods and groups them by
 rider and canonical X2 transponder ID. It merges duplicates, overlaps, touching
@@ -625,8 +831,8 @@ credentials are sent to the browser.
 
 Transponder owner search additionally uses the signed-in administrator's delegated
 access token against the Keycloak Admin API; no service-account secret is needed.
-The development realm makes `timing-admin`, `facilities-admin`, `statistics-admin`,
-and `velotime-admin` composite roles
+The development realm makes `velotime-admin` (the only human realm role besides
+`velotime-user`; per-module administration is granted on the Access page) a composite role
 with the **realm-management** client roles `query-users` and `view-users` only.
 For existing/production realms, add those same read-only composite roles. Do not
 grant `manage-users` or broader realm administration for this feature.
@@ -639,6 +845,19 @@ role/scope assignments. Name lookup failures with 403 indicate that these
 permissions or token scope need checking; the application does not silently
 fall back to raw UUIDs.
 
+### Transponders seen here
+
+`/admin/timing/transponders-seen` (policy `Transponders.Seen`, `transponders.view` on a facility) lists the
+transponders read at a facility's timing loops in the last 24 hours, 7 or 30 days: printed code and label, type,
+last seen (browser-local time), passings, low-strength and low-hits counts, and last/mean strength and hits. The
+facility picker offers only facilities where the user holds `transponders.view`. The page is read-only. The BFF
+route `GET /api/admin/timing/facilities/{facilityId}/transponders-seen?days=7` calls Timing
+`ListTranspondersSeenAtFacility` and composes owners on the server: the owner's Statistics profile name when the
+profile is public, otherwise "Private rider" (`ownerPrivate`). The owner's user id and email are never sent to the
+browser (docs/access-control-plan.md decision 4). Owner names are resolved with the user's token in batches of 200
+(`POST /api/statistics/profiles/public-names`, public profiles only); owners it does not return, and every owner of a
+batch that fails, are shown as private.
+
 ### Transponder Status
 
 Click a transponder label in the personal or administrative list, or a transponder
@@ -648,7 +867,7 @@ history, and the last recorded sighting. Locations identify the facility,
 installation, and timing point; timestamps are UTC. An installation without a
 linked facility is explicitly marked **Unassigned facility**.
 
-All four administrator roles can inspect any transponder and its complete ownership
+Holders of `Transponder.Status.Admin` (`transponders.view` on the platform) can inspect any transponder and its complete ownership
 history, including Statistics profile and Keycloak owner names. Other signed-in users
 must currently own the transponder. They see only their own ownership periods and
 sightings within those periods, including previous periods when they owned it.
@@ -741,8 +960,15 @@ Use a DI scope per operation and do not call a scoped service concurrently.
 
 Delivery is **at least once**, in the background, and pending events resume after
 restart. Consumers must tolerate duplicate delivery; acceptance does not guarantee
-exactly-once processing. The outbox maintains sequence with a poll batch size of
-one so later events cannot overtake a failed oldest event. Delivery attempts use
+exactly-once processing. The outbox maintains sequence: each poll locks the oldest
+pending events (`MessageBus:OutboxPollBatchSize`, default 100, at most 100) in
+timestamp order and sends them as Service Bus batches. The bulk send stops at the
+first failed batch and only the delivered prefix is marked sent, so the failed event
+and every later one stay pending and a later event cannot overtake a failed oldest
+event. Set the batch size to 1 for one send per event. The limit of 100 is one
+Service Bus bulk chunk: SlimMessageBus sends a larger poll in several chunks and keeps
+going after a failed chunk, which would break the order. Batches mix sessions, which
+needs non-partitioned topics (the topology job does not enable partitioning). Delivery attempts use
 `int.MaxValue` rather than the three-attempt default. A permanent transport error
 or an unresolvable event type blocks the backlog with logged errors, rather than
 dropping or quarantining the event; operators must repair the underlying cause.
@@ -753,8 +979,19 @@ Idle polling defaults to five seconds. Set `MessageBus:OutboxPollIdleSleep`
 to a positive duration. Azure SDK sends use exponential retries with two retries,
 one-second initial delay, five-second maximum delay, and a ten-second timeout per
 try. These bounded transport attempts run in the background, not hardware callbacks.
-Delivered messages are cleaned hourly after three days; pending messages are kept.
+Delivered messages are deleted every ten minutes once they are an hour old (in batches of 1,000 until none are left); pending messages are kept.
 Monitor PostgreSQL disk capacity and error logs during prolonged outages.
+
+The agent reports its outbox on the `VeloTime.Agent` meter, with the same instrument
+names as the server outboxes and the tag `outbox=agent`:
+`velotime.messaging.outbox.pending`, `.oldest_age` (s) and `.aborted` (sampled from
+AgentDb every `MessageBus:OutboxSampleInterval`, default 15 s),
+`velotime.messaging.outbox.enqueued` (by `message_type`), `.sent`, `.send_failures`,
+`.dispatch.size` (messages per poll) and `.dispatch.duration` (s, lock to outcome,
+by `outcome`). Under track traffic, compare the enqueue and send rates: a pending
+count that grows while sends succeed means delivery is too slow; a growing oldest age
+with `send_failures` rising means delivery is blocked. See
+[statistics-operations-runbook.md](docs/statistics-operations-runbook.md#signals).
 
 Inspect the backlog in the AgentDb database (`ConnectionStrings__AgentDb`):
 
@@ -790,12 +1027,24 @@ OIDC_AUDIENCE=https://build.invalid dotnet test src/VeloTime.Workers.Test --filt
 Commands to agents (`PauseAgentCommand`, `ResumeAgentCommand`,
 `ReportCapabilitiesCommandV1`, and `ReplayPassingsCommandV1`) travel on
 the `velotime-agent-control` topic, separate from the hardware traffic on
-`velotime-agent`. The topology job declares the topic only. Each agent provisions its
-own subscription at startup, named after `VELOTIME_AGENT`, with a correlation filter
-on the `AgentId` application property, so onboarding an agent needs no deploy. Timing
-publishes commands through its outbox with `AgentId` set and a 15-minute Service Bus
-time to live, so an agent that is offline longer does not act on stale commands.
-The agent's runtime connection therefore needs Manage rights on that topic.
+`velotime-agent`. The topology job declares the topic only. Each agent has its own
+subscription, named after its agent ID, with one rule (`default`): a correlation filter
+on the `AgentId` application property. Timing publishes commands through its outbox
+with `AgentId` set and a 15-minute Service Bus time to live, so an agent that is
+offline longer does not act on stale commands.
+
+The live Timing processor owns these subscriptions when it has a Manage-rights
+connection (`ConnectionStrings__MessageBusManagement`; chart value
+`module-timing-processor.secrets.MessageBusManagement`). Every 30 seconds it reads the
+agents' registration and, when it changed (and every 5 minutes anyway), makes the
+subscriptions match: an `Active` agent gets one (an existing one is adopted and its
+rules repaired), a revoked agent or a deleted installation loses it, `Pending` agents
+are left alone, and a subscription that matches no installation and was not made by
+the processor is logged and left alone. Subscriptions it made carry the user metadata
+`velotime:agent-subscription`. Settings: `Timing:AgentSubscriptions:Enabled`,
+`PollInterval`, `SweepInterval`. Without the connection, agents still provision their
+own subscription at startup, which needs Manage rights on their runtime connection
+(static mode, local development) ([agent-onboarding-plan.md](docs/agent-onboarding-plan.md)).
 
 Every agent sends `AgentCapabilitiesV1` on `velotime-agent` at startup, when a
 registered `IAgentCapabilityProvider` raises `CapabilityChanged`, and when asked with
@@ -814,8 +1063,10 @@ passing replays: on `ReplayPassingsCommandV1` it re-sends the stored passings of
 range with the `ReplayRequestId` header and reports progress with
 `PassingReplayStatusV1`. Set `Agent:Replay:AgentStoreEnabled=false` for an agent that
 publishes passings some other way, since its store is empty. Replays go through the
-same outbox in chunks and wait for it to drain, so live passings stay ahead. The
-operator procedure is in the
+same outbox in chunks and wait for it to drain, so live passings stay ahead, and are
+paced to `Agent:Replay:MaxPassingsPerSecond` (default 200). On the platform they take a
+separate replay lane (`timing-replay` and `statistics-replay` subscriptions and
+processors). The operator procedure is in the
 [operations runbook](docs/statistics-operations-runbook.md#replay-passings).
 
 An agent that can read history from its decoder, timing server or database registers
@@ -835,6 +1086,38 @@ fails the replay as `Timeout`. Throw `PassingReplaySourceUnavailableException` w
 the decoder or server drops, so the replay fails as `SourceUnavailable` rather than
 with a generic error. Passings read before a failure are always published. The dummy agent's fake
 source (`Dummy:ReplaySource:Enabled`, on in Development) shows both modes locally.
+
+### Agent Enrollment and Tokens
+
+Agents are registered by an administrator (Admin → Timing installations → **Agent access**), and Timing
+dead-letters messages from agents that are unknown, not enrolled yet (`Pending`) or revoked. The operator procedure is
+the [agent onboarding runbook](docs/agent-onboarding.md); the design is in
+[agent-onboarding-plan.md](docs/agent-onboarding-plan.md). The Timing API trades the one-time enrollment code
+for a long-lived agent secret and the secret for one-hour Service Bus SAS tokens:
+
+- `POST /api/timing/agents/enroll` with `{ "enrollmentCode": "VT-…" }` returns the agent ID, the agent secret
+  (once), the namespace and the topic and subscription names. A code works once and for 48 hours; a new code
+  replaces the agent secret when it is used.
+- `POST /api/timing/agents/token` with `Authorization: Bearer <agent secret>` returns a **send** token for
+  `velotime-agent` and a **listen** token for `velotime-agent-control/subscriptions/<agentId>`.
+
+Both routes are anonymous and rate limited per client address (`Agents:EnrollRequestsPerMinute`, default 10;
+`Agents:TokenRequestsPerMinute`, default 60), taken from the last `X-Forwarded-For` entry the gateway adds. Tokens
+are signed with two namespace shared access rules, configured on the Timing API as
+`ConnectionStrings__AgentTokenSend` (a rule with **Send** only, `agent-token-send`) and
+`ConnectionStrings__AgentTokenListen` (**Listen** only, `agent-token-listen`). Until both are set the token route
+answers 503. Rotating a rule's key is the emergency stop: open links close within the hour, new ones fail at once,
+and agents recover on their next token request. Metrics: `velotime.module.timing.agent.enrollments`,
+`…agent.refused_credentials` (by endpoint and reason) and `…agent.tokens_issued`.
+
+On the agent side, `VeloTime.Agent` does this when `Agent:ApiUrl` (the API root, for example
+`https://api.veloti.me/`; environment `VELOTIME_Agent__ApiUrl`) and `Agent:EnrollmentCode` are set. It enrolls on
+first start and stores the result in `agent.identity` next to its outbox; later starts reuse it, and a different code
+enrolls again. A used or expired code stops start-up with a message to ask for a new code. Tokens are refreshed at
+half-life with backoff capped at one minute; while they are missing or expired, messages wait in the outbox and the
+gauge `velotime.agent.token.expired` is 1. Publishing and the control consumer use separate buses, one token each,
+and no agent provisions topology (the Timing processor creates each control subscription). Without `Agent:ApiUrl` the agent runs in static mode on
+`ConnectionStrings__MessageBus` and `VELOTIME_AGENT`, as AppHost and the tests do.
 
 ### Transponder Ownership Events
 
@@ -1003,8 +1286,8 @@ The checked-in realm import uses the development URL; update its audience mapper
 when configuring a different environment.
 
 The local Aspire realm import uses the `StatisticsProcessorSecret`,
-`TimingProcessorSecret`, and `UserMigrationSecret` AppHost parameters for both
-Keycloak's service-account clients and the matching worker processes. Configure
+`TimingProcessorSecret`, `UserMigrationSecret`, and `UserDirectorySecret` AppHost parameters for both
+Keycloak's service-account clients and the matching worker processes (the frontend for `UserDirectorySecret`). Configure
 these secret parameters to the same values when running AppHost.
 
 Existing realms are not updated by editing the import or restarting Keycloak.
@@ -1053,14 +1336,15 @@ ownership conflict sequentially.
 ## Helm schema migrations
 
 Install or upgrade the **application `velotime` chart** to run Facilities,
-Statistics, Timing, and Profiles schema migrations as release-scoped Kubernetes
+Statistics, Timing, Profiles, Notifications, Displays, and Access schema migrations as release-scoped Kubernetes
 Jobs. These Jobs have `pre-install,pre-upgrade` hooks in the same release as the
 application Deployments. Helm waits for each Job to complete before applying the
 ordinary release resources, even without `--wait`. A failed Job or hook timeout
 fails the operation before the Deployment updates. Application pods no longer
 run migration init containers on restart or scale-out.
 
-The four Jobs run sequentially in Facilities, Statistics, Timing, Profiles order.
+The seven Jobs run sequentially in Facilities, Statistics, Timing, Profiles,
+Notifications, Displays, Access order.
 All currently use `ConnectionStrings__velotimedb` and their service-owned schemas.
 This hook ordering does not coordinate separate releases, external migration
 runners, or concurrent database clients. Module subcharts are implementation
@@ -1149,12 +1433,19 @@ Secrets. Account for this retained credential material in operational procedures
 
 ### Bootstrap, upgrades, and rollback
 
-The separate bootstrap and legacy users-migration releases retain their existing
-behavior and do not automatically gate an application upgrade. Bootstrap still
-runs its configured migration init-container chain before seeding. Operators can
-set the bootstrap chart's existing `migrations: []` option only when schemas are
-guaranteed to exist before its seed step. Do not run independent migration
-releases concurrently and assume application hook weights will coordinate them.
+Bootstrap (dev seed data) is part of the application chart and off by default.
+With `bootstrap.enabled: true` it runs as a `pre-install,pre-upgrade` hook Job
+(weight `10`) after all schema migration Jobs (weights `0`..`5`), so it needs no
+migration init containers. It uses `bootstrap.existingSecret` (a Secret with
+`ConnectionStrings__velotimedb` for a user that can write the Facilities,
+Statistics, Timing and Displays schemas), or with an empty value a hook Secret
+rendered from `bootstrap.database` merged over `module-facilities-api.database`.
+`bootstrap.backoffLimit` and `bootstrap.activeDeadlineSeconds` default to `1` and
+`600`. A failed bootstrap Job fails the operation like a failed migration.
+
+The separate legacy users-migration release retains its existing behavior and
+does not gate an application upgrade. Do not run independent migration releases
+concurrently and assume application hook weights will coordinate them.
 
 Old application pods remain active during pre-upgrade migrations. Use
 backward-compatible expand/contract schema changes and test the previous
@@ -1163,6 +1454,32 @@ reverts Kubernetes resources, **not database changes**, and hook side effects ar
 not transactional with the release. Rolling back to an older chart may restore
 its per-pod init containers against the already-upgraded database.
 
+### Maintenance releases
+
+Every release must run against the schema and topology of the release after it (see
+[the compatibility rule](docs/production-cluster-plan.md#compatibility-rule-for-migrations-and-topology)).
+The `release-compat` check on pull requests into `develop` fails when a new migration drops or
+renames a table, column or schema, makes a column `NOT NULL` (EF calls or raw SQL in
+`Up()`), or when `topology.json` removes or changes a subscription or rule. The pull
+request then ticks one box under **Release compatibility**:
+
+- **Contract step**: the release before already stopped using what this removes, so the
+  old pods are safe.
+- **Maintenance release**: the change breaks the running release and is shipped with
+  downtime instead of two steps.
+
+A maintenance release runs like this:
+
+1. Announce it beforehand as a notice with the start time.
+2. Say so in the infra promotion PR that moves the cluster to the release.
+3. Suspend the release and scale the APIs, processors and WebUI to 0, for example
+   `flux suspend helmrelease velotime -n velotime` and
+   `kubectl -n velotime scale deployment --all --replicas=0`. Agents keep buffering in
+   Service Bus, so no passings are lost.
+4. Merge the promotion PR and `flux resume helmrelease velotime -n velotime`. The hooks
+   migrate, then the Deployments come back at their configured replicas.
+5. Check the readiness of every Deployment and that the processors drain their backlog.
+
 Chart regression tests exercise rendered install/upgrade resources:
 
 ```bash
@@ -1170,7 +1487,7 @@ python3 -m pip install -r charts/tests/requirements.txt
 python3 -m unittest discover -s charts/tests -v
 ```
 
-Run the chart dependency updates from [Charts CI](.github/workflows/charts-ci.yml)
+Run the chart dependency updates from the `charts` job in [CI](.github/workflows/ci.yml)
 first. These tests do not replace a disposable-cluster acceptance test: exercise a
 fresh install, no-op/pending upgrade, failed migration, timeout, and retry; confirm
 failed pre-upgrade hooks leave application Deployment image/spec updates unapplied.
