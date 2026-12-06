@@ -43,6 +43,9 @@ jobs:
       - name: Version consistency
         run: .github/scripts/check-versions.sh
 
+      - name: Workflow script tests
+        run: python3 -m unittest discover -s .github/scripts/tests -v
+
       - name: Lint workflows
         run: |
           bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
@@ -70,7 +73,7 @@ jobs:
           status=$?
           set -e
           echo "$output"
-          if [[ $status -ne 0 ]] && ! grep -q "Version was not affected by commits since last release" <<< "$output"; then
+          if [[ $status -ne 0 ]] && ! .github/scripts/versionize-nothing-to-release.sh <<< "$output"; then
             exit "$status"
           fi
 
