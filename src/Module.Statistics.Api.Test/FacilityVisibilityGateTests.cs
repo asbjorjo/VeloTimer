@@ -213,7 +213,10 @@ public sealed class FacilityVisibilityGateTests(StatisticsApiFactory factory) : 
         await storage.SaveChangesAsync();
     }
 
-    private static StatisticsItem Item(string name) => new() { Id = Guid.NewGuid(), Name = name, Distance = 250 };
+    /// <summary>"Lap" is the lap item: its distance comes from the layout and its laps record 250 m snapshots.</summary>
+    private static StatisticsItem Item(string name) => name == "Lap"
+        ? new() { Id = Guid.NewGuid(), Name = name, Distance = 0, DistanceMode = StatisticsDistanceMode.CourseLayout }
+        : new() { Id = Guid.NewGuid(), Name = name, Distance = 250 };
 
     private static StatisticsEntry Entry(StatisticsItem item, double seconds, Guid facility, string rider = "Public rider") => new()
     {
@@ -228,7 +231,7 @@ public sealed class FacilityVisibilityGateTests(StatisticsApiFactory factory) : 
         StatsProfile = new StatsProfile { UserId = Guid.NewGuid(), ProfileName = rider, IsPublic = true },
         TransponderId = Guid.NewGuid(), Facility = new() { Id = facility }, IsValid = true,
         TimeStart = Now.AddSeconds(-seconds), TimeEnd = Now,
-        Duration = TimeSpan.FromSeconds(seconds), Speed = item.Distance / seconds
+        Duration = TimeSpan.FromSeconds(seconds), Speed = 250 / seconds, DistanceMetres = 250
     };
 
     private static RidingSession Session(Guid facility, DateTime start, DateTime? end = null) => new()

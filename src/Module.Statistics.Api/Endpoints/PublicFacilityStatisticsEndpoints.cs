@@ -190,13 +190,8 @@ internal static class PublicFacilityStatisticsEndpoints
     private static async Task<LapTotalsSnapshot> LapTotalsAsync(StatisticsDbContext storage, FacilityLaps laps,
         PublicLapTotalsRequest request, FacilityScope facilities, ILogger logger, CancellationToken cancellationToken)
     {
-        var lapItems = await LapDistance.LapItemsAsync(laps, request.FacilityId, facilities, cancellationToken);
-        if (lapItems.Items.Count == 0) return new LapTotalsSnapshot { IsAvailable = false };
-        if (lapItems.Single is not { } item || !LapDistance.HasCountableDefinition(item))
-        {
-            logger.LogWarning("The facility lap items are ambiguous or have an invalid lap distance.");
-            return new LapTotalsSnapshot { Problem = "The statistics definition must be corrected before lap totals can be loaded." };
-        }
+        if (await LapDistance.LapItemAsync(laps, request.FacilityId, facilities, cancellationToken) is not { } item)
+            return new LapTotalsSnapshot { IsAvailable = false };
 
         var entries = Window(PublicEntries(storage, request.FacilityId)
             .Where(entry => entry.StatisticsItem.Id == item.Id), request.From, request.To).Visible(facilities);
@@ -206,7 +201,7 @@ internal static class PublicFacilityStatisticsEndpoints
                 ? await LapDistance.WindowPerProfileAsync(storage, window,
                     PublicEntries(storage, request.FacilityId).Where(entry => entry.StatisticsItem.Id == item.Id).Visible(facilities),
                     item, request.FacilityId, facilities, cancellationToken)
-                : await LapDistance.PerProfileAsync(entries, item, cancellationToken);
+                : await LapDistance.PerProfileAsync(entries, cancellationToken);
         if (totals.Any(row => row.Uncountable != 0))
         {
             logger.LogWarning("Lap entries at facility {FacilityId} (none: all facilities) have missing or invalid distance snapshots.", request.FacilityId);

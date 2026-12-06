@@ -108,10 +108,10 @@ public sealed class HallOfFameTests
     }
 
     [Fact]
-    public async Task Laps_CountOnlyValidLapsAcrossTranspondersAndUseCurrentDistance() => await AssertLaps(false);
+    public async Task Laps_CountOnlyValidLapsAcrossTransponders() => await AssertLaps(false);
 
     [PublicStatisticsPostgreSqlFact]
-    public async Task PostgreSql_LapAggregationIsBoundedAndUsesCurrentDistance() => await AssertLaps(true);
+    public async Task PostgreSql_LapAggregationIsBounded() => await AssertLaps(true);
 
     private static async Task AssertLaps(bool postgres)
     {
@@ -132,9 +132,6 @@ public sealed class HallOfFameTests
         Assert.Equal(new long[] { 3, 1 }, result.Laps.Select(row => row.LapCount));
         Assert.Equal(750, result.Laps[0].TotalDistanceMetres);
         Assert.Equal(2, (await Get(client, $"category=laps&facilityId={PublicStatisticsTestHost.Facility}")).Laps[0].LapCount);
-        await host.MutateAsync(async storage =>
-            (await storage.Set<StatisticsItem>().SingleAsync(item => item.Name == "Lap")).Distance = 400);
-        Assert.Equal(1200, (await Get(client, "category=laps")).Laps[0].TotalDistanceMetres);
         using var response = await client.GetAsync(HallOfFameQuery.Path + "?category=laps");
         var json = await response.Content.ReadAsStringAsync();
         Assert.True(response.Headers.CacheControl?.NoStore);
@@ -187,18 +184,6 @@ public sealed class HallOfFameTests
         var laps = (await Get(client, "category=laps")).Laps;
         Assert.Equal(Enumerable.Range(3, 10).Reverse().Select(index => (long)index), laps.Select(row => row.LapCount));
         Assert.All(laps, row => Assert.Equal(row.LapCount * 250d, row.TotalDistanceMetres));
-    }
-
-    [Fact]
-    public async Task LapDistance_MustBePositiveAndFinite()
-    {
-        await using var host = await PublicStatisticsTestHost.CreateAsync();
-        var lap = Config("Lap");
-        lap.StatisticsItem.Distance = 0;
-        await host.SeedAsync(lap);
-        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
-        using var response = await client.GetAsync(HallOfFameQuery.Path + "?category=laps");
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
     [Fact]
@@ -263,10 +248,9 @@ public sealed class HallOfFameTests
     public async Task CourseLayoutLaps_MissingSnapshotIsConflict()
     {
         await using var host = await PublicStatisticsTestHost.CreateAsync();
-        var config = Config("Lap");
-        config.StatisticsItem.DistanceMode = StatisticsDistanceMode.CourseLayout;
-        config.StatisticsItem.Distance = 0;
-        await host.SeedAsync(Entry(config, Profile("Rider"), 20));
+        var unsnapshotted = Entry(Config("Lap"), Profile("Rider"), 20);
+        unsnapshotted.DistanceMetres = null;
+        await host.SeedAsync(unsnapshotted);
         using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
         using var response = await client.GetAsync(HallOfFameQuery.Path + "?category=laps");
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
@@ -290,22 +274,20 @@ public sealed class HallOfFameTests
     }
 
     [Fact]
-    public async Task Definitions_DistinguishMissingEmptyAndAmbiguous()
+    public async Task Definitions_DistinguishMissingAndEmpty()
     {
         await using var host = await PublicStatisticsTestHost.CreateAsync();
         using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
         var facility = $"facilityId={PublicStatisticsTestHost.Facility}";
         Assert.False((await Get(client, facility)).IsAvailable);
-        // An item named Lap is not a lap; the configuration from the layout's lap line to itself is.
-        await host.SeedAsync(WithPoints(Config("Lap"), PublicStatisticsTestHost.Start, PublicStatisticsTestHost.End));
+        // A layout-distance item off the lap line, or a fixed-distance item on it, is not the lap.
+        await host.SeedAsync(WithPoints(Config("Lap"), PublicStatisticsTestHost.Start, PublicStatisticsTestHost.Start));
+        await host.SeedAsync(WithPoints(Config("Round"), PublicStatisticsTestHost.LapLine, PublicStatisticsTestHost.LapLine));
         Assert.False((await Get(client, facility)).IsAvailable);
-        var lap = Config("Round");
-        await host.SeedAsync(WithPoints(lap, PublicStatisticsTestHost.LapLine, PublicStatisticsTestHost.LapLine));
+        // The layout-distance item looping on the lap line is.
+        await host.SeedAsync(Config("Lap"));
         Assert.True((await Get(client, facility)).IsAvailable);
         Assert.Empty((await Get(client, facility)).Times);
-        await host.SeedAsync(WithPoints(Config("Other round"), PublicStatisticsTestHost.LapLine, PublicStatisticsTestHost.LapLine));
-        using var response = await client.GetAsync(HallOfFameQuery.Path + "?" + facility);
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
     [Fact]
@@ -340,16 +322,8 @@ public sealed class HallOfFameTests
         // One lap item shared by both layouts: all-facility boards rank both.
         Assert.Equal(["Oval", "Velodrome"], (await Get(client, "category=laps")).Laps.Select(row => row.ProfileName).Order());
 
-        // A facility whose lap is another item: each facility alone is fine, all facilities together are ambiguous.
-        var separate = WithPoints(Config("Oval lap"), otherLine, otherLine);
-        await host.MutateAsync(storage =>
-        {
-            storage.Add(separate);
-            return Task.CompletedTask;
-        });
-        using var ambiguous = await client.GetAsync(HallOfFameQuery.Path + "?category=laps");
-        Assert.Equal(HttpStatusCode.Conflict, ambiguous.StatusCode);
         Assert.Equal("Velodrome", Assert.Single((await Get(client, $"category=lap&facilityId={PublicStatisticsTestHost.Facility}")).Times).ProfileName);
+        Assert.Equal("Oval", Assert.Single((await Get(client, $"category=lap&facilityId={PublicStatisticsTestHost.OtherFacility}")).Times).ProfileName);
 
         // Facilities unreachable: the lap cannot be resolved now.
         host.Courses.Failure = new HttpRequestException("down");
@@ -512,9 +486,11 @@ public sealed class HallOfFameTests
         return new()
         {
             Id = Guid.NewGuid(),
+            // The lap item always takes its distance from the layout.
             StatisticsItem = new()
             {
-                Id = Guid.NewGuid(), Name = name, Distance = 250,
+                Id = Guid.NewGuid(), Name = name, Distance = lap ? 0 : 250,
+                DistanceMode = lap ? StatisticsDistanceMode.CourseLayout : StatisticsDistanceMode.Fixed,
                 HallOfFameCategory = !lap && HallOfFameQuery.IsCategorySlug(name) ? name : null
             },
             CoursePointStart = lap ? PublicStatisticsTestHost.LapLine : PublicStatisticsTestHost.Start,
@@ -527,7 +503,9 @@ public sealed class HallOfFameTests
         {
             Id = id ?? Guid.NewGuid(), StatisticsItem = config.StatisticsItem, StatisticsItemConfig = config,
             StatsProfile = profile, TransponderId = Guid.NewGuid(), Duration = TimeSpan.FromSeconds(seconds),
-            Speed = (distance ?? 250d) / seconds, DistanceMetres = distance, Facility = new() { Id = facility ?? PublicStatisticsTestHost.Facility },
+            Speed = (distance ?? 250d) / seconds,
+            // Laps record the layout distance as their snapshot.
+            DistanceMetres = distance ?? (config.StatisticsItem.DistanceMode == StatisticsDistanceMode.CourseLayout ? 250 : null), Facility = new() { Id = facility ?? PublicStatisticsTestHost.Facility },
             TimeStart = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
             TimeEnd = new DateTime(2026, 1, 1, 0, 0, seconds, DateTimeKind.Utc)
         };

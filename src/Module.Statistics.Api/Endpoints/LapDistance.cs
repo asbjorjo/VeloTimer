@@ -9,17 +9,17 @@ namespace VeloTime.Module.Statistics.Api.Endpoints;
 
 /// <summary>
 /// Shared lap-count and lap-distance rules for Hall of Fame and the facility lap totals.
-/// The lap item comes from each facility's active layout (<see cref="FacilityLaps"/>). Old writers can still insert unsnapshotted rows between the additive
-/// lap-distance migration and cutover, so only a Fixed definition has an authoritative fallback
-/// distance; CourseLayout never falls back to its zero sentinel.
+/// The lap item comes from each facility's active layout (<see cref="FacilityLaps"/>) and always takes its distance
+/// from the layout, so a lap counts its recorded distance snapshot: a missing or invalid snapshot is never counted and
+/// makes callers report a correction problem (it never falls back to the CourseLayout zero sentinel).
 /// </summary>
 internal static class LapDistance
 {
     /// <summary>
-    /// The lap items of one facility, or of every facility in <paramref name="facilities"/> when no facility is given.
+    /// The lap item of one facility, or of every facility in <paramref name="facilities"/> when no facility is given.
     /// Throws <see cref="FacilityLapsUnavailableException"/> when Facilities cannot answer.
     /// </summary>
-    internal static Task<FacilityLapItems> LapItemsAsync(FacilityLaps laps, Guid? facilityId, FacilityScope facilities,
+    internal static Task<StatisticsItem?> LapItemAsync(FacilityLaps laps, Guid? facilityId, FacilityScope facilities,
         CancellationToken cancellationToken) =>
         facilityId is { } facility
             ? laps.ResolveAsync([facility], cancellationToken)
@@ -28,35 +28,6 @@ internal static class LapDistance
     /// <summary>The answer when the facility laps cannot be resolved because Facilities is unavailable.</summary>
     internal static ProblemHttpResult LapsUnavailable() =>
         TypedResults.Problem("Facility layouts could not be read; try again shortly.", statusCode: StatusCodes.Status503ServiceUnavailable);
-
-    /// <summary>A lap count needs a Fixed positive finite distance or the CourseLayout zero sentinel.</summary>
-    internal static bool HasCountableDefinition(StatisticsItem item) =>
-        item.DistanceMode switch
-        {
-            StatisticsDistanceMode.Fixed => float.IsFinite(item.Distance) && item.Distance > 0,
-            StatisticsDistanceMode.CourseLayout => item.Distance == 0,
-            _ => false
-        };
-
-    /// <summary>Entries whose distance cannot be counted: a missing snapshot outside Fixed mode, or an invalid snapshot.</summary>
-    internal static IQueryable<StatisticsEntry> Uncountable(IQueryable<StatisticsEntry> entries, StatisticsItem item)
-    {
-        var fixedMode = item.DistanceMode == StatisticsDistanceMode.Fixed;
-        return entries.Where(entry =>
-            entry.DistanceMetres == null && !fixedMode ||
-            entry.DistanceMetres != null && (entry.DistanceMetres <= 0 || entry.DistanceMetres > double.MaxValue));
-    }
-
-    /// <summary>
-    /// Entries that count. Repeat eligibility in the aggregate: a concurrent bad insert must never
-    /// turn the CourseLayout sentinel into a fallback distance.
-    /// </summary>
-    internal static IQueryable<StatisticsEntry> Countable(IQueryable<StatisticsEntry> entries, StatisticsItem item)
-    {
-        var fixedMode = item.DistanceMode == StatisticsDistanceMode.Fixed;
-        return entries.Where(entry => entry.DistanceMetres == null && fixedMode ||
-            entry.DistanceMetres > 0 && entry.DistanceMetres <= double.MaxValue);
-    }
 
     /// <summary>One public profile's countable laps, their distance in metres, and its uncountable entries.</summary>
     internal sealed record ProfileTotals(Guid UserId, long Count, double Distance, long Uncountable);
@@ -68,23 +39,19 @@ internal static class LapDistance
     /// <see cref="StatisticsEntryTotal"/>. The same pass counts uncountable snapshots, so the snapshot check needs no
     /// second scan. Returns one row per profile; callers rank in memory.
     /// </summary>
-    internal static async Task<List<ProfileTotals>> PerProfileAsync(IQueryable<StatisticsEntry> entries, StatisticsItem item,
+    internal static async Task<List<ProfileTotals>> PerProfileAsync(IQueryable<StatisticsEntry> entries,
         CancellationToken cancellationToken)
     {
-        var fixedMode = item.DistanceMode == StatisticsDistanceMode.Fixed;
-        var distance = Fallback(item);
         var rows = await entries.Where(entry => entry.StatsProfileUserId != null)
             .GroupBy(entry => entry.StatsProfileUserId)
             .Select(group => new
             {
                 UserId = group.Key,
-                Count = group.LongCount(entry => entry.DistanceMetres == null && fixedMode ||
-                    entry.DistanceMetres > 0 && entry.DistanceMetres <= double.MaxValue),
-                Distance = group.Sum(entry => entry.DistanceMetres == null
-                    ? (fixedMode ? distance : 0)
-                    : entry.DistanceMetres > 0 && entry.DistanceMetres <= double.MaxValue ? entry.DistanceMetres.Value : 0),
-                Uncountable = group.LongCount(entry => entry.DistanceMetres == null && !fixedMode ||
-                    entry.DistanceMetres != null && (entry.DistanceMetres <= 0 || entry.DistanceMetres > double.MaxValue))
+                Count = group.LongCount(entry => entry.DistanceMetres > 0 && entry.DistanceMetres <= double.MaxValue),
+                Distance = group.Sum(entry =>
+                    entry.DistanceMetres > 0 && entry.DistanceMetres <= double.MaxValue ? entry.DistanceMetres!.Value : 0),
+                Uncountable = group.LongCount(entry => entry.DistanceMetres == null ||
+                    entry.DistanceMetres <= 0 || entry.DistanceMetres > double.MaxValue)
             })
             .ToListAsync(cancellationToken);
         return rows.Select(row => new ProfileTotals(row.UserId!.Value, row.Count, row.Distance, row.Uncountable)).ToList();
@@ -101,10 +68,8 @@ internal static class LapDistance
         IQueryable<StatisticsEntry> entries, StatisticsItem item, Guid? facilityId, FacilityScope facilities,
         CancellationToken cancellationToken)
     {
-        if (!storage.Database.IsNpgsql()) return await PerProfileAsync(entries, item, cancellationToken);
+        if (!storage.Database.IsNpgsql()) return await PerProfileAsync(entries, cancellationToken);
 
-        var fixedMode = item.DistanceMode == StatisticsDistanceMode.Fixed;
-        var distance = Fallback(item);
         var itemKey = item.Key;
         var profiles = storage.Set<StatsProfile>();
         var totals = storage.Set<StatisticsEntryTotal>().AsNoTracking().Where(total =>
@@ -121,10 +86,7 @@ internal static class LapDistance
                 Bad = group.Sum(total => total.BadDistanceCount)
             })
             .ToListAsync(cancellationToken);
-        return rows.Select(row => new ProfileTotals(row.UserId,
-            row.Positive + (fixedMode ? row.Null : 0),
-            (double)row.Sum + (fixedMode ? row.Null * distance : 0),
-            row.Bad + (fixedMode ? 0 : row.Null))).ToList();
+        return rows.Select(row => new ProfileTotals(row.UserId, row.Positive, (double)row.Sum, row.Bad + row.Null)).ToList();
     }
 
     /// <summary>
@@ -137,8 +99,6 @@ internal static class LapDistance
         IQueryable<StatisticsEntry> entries, StatisticsItem item, Guid? facilityId, FacilityScope facilities,
         CancellationToken cancellationToken)
     {
-        var fixedMode = item.DistanceMode == StatisticsDistanceMode.Fixed;
-        var distance = Fallback(item);
         var hours = window.Hours(storage, item.Id, facilityId);
         hours = hours.InFacilities(storage, null, facilities, hour => hour.FacilityKey);
         var rows = await hours.GroupBy(hour => hour.StatsProfileUserId)
@@ -151,11 +111,8 @@ internal static class LapDistance
                 Bad = group.Sum(hour => hour.BadDistanceCount)
             })
             .ToListAsync(cancellationToken);
-        var edges = await PerProfileAsync(window.Edges(entries), item, cancellationToken);
-        return rows.Select(row => new ProfileTotals(row.UserId,
-                row.Positive + (fixedMode ? row.Null : 0),
-                (double)row.Sum + (fixedMode ? row.Null * distance : 0),
-                row.Bad + (fixedMode ? 0 : row.Null)))
+        var edges = await PerProfileAsync(window.Edges(entries), cancellationToken);
+        return rows.Select(row => new ProfileTotals(row.UserId, row.Positive, (double)row.Sum, row.Bad + row.Null))
             .Concat(edges)
             .GroupBy(row => row.UserId)
             .Select(group => new ProfileTotals(group.Key, group.Sum(row => row.Count), group.Sum(row => row.Distance),
@@ -168,7 +125,4 @@ internal static class LapDistance
         CancellationToken cancellationToken) =>
         storage.Set<StatsProfile>().AsNoTracking().Where(profile => ids.Contains(profile.UserId))
             .ToDictionaryAsync(profile => profile.UserId, profile => profile.ProfileName, cancellationToken);
-
-    /// <summary>The distance in metres used for a null snapshot; only reached in Fixed mode.</summary>
-    internal static double Fallback(StatisticsItem item) => item.Distance;
 }

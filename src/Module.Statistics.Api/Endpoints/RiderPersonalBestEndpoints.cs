@@ -232,7 +232,7 @@ internal static class RiderPersonalBestEndpoints
 
     /// <summary>
     /// The rider's valid laps at the facilities they rode, each facility's lap from its layout, and their distance (the
-    /// Hall of Fame lap rules), or nulls when the lap item is ambiguous, not countable or cannot be resolved now.
+    /// Hall of Fame lap rules: recorded distance snapshots only), or nulls when there is no lap item or it cannot be resolved now.
     /// </summary>
     private static async Task<(long? Count, double? Distance)> LapsAsync(StatisticsDbContext storage, FacilityLaps laps,
         ILogger logger, Guid rider, FacilityScope scope, List<Pair> pairs, CancellationToken cancellationToken)
@@ -241,19 +241,18 @@ internal static class RiderPersonalBestEndpoints
         var facilityKeys = pairs.Select(pair => pair.FacilityKey).Distinct().ToArray();
         var facilityIds = await storage.Set<StatisticsFacility>().AsNoTracking()
             .Where(facility => facilityKeys.Contains(facility.Key)).Select(facility => facility.Id).ToListAsync(cancellationToken);
-        FacilityLapItems lapItems;
+        StatisticsItem? lap;
         try
         {
-            lapItems = await laps.ResolveAsync(facilityIds, cancellationToken);
+            lap = await laps.ResolveAsync(facilityIds, cancellationToken);
         }
         catch (FacilityLapsUnavailableException exception)
         {
             logger.LogWarning(exception, "Personal bests could not resolve the facility laps; the lap count is left out.");
             return (null, null);
         }
-        if (lapItems.Single is not { } item || !LapDistance.HasCountableDefinition(item)) return (null, null);
+        if (lap is not { } item) return (null, null);
         if (pairs.All(pair => pair.ItemKey != item.Key)) return (0, 0);
-        var fixedMode = item.DistanceMode == StatisticsDistanceMode.Fixed;
         if (storage.Database.IsNpgsql())
         {
             var totals = await storage.Set<StatisticsEntryTotal>().AsNoTracking()
@@ -262,18 +261,15 @@ internal static class RiderPersonalBestEndpoints
                 .GroupBy(total => total.StatsProfileUserId)
                 .Select(group => new
                 {
-                    Null = group.Sum(total => total.NullDistanceCount),
                     Positive = group.Sum(total => total.PositiveDistanceCount),
                     Sum = group.Sum(total => total.PositiveDistanceSum)
                 })
                 .SingleOrDefaultAsync(cancellationToken);
-            if (totals is null) return (0, 0);
-            return (totals.Positive + (fixedMode ? totals.Null : 0),
-                (double)totals.Sum + (fixedMode ? totals.Null * LapDistance.Fallback(item) : 0));
+            return totals is null ? (0, 0) : (totals.Positive, (double)totals.Sum);
         }
         var entries = storage.Set<StatisticsEntry>().AsNoTracking()
             .Where(entry => entry.StatsProfileUserId == rider && entry.IsValid && entry.StatisticsItemKey == item.Key).Visible(scope);
-        var row = (await LapDistance.PerProfileAsync(entries, item, cancellationToken)).SingleOrDefault();
+        var row = (await LapDistance.PerProfileAsync(entries, cancellationToken)).SingleOrDefault();
         return row is null ? (0, 0) : (row.Count, row.Distance);
     }
 }

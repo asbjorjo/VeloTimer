@@ -5,7 +5,7 @@ namespace VeloTime.Module.Statistics.Interface.Data;
 /// facility, plus their lap count. Quantities use SI units; times have UTC offsets.
 /// </summary>
 /// <param name="Bests">One row per statistics item, shortest item distance first.</param>
-/// <param name="LapCount">Valid laps at the facilities ridden, each facility's lap from its layout, or null when the lap is missing, ambiguous or cannot be resolved now.</param>
+/// <param name="LapCount">Valid laps at the facilities ridden, each facility's lap from its layout, or null when there is no lap item or it cannot be resolved now.</param>
 /// <param name="LapDistanceMetres">The distance of those laps, or null with <paramref name="LapCount"/>.</param>
 public sealed record RiderPersonalBestsDTO(IReadOnlyList<RiderPersonalBestDTO> Bests, long? LapCount, double? LapDistanceMetres);
 

@@ -26,8 +26,7 @@ contracts described below.
   positive finite metres-per-second speed, then earliest completion, then native UUID entry order;
   global winners are ranked by that same descending speed order and capped at ten without expanding
   ties.
-- Lap count groups valid `Lap` entries per profile when each has a positive finite snapshot or, only
-  while the item is Fixed, a null-snapshot fixed-distance fallback. It sorts count descending and
+- Lap count groups valid entries of the lap item per profile when each has a positive finite snapshot. It sorts count descending and
   internal profile UUID ascending, and takes at most ten. No raw passing or other distance-item
   entries contribute.
 
@@ -35,15 +34,14 @@ The API returns `HallOfFameDTO(IsAvailable, Times, Laps)`.
 Timed rows contain `ProfileName`, `Duration` (TimeSpan), `SpeedMetresPerSecond`,
 and `FacilityId`. Count rows contain `ProfileName`, `LapCount` (64-bit), and
 `TotalDistanceMetres`. Lap count and total distance use exactly the same eligible entries. The SQL sum
-uses each positive finite distance snapshot; while the item is Fixed, a null snapshot uses the
-configured fixed distance as a transitional fallback for stage-one or older writers. CourseLayout
-never falls back to the zero sentinel: a missing or invalid snapshot on an otherwise eligible row
+uses each positive finite distance snapshot. The lap item always takes its distance from the layout and
+never falls back to its zero sentinel: a missing or invalid snapshot on an otherwise eligible row
 returns 409. Only the applicable collection is populated. No profile-user or transponder identifiers
 are exposed.
 
 Missing item definitions return `IsAvailable=false`; existing definitions without
-eligible rows return `IsAvailable=true` with empty collections. An ambiguous or invalid lap definition
-produces a logged 409 ProblemDetails; 503 when Facilities cannot answer for the facility layouts. API and BFF responses are no-store. The Statistics API reuses a
+eligible rows return `IsAvailable=true` with empty collections. No lap configuration on the layout's lap line
+means no lap item (`IsAvailable=false`); 503 when Facilities cannot answer for the facility layouts. API and BFF responses are no-store. The Statistics API reuses a
 computed leaderboard (per category and facility selection) for `Statistics:PublicLeaderboardCacheSeconds`
 (default 300; 0 disables) through the shared HybridCache, so new results can take up to that long to
 appear. Statistics definition edits and stats-profile updates or deletes (name, visibility) evict the
@@ -129,10 +127,8 @@ leaderboard keys on it.
 - `GET lap-totals?from&to&limit&measure` (operation `GetPublicFacilityLapTotals`, default limit 10, `measure` is
   `laps` (default) or `distance`) returns `PublicLapTotalsDTO(IsAvailable, StatisticsItemId, Rows)` for the
   facility's lap item ([Facility lap](#facility-lap)), with the Hall of Fame lap rules shared in `LapDistance`: no
-  lap item gives `IsAvailable=false` with no rows; Facilities unreachable gives 503; two lap items, a Fixed
-  item without a positive finite distance or a CourseLayout item with a nonzero sentinel give 409; an eligible entry
-  in the window with a missing snapshot under CourseLayout, or a nonpositive/nonfinite snapshot, gives 409. A Fixed
-  item's null snapshot counts the configured distance. `PublicLapTotalsRowDTO` has `Rank` (competition rank by the
+  lap item gives `IsAvailable=false` with no rows; Facilities unreachable gives 503; an eligible entry in the
+  window with a missing, nonpositive or nonfinite snapshot gives 409. `PublicLapTotalsRowDTO` has `Rank` (competition rank by the
   selected measure), `ProfileName`, `LapCount` (64-bit) and `TotalDistanceMetres`. `laps` orders by count
   descending, then distance descending; `distance` orders by distance descending, then count descending; both then
   by profile name and internal profile UUID. Windowed counts, sums and the uncountable-snapshot check run as one
@@ -147,8 +143,10 @@ layout's lap line is the start point of its first segment; the lap is the Simple
 itself, and its item is the facility's lap item. The Statistics API reads each facility's course history from
 Facilities through the configuration cache the recompute shares (evicted on course changes), takes the lap lines of
 every layout revision the facility has run, and looks up the Simple configurations with start = end at one of them.
-One facility's lap, or the lap of all visible facilities for all-facility boards (every facility with results for
-platform admins), must be a single item; a shared CourseLayout lap item serves facilities of any lap length. Hall of
+There is one lap item and it always takes its distance from the layout (CourseLayout), so it serves facilities of
+any lap length; Fixed-distance items on a lap line (a pursuit loop) are not laps. All-facility boards use the
+visible facilities (every facility with results for platform admins). Should several CourseLayout items loop on lap
+lines, the one with the lowest key is the lap. Hall of
 Fame `lap`/`laps`, lap totals (Today, info screens) and the personal bests lap count use it.
 
 Hourly rollup: `statistics.statistics_entry_hour` holds one row per item, facility, UTC hour (of `TimeEnd`) and

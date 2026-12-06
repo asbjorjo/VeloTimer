@@ -65,15 +65,8 @@ internal static class HallOfFameEndpoints
         StatisticsItem item;
         if (HallOfFameQuery.IsLapCategory(request.Category))
         {
-            var lapItems = await LapDistance.LapItemsAsync(laps, request.FacilityId, facilities, cancellationToken);
-            if (lapItems.Items.Count == 0) return new HallOfFameSnapshot { IsAvailable = false };
-            if (lapItems.Single is not { } lap ||
-                request.Category == HallOfFameQuery.LapsCategory && !LapDistance.HasCountableDefinition(lap))
-            {
-                logger.LogWarning(
-                    "Hall of Fame category {Category} has ambiguous lap items or an invalid lap distance.", request.Category);
-                return new HallOfFameSnapshot { Problem = "The statistics definition must be corrected before this leaderboard can be loaded." };
-            }
+            if (await LapDistance.LapItemAsync(laps, request.FacilityId, facilities, cancellationToken) is not { } lap)
+                return new HallOfFameSnapshot { IsAvailable = false };
             item = lap;
         }
         else if (await storage.Set<StatisticsItem>().AsNoTracking()
