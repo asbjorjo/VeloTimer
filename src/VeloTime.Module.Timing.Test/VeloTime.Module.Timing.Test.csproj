@@ -7,7 +7,7 @@
 	<EnableSdkContainerSupport>False</EnableSdkContainerSupport>
 	<IsPackable>false</IsPackable>
   <IsPublishable>false</IsPublishable>
-	<Version>2.3.0-alpha.1</Version>
+	<Version>2.3.0-alpha.2</Version>
   </PropertyGroup>
 
   <ItemGroup>

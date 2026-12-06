@@ -21,6 +21,17 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.3.0-alpha.2"></a>
+## [2.3.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.3.0-alpha.2) (2026-12-06)
+
+### Features
+
+* **messaging:** size agent and timing topics to 5 GB ([#346](https://www.github.com/asbjorjo/VeloTimer/issues/346)) ([f507722](https://www.github.com/asbjorjo/VeloTimer/commit/f50772255b93fbd16aa1d6e31b4fd85390219554))
+
+### Bug Fixes
+
+* **webui:** refresh notices on tab focus right after start ([#347](https://www.github.com/asbjorjo/VeloTimer/issues/347)) ([a5ef234](https://www.github.com/asbjorjo/VeloTimer/commit/a5ef234ad5f2ff2bfcc358512dabff439abc21fd))
+
 <a name="2.3.0-alpha.1"></a>
 ## [2.3.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.3.0-alpha.1) (2026-12-05)
 
