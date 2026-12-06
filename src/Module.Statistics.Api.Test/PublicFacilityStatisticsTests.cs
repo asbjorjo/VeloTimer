@@ -429,8 +429,9 @@ public sealed class PublicFacilityStatisticsTests
             (await storage.Set<StatisticsItem>().SingleAsync(item => item.Id == lap.StatisticsItemId)).Distance = 250);
         Assert.Equal(583.33, Assert.Single((await Get<PublicLapTotalsDTO>(client, LapTotals(""))).Rows).TotalDistanceMetres, 8);
 
-        // Two items named Lap are ambiguous.
-        await host.SeedAsync(new StatisticsItem { Id = Guid.NewGuid(), Name = "Lap", Distance = 400 });
+        // Two items with a lap configuration at the lap line are ambiguous.
+        var second = Config(new StatisticsItem { Id = Guid.NewGuid(), Name = "Lap", Distance = 400 });
+        await host.SeedAsync(second);
         Assert.Equal(HttpStatusCode.Conflict, await Status(client, PublicFacilityStatisticsQuery.LapTotalsPath(Facility)));
     }
 
@@ -663,7 +664,9 @@ public sealed class PublicFacilityStatisticsTests
     private static SimpleStatisticsItemConfig Config(StatisticsItem item) => new()
     {
         Id = Guid.NewGuid(), StatisticsItem = item, StatisticsItemId = item.Id,
-        CoursePointStart = PublicStatisticsTestHost.Start, CoursePointEnd = PublicStatisticsTestHost.End
+        // The item named Lap runs from the layout's lap line to itself, which makes it the facility's lap.
+        CoursePointStart = item.Name == "Lap" ? PublicStatisticsTestHost.LapLine : PublicStatisticsTestHost.Start,
+        CoursePointEnd = item.Name == "Lap" ? PublicStatisticsTestHost.LapLine : PublicStatisticsTestHost.End
     };
 
     private static StatisticsEntry Entry(SimpleStatisticsItemConfig config, StatsProfile? profile, int seconds, DateTime timeEnd,

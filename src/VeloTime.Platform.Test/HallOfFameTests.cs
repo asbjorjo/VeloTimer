@@ -250,7 +250,7 @@ public sealed partial class WebUiBffTests
     }
 
     [Theory]
-    [InlineData("category=no")]
+    [InlineData("category=No")]
     [InlineData("category=lap&category=laps")]
     [InlineData("facilityId=")]
     [InlineData("facilityId=00000000-0000-0000-0000-000000000000")]

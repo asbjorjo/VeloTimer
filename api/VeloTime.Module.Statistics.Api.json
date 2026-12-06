@@ -206,6 +206,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -215,7 +225,7 @@
         "tags": [
           "Statistics"
         ],
-        "summary": "Get valid default-lap counts and summed distance in metres per public rider across all facilities in a UTC window",
+        "summary": "Get valid lap counts (each facility's lap from its layout) and summed distance in metres per public rider across all facilities in a UTC window",
         "operationId": "GetPublicLapTotals",
         "parameters": [
           {
@@ -270,6 +280,16 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -806,7 +826,7 @@
         "tags": [
           "Statistics"
         ],
-        "summary": "Get valid default-lap counts and summed distance in metres per public rider at a facility in a UTC window",
+        "summary": "Get valid lap counts (each facility's lap from its layout) and summed distance in metres per public rider at a facility in a UTC window",
         "operationId": "GetPublicFacilityLapTotals",
         "parameters": [
           {
@@ -879,6 +899,16 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5934,6 +5964,12 @@
               }
             ]
           },
+          "hallOfFameCategory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "effectiveFromUtc": {
             "type": [
               "null",
@@ -6238,6 +6274,12 @@
               {
                 "$ref": "#/components/schemas/StatisticsDistanceMode"
               }
+            ]
+          },
+          "hallOfFameCategory": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }

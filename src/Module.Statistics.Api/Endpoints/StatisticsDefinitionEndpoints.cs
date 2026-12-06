@@ -30,14 +30,29 @@ internal static class StatisticsDefinitionEndpoints
 
     private static async Task<Ok<List<StatisticsItemDTO>>> ListItems(StatisticsDbContext storage, CancellationToken cancellationToken) =>
         TypedResults.Ok(await storage.Set<StatisticsItem>().AsNoTracking().OrderBy(item => item.Name)
-            .Select(item => new StatisticsItemDTO(item.Id, item.Name, item.Description, item.Distance, item.MinDuration, item.MaxDuration) { DistanceMode = item.DistanceMode }).ToListAsync(cancellationToken));
+            .Select(item => new StatisticsItemDTO(item.Id, item.Name, item.Description, item.Distance, item.MinDuration, item.MaxDuration) { DistanceMode = item.DistanceMode, HallOfFameCategory = item.HallOfFameCategory }).ToListAsync(cancellationToken));
 
     private static string? ValidateItem(SaveStatisticsItemRequest request, StatisticsDistanceMode mode) =>
         string.IsNullOrWhiteSpace(request.Name) ? "Name is required." :
         mode is not (StatisticsDistanceMode.Fixed or StatisticsDistanceMode.CourseLayout) ? "Unknown distance mode." :
         mode == StatisticsDistanceMode.Fixed && (!float.IsFinite(request.Distance) || request.Distance <= 0) ? "Distance must be a finite positive number of metres." :
         mode == StatisticsDistanceMode.CourseLayout && request.Distance != 0 ? "CourseLayout distance must be zero." :
-        ValidateBounds(request.MinDuration, request.MaxDuration);
+        ValidateCategory(request.HallOfFameCategory) ?? ValidateBounds(request.MinDuration, request.MaxDuration);
+
+    /// <summary>Null keeps (PUT) or omits (POST) the category; an empty string removes it.</summary>
+    private static string? ValidateCategory(string? category) =>
+        string.IsNullOrEmpty(category) ? null :
+        !HallOfFameQuery.IsCategorySlug(category) ? "Hall of Fame category must be 1 to 32 lowercase letters, digits or hyphens." :
+        HallOfFameQuery.IsLapCategory(category) ? "The lap categories come from each facility's layout and cannot be set on an item." :
+        null;
+
+    /// <summary>The problem when another item already ranks in <paramref name="category"/>.</summary>
+    private static async Task<ProblemHttpResult?> CategoryTakenAsync(StatisticsDbContext storage, string? category, Guid? itemId,
+        CancellationToken cancellationToken) =>
+        !string.IsNullOrEmpty(category) && await storage.Set<StatisticsItem>()
+            .AnyAsync(other => other.HallOfFameCategory == category && other.Id != itemId, cancellationToken)
+            ? Conflict("Another item already has this Hall of Fame category.")
+            : null;
 
     private static string? ValidateBounds(TimeSpan? minimum, TimeSpan? maximum)
     {
@@ -60,6 +75,7 @@ internal static class StatisticsDefinitionEndpoints
         {
             return Invalid(error);
         }
+        if (await CategoryTakenAsync(storage, request.HallOfFameCategory, null, cancellationToken) is { } taken) return taken;
 
         var item = new StatisticsItem
         {
@@ -69,7 +85,8 @@ internal static class StatisticsDefinitionEndpoints
             Distance = request.Distance,
             DistanceMode = request.DistanceMode ?? StatisticsDistanceMode.Fixed,
             MinDuration = request.MinDuration,
-            MaxDuration = request.MaxDuration
+            MaxDuration = request.MaxDuration,
+            HallOfFameCategory = string.IsNullOrEmpty(request.HallOfFameCategory) ? null : request.HallOfFameCategory
         };
         storage.Add(item);
         await storage.SaveChangesAsync(cancellationToken);
@@ -89,6 +106,7 @@ internal static class StatisticsDefinitionEndpoints
             if (item is null) return TypedResults.NotFound();
             var mode = request.DistanceMode ?? item.DistanceMode;
             if (ValidateItem(request, mode) is { } error) return Invalid(error);
+            if (await CategoryTakenAsync(storage, request.HallOfFameCategory, id, cancellationToken) is { } taken) return taken;
             if (request.ApplyToAllHistory == true && request.EffectiveFromUtc is not null)
                 return Invalid("Use either ApplyToAllHistory or EffectiveFromUtc, not both.");
             var configs = await storage.Set<StatisticsItemConfig>()
@@ -116,6 +134,9 @@ internal static class StatisticsDefinitionEndpoints
             item.Description = request.Description ?? "";
             item.Distance = request.Distance;
             item.DistanceMode = mode;
+            // Not result-affecting (it only selects a leaderboard), so it is not versioned.
+            if (request.HallOfFameCategory is { } category)
+                item.HallOfFameCategory = category.Length == 0 ? null : category;
             // A dated edit (or one for all history) sets the submitted values in every version it reaches.
             var allHistory = request.ApplyToAllHistory == true;
             await StatisticsConfigVersioning.ApplyItemFromAsync(storage, before, item, allHistory ? null : EffectiveFrom(request.EffectiveFromUtc),
@@ -372,7 +393,7 @@ internal static class StatisticsDefinitionEndpoints
         throw new InvalidOperationException("Unknown statistics configuration type.");
     }
 
-    private static StatisticsItemDTO ToDto(StatisticsItem item) => new(item.Id, item.Name, item.Description, item.Distance, item.MinDuration, item.MaxDuration) { DistanceMode = item.DistanceMode };
+    private static StatisticsItemDTO ToDto(StatisticsItem item) => new(item.Id, item.Name, item.Description, item.Distance, item.MinDuration, item.MaxDuration) { DistanceMode = item.DistanceMode, HallOfFameCategory = item.HallOfFameCategory };
     private static StatisticsConfigurationDTO ToDto(StatisticsItemConfig config) => config switch
     {
         SimpleStatisticsItemConfig simple => new(simple.Id, simple.StatisticsItemId, StatisticsConfigurationType.Simple, simple.CoursePointStart, simple.CoursePointEnd, null, null, simple.MinDuration, simple.MaxDuration)

@@ -6,12 +6,15 @@
 BFF. It does not change chronological results, discovery, samples, or best-results
 contracts described below.
 
-- `category`: optional; defaults to `lap`. Allowed values are `lap`, `200m`,
-  `1000m`, `3000m`, `4000m`, and `laps`. Category names map exactly to the existing
-  item names `Lap`, `200m`, `1000m`, `3000m`, and `4000m`; `laps` also uses `Lap`.
+- `category`: optional; defaults to `lap`. A slug of 1 to 32 lowercase letters, digits or hyphens. `lap`
+  (lap times) and `laps` (lap totals) use each facility's lap item, resolved from its layout (see
+  [Facility lap](#facility-lap)). Any other slug ranks the statistics item whose `HallOfFameCategory` is that slug
+  (unique among items; the migration gave `200m`, `1000m`, `3000m` and `4000m` to the items with those names). The
+  Hall of Fame page offers `lap`, `200m`, `1000m`, `3000m`, `4000m` and `laps`.
 - `facilityId`: optional nonempty UUID. Omission means global; filter entries
   before selecting personal bests or aggregating lap counts.
-- Unsupported, malformed, empty, or duplicate query parameters return 400.
+- Unsupported, malformed, empty, or duplicate query parameters return 400. A well-formed slug no item carries
+  returns `IsAvailable=false`.
 - Only `IsValid` entries with a currently linked public StatsProfile contribute.
   Profiles are grouped by identity across transponders/configurations, not by name.
 - Timed categories leave out derny-paced entries (`DernyPaced`, see
@@ -39,8 +42,8 @@ returns 409. Only the applicable collection is populated. No profile-user or tra
 are exposed.
 
 Missing item definitions return `IsAvailable=false`; existing definitions without
-eligible rows return `IsAvailable=true` with empty collections. An ambiguous or invalid Lap definition
-produces a logged 409 ProblemDetails. API and BFF responses are no-store. The Statistics API reuses a
+eligible rows return `IsAvailable=true` with empty collections. An ambiguous or invalid lap definition
+produces a logged 409 ProblemDetails; 503 when Facilities cannot answer for the facility layouts. API and BFF responses are no-store. The Statistics API reuses a
 computed leaderboard (per category and facility selection) for `Statistics:PublicLeaderboardCacheSeconds`
 (default 300; 0 disables) through the shared HybridCache, so new results can take up to that long to
 appear. Statistics definition edits and stats-profile updates or deletes (name, visibility) evict the
@@ -124,9 +127,9 @@ leaderboard keys on it.
   there is one), `durationAbove` filters the per-profile bests in memory, so a profile with a faster best is left
   out rather than shown with a slower entry. Ranks count the rows shown.
 - `GET lap-totals?from&to&limit&measure` (operation `GetPublicFacilityLapTotals`, default limit 10, `measure` is
-  `laps` (default) or `distance`) returns `PublicLapTotalsDTO(IsAvailable, StatisticsItemId, Rows)` for the default
-  lap item. Until the multi-sport default-lap flag exists that is the single item named `Lap`, with the Hall of Fame
-  lap rules shared in `LapDistance`: no item gives `IsAvailable=false` with no rows; two items named `Lap`, a Fixed
+  `laps` (default) or `distance`) returns `PublicLapTotalsDTO(IsAvailable, StatisticsItemId, Rows)` for the
+  facility's lap item ([Facility lap](#facility-lap)), with the Hall of Fame lap rules shared in `LapDistance`: no
+  lap item gives `IsAvailable=false` with no rows; Facilities unreachable gives 503; two lap items, a Fixed
   item without a positive finite distance or a CourseLayout item with a nonzero sentinel give 409; an eligible entry
   in the window with a missing snapshot under CourseLayout, or a nonpositive/nonfinite snapshot, gives 409. A Fixed
   item's null snapshot counts the configured distance. `PublicLapTotalsRowDTO` has `Rank` (competition rank by the
@@ -136,6 +139,17 @@ leaderboard keys on it.
   grouped SQL pass per profile over the partial edge hours, added to the hourly rollup's sums for the whole hours
   (a window without a whole hour is one pass over its entries); all-time requests read the running totals described
   under Hall of Fame. Ranking and the limit run in memory over the per-profile totals.
+
+### Facility lap
+
+A lap belongs to the facility's layout, not to an item name or a sport (docs/multi-sport-plan.md, phase 1). A
+layout's lap line is the start point of its first segment; the lap is the Simple configuration from the lap line to
+itself, and its item is the facility's lap item. The Statistics API reads each facility's course history from
+Facilities through the configuration cache the recompute shares (evicted on course changes), takes the lap lines of
+every layout revision the facility has run, and looks up the Simple configurations with start = end at one of them.
+One facility's lap, or the lap of all visible facilities for all-facility boards (every facility with results for
+platform admins), must be a single item; a shared CourseLayout lap item serves facilities of any lap length. Hall of
+Fame `lap`/`laps`, lap totals (Today, info screens) and the personal bests lap count use it.
 
 Hourly rollup: `statistics.statistics_entry_hour` holds one row per item, facility, UTC hour (of `TimeEnd`) and
 profile of valid profile-linked entries with the lap-total counters of `statistics_entry_total`. AFTER statement

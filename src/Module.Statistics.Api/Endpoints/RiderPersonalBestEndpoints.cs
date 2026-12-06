@@ -5,6 +5,7 @@ using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Service;
 using VeloTime.Module.Statistics.Storage;
 
 namespace VeloTime.Module.Statistics.Api.Endpoints;
@@ -64,16 +65,17 @@ internal static class RiderPersonalBestEndpoints
     }
 
     private static async Task<Results<Ok<RiderPersonalBestsDTO>, ForbidHttpResult>> Get(ClaimsPrincipal user, HttpContext http,
-        StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken) =>
+        StatisticsDbContext storage, FacilityGate gate, FacilityLaps laps, ILogger<FacilityLaps> logger,
+        CancellationToken cancellationToken) =>
         RiderSessionEndpoints.Rider(user) is { } rider
-            ? TypedResults.Ok(await BestsOf(rider, await gate.ScopeAsync(cancellationToken), http, storage, cancellationToken))
+            ? TypedResults.Ok(await BestsOf(rider, await gate.ScopeAsync(cancellationToken), http, storage, laps, logger, cancellationToken))
             : TypedResults.Forbid();
 
     private static async Task<Results<Ok<RiderPersonalBestsDTO>, ForbidHttpResult>> RiderGet(Guid riderId, ClaimsPrincipal user,
-        HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage, FacilityGate gate,
-        CancellationToken cancellationToken) =>
+        HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage, FacilityGate gate, FacilityLaps laps,
+        ILogger<FacilityLaps> logger, CancellationToken cancellationToken) =>
         await RiderSessionEndpoints.MayViewAsync(riderId, user, access, cancellationToken)
-            ? TypedResults.Ok(await BestsOf(riderId, await gate.ScopeAsync(cancellationToken), http, storage, cancellationToken))
+            ? TypedResults.Ok(await BestsOf(riderId, await gate.ScopeAsync(cancellationToken), http, storage, laps, logger, cancellationToken))
             : TypedResults.Forbid();
 
     private static async Task<Results<Ok<RiderItemTopResultsDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> Top(
@@ -133,11 +135,11 @@ internal static class RiderPersonalBestEndpoints
     }
 
     private static async Task<RiderPersonalBestsDTO> BestsOf(Guid rider, FacilityScope scope, HttpContext http,
-        StatisticsDbContext storage, CancellationToken cancellationToken)
+        StatisticsDbContext storage, FacilityLaps laps, ILogger logger, CancellationToken cancellationToken)
     {
         http.Response.Headers.CacheControl = "no-store";
         var pairs = await PairsAsync(storage, rider, scope, null, cancellationToken);
-        var (lapCount, lapDistance) = await LapsAsync(storage, rider, scope, pairs, cancellationToken);
+        var (lapCount, lapDistance) = await LapsAsync(storage, laps, logger, rider, scope, pairs, cancellationToken);
         if (pairs.Count == 0) return new RiderPersonalBestsDTO([], lapCount, lapDistance);
 
         // One correlated LIMIT 1 probe per (item, facility) pair, in one query; the pairs are few (items × facilities ridden).
@@ -229,15 +231,27 @@ internal static class RiderPersonalBestEndpoints
                 new DateTimeOffset(DateTime.SpecifyKind(entry.TimeEnd, DateTimeKind.Utc)), entry.Duration, entry.Speed, entry.DistanceMetres, entry.DernyPaced)));
 
     /// <summary>
-    /// The rider's valid laps of the default lap item and their distance (the Hall of Fame lap rules), or nulls when
-    /// that item is missing, ambiguous or not countable.
+    /// The rider's valid laps at the facilities they rode, each facility's lap from its layout, and their distance (the
+    /// Hall of Fame lap rules), or nulls when the lap item is ambiguous, not countable or cannot be resolved now.
     /// </summary>
-    private static async Task<(long? Count, double? Distance)> LapsAsync(StatisticsDbContext storage, Guid rider, FacilityScope scope,
-        List<Pair> pairs, CancellationToken cancellationToken)
+    private static async Task<(long? Count, double? Distance)> LapsAsync(StatisticsDbContext storage, FacilityLaps laps,
+        ILogger logger, Guid rider, FacilityScope scope, List<Pair> pairs, CancellationToken cancellationToken)
     {
-        var items = await LapDistance.FindByNameAsync(storage, LapDistance.DefaultItemName, cancellationToken);
-        if (items.Count != 1 || !LapDistance.HasCountableDefinition(items[0])) return (null, null);
-        var item = items[0];
+        if (pairs.Count == 0) return (0, 0);
+        var facilityKeys = pairs.Select(pair => pair.FacilityKey).Distinct().ToArray();
+        var facilityIds = await storage.Set<StatisticsFacility>().AsNoTracking()
+            .Where(facility => facilityKeys.Contains(facility.Key)).Select(facility => facility.Id).ToListAsync(cancellationToken);
+        FacilityLapItems lapItems;
+        try
+        {
+            lapItems = await laps.ResolveAsync(facilityIds, cancellationToken);
+        }
+        catch (FacilityLapsUnavailableException exception)
+        {
+            logger.LogWarning(exception, "Personal bests could not resolve the facility laps; the lap count is left out.");
+            return (null, null);
+        }
+        if (lapItems.Single is not { } item || !LapDistance.HasCountableDefinition(item)) return (null, null);
         if (pairs.All(pair => pair.ItemKey != item.Key)) return (0, 0);
         var fixedMode = item.DistanceMode == StatisticsDistanceMode.Fixed;
         if (storage.Database.IsNpgsql())

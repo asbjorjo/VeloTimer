@@ -62,9 +62,10 @@ caller's scope (hidden facilities are left out), as `RiderPersonalBestsDTO`. Eac
 item, the rider's valid result count, `RankBySpeed` and the best result (`RiderPersonalResultDTO`: entry, session,
 facility, end time, duration, speed, distance), so the UI can say when and where. Fixed-distance items rank by
 duration; course-layout items (a lap, whose length differs between facilities) rank by speed and come first, then
-items by distance. `LapCount` and `LapDistanceMetres` are the rider's valid laps of the default lap item (named `Lap`)
-with the Hall of Fame lap rules, private profiles included; both are null when that item is missing, ambiguous or not
-countable.
+items by distance. `LapCount` and `LapDistanceMetres` are the rider's valid laps of the lap item of the facilities they rode (each
+facility's lap from its layout, see the facility lap in statistics-public-contract.md) with the Hall of Fame lap rules,
+private profiles included; both are null when there is no lap item, it is ambiguous or not countable, or Facilities
+cannot answer.
 
 `GET /api/statistics/me/items/{statisticsItemId}/personal-bests?limit=10` (`GetOwnItemTopResults`)
 

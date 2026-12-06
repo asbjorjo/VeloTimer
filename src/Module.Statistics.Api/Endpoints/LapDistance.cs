@@ -1,25 +1,33 @@
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Service;
 using VeloTime.Module.Statistics.Storage;
 
 namespace VeloTime.Module.Statistics.Api.Endpoints;
 
 /// <summary>
 /// Shared lap-count and lap-distance rules for Hall of Fame and the facility lap totals.
-/// The default lap item is the single item named <see cref="DefaultItemName"/> until the multi-sport
-/// default-lap flag exists. Old writers can still insert unsnapshotted rows between the additive
+/// The lap item comes from each facility's active layout (<see cref="FacilityLaps"/>). Old writers can still insert unsnapshotted rows between the additive
 /// lap-distance migration and cutover, so only a Fixed definition has an authoritative fallback
 /// distance; CourseLayout never falls back to its zero sentinel.
 /// </summary>
 internal static class LapDistance
 {
-    internal static readonly string DefaultItemName = HallOfFameQuery.ItemName("laps");
-
-    /// <summary>At most two items with the name, so callers can tell missing, single and ambiguous apart.</summary>
-    internal static Task<List<StatisticsItem>> FindByNameAsync(StatisticsDbContext storage, string name,
+    /// <summary>
+    /// The lap items of one facility, or of every facility in <paramref name="facilities"/> when no facility is given.
+    /// Throws <see cref="FacilityLapsUnavailableException"/> when Facilities cannot answer.
+    /// </summary>
+    internal static Task<FacilityLapItems> LapItemsAsync(FacilityLaps laps, Guid? facilityId, FacilityScope facilities,
         CancellationToken cancellationToken) =>
-        storage.Set<StatisticsItem>().AsNoTracking().Where(item => item.Name == name).Take(2).ToListAsync(cancellationToken);
+        facilityId is { } facility
+            ? laps.ResolveAsync([facility], cancellationToken)
+            : laps.ResolveKnownAsync(facilities.Visible, cancellationToken);
+
+    /// <summary>The answer when the facility laps cannot be resolved because Facilities is unavailable.</summary>
+    internal static ProblemHttpResult LapsUnavailable() =>
+        TypedResults.Problem("Facility layouts could not be read; try again shortly.", statusCode: StatusCodes.Status503ServiceUnavailable);
 
     /// <summary>A lap count needs a Fixed positive finite distance or the CourseLayout zero sentinel.</summary>
     internal static bool HasCountableDefinition(StatisticsItem item) =>

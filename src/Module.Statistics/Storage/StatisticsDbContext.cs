@@ -134,6 +134,9 @@ public class StatisticsDbContext : BaseDbContext
         {
             SurrogateKey(e, item => item.Key);
             e.Property(item => item.DistanceMode).HasDefaultValue(StatisticsDistanceMode.Fixed);
+            e.Property(item => item.HallOfFameCategory).HasMaxLength(32);
+            // NULLs never collide in a unique index, so items without a category need no filter.
+            e.HasIndex(item => item.HallOfFameCategory).IsUnique().HasDatabaseName("ux_statistics_item_hall_of_fame_category");
             if (Database.IsNpgsql())
             {
                 e.ToTable(t => t.HasCheckConstraint("ck_statistics_item_duration_bounds",

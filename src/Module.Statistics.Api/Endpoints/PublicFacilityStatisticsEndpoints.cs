@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Service;
 using VeloTime.Module.Statistics.Storage;
 
 namespace VeloTime.Module.Statistics.Api.Endpoints;
@@ -24,12 +25,12 @@ internal static class PublicFacilityStatisticsEndpoints
             .WithSummary("Get each public rider's best entry for an item at a facility in a UTC window, with competition ranks")
             .ProducesProblem(400).ProducesProblem(402);
         group.MapGet("/lap-totals", GetLapTotals).WithName("GetPublicFacilityLapTotals")
-            .WithSummary("Get valid default-lap counts and summed distance in metres per public rider at a facility in a UTC window")
-            .ProducesProblem(400).ProducesProblem(402).ProducesProblem(409);
+            .WithSummary("Get valid lap counts (each facility's lap from its layout) and summed distance in metres per public rider at a facility in a UTC window")
+            .ProducesProblem(400).ProducesProblem(402).ProducesProblem(409).ProducesProblem(503);
 
         endpoints.MapGet("/public/lap-totals", GetAllFacilityLapTotals).AllowAnonymous().WithName("GetPublicLapTotals")
-            .WithSummary("Get valid default-lap counts and summed distance in metres per public rider across all facilities in a UTC window")
-            .ProducesProblem(400).ProducesProblem(409);
+            .WithSummary("Get valid lap counts (each facility's lap from its layout) and summed distance in metres per public rider across all facilities in a UTC window")
+            .ProducesProblem(400).ProducesProblem(409).ProducesProblem(503);
     }
 
     // Explicit string parameters document the wire contract in OpenAPI/NSwag; parsing uses the raw
@@ -121,17 +122,17 @@ internal static class PublicFacilityStatisticsEndpoints
 
     private static Task<Results<Ok<PublicLapTotalsDTO>, ValidationProblem, ProblemHttpResult>> GetLapTotals(
         HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
-        ILoggerFactory loggerFactory, FacilityGate gate, CancellationToken cancellationToken,
+        ILoggerFactory loggerFactory, FacilityGate gate, FacilityLaps laps, CancellationToken cancellationToken,
         string facilityId, string? from = null, string? to = null, string? limit = null, string? measure = null) =>
-        LapTotalsResponseAsync(http, storage, cache, configuration, loggerFactory, gate, cancellationToken,
+        LapTotalsResponseAsync(http, storage, cache, configuration, loggerFactory, gate, laps, cancellationToken,
             (out PublicLapTotalsRequest? request, out Dictionary<string, string[]> errors) =>
                 PublicFacilityStatisticsQuery.TryParseLapTotals(facilityId, Query(http), out request, out errors));
 
     private static Task<Results<Ok<PublicLapTotalsDTO>, ValidationProblem, ProblemHttpResult>> GetAllFacilityLapTotals(
         HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
-        ILoggerFactory loggerFactory, FacilityGate gate, CancellationToken cancellationToken,
+        ILoggerFactory loggerFactory, FacilityGate gate, FacilityLaps laps, CancellationToken cancellationToken,
         string? from = null, string? to = null, string? limit = null, string? measure = null) =>
-        LapTotalsResponseAsync(http, storage, cache, configuration, loggerFactory, gate, cancellationToken,
+        LapTotalsResponseAsync(http, storage, cache, configuration, loggerFactory, gate, laps, cancellationToken,
             (out PublicLapTotalsRequest? request, out Dictionary<string, string[]> errors) =>
                 PublicFacilityStatisticsQuery.TryParseAllFacilityLapTotals(Query(http), out request, out errors));
 
@@ -139,7 +140,7 @@ internal static class PublicFacilityStatisticsEndpoints
 
     private static async Task<Results<Ok<PublicLapTotalsDTO>, ValidationProblem, ProblemHttpResult>> LapTotalsResponseAsync(
         HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
-        ILoggerFactory loggerFactory, FacilityGate gate, CancellationToken cancellationToken, LapTotalsParser parse)
+        ILoggerFactory loggerFactory, FacilityGate gate, FacilityLaps laps, CancellationToken cancellationToken, LapTotalsParser parse)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (Duplicates(http) is { } duplicates) return duplicates;
@@ -154,19 +155,28 @@ internal static class PublicFacilityStatisticsEndpoints
             ? (FacilityScope.All, facility.ToString("N"))
             : (visible, $"all:{visible.Fingerprint}");
         var logger = loggerFactory.CreateLogger("PublicFacilityStatistics");
-        var snapshot = request.To is not null
-            ? await LapTotalsAsync(storage, request, facilities, logger, cancellationToken)
+        LapTotalsSnapshot snapshot;
+        try
+        {
+            snapshot = request.To is not null
+            ? await LapTotalsAsync(storage, laps, request, facilities, logger, cancellationToken)
             : request.From is { } from
                 // Windows running up to now (today, this season) are polled by Today and info screens; a short
                 // reuse keeps one grouped pass per window, not one per viewer.
                 ? await PublicLeaderboardCache.GetOrComputeLiveAsync(cache, configuration,
                     $"lap-totals:{scope}:{from.UtcTicks}:{request.Measure}:{request.Limit}",
-                    token => LapTotalsAsync(storage, request, facilities, logger, token), cancellationToken)
+                    token => LapTotalsAsync(storage, laps, request, facilities, logger, token), cancellationToken)
                 : await PublicLeaderboardCache.GetOrComputeAsync(cache, configuration,
                     request.FacilityId is null
                         ? $"lap-totals:{scope}:{request.Measure}:{request.Limit}"
                         : $"facility-lap-totals:{scope}:{request.Measure}:{request.Limit}",
-                    token => LapTotalsAsync(storage, request, facilities, logger, token), cancellationToken);
+                    token => LapTotalsAsync(storage, laps, request, facilities, logger, token), cancellationToken);
+        }
+        catch (FacilityLapsUnavailableException exception)
+        {
+            logger.LogWarning(exception, "Lap totals could not resolve the facility laps.");
+            return LapDistance.LapsUnavailable();
+        }
         if (snapshot.Problem is { } problem) return TypedResults.Problem(problem, statusCode: 409);
         return TypedResults.Ok(new PublicLapTotalsDTO(snapshot.IsAvailable, snapshot.StatisticsItemId,
             snapshot.Rows.Select(row => new PublicLapTotalsRowDTO(row.Rank, row.ProfileName, row.LapCount, row.TotalDistanceMetres)).ToList()));
@@ -177,18 +187,17 @@ internal static class PublicFacilityStatisticsEndpoints
     /// running totals when there is no window (<see cref="LapDistance.AllTimePerProfileAsync"/>); both also detect
     /// uncountable snapshots. Ranking happens in memory over one row per public profile.
     /// </summary>
-    private static async Task<LapTotalsSnapshot> LapTotalsAsync(StatisticsDbContext storage, PublicLapTotalsRequest request,
-        FacilityScope facilities, ILogger logger, CancellationToken cancellationToken)
+    private static async Task<LapTotalsSnapshot> LapTotalsAsync(StatisticsDbContext storage, FacilityLaps laps,
+        PublicLapTotalsRequest request, FacilityScope facilities, ILogger logger, CancellationToken cancellationToken)
     {
-        var items = await LapDistance.FindByNameAsync(storage, LapDistance.DefaultItemName, cancellationToken);
-        if (items.Count == 0) return new LapTotalsSnapshot { IsAvailable = false };
-        if (items.Count != 1 || !LapDistance.HasCountableDefinition(items[0]))
+        var lapItems = await LapDistance.LapItemsAsync(laps, request.FacilityId, facilities, cancellationToken);
+        if (lapItems.Items.Count == 0) return new LapTotalsSnapshot { IsAvailable = false };
+        if (lapItems.Single is not { } item || !LapDistance.HasCountableDefinition(item))
         {
-            logger.LogWarning("The default lap item has ambiguous definitions or an invalid lap distance.");
+            logger.LogWarning("The facility lap items are ambiguous or have an invalid lap distance.");
             return new LapTotalsSnapshot { Problem = "The statistics definition must be corrected before lap totals can be loaded." };
         }
 
-        var item = items[0];
         var entries = Window(PublicEntries(storage, request.FacilityId)
             .Where(entry => entry.StatisticsItem.Id == item.Id), request.From, request.To).Visible(facilities);
         var totals = request.From is null && request.To is null

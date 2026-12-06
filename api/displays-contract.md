@@ -188,7 +188,7 @@ Panel data by kind, all for the display's facility and only public riders, from 
   before `generatedAtUtc` (never when `highlightSeconds` is null); it is computed per request, not cached.
   `splitDurations` is empty for Simple items.
 - `leaderboard`: `GET leaderboard?itemId&from&to&limit=rows` over the resolved period.
-- `lapTotals`: `GET lap-totals?from&to&limit=rows&measure`. No default lap item: `notConfigured`/`noDefaultLapItem`
+- `lapTotals`: `GET lap-totals?from&to&limit=rows&measure`. No lap item for the facility's layout: `notConfigured`/`noDefaultLapItem`
   with `lapTotals.isAvailable = false` and no rows.
 - `activity`: `GET /api/statistics/activity?from&to&facilityId`, which summarises at most 31 days. A resolved period
   longer than 31 days plus one hour (the DST hour of a calendar month), and allTime, is

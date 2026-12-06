@@ -905,6 +905,11 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasDefaultValue(0)
                         .HasColumnName("distance_mode");
 
+                    b.Property<string>("HallOfFameCategory")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("hall_of_fame_category");
+
                     b.Property<int>("Key")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -930,6 +935,10 @@ namespace VeloTime.Module.Statistics.Migrations
 
                     b.HasAlternateKey("Key")
                         .HasName("ak_statistics_item_key");
+
+                    b.HasIndex("HallOfFameCategory")
+                        .IsUnique()
+                        .HasDatabaseName("ux_statistics_item_hall_of_fame_category");
 
                     b.ToTable("statistics_item", "statistics", t =>
                         {

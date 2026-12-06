@@ -4,6 +4,8 @@ using VeloTime.Module.Statistics;
 using VeloTime.Module.Statistics.Api;
 using VeloTime.Module.Statistics.Api.Endpoints;
 using VeloTime.Module.Statistics.Api.Live;
+using VeloTime.Module.Statistics.Service;
+using VeloTime.Module.Statistics.Service.Recompute;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -26,6 +28,12 @@ builder.Services.AddSingleton<StatisticsKeyCache>();
 builder.Services.AddFacilitiesClient();
 builder.Services.AddFacilityVisibility();
 builder.Services.AddScoped<FacilityGate>();
+// Each facility's lap comes from its active layout (docs/multi-sport-plan.md, phase 1): course histories are read through
+// the configuration cache the recompute shares and evicts on change events.
+builder.Services.AddScoped<IStatisticsConfigurationSource, FacilityCourseConfigurationSource>();
+builder.Services.AddScoped<StatisticsConfigurationHistory>();
+builder.Services.AddScoped<IFacilityCourseHistoryReader>(provider => provider.GetRequiredService<StatisticsConfigurationHistory>());
+builder.Services.AddScoped<FacilityLaps>();
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("Statistics.Read", policy => policy.RequireAuthenticatedUser());
 

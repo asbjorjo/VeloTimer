@@ -198,10 +198,17 @@ public sealed class RiderPersonalBestEndpointTests(StatisticsApiFactory factory)
         return entries;
     }
 
-    private static SimpleStatisticsItemConfig Config(StatisticsItem item) => new()
+    /// <summary>The item named Lap gets the lap configuration (the layout's lap line to itself); others a random course.</summary>
+    private static SimpleStatisticsItemConfig Config(StatisticsItem item)
     {
-        Id = Guid.NewGuid(), StatisticsItem = item, CoursePointStart = Guid.NewGuid(), CoursePointEnd = Guid.NewGuid()
-    };
+        var lap = item.Name == "Lap";
+        return new()
+        {
+            Id = Guid.NewGuid(), StatisticsItem = item,
+            CoursePointStart = lap ? TestFacilityCourses.LapLine : Guid.NewGuid(),
+            CoursePointEnd = lap ? TestFacilityCourses.LapLine : Guid.NewGuid()
+        };
+    }
 
     private static StatisticsEntry Entry(Guid session, StatisticsFacility facility, StatisticsItem item, StatisticsItemConfig config,
         StatsProfile profile, DateTime end, double seconds, bool valid = true, double? metres = null) => new()

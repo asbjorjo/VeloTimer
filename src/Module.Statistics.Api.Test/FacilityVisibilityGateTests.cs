@@ -220,7 +220,10 @@ public sealed class FacilityVisibilityGateTests(StatisticsApiFactory factory) : 
         Id = Guid.NewGuid(), StatisticsItem = item,
         StatisticsItemConfig = new SimpleStatisticsItemConfig
         {
-            Id = Guid.NewGuid(), StatisticsItem = item, CoursePointStart = Guid.NewGuid(), CoursePointEnd = Guid.NewGuid()
+            // The item named Lap runs from the layout's lap line to itself, which makes it the facility's lap.
+            Id = Guid.NewGuid(), StatisticsItem = item,
+            CoursePointStart = item.Name == "Lap" ? TestFacilityCourses.LapLine : Guid.NewGuid(),
+            CoursePointEnd = item.Name == "Lap" ? TestFacilityCourses.LapLine : Guid.NewGuid()
         },
         StatsProfile = new StatsProfile { UserId = Guid.NewGuid(), ProfileName = rider, IsPublic = true },
         TransponderId = Guid.NewGuid(), Facility = new() { Id = facility }, IsValid = true,
