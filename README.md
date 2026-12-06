@@ -335,7 +335,7 @@ publishing does not trigger itself. Packages, images and the `alpha`
 tag still use `GITHUB_TOKEN`, which must be allowed to write packages and move
 the `alpha` tag.
 
-Pushes to `master` (the squash-merged promotion PR from `develop`) run the
+Pushes to `master` (the promotion PR from `develop`, merged with a merge commit) run the
 [Production Release workflow](.github/workflows/production-release.yml): the full
 CI, then Publish with no prerelease label, so versionize releases the stable
 version (`2.1.0-alpha.N` plus a `feat` commit gives `2.1.0`). It then publishes the
@@ -343,12 +343,21 @@ Helm charts for that version to GHCR (chart version = release version, at
 `oci://ghcr.io/asbjorjo/charts/velotime` and `.../velotime-migration`), creates the `v<version>` GitHub Release
 marked latest, and merges `master` back into `develop` so the next alphas build on
 the released version. A manual run can set `release_as` to force a version;
-versionize refuses one below the current version or one whose tag exists. The
-back-merge always conflicts on the release version files (`<Version>` in each
-`.csproj`, the charts' `Chart.yaml` and `values.yaml`, and `CHANGELOG.md`), because
-`develop` carries the prerelease version and `master` the released one; the job
-resolves those hunks to `master`'s side. If anything else conflicts, the job fails
-with a summary and the merge is done by hand.
+versionize refuses one below the current version or one whose tag exists.
+
+Promotion PRs into `master` use **Create a merge commit**, never squash: `master`
+then holds `develop`'s commits, so `develop` is not shown hundreds of commits
+ahead, and `git log --first-parent master` lists one merge per release. The
+merge commit takes the PR title as its subject (repository setting), so title
+promotion PRs like any other, for example `feat(platform): release VeloTime 2.3.0`;
+Versionize reads that type. Commits into `develop` stay squash-merged.
+
+If nothing landed on `develop` since the promotion, the back-merge fast-forwards
+`develop` to `master`. Otherwise it is a merge commit, which conflicts on the
+release version files (`<Version>` in each `.csproj`, the charts' `Chart.yaml` and
+`values.yaml`, and `CHANGELOG.md`) when `develop` has published another alpha since;
+the job resolves those hunks to `master`'s side. If anything else conflicts, the
+job fails with a summary and the merge is done by hand.
 
 Manual Publish runs remain available: leave `prerelease` empty for the existing
 stable publishing behavior or supply an identifier such as `alpha` or `beta`.
