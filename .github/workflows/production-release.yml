@@ -1,7 +1,8 @@
 name: Production Release
 
 # Stable releases from master (docs/ci-plan.md, "After the v2 cutover"). A push to master,
-# normally the squash-merged promotion PR from develop, runs the full CI, publishes a stable
+# normally the promotion PR from develop merged with a merge commit (titled from the PR, so
+# Versionize reads its feat/fix type), runs the full CI, publishes a stable
 # version (no prerelease label), publishes the Helm charts for it, creates the GitHub
 # Release and merges master back into develop so the next alphas build on the released version.
 #
@@ -101,7 +102,9 @@ jobs:
           body: ${{ env.CHANGELOG }}
 
   # Bring the release commit (stable csproj versions and CHANGELOG) back into develop, so the
-  # next alpha builds on the released version and the next promotion PR has no conflicts.
+  # next alpha builds on the released version. Promotions are merge commits, so master is
+  # develop plus the promotion merge and the release commits: when nothing landed on develop
+  # since the promotion, develop fast-forwards to master and is 0 commits ahead of it.
   back-merge:
     needs: [publish, charts]
     if: needs.publish.outputs.version != '' && needs.publish.outputs.commit != ''
@@ -144,7 +147,7 @@ jobs:
           for _ in 1 2 3; do
             git fetch --quiet origin master develop
             git checkout --quiet -B develop origin/develop
-            if ! git merge --no-ff --no-edit -m "$message" origin/master; then
+            if ! git merge --no-edit -m "$message" origin/master; then
               others=""
               while IFS= read -r file; do
                 is_release_file "$file" || others="${others}${file}"$'\n'

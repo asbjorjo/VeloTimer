@@ -1,6 +1,7 @@
 name: PR title
 
-# Squash merges use the PR title as the commit subject, which Versionize reads.
+# Squash merges into develop and promotion merge commits into master use the PR title as the
+# commit subject, which Versionize reads.
 # Errors: not `<type>(<scope>): <summary>`, a breaking-change marker (banned until v2
 # merges to master), or the reserved `release` scope. Warning: a PR touching src/
 # with a type that does not publish a release.
