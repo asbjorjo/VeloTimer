@@ -115,6 +115,19 @@ The WebUI picks vocabulary, metric, default lap and categories from the facility
 - **Session export.** FIT and TCX writers take the session's sport instead of hard-coded cycling values.
 - **Labels.** The roughly 48 strings that say rider or riding become sport-keyed (rider, skater) or neutral ("athlete" / "utøver"), in both resource files.
 
+## Default sport per host
+
+Each public hostname gets a default sport, set by the gateway in a request header, so skati.me opens on skating and veloti.me on cycling from the same deployment. Requested 2026-12-06.
+
+- **Header.** The gateway's HTTPRoute for each hostname sets `X-VeloTime-Sport: <SportType>` with a `RequestHeaderModifier` `set`, which overwrites any value a client sent. With no header, the WebUI uses `WebUI:DefaultSport` from configuration (`TrackCycling`).
+- **Trust.** The header only chooses what to show first; it grants nothing. The WebUI still accepts only known `SportType` values and ignores anything else, so a forged header changes nothing but the visitor's own view.
+- **WebUI.** A scoped `SiteSport` service reads the header once per request in the server and BFF, and is passed to the WebAssembly client with persisted component state, the same way display preferences are today.
+- **What it changes.** Public facility lists, Today, All results and the Hall of Fame default to facilities of that sport. Labels and nouns before a facility is picked use that sport. Page title, logo and theme can follow it (see the questions below).
+- **What it does not change.** Once a page is about one facility, that facility's sport wins. A signed-in user's home facility still opens, whatever the host. Admin pages ignore the header.
+- **APIs.** Public Statistics and Facilities list endpoints gain an optional `sport` filter; the BFF fills it from `SiteSport`. Backend services never read the header themselves.
+- **Infra (velotime-infra).** A route and certificate for skati.me with the header filter, the header on the existing veloti.me route, external-dns for the new name, and skati.me redirect URIs on the Keycloak clients. Sign-in cookies are per host, so a user signs in separately on each host.
+- **Chart.** Hostname-to-sport pairs live in chart values next to the existing hostnames, so the header filter and hostname list stay in one place.
+
 ## Phased rollout
 
 Five phases, each a PR into `develop` that leaves track cycling working unchanged. Phase 1 can land on its own value: it removes the name lookups even before a second sport exists.
@@ -123,7 +136,7 @@ Five phases, each a PR into `develop` that leaves track cycling working unchange
 2. **Phase 1: item roles, no sport yet.** `IsDefaultLap` and `HallOfFameCategory` on statistics items, migration sets them on Sola's existing items, and Hall of Fame, lap totals, personal bests and info screens stop looking items up by name. No sport model; a pure refactor with no visible change.
 3. **Phase 2: sport model in Facilities.** `SportType`, `facility_sport_assignment` seeded `TrackCycling`, admin endpoints, `CurrentSport` on facility reads, `FacilitySportChangedV1` through the outbox, topology in `topology.json`, chart values and the velotime-infra dev patch.
 4. **Phase 3: Statistics consumes sport.** Sport in the facility snapshot, per-sport session gap for recompute and live feed, sport boundary splits, `riding_session.sport_type` (SQL backfill), item sport filter, sport-scoped default lap and categories, derny gated by sport.
-5. **Phase 4: UI, export and the skating facility.** Sport card and editors, sport-keyed labels, live callouts, export sport mapping, then a dev `LongTrackSkating` facility (400 m oval, P3, ProChip) driven by the dummy agent to tune skating items, gap and thresholds.
+5. **Phase 4: UI, export and the skating facility.** Sport card and editors, sport-keyed labels, live callouts, export sport mapping, the per-host default sport (header, SiteSport, sport filters, skati.me route in infra), then a dev `LongTrackSkating` facility (400 m oval, P3, ProChip) driven by the dummy agent to tune skating items, gap and thresholds.
 6. **Later, only when needed:** `pace_unit` for a pace sport, and new transponder hardware (separate plan). Neither is needed for the skating oval.
 
 Deploy note: run the topology job before restarting services in phase 2, as with earlier message changes.
@@ -151,3 +164,5 @@ Each has a proposed answer.
 3. **Skating Hall of Fame categories.** Proposed: lap, 500m, 1000m, 1500m, 3000m, 5000m and laps. Which distances do skaters at the oval actually care about?
 4. **Skating headline metric.** Proposed: lap time first with speed beside it, the way skating results are usually given. Or speed first, like cycling?
 5. **Derny marks at a skating facility.** Proposed: hidden and ignored there. Are pacing vehicles or pace-setting skaters ever a thing on the oval?
+6. **Branding on skati.me.** Proposed: same app with a sport-specific name and logo in the header (for example "SkateTime"), chosen from the host's sport. Or keep "VeloTime" everywhere?
+7. **Switching sport on a host.** Proposed: a small sport switcher on public pages for visitors who want the other sport, remembered per device. Or should each host show only its own sport?
