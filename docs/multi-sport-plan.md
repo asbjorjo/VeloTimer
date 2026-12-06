@@ -70,7 +70,7 @@ Most configuration needs no new shape; the sport only changes defaults, seeds an
 
 - **Course layouts and timing points.** No change. Inner-lane distance for alpha, no `Lane` field (decision 3). A 400 m oval is a plain closed loop.
 - **Statistics items.** Items stay global with an optional `SportType` filter (decision 4); the admin picker hides items for other sports.
-- **Default lap item.** Replace every lookup of the item named `Lap` with a per-sport default lap item: an `IsDefaultLap` flag on the item, unique per sport. This is the change the most code now waits on: Hall of Fame laps, lap totals, Today's most laps, personal bests and info screens all read it.
+- **Lap.** A lap is a property of the facility's active layout, not of the sport (revised 2026-12-06). The layout's lap line is the start of its first segment, which for Sola is `Finish`. The facility's lap at an instant is the Simple configuration whose start and end are that point in the layout in use then, with a `CourseLayout`-distance item, so its length follows the layout (250 m velodrome, 400 m oval). Statistics already has the dated layout geometry, so this needs no new Facilities field or message. It replaces every lookup of the item named `Lap`: Hall of Fame laps, lap totals, Today's most laps, personal bests and info screens.
 - **Hall of Fame categories.** Replace the fixed category list in `HallOfFameDTO` with a `HallOfFameCategory` slug on items, listed per sport. Track cycling keeps today's slugs (lap, 200m, 1000m, 3000m, 4000m, laps), so links keep working.
 - **Derny pacing.** Offered only at facilities whose sport allows it. Existing derny marks stay; at a skating facility the admin page hides the derny option.
 - **Thresholds.** Storage stays min/max duration. The editor offers speed, pace or duration by the facility's primary metric.
@@ -104,13 +104,13 @@ Transponder types stay about hardware and are not bound to a sport. A rider who 
 
 ## UI and API
 
-The WebUI picks vocabulary, metric, default lap and categories from the facility's current sport; page structure does not change.
+The WebUI picks vocabulary, metric and categories from the facility's current sport; page structure does not change.
 
 - **Facilities API.** `FacilityDTO` and the app facility reads from #339 gain `CurrentSport`. Admin endpoints list, create, split and close sport assignments, like layout assignments.
 - **Admin: facility details.** A Sport card with the dated history and an editor that previews the recompute interval. Seeding the sport's default items is an explicit button.
-- **Admin: statistics definitions.** Optional sport filter, default-lap flag and Hall of Fame category on items; the configuration picker hides other sports' items.
-- **Public pages.** Hall of Fame, All results, Today and personal bests take categories and the default lap from the facility's sport. Hall of Fame groups by sport once more than one sport has facilities.
-- **Info screens.** Panels follow their facility's sport for labels and the default lap item; no new settings.
+- **Admin: statistics definitions.** Optional sport filter and Hall of Fame category on items; the configuration picker hides other sports' items.
+- **Public pages.** Hall of Fame, All results, Today and personal bests take the lap from the facility's active layout and the categories from its sport. Hall of Fame groups by sport once more than one sport has facilities.
+- **Info screens.** Panels follow their facility's sport for labels and its layout for the lap; no new settings.
 - **Live page.** Spoken callouts and labels use the sport's participant noun.
 - **Session export.** FIT and TCX writers take the session's sport instead of hard-coded cycling values.
 - **Labels.** The roughly 48 strings that say rider or riding become sport-keyed (rider, skater) or neutral ("athlete" / "utøver"), in both resource files.
@@ -133,9 +133,9 @@ Each public hostname gets a default sport, set by the gateway in a request heade
 Five phases, each a PR into `develop` that leaves track cycling working unchanged. Phase 1 can land on its own value: it removes the name lookups even before a second sport exists.
 
 1. **Phase 0: docs.** This plan.
-2. **Phase 1: item roles, no sport yet.** `IsDefaultLap` and `HallOfFameCategory` on statistics items, migration sets them on Sola's existing items, and Hall of Fame, lap totals, personal bests and info screens stop looking items up by name. No sport model; a pure refactor with no visible change.
+2. **Phase 1: lap and categories, no sport yet.** Resolve each facility's lap from its active layout's lap line (start of the first segment) instead of the item name `Lap`, add a `HallOfFameCategory` slug on statistics items (set on Sola's items by a migration), and move Hall of Fame, lap totals, personal bests and info screens onto both. No sport model; a pure refactor with no visible change.
 3. **Phase 2: sport model in Facilities.** `SportType`, `facility_sport_assignment` seeded `TrackCycling`, admin endpoints, `CurrentSport` on facility reads, `FacilitySportChangedV1` through the outbox, topology in `topology.json`, chart values and the velotime-infra dev patch.
-4. **Phase 3: Statistics consumes sport.** Sport in the facility snapshot, per-sport session gap for recompute and live feed, sport boundary splits, `riding_session.sport_type` (SQL backfill), item sport filter, sport-scoped default lap and categories, derny gated by sport.
+4. **Phase 3: Statistics consumes sport.** Sport in the facility snapshot, per-sport session gap for recompute and live feed, sport boundary splits, `riding_session.sport_type` (SQL backfill), item sport filter, categories listed per sport, derny gated by sport.
 5. **Phase 4: UI, export and the skating facility.** Sport card and editors, sport-keyed labels, live callouts, export sport mapping, the per-host default sport (header, SiteSport, sport filters, skati.me route in infra), then a dev `LongTrackSkating` facility (400 m oval, P3, ProChip) driven by the dummy agent to tune skating items, gap and thresholds.
 6. **Later, only when needed:** `pace_unit` for a pace sport, and new transponder hardware (separate plan). Neither is needed for the skating oval.
 
@@ -160,7 +160,7 @@ All questions were answered by the owner on 2026-11-29.
 Answered by the owner on 2026-12-06; numbering continues from the first round.
 
 10. **Session name.** Keep `RidingSession` and its table; add `SportType` and change only user-facing text.
-11. **Phase 1 first.** Yes: default-lap flag and Hall of Fame categories before any sport model.
+11. **Phase 1 first.** Yes: layout-derived lap and Hall of Fame categories before any sport model. The lap comes from the active layout, not a per-sport flag (owner, 2026-12-06).
 12. **Skating Hall of Fame categories.** Lap, 500m, 1000m, 1500m, 3000m, 5000m and laps, as proposed; revisit with real data.
 13. **Skating headline metric.** Lap time first, speed beside it.
 14. **Derny at skating facilities.** Not a thing for skating: hidden and ignored there.
