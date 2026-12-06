@@ -2,7 +2,7 @@
 # Fails when csproj <Version> values would break Versionize in the publish workflow:
 # every non-test project must declare <Version>, all must be equal, and the value must
 # match the latest v* release tag reachable from HEAD (when tags are available), or be a
-# newer version whose tag exists elsewhere (a squash-merged develop -> master promotion).
+# newer version whose tag exists elsewhere (a develop -> master promotion squash-merged before 2.3.0).
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -64,7 +64,8 @@ if (( ${#versions[@]} == 1 )); then
   if tag=$(git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null); then
     newest=$(newer_version "${tag#v}" "$version")
     if [[ "$tag" != "v$version" && "$newest" == "$version" ]] && git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
-      # A promotion squash-merged onto master: the version was released (tagged) on develop,
+      # A promotion squash-merged onto master (up to 2.2.0; later ones are merge commits): the
+      # version was released (tagged) on develop,
       # which isn't reachable from master's history, so master's newest reachable tag is older.
       # Or develop after the release back-merge: v$version is on master's squash commit, which
       # git describe ranks behind develop's nearer prerelease tags.

@@ -1,7 +1,8 @@
 name: Production Release
 
 # Stable releases from master (docs/ci-plan.md, "After the v2 cutover"). A push to master,
-# normally the squash-merged promotion PR from develop, runs the full CI, publishes a stable
+# normally the promotion PR from develop merged with a merge commit (titled from the PR, so
+# Versionize reads its feat/fix type), runs the full CI, publishes a stable
 # version (no prerelease label), publishes the Helm charts for it, creates the GitHub
 # Release and merges master back into develop so the next alphas build on the released version.
 #
@@ -101,7 +102,9 @@ jobs:
           body: ${{ env.CHANGELOG }}
 
   # Bring the release commit (stable csproj versions and CHANGELOG) back into develop, so the
-  # next alpha builds on the released version and the next promotion PR has no conflicts.
+  # next alpha builds on the released version. Promotions are merge commits, so master is
+  # develop plus the promotion merge and the release commits: when nothing landed on develop
+  # since the promotion, develop fast-forwards to master and is 0 commits ahead of it.
   back-merge:
     needs: [publish, charts]
     if: needs.publish.outputs.version != '' && needs.publish.outputs.commit != ''
@@ -131,19 +134,41 @@ jobs:
           APP_VERSION: ${{ needs.publish.outputs.version }}
         run: |
           set -e
+          message="chore(release): merge ${APP_VERSION} from master into develop [skip ci]"
+          # Files the release rewrites on both branches: develop carries the
+          # prerelease version (X.Y.Z-alpha.N), master the released one, so these
+          # conflict on every promotion. Their conflicting hunks take master's side.
+          is_release_file() {
+            case "$1" in
+              CHANGELOG.md|*.csproj|charts/*/Chart.yaml|charts/*/values.yaml) return 0 ;;
+              *) return 1 ;;
+            esac
+          }
           for _ in 1 2 3; do
             git fetch --quiet origin master develop
             git checkout --quiet -B develop origin/develop
-            if ! git merge --no-ff --no-edit -m "chore(release): merge ${APP_VERSION} from master into develop [skip ci]" origin/master; then
+            if ! git merge --no-edit -m "$message" origin/master; then
+              others=""
+              while IFS= read -r file; do
+                is_release_file "$file" || others="${others}${file}"$'\n'
+              done < <(git diff --name-only --diff-filter=U)
               git merge --abort || true
-              {
-                echo "### Back-merge needs a hand"
-                echo
-                echo "Merging \`master\` into \`develop\` after ${APP_VERSION} conflicted."
-                echo "Merge it locally, keep the released \`<Version>\` values and CHANGELOG section, and push to \`develop\`."
-              } >> "$GITHUB_STEP_SUMMARY"
-              echo "::error ::master did not merge cleanly into develop; see the job summary."
-              exit 1
+              if [ -n "$others" ]; then
+                {
+                  echo "### Back-merge needs a hand"
+                  echo
+                  echo "Merging \`master\` into \`develop\` after ${APP_VERSION} conflicted outside the release version files:"
+                  echo
+                  printf '%s' "$others" | sed 's/^/- /'
+                  echo
+                  echo "Merge it locally, keep the released \`<Version>\` values and CHANGELOG section, and push to \`develop\`."
+                } >> "$GITHUB_STEP_SUMMARY"
+                echo "::error ::master did not merge cleanly into develop; see the job summary."
+                exit 1
+              fi
+              # Only release version files conflicted: redo the merge taking
+              # master's side for conflicting hunks; develop's other changes stay.
+              git merge --no-ff --no-edit -X theirs -m "$message" origin/master
             fi
             if git push origin HEAD:develop; then exit 0; fi
           done

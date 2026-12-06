@@ -253,13 +253,15 @@ public sealed class NotificationsState(INotificationsService service, ILogger<No
     /// <summary>Refreshes soon, for example when the tab becomes visible again.</summary>
     public void RefreshSoon()
     {
-        _nextPollAt = DateTimeOffset.MinValue;
+        lock (_gate) _nextPollAt = DateTimeOffset.MinValue;
         Wake();
     }
 
     private void Wake()
     {
-        try { _wake?.Cancel(); }
+        CancellationTokenSource? wake;
+        lock (_gate) wake = _wake;
+        try { wake?.Cancel(); }
         catch (ObjectDisposedException) { }
     }
 
@@ -268,17 +270,25 @@ public sealed class NotificationsState(INotificationsService service, ILogger<No
         await Task.Yield();
         while (!cancellationToken.IsCancellationRequested)
         {
-            var now = time.GetUtcNow();
-            var wakeAt = NextLocalChange() is { } change && change < _nextPollAt ? change : _nextPollAt;
-            var delay = wakeAt - now;
-            if (delay > PollInterval) delay = PollInterval;
             using (var wake = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
             {
-                _wake = wake;
+                TimeSpan delay;
+                lock (_gate)
+                {
+                    // Publish the wake source before reading the schedule: a RefreshSoon or list change
+                    // after this point cancels the delay, and one before it is already in what we read.
+                    // The other way round, a RefreshSoon right after Start could miss both and wait a
+                    // whole poll interval.
+                    _wake = wake;
+                    var now = time.GetUtcNow();
+                    var wakeAt = NextLocalChange() is { } change && change < _nextPollAt ? change : _nextPollAt;
+                    delay = wakeAt - now;
+                    if (delay > PollInterval) delay = PollInterval;
+                }
                 try { if (delay > TimeSpan.Zero) await Task.Delay(delay, time, wake.Token); }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { }
                 catch (OperationCanceledException) { return; }
-                finally { _wake = null; }
+                finally { lock (_gate) _wake = null; }
             }
             if (time.GetUtcNow() >= _nextPollAt) await RefreshAsync(cancellationToken);
             // A start, end or hide expiry passed, or the list changed: redraw either way.

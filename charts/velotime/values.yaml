@@ -1,7 +1,7 @@
 global:
   image:
     repository: ghcr.io/asbjorjo/
-    tag: 2.2.0
+    tag: 2.3.0-alpha.1
   oidcAudience: ""
   oidcAuthority: ""
   imagePullSecrets:
@@ -64,7 +64,10 @@ messageBusTopology:
   # Durations use .NET TimeSpan format, e.g. "00:01:00".
   # Must match the topology.json bundled with the provisioner.
   topics:
+    # Passing topics take a whole replay backlog, so they get the largest Standard-tier size (5 GB; the
+    # default is 1 GB). The topology job also raises it on existing topics.
     - name: velotime-agent
+      maxSizeInMegabytes: 5120
       subscriptions:
         # Live passings: one session per transponder. Replayed passings (ReplayRequestId set) go to the
         # session-free replay lane so they never hold up live riders (production cluster plan, Part 3).
@@ -94,6 +97,7 @@ messageBusTopology:
     - name: velotime-agent-control
       subscriptions: []
     - name: velotime-timing
+      maxSizeInMegabytes: 5120
       subscriptions:
         - name: statistics
           requiresSession: true

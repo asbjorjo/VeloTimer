@@ -28,6 +28,15 @@ class RolloutSettingsTests(unittest.TestCase):
                 self.assertEqual("ScheduleAnyway", spread["whenUnsatisfiable"])
                 self.assertEqual(spec["selector"]["matchLabels"], spread["labelSelector"]["matchLabels"])
 
+    def test_every_deployment_restarts_when_its_secrets_or_config_maps_change(self):
+        # Every VeloTime Deployment; the bundled Valkey (cache-service, off in the clusters) is a third-party chart.
+        deployments = [d for d in self.documents
+                       if d["kind"] == "Deployment" and d["metadata"]["name"] != "cache-service"]
+        self.assertEqual(12, len(deployments))
+        for deployment in deployments:
+            with self.subTest(deployment=deployment["metadata"]["name"]):
+                self.assertEqual("true", deployment["metadata"]["annotations"]["reloader.stakater.com/auto"])
+
     def test_http_services_have_probes_drain_and_min_ready(self):
         for name in self.HTTP_SERVICES:
             with self.subTest(deployment=name):

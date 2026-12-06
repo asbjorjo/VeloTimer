@@ -3,6 +3,7 @@
     "Topics": [
       {
         "name": "velotime-agent",
+        "maxSizeInMegabytes": 5120,
         "subscriptions": [
           {
             "name": "timing",
@@ -36,6 +37,7 @@
       },
       {
         "name": "velotime-timing",
+        "maxSizeInMegabytes": 5120,
         "subscriptions": [
           {
             "name": "statistics",
