@@ -109,7 +109,7 @@ jobs:
           echo "$output"
           if [[ $status -eq 0 ]]; then
             echo "released=true" >> "$GITHUB_OUTPUT"
-          elif grep -q "Version was not affected by commits since last release" <<< "$output"; then
+          elif [[ -z "$RELEASE_AS" ]] && .github/scripts/versionize-nothing-to-release.sh <<< "$output"; then
             echo "::notice ::No version-bumping commits since the last release; skipping publish."
             echo "released=false" >> "$GITHUB_OUTPUT"
           else
