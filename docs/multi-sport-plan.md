@@ -1,6 +1,6 @@
 # Multi-sport support per facility
 
-Status: approved plan, not implemented. Decisions confirmed by the owner on 2026-11-29.
+Status: approved plan, not implemented. Decisions confirmed by the owner on 2026-11-29; revised 2026-12-06 against `develop` after 2.3.0.
 
 ## Summary
 
@@ -9,26 +9,28 @@ Add a **sport profile** to each facility, held as dated assignments in Facilitie
 - **Scope:** velodrome cycling (today), long-track and short-track speed skating, inline speed skating, indoor and outdoor running tracks, and other closed cycling courses (criterium circuits, BMX, MTB loops). One sport per facility at any instant, as a deliberate limitation. Indoor speed skating on a 400 m oval is the next sport after track cycling.
 - **What a sport profile sets:** display vocabulary (lap, rider, session), the primary result metric (speed or pace), a default session gap, the seeded statistics items, and which transponder types are expected.
 - **What stays as is:** layouts, timing points, passings, sessions and entries keep their shapes. Thresholds stay durations. Backend stays SI and UTC.
-- **Alpha stance:** no compatibility layer. Existing facilities get the `TrackCycling` profile in a migration; anything derived is recomputed.
+- **Alpha stance:** still no compatibility layer, but production now runs 2.3.0 with the full legacy history, so the rollout is designed to need no full recompute: existing facilities become `TrackCycling` with today's values and nothing derived changes.
 
 ## What is cycling-specific today
 
-Most of v2 is already neutral; the cycling assumptions sit in defaults, seed data and UI text. Surveyed on `v2` at 2.1.0-alpha.69.
+Re-surveyed on `develop` after 2.3.0 (2026-12-06). The core is still sport-neutral, but recent features added more cycling assumptions, mostly lookups of items by English name and fixed cycling labels. Rows marked **new** did not exist when the plan was first written.
 
 | Area | Today | Sport-specific? | Where |
 | --- | --- | --- | --- |
-| Facility | `Id`, `Name`, layouts. No sport, no timezone, no surface | Missing field | `Module.Facilities/Model/Facility.cs` |
-| Course layouts | Dated revisions and assignments; segments in metres; closed loops wrap, open courses are symmetric | Neutral. Works for any loop or straight | `CourseLayout.cs`, `CourseDistanceRules.cs` |
-| Timing points | Named course points mapped to decoder loops over dated intervals | Neutral | `CoursePointTimingAssociation.cs`, `TimingPoint.cs` |
-| Statistics items | Name, distance (Fixed or CourseLayout), min/max duration; Simple and Multi configs, required points | Neutral model, cycling seed: the bootstrap creates one `Lap` item for Sola Arena | `StatisticsItem.cs`, `Bootstrap/Worker.cs` |
-| Thresholds | Stored as durations; UI lets admins enter speed or duration | Neutral storage; speed-only entry suits cycling and skating, not running | `StatisticsThresholdEditor.razor` |
-| Session gap | One global option, 30 minutes | Yes. Runners and skaters rest differently; one value for all facilities | `StatisticsRecomputeService.cs` (`Statistics:Recompute:SessionGap`) |
-| Riding session | `statistics.riding_session`, `RidingSession` | Name only | `RidingSession.cs` |
-| Units | Backend m and m/s; display prefs km/h, mph, m/s per user | Partly: no pace (min/km, min/mile) and no per-sport default | `Profiles/Model/DisplayPreference.cs` |
-| Public results | Default selection looks up the item named `Lap`; Hall of Fame aliases "lap"/"laps"; ranking by speed | Yes: name lookup and wording | `HallOfFameDTO.cs`, `Results.razor` |
-| UI labels | "Lap", "rider", "Show global lap rankings", "MyLaps X2 transponder code" | Yes, and "X2" is wrong since #146 | `SharedResource*.resx` |
-| Transponders | `TransponderType` is chip hardware (`MylapsProChip` only); `TimingSystem` is descriptive (X2, P3) | Hardware list is short; not sport-bound | `TransponderType.cs`, `Agent.Interface/TransponderTypes.cs` |
-| Sessions grouping | Per (transponder, facility) | Neutral, but assumes one sport per facility at a time | `SessionBuilder.cs` |
+| Facility | `Name`, `TimeZone` (IANA, #226), `LiveTiming` switch, layouts. No sport | Missing field | `Module.Facilities/Model/Facility.cs` |
+| Course layouts, timing points | Dated revisions, assignments and timing links; metres; closed loops wrap | Neutral | `CourseLayout.cs`, `CourseDistanceRules.cs` |
+| Statistics items | Name, distance, min/max duration; Simple and Multi configs, `SessionBestOnly` on Multi (#293) | Neutral model; bootstrap seeds Sola's Lap, 200m and 250m pursuit lines | `StatisticsItem.cs`, `Bootstrap/Worker.cs` |
+| Default lap item (**new usage**) | Found by the name `Lap` via `LapDistance.DefaultItemName`, whose comment already waits for "the multi-sport default-lap flag" | Yes. Used by Hall of Fame laps, facility lap totals (Today, most laps), personal bests lap count, info screens (`NoDefaultLapItem`) | `LapDistance.cs`, `HallOfFameEndpoints.cs`, `PublicFacilityStatisticsEndpoints.cs`, `RiderPersonalBestEndpoints.cs`, `DisplayContentComposer.cs` |
+| Hall of Fame categories (**new**) | Fixed list: lap, 200m, 1000m, 3000m, 4000m, laps, mapped to item names | Yes: track cycling distances | `HallOfFameDTO.cs` |
+| Session gap | One global option, now 1 hour (#295); also used by the live feed | Yes, one value for every facility | `SessionBuilder.cs`, `StatisticsRecomputeService.cs`, `RiderLiveOptions.cs` |
+| Derny pacing (**new**, #337) | Facility admins mark derny transponders; paced times leave the Hall of Fame | Track cycling only | `DernyTransponder.cs`, Admin → Transponders seen here |
+| Riding sessions | `statistics.riding_session` with owner, moving time, session API and UI (#176, #185), per-rider item preferences | Name only, but now used widely | `RidingSession.cs`, `Pages/Sessions/` |
+| Session export (**new**, #240) | FIT sport Cycling / sub-sport TrackCycling; TCX sport Biking | Yes, hard-coded | `FitActivityWriter.cs`, `TcxActivityWriter.cs` |
+| Live page (**new**, #255) | Lap times with spoken callouts in the page language | Wording only | `Live.razor`, `wwwroot/live.js` |
+| Info screens (**new**, Displays) | Per-facility panels: latest results, leaderboards, lap totals, speed format | Labels and default lap item | `Module.Displays`, `DisplayFormat.cs` |
+| Units | Backend m and m/s; display prefs km/h, mph, m/s | No pace unit | `Profiles/Model/DisplayPreference.cs` |
+| UI labels | About 48 of 3,460 English strings say rider, riders or riding | Yes | `SharedResource*.resx` |
+| Transponders | `MylapsProChip` only; X2 and P3 decoders read it | Not sport-bound | `TransponderType.cs`, `Agent.Interface/TransponderTypes.cs` |
 
 ## Proposed model
 
@@ -40,20 +42,15 @@ A closed enum in `Module.Facilities.Interface`, so behaviour can switch on it an
 
 `TrackCycling`, `RoadCircuitCycling`, `Bmx`, `MountainBike`, `LongTrackSkating`, `ShortTrackSkating`, `InlineSkating`, `Running`, `Other`.
 
-Each type carries code defaults (no database row): participant noun (rider, skater, runner), session noun, primary metric (`Speed` or `Pace`), default session gap, and suggested seed items.
+Each type carries code defaults (no database row): participant noun, primary metric (`Speed` or `Pace`), default session gap, seed items with their Hall of Fame categories, whether derny pacing applies, and the export sport. Only the first two sports get real values now; the others stay in the enum with generic defaults until a facility needs them.
 
-| Sport type | Participant | Primary metric | Default session gap | Seed items |
-| --- | --- | --- | --- | --- |
-| TrackCycling | rider | speed | 30 min | Lap, 200 m flying, 1 km, 4 km |
-| RoadCircuitCycling | rider | speed | 30 min | Lap |
-| Bmx, MountainBike | rider | lap time | 20 min | Lap |
-| LongTrackSkating | skater | lap time | 20 min | Lap (400 m), 500 m, 1000 m, 1500 m |
-| ShortTrackSkating | skater | lap time | 20 min | Lap (111.12 m), 500 m |
-| InlineSkating | skater | speed | 20 min | Lap, 1 km |
-| Running | runner | pace | 15 min | Lap (400 m), 1 km, 5 km |
-| Other | participant | speed | 30 min | Lap |
+| Sport type | Participant (en / nb) | Metric | Session gap | Seed items and Hall of Fame categories | Derny | Export (FIT / TCX) |
+| --- | --- | --- | --- | --- | --- | --- |
+| TrackCycling | rider / rytter | speed | 60 min (today's value) | Lap, 200m, 250m pursuit, 1000m, 3000m, 4000m (today's list) | yes | Cycling, TrackCycling / Biking |
+| LongTrackSkating | skater / skøyteløper | lap time, with speed | 60 min, tune in phase 4 | Lap (400 m), 500m, 1000m, 1500m, 3000m, 5000m | no | ice skating / Other (check the FIT SDK enum when building) |
+| Other types | participant / utøver | speed | 60 min | Lap | no | Generic / Other |
 
-The numbers above are first guesses, to be tuned per sport when each sport is added (skating in phase 4).
+Track cycling values copy what production does today, so assigning `TrackCycling` to existing facilities changes no result. Skating values are first guesses to tune with real data in phase 4.
 
 ### Facility sport assignment (database)
 
@@ -71,25 +68,26 @@ The ask is per facility, and the facility is already the grouping unit for sessi
 
 Most configuration needs no new shape; the sport only changes defaults, seeds and validation hints.
 
-- **Course layouts.** No change to geometry or distance rules. For alpha the inner-lane distance is used; no `Lane` field (decision 3). Long-track ovals, short-track rinks and running tracks are plain closed loops.
-- **Timing points.** No change. A sport may suggest point names in the layout editor ("finish", "200 m", "pursuit" for track cycling; "finish", "100 m" for skating).
-- **Statistics items.** Items stay global, but gain an optional `SportType` filter: an item with a sport applies only to configurations at facilities of that sport, and the admin picker hides mismatches. Seeds are created per sport the first time a facility of that sport appears, not by the bootstrap's hard-coded `Lap`.
-- **Default item.** Replace the name lookup for `Lap` with an `IsDefaultLap` flag (or a per-sport default item ID in the sport profile), so public results and Hall of Fame stop depending on English names.
-- **Thresholds.** Storage stays min/max duration on item and configuration versions. The threshold editor offers speed, pace or duration depending on the facility's primary metric; conversion uses the configuration's distance, as today.
-- **Units.** Backend stays metres, m/s and UTC. Add a separate `pace_unit` display preference (`min/km`, `min/mi`), used where the facility's metric is pace (decision 5). A user who never set a unit gets the sport's default; a stored preference wins.
-- **Session gap.** Set per sport (decision 6) and resolved per passing from the facility's sport assignment (optional override, else sport default), replacing the global `Statistics:Recompute:SessionGap`. Keep the option only as the fallback when no assignment exists.
+- **Course layouts and timing points.** No change. Inner-lane distance for alpha, no `Lane` field (decision 3). A 400 m oval is a plain closed loop.
+- **Statistics items.** Items stay global with an optional `SportType` filter (decision 4); the admin picker hides items for other sports.
+- **Default lap item.** Replace every lookup of the item named `Lap` with a per-sport default lap item: an `IsDefaultLap` flag on the item, unique per sport. This is the change the most code now waits on: Hall of Fame laps, lap totals, Today's most laps, personal bests and info screens all read it.
+- **Hall of Fame categories.** Replace the fixed category list in `HallOfFameDTO` with a `HallOfFameCategory` slug on items, listed per sport. Track cycling keeps today's slugs (lap, 200m, 1000m, 3000m, 4000m, laps), so links keep working.
+- **Derny pacing.** Offered only at facilities whose sport allows it. Existing derny marks stay; at a skating facility the admin page hides the derny option.
+- **Thresholds.** Storage stays min/max duration. The editor offers speed, pace or duration by the facility's primary metric.
+- **Units.** Backend stays metres, m/s and UTC. A separate `pace_unit` preference (decision 5) is only needed once a pace sport arrives; skating shows lap time plus speed, so it can wait.
+- **Session gap.** Per sport (decision 6), resolved from the facility's sport assignment, with an optional facility override. Both the recompute and the live feed (`RiderLiveOptions`) read it, replacing the global `Statistics:Recompute:SessionGap`.
 
 ## Statistics recompute and replay
 
 Sport becomes one more dated input to the recompute, handled the same way as layout and installation assignments.
 
-1. **Facility history.** `StatisticsConfigurationHistory` already caches facility course history by facility. Add the sport assignments to that snapshot (a flat snapshot class, per the cache-serializer lesson from #172), keyed and invalidated by the same tag.
-2. **Session building.** `SessionBuilder.Sessions` takes a gap resolver `(facilityId, time) -> TimeSpan` instead of one `TimeSpan`. A session uses the gap in effect at its previous passing's time, so the result is deterministic for any replay order.
-3. **Sport boundary splits sessions.** If a facility's sport changes inside a session, the session ends at the boundary. This keeps every session, sample and entry under exactly one sport.
-4. **Sessions record their sport.** `RidingSession` is renamed `ActivitySession` (table `statistics.activity_session`) and gains `SportType`, derived, never edited. Entries inherit it through `SessionId`; public queries filter on it without joining Facilities. Session IDs stay UUIDv5 over the first passing, so the rename does not change IDs.
-5. **Change triggers.** `FacilitySportChangedV1` queues a `RecomputeReason.Configuration` request for that facility (all transponders, via the installations assigned to it) over the changed interval. A gap override change does the same.
-6. **Item sport filter.** A configuration whose item's sport differs from its facility's sport at an entry's end time yields no entry; the rejection is counted as `SportMismatch`, like other derivation rejections, rather than stored as an invalid entry.
-7. **Rollout.** One migration adds the table, seeds `TrackCycling` (unbounded) for every facility, renames the session table, and queues a full recompute if passing facts exist, the same as #175. No dual paths.
+1. **Facility history.** Add sport assignments to the facility snapshot that `StatisticsConfigurationHistory` caches (a flat snapshot class, per #172), invalidated by the same tag.
+2. **Session building.** `SessionBuilder.Sessions` takes a gap resolver `(facilityId, time) -> TimeSpan` instead of one `TimeSpan`, using the gap in effect at the previous passing, so any replay order gives the same result.
+3. **Sport boundary splits sessions.** A sport change inside a session ends the session at the boundary, so every session, sample and entry has exactly one sport.
+4. **Sessions record their sport.** Keep the name `RidingSession` and its table: the rename proposed in the first draft now touches the session API, UI, export and item preferences for no user-facing gain. Add a derived `SportType` column; user-facing text says "session".
+5. **Change triggers.** `FacilitySportChangedV1` queues a `RecomputeReason.Configuration` request scoped to that facility and interval, using the facility-scoped recompute from #223.
+6. **Item sport filter.** A configuration whose item's sport differs from the facility's sport at an entry's end yields no entry, counted as a `SportMismatch` rejection.
+7. **Rollout without a full recompute.** Production now runs 2.3.0 and holds the legacy history (about 15M passings). Every existing facility becomes `TrackCycling` with today's gap, so nothing derived changes: the migration seeds the assignments and backfills `riding_session.sport_type` with `TrackCycling` in SQL instead of queuing a full recompute.
 
 Replay (agent store and source) needs no change: it replays passings, and the recompute decides sport from facility history.
 
@@ -106,28 +104,29 @@ Transponder types stay about hardware and are not bound to a sport. A rider who 
 
 ## UI and API
 
-The WebUI picks vocabulary and metric from the facility's current sport; nothing else in the page structure changes.
+The WebUI picks vocabulary, metric, default lap and categories from the facility's current sport; page structure does not change.
 
-- **Facilities API.** `FacilityDTO` gains `CurrentSport` (type plus effective settings). New admin endpoints list, create, split and close sport assignments, mirroring the layout assignment endpoints. Public facility reads expose only the current sport.
-- **Admin: facility details.** A "Sport" card with a dated history table and an editor that previews which interval will be recomputed. Seeding the sport's default items is an explicit button, not automatic.
-- **Admin: statistics definitions.** Item editor gets an optional sport filter; the configuration picker shows the facility's sport and hides items for other sports. Threshold editor switches between speed, pace and duration by primary metric.
-- **Public results and Hall of Fame.** Group by sport when more than one sport has facilities; rank by duration (fastest time) for every sport, showing speed or pace per the facility's metric. Ranking by speed and by time is the same order for one fixed distance, so no query change.
-- **Labels.** Replace hard-coded "Lap", "rider" and "riding" strings with sport-keyed resources (`Participant.TrackCycling` = "Rider" / "Rytter", `Participant.LongTrackSkating` = "Skater" / "Skøyteløper", `Participant.Running` = "Runner" / "Løper"). Generic pages (profile, transponders) use neutral words: "athlete" / "utøver", "session".
-- **Profiles.** Add a separate `pace_unit` preference (`min/km`, `min/mi`) next to `speed_unit`.
-- **Sessions UI** (the rider sessions plan): keep `/sessions` and `/me/sessions`, add the sport column and sport-aware labels, and rename "rider sessions" to "sessions".
+- **Facilities API.** `FacilityDTO` and the app facility reads from #339 gain `CurrentSport`. Admin endpoints list, create, split and close sport assignments, like layout assignments.
+- **Admin: facility details.** A Sport card with the dated history and an editor that previews the recompute interval. Seeding the sport's default items is an explicit button.
+- **Admin: statistics definitions.** Optional sport filter, default-lap flag and Hall of Fame category on items; the configuration picker hides other sports' items.
+- **Public pages.** Hall of Fame, All results, Today and personal bests take categories and the default lap from the facility's sport. Hall of Fame groups by sport once more than one sport has facilities.
+- **Info screens.** Panels follow their facility's sport for labels and the default lap item; no new settings.
+- **Live page.** Spoken callouts and labels use the sport's participant noun.
+- **Session export.** FIT and TCX writers take the session's sport instead of hard-coded cycling values.
+- **Labels.** The roughly 48 strings that say rider or riding become sport-keyed (rider, skater) or neutral ("athlete" / "utøver"), in both resource files.
 
 ## Phased rollout
 
-Each phase is a PR into `v2` that leaves the system working for track cycling. Phases 3 and 4 can run in parallel after phase 2.
+Five phases, each a PR into `develop` that leaves track cycling working unchanged. Phase 1 can land on its own value: it removes the name lookups even before a second sport exists.
 
 1. **Phase 0: docs.** This plan.
-2. **Phase 1: sport model in Facilities.** `SportType` enum, `facility_sport_assignment` table seeded with `TrackCycling`, admin endpoints, `FacilitySportChangedV1` through the outbox, infra topology update (velotime-infra dev patch overrides chart topology, so both change together). Requirement tests land skipped with the phases that fix them.
-3. **Phase 2: Statistics consumes sport.** Sport history in the facility snapshot, per-facility session gap, sport boundary splits, `activity_session` rename with `SportType`, `SportMismatch` rejection, item sport filter, default item flag replacing the `Lap` name lookup. Migration queues a full recompute.
-4. **Phase 3: UI and units.** Sport card and editor on facility details, sport-aware threshold editor, `pace_unit` in Profiles, sport-keyed labels in both resource files, public results grouped by sport, fix the X2 transponder label.
-5. **Phase 4: seeds and the second sport.** Per-sport seed items and a dev-cluster `LongTrackSkating` facility (400 m indoor oval, P3 decoder, ProChip), exercised end to end with the dummy agent. Skating seed items, session gap and thresholds are tuned here.
-6. **Phase 5 (later, separate plan): new transponder hardware.** Additional `TransponderType` values and agents, only when a facility needs them. Not needed for the skating oval.
+2. **Phase 1: item roles, no sport yet.** `IsDefaultLap` and `HallOfFameCategory` on statistics items, migration sets them on Sola's existing items, and Hall of Fame, lap totals, personal bests and info screens stop looking items up by name. No sport model; a pure refactor with no visible change.
+3. **Phase 2: sport model in Facilities.** `SportType`, `facility_sport_assignment` seeded `TrackCycling`, admin endpoints, `CurrentSport` on facility reads, `FacilitySportChangedV1` through the outbox, topology in `topology.json`, chart values and the velotime-infra dev patch.
+4. **Phase 3: Statistics consumes sport.** Sport in the facility snapshot, per-sport session gap for recompute and live feed, sport boundary splits, `riding_session.sport_type` (SQL backfill), item sport filter, sport-scoped default lap and categories, derny gated by sport.
+5. **Phase 4: UI, export and the skating facility.** Sport card and editors, sport-keyed labels, live callouts, export sport mapping, then a dev `LongTrackSkating` facility (400 m oval, P3, ProChip) driven by the dummy agent to tune skating items, gap and thresholds.
+6. **Later, only when needed:** `pace_unit` for a pace sport, and new transponder hardware (separate plan). Neither is needed for the skating oval.
 
-Deploy note: run the topology job before restarting services in phases 1 and 2, as with earlier message changes.
+Deploy note: run the topology job before restarting services in phase 2, as with earlier message changes.
 
 ## Decisions
 
@@ -139,6 +138,16 @@ All questions were answered by the owner on 2026-11-29.
 4. **Item scope.** Statistics items stay global with an optional sport filter.
 5. **Pace preference.** A separate `pace_unit` preference, used when the facility's metric is pace.
 6. **Session gap.** Set per sport, from the sport type's defaults. The facility override stays optional.
-7. **Timezone.** Out of scope here; added to `Facility` later, tracked in #206.
+7. **Timezone.** Done: facilities have an IANA time zone since #226 (closes #206).
 8. **Norwegian wording.** rytter, skøyteløper, løper, and utøver for generic pages.
 9. **Disposable tags.** Event timing with bib tags and mass starts is out of scope; maybe later.
+
+## New questions (2026-12-06)
+
+Each has a proposed answer.
+
+1. **Keep the `RidingSession` name?** Proposed: yes, add `SportType` and change only user-facing text. The first draft's rename to `ActivitySession` now touches the session API, UI, export and preferences.
+2. **Phase 1 first?** Proposed: yes. The default-lap flag and Hall of Fame category slugs remove the name lookups on their own and unblock everything else.
+3. **Skating Hall of Fame categories.** Proposed: lap, 500m, 1000m, 1500m, 3000m, 5000m and laps. Which distances do skaters at the oval actually care about?
+4. **Skating headline metric.** Proposed: lap time first with speed beside it, the way skating results are usually given. Or speed first, like cycling?
+5. **Derny marks at a skating facility.** Proposed: hidden and ignored there. Are pacing vehicles or pace-setting skaters ever a thing on the oval?
