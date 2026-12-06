@@ -122,7 +122,7 @@ Each public hostname gets a default sport, set by the gateway in a request heade
 - **Header.** The gateway's HTTPRoute for each hostname sets `X-VeloTime-Sport: <SportType>` with a `RequestHeaderModifier` `set`, which overwrites any value a client sent. With no header, the WebUI uses `WebUI:DefaultSport` from configuration (`TrackCycling`).
 - **Trust.** The header only chooses what to show first; it grants nothing. The WebUI still accepts only known `SportType` values and ignores anything else, so a forged header changes nothing but the visitor's own view.
 - **WebUI.** A scoped `SiteSport` service reads the header once per request in the server and BFF, and is passed to the WebAssembly client with persisted component state, the same way display preferences are today.
-- **What it changes.** Public facility lists, Today, All results and the Hall of Fame default to facilities of that sport. Labels and nouns before a facility is picked use that sport. Page title, logo and theme can follow it (see the questions below).
+- **What it changes.** Public facility lists, Today, All results and the Hall of Fame default to facilities of that sport. Labels and nouns before a facility is picked use that sport. The colour scheme follows it (an ice-skating palette on skati.me); the VeloTime name and logo stay (decision 15). A small switcher on public pages lets visitors pick the other sport, remembered per device (decision 16).
 - **What it does not change.** Once a page is about one facility, that facility's sport wins. A signed-in user's home facility still opens, whatever the host. Admin pages ignore the header.
 - **APIs.** Public Statistics and Facilities list endpoints gain an optional `sport` filter; the BFF fills it from `SiteSport`. Backend services never read the header themselves.
 - **Infra (velotime-infra).** A route and certificate for skati.me with the header filter, the header on the existing veloti.me route, external-dns for the new name, and skati.me redirect URIs on the Keycloak clients. Sign-in cookies are per host, so a user signs in separately on each host.
@@ -155,14 +155,14 @@ All questions were answered by the owner on 2026-11-29.
 8. **Norwegian wording.** rytter, skøyteløper, løper, and utøver for generic pages.
 9. **Disposable tags.** Event timing with bib tags and mass starts is out of scope; maybe later.
 
-## New questions (2026-12-06)
+## Decisions (2026-12-06)
 
-Each has a proposed answer.
+Answered by the owner on 2026-12-06; numbering continues from the first round.
 
-1. **Keep the `RidingSession` name?** Proposed: yes, add `SportType` and change only user-facing text. The first draft's rename to `ActivitySession` now touches the session API, UI, export and preferences.
-2. **Phase 1 first?** Proposed: yes. The default-lap flag and Hall of Fame category slugs remove the name lookups on their own and unblock everything else.
-3. **Skating Hall of Fame categories.** Proposed: lap, 500m, 1000m, 1500m, 3000m, 5000m and laps. Which distances do skaters at the oval actually care about?
-4. **Skating headline metric.** Proposed: lap time first with speed beside it, the way skating results are usually given. Or speed first, like cycling?
-5. **Derny marks at a skating facility.** Proposed: hidden and ignored there. Are pacing vehicles or pace-setting skaters ever a thing on the oval?
-6. **Branding on skati.me.** Proposed: same app with a sport-specific name and logo in the header (for example "SkateTime"), chosen from the host's sport. Or keep "VeloTime" everywhere?
-7. **Switching sport on a host.** Proposed: a small sport switcher on public pages for visitors who want the other sport, remembered per device. Or should each host show only its own sport?
+10. **Session name.** Keep `RidingSession` and its table; add `SportType` and change only user-facing text.
+11. **Phase 1 first.** Yes: default-lap flag and Hall of Fame categories before any sport model.
+12. **Skating Hall of Fame categories.** Lap, 500m, 1000m, 1500m, 3000m, 5000m and laps, as proposed; revisit with real data.
+13. **Skating headline metric.** Lap time first, speed beside it.
+14. **Derny at skating facilities.** Not a thing for skating: hidden and ignored there.
+15. **Branding.** Keep the VeloTime name everywhere; the colour scheme follows the host's sport (an ice-skating palette on skati.me).
+16. **Sport switcher.** A small switcher on public pages, remembered per device.
