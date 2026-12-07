@@ -133,8 +133,8 @@
                     </MudItem>
                     <MudItem xs="12" md="4"><MudNumericField T="int" @bind-Value="_repetitions" Min="1" Label="@L["Repetitions"]" Required="true" RequiredError="@L["RequiredError"]" /></MudItem>
                     <MudItem xs="12">
-                        <MudCheckBox T="bool" @bind-Value="_sessionBestOnly" Label="@L["SessionBestOnly"]" Color="Color.Primary" />
-                        <MudText Typo="Typo.caption" Class="d-block">@L["SessionBestOnlyHelp"]</MudText>
+                        <MudCheckBox T="bool" @bind-Value="_setBestOnly" Label="@L["SetBestOnly"]" Color="Color.Primary" />
+                        <MudText Typo="Typo.caption" Class="d-block">@L["SetBestOnlyHelp"]</MudText>
                     </MudItem>
                 }
             }
@@ -264,7 +264,7 @@ else
         ? SelectedItem is { DistanceMode: null or StatisticsDistanceMode.Fixed } item ? item.Distance : 0
         : _distanceMode == StatisticsDistanceMode.Fixed && FixedDistanceValid && float.IsFinite((float)FixedDistance) ? FixedDistance : 0;
     private int _repetitions = 2;
-    private bool _sessionBestOnly;
+    private bool _setBestOnly;
     // Effective date (#151): edits apply from now (or all history on create) unless an explicit, non-future instant is chosen.
     private enum EffectiveMode { Now, AllHistory, Date }
     private EffectiveMode _effectiveMode;
@@ -287,7 +287,7 @@ else
 
     private string FormState => FormSnapshot.Of(_name, _description, _hallOfFameCategory, _sport, _distanceMode, _requireNewFixedDistance, _newFixedDistance,
         _distanceDraft?.Value, _thresholds?.Minimum, _thresholds?.Maximum, _thresholds?.LowerValid, _thresholds?.UpperValid,
-        _itemId, _type, _parentId, _repetitions, _sessionBestOnly, _facilityId, _layoutId, _startId, _endId, _requiredPoints.Selected,
+        _itemId, _type, _parentId, _repetitions, _setBestOnly, _facilityId, _layoutId, _startId, _endId, _requiredPoints.Selected,
         _effectiveMode, _effectiveDraft.Wall, _effectiveDraft.Offset);
     private bool Dirty => _editing && FormState != _formStart;
     private bool IsConfigurations => Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("admin/statistics/configurations", StringComparison.OrdinalIgnoreCase);
@@ -350,7 +350,7 @@ else
         _distanceDraft = new(250, Display);
         _thresholds = new(null, null, ThresholdDistance, Display);
         _repetitions = 2;
-        _sessionBestOnly = false;
+        _setBestOnly = false;
         _effectiveDraft = new();
         _layouts = [];
         _points = [];
@@ -387,7 +387,7 @@ else
         _type = config.Type;
         _parentId = config.ParentConfigId;
         _repetitions = config.Repetitions ?? 2;
-        _sessionBestOnly = config.SessionBestOnly ?? false;
+        _setBestOnly = config.SetBestOnly ?? false;
         _thresholds = new(config.MinDuration, config.MaxDuration, ThresholdDistance, Display);
         _startId = _originalStartId = config.CoursePointStart;
         _endId = _originalEndId = config.CoursePointEnd;
@@ -550,7 +550,7 @@ else
                     _thresholds.Minimum, _thresholds.Maximum)
                     {
                         RequiredCoursePoints = _type == StatisticsConfigurationType.Simple ? _requiredPoints.Replacement(_layoutId) : null,
-                        SessionBestOnly = _type == StatisticsConfigurationType.Multi ? _sessionBestOnly : null,
+                        SetBestOnly = _type == StatisticsConfigurationType.Multi ? _setBestOnly : null,
                         ValidFromUtc = _id.HasValue ? null : effectiveFrom,
                         EffectiveFromUtc = _id.HasValue ? effectiveFrom : null,
                         ApplyToAllHistory = _id.HasValue && _effectiveMode == EffectiveMode.AllHistory ? true : null

@@ -238,7 +238,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             StatisticsDurationTransport.Parse(version.MinDuration), StatisticsDurationTransport.Parse(version.MaxDuration),
             version.CoursePointStart, version.CoursePointEnd, required, version.ParentConfigId, version.Repetitions)
         {
-            SessionBestOnly = version.SessionBestOnly,
+            SetBestOnly = version.SetBestOnly,
             CreatedAtUtc = version.CreatedAtUtc?.UtcDateTime
         };
     }
@@ -279,7 +279,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         {
             StatisticsItemId = request.StatisticsItemId, Type = (int)request.Type, CoursePointStart = request.CoursePointStart,
             CoursePointEnd = request.CoursePointEnd, ParentConfigId = request.ParentConfigId, Repetitions = request.Repetitions,
-            SessionBestOnly = request.SessionBestOnly,
+            SetBestOnly = request.SetBestOnly,
             MinDuration = StatisticsDurationTransport.Format(request.MinDuration),
             MaxDuration = StatisticsDurationTransport.Format(request.MaxDuration),
             RequiredCoursePoints = request.RequiredCoursePoints is { } requirements ? new StatisticsRequiredCoursePoints
@@ -344,8 +344,8 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             StatisticsDurationTransport.Parse(config.MinDuration), StatisticsDurationTransport.Parse(config.MaxDuration))
         {
             RequiredCoursePoints = StatisticsRequiredPointsTransport.Map(config),
-            SessionBestOnly = (Contracts.StatisticsConfigurationType)config.Type == Contracts.StatisticsConfigurationType.Multi
-                ? config.SessionBestOnly ?? false : null
+            SetBestOnly = (Contracts.StatisticsConfigurationType)config.Type == Contracts.StatisticsConfigurationType.Multi
+                ? config.SetBestOnly ?? false : null
         };
     }
 

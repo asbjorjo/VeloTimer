@@ -405,7 +405,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     }
 
     [PostgreSqlStatisticsFact]
-    public async Task SessionBestMultiKeepsOnlyTheFastestWindowAndFollowsAManualInvalidation()
+    public async Task SetBestMultiKeepsOnlyTheFastestWindowAndFollowsAManualInvalidation()
     {
         var rider = Guid.NewGuid();
         var lap = await DefineLapAsync();
@@ -417,7 +417,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
             all = new MultiStatisticsItemConfig { Id = Guid.NewGuid(), StatisticsItem = item, StatisticsItemId = item.Id,
                 ParentConfig = null!, ParentConfigId = lap.Id, Repetitions = 2 };
             best = new MultiStatisticsItemConfig { Id = Guid.NewGuid(), StatisticsItem = longItem, StatisticsItemId = longItem.Id,
-                ParentConfig = null!, ParentConfigId = lap.Id, Repetitions = 2, SessionBestOnly = true };
+                ParentConfig = null!, ParentConfigId = lap.Id, Repetitions = 2, SetBestOnly = true };
             db.AddRange(all, best);
             db.Add(StatisticsConfigVersioning.Initial(item, all, null, DateTime.UtcNow));
             db.Add(StatisticsConfigVersioning.Initial(longItem, best, null, DateTime.UtcNow));
@@ -452,6 +452,33 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         Assert.Equal(2, after.Count);
         Assert.Contains(after, e => e.Id == kept.Id && e.InvalidReason == StatisticsEntryInvalidReason.ManuallyInvalidated);
         Assert.Contains(after, e => e.IsValid && e.Duration == TimeSpan.FromSeconds(38));
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task SetBestMultiKeepsTheFastestWindowOfEachSetInOneSession()
+    {
+        var rider = Guid.NewGuid();
+        var lap = await DefineLapAsync();
+        MultiStatisticsItemConfig best;
+        await using (var db = Db())
+        {
+            var longItem = new StatisticsItem { Id = Guid.NewGuid(), Name = "3000m", Distance = 3000 };
+            best = new MultiStatisticsItemConfig { Id = Guid.NewGuid(), StatisticsItem = longItem, StatisticsItemId = longItem.Id,
+                ParentConfig = null!, ParentConfigId = lap.Id, Repetitions = 2, SetBestOnly = true };
+            db.Add(best);
+            db.Add(StatisticsConfigVersioning.Initial(longItem, best, null, DateTime.UtcNow));
+            await db.SaveChangesAsync();
+        }
+        // Set 1: laps of 20, 18 and 19 s (windows of 38 and 37 s). No passing for 203 s ends the set, still inside the
+        // session. Set 2: laps of 20 and 19 s (one window of 39 s); the window over the break ends in set 2, slower.
+        await RecordAsync(rider, 0, 20, 38, 57, 260, 280, 299);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+
+        await using var verify = Db();
+        Assert.Single(await verify.Set<RidingSession>().ToListAsync());
+        var kept = await verify.Set<StatisticsEntry>().Where(e => e.StatisticsItemConfig.Id == best.Id)
+            .OrderBy(e => e.TimeEnd).Select(e => e.Duration).ToListAsync();
+        Assert.Equal([TimeSpan.FromSeconds(37), TimeSpan.FromSeconds(39)], kept);
     }
 
     [PostgreSqlStatisticsFact]

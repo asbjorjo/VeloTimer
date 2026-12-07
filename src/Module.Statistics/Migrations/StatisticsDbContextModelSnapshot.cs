@@ -603,7 +603,7 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("uuid[]")
                         .HasColumnName("required_course_point_ids");
 
-                    b.Property<bool>("SessionBestOnly")
+                    b.Property<bool>("SetBestOnly")
                         .HasColumnType("boolean")
                         .HasColumnName("session_best_only");
 
@@ -1200,7 +1200,7 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("repetitions");
 
-                    b.Property<bool>("SessionBestOnly")
+                    b.Property<bool>("SetBestOnly")
                         .HasColumnType("boolean")
                         .HasColumnName("session_best_only");
 

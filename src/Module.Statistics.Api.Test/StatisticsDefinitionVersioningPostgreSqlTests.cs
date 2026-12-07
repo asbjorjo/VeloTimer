@@ -127,33 +127,33 @@ public sealed class StatisticsDefinitionVersioningPostgreSqlTests
     }
 
     [PublicStatisticsPostgreSqlFact]
-    public async Task SessionBestOnlyIsMultiOnlyVersionedAndPreservedWhenOmitted()
+    public async Task SetBestOnlyIsMultiOnlyVersionedAndPreservedWhenOmitted()
     {
         await using var h = await Harness.Create();
         var item = await h.CreateItem();
         var simple = await h.CreateConfig(item.Id);
-        Assert.Null(simple.SessionBestOnly);
+        Assert.Null(simple.SetBestOnly);
         Assert.Equal(HttpStatusCode.BadRequest, (await h.Client.PostAsJsonAsync("/api/statistics/admin/configurations",
-            ConfigRequest(item.Id) with { SessionBestOnly = false })).StatusCode);
+            ConfigRequest(item.Id) with { SetBestOnly = false })).StatusCode);
 
         var multiRequest = new SaveStatisticsConfigurationRequest(item.Id, StatisticsConfigurationType.Multi, null, null, simple.Id, 12)
-            { SessionBestOnly = true };
+            { SetBestOnly = true };
         var response = await h.Client.PostAsJsonAsync("/api/statistics/admin/configurations", multiRequest);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var multi = (await response.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!;
-        Assert.True(multi.SessionBestOnly);
+        Assert.True(multi.SetBestOnly);
 
         // Omitted on update keeps the value; an explicit change is a dated, recomputed edit.
-        var kept = await h.Client.PutAsJsonAsync(ConfigUrl(multi.Id), multiRequest with { SessionBestOnly = null, Repetitions = 16 });
-        Assert.True((await kept.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!.SessionBestOnly);
-        var changed = await h.Client.PutAsJsonAsync(ConfigUrl(multi.Id), multiRequest with { SessionBestOnly = false, Repetitions = 16, EffectiveFromUtc = X });
-        Assert.False((await changed.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!.SessionBestOnly);
+        var kept = await h.Client.PutAsJsonAsync(ConfigUrl(multi.Id), multiRequest with { SetBestOnly = null, Repetitions = 16 });
+        Assert.True((await kept.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!.SetBestOnly);
+        var changed = await h.Client.PutAsJsonAsync(ConfigUrl(multi.Id), multiRequest with { SetBestOnly = false, Repetitions = 16, EffectiveFromUtc = X });
+        Assert.False((await changed.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!.SetBestOnly);
         var versions = await h.Versions(multi.Id);
         // History before X keeps every session's best only; from X on (including the later repetitions edit) it doesn't.
-        Assert.Equal([true, false, false], versions.Select(v => v.SessionBestOnly!.Value).ToList());
+        Assert.Equal([true, false, false], versions.Select(v => v.SetBestOnly!.Value).ToList());
         Assert.Equal(X, versions[0].ValidToUtc);
         Assert.Contains(await h.Requests(), r => r.FromUtc == X && r.Reason == RecomputeReason.Definition);
-        Assert.All(await h.Versions(simple.Id), v => Assert.Null(v.SessionBestOnly));
+        Assert.All(await h.Versions(simple.Id), v => Assert.Null(v.SetBestOnly));
     }
 
     [PublicStatisticsPostgreSqlFact]

@@ -6021,7 +6021,7 @@
               }
             ]
           },
-          "sessionBestOnly": {
+          "setBestOnly": {
             "type": [
               "null",
               "boolean"
@@ -6193,7 +6193,7 @@
               }
             ]
           },
-          "sessionBestOnly": {
+          "setBestOnly": {
             "type": [
               "null",
               "boolean"
@@ -6324,7 +6324,7 @@
             ],
             "format": "int32"
           },
-          "sessionBestOnly": {
+          "setBestOnly": {
             "type": [
               "null",
               "boolean"

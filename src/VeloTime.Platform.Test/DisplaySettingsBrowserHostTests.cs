@@ -1051,7 +1051,7 @@ public sealed class DisplaySettingsBrowserHostTests
             {
                 RequiredCoursePoints = new(LayoutId, [Hundred, PursuitA])
             },
-            new(KiloConfig, KiloItem, Stats.StatisticsConfigurationType.Multi, null, null, LapConfig, 4, null, null) { SessionBestOnly = false },
+            new(KiloConfig, KiloItem, Stats.StatisticsConfigurationType.Multi, null, null, LapConfig, 4, null, null) { SetBestOnly = false },
         ];
 
         internal static IReadOnlyList<Stats.StatisticsConfigurationVersionDTO> Versions(Guid configurationId)
@@ -1059,7 +1059,7 @@ public sealed class DisplaySettingsBrowserHostTests
             var october = new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc);
             var november = new DateTime(2026, 11, 20, 17, 30, 0, DateTimeKind.Utc);
             if (configurationId == KiloConfig)
-                return [Version(KiloConfig, KiloItem, null, null, 1000, null, null, null, null, october) with { ParentConfigId = LapConfig, Repetitions = 4, SessionBestOnly = false }];
+                return [Version(KiloConfig, KiloItem, null, null, 1000, null, null, null, null, october) with { ParentConfigId = LapConfig, Repetitions = 4, SetBestOnly = false }];
             return
             [
                 Version(LapConfig, LapItem, null, october, 250, null, null, null, TimeSpan.FromSeconds(30), october.AddDays(-20)),

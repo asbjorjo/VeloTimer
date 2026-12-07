@@ -186,6 +186,8 @@ public class StatisticsDbContext : BaseDbContext
                 .IsRequired()
                 .OnDelete(DeleteBehavior.ClientNoAction);
             e.HasIndex(m => new { m.StatisticsItemId, m.ParentConfigId });
+            // Was SessionBestOnly; the column keeps its name so the release before keeps reading it during a rollout.
+            e.Property(m => m.SetBestOnly).HasColumnName("session_best_only");
         });
         modelBuilder.Entity<StatisticsConfigVersion>(e =>
         {
@@ -196,6 +198,7 @@ public class StatisticsDbContext : BaseDbContext
                 .OnDelete(DeleteBehavior.Cascade);
             e.Property(v => v.DistanceMode).HasDefaultValue(StatisticsDistanceMode.Fixed);
             e.Property(v => v.RequiredCoursePointIds).IsRequired();
+            e.Property(v => v.SetBestOnly).HasColumnName("session_best_only");
             e.HasIndex(v => new { v.StatisticsItemConfigId, v.ValidFromUtc }).IsUnique()
                 .HasDatabaseName("ux_statistics_config_version_config_from");
             e.HasIndex(v => v.StatisticsItemId).HasDatabaseName("ix_statistics_config_version_item");

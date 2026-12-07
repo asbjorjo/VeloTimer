@@ -32,7 +32,7 @@ public static class StatisticsConfigVersioning
         RequiredCoursePointIds = (config as SimpleStatisticsItemConfig)?.RequiredCoursePointIds.ToArray() ?? [],
         ParentConfigId = (config as MultiStatisticsItemConfig)?.ParentConfigId,
         Repetitions = (config as MultiStatisticsItemConfig)?.Repetitions,
-        SessionBestOnly = (config as MultiStatisticsItemConfig)?.SessionBestOnly ?? false
+        SetBestOnly = (config as MultiStatisticsItemConfig)?.SetBestOnly ?? false
     };
 
     /// <summary>
@@ -139,7 +139,7 @@ public static class StatisticsConfigVersioning
             RequiredCoursePointIds = after.RequiredCoursePointIds.ToArray(),
             ParentConfigId = before.ParentConfigId,
             Repetitions = before.Repetitions,
-            SessionBestOnly = before.SessionBestOnly
+            SetBestOnly = before.SetBestOnly
         };
     }
 
@@ -196,7 +196,7 @@ public static class StatisticsConfigVersioning
         ParentConfig = new() { Id = version.ParentConfigId ?? Guid.Empty, Key = parentConfigKey, StatisticsItem = null! },
         ParentConfigId = version.ParentConfigId ?? Guid.Empty,
         Repetitions = version.Repetitions ?? 0,
-        SessionBestOnly = version.SessionBestOnly
+        SetBestOnly = version.SetBestOnly
     };
 
     public static StatisticsDurationBounds Bounds(this StatisticsConfigVersion version) =>
@@ -217,7 +217,7 @@ public static class StatisticsConfigVersioning
         && a.ItemMaxDuration == b.ItemMaxDuration && a.MinDuration == b.MinDuration && a.MaxDuration == b.MaxDuration
         && a.CoursePointStart == b.CoursePointStart && a.CoursePointEnd == b.CoursePointEnd
         && a.RequiredCourseLayoutId == b.RequiredCourseLayoutId && a.RequiredCoursePointIds.SequenceEqual(b.RequiredCoursePointIds)
-        && a.ParentConfigId == b.ParentConfigId && a.Repetitions == b.Repetitions && a.SessionBestOnly == b.SessionBestOnly && a.StatisticsItemId == b.StatisticsItemId;
+        && a.ParentConfigId == b.ParentConfigId && a.Repetitions == b.Repetitions && a.SetBestOnly == b.SetBestOnly && a.StatisticsItemId == b.StatisticsItemId;
 
     /// <summary>
     /// <paramref name="version"/> with every value that differs between before and after set to after's, and every
@@ -248,7 +248,7 @@ public static class StatisticsConfigVersioning
             RequiredCoursePointIds = points ? version.RequiredCoursePointIds : after.RequiredCoursePointIds.ToArray(),
             ParentConfigId = Pick(version.ParentConfigId, before.ParentConfigId, after.ParentConfigId, own),
             Repetitions = Pick(version.Repetitions, before.Repetitions, after.Repetitions, own),
-            SessionBestOnly = Pick(version.SessionBestOnly, before.SessionBestOnly, after.SessionBestOnly, own)
+            SetBestOnly = Pick(version.SetBestOnly, before.SetBestOnly, after.SetBestOnly, own)
         };
     }
 
@@ -272,7 +272,7 @@ public static class StatisticsConfigVersioning
         RequiredCoursePointIds = values.RequiredCoursePointIds.ToArray(),
         ParentConfigId = values.ParentConfigId,
         Repetitions = values.Repetitions,
-        SessionBestOnly = values.SessionBestOnly
+        SetBestOnly = values.SetBestOnly
     };
 
     /// <summary>UTC at the persisted microsecond, so a version boundary and its recompute range match the stored row.</summary>
