@@ -40,6 +40,8 @@ contracts described below.
 `HallOfFameCategoriesDTO(Sport, Categories)`: the resolved sport (same rules as above) and its categories in page
 order: `lap`, then the categories of items for that sport or for every sport by item distance (then slug), then
 `laps`. A hidden facility returns 402, an unknown sport or any other parameter 400, and 503 when Facilities cannot answer.
+The WebUI BFF serves the same path anonymously and the public Hall of Fame page builds its tabs from it per facility,
+falling back to the cycling list when the call fails.
 
 The API returns `HallOfFameDTO(IsAvailable, Times, Laps)`.
 Timed rows contain `ProfileName`, `Duration` (TimeSpan), `SpeedMetresPerSecond`,

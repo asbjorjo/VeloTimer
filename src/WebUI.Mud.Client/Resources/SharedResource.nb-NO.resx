@@ -65,6 +65,21 @@
   <data name="SportType_InlineSkating" xml:space="preserve"><value>Rulleskøyter</value></data>
   <data name="SportType_Running" xml:space="preserve"><value>Løping</value></data>
   <data name="SportType_Other" xml:space="preserve"><value>Annet</value></data>
+  <data name="FacilitySport" xml:space="preserve"><value>Idrett</value></data>
+  <data name="FacilitySportCurrent" xml:space="preserve"><value>Nåværende idrett: {0}</value></data>
+  <data name="FacilitySportNone" xml:space="preserve"><value>Ingen idrett satt; anlegget regnes som {0}.</value></data>
+  <data name="FacilitySportSessionGap" xml:space="preserve"><value>Øktpause</value></data>
+  <data name="FacilitySportSessionGapMinutes" xml:space="preserve"><value>Øktpause (minutter)</value></data>
+  <data name="FacilitySportSessionGapHelp" xml:space="preserve"><value>Valgfritt. La stå tomt for idrettens standard på {0} minutter.</value></data>
+  <data name="FacilitySportGapMinutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="FacilitySportGapDefault" xml:space="preserve"><value>Standard ({0} min)</value></data>
+  <data name="FacilitySportChange" xml:space="preserve"><value>Endre idrett</value></data>
+  <data name="FacilitySportRecomputeGuidance" xml:space="preserve"><value>Statistikken beregner økter og resultater ved dette anlegget på nytt i valgt periode.</value></data>
+  <data name="FacilitySportSave" xml:space="preserve"><value>Lagre idrett</value></data>
+  <data name="FacilitySportSaved" xml:space="preserve"><value>Idretten er lagret. Statistikken beregnes på nytt for perioden.</value></data>
+  <data name="FacilitySportUnchanged" xml:space="preserve"><value>Anlegget hadde allerede denne idretten i den perioden.</value></data>
+  <data name="FacilitySportLoadFailed" xml:space="preserve"><value>Anleggets idrett kunne ikke lastes.</value></data>
+  <data name="FacilitySportSaveFailed" xml:space="preserve"><value>Idretten kunne ikke lagres.</value></data>
   <data name="HallOfFameDescription" xml:space="preserve"><value>De ti beste offentlige profilene gjennom tidene. Bare gyldige resultater teller.</value></data>
   <data name="HallOfFameLap" xml:space="preserve"><value>Runde</value></data>
   <data name="HallOfFameLapCount" xml:space="preserve"><value>Antall runder</value></data>

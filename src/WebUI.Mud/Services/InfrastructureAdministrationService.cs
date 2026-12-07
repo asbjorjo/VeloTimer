@@ -145,6 +145,41 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
                 System.Net.HttpStatusCode.BadGateway);
         }
     });
+    public Task<IReadOnlyList<Facilities.FacilitySportAssignmentDTO>> GetFacilitySportsAsync(Guid facilityId, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
+        var assignments = await facilities.GetFacilitySportsAsync(facilityId, cancellationToken)
+            ?? throw new InvalidDataException("The facility sports response is missing.");
+        return (IReadOnlyList<Facilities.FacilitySportAssignmentDTO>)assignments.Select(ToContract).ToArray();
+    });
+
+    public Task<Facilities.SetFacilitySportResponse> SetFacilitySportAsync(Guid facilityId, Facilities.SetFacilitySportRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
+        // The metric override is not edited here; leaving it out keeps the sport's default.
+        var body = new VeloTime.Module.Facilities.Client.SetFacilitySportRequest
+        {
+            Sport = Enum.Parse<VeloTime.Module.Facilities.Client.SportType>(request.Sport.ToString()),
+            ValidFromUtc = request.ValidFromUtc, ValidToUtc = request.ValidToUtc,
+            SessionGap = request.SessionGap?.ToString("c", System.Globalization.CultureInfo.InvariantCulture)
+        };
+        var response = await cache.WriteAndInvalidateAsync(
+            () => facilities.SetFacilitySportAsync(facilityId, body, cancellationToken),
+            FacilitiesCacheTags.Relationships, "setting a facility sport");
+        if (response?.Assignments is null || response.Assignments.Any(a => a is null || !IsValidInterval(a.ValidFromUtc, a.ValidToUtc)))
+            throw new InvalidDataException("The facility sport response is invalid.");
+        return new Facilities.SetFacilitySportResponse(response.ChangeId, response.Assignments.Select(ToContract).ToArray());
+    });
+
+    private static Facilities.FacilitySportAssignmentDTO ToContract(VeloTime.Module.Facilities.Client.FacilitySportAssignmentDTO assignment) => new()
+    {
+        Sport = Enum.Parse<VeloTime.Module.Facilities.Interface.Sports.SportType>(assignment.Sport.ToString()),
+        ValidFromUtc = assignment.ValidFromUtc,
+        ValidToUtc = assignment.ValidToUtc,
+        SessionGap = string.IsNullOrEmpty(assignment.SessionGap) ? null
+            : TimeSpan.Parse(assignment.SessionGap, System.Globalization.CultureInfo.InvariantCulture)
+    };
+
     public Task<Facilities.SetFacilityLayoutAssignmentResponse> SetLayoutAssignmentAsync(Guid facilityId, Guid id, Facilities.SetFacilityLayoutAssignmentRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
