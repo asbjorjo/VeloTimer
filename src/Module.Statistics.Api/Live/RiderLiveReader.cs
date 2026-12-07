@@ -35,10 +35,18 @@ internal static class RiderLiveReader
     {
         // A session is open until its sport's gap has passed since its last passing; no gap is longer than the maximum.
         var openSince = nowUtc - SportProfiles.MaximumSessionGap;
-        var session = await storage.Set<RidingSession>().AsNoTracking()
-            .Where(s => s.StatsProfileUserId == rider && s.TimeEnd >= openSince && s.TimeEnd + s.SessionGap >= nowUtc)
-            .OrderByDescending(s => s.TimeEnd).ThenByDescending(s => s.Id)
-            .FirstOrDefaultAsync(cancellationToken);
+        var candidates = storage.Set<RidingSession>().AsNoTracking()
+            .Where(s => s.StatsProfileUserId == rider && s.TimeEnd >= openSince);
+        // PostgreSQL compares each session's own gap; SQLite test hosts cannot add an interval, so they filter the
+        // (at most a day of) candidates in memory.
+        var session = storage.Database.IsNpgsql()
+            ? await candidates.Where(s => s.TimeEnd + s.SessionGap >= nowUtc)
+                .OrderByDescending(s => s.TimeEnd).ThenByDescending(s => s.Id)
+                .FirstOrDefaultAsync(cancellationToken)
+            : (await candidates.ToListAsync(cancellationToken))
+                .Where(s => s.TimeEnd + s.SessionGap >= nowUtc)
+                .OrderByDescending(s => s.TimeEnd).ThenByDescending(s => s.Id)
+                .FirstOrDefault();
         if (session is null) return RiderLiveRead.NotRiding;
         if (!scope.Facilities.Allows(session.FacilityId)) return new(null, RiderLiveBlock.FacilityInactive, session.FacilityId);
         if (scope.LiveTimingOff.Contains(session.FacilityId)) return new(null, RiderLiveBlock.LiveTimingOff, session.FacilityId);
