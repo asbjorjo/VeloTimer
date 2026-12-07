@@ -34,7 +34,8 @@ public sealed class BestStatisticsServiceTests
             Assert.Equal(facilityId, args[0]);
             Assert.Equal(from, args[1]);
             Assert.Equal(to, args[2]);
-            Assert.Equal(cancellation.Token, args[3]);
+            Assert.Null(args[3]); // one facility: the sport is ignored
+            Assert.Equal(cancellation.Token, args[4]);
             return new List<BestStatisticsResultDTO>
             {
                 new() { Id = Guid.NewGuid(), StatisticsItemId = sprintItem, StatisticsItemName = "Sprint", ProfileName = "Another rider",
@@ -52,7 +53,7 @@ public sealed class BestStatisticsServiceTests
         using var cache = new WebUiCacheTestHost(facilities);
         var service = new StatisticsService(statistics, cache.Cache);
 
-        var rows = await service.GetBestResultsAsync(facilityId, from, to, cancellation.Token);
+        var rows = await service.GetBestResultsAsync(facilityId, from, to, cancellation.Token, "LongTrackSkating");
 
         Assert.Equal(2, rows.Count);
         Assert.All(rows, row => Assert.Equal("Arena", row.FacilityName));

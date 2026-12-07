@@ -82,4 +82,7 @@ public sealed record PublicLeaderboardRequest(Guid FacilityId, Guid StatisticsIt
 /// Validated lap-totals selection; the window is [From, To) in UTC, each bound optional. A null facility
 /// counts every facility.
 /// </summary>
-public sealed record PublicLapTotalsRequest(Guid? FacilityId, DateTimeOffset? From, DateTimeOffset? To, int Limit, PublicLapTotalsMeasure Measure);
+/// <param name="Sport">All-facility totals only: count only facilities currently in this sport (a Facilities
+/// <c>SportType</c> name, docs/multi-sport-plan.md); null counts every visible facility.</param>
+public sealed record PublicLapTotalsRequest(Guid? FacilityId, DateTimeOffset? From, DateTimeOffset? To, int Limit, PublicLapTotalsMeasure Measure,
+    string? Sport = null);

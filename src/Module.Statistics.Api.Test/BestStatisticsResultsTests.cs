@@ -46,6 +46,33 @@ public sealed class BestStatisticsResultsTests(StatisticsApiFactory factory) : I
     }
 
     [Fact]
+    public async Task BestResults_WithASportCompareOnlyFacilitiesCurrentlyInIt()
+    {
+        factory.Courses.Sports[OtherFacility] = VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating;
+        try
+        {
+            var item = new StatisticsItem { Id = Guid.NewGuid(), Name = "Lap", Distance = 250 };
+            var cycling = Entry(item, 20, Now.AddDays(-1));
+            var skating = Entry(item, 10, Now.AddDays(-1), facility: OtherFacility);
+            await Seed(cycling, skating);
+
+            Assert.Equal(skating.Id, Assert.Single(await Get("")).Id);
+            Assert.Equal(cycling.Id, Assert.Single(await Get("sport=TrackCycling")).Id);
+            Assert.Equal(skating.Id, Assert.Single(await Get("sport=LongTrackSkating")).Id);
+            // A facility's own results ignore the sport.
+            Assert.Equal(skating.Id, Assert.Single(await Get($"facilityId={OtherFacility}&sport=TrackCycling")).Id);
+
+            using var client = factory.CreateClient();
+            client.DefaultRequestHeaders.Add("X-Test-Anonymous", "true");
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/statistics/best-results?sport=Curling")).StatusCode);
+        }
+        finally
+        {
+            factory.Courses.Sports.Remove(OtherFacility);
+        }
+    }
+
+    [Fact]
     public async Task BestResults_FiltersBeforeRankingAndUsesInclusiveFromExclusiveTo()
     {
         var item = new StatisticsItem { Id = Guid.NewGuid(), Name = "Lap", Distance = 250 };

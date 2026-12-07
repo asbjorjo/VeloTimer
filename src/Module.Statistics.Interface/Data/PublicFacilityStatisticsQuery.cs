@@ -61,8 +61,15 @@ public static class PublicFacilityStatisticsQuery
     private static bool TryParseLapTotals(string? facilityId, bool facilityRequired, IReadOnlyDictionary<string, string?> query,
         out PublicLapTotalsRequest? request, out Dictionary<string, string[]> errors)
     {
-        errors = Unsupported(query, "from", "to", "limit", "measure");
+        errors = facilityRequired ? Unsupported(query, "from", "to", "limit", "measure")
+            : Unsupported(query, "from", "to", "limit", "measure", "sport");
         Guid? facility = facilityRequired ? Facility(facilityId, errors) : null;
+        string? sport = null;
+        if (!facilityRequired && query.TryGetValue("sport", out var sportText))
+        {
+            if (HallOfFameQuery.IsSportName(sportText)) sport = sportText;
+            else errors["sport"] = ["Select a sport such as TrackCycling."];
+        }
         var (from, to) = Window(query, errors);
         var limit = Limit(query, DefaultLapTotalsLimit, errors);
         var measure = PublicLapTotalsMeasure.Laps;
@@ -75,7 +82,7 @@ public static class PublicFacilityStatisticsQuery
                 default: errors["measure"] = ["Measure must be laps or distance."]; break;
             }
         }
-        request = errors.Count == 0 ? new PublicLapTotalsRequest(facility, from, to, limit, measure) : null;
+        request = errors.Count == 0 ? new PublicLapTotalsRequest(facility, from, to, limit, measure, sport) : null;
         return request is not null;
     }
 
@@ -111,6 +118,7 @@ public static class PublicFacilityStatisticsQuery
             ["measure"] = request.Measure == PublicLapTotalsMeasure.Distance ? "distance" : "laps"
         };
         AddWindow(values, request.From, request.To);
+        if (request.FacilityId is null && request.Sport is { } sport) values["sport"] = sport;
         return Checked(values, query => request.FacilityId is { } facility
             ? TryParseLapTotals(facility.ToString("D"), query, out _, out _)
             : TryParseAllFacilityLapTotals(query, out _, out _));

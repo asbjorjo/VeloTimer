@@ -50,7 +50,7 @@
                 <ChildContent>
                     <MudSelect T="Guid" Strict="true" InputId="public-statistics-facility" Value="_selectedFacilityId" ValueChanged="FacilityChangedAsync" Label="@L["Facility"]"
                                Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(_facilities.Count == 0)">
-                        @foreach (var facility in _facilities)
+                        @foreach (var facility in _facilities.Where(f => f.Sport == Site.Sport || f.Id == _selectedFacilityId))
                         {
                             <MudSelectItem T="Guid" Value="@facility.Id">@facility.PickerName(L)</MudSelectItem>
                         }
@@ -433,7 +433,8 @@
 
     private bool TryResolveDefaults(out Guid facilityId, out Guid itemId)
     {
-        facilityId = _facilities.FirstOrDefault()?.Id ?? Guid.Empty;
+        // The first facility of the site's sport, else any.
+        facilityId = (_facilities.FirstOrDefault(f => f.Sport == Site.Sport) ?? _facilities.FirstOrDefault())?.Id ?? Guid.Empty;
         itemId = _discovery!.Items
             .Where(item => string.Equals(item.Name, "Lap", StringComparison.Ordinal))
             .OrderBy(item => item.Id.ToString("D"), StringComparer.Ordinal)

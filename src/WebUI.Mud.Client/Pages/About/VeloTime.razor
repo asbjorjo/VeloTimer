@@ -4,7 +4,7 @@
 
 <PageTitle>@L["AboutVeloTime"]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
-    <PageHeader Title="@L["AboutVeloTime"]" Subtitle="@L["AboutVeloTimeSubtitle"]" />
+    <PageHeader Title="@L["AboutVeloTime"]" Subtitle="@L[Site.Key("AboutVeloTimeSubtitle")]" />
     <MudText Typo="Typo.body2" Class="vt-muted mb-6">@L["Version"]: <span data-testid="app-version">@AppVersion.Current</span></MudText>
 
     <section class="vt-release-notes" aria-labelledby="whats-new" data-testid="whats-new">
@@ -32,6 +32,8 @@
 </MudContainer>
 
 @code {
+    [CascadingParameter] public global::VeloTime.WebUI.Mud.Client.Services.SiteSport Site { get; set; } = global::VeloTime.WebUI.Mud.Client.Services.SiteSport.Default;
+
     private static CultureInfo Culture => CultureInfo.CurrentUICulture;
 
     private static string DateLabel(DateOnly date) =>

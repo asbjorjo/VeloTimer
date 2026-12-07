@@ -65,6 +65,19 @@
   <data name="SportType_InlineSkating" xml:space="preserve"><value>Inline skating</value></data>
   <data name="SportType_Running" xml:space="preserve"><value>Running</value></data>
   <data name="SportType_Other" xml:space="preserve"><value>Other</value></data>
+  <data name="AreaMyRiding_Skating" xml:space="preserve"><value>My skating</value></data>
+  <data name="TodayNoResultsHelp_Skating" xml:space="preserve"><value>Results appear here as skaters set times on the ice.</value></data>
+  <data name="MySessionsEmpty_Skating" xml:space="preserve"><value>No sessions yet. Skate with your transponder and your sessions show up here.</value></data>
+  <data name="PersonalLapCount_Skating" xml:space="preserve"><value>Laps skated</value></data>
+  <data name="RidersICoachTitle_Skating" xml:space="preserve"><value>Skaters I coach</value></data>
+  <data name="RidersICoachHelp_Skating" xml:space="preserve"><value>Skaters who invited you as their coach. Their sessions are under My sessions.</value></data>
+  <data name="RidersICoachEmpty_Skating" xml:space="preserve"><value>You do not coach any skaters.</value></data>
+  <data name="AboutVeloTimeSubtitle_Skating" xml:space="preserve"><value>Timing and statistics for speed skaters, coaches and ice rinks.</value></data>
+  <data name="LiveSquadRiders_Skating" xml:space="preserve"><value>Skaters</value></data>
+  <data name="LiveSquadDescription_Skating" xml:space="preserve"><value>The skaters you coach on one screen. Skaters on the ice come first; open a card for their times and callouts.</value></data>
+  <data name="PersonalBestsDescription_Skating" xml:space="preserve"><value>Your best time for every distance, and how many laps you have skated. Open a distance to see your top 10 with when and where.</value></data>
+  <data name="SportSwitcher" xml:space="preserve"><value>Sport</value></data>
+  <data name="CookiePurposeSport" xml:space="preserve"><value>Remembers the sport you picked, cycling or skating, on this device.</value></data>
   <data name="SportParticipant_TrackCycling" xml:space="preserve"><value>Rider</value></data>
   <data name="SportParticipants_TrackCycling" xml:space="preserve"><value>Riders</value></data>
   <data name="SportParticipant_RoadCircuitCycling" xml:space="preserve"><value>Rider</value></data>
@@ -1103,7 +1116,7 @@
     <value>Could not load your home facility.</value>
   </data>
   <data name="LanguageAndTheme" xml:space="preserve">
-    <value>Language and theme</value>
+    <value>Language, sport and theme</value>
   </data>
   <data name="ThemeHelp" xml:space="preserve">
     <value>The theme is saved to your account and this browser.</value>
