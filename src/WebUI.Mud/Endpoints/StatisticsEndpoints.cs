@@ -14,22 +14,26 @@ internal static class StatisticsEndpoints
         endpoints.MapGet("/statistics/lap-totals", GetLapTotals).AllowAnonymous();
 
         endpoints.MapGet("/statistics/best-results", async (IStatisticsService statistics, CancellationToken cancellationToken,
-            Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null) =>
+            Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, string? sport = null) =>
         {
             if (facilityId == Guid.Empty || (from.HasValue && to.HasValue && from >= to))
                 return Results.Problem(detail: "Provide a nonempty facility ID and a time range with from before to.", statusCode: 400);
+            if (sport is not null && !HallOfFameQuery.IsSportName(sport))
+                return Results.Problem(detail: "Select a sport such as TrackCycling.", statusCode: 400);
 
-            return Results.Ok(await statistics.GetBestResultsAsync(facilityId, from, to, cancellationToken));
+            return Results.Ok(await statistics.GetBestResultsAsync(facilityId, from, to, cancellationToken, sport));
         }).AllowAnonymous();
 
         endpoints.MapGet("/statistics/activity", async (HttpContext http, IStatisticsService statistics, CancellationToken cancellationToken,
-            DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? facilityId = null) =>
+            DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? facilityId = null, string? sport = null) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             if (from is not { } start || facilityId == Guid.Empty || (to.HasValue && start >= to))
                 return Results.Problem(detail: "Provide a start, a nonempty facility ID and a time range with from before to.", statusCode: 400);
+            if (sport is not null && !HallOfFameQuery.IsSportName(sport))
+                return Results.Problem(detail: "Select a sport such as TrackCycling.", statusCode: 400);
 
-            return Results.Ok(await statistics.GetActivityAsync(start, to, facilityId, cancellationToken));
+            return Results.Ok(await statistics.GetActivityAsync(start, to, facilityId, cancellationToken, sport));
         }).AllowAnonymous();
     }
 

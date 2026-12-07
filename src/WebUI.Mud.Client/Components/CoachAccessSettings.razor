@@ -124,7 +124,7 @@
     </ChildContent>
 </PageSection>
 
-<PageSection Title="@L["RidersICoachTitle"]" Subtitle="@L["RidersICoachHelp"]" TestId="riders-i-coach">
+<PageSection Title="@L[Site.Key("RidersICoachTitle")]" Subtitle="@L[Site.Key("RidersICoachHelp")]" TestId="riders-i-coach">
     @if (_coachingError is not null)
     {
         <ErrorState Message="@L[_coachingError]" OnRetry="Load" Retrying="_loading" />
@@ -135,11 +135,11 @@
     }
     else if (_coaching.Count == 0)
     {
-        <EmptyState Title="@L["RidersICoachEmpty"]" Icon="@Icons.Material.Outlined.DirectionsBike" />
+        <EmptyState Title="@L[Site.Key("RidersICoachEmpty")]" Icon="@Icons.Material.Outlined.DirectionsBike" />
     }
     else
     {
-        <ul class="vt-coach-list" aria-label="@L["RidersICoachTitle"]">
+        <ul class="vt-coach-list" aria-label="@L[Site.Key("RidersICoachTitle")]">
             @foreach (var (grant, name) in _coaching)
             {
                 <li class="vt-coach-row" data-testid="coached-rider-row">

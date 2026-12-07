@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Service;
 using VeloTime.Module.Statistics.Storage;
 
 namespace VeloTime.Module.Statistics.Api.Endpoints;
@@ -14,13 +15,14 @@ internal static class BestStatisticsResultsEndpoints
             .AllowAnonymous()
             .WithName("GetBestStatisticsResults")
             .WithSummary("Get the fastest public result per statistics item; speed is in km/h")
-            .ProducesProblem(400).ProducesProblem(402);
+            .ProducesProblem(400).ProducesProblem(402).ProducesProblem(503);
     }
 
     private static async Task<Results<Ok<IReadOnlyList<BestStatisticsResultDTO>>, ProblemHttpResult>> GetBestResults(
-        StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken,
-        Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null)
+        StatisticsDbContext storage, FacilityGate gate, FacilitySports sports, CancellationToken cancellationToken,
+        Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, string? sport = null)
     {
+        if (!SportFilter.TryParse(sport, out var selected)) return SportFilter.UnknownSport();
         if (facilityId == Guid.Empty || (from.HasValue && to.HasValue && from >= to))
             return TypedResults.Problem(detail: "Provide a nonempty facility ID and a time range with from before to.", statusCode: 400);
 
@@ -30,6 +32,11 @@ internal static class BestStatisticsResultsEndpoints
         if (facilityId is { } single && !visible.Allows(single)) return FacilityInactive.Problem();
         if (facilityId.HasValue)
             entries = entries.Where(entry => entry.Facility.Id == facilityId.Value);
+        else
+        {
+            try { visible = await visible.NarrowAsync(sports, selected, cancellationToken); }
+            catch (FacilityLapsUnavailableException) { return LapDistance.LapsUnavailable(); }
+        }
         entries = entries.Visible(visible);
         if (from.HasValue)
         {

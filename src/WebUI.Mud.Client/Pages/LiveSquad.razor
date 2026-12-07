@@ -14,7 +14,7 @@
    first. ?riders= picks a subset (at most RiderLiveRoutes.MaxSquadRiders); a card opens that rider's Live page. *@
 <PageTitle>@L["LiveSquadTitle"]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
-    <PageHeader Title="@L["LiveSquadTitle"]" Subtitle="@L["LiveSquadDescription"]">
+    <PageHeader Title="@L["LiveSquadTitle"]" Subtitle="@L[Site.Key("LiveSquadDescription")]">
         <Actions>
             @if (_riders.Count > 0)
             {
@@ -30,13 +30,13 @@
     }
     else if (_coached.Count == 0)
     {
-        <EmptyState Title="@L["RidersICoachEmpty"]" Message="@L["LiveSquadNoRidersHelp"]" Icon="@Icons.Material.Outlined.Groups" />
+        <EmptyState Title="@L[Site.Key("RidersICoachEmpty")]" Message="@L["LiveSquadNoRidersHelp"]" Icon="@Icons.Material.Outlined.Groups" />
     }
     else
     {
         <div class="vt-live-squad-controls">
             <MudSelect T="Guid" MultiSelection="true" SelectedValues="_riders" SelectedValuesChanged="RidersChanged"
-                       Label="@L["LiveSquadRiders"]" HelperText="@L["LiveSquadRidersHelp", RiderLiveRoutes.MaxSquadRiders]"
+                       Label="@L[Site.Key("LiveSquadRiders")]" HelperText="@L["LiveSquadRidersHelp", RiderLiveRoutes.MaxSquadRiders]"
                        Variant="Variant.Outlined" Dense="true" Class="vt-select-wide" ToStringFunc="Name"
                        MultiSelectionTextFunc="@(values => L["LiveSquadRidersSelected", values.Count])" data-testid="live-squad-riders">
                 @foreach (var rider in _coached)

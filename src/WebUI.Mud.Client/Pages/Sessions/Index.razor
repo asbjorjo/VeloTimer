@@ -47,7 +47,7 @@
     }
     else if (_sessions.Count == 0)
     {
-        <EmptyState Title="@L[_rider is null ? "MySessionsEmpty" : "CoachSessionsEmpty"]" Icon="@Icons.Material.Outlined.DirectionsBike" />
+        <EmptyState Title="@L[_rider is null ? Site.Key("MySessionsEmpty") : "CoachSessionsEmpty"]" Icon="@Icons.Material.Outlined.DirectionsBike" />
     }
     else
     {

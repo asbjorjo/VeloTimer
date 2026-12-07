@@ -33,6 +33,11 @@ httpRoute:
         value: /api/riders
     timeouts:
       request: 0s
+# Hosts that open on another sport than WebUI:DefaultSport (track cycling), e.g.
+#   - sport: LongTrackSkating
+#     hostnames: [skati.me]
+# Each entry gets its own HTTPRoute that sets X-VeloTime-Sport (docs/multi-sport-plan.md).
+sportHosts: []
 migration:
   enabled: false
 service:

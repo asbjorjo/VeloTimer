@@ -520,3 +520,12 @@ to explicit 503; caller cancellation continues to propagate unchanged. Include b
 cases, and empty legacy IDs/nonpositive Multi repetitions, in regression coverage.
 PostgreSQL translation/order/index/query-plan checks, runtime UI navigation and full
 regression validation remain later gates, not claims of the API/service compile checks.
+
+## Sport filter on all-facility lists
+
+`GET /api/statistics/best-results`, `GET /api/statistics/activity` and the all-facility
+`GET /api/statistics/public/lap-totals` take an optional `sport` (a Facilities `SportType` name, docs/multi-sport-plan.md
+"Default sport per host"). Without a facility, best results and lap totals keep only the visible facilities currently in
+that sport, and activity counts only sessions ridden in it. With a facility the sport is ignored, because the facility's
+own sport wins. An unknown sport returns 400, and 503 is returned when the facilities' sports cannot be read. The WebUI
+BFF passes the same parameter through.

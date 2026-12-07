@@ -46,6 +46,24 @@ public sealed class ActivitySummaryTests(StatisticsApiFactory factory) : IClassF
     }
 
     [Fact]
+    public async Task Activity_WithASportCountsOnlySessionsInIt()
+    {
+        var ada = Profile("Ada");
+        var skate = Session(ada, Now.AddHours(-1), Now.AddMinutes(-30), 6_000, OtherFacility);
+        skate.SportType = VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating;
+        await Seed([ada], Session(ada, Now.AddHours(-3), Now.AddHours(-2), 20_000), skate);
+
+        var from = Escape(Now.AddHours(-12));
+        Assert.Equal(2, (await Get($"from={from}")).Sessions);
+        Assert.Equal(20_000, (await Get($"from={from}&sport=TrackCycling")).DistanceMetres, 6);
+        Assert.Equal(6_000, (await Get($"from={from}&sport=LongTrackSkating")).DistanceMetres, 6);
+        // A facility's own count ignores the sport.
+        Assert.Equal(1, (await Get($"from={from}&facilityId={OtherFacility}&sport=TrackCycling")).Sessions);
+        using var client = Client();
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/statistics/activity?from={from}&sport=Curling")).StatusCode);
+    }
+
+    [Fact]
     public async Task Activity_IncludesSessionsOverlappingTheRangeEdges()
     {
         var ada = Profile("Ada");

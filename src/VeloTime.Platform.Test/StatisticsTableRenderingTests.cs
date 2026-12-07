@@ -137,8 +137,8 @@ public sealed class StatisticsTableRenderingTests
         Assert.DoesNotContain("Best times - last 30 days", html);
 
         // The Most laps tile reads the lap-totals query for today only (open end, so Statistics can reuse it), by lap count,
-        // and sits among Today's best right after the lap item.
-        Assert.Equal(new VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsRequest(null, activityFrom!.Value, null, 10, VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsMeasure.Laps), lapRequest);
+        // and sits among Today's best right after the lap item. All facilities means those of the site's sport.
+        Assert.Equal(new VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsRequest(null, activityFrom!.Value, null, 10, VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsMeasure.Laps, "TrackCycling"), lapRequest);
         Assert.Contains("data-testid=\"today-most-laps\"", html);
         Assert.Contains("Most laps", html);
         Assert.Contains("1,234<span class=\"vt-stat-unit\">laps</span>", html);
@@ -500,11 +500,11 @@ public sealed class StatisticsTableRenderingTests
             VeloTime.Module.Statistics.Interface.Data.GetPublicStatisticsResultsRequest request,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<BestStatisticsResultView>> GetBestResultsAsync(Guid? facilityId = null, DateTimeOffset? from = null,
-            DateTimeOffset? to = null, CancellationToken cancellationToken = default) => get(facilityId, from, to, cancellationToken);
+            DateTimeOffset? to = null, CancellationToken cancellationToken = default, string? sport = null) => get(facilityId, from, to, cancellationToken);
         public Task<VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsDTO> GetLapTotalsAsync(VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsRequest request,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<VeloTime.Module.Statistics.Interface.Data.ActivitySummaryDTO> GetActivityAsync(DateTimeOffset from, DateTimeOffset? to = null,
-            Guid? facilityId = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            Guid? facilityId = null, CancellationToken cancellationToken = default, string? sport = null) => throw new NotSupportedException();
     }
 
     public sealed class TableHost : ComponentBase

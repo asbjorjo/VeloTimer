@@ -108,7 +108,7 @@ public class StatisticsService(
                 ? await statistics.GetPublicFacilityLapTotalsAsync(facility.ToString("D"), Value("from"), Value("to"),
                     Value("limit"), Value("measure"), cancellationToken)
                 : await statistics.GetPublicLapTotalsAsync(Value("from"), Value("to"), Value("limit"), Value("measure"),
-                    cancellationToken);
+                    Value("sport"), cancellationToken);
             if (response.Rows.Count > request.Limit)
                 throw new HttpRequestException("The lap totals response exceeded its row limit.", null, HttpStatusCode.BadGateway);
             return new Contracts.PublicLapTotalsDTO(response.IsAvailable, response.StatisticsItemId,
@@ -152,14 +152,14 @@ public class StatisticsService(
     }
 
     public async Task<IReadOnlyList<BestStatisticsResultView>> GetBestResultsAsync(Guid? facilityId = null,
-        DateTimeOffset? from = null, DateTimeOffset? to = null, CancellationToken cancellationToken = default)
+        DateTimeOffset? from = null, DateTimeOffset? to = null, CancellationToken cancellationToken = default, string? sport = null)
     {
         if (facilityId == Guid.Empty || (from.HasValue && to.HasValue && from >= to))
             throw new HttpRequestException("Provide a nonempty facility ID and a time range with from before to.", null, HttpStatusCode.BadRequest);
 
         try
         {
-            var results = await statistics.GetBestStatisticsResultsAsync(facilityId, from, to, cancellationToken);
+            var results = await statistics.GetBestStatisticsResultsAsync(facilityId, from, to, facilityId is null ? sport : null, cancellationToken);
             var names = new Dictionary<Guid, string>();
             foreach (var id in results.Select(result => result.FacilityId).Distinct())
             {
@@ -205,11 +205,11 @@ public class StatisticsService(
     }
 
     public async Task<VeloTime.Module.Statistics.Interface.Data.ActivitySummaryDTO> GetActivityAsync(DateTimeOffset from, DateTimeOffset? to = null, Guid? facilityId = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, string? sport = null)
     {
         try
         {
-            var response = await statistics.GetActivitySummaryAsync(from, to, facilityId, cancellationToken);
+            var response = await statistics.GetActivitySummaryAsync(from, to, facilityId, facilityId is null ? sport : null, cancellationToken);
             return new VeloTime.Module.Statistics.Interface.Data.ActivitySummaryDTO(response.Sessions, response.Riders, response.ActiveNow, response.DistanceMetres,
                 TimeSpan.Parse(response.ActiveWindow, CultureInfo.InvariantCulture),
                 response.AsOfUtc);

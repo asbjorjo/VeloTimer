@@ -171,3 +171,33 @@ public static class FacilityLiveTimingOff
         detail: "This facility has switched live timing off. The session is still recorded and shows in the rider's sessions.",
         extensions: new Dictionary<string, object?> { ["code"] = Code, ["facilityId"] = facilityId });
 }
+
+/// <summary>
+/// The optional <c>sport</c> filter of public all-facility lists (docs/multi-sport-plan.md "Default sport per host"):
+/// keeps the visible facilities currently in the sport. A single-facility request ignores it, since the facility's own
+/// sport wins.
+/// </summary>
+public static class SportFilter
+{
+    /// <summary>False for a name that is not a known sport; true with null when none was given.</summary>
+    public static bool TryParse(string? text, out VeloTime.Module.Facilities.Interface.Sports.SportType? sport)
+    {
+        sport = null;
+        if (text is null) return true;
+        if (!Enum.TryParse<VeloTime.Module.Facilities.Interface.Sports.SportType>(text, ignoreCase: false, out var parsed)
+            || !VeloTime.Module.Facilities.Interface.Sports.SportProfiles.IsKnown(parsed) || !char.IsUpper(text[0]))
+            return false;
+        sport = parsed;
+        return true;
+    }
+
+    public static ProblemHttpResult UnknownSport() =>
+        TypedResults.Problem(detail: "Select a known sport such as TrackCycling.", statusCode: 400);
+
+    /// <exception cref="VeloTime.Module.Statistics.Service.FacilityLapsUnavailableException">Facilities could not answer.</exception>
+    public static async Task<FacilityScope> NarrowAsync(this FacilityScope visible, VeloTime.Module.Statistics.Service.FacilitySports sports,
+        VeloTime.Module.Facilities.Interface.Sports.SportType? sport, CancellationToken cancellationToken) =>
+        sport is { } selected
+            ? FacilityScope.Of(await sports.OfSportAsync(selected, visible.Visible, DateTime.UtcNow, cancellationToken))
+            : visible;
+}

@@ -65,6 +65,19 @@
   <data name="SportType_InlineSkating" xml:space="preserve"><value>Rulleskøyter</value></data>
   <data name="SportType_Running" xml:space="preserve"><value>Løping</value></data>
   <data name="SportType_Other" xml:space="preserve"><value>Annet</value></data>
+  <data name="AreaMyRiding_Skating" xml:space="preserve"><value>Min skøyting</value></data>
+  <data name="TodayNoResultsHelp_Skating" xml:space="preserve"><value>Resultatene vises her etter hvert som skøyteløpere setter tider på isen.</value></data>
+  <data name="MySessionsEmpty_Skating" xml:space="preserve"><value>Ingen økter ennå. Gå på skøyter med transponderen din, så dukker øktene opp her.</value></data>
+  <data name="PersonalLapCount_Skating" xml:space="preserve"><value>Runder gått</value></data>
+  <data name="RidersICoachTitle_Skating" xml:space="preserve"><value>Skøyteløpere jeg er trener for</value></data>
+  <data name="RidersICoachHelp_Skating" xml:space="preserve"><value>Skøyteløpere som har invitert deg som trener. Øktene deres finner du under Mine økter.</value></data>
+  <data name="RidersICoachEmpty_Skating" xml:space="preserve"><value>Du er ikke trener for noen skøyteløpere.</value></data>
+  <data name="AboutVeloTimeSubtitle_Skating" xml:space="preserve"><value>Tidtaking og statistikk for skøyteløpere, trenere og isbaner.</value></data>
+  <data name="LiveSquadRiders_Skating" xml:space="preserve"><value>Skøyteløpere</value></data>
+  <data name="LiveSquadDescription_Skating" xml:space="preserve"><value>Skøyteløperne du er trener for på én skjerm. Skøyteløpere på isen kommer først; åpne et kort for tidene og opplesningen.</value></data>
+  <data name="PersonalBestsDescription_Skating" xml:space="preserve"><value>Din beste tid på hver distanse, og hvor mange runder du har gått. Åpne en distanse for å se topp 10 med når og hvor.</value></data>
+  <data name="SportSwitcher" xml:space="preserve"><value>Idrett</value></data>
+  <data name="CookiePurposeSport" xml:space="preserve"><value>Husker idretten du valgte, sykling eller skøyter, på denne enheten.</value></data>
   <data name="SportParticipant_TrackCycling" xml:space="preserve"><value>Rytter</value></data>
   <data name="SportParticipants_TrackCycling" xml:space="preserve"><value>Ryttere</value></data>
   <data name="SportParticipant_RoadCircuitCycling" xml:space="preserve"><value>Rytter</value></data>
@@ -1103,7 +1116,7 @@
     <value>Kunne ikke laste hjemmeanlegget ditt.</value>
   </data>
   <data name="LanguageAndTheme" xml:space="preserve">
-    <value>Språk og tema</value>
+    <value>Språk, idrett og tema</value>
   </data>
   <data name="ThemeHelp" xml:space="preserve">
     <value>Temaet lagres på kontoen din og i denne nettleseren.</value>

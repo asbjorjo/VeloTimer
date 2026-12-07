@@ -36,6 +36,13 @@
               "type": "string",
               "format": "date-time"
             }
+          },
+          {
+            "name": "sport",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -64,6 +71,16 @@
           },
           "402": {
             "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -106,6 +123,13 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "sport",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -325,6 +349,13 @@
           },
           {
             "name": "measure",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sport",
             "in": "query",
             "schema": {
               "type": "string"
