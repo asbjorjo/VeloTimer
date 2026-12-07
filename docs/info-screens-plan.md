@@ -106,6 +106,12 @@ tick, and there is no offline marker. The screen CSS gives every container unit 
 query for portrait stacking, so browsers without container queries still scale the full-viewport screen. No API or data
 change; see the [README](../README.md#info-screens).
 
+**Asset caching.** Screen pages (including the 404, 402 and 503 pages) link the fingerprinted stylesheet and script
+URLs (`velotime.{hash}.css`) that MapStaticAssets serves as `immutable` for a year; the plain URLs are `no-cache` and
+would make every basic-screen page turn revalidate each file. The screen document itself stays `no-cache`, so a deploy
+brings in the new files. `StaticAssetUrls` resolves the URLs from the asset collection the Razor component endpoints
+carry, because `HtmlRenderer` has no `@Assets`.
+
 A disabled or unknown slug returns 404 with a plain VeloTime page. Every fetch records "last seen" per display in the cache, so admins can see that a screen is alive.
 
 **Layout that scales.** The frame root is a CSS size container and all display sizes use container units (`cqh`, `cqw`), so text and rows scale with the screen instead of breakpoints. Rows that don't fit are cut, never scrolled. New classes go in `velotime.css` as `vt-display-*`; no inline styles.
