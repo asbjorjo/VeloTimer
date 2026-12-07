@@ -80,8 +80,18 @@ internal static class DisplayScreenEndpoints
         if (basicPage is < 0 or >= DisplayLimits.MaximumPages) return Problem(400, DisplayErrorCodes.Invalid);
         // 404 and 503 pages on a basic screen refresh back to the basic screen (page 0).
         var retryUrl = basicPage is null ? null : BasicUrl(slug, 0);
+        var lastGood = http.RequestServices.GetService<DisplayLastGoodContent>();
+        var fromLastGood = false;
         DisplayContentReader.ContentResult result;
         try { result = await reader.ReadContentAsync(slug, null, ct); }
+        catch (Exception e) when (Dependency(e, http) && lastGood?.Get(slug) is { } stale)
+        {
+            // Public screens show stale data rather than an unavailable page; the next refresh tries Displays again.
+            http.RequestServices.GetService<ILoggerFactory>()?.CreateLogger(typeof(DisplayScreenEndpoints))
+                .LogWarning(e, "Displays read for screen {Slug} failed; rendering its last good content.", slug);
+            result = new(DisplayContentReader.Outcome.Ok, null, [], stale);
+            fromLastGood = true;
+        }
         catch (Exception e) when (Dependency(e, http))
         {
             return await Html(http, StatusCodes.Status503ServiceUnavailable, await Render<DisplayScreenMessage>(http, new()
@@ -93,7 +103,11 @@ internal static class DisplayScreenEndpoints
             }));
         }
         if (result.Outcome != DisplayContentReader.Outcome.Ok || result.Content is not { } content)
+        {
+            if (result.Outcome == DisplayContentReader.Outcome.NotFound) lastGood?.Forget(slug);
             return await NotFoundPage(http, retryUrl);
+        }
+        if (!fromLastGood) lastGood?.Store(content);
         // Info screens off at the facility: a plain VeloTime page that checks back, so the TV recovers by itself.
         if (content.IsInactive)
             return await Html(http, StatusCodes.Status402PaymentRequired, await Render<DisplayScreenMessage>(http, new()
@@ -169,6 +183,8 @@ internal static class DisplayScreenEndpoints
         if (result.Outcome == DisplayContentReader.Outcome.NotModified)
             return Results.StatusCode(StatusCodes.Status304NotModified);
         var content = result.Content!;
+        // Running screens poll frames: keep their content for a screen document reloaded during an outage.
+        http.RequestServices.GetService<DisplayLastGoodContent>()?.Store(content);
         // A running screen whose facility was switched off reloads (display.js does so on this 402) onto the inactive page.
         if (content.IsInactive) return Problem(StatusCodes.Status402PaymentRequired, DisplayErrorCodes.FacilityInactive);
         http.Response.Headers[VersionHeader] = content.Version.ToString(System.Globalization.CultureInfo.InvariantCulture);
