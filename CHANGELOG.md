@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.4.0-alpha.7"></a>
+## [2.4.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.7) (2026-12-07)
+
+### Features
+
+* **statistics:** filter statistics items by sport and list Hall of Fame categories per sport ([#359](https://www.github.com/asbjorjo/VeloTimer/issues/359)) ([071e510](https://www.github.com/asbjorjo/VeloTimer/commit/071e510a37380ed86790197c64a205a89e1bcaa9))
+
 <a name="2.4.0-alpha.6"></a>
 ## [2.4.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.6) (2026-12-07)
 
