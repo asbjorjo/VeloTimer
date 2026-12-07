@@ -34,14 +34,12 @@ public sealed class FacilitySportService(FacilityDbContext storage)
         CancellationToken cancellationToken = default)
     {
         var ids = facilityIds.Distinct().ToArray();
+        // A facility has a handful of assignments; the instant is matched in memory, which every provider supports.
         var found = await storage.Set<FacilitySportAssignment>().AsNoTracking()
-            .Where(assignment => ids.Contains(assignment.FacilityId) &&
-                (!assignment.ValidFromUtc.HasValue || assignment.ValidFromUtc <= at) &&
-                (!assignment.ValidToUtc.HasValue || at < assignment.ValidToUtc))
-            .Select(assignment => new { assignment.FacilityId, assignment.Sport })
+            .Where(assignment => ids.Contains(assignment.FacilityId))
             .ToListAsync(cancellationToken);
         var sports = ids.ToDictionary(id => id, _ => SportProfiles.DefaultSport);
-        foreach (var assignment in found) sports[assignment.FacilityId] = assignment.Sport;
+        foreach (var assignment in found.Where(assignment => assignment.Contains(at))) sports[assignment.FacilityId] = assignment.Sport;
         return sports;
     }
 
