@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.4.0-alpha.11"></a>
+## [2.4.0-alpha.11](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.11) (2026-12-07)
+
+### Features
+
+* **agent:** show replay reject reasons in admin replay history ([#364](https://www.github.com/asbjorjo/VeloTimer/issues/364)) ([f97087a](https://www.github.com/asbjorjo/VeloTimer/commit/f97087a21c3ecab4eca5b9d7e3d20773a942cad8))
+* **statistics:** time skating distances as distance windows on a dev ice oval ([#366](https://www.github.com/asbjorjo/VeloTimer/issues/366)) ([9150cbc](https://www.github.com/asbjorjo/VeloTimer/commit/9150cbcf8a271078b01bba8100d2161fe00a848e))
+
 <a name="2.4.0-alpha.10"></a>
 ## [2.4.0-alpha.10](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.10) (2026-12-07)
 
