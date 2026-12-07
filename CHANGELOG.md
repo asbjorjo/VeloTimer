@@ -21,6 +21,43 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.4.0-alpha.4"></a>
+## [2.4.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.4) (2026-12-07)
+
+### Features
+
+* **facilities:** add dated sport assignments per facility ([#352](https://www.github.com/asbjorjo/VeloTimer/issues/352)) ([b680b01](https://www.github.com/asbjorjo/VeloTimer/commit/b680b01af11dd4b8dd9274720cfc9493c69579d2))
+
+<a name="2.4.0-alpha.3"></a>
+## [2.4.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.3) (2026-12-07)
+
+### Bug Fixes
+
+* **ci:** keep develop's prerelease versions when a hotfix merges back ([#355](https://www.github.com/asbjorjo/VeloTimer/issues/355)) ([e93a156](https://www.github.com/asbjorjo/VeloTimer/commit/e93a156d0cc7e5aac7cf533fa563b65d0d08c819))
+
+<a name="2.4.0-alpha.2"></a>
+## [2.4.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.2) (2026-12-07)
+
+### Bug Fixes
+
+* **ci:** restore develop's prerelease versions after the 2.3.1 back-merge ([#354](https://www.github.com/asbjorjo/VeloTimer/issues/354)) ([5759ffe](https://www.github.com/asbjorjo/VeloTimer/commit/5759ffe42667e26bd8048a8920f5ab101892a89a))
+* **statistics:** probe the Hall of Fame lap speed index without joins ([#351](https://www.github.com/asbjorjo/VeloTimer/issues/351)) ([f2f61f1](https://www.github.com/asbjorjo/VeloTimer/commit/f2f61f1ee2a2d1a0411920f6f937f72bba1e481c))
+* **statistics:** probe the Hall of Fame lap speed index without joins ([#353](https://www.github.com/asbjorjo/VeloTimer/issues/353)) ([d133f6d](https://www.github.com/asbjorjo/VeloTimer/commit/d133f6ddd132c140eda22ac60dd819c9e6207955))
+
+<a name="2.4.0-alpha.1"></a>
+## [2.4.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.1) (2026-12-07)
+
+### Bug Fixes
+
+* **statistics:** probe the Hall of Fame lap speed index without joins ([#351](https://www.github.com/asbjorjo/VeloTimer/issues/351)) ([28253bd](https://www.github.com/asbjorjo/VeloTimer/commit/28253bdf71a160d36857a6a9f6027f1a900163eb))
+
+<a name="2.4.0-alpha.0"></a>
+## [2.4.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.0) (2026-12-07)
+
+### Features
+
+* **statistics:** take the lap from the facility layout and Hall of Fame categories from items ([#350](https://www.github.com/asbjorjo/VeloTimer/issues/350)) ([8c56067](https://www.github.com/asbjorjo/VeloTimer/commit/8c560675ddb2f0dba3f0bda598ea490932ba4993))
+
 <a name="2.3.2"></a>
 ## [2.3.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.3.2) (2026-12-07)
 
