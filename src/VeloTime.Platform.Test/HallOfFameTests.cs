@@ -129,6 +129,23 @@ public sealed class HallOfFameTests
     }
 
     [Fact]
+    public async Task ServerTransport_CategoriesPassTheSportAndFacility()
+    {
+        var facilityId = Guid.NewGuid();
+        var statistics = PlatformServiceTests.TestProxy.Create<IStatisticsClient>((method, args) =>
+        {
+            Assert.Equal(nameof(IStatisticsClient.GetHallOfFameCategoriesAsync), method.Name);
+            Assert.Equal("LongTrackSkating", args[0]);
+            Assert.Equal(facilityId.ToString("D"), args[1]);
+            return new HallOfFameCategoriesDTO { Sport = "LongTrackSkating", Categories = ["lap", "500m", "laps"] };
+        });
+        using var cache = new WebUiCacheTestHost(PlatformServiceTests.TestProxy.Create<IFacilitiesClient>((_, _) => throw new InvalidOperationException()));
+        var result = await new StatisticsService(statistics, cache.Cache).GetHallOfFameCategoriesAsync(facilityId, "LongTrackSkating");
+        Assert.Equal("LongTrackSkating", result.Sport);
+        Assert.Equal(["lap", "500m", "laps"], result.Categories);
+    }
+
+    [Fact]
     public async Task ServerTransport_LapTotalsNeedNoFacilityLookups()
     {
         var statistics = PlatformServiceTests.TestProxy.Create<IStatisticsClient>((_, _) =>
@@ -248,6 +265,25 @@ public sealed partial class WebUiBffTests
         Assert.Equal(expected.Laps, result.Laps);
         using var response = await client.GetAsync($"{Contracts.HallOfFameQuery.Path}?category=laps&facilityId={facility}");
         Assert.True(response.Headers.CacheControl?.NoStore);
+    }
+
+    [Fact]
+    public async Task HallOfFameCategories_AnonymousBrowserBffRoundTrip()
+    {
+        var facility = Guid.NewGuid();
+        var statistics = PlatformServiceTests.TestProxy.Create<IStatisticsService>((method, args) =>
+        {
+            Assert.Equal(nameof(IStatisticsService.GetHallOfFameCategoriesAsync), method.Name);
+            Assert.Equal((Guid?)facility, args[0]);
+            Assert.Null(args[1]);
+            return new Contracts.HallOfFameCategoriesDTO("LongTrackSkating", ["lap", "500m", "laps"]);
+        });
+        await using var app = await CreateAppAsync(statistics);
+        using var client = CreateClient(app, antiforgery: false);
+        var result = await new StatisticsHttpService(client).GetHallOfFameCategoriesAsync(facility);
+        Assert.Equal(["lap", "500m", "laps"], result.Categories);
+        using var invalid = await client.GetAsync(Contracts.HallOfFameQuery.CategoriesPath + "?category=lap");
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
     }
 
     [Theory]

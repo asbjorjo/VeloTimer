@@ -34,6 +34,13 @@ namespace VeloTime.Platform.Test;
 /// </summary>
 public sealed class DisplaySettingsBrowserHostTests
 {
+    private static readonly DateTimeOffset HarnessSkatingFrom = new DateTimeOffset(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(1);
+    private static readonly VeloTime.Module.Facilities.Interface.Data.FacilitySportAssignmentDTO[] HarnessSports =
+    [
+        new() { Sport = VeloTime.Module.Facilities.Interface.Sports.SportType.TrackCycling, ValidFromUtc = null, ValidToUtc = HarnessSkatingFrom },
+        new() { Sport = VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating, ValidFromUtc = HarnessSkatingFrom, ValidToUtc = null, SessionGap = TimeSpan.FromMinutes(30) }
+    ];
+
     public const string AuthenticationScheme = "BrowserHarness";
     public static readonly Guid UserId = Guid.Parse("0000000a-0000-0000-0000-00000000000a");
     public static readonly Guid OtherOwnerId = Guid.Parse("0000000b-0000-0000-0000-00000000000b");
@@ -202,6 +209,10 @@ public sealed class DisplaySettingsBrowserHostTests
                 new EnrollmentCodeDTO { AgentId = "p3-new-venue", Code = "VT-K7Q2M-XB4TD-9RZ3W-HN6PA", ExpiresAtUtc = DateTime.UtcNow.AddHours(48) },
             nameof(IInfrastructureAdministrationService.RevokeAgentAsync) => new InstallationDTO { Id = PendingInstallationId, AgentId = "p3-new-venue", AgentStatus = "Revoked", TimingSystem = new() { Name = "MyLaps_P3" } },
             nameof(IInfrastructureAdministrationService.GetPassingReplaysAsync) => (IReadOnlyList<PassingReplayRequestDTO>)[],
+            nameof(IInfrastructureAdministrationService.GetLayoutsAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.CourseLayoutDTO>)[],
+            // Facility sport (docs/multi-sport-plan.md): track cycling until a skating season set from the first of next month.
+            nameof(IInfrastructureAdministrationService.GetFacilitySportsAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilitySportAssignmentDTO>)HarnessSports,
+            nameof(IInfrastructureAdministrationService.SetFacilitySportAsync) => new VeloTime.Module.Facilities.Interface.Data.SetFacilitySportResponse(Guid.NewGuid(), HarnessSports),
             _ => throw new NotSupportedException(method.Name)
         }));
         builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<IStatisticsAdministrationService>((method, args) => method.Name switch

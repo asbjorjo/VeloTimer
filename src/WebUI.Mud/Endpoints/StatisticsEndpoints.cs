@@ -10,6 +10,7 @@ internal static class StatisticsEndpoints
         endpoints.MapGet("/statistics/public/discovery", GetPublicDiscovery).AllowAnonymous();
         endpoints.MapGet("/statistics/public/results", GetPublicResults).AllowAnonymous();
         endpoints.MapGet("/statistics/hall-of-fame", GetHallOfFame).AllowAnonymous();
+        endpoints.MapGet("/statistics/hall-of-fame/categories", GetHallOfFameCategories).AllowAnonymous();
         endpoints.MapGet("/statistics/lap-totals", GetLapTotals).AllowAnonymous();
 
         endpoints.MapGet("/statistics/best-results", async (IStatisticsService statistics, CancellationToken cancellationToken,
@@ -44,6 +45,19 @@ internal static class StatisticsEndpoints
             return Results.ValidationProblem(errors);
         return await PublicResponse(http, async () =>
             Results.Ok(await statistics.GetHallOfFameAsync(request, cancellationToken)));
+    }
+
+    private static async Task<IResult> GetHallOfFameCategories(HttpContext http, IStatisticsService statistics,
+        CancellationToken cancellationToken)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        var values = http.Request.Query.ToDictionary(pair => pair.Key, pair => (string?)pair.Value[0]);
+        values["category"] = HallOfFameQuery.LapCategory;
+        if (http.Request.Query.Any(pair => pair.Value.Count != 1 || pair.Key == "category") ||
+            !HallOfFameQuery.TryParse(values, out var request, out _))
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["query"] = ["Supply at most a sport and a facility ID, each once."] });
+        return await PublicResponse(http, async () =>
+            Results.Ok(await statistics.GetHallOfFameCategoriesAsync(request.FacilityId, request.Sport, cancellationToken)));
     }
 
     /// <summary>Today's lap count and distance ranking: the Statistics lap-totals query, optionally at one facility.</summary>

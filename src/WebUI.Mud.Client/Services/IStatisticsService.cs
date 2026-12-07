@@ -6,6 +6,13 @@ public interface IStatisticsService
 {
     Task<HallOfFameView> GetHallOfFameAsync(HallOfFameRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The Hall of Fame categories of a sport (the facility's current sport, else track cycling, when null), in tab order.
+    /// Hosts without the Statistics API keep today's track cycling tabs.
+    /// </summary>
+    Task<HallOfFameCategoriesDTO> GetHallOfFameCategoriesAsync(Guid? facilityId, string? sport = null, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new HallOfFameCategoriesDTO("TrackCycling", HallOfFameQuery.Categories));
+
     Task<PublicStatisticsDiscoveryDTO> GetPublicDiscoveryAsync(CancellationToken cancellationToken = default);
 
     Task<PublicStatisticsResultsPageDTO> GetPublicResultsAsync(GetPublicStatisticsResultsRequest request,

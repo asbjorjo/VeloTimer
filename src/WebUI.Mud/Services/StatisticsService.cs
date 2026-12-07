@@ -40,6 +40,16 @@ public class StatisticsService(
         }, cancellationToken);
     }
 
+    public Task<Contracts.HallOfFameCategoriesDTO> GetHallOfFameCategoriesAsync(Guid? facilityId, string? sport = null,
+        CancellationToken cancellationToken = default) =>
+        PublicCall(async () =>
+        {
+            var response = await statistics.GetHallOfFameCategoriesAsync(sport, facilityId?.ToString("D"), cancellationToken);
+            if (response?.Categories is not { Count: > 0 } categories || categories.Any(category => !Contracts.HallOfFameQuery.IsCategorySlug(category)))
+                throw new HttpRequestException("The Hall of Fame categories response is invalid.", null, HttpStatusCode.BadGateway);
+            return new Contracts.HallOfFameCategoriesDTO(response.Sport, categories.ToList());
+        }, cancellationToken);
+
     public Task<Contracts.PublicStatisticsDiscoveryDTO> GetPublicDiscoveryAsync(CancellationToken cancellationToken = default) =>
         PublicCall(async () =>
         {
