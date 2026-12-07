@@ -30,8 +30,9 @@ public sealed class BootstrapWorkerTests
         Assert.Equal(9, firstCounts.TimingPoints);
         Assert.Equal(2, firstCounts.Facilities);
         Assert.Equal(9, firstCounts.CourseSegments);
-        Assert.Equal(7, firstCounts.StatisticsItems);
-        Assert.Equal(13, firstCounts.StatisticsConfigs);
+        // Seven cycling items (the lap shared) and five skating distances.
+        Assert.Equal(12, firstCounts.StatisticsItems);
+        Assert.Equal(18, firstCounts.StatisticsConfigs);
         Assert.Equal(3, firstCounts.Displays);
 
         await RunWorkerAsync(database.Services);
@@ -66,6 +67,11 @@ public sealed class BootstrapWorkerTests
         var lap = await statistics.Set<StatisticsItem>().SingleAsync(i => i.Name == "Lap");
         Assert.True(await statistics.Set<SimpleStatisticsItemConfig>()
             .AnyAsync(c => c.StatisticsItemId == lap.Id && c.CoursePointStart == finish && c.CoursePointEnd == finish));
+        var skating = await statistics.Set<SimpleStatisticsItemConfig>().Include(c => c.StatisticsItem)
+            .Where(c => c.StatisticsItem.Sport == VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating).ToListAsync();
+        Assert.Equal([500f, 1000f, 1500f, 3000f, 5000f], skating.Select(c => c.StatisticsItem.Distance).Order());
+        Assert.All(skating, c => Assert.Equal(finish, c.CoursePointEnd));
+        Assert.All(skating, c => Assert.Equal(c.StatisticsItem.Name, c.StatisticsItem.HallOfFameCategory));
     }
 
     [Theory]
@@ -81,7 +87,8 @@ public sealed class BootstrapWorkerTests
         await RunWorkerAsync(database.Services);
         Assert.Equal(firstCounts, await database.ReadCountsAsync());
 
-        var items = await database.ReadStatisticsItemsAsync();
+        var items = (await database.ReadStatisticsItemsAsync())
+            .Where(item => item.Sport != VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating).ToList();
         Assert.Equal(7, items.Count);
         var lap = Assert.Single(items, item => item.Name == "Lap");
         Assert.Equal(legacyLapExists ? StatisticsDistanceMode.Fixed : StatisticsDistanceMode.CourseLayout, lap.DistanceMode);

@@ -113,7 +113,7 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
         IEnumerable<CoursePoint> coursepoints = facility.Layouts.First().Revisions.SelectMany(r => r.Segments).Select(s => s.Start)
             .DistinctBy(p => p.Id);
 
-        var lap = await statisticsContext.Set<StatisticsItem>().SingleOrDefaultAsync(s => s.Name == "Lap");
+        var lap = await statisticsContext.Set<StatisticsItem>().SingleOrDefaultAsync(s => s.Sport != SportType.LongTrackSkating && s.Name == "Lap");
         if (lap is null)
         {
             lap = new() { Name = "Lap", Description = "Lap",  Distance = 0, DistanceMode = StatisticsDistanceMode.CourseLayout};
@@ -122,7 +122,7 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
             await statisticsContext.SaveChangesAsync();
         }
 
-        var s200m = await statisticsContext.Set<StatisticsItem>().SingleOrDefaultAsync(s => s.Name == "200m");
+        var s200m = await statisticsContext.Set<StatisticsItem>().SingleOrDefaultAsync(s => s.Sport != SportType.LongTrackSkating && s.Name == "200m");
         if (s200m is null)
         {
             s200m = new() { Name = "200m", Description = "200m flying", Distance = 200 };
@@ -131,7 +131,7 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
             await statisticsContext.SaveChangesAsync();
         }
 
-        var s250m = await statisticsContext.Set<StatisticsItem>().SingleOrDefaultAsync(s => s.Name == "250m");
+        var s250m = await statisticsContext.Set<StatisticsItem>().SingleOrDefaultAsync(s => s.Sport != SportType.LongTrackSkating && s.Name == "250m");
         if (s250m is null)
         {
             s250m = new() { Name = "250m", Description = "Pursuit lap", Distance = 250 };
@@ -144,7 +144,7 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
 
         var pursuits = await statisticsContext.Set<SimpleStatisticsItemConfig>().Where(s => s.StatisticsItem == s250m).ToListAsync();
         
-        var s500m = await statisticsContext.Set<StatisticsItem>().SingleOrDefaultAsync(s => s.Name == "500m");
+        var s500m = await statisticsContext.Set<StatisticsItem>().SingleOrDefaultAsync(s => s.Sport != SportType.LongTrackSkating && s.Name == "500m");
         if (s500m is null)
         {
             s500m = new() { Name = "500m", Description = "500m", Distance = 500 };
@@ -155,7 +155,7 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
             };
             await statisticsContext.AddRangeAsync(s500msola);
         }
-        var s1000m = await statisticsContext.Set<StatisticsItem>().SingleOrDefaultAsync(s => s.Name == "1000m");
+        var s1000m = await statisticsContext.Set<StatisticsItem>().SingleOrDefaultAsync(s => s.Sport != SportType.LongTrackSkating && s.Name == "1000m");
         if (s1000m is null)
         {
             s1000m = new() { Name = "1000m", Description = "1000m", Distance = 1000 };
@@ -166,7 +166,7 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
             };
             await statisticsContext.AddRangeAsync(s1000msola);
         }
-        var s3000m = await statisticsContext.Set<StatisticsItem>().SingleOrDefaultAsync(s => s.Name == "3000m");
+        var s3000m = await statisticsContext.Set<StatisticsItem>().SingleOrDefaultAsync(s => s.Sport != SportType.LongTrackSkating && s.Name == "3000m");
         if (s3000m is null)
         {
             s3000m = new() { Name = "3000m", Description = "3000m", Distance = 3000 };
@@ -177,7 +177,7 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
             };
             await statisticsContext.AddRangeAsync(s3000msola);
         }
-        var s4000m = await statisticsContext.Set<StatisticsItem>().SingleOrDefaultAsync(s => s.Name == "4000m");
+        var s4000m = await statisticsContext.Set<StatisticsItem>().SingleOrDefaultAsync(s => s.Sport != SportType.LongTrackSkating && s.Name == "4000m");
         if (s4000m is null)
         {
             s4000m = new() { Name = "4000m", Description = "4000m", Distance = 4000 };
@@ -242,9 +242,9 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
         }
         if (facility.Layouts.Count == 0)
         {
-            var points = oval.TimingPoints.OrderBy(t => t.SystemId, StringComparer.Ordinal).ToList();
-            List<CoursePoint> coursePoints = points.Select(t => new CoursePoint { Id = Guid.NewGuid(), Name = t.Description }).ToList();
-            foreach (var (point, timingPoint) in coursePoints.Zip(points))
+            var loops = oval.TimingPoints.OrderBy(t => t.SystemId, StringComparer.Ordinal).ToList();
+            List<CoursePoint> coursePoints = loops.Select(t => new CoursePoint { Id = Guid.NewGuid(), Name = t.Description }).ToList();
+            foreach (var (point, timingPoint) in coursePoints.Zip(loops))
                 point.TimingAssociations.Add(new CoursePointTimingAssociation
                 {
                     Id = Guid.NewGuid(), CoursePointId = point.Id, CoursePoint = point, TimingPointId = timingPoint.Id
@@ -269,13 +269,32 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
             await facilityContext.SaveChangesAsync(cancellationToken);
         }
 
-        var finish = facility.Layouts.First().Revisions.SelectMany(r => r.Segments).Select(s => s.Start)
-            .Single(p => p.Name == "Finish").Id;
+        var points = facility.Layouts.First().Revisions.SelectMany(r => r.Segments).Select(s => s.Start)
+            .DistinctBy(p => p.Id).ToDictionary(p => p.Name, p => p.Id);
+        var finish = points["Finish"];
         if (!await statisticsContext.Set<SimpleStatisticsItemConfig>()
                 .AnyAsync(c => c.StatisticsItem == lap && c.CoursePointStart == finish, cancellationToken))
         {
             statisticsContext.Add(new SimpleStatisticsItemConfig { StatisticsItem = lap, CoursePointStart = finish, CoursePointEnd = finish });
             await statisticsContext.SaveChangesAsync(cancellationToken);
         }
+
+        // Skating distances end at the finish and start where the rest is whole laps (distance windows):
+        // 500 m is 100 m plus a lap, 1000 m 200 m plus two, and so on. Their own items and Hall of Fame categories.
+        (int Metres, string From)[] distances = [(500, "300m"), (1000, "200m"), (1500, "100m"), (3000, "200m"), (5000, "200m")];
+        foreach (var (metres, from) in distances)
+        {
+            var name = $"{metres}m";
+            if (await statisticsContext.Set<StatisticsItem>()
+                    .AnyAsync(i => i.Sport == SportType.LongTrackSkating && i.Name == name, cancellationToken))
+                continue;
+            var item = new StatisticsItem
+            {
+                Name = name, Description = $"{metres} m skating", Distance = metres,
+                Sport = SportType.LongTrackSkating, HallOfFameCategory = name
+            };
+            statisticsContext.Add(new SimpleStatisticsItemConfig { StatisticsItem = item, CoursePointStart = points[from], CoursePointEnd = finish });
+        }
+        await statisticsContext.SaveChangesAsync(cancellationToken);
     }
 }
