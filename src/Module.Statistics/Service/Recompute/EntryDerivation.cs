@@ -233,16 +233,19 @@ public static class EntryDerivation
     }
 
     /// <summary>
-    /// The windows a <see cref="MultiStatisticsItemConfig.SessionBestOnly"/> configuration keeps from one session's
-    /// <see cref="Multi"/> windows (with manual decisions already carried): per transponder and facility, the
+    /// The windows a <see cref="MultiStatisticsItemConfig.SetBestOnly"/> configuration keeps from one session's
+    /// <see cref="Multi"/> windows (with manual decisions already carried): per transponder, facility and set, the
     /// fastest valid window, or the fastest window when none is valid. Manually invalidated windows are kept too,
-    /// so their decisions survive and the next fastest valid window takes over as the session's best.
+    /// so their decisions survive and the next fastest valid window takes over as the set's best.
     /// Ties go to the earlier end, then the lower ID, so a recompute keeps the same window.
     /// </summary>
-    public static IReadOnlyList<StatisticsEntry> SessionBest(IEnumerable<StatisticsEntry> windows)
+    /// <param name="windows">The session's windows.</param>
+    /// <param name="sessionSamples">The session's samples, which split it into sets (<see cref="SetStarts"/>).</param>
+    public static IReadOnlyList<StatisticsEntry> SetBest(IEnumerable<StatisticsEntry> windows, IEnumerable<Sample> sessionSamples)
     {
+        var setStarts = SetStarts(sessionSamples);
         var kept = new List<StatisticsEntry>();
-        foreach (var group in windows.GroupBy(e => (e.TransponderId, e.FacilityKey)))
+        foreach (var group in windows.GroupBy(e => (e.TransponderId, e.FacilityKey, Set: SetOf(setStarts, e.TimeEnd))))
         {
             var manual = group.Where(e => e.InvalidReason == StatisticsEntryInvalidReason.ManuallyInvalidated).ToList();
             var best = group.Where(e => e.IsValid).OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).FirstOrDefault()
@@ -251,6 +254,45 @@ public static class EntryDerivation
             if (best is not null) kept.Add(best);
         }
         return [.. kept.OrderBy(e => e.TimeEnd).ThenBy(e => e.Id)];
+    }
+
+    /// <summary>
+    /// Where each set of a session starts. A set is a stretch of riding between track exits, as on the rider session
+    /// page (WebUI <c>RiderSessionSets</c>): no passing for <see cref="SessionBuilder.MovingPause"/> or more, which shows
+    /// as a sample that long or a gap between samples, ends a set.
+    /// </summary>
+    public static IReadOnlyList<DateTime> SetStarts(IEnumerable<Sample> sessionSamples)
+    {
+        var starts = new List<DateTime>();
+        DateTime? previousEnd = null;
+        var inSet = false;
+        foreach (var sample in sessionSamples.OrderBy(s => s.TimeStart).ThenBy(s => s.TimeEnd))
+        {
+            var gap = previousEnd is { } end && sample.TimeStart > end ? sample.TimeStart - end : TimeSpan.Zero;
+            previousEnd = sample.TimeEnd;
+            if (sample.Duration >= SessionBuilder.MovingPause)
+            {
+                inSet = false;
+                continue;
+            }
+            if (!inSet || gap >= SessionBuilder.MovingPause)
+            {
+                starts.Add(sample.TimeStart);
+                inSet = true;
+            }
+        }
+        return starts;
+    }
+
+    /// <summary>
+    /// The set a result belongs to: the last one that started at or before it finished, so a long result that started
+    /// before a break lands in exactly one set. Results ending before the first set belong to the first.
+    /// </summary>
+    private static int SetOf(IReadOnlyList<DateTime> setStarts, DateTime timeEnd)
+    {
+        var index = setStarts.Count - 1;
+        while (index > 0 && setStarts[index] > timeEnd) index--;
+        return Math.Max(index, 0);
     }
 
     private readonly record struct AttemptStartPoint(DateTime Time, Guid PassingId);

@@ -18,7 +18,7 @@ internal sealed class StatisticsConfigurationSnapshot
     public Guid? CoursePointEnd { get; set; }
     public Guid? ParentConfigId { get; set; }
     public int? Repetitions { get; set; }
-    public bool? SessionBestOnly { get; set; }
+    public bool? SetBestOnly { get; set; }
     public TimeSpan? MinDuration { get; set; }
     public TimeSpan? MaxDuration { get; set; }
     public bool HasRequiredCoursePoints { get; set; }
@@ -29,7 +29,7 @@ internal sealed class StatisticsConfigurationSnapshot
     {
         Id = config.Id, StatisticsItemId = config.StatisticsItemId, Type = config.Type,
         CoursePointStart = config.CoursePointStart, CoursePointEnd = config.CoursePointEnd,
-        ParentConfigId = config.ParentConfigId, Repetitions = config.Repetitions, SessionBestOnly = config.SessionBestOnly,
+        ParentConfigId = config.ParentConfigId, Repetitions = config.Repetitions, SetBestOnly = config.SetBestOnly,
         MinDuration = config.MinDuration, MaxDuration = config.MaxDuration,
         HasRequiredCoursePoints = config.RequiredCoursePoints is not null,
         RequiredCourseLayoutId = config.RequiredCoursePoints?.CourseLayoutId,
@@ -46,7 +46,7 @@ internal sealed class StatisticsConfigurationSnapshot
             RequiredCoursePoints = HasRequiredCoursePoints
                 ? new(RequiredCourseLayoutId, RequiredCoursePointIds!.ToArray())
                 : null,
-            SessionBestOnly = SessionBestOnly
+            SetBestOnly = SetBestOnly
         };
     }
 }

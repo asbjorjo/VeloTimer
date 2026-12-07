@@ -19,7 +19,7 @@ Re-surveyed on `develop` after 2.3.0 (2026-12-06). The core is still sport-neutr
 | --- | --- | --- | --- |
 | Facility | `Name`, `TimeZone` (IANA, #226), `LiveTiming` switch, layouts. No sport | Missing field | `Module.Facilities/Model/Facility.cs` |
 | Course layouts, timing points | Dated revisions, assignments and timing links; metres; closed loops wrap | Neutral | `CourseLayout.cs`, `CourseDistanceRules.cs` |
-| Statistics items | Name, distance, min/max duration; Simple and Multi configs, `SessionBestOnly` on Multi (#293) | Neutral model; bootstrap seeds Sola's Lap, 200m and 250m pursuit lines | `StatisticsItem.cs`, `Bootstrap/Worker.cs` |
+| Statistics items | Name, distance, min/max duration; Simple and Multi configs, `SetBestOnly` on Multi (#293) | Neutral model; bootstrap seeds Sola's Lap, 200m and 250m pursuit lines | `StatisticsItem.cs`, `Bootstrap/Worker.cs` |
 | Default lap item (**new usage**) | Found by the name `Lap` via `LapDistance.DefaultItemName`, whose comment already waits for "the multi-sport default-lap flag" | Yes. Used by Hall of Fame laps, facility lap totals (Today, most laps), personal bests lap count, info screens (`NoDefaultLapItem`) | `LapDistance.cs`, `HallOfFameEndpoints.cs`, `PublicFacilityStatisticsEndpoints.cs`, `RiderPersonalBestEndpoints.cs`, `DisplayContentComposer.cs` |
 | Hall of Fame categories (**new**) | Fixed list: lap, 200m, 1000m, 3000m, 4000m, laps, mapped to item names | Yes: track cycling distances | `HallOfFameDTO.cs` |
 | Session gap | One global option, now 1 hour (#295); also used by the live feed | Yes, one value for every facility | `SessionBuilder.cs`, `StatisticsRecomputeService.cs`, `RiderLiveOptions.cs` |

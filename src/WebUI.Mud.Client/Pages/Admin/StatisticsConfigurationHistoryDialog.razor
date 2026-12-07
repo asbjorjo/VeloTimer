@@ -120,7 +120,7 @@
         {
             values.Add((L["SimpleParentConfiguration"], ParentName(version.ParentConfigId)));
             values.Add((L["Repetitions"], version.Repetitions?.ToString(CultureInfo.CurrentCulture) ?? "-"));
-            values.Add((L["SessionBestOnly"], version.SessionBestOnly == true ? L["ConfigurationVersionYes"] : L["ConfigurationVersionNo"]));
+            values.Add((L["SetBestOnly"], version.SetBestOnly == true ? L["ConfigurationVersionYes"] : L["ConfigurationVersionNo"]));
         }
         return values;
     }

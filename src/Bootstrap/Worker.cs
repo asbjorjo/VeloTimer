@@ -172,8 +172,8 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
             s3000m = new() { Name = "3000m", Description = "3000m", Distance = 3000 };
             IEnumerable<MultiStatisticsItemConfig> s3000msola = new List<MultiStatisticsItemConfig>
             {
-                new() { StatisticsItem = s3000m, ParentConfig = pursuits.ElementAt(0), Repetitions = 12, SessionBestOnly = true },
-                new() { StatisticsItem = s3000m, ParentConfig = pursuits.ElementAt(1), Repetitions = 12, SessionBestOnly = true },
+                new() { StatisticsItem = s3000m, ParentConfig = pursuits.ElementAt(0), Repetitions = 12, SetBestOnly = true },
+                new() { StatisticsItem = s3000m, ParentConfig = pursuits.ElementAt(1), Repetitions = 12, SetBestOnly = true },
             };
             await statisticsContext.AddRangeAsync(s3000msola);
         }
@@ -183,8 +183,8 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
             s4000m = new() { Name = "4000m", Description = "4000m", Distance = 4000 };
             IEnumerable<MultiStatisticsItemConfig> s4000msola = new List<MultiStatisticsItemConfig>
             {
-                new() { StatisticsItem = s4000m, ParentConfig = pursuits.ElementAt(0), Repetitions = 16, SessionBestOnly = true },
-                new() { StatisticsItem = s4000m, ParentConfig = pursuits.ElementAt(1), Repetitions = 16, SessionBestOnly = true },
+                new() { StatisticsItem = s4000m, ParentConfig = pursuits.ElementAt(0), Repetitions = 16, SetBestOnly = true },
+                new() { StatisticsItem = s4000m, ParentConfig = pursuits.ElementAt(1), Repetitions = 16, SetBestOnly = true },
             };
             await statisticsContext.AddRangeAsync(s4000msola);
         }

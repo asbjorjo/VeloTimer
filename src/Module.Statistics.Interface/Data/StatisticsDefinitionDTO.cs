@@ -99,10 +99,10 @@ public sealed record StatisticsConfigurationDTO(
     public StatisticsRequiredCoursePoints? RequiredCoursePoints { get; init; }
 
     /// <summary>
-    /// Multi only (null for Simple): true keeps only each riding session's best window instead of every sliding
+    /// Multi only (null for Simple): true keeps only each set's best window instead of every sliding
     /// window of the parent's entries.
     /// </summary>
-    public bool? SessionBestOnly { get; init; }
+    public bool? SetBestOnly { get; init; }
 }
 
 
@@ -127,11 +127,11 @@ public sealed record SaveStatisticsConfigurationRequest(
     public StatisticsRequiredCoursePoints? RequiredCoursePoints { get; init; }
 
     /// <summary>
-    /// Multi only: true keeps only each riding session's best window (fastest valid, else fastest) instead of every
+    /// Multi only: true keeps only each set's best window (fastest valid, else fastest) instead of every
     /// sliding window. On create, omitted or null means false; on update it preserves the current value. Simple
     /// requests must omit it or set it to null.
     /// </summary>
-    public bool? SessionBestOnly { get; init; }
+    public bool? SetBestOnly { get; init; }
 
     /// <summary>POST only: UTC instant from which the new configuration counts results. Omitted means all recorded history.</summary>
     public DateTime? ValidFromUtc { get; init; }
@@ -172,8 +172,8 @@ public sealed record StatisticsConfigurationVersionDTO(
     Guid? ParentConfigId,
     int? Repetitions)
 {
-    /// <summary>Multi only (null for Simple): whether the version keeps only each session's best window.</summary>
-    public bool? SessionBestOnly { get; init; }
+    /// <summary>Multi only (null for Simple): whether the version keeps only each set's best window.</summary>
+    public bool? SetBestOnly { get; init; }
 
     /// <summary>
     /// When the edit that wrote this version was saved (UTC). An edit replaces the version spanning its effective

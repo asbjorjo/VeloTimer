@@ -1799,8 +1799,8 @@
   <data name="DatabaseStorageNoIndexes" xml:space="preserve"><value>Tabellen har ingen indekser</value></data>
   <data name="DatabaseStorageSize" xml:space="preserve"><value>Størrelse</value></data>
   <data name="DatabaseStorageLoadFailed" xml:space="preserve"><value>Kunne ikke laste databaselagring.</value></data>
-  <data name="SessionBestOnly" xml:space="preserve"><value>Bare beste vindu per økt</value></data>
-  <data name="SessionBestOnlyHelp" xml:space="preserve"><value>Behold bare det raskeste vinduet i hver økt i stedet for alle glidende vinduer. Bruk det for lange drag som 3000 m og 4000 m; ledertavler og Æresgalleri leser bare det beste.</value></data>
+  <data name="SetBestOnly" xml:space="preserve"><value>Bare beste vindu per drag</value></data>
+  <data name="SetBestOnlyHelp" xml:space="preserve"><value>Behold bare det raskeste vinduet i hvert drag i stedet for alle glidende vinduer. Et nytt drag starter hver gang rytteren forlater banen (ingen passering på 2 minutter eller mer). Bruk det for lange drag som 3000 m og 4000 m; ledertavler og Æresgalleri leser bare det beste.</value></data>
   <data name="PersonalBestsTitle" xml:space="preserve"><value>Personlige rekorder</value></data>
   <data name="PersonalBestsDescription" xml:space="preserve"><value>Din beste tid på hver distanse, og hvor mange runder du har kjørt. Åpne en distanse for å se topp 10 med når og hvor.</value></data>
   <data name="CoachPersonalBests" xml:space="preserve"><value>Personlige rekorder for {0}</value></data>

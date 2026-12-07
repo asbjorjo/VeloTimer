@@ -360,7 +360,7 @@ public sealed class StatisticsRecomputeService(
                     continue;
                 var windows = Versioned(version, EntryDerivation.Multi(MultiConfig(version, configs), version.Bounds(), simple)).ToList();
                 reviews.AddRange(RecomputeDiff.CarryManualDecisions(storedById, windows, now));
-                multi.AddRange(version.SessionBestOnly ? EntryDerivation.SessionBest(windows) : windows);
+                multi.AddRange(version.SetBestOnly ? EntryDerivation.SetBest(windows, sessionSamples) : windows);
             }
             foreach (var entry in simple.Concat(multi))
             {
