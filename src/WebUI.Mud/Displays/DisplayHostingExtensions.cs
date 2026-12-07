@@ -25,6 +25,8 @@ public static class DisplayHostingExtensions
                 static pipeline => pipeline.AddTimeout(DisplayContentReader.RequestTimeout));
 #pragma warning restore EXTEXP0001
         builder.Services.AddScoped<DisplayContentReader>();
+        builder.Services.AddSingleton(services =>
+            new DisplayLastGoodContent(services.GetService<TimeProvider>() ?? TimeProvider.System));
         builder.Services.AddScoped<IDisplaysAdministrationService, ServerDisplaysAdministrationService>();
     }
 }

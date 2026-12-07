@@ -106,6 +106,13 @@ tick, and there is no offline marker. The screen CSS gives every container unit 
 query for portrait stacking, so browsers without container queries still scale the full-viewport screen. No API or data
 change; see the [README](../README.md#info-screens).
 
+A basic screen reloads the whole document on every page turn, so it has no previous content to keep. WebUI therefore
+keeps the last content each slug rendered (screen documents and frames, in process, 12 h, forgotten on a 404) and,
+when the Displays read fails or times out, renders that instead of the unavailable page; the next page turn tries
+Displays again. A slug WebUI never rendered still gets the unavailable page. The script screen document falls back the
+same way. Facilities visibility reads wait at most 2 s for Facilities once a snapshot is known, then use it, so a
+slow Facilities cannot hold Displays or Statistics past the screens' timeouts.
+
 **Asset caching.** Screen pages (including the 404, 402 and 503 pages) link the fingerprinted stylesheet and script
 URLs (`velotime.{hash}.css`) that MapStaticAssets serves as `immutable` for a year; the plain URLs are `no-cache` and
 would make every basic-screen page turn revalidate each file. The screen document itself stays `no-cache`, so a deploy
