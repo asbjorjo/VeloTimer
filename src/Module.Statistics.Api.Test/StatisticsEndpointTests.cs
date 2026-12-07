@@ -72,6 +72,55 @@ public sealed class StatisticsEndpointTests(StatisticsApiFactory factory) : ICla
     }
 
     [Fact]
+    public async Task ItemSport_ScopesTheCategoryKeepsUnlessChangedAndAChangeRecomputesAllHistory()
+    {
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Role", "statistics-admin");
+        var slug = "kilo-" + Guid.NewGuid().ToString("N")[..8];
+        var created = await client.PostAsJsonAsync("/api/statistics/admin/items",
+            new SaveStatisticsItemRequest("Kilo", "", 1000) { HallOfFameCategory = slug, Sport = "TrackCycling" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var item = (await created.Content.ReadFromJsonAsync<StatisticsItemDTO>())!;
+        Assert.Equal("TrackCycling", item.Sport);
+
+        foreach (var invalid in new[] { "Curling", "trackcycling", "1" })
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/statistics/admin/items",
+                new SaveStatisticsItemRequest("Other", "", 1000) { Sport = invalid })).StatusCode);
+        // The category is unique per sport: another sport, or every sport, may use it too.
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/statistics/admin/items",
+            new SaveStatisticsItemRequest("Other", "", 1000) { HallOfFameCategory = slug, Sport = "TrackCycling" })).StatusCode);
+        var skating = await client.PostAsJsonAsync("/api/statistics/admin/items",
+            new SaveStatisticsItemRequest("Skating kilo", "", 1000) { HallOfFameCategory = slug, Sport = "LongTrackSkating" });
+        Assert.Equal(HttpStatusCode.Created, skating.StatusCode);
+        var everySport = await client.PostAsJsonAsync("/api/statistics/admin/items",
+            new SaveStatisticsItemRequest("Any kilo", "", 1000) { HallOfFameCategory = slug });
+        Assert.Equal(HttpStatusCode.Created, everySport.StatusCode);
+        Assert.Null((await everySport.Content.ReadFromJsonAsync<StatisticsItemDTO>())!.Sport);
+        // Moving the item into a sport that already has the category conflicts.
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync($"/api/statistics/admin/items/{item.Id}",
+            new SaveStatisticsItemRequest("Kilo", "", 1000) { Sport = "LongTrackSkating" })).StatusCode);
+
+        // Omitted keeps the sport without recomputing; a change, or an empty string for every sport, recomputes all history.
+        int Requests()
+        {
+            using var scope = factory.Services.CreateScope();
+            return scope.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<RecomputeRequest>()
+                .Count(request => request.CausationId == item.Id && request.FromUtc == null && request.TransponderId == null);
+        }
+        var kept = await client.PutAsJsonAsync($"/api/statistics/admin/items/{item.Id}", new SaveStatisticsItemRequest("Kilo", "", 1000));
+        Assert.Equal("TrackCycling", (await kept.Content.ReadFromJsonAsync<StatisticsItemDTO>())!.Sport);
+        Assert.Equal(0, Requests());
+        var moved = await client.PutAsJsonAsync($"/api/statistics/admin/items/{item.Id}",
+            new SaveStatisticsItemRequest("Kilo", "", 1000) { Sport = "Running" });
+        Assert.Equal("Running", (await moved.Content.ReadFromJsonAsync<StatisticsItemDTO>())!.Sport);
+        Assert.Equal(1, Requests());
+        var cleared = await client.PutAsJsonAsync($"/api/statistics/admin/items/{item.Id}",
+            new SaveStatisticsItemRequest("Kilo", "", 1000) { Sport = "", HallOfFameCategory = "" });
+        Assert.Null((await cleared.Content.ReadFromJsonAsync<StatisticsItemDTO>())!.Sport);
+        Assert.Equal(2, Requests());
+    }
+
+    [Fact]
     public async Task ItemHallOfFameCategory_IsAUniqueSlugKeptUnlessChangedAndNeverALapCategory()
     {
         using var client = factory.CreateClient();

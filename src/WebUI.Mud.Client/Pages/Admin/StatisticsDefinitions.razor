@@ -2,6 +2,7 @@
 @page "/admin/statistics/items"
 @page "/admin/statistics/configurations"
 @attribute [Authorize(Policy = AdministrationPolicies.Statistics)]
+@using VeloTime.Module.Facilities.Interface.Sports
 @using System.Globalization
 @using VeloTime.Module.Statistics.Interface.Data
 @using VeloTime.WebUI.Mud.Client.ViewModel
@@ -55,6 +56,15 @@
                     }
                 }
                 <MudItem xs="12" md="6"><MudTextField @bind-Value="_hallOfFameCategory" Label="@L["HallOfFameCategory"]" HelperText="@L["HallOfFameCategoryHelp"]" MaxLength="32" Validation="@(new Func<string?, string?>(ValidateHallOfFameCategory))" /></MudItem>
+                <MudItem xs="12" md="6">
+                    <MudSelect T="string" @bind-Value="_sport" Label="@L["StatisticsItemSport"]" HelperText="@L["StatisticsItemSportHelp"]">
+                        <MudSelectItem T="string" Value="@string.Empty">@L["StatisticsItemSportAll"]</MudSelectItem>
+                        @foreach (var sport in Enum.GetValues<SportType>())
+                        {
+                            <MudSelectItem T="string" Value="@sport.ToString()">@L[$"SportType_{sport}"]</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
                 <MudItem xs="12"><MudTextField @bind-Value="_description" Label="@L["Description"]" Lines="3" /></MudItem>
             }
             else
@@ -240,6 +250,7 @@ else
     private StatisticsItemDTO? SelectedItem => _items.FirstOrDefault(item => item.Id == _itemId);
     private StatisticsDistanceMode _distanceMode;
     private string? _hallOfFameCategory;
+    private string _sport = "";
     private bool _requireNewFixedDistance;
     private double? _newFixedDistance;
     private double FixedDistance => _requireNewFixedDistance
@@ -274,7 +285,7 @@ else
         !HallOfFameQuery.IsCategorySlug(value.Trim()) ? L["HallOfFameCategoryInvalid"] :
         HallOfFameQuery.IsLapCategory(value.Trim()) ? L["HallOfFameCategoryLapReserved"] : null;
 
-    private string FormState => FormSnapshot.Of(_name, _description, _hallOfFameCategory, _distanceMode, _requireNewFixedDistance, _newFixedDistance,
+    private string FormState => FormSnapshot.Of(_name, _description, _hallOfFameCategory, _sport, _distanceMode, _requireNewFixedDistance, _newFixedDistance,
         _distanceDraft?.Value, _thresholds?.Minimum, _thresholds?.Maximum, _thresholds?.LowerValid, _thresholds?.UpperValid,
         _itemId, _type, _parentId, _repetitions, _sessionBestOnly, _facilityId, _layoutId, _startId, _endId, _requiredPoints.Selected,
         _effectiveMode, _effectiveDraft.Wall, _effectiveDraft.Offset);
@@ -332,6 +343,7 @@ else
         _type = StatisticsConfigurationType.Simple;
         _name = _description = "";
         _hallOfFameCategory = null;
+        _sport = "";
         _distanceMode = StatisticsDistanceMode.Fixed;
         _requireNewFixedDistance = false;
         _newFixedDistance = null;
@@ -358,6 +370,7 @@ else
         _name = item.Name;
         _description = item.Description;
         _hallOfFameCategory = item.HallOfFameCategory;
+        _sport = item.Sport ?? "";
         _distanceMode = item.DistanceMode ?? StatisticsDistanceMode.Fixed;
         _requireNewFixedDistance = _distanceMode == StatisticsDistanceMode.CourseLayout;
         _distanceDraft = new(_requireNewFixedDistance ? 0 : item.Distance, Display);
@@ -543,7 +556,7 @@ else
                         ApplyToAllHistory = _id.HasValue && _effectiveMode == EffectiveMode.AllHistory ? true : null
                     }, _lifetime.Token);
             else
-                await Administration.SaveItemAsync(_id, new(_name, _description, _distanceMode == StatisticsDistanceMode.Fixed ? (float)FixedDistance : 0, _thresholds.Minimum, _thresholds.Maximum) { DistanceMode = _distanceMode, HallOfFameCategory = _hallOfFameCategory?.Trim() ?? "", EffectiveFromUtc = _id.HasValue ? effectiveFrom : null,
+                await Administration.SaveItemAsync(_id, new(_name, _description, _distanceMode == StatisticsDistanceMode.Fixed ? (float)FixedDistance : 0, _thresholds.Minimum, _thresholds.Maximum) { DistanceMode = _distanceMode, HallOfFameCategory = _hallOfFameCategory?.Trim() ?? "", Sport = _sport, EffectiveFromUtc = _id.HasValue ? effectiveFrom : null,
                     ApplyToAllHistory = _id.HasValue && _effectiveMode == EffectiveMode.AllHistory ? true : null }, _lifetime.Token);
             _editing = false;
             Snackbar.Add(L["ThresholdSettingsSaved"], Severity.Success);

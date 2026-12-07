@@ -944,15 +944,23 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<string>("Sport")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("sport");
+
                     b.HasKey("Id")
                         .HasName("pk_statistics_item");
 
                     b.HasAlternateKey("Key")
                         .HasName("ak_statistics_item_key");
 
-                    b.HasIndex("HallOfFameCategory")
+                    b.HasIndex("Sport", "HallOfFameCategory")
                         .IsUnique()
-                        .HasDatabaseName("ux_statistics_item_hall_of_fame_category");
+                        .HasDatabaseName("ux_statistics_item_sport_hall_of_fame_category")
+                        .HasFilter("hall_of_fame_category IS NOT NULL");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("Sport", "HallOfFameCategory"), false);
 
                     b.ToTable("statistics_item", "statistics", t =>
                         {

@@ -105,7 +105,8 @@ public sealed class HallOfFameTests
             Assert.Equal(nameof(IStatisticsClient.GetHallOfFameAsync), method.Name);
             Assert.Equal("lap", args[0]);
             Assert.Equal(facilityId.ToString("D"), args[1]);
-            Assert.Equal(cancellation.Token, args[2]);
+            Assert.Null(args[2]);
+            Assert.Equal(cancellation.Token, args[3]);
             return new HallOfFameDTO
             {
                 IsAvailable = true, Laps = [],

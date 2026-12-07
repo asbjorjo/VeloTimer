@@ -53,6 +53,18 @@
   <data name="HallOfFameCategoryHelp" xml:space="preserve"><value>Optional. Ranks this item's times in the Hall of Fame under this short name, for example 200m. Laps come from the layout.</value></data>
   <data name="HallOfFameCategoryInvalid" xml:space="preserve"><value>Use up to 32 lowercase letters, digits or hyphens.</value></data>
   <data name="HallOfFameCategoryLapReserved" xml:space="preserve"><value>Lap and laps come from each facility's layout and cannot be set on an item.</value></data>
+  <data name="StatisticsItemSport" xml:space="preserve"><value>Sport</value></data>
+  <data name="StatisticsItemSportAll" xml:space="preserve"><value>All sports</value></data>
+  <data name="StatisticsItemSportHelp" xml:space="preserve"><value>Results for this item are only recorded in sessions of this sport. Changing it recalculates all history.</value></data>
+  <data name="SportType_TrackCycling" xml:space="preserve"><value>Track cycling</value></data>
+  <data name="SportType_RoadCircuitCycling" xml:space="preserve"><value>Road circuit cycling</value></data>
+  <data name="SportType_Bmx" xml:space="preserve"><value>BMX</value></data>
+  <data name="SportType_MountainBike" xml:space="preserve"><value>Mountain biking</value></data>
+  <data name="SportType_LongTrackSkating" xml:space="preserve"><value>Long track speed skating</value></data>
+  <data name="SportType_ShortTrackSkating" xml:space="preserve"><value>Short track speed skating</value></data>
+  <data name="SportType_InlineSkating" xml:space="preserve"><value>Inline skating</value></data>
+  <data name="SportType_Running" xml:space="preserve"><value>Running</value></data>
+  <data name="SportType_Other" xml:space="preserve"><value>Other</value></data>
   <data name="HallOfFameDescription" xml:space="preserve"><value>All-time top ten public profiles. Only valid results count.</value></data>
   <data name="HallOfFameLap" xml:space="preserve"><value>Lap</value></data>
   <data name="HallOfFameLapCount" xml:space="preserve"><value>Lap count</value></data>

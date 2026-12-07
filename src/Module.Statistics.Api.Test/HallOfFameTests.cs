@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Facilities.Interface.Sports;
 using VeloTime.Module.Statistics.Api.Endpoints;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
@@ -279,6 +280,8 @@ public sealed class HallOfFameTests
     [InlineData("facilityId=00000000-0000-0000-0000-000000000000")]
     [InlineData("facilityId=no")]
     [InlineData("limit=100")]
+    [InlineData("sport=")]
+    [InlineData("sport=Track-Cycling")]
     public async Task RejectsInvalidQueries(string query)
     {
         await using var host = await PublicStatisticsTestHost.CreateAsync();
@@ -319,6 +322,74 @@ public sealed class HallOfFameTests
         // Any slug an item carries is a category, beyond the tabs the page offers today.
         Assert.Equal("Kilo rider", Assert.Single((await Get(client, "category=kilo")).Times).ProfileName);
         Assert.False((await Get(client, "category=1000m")).IsAvailable);
+    }
+
+    [Fact]
+    public async Task Categories_AreListedPerSport()
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync();
+        host.Courses.Sports[PublicStatisticsTestHost.OtherFacility] = SportType.LongTrackSkating;
+        var everySport = Config("200m");
+        everySport.StatisticsItem.Distance = 200;
+        var cyclingKilo = WithSport(Config("1000m"), SportType.TrackCycling);
+        cyclingKilo.StatisticsItem.Distance = 1000;
+        var skatingKilo = WithSport(Config("1000m"), SportType.LongTrackSkating);
+        skatingKilo.StatisticsItem.Distance = 1000;
+        var skating500 = WithSport(Config("500m"), SportType.LongTrackSkating);
+        skating500.StatisticsItem.Distance = 500;
+        await host.SeedAsync(everySport, cyclingKilo, skatingKilo, Entry(skating500, Profile("Skater"), 40, PublicStatisticsTestHost.OtherFacility));
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+
+        var cycling = await Categories(client, "");
+        Assert.Equal("TrackCycling", cycling.Sport);
+        Assert.Equal(["lap", "200m", "1000m", "laps"], cycling.Categories);
+        var skating = await Categories(client, "sport=LongTrackSkating");
+        Assert.Equal("LongTrackSkating", skating.Sport);
+        Assert.Equal(["lap", "200m", "500m", "1000m", "laps"], skating.Categories);
+        // Without a sport, a facility's categories are those of its current sport.
+        Assert.Equal("LongTrackSkating", (await Categories(client, $"facilityId={PublicStatisticsTestHost.OtherFacility}")).Sport);
+        foreach (var invalid in new[] { "sport=Curling", "sport=trackcycling", "category=lap", "sport=Running&sport=Other" })
+        {
+            using var response = await client.GetAsync(HallOfFameQuery.CategoriesPath + "?" + invalid);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task Times_RankTheSportsItemAndCompareOnlyFacilitiesOfThatSport()
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync();
+        host.Courses.Sports[PublicStatisticsTestHost.OtherFacility] = SportType.LongTrackSkating;
+        var cycling = WithSport(Config("1000m"), SportType.TrackCycling);
+        var skating = WithSport(Config("1000m"), SportType.LongTrackSkating);
+        var everySport = Config("lap-time");
+        await host.SeedAsync(Entry(cycling, Profile("Cyclist"), 50), Entry(skating, Profile("Skater"), 55, PublicStatisticsTestHost.OtherFacility),
+            Entry(everySport, Profile("Rider here"), 20), Entry(everySport, Profile("Skater there"), 18, PublicStatisticsTestHost.OtherFacility));
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+
+        Assert.Equal("Cyclist", Assert.Single((await Get(client, "category=1000m")).Times).ProfileName);
+        Assert.Equal("Skater", Assert.Single((await Get(client, "category=1000m&sport=LongTrackSkating")).Times).ProfileName);
+        // A facility's board ranks its own sport's item.
+        Assert.Equal("Skater", Assert.Single((await Get(client, $"category=1000m&facilityId={PublicStatisticsTestHost.OtherFacility}")).Times).ProfileName);
+        // An item for every sport ranks per sport, at the facilities currently in it.
+        Assert.Equal("Rider here", Assert.Single((await Get(client, "category=lap-time")).Times).ProfileName);
+        Assert.Equal("Skater there", Assert.Single((await Get(client, "category=lap-time&sport=LongTrackSkating")).Times).ProfileName);
+        Assert.False((await Get(client, "category=1000m&sport=Running")).IsAvailable);
+        using var unknown = await client.GetAsync(HallOfFameQuery.Path + "?category=1000m&sport=Curling");
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+    }
+
+    private static SimpleStatisticsItemConfig WithSport(SimpleStatisticsItemConfig config, SportType sport)
+    {
+        config.StatisticsItem.Sport = sport;
+        return config;
+    }
+
+    private static async Task<HallOfFameCategoriesDTO> Categories(HttpClient client, string query)
+    {
+        using var response = await client.GetAsync(HallOfFameQuery.CategoriesPath + "?" + query);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<HallOfFameCategoriesDTO>())!;
     }
 
     [Fact]

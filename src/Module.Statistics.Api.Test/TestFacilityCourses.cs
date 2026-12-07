@@ -1,3 +1,4 @@
+using VeloTime.Module.Facilities.Interface.Sports;
 using VeloTime.Module.Statistics.Service;
 using VeloTime.Module.Statistics.Service.Recompute;
 
@@ -15,6 +16,9 @@ public sealed class TestFacilityCourses : IFacilityCourseHistoryReader
     /// <summary>Per-facility lap lines; facilities not listed use <see cref="LapLine"/>. Empty means no layout.</summary>
     public Dictionary<Guid, Guid[]> Lines { get; } = [];
 
+    /// <summary>Per-facility sports; facilities not listed run track cycling (no sport history).</summary>
+    public Dictionary<Guid, SportType> Sports { get; } = [];
+
     /// <summary>When set, every read throws it (Facilities unreachable).</summary>
     public Exception? Failure { get; set; }
 
@@ -28,6 +32,7 @@ public sealed class TestFacilityCourses : IFacilityCourseHistoryReader
         return ValueTask.FromResult(new FacilityCourseHistory
         {
             FacilityId = facilityId,
+            Sports = Sports.TryGetValue(facilityId, out var sport) ? [new SportVersion { Sport = sport }] : [],
             Layouts = lines.Select(line => CourseLayoutVersion.Unbounded(Guid.NewGuid(),
             [
                 new() { Order = 0, StartPointId = line, EndPointId = Other, Length = 100 },

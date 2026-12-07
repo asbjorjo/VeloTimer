@@ -53,6 +53,18 @@
   <data name="HallOfFameCategoryHelp" xml:space="preserve"><value>Valgfritt. Rangerer tidene for denne øvelsen i Hall of Fame under dette korte navnet, for eksempel 200m. Runder kommer fra banekonfigurasjonen.</value></data>
   <data name="HallOfFameCategoryInvalid" xml:space="preserve"><value>Bruk opptil 32 små bokstaver, sifre eller bindestreker.</value></data>
   <data name="HallOfFameCategoryLapReserved" xml:space="preserve"><value>Lap og laps kommer fra hvert anleggs banekonfigurasjon og kan ikke settes på en øvelse.</value></data>
+  <data name="StatisticsItemSport" xml:space="preserve"><value>Idrett</value></data>
+  <data name="StatisticsItemSportAll" xml:space="preserve"><value>Alle idretter</value></data>
+  <data name="StatisticsItemSportHelp" xml:space="preserve"><value>Resultater for denne øvelsen registreres bare i økter i denne idretten. Endring beregner hele historikken på nytt.</value></data>
+  <data name="SportType_TrackCycling" xml:space="preserve"><value>Banesykling</value></data>
+  <data name="SportType_RoadCircuitCycling" xml:space="preserve"><value>Sykling på lukket løype</value></data>
+  <data name="SportType_Bmx" xml:space="preserve"><value>BMX</value></data>
+  <data name="SportType_MountainBike" xml:space="preserve"><value>Terrengsykling</value></data>
+  <data name="SportType_LongTrackSkating" xml:space="preserve"><value>Skøyteløp på langbane</value></data>
+  <data name="SportType_ShortTrackSkating" xml:space="preserve"><value>Kortbaneløp på skøyter</value></data>
+  <data name="SportType_InlineSkating" xml:space="preserve"><value>Rulleskøyter</value></data>
+  <data name="SportType_Running" xml:space="preserve"><value>Løping</value></data>
+  <data name="SportType_Other" xml:space="preserve"><value>Annet</value></data>
   <data name="HallOfFameDescription" xml:space="preserve"><value>De ti beste offentlige profilene gjennom tidene. Bare gyldige resultater teller.</value></data>
   <data name="HallOfFameLap" xml:space="preserve"><value>Runde</value></data>
   <data name="HallOfFameLapCount" xml:space="preserve"><value>Antall runder</value></data>

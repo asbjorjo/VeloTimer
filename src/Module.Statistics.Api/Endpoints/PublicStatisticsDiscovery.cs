@@ -113,7 +113,7 @@ internal sealed class PublicStatisticsDiscovery(
     public async Task<PublicStatisticsDiscoveryDTO> GetAsync(CancellationToken cancellationToken)
     {
         var items = await storage.Set<StatisticsItem>().AsNoTracking()
-            .Select(item => new StatisticsItemDTO(item.Id, item.Name, item.Description, item.Distance, item.MinDuration, item.MaxDuration) { DistanceMode = item.DistanceMode, HallOfFameCategory = item.HallOfFameCategory })
+            .Select(item => new StatisticsItemDTO(item.Id, item.Name, item.Description, item.Distance, item.MinDuration, item.MaxDuration) { DistanceMode = item.DistanceMode, HallOfFameCategory = item.HallOfFameCategory, Sport = item.Sport.HasValue ? item.Sport.Value.ToString() : null })
             .ToListAsync(cancellationToken);
         var definitions = await storage.Set<StatisticsItemConfig>().AsNoTracking().OrderBy(config => config.Id)
             .ToListAsync(cancellationToken);

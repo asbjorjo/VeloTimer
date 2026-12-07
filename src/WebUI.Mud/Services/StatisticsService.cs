@@ -19,7 +19,7 @@ public class StatisticsService(
         _ = Contracts.HallOfFameQuery.ToQuery(request);
         return PublicCall(async () =>
         {
-            var response = await statistics.GetHallOfFameAsync(request.Category, request.FacilityId?.ToString("D"), cancellationToken);
+            var response = await statistics.GetHallOfFameAsync(request.Category, request.FacilityId?.ToString("D"), request.Sport, cancellationToken);
             if (response.Times.Count > Contracts.HallOfFameQuery.Limit || response.Laps.Count > Contracts.HallOfFameQuery.Limit)
                 throw new HttpRequestException("The Hall of Fame response exceeded its row limit.", null, HttpStatusCode.BadGateway);
             var names = new Dictionary<Guid, string>();
