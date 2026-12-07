@@ -34,6 +34,7 @@ builder.Services.AddScoped<IStatisticsConfigurationSource, FacilityCourseConfigu
 builder.Services.AddScoped<StatisticsConfigurationHistory>();
 builder.Services.AddScoped<IFacilityCourseHistoryReader>(provider => provider.GetRequiredService<StatisticsConfigurationHistory>());
 builder.Services.AddScoped<FacilityLaps>();
+builder.Services.AddScoped<FacilitySports>();
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("Statistics.Read", policy => policy.RequireAuthenticatedUser());
 

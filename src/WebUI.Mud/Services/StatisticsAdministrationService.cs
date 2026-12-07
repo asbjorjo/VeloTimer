@@ -251,6 +251,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             Name = request.Name, Description = request.Description, Distance = request.Distance,
             DistanceMode = (int?)request.DistanceMode,
             HallOfFameCategory = request.HallOfFameCategory,
+            Sport = request.Sport,
             MinDuration = StatisticsDurationTransport.Format(request.MinDuration),
             MaxDuration = StatisticsDurationTransport.Format(request.MaxDuration),
             EffectiveFromUtc = id.HasValue ? Utc(request.EffectiveFromUtc) : null,
@@ -321,7 +322,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             throw new InvalidDataException("The statistics item response is invalid.");
         return new(item.Id, item.Name, item.Description, item.Distance,
             StatisticsDurationTransport.Parse(item.MinDuration), StatisticsDurationTransport.Parse(item.MaxDuration))
-        { DistanceMode = (Contracts.StatisticsDistanceMode?)item.DistanceMode, HallOfFameCategory = item.HallOfFameCategory };
+        { DistanceMode = (Contracts.StatisticsDistanceMode?)item.DistanceMode, HallOfFameCategory = item.HallOfFameCategory, Sport = item.Sport };
     }
 
     private static Contracts.StatisticsConfigurationDTO Map(StatisticsConfigurationDTO config, Guid? expectedId = null)

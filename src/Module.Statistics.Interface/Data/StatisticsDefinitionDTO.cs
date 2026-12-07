@@ -26,6 +26,12 @@ public sealed record StatisticsItemDTO(
 
     /// <summary>The Hall of Fame category slug the item's times rank in, or null when it has none.</summary>
     public string? HallOfFameCategory { get; init; }
+
+    /// <summary>
+    /// The sport (a Facilities <c>SportType</c> name such as <c>TrackCycling</c>) whose sessions the item derives entries
+    /// in, or null for every sport.
+    /// </summary>
+    public string? Sport { get; init; }
 }
 
 /// <summary>Save a Statistics item. On create, omitted/null DistanceMode means Fixed. On update,
@@ -43,11 +49,18 @@ public sealed record SaveStatisticsItemRequest(
     public StatisticsDistanceMode? DistanceMode { get; init; }
 
     /// <summary>
-    /// Hall of Fame category slug (lowercase letters, digits and hyphens, at most 32), unique among items. POST
+    /// Hall of Fame category slug (lowercase letters, digits and hyphens, at most 32), unique per sport. POST
     /// omission/null means none; PUT omission/null preserves the stored value and an empty string removes it. The lap
     /// categories <c>lap</c> and <c>laps</c> are reserved: they come from each facility's layout.
     /// </summary>
     public string? HallOfFameCategory { get; init; }
+
+    /// <summary>
+    /// Sport filter: a Facilities <c>SportType</c> name such as <c>LongTrackSkating</c>, so the item derives entries only in
+    /// sessions of that sport. POST omission/null means every sport; PUT omission/null preserves the stored value and an
+    /// empty string removes it. Not dated: a change recomputes all history. The Hall of Fame category is unique per sport.
+    /// </summary>
+    public string? Sport { get; init; }
 
     /// <summary>
     /// PUT only: UTC instant from which the item's distance, mode and bounds apply to results. Omitted means changed

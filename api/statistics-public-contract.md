@@ -9,10 +9,16 @@ contracts described below.
 - `category`: optional; defaults to `lap`. A slug of 1 to 32 lowercase letters, digits or hyphens. `lap`
   (lap times) and `laps` (lap totals) use each facility's lap item, resolved from its layout (see
   [Facility lap](#facility-lap)). Any other slug ranks the statistics item whose `HallOfFameCategory` is that slug
-  (unique among items; the migration gave `200m`, `1000m`, `3000m` and `4000m` to the items with those names). The
-  Hall of Fame page offers `lap`, `200m`, `1000m`, `3000m`, `4000m` and `laps`.
+  in the board's sport: the item for that sport, else the item for every sport (a category is unique per sport; the
+  migration gave `200m`, `1000m`, `3000m` and `4000m` to the items with those names). The Hall of Fame page offers
+  `lap`, `200m`, `1000m`, `3000m`, `4000m` and `laps`; `GET /api/statistics/hall-of-fame/categories` lists each
+  sport's categories (below).
 - `facilityId`: optional nonempty UUID. Omission means global; filter entries
   before selecting personal bests or aggregating lap counts.
+- `sport`: optional Facilities `SportType` name such as `TrackCycling` (case-sensitive; unknown names return 400).
+  Each board is for one sport ([multi-sport plan](../docs/multi-sport-plan.md)): it picks the item ranking in the
+  category and, without `facilityId`, compares only the visible facilities whose current sport it is. Omitted means
+  the facility's current sport, or `TrackCycling` without a facility. 503 when Facilities cannot answer.
 - Unsupported, malformed, empty, or duplicate query parameters return 400. A well-formed slug no item carries
   returns `IsAvailable=false`.
 - Only `IsValid` entries with a currently linked public StatsProfile contribute.
@@ -30,6 +36,11 @@ contracts described below.
   internal profile UUID ascending, and takes at most ten. No raw passing or other distance-item
   entries contribute.
 
+`GET /api/statistics/hall-of-fame/categories?sport=&facilityId=` (anonymous, no-store) returns
+`HallOfFameCategoriesDTO(Sport, Categories)`: the resolved sport (same rules as above) and its categories in page
+order: `lap`, then the categories of items for that sport or for every sport by item distance (then slug), then
+`laps`. A hidden facility returns 402, an unknown sport or any other parameter 400, and 503 when Facilities cannot answer.
+
 The API returns `HallOfFameDTO(IsAvailable, Times, Laps)`.
 Timed rows contain `ProfileName`, `Duration` (TimeSpan), `SpeedMetresPerSecond`,
 and `FacilityId`. Count rows contain `ProfileName`, `LapCount` (64-bit), and
@@ -42,7 +53,7 @@ are exposed.
 Missing item definitions return `IsAvailable=false`; existing definitions without
 eligible rows return `IsAvailable=true` with empty collections. No lap configuration on the layout's lap line
 means no lap item (`IsAvailable=false`); 503 when Facilities cannot answer for the facility layouts. API and BFF responses are no-store. The Statistics API reuses a
-computed leaderboard (per category and facility selection) for `Statistics:PublicLeaderboardCacheSeconds`
+computed leaderboard (per sport, category and facility selection) for `Statistics:PublicLeaderboardCacheSeconds`
 (default 300; 0 disables) through the shared HybridCache, so new results can take up to that long to
 appear. Statistics definition edits and stats-profile updates or deletes (name, visibility) evict the
 cached leaderboards immediately.

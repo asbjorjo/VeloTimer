@@ -9,13 +9,21 @@ public sealed record HallOfFameLapsDTO(string ProfileName, long LapCount, double
 /// <summary>A fixed top-ten leaderboard. An unavailable item is distinct from an empty leaderboard.</summary>
 public sealed record HallOfFameDTO(bool IsAvailable, IReadOnlyList<HallOfFameTimeDTO> Times, IReadOnlyList<HallOfFameLapsDTO> Laps);
 
-/// <summary>Validated all-time leaderboard selection; null facility means all facilities.</summary>
-public sealed record HallOfFameRequest(string Category, Guid? FacilityId = null);
+/// <summary>
+/// Validated all-time leaderboard selection; null facility means all facilities. The sport (a Facilities <c>SportType</c>
+/// name) picks the item ranking in the category and, without a facility, the facilities compared; null means the
+/// facility's current sport, or track cycling without a facility.
+/// </summary>
+public sealed record HallOfFameRequest(string Category, Guid? FacilityId = null, string? Sport = null);
+
+/// <summary>The Hall of Fame categories of one sport, in page order: the lap first, item categories by distance, lap totals last.</summary>
+public sealed record HallOfFameCategoriesDTO(string Sport, IReadOnlyList<string> Categories);
 
 public static partial class HallOfFameQuery
 {
     public const int Limit = 10;
     public const string Path = "/api/statistics/hall-of-fame";
+    public const string CategoriesPath = "/api/statistics/hall-of-fame/categories";
 
     /// <summary>Lap times at each facility's lap: the configuration from its active layout's lap line to itself.</summary>
     public const string LapCategory = "lap";
@@ -26,7 +34,7 @@ public static partial class HallOfFameQuery
     /// <summary>
     /// The categories the Hall of Fame page offers. Times categories other than the lap are statistics items'
     /// <c>HallOfFameCategory</c> slugs, so any well-formed slug is accepted; this list keeps today's track cycling
-    /// tabs until categories are listed per sport.
+    /// tabs until the page reads each sport's categories from <see cref="CategoriesPath"/>.
     /// </summary>
     public static IReadOnlyList<string> Categories { get; } = Array.AsReadOnly(new[] { LapCategory, "200m", "1000m", "3000m", "4000m", LapsCategory });
 
@@ -39,11 +47,17 @@ public static partial class HallOfFameQuery
     [System.Text.RegularExpressions.GeneratedRegex("^[a-z0-9][a-z0-9-]{0,31}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
     private static partial System.Text.RegularExpressions.Regex CategorySlug();
 
+    /// <summary>A sport name's shape (1 to 32 ASCII letters); the API checks that it names a known sport.</summary>
+    public static bool IsSportName(string? value) => value is not null && SportName().IsMatch(value);
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[A-Za-z]{1,32}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex SportName();
+
     public static bool TryParse(IReadOnlyDictionary<string, string?> values,
         out HallOfFameRequest request, out Dictionary<string, string[]> errors)
     {
         errors = new(StringComparer.Ordinal);
-        foreach (var key in values.Keys.Where(key => key is not ("category" or "facilityId")))
+        foreach (var key in values.Keys.Where(key => key is not ("category" or "facilityId" or "sport")))
             errors[key] = ["Unsupported Hall of Fame parameter."];
         var category = values.TryGetValue("category", out var selected) ? selected : LapCategory;
         if (!IsCategorySlug(category))
@@ -55,7 +69,13 @@ public static partial class HallOfFameQuery
                 errors["facilityId"] = ["Provide a nonempty facility ID."];
             else facility = parsed;
         }
-        request = new(category ?? "", facility);
+        string? sport = null;
+        if (values.TryGetValue("sport", out var sportName))
+        {
+            if (!IsSportName(sportName)) errors["sport"] = ["Select a sport such as TrackCycling."];
+            else sport = sportName;
+        }
+        request = new(category ?? "", facility, sport);
         return errors.Count == 0;
     }
 
@@ -63,6 +83,7 @@ public static partial class HallOfFameQuery
     {
         var values = new Dictionary<string, string?> { ["category"] = request.Category };
         if (request.FacilityId.HasValue) values["facilityId"] = request.FacilityId.Value.ToString("D");
+        if (request.Sport is not null) values["sport"] = request.Sport;
         if (!TryParse(values, out _, out _)) throw new ArgumentException("Invalid Hall of Fame selection.", nameof(request));
         return values;
     }

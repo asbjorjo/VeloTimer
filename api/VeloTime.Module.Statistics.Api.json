@@ -164,6 +164,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "sport",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -199,6 +206,73 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/statistics/hall-of-fame/categories": {
+      "get": {
+        "tags": [
+          "Statistics"
+        ],
+        "summary": "List one sport's Hall of Fame categories in page order",
+        "operationId": "GetHallOfFameCategories",
+        "parameters": [
+          {
+            "name": "sport",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "facilityId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HallOfFameCategoriesDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4271,6 +4345,24 @@
           }
         }
       },
+      "HallOfFameCategoriesDTO": {
+        "required": [
+          "sport",
+          "categories"
+        ],
+        "type": "object",
+        "properties": {
+          "sport": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "HallOfFameDTO": {
         "required": [
           "isAvailable",
@@ -5970,6 +6062,12 @@
               "string"
             ]
           },
+          "sport": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "effectiveFromUtc": {
             "type": [
               "null",
@@ -6277,6 +6375,12 @@
             ]
           },
           "hallOfFameCategory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sport": {
             "type": [
               "null",
               "string"

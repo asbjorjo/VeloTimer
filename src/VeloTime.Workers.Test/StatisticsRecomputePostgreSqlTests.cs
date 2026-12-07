@@ -606,6 +606,30 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     }
 
     [PostgreSqlStatisticsFact]
+    public async Task AnItemForAnotherSportDerivesNoEntriesInTheSession()
+    {
+        var cycling = await DefineLapAsync(SportType.TrackCycling);
+        var skating = await DefineLapAsync(SportType.LongTrackSkating);
+        var everySport = await DefineLapAsync();
+        var changeAt = Stored(T0.AddSeconds(30));
+        source.Sports.Add(new SportVersion { Sport = SportType.TrackCycling, ValidToUtc = changeAt });
+        source.Sports.Add(new SportVersion { Sport = SportType.LongTrackSkating, ValidFromUtc = changeAt });
+        var rider = Guid.NewGuid();
+        await RecordAsync(rider, 0, 20, 40, 60);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+
+        await using var db = Db();
+        var entries = await db.Set<StatisticsEntry>().AsNoTracking()
+            .OrderBy(e => e.TimeEnd).ThenBy(e => e.StatisticsItemConfigKey)
+            .Select(e => new { e.StatisticsItemConfigKey, e.TimeEnd }).ToListAsync();
+        var lapEnds = new[] { Stored(T0.AddSeconds(20)), Stored(T0.AddSeconds(60)) };
+        Assert.Equal(new[] { cycling.Key, everySport.Key }.Order(),
+            entries.Where(e => e.TimeEnd == lapEnds[0]).Select(e => e.StatisticsItemConfigKey).Order());
+        Assert.Equal(new[] { skating.Key, everySport.Key }.Order(),
+            entries.Where(e => e.TimeEnd == lapEnds[1]).Select(e => e.StatisticsItemConfigKey).Order());
+    }
+
+    [PostgreSqlStatisticsFact]
     public async Task AFacilitySessionGapOverrideKeepsLongerPausesInOneSessionWhicheverPassingArrivesLast()
     {
         await DefineLapAsync();
@@ -746,10 +770,10 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
             .Select(e => ((int)Math.Round((e.TimeStart - T0).TotalSeconds), e.DernyPaced)).ToList();
     }
 
-    private async Task<SimpleStatisticsItemConfig> DefineLapAsync()
+    private async Task<SimpleStatisticsItemConfig> DefineLapAsync(SportType? sport = null)
     {
         await using var db = Db();
-        var item = new StatisticsItem { Id = Guid.NewGuid(), Name = "Lap", Distance = 250 };
+        var item = new StatisticsItem { Id = Guid.NewGuid(), Name = $"Lap {sport}", Distance = 250, Sport = sport };
         var config = new SimpleStatisticsItemConfig
         {
             Id = Guid.NewGuid(), StatisticsItem = item, StatisticsItemId = item.Id, CoursePointStart = Finish, CoursePointEnd = Finish

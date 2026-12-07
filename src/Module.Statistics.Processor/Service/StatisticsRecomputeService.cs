@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using VeloTime.Module.Facilities.Interface.Sports;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service.Live;
 using VeloTime.Module.Statistics.Service.Recompute;
@@ -278,7 +279,7 @@ public sealed class StatisticsRecomputeService(
             .Where(v => (v.ValidToUtc == null || v.ValidToUtc > clusterStart) && (v.ValidFromUtc == null || v.ValidFromUtc <= clusterEnd))
             .ToListAsync(cancellationToken);
         var configs = await storage.Set<StatisticsItemConfig>().AsNoTracking()
-            .Select(c => new ConfigKeys(c.Id, c.Key, c.StatisticsItem.Key, c is MultiStatisticsItemConfig))
+            .Select(c => new ConfigKeys(c.Id, c.Key, c.StatisticsItem.Key, c is MultiStatisticsItemConfig, c.StatisticsItem.Sport))
             .ToDictionaryAsync(c => c.Id, cancellationToken);
         var simpleVersions = versions.Where(v => configs.TryGetValue(v.StatisticsItemConfigId, out var config) && !config.Multi)
             .OrderBy(v => v.StatisticsItemConfigId).ThenBy(v => v.ValidFromUtc ?? DateTime.MinValue).ToList();
@@ -335,12 +336,24 @@ public sealed class StatisticsRecomputeService(
             var (sessionStart, sessionEnd) = (session.Start, session.End);
             var simple = new List<StatisticsEntry>();
             foreach (var version in simpleVersions.Where(v => v.Overlaps(sessionStart, sessionEnd)))
+            {
+                // Item sport filter: an item for another sport derives nothing here; each completion it would have
+                // judged counts as a sport-mismatch rejection.
+                if (configs[version.StatisticsItemConfigId].ItemSport is { } itemSport && itemSport != session.Sport.Sport)
+                {
+                    foreach (var completion in sessionSamples.Where(s => s.CoursePointEndId == version.CoursePointEnd && version.Contains(s.TimeEnd)))
+                        rejections.Add(new(SportMismatch, completion.TimeEnd, version.StatisticsItemConfigId));
+                    continue;
+                }
                 simple.AddRange(Versioned(version, EntryDerivation.Simple(SimpleConfig(version, configs), version.Bounds(),
                     sessionSamples, parentsWithMulti.Contains(version.StatisticsItemConfigId), rejections)));
+            }
             reviews.AddRange(RecomputeDiff.CarryManualDecisions(storedById, simple, now));
             var multi = new List<StatisticsEntry>();
             foreach (var version in multiVersions.Where(v => v.Overlaps(sessionStart, sessionEnd)))
             {
+                if (configs[version.StatisticsItemConfigId].ItemSport is { } itemSport && itemSport != session.Sport.Sport)
+                    continue;
                 if (version.DistanceMode == Interface.Data.StatisticsDistanceMode.CourseLayout
                     || simpleVersions.Any(p => p.StatisticsItemConfigId == version.ParentConfigId
                         && p.DistanceMode == Interface.Data.StatisticsDistanceMode.CourseLayout))
@@ -481,7 +494,10 @@ public sealed class StatisticsRecomputeService(
         }
     }
 
-    private sealed record ConfigKeys(Guid Id, int Key, int ItemKey, bool Multi);
+    /// <summary>The rejection reason for a completion of an item whose sport differs from its session's.</summary>
+    internal const string SportMismatch = "item sport differs from the session's sport";
+
+    private sealed record ConfigKeys(Guid Id, int Key, int ItemKey, bool Multi, SportType? ItemSport);
 
     private static SimpleStatisticsItemConfig SimpleConfig(StatisticsConfigVersion version, IReadOnlyDictionary<Guid, ConfigKeys> configs)
     {

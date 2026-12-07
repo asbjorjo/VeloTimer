@@ -19,6 +19,7 @@ public sealed class EndpointAuthorizationTests
         "GET /api/statistics/activity",
         "GET /api/statistics/best-results",
         "GET /api/statistics/hall-of-fame",
+        "GET /api/statistics/hall-of-fame/categories",
         "GET /api/statistics/public/discovery",
         "GET /api/statistics/public/facilities/{facilityId}/lap-totals",
         "GET /api/statistics/public/lap-totals",
