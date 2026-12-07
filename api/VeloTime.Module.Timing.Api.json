@@ -3308,6 +3308,22 @@
           }
         }
       },
+      "PassingReplayRejectReasonDTO": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "PassingReplayRequestDTO": {
         "type": "object",
         "properties": {
@@ -3411,6 +3427,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "agentRejectReasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PassingReplayRejectReasonDTO"
+            }
           },
           "recorded": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
