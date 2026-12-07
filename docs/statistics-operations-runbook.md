@@ -90,7 +90,7 @@ What happens next:
 
 - The job inserts one `Manual` recompute request, and the processor picks it up within `Statistics:Recompute:IdlePollInterval` (30 s by default). The API cannot wake the worker.
 - The worker splits a range request into one request per transponder that has facts in the range. The job's total is set then, and the job shows as *Running*.
-- Each transponder's range is widened to whole riding sessions (passings less than `SessionGap`, 1 hour, apart), so results just outside the range can change too.
+- Each transponder's range is widened to whole riding sessions (passings less than the facility sport's session gap, 1 hour by default, apart), so results just outside the range can change too.
 - Live passings are always claimed before bulk work, so a large recompute does not delay live results.
 - A job is *Completed* when none of its requests remain. *Retrying* counts transponders whose recompute failed and is waiting for its backoff, and the last error is shown.
 
@@ -257,11 +257,10 @@ refuses it while its replay runs.
 
 | Setting | Default | Host |
 |---|---|---|
-| `Statistics:Recompute:SessionGap` | 01:00:00 | Statistics.Processor |
 | `Statistics:Recompute:IdlePollInterval` | 00:00:30 | Statistics.Processor |
 | `Statistics:Recompute:FailureDelay` / `MaxFailureDelay` | 00:00:05 / 00:05:00 | Statistics.Processor |
 
-Riding sessions are stored in `statistics.riding_session` and rebuilt with each recompute. Changing `SessionGap` only regroups ranges that are recomputed, so queue a full-history recompute after changing it.
+Riding sessions are stored in `statistics.riding_session` and rebuilt with each recompute. The session gap comes from each facility's sport (one hour by default, or the facility's override; docs/multi-sport-plan.md); changing a facility's sport or gap in Facilities queues the recompute of the interval it covers.
 | `Statistics:Operations:SampleInterval` | 00:00:30 | Statistics.Processor |
 | `Agent:Replay:AgentStoreEnabled` | true | agents |
 | `Agent:Replay:ChunkSize` / `ChunkPause` | 200 / 00:00:00.5 | agents |

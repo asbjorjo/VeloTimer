@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using VeloTime.Module.Facilities.Interface.Messages;
+using VeloTime.Module.Facilities.Interface.Sports;
 using VeloTime.Module.Statistics.Handlers;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service;
@@ -585,6 +586,83 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     }
 
     [PostgreSqlStatisticsFact]
+    public async Task ASportChangeEndsTheSessionAndEachSessionRecordsItsSport()
+    {
+        await DefineLapAsync();
+        var changeAt = Stored(T0.AddSeconds(30));
+        source.Sports.Add(new SportVersion { Sport = SportType.TrackCycling, ValidToUtc = changeAt });
+        source.Sports.Add(new SportVersion { Sport = SportType.LongTrackSkating, ValidFromUtc = changeAt });
+        var rider = Guid.NewGuid();
+        await RecordAsync(rider, 0, 20, 40, 60);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+
+        await using var db = Db();
+        var sessions = await db.Set<RidingSession>().OrderBy(s => s.TimeStart).ToListAsync();
+        Assert.Collection(sessions,
+            cycling => Assert.Equal((SportType.TrackCycling, 2, Stored(T0.AddSeconds(20))), (cycling.SportType, cycling.PassingCount, cycling.TimeEnd)),
+            skating => Assert.Equal((SportType.LongTrackSkating, 2, Stored(T0.AddSeconds(40))), (skating.SportType, skating.PassingCount, skating.TimeStart)));
+        // No lap spans the change: one lap in each session.
+        Assert.Equal(2, await db.Set<StatisticsEntry>().CountAsync());
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task AFacilitySessionGapOverrideKeepsLongerPausesInOneSessionWhicheverPassingArrivesLast()
+    {
+        await DefineLapAsync();
+        source.Sports.Add(new SportVersion { Sport = SportType.LongTrackSkating, SessionGap = TimeSpan.FromHours(3) });
+        var rider = Guid.NewGuid();
+        var later = (int)TimeSpan.FromHours(2).TotalSeconds;
+        // The earlier passings are recomputed first, so the later recompute has to widen its cluster to find them.
+        await RecordAsync(rider, 0, 20);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        await RecordAsync(rider, later, later + 20);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+
+        await using var db = Db();
+        var session = Assert.Single(await db.Set<RidingSession>().ToListAsync());
+        Assert.Equal((SportType.LongTrackSkating, TimeSpan.FromHours(3), 4), (session.SportType, session.SessionGap, session.PassingCount));
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task DernyPacingOnlyAppliesInSportsThatUseIt()
+    {
+        await DefineLapAsync();
+        source.Sports.Add(new SportVersion { Sport = SportType.LongTrackSkating });
+        var (rider, derny) = (Guid.NewGuid(), Guid.NewGuid());
+        await MarkDernyAsync(derny);
+        await RecordAsync(rider, 0, 20, 40, 60, 80);
+        await RecordAsync(derny, 20, 40, 60);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+
+        await using var db = Db();
+        Assert.Empty(await db.Set<DernyPresence>().ToListAsync());
+        Assert.DoesNotContain(await PacedLapsAsync(rider), lap => lap.Paced);
+        Assert.NotEmpty(await PacedLapsAsync(rider));
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task ASportChangeEvictsTheFacilityHistoryAndMarksItsTranspondersDirty()
+    {
+        await DefineLapAsync();
+        var rider = Guid.NewGuid();
+        await RecordAsync(rider, 0, 20);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        source.Sports.Add(new SportVersion { Sport = SportType.InlineSkating });
+
+        await using (var db = Db())
+        {
+            var history = new StatisticsConfigurationHistory(services.GetRequiredService<HybridCache>(), source);
+            await new FacilitySportChangedHandler(db, history, new StatisticsRecomputeSignal(), NullLogger<FacilitySportChangedHandler>.Instance)
+                .OnHandle(new FacilitySportChangedV1(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, Facility, null, null),
+                    CancellationToken.None);
+        }
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+
+        await using var verify = Db();
+        Assert.Equal(SportType.InlineSkating, Assert.Single(await verify.Set<RidingSession>().ToListAsync()).SportType);
+    }
+
+    [PostgreSqlStatisticsFact]
     public async Task EntriesOverlappingADernyOnTrackAreDernyPacedWhicheverPassingsArriveFirst()
     {
         await DefineLapAsync();
@@ -773,6 +851,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     {
         public Exception? Failure { get; set; }
         public Dictionary<Guid, List<InstallationFacilityVersion>> Assignments { get; } = [];
+        public List<SportVersion> Sports { get; } = [];
 
         public Task<InstallationFacilityHistory> GetInstallationAsync(Guid installationId, CancellationToken cancellationToken) =>
             Failure is { } failure ? Task.FromException<InstallationFacilityHistory>(failure)
@@ -786,6 +865,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
             Task.FromResult(new FacilityCourseHistory
             {
                 FacilityId = facilityId,
+                Sports = Sports,
                 Associations = [new() { TimingPointId = FinishLoop, CoursePointId = Finish }],
                 Layouts =
                 [

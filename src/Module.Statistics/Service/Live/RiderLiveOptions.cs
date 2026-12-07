@@ -8,13 +8,6 @@ public sealed class RiderLiveOptions
 {
     public const string Section = "Statistics:Live";
 
-    /// <summary>
-    /// A session is live while its last passing is less than this old. Keep it equal to
-    /// <c>Statistics:Recompute:SessionGap</c>: after the gap the next passing starts a new session anyway.
-    /// </summary>
-    [Range(typeof(TimeSpan), "00:01:00", "1.00:00:00")]
-    public TimeSpan SessionGap { get; set; } = SessionBuilder.DefaultSessionGap;
-
     /// <summary>The recompute worker only sends hints for sessions that ended at most this long ago, so a history
     /// recompute or a replay of old data does not flood open streams.</summary>
     [Range(typeof(TimeSpan), "00:01:00", "7.00:00:00")]

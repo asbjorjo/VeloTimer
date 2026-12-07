@@ -73,7 +73,7 @@ Statistics API (definition edits) ──────────▶ same, in-pro
 
 ### 3.2 Recompute unit: the riding session
 
-A **session** is a maximal run of one transponder's passings at one facility in which consecutive passings are less than `SessionGap` apart. `SessionGap` is configurable, defaulting to 1 hour (30 minutes until 2026-12-01). Sessions are small (tens to a few hundred passings), and no lap, required-point attempt or Multi window spans one. So "recompute the session(s) overlapping [t₀, t₁)" is cheap, and it is always correct.
+A **session** is a maximal run of one transponder's passings at one facility in which consecutive passings are less than `SessionGap` apart. `SessionGap` comes from the facility's sport since multi-sport phase 3 (1 hour by default, 30 minutes until 2026-12-01; docs/multi-sport-plan.md), and a change of sport also ends a session. Sessions are small (tens to a few hundred passings), and no lap, required-point attempt or Multi window spans one. So "recompute the session(s) overlapping [t₀, t₁)" is cheap, and it is always correct.
 
 - In-order live passing: only the tail of the current session changes. The worker recomputes from the previous passing onward, which keeps latency low.
 - Late passing: it may fall inside a session, extend one, or join two sessions. The worker recomputes the merged session.

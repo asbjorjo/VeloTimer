@@ -45,8 +45,7 @@ public static class MessagingExtensions
                     transportMessage.SessionId = message.FacilityId.ToString();
                     transportMessage.MessageId = message.EventId.ToString();
                 }));
-            // No subscription takes this yet: Statistics adds its rule and consumer with multi-sport phase 3
-            // (docs/multi-sport-plan.md). Until then Service Bus drops it, and the outbox keeps the payload.
+            // Statistics consumes it on its velotime-facilities subscription (docs/multi-sport-plan.md, phase 3).
             mbb.Produce<FacilitySportChangedV1>(producer => producer
                 .DefaultTopic(CourseConfigTopic)
                 .WithModifier((message, transportMessage) =>

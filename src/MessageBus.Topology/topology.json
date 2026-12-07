@@ -64,7 +64,8 @@
             "name": "statistics",
             "requiresSession": true,
             "rules": [
-              { "name": "CourseConfigChangedV1", "sqlFilter": "MessageName = 'CourseConfigChangedV1'" }
+              { "name": "CourseConfigChangedV1", "sqlFilter": "MessageName = 'CourseConfigChangedV1'" },
+              { "name": "FacilitySportChangedV1", "sqlFilter": "MessageName = 'FacilitySportChangedV1'" }
             ]
           }
         ]

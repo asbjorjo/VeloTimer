@@ -244,7 +244,7 @@ internal static class RiderLiveEndpoints
         IOptions<JsonOptions> json, TimeProvider time, DateTimeOffset? since, CancellationToken cancellationToken)
     {
         http.Response.Headers.CacheControl = "no-store";
-        var read = await RiderLiveReader.ReadAsync(storage, rider, scope, options.Value.SessionGap, time.GetUtcNow().UtcDateTime,
+        var read = await RiderLiveReader.ReadAsync(storage, rider, scope, time.GetUtcNow().UtcDateTime,
             since?.UtcDateTime, cancellationToken);
         // A live session at a facility without Website in effect answers 402, and one at a facility with live timing
         // switched off 403, not "no live session".

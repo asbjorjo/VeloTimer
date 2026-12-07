@@ -1,4 +1,6 @@
+using System.Globalization;
 using VeloTime.Module.Facilities.Client;
+using SportType = VeloTime.Module.Facilities.Interface.Sports.SportType;
 
 namespace VeloTime.Module.Statistics.Service.Recompute;
 
@@ -9,7 +11,7 @@ namespace VeloTime.Module.Statistics.Service.Recompute;
 /// </summary>
 public static class FacilityCourseHistorySource
 {
-    /// <summary>The facility's layouts and timing associations; a missing facility has none.</summary>
+    /// <summary>The facility's layouts, timing associations and sports; a missing facility has none.</summary>
     public static async Task<FacilityCourseHistory> ReadAsync(IFacilitiesClient facilities, Guid facilityId,
         CancellationToken cancellationToken)
     {
@@ -44,6 +46,14 @@ public static class FacilityCourseHistorySource
                     CoursePointId = association.CoursePointId,
                     ValidFromUtc = association.ValidFromUtc?.UtcDateTime,
                     ValidToUtc = association.ValidToUtc?.UtcDateTime
+                }).ToList(),
+                // Empty from a Facilities release before sport assignments: every instant is then the default sport.
+                Sports = (history.Sports ?? []).Select(sport => new SportVersion
+                {
+                    Sport = Enum.Parse<SportType>(sport.Sport.ToString()),
+                    SessionGap = string.IsNullOrEmpty(sport.SessionGap) ? null : TimeSpan.Parse(sport.SessionGap, CultureInfo.InvariantCulture),
+                    ValidFromUtc = sport.ValidFromUtc?.UtcDateTime,
+                    ValidToUtc = sport.ValidToUtc?.UtcDateTime
                 }).ToList()
             };
         }

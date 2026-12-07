@@ -33,7 +33,8 @@ public enum PrimaryMetric
 }
 
 /// <summary>Code defaults of a sport. A facility's sport assignment may override the session gap and the metric.</summary>
-public sealed record SportProfile(SportType Sport, PrimaryMetric PrimaryMetric, TimeSpan SessionGap);
+/// <param name="DernyPacing">Whether a derny paces riders in this sport, so derny-paced times leave the Hall of Fame.</param>
+public sealed record SportProfile(SportType Sport, PrimaryMetric PrimaryMetric, TimeSpan SessionGap, bool DernyPacing);
 
 public static class SportProfiles
 {
@@ -49,8 +50,9 @@ public static class SportProfiles
 
     public static SportProfile For(SportType sport) => sport switch
     {
-        SportType.LongTrackSkating or SportType.ShortTrackSkating => new(sport, PrimaryMetric.LapTime, DefaultSessionGap),
-        _ => new(sport, PrimaryMetric.Speed, DefaultSessionGap)
+        SportType.TrackCycling => new(sport, PrimaryMetric.Speed, DefaultSessionGap, DernyPacing: true),
+        SportType.LongTrackSkating or SportType.ShortTrackSkating => new(sport, PrimaryMetric.LapTime, DefaultSessionGap, DernyPacing: false),
+        _ => new(sport, PrimaryMetric.Speed, DefaultSessionGap, DernyPacing: false)
     };
 
     public static bool IsKnown(SportType sport) => Enum.IsDefined(sport);

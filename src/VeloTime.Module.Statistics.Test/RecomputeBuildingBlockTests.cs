@@ -1,3 +1,4 @@
+using VeloTime.Module.Facilities.Interface.Sports;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service.Recompute;
@@ -47,6 +48,46 @@ public sealed class RecomputeBuildingBlockTests
         var here = sessions.Where(s => s.FacilityId == Facility).OrderBy(s => s.Start).ToList();
         Assert.Equal([2, 1], here.Select(s => s.Passings.Count));
         Assert.Single(sessions, s => s.FacilityId == elsewhere);
+    }
+
+    [Fact]
+    public void Sessions_UseTheGapOfThePreviousPassingsSportAndSplitWhereTheSportChanges()
+    {
+        var skatingFrom = T0.AddMinutes(30);
+        var history = new FacilityCourseHistory
+        {
+            FacilityId = Facility,
+            Sports =
+            [
+                new SportVersion { Sport = SportType.TrackCycling, SessionGap = TimeSpan.FromMinutes(5), ValidToUtc = skatingFrom },
+                new SportVersion { Sport = SportType.LongTrackSkating, SessionGap = TimeSpan.FromHours(2), ValidFromUtc = skatingFrom }
+            ]
+        };
+        var passings = new[]
+        {
+            Passing(0, FinishLoop, Finish), Passing(4 * 60, FinishLoop, Finish), // under the 5 minute cycling gap
+            Passing(10 * 60, FinishLoop, Finish), // over it: a new cycling session
+            Passing(31 * 60, FinishLoop, Finish), // skating from 30 minutes: the sport change ends the session
+            Passing(31 * 60 + 90 * 60, FinishLoop, Finish) // 90 minutes later, under the skating gap
+        };
+
+        var sessions = SessionBuilder.Sessions(passings.Reverse(), (_, at) => history.SportAt(at)).OrderBy(s => s.Start).ToList();
+
+        Assert.Equal([2, 1, 2], sessions.Select(s => s.Passings.Count));
+        Assert.Equal([SportType.TrackCycling, SportType.TrackCycling, SportType.LongTrackSkating], sessions.Select(s => s.Sport.Sport));
+        var skating = sessions[^1].ToRow([]);
+        Assert.Equal((SportType.LongTrackSkating, TimeSpan.FromHours(2)), (skating.SportType, skating.SessionGap));
+        Assert.False(sessions[^1].Sport.DernyPacing);
+        Assert.True(sessions[0].Sport.DernyPacing);
+    }
+
+    [Fact]
+    public void FacilityCourseHistory_WithoutSportsIsTrackCyclingWithTheDefaultGap()
+    {
+        var history = new FacilityCourseHistory { FacilityId = Facility };
+
+        Assert.Equal(SportSettings.Of(SportType.TrackCycling), history.SportAt(T0));
+        Assert.Equal(SessionBuilder.DefaultSessionGap, history.LongestSessionGap());
     }
 
     [Fact]
