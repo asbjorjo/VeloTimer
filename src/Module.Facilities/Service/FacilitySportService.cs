@@ -34,12 +34,23 @@ public sealed class FacilitySportService(FacilityDbContext storage)
         CancellationToken cancellationToken = default)
     {
         var ids = facilityIds.Distinct().ToArray();
-        // A facility has a handful of assignments; the instant is matched in memory, which every provider supports.
-        var found = await storage.Set<FacilitySportAssignment>().AsNoTracking()
-            .Where(assignment => ids.Contains(assignment.FacilityId))
-            .ToListAsync(cancellationToken);
+        var assignments = storage.Set<FacilitySportAssignment>().AsNoTracking()
+            .Where(assignment => ids.Contains(assignment.FacilityId));
+        List<(Guid FacilityId, SportType Sport)> found;
+        if (storage.Database.IsNpgsql())
+            // PostgreSQL returns only the assignment in effect, one row per facility, through the (facility, from, to) index.
+            found = (await assignments
+                    .Where(assignment => (assignment.ValidFromUtc == null || assignment.ValidFromUtc <= at) &&
+                        (assignment.ValidToUtc == null || at < assignment.ValidToUtc))
+                    .Select(assignment => new { assignment.FacilityId, assignment.Sport })
+                    .ToListAsync(cancellationToken))
+                .Select(row => (row.FacilityId, row.Sport)).ToList();
+        else
+            // SQLite test hosts cannot compare DateTimeOffset in SQL.
+            found = (await assignments.ToListAsync(cancellationToken))
+                .Where(assignment => assignment.Contains(at)).Select(row => (row.FacilityId, row.Sport)).ToList();
         var sports = ids.ToDictionary(id => id, _ => SportProfiles.DefaultSport);
-        foreach (var assignment in found.Where(assignment => assignment.Contains(at))) sports[assignment.FacilityId] = assignment.Sport;
+        foreach (var (facilityId, sport) in found) sports[facilityId] = sport;
         return sports;
     }
 
