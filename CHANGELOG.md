@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.4.0-alpha.10"></a>
+## [2.4.0-alpha.10](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.10) (2026-12-07)
+
+### Features
+
+* **webui:** open on the host's sport with a sport switcher and ice palette ([#365](https://www.github.com/asbjorjo/VeloTimer/issues/365)) ([74ec251](https://www.github.com/asbjorjo/VeloTimer/commit/74ec251074f044ca36d12678af15554f58ef2412))
+
 <a name="2.4.0-alpha.9"></a>
 ## [2.4.0-alpha.9](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.9) (2026-12-07)
 
