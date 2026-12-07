@@ -1,6 +1,6 @@
 # Multi-sport support per facility
 
-Status: approved plan, not implemented. Decisions confirmed by the owner on 2026-11-29; revised 2026-12-06 against `develop` after 2.3.0.
+Status: approved plan; phases 1 (#350) and 2 implemented, phase 3 next. Decisions confirmed by the owner on 2026-11-29; revised 2026-12-06 against `develop` after 2.3.0.
 
 ## Summary
 
@@ -54,7 +54,7 @@ Track cycling values copy what production does today, so assigning `TrackCycling
 
 ### Facility sport assignment (database)
 
-`facilities.facility_sport_assignment`: `Id`, `FacilityId`, `SportType`, `ValidFromUtc`, `ValidToUtc`, plus optional overrides: `SessionGap`, `PrimaryMetric`. Half-open UTC intervals, never overlapping per facility, edited by split/close like `FacilityLayoutAssignment`. Unset overrides fall back to the sport type's defaults.
+`facility.facility_sport_assignment`: `Id`, `FacilityId`, `SportType`, `ValidFromUtc`, `ValidToUtc`, plus optional overrides: `SessionGap`, `PrimaryMetric`. Half-open UTC intervals, never overlapping per facility, edited by split/close like `FacilityLayoutAssignment`. Unset overrides fall back to the sport type's defaults.
 
 - One sport per facility per instant, and assignments never overlap. This is a firm limitation, not a later extension: a venue that runs two sports at the same time is out of scope. A venue with two separate tracks can still be set up as two facilities.
 - `Facility` gains no column; the current sport is read from the open-ended assignment, the same pattern as `Installation.Facility`.
@@ -134,12 +134,12 @@ Five phases, each a PR into `develop` that leaves track cycling working unchange
 
 1. **Phase 0: docs.** This plan.
 2. **Phase 1: lap and categories, no sport yet.** Resolve each facility's lap from its active layout's lap line (start of the first segment) instead of the item name `Lap`, add a `HallOfFameCategory` slug on statistics items (set on Sola's items by a migration), and move Hall of Fame, lap totals, personal bests and info screens onto both. No sport model; a pure refactor with no visible change apart from a Hall of Fame category field in the item editor. Any slug an item carries is a Hall of Fame category; the page keeps today's tabs until categories are listed per sport (phase 3).
-3. **Phase 2: sport model in Facilities.** `SportType`, `facility_sport_assignment` seeded `TrackCycling`, admin endpoints, `CurrentSport` on facility reads, `FacilitySportChangedV1` through the outbox, topology in `topology.json`, chart values and the velotime-infra dev patch.
-4. **Phase 3: Statistics consumes sport.** Sport in the facility snapshot, per-sport session gap for recompute and live feed, sport boundary splits, `riding_session.sport_type` (SQL backfill), item sport filter, categories listed per sport, derny gated by sport.
+3. **Phase 2: sport model in Facilities.** `SportType`, `facility_sport_assignment` seeded `TrackCycling`, admin endpoints, `CurrentSport` on facility reads, sports in the course history, `FacilitySportChangedV1` through the outbox. As built: `PUT .../sports` sets a sport over an interval (there is no delete; time no assignment covers counts as `TrackCycling`), and the subscription rule waits for its consumer in phase 3. Contract: [api/facility-sport-contract.md](../api/facility-sport-contract.md).
+4. **Phase 3: Statistics consumes sport.** The Statistics `velotime-facilities` rule for `FacilitySportChangedV1` (topology, chart values and the velotime-infra dev patch) with its consumer, sport in the facility snapshot, per-sport session gap for recompute and live feed, sport boundary splits, `riding_session.sport_type` (SQL backfill), item sport filter, categories listed per sport, derny gated by sport.
 5. **Phase 4: UI, export and the skating facility.** Sport card and editors, sport-keyed labels, live callouts, export sport mapping, the per-host default sport (header, SiteSport, sport filters, skati.me route in infra), then a dev `LongTrackSkating` facility (400 m oval, P3, ProChip) driven by the dummy agent to tune skating items, gap and thresholds.
 6. **Later, only when needed:** `pace_unit` for a pace sport, and new transponder hardware (separate plan). Neither is needed for the skating oval.
 
-Deploy note: run the topology job before restarting services in phase 2, as with earlier message changes.
+Deploy note: run the topology job before restarting services in phase 3, as with earlier message changes.
 
 ## Decisions
 

@@ -45,6 +45,16 @@ public static class MessagingExtensions
                     transportMessage.SessionId = message.FacilityId.ToString();
                     transportMessage.MessageId = message.EventId.ToString();
                 }));
+            // No subscription takes this yet: Statistics adds its rule and consumer with multi-sport phase 3
+            // (docs/multi-sport-plan.md). Until then Service Bus drops it, and the outbox keeps the payload.
+            mbb.Produce<FacilitySportChangedV1>(producer => producer
+                .DefaultTopic(CourseConfigTopic)
+                .WithModifier((message, transportMessage) =>
+                {
+                    // Same session as the facility's course configuration changes, so one consumer sees them in order.
+                    transportMessage.SessionId = message.FacilityId.ToString();
+                    transportMessage.MessageId = message.EventId.ToString();
+                }));
             mbb.UseOutbox();
             mbb.AddOutboxUsingDbContext<FacilityDbContext>(options =>
             {

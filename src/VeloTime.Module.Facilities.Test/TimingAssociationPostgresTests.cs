@@ -36,7 +36,7 @@ internal sealed class FacilitiesAssociationDatabase : IAsyncDisposable
         ConnectionString = new NpgsqlConnectionStringBuilder(admin.ConnectionString) { Database = name }.ConnectionString;
     }
 
-    public async Task InitializeAsync(bool legacy = false)
+    public async Task InitializeAsync(bool legacy = false, string? targetMigration = null)
     {
         await using var connection = new NpgsqlConnection(adminConnection);
         await connection.OpenAsync();
@@ -44,7 +44,7 @@ internal sealed class FacilitiesAssociationDatabase : IAsyncDisposable
         await command.ExecuteNonQueryAsync();
         created = true;
         await using var storage = CreateContext();
-        await storage.GetService<IMigrator>().MigrateAsync(legacy ? "20260222113645_facilities_history_schema" : null);
+        await storage.GetService<IMigrator>().MigrateAsync(legacy ? "20260222113645_facilities_history_schema" : targetMigration);
     }
 
     public FacilityDbContext CreateContext() => new(new DbContextOptionsBuilder<FacilityDbContext>()

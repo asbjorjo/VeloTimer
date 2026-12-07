@@ -116,7 +116,7 @@ The Facilities API names the tracks and the timing points that samples refer to.
 
 | Endpoint | Returns |
 | --- | --- |
-| `GET /facility?feature=website` | The tracks VeloTime shows, ordered by name: `id`, `name`, `timeZone` (IANA id). Use it for a track picker. Without `feature` the list also holds tracks without a subscription, whose lap times the Statistics API refuses with `402` |
+| `GET /facility?feature=website` | The tracks VeloTime shows, ordered by name: `id`, `name`, `timeZone` (IANA id) and `currentSport` (for example `TrackCycling` or `LongTrackSkating`). Use it for a track picker. Without `feature` the list also holds tracks without a subscription, whose lap times the Statistics API refuses with `402` |
 | `GET /facility/{id}/layouts` | The track's course layouts as they are now (`at=<UTC time>` for another instant). Each has `inUse` and `segments` with `order`, `length` (metres) and `start`/`end` course points (`id`, `name`). Follow `order` for track order; the layouts in use are the ones riders ride |
 | `GET /coursepoint/{id}` | One course point: `id`, `name` |
 | `GET /subscriptions` | The tracks with `website` in effect and when it ends, if you cache the track list |
