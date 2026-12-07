@@ -26,6 +26,7 @@
     @if (_loading && _facility is null) { <LoadState Loading="true" Rows="4" /> }
     else if (_facility is not null)
     {
+        <FacilitySportSection FacilityId="FacilityId" />
         <AdminTable T="CourseLayoutDTO" Items="_layouts" Loading="_loading" OnRowClick="Open" EmptyTitle="@L["NoCourseLayouts"]" EmptyIcon="@Icons.Material.Outlined.Route">
             <HeaderContent><MudTh>@L["Layout"]</MudTh><MudTh>@L["Segments"]</MudTh><MudTh>@L["Distance"]</MudTh></HeaderContent>
             <RowTemplate>

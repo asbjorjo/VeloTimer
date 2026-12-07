@@ -39,7 +39,7 @@
     @if (!_invalidSelection && !_facilityError)
     {
         <MudTabs ActivePanelIndex="_tabIndex" ActivePanelIndexChanged="TabChanged" Elevation="0" Rounded="true" PanelClass="pt-4" Class="vt-tabs-fluid">
-            @foreach (var category in HallOfFameQuery.Categories)
+            @foreach (var category in _categories)
             {
                 var state = GetState(category);
                 <MudTabPanel Text="@TabLabel(category)" ID="@category">
@@ -59,7 +59,7 @@
     else
     {
         <MudTabs ActivePanelIndex="_tabIndex" ActivePanelIndexChanged="TabChanged" Elevation="0" Rounded="true" Class="vt-tabs-fluid">
-            @foreach (var category in HallOfFameQuery.Categories)
+            @foreach (var category in _categories)
             {
                 <MudTabPanel Text="@TabLabel(category)" ID="@category" />
             }
@@ -72,6 +72,10 @@
     [Parameter, SupplyParameterFromQuery(Name = "facilityId")] public string? FacilityId { get; set; }
 
     private HallOfFameRequest _request = new("lap");
+    // The tabs are the categories of the board's sport: the facility's current sport, else track cycling.
+    private IReadOnlyList<string> _categories = HallOfFameQuery.Categories;
+    private string? _sport;
+    private readonly Dictionary<string, HallOfFameCategoriesDTO> _categoriesByFacility = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Dictionary<HallOfFameCacheKey, HallOfFameCacheEntry> _cache = [];
     private readonly Dictionary<string, Task> _preloads = new(StringComparer.Ordinal);
@@ -122,7 +126,9 @@
             return;
         }
         _request = request;
-        _tabIndex = HallOfFameQuery.Categories.ToList().IndexOf(request.Category);
+        await LoadCategoriesAsync(request.FacilityId);
+        if (selectionVersion != _selectionVersion || _disposed) return;
+        _tabIndex = _categories.ToList().IndexOf(request.Category);
 
         var facilities = EnsureFacilitiesLoadedAsync();
         var preload = request.FacilityId.HasValue ? Task.CompletedTask : PreloadAsync(null);
@@ -144,6 +150,30 @@
             StateHasChanged();
         }
         await preload;
+    }
+
+    private async Task LoadCategoriesAsync(Guid? facilityId)
+    {
+        var key = FacilityKey(facilityId);
+        if (!_categoriesByFacility.TryGetValue(key, out var categories))
+        {
+            try
+            {
+                categories = await Statistics.GetHallOfFameCategoriesAsync(facilityId, cancellationToken: _lifetime.Token);
+                _categoriesByFacility[key] = categories;
+            }
+            catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+            catch (Exception exception) when (IsExpectedLoadFailure(exception))
+            {
+                // Keep today's track cycling tabs; the boards still answer for any slug.
+                Logger.LogWarning(exception, "Hall of Fame categories could not be loaded.");
+                categories = new HallOfFameCategoriesDTO("TrackCycling", HallOfFameQuery.Categories);
+            }
+        }
+        _sport = categories.Sport;
+        // A linked category the sport does not list (an older link) still gets its tab, before the lap totals.
+        _categories = categories.Categories.Contains(_request.Category) ? categories.Categories
+            : [.. categories.Categories.Take(categories.Categories.Count - 1), _request.Category, categories.Categories[^1]];
     }
 
     private Task EnsureFacilitiesLoadedAsync()
@@ -181,7 +211,7 @@
         var facilityKey = FacilityKey(facilityId);
         if (_preloads.TryGetValue(facilityKey, out var existing)) return existing;
 
-        var loads = HallOfFameQuery.Categories
+        var loads = _categories
             .Select(category => LoadCategoryAsync(category, facilityId))
             .ToArray();
         var preload = Task.WhenAll(loads);
@@ -202,7 +232,7 @@
         try
         {
             state.Results = await Statistics.GetHallOfFameAsync(
-                new HallOfFameRequest(category, facilityId), _lifetime.Token);
+                new HallOfFameRequest(category, facilityId, _sport), _lifetime.Token);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception exception) when (IsExpectedLoadFailure(exception))
@@ -228,10 +258,10 @@
 
     private void TabChanged(int index)
     {
-        if (index >= 0 && index < HallOfFameQuery.Categories.Count && index != _tabIndex)
+        if (index >= 0 && index < _categories.Count && index != _tabIndex)
         {
             _tabIndex = index;
-            Navigate(HallOfFameQuery.Categories[index], _request.FacilityId?.ToString("D"));
+            Navigate(_categories[index], _request.FacilityId?.ToString("D"));
         }
     }
 

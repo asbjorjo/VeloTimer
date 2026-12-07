@@ -85,6 +85,21 @@
   <data name="SportParticipants_Other" xml:space="preserve"><value>Athletes</value></data>
   <data name="TodayParticipants" xml:space="preserve"><value>{0} today</value></data>
   <data name="YesterdayParticipants" xml:space="preserve"><value>{0} yesterday</value></data>
+  <data name="FacilitySport" xml:space="preserve"><value>Sport</value></data>
+  <data name="FacilitySportCurrent" xml:space="preserve"><value>Current sport: {0}</value></data>
+  <data name="FacilitySportNone" xml:space="preserve"><value>No sport set; the facility counts as {0}.</value></data>
+  <data name="FacilitySportSessionGap" xml:space="preserve"><value>Session gap</value></data>
+  <data name="FacilitySportSessionGapMinutes" xml:space="preserve"><value>Session gap (minutes)</value></data>
+  <data name="FacilitySportSessionGapHelp" xml:space="preserve"><value>Optional. Leave empty for the sport's default of {0} minutes.</value></data>
+  <data name="FacilitySportGapMinutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="FacilitySportGapDefault" xml:space="preserve"><value>Default ({0} min)</value></data>
+  <data name="FacilitySportChange" xml:space="preserve"><value>Change sport</value></data>
+  <data name="FacilitySportRecomputeGuidance" xml:space="preserve"><value>Statistics recalculates sessions and results at this facility in the chosen interval.</value></data>
+  <data name="FacilitySportSave" xml:space="preserve"><value>Save sport</value></data>
+  <data name="FacilitySportSaved" xml:space="preserve"><value>Sport saved. Statistics is recalculating the interval.</value></data>
+  <data name="FacilitySportUnchanged" xml:space="preserve"><value>The facility already had this sport in that interval.</value></data>
+  <data name="FacilitySportLoadFailed" xml:space="preserve"><value>The facility's sport could not be loaded.</value></data>
+  <data name="FacilitySportSaveFailed" xml:space="preserve"><value>The sport could not be saved.</value></data>
   <data name="HallOfFameDescription" xml:space="preserve"><value>All-time top ten public profiles. Only valid results count.</value></data>
   <data name="HallOfFameLap" xml:space="preserve"><value>Lap</value></data>
   <data name="HallOfFameLapCount" xml:space="preserve"><value>Lap count</value></data>

@@ -22,6 +22,11 @@ public sealed class InfrastructureAdministrationHttpService(HttpClient httpClien
     public async Task<Facilities.FacilitySubscriptionDTO> SetFacilitySubscriptionAsync(Guid facilityId, string feature, Facilities.SetFacilitySubscriptionRequest request, CancellationToken cancellationToken = default) =>
         await client.SendAsync<Facilities.FacilitySubscriptionDTO>(HttpMethod.Put, $"api/admin/facilities/{facilityId}/subscription/{Uri.EscapeDataString(feature)}", request, cancellationToken)
         ?? throw new HttpRequestException("Missing subscription response.");
+    public async Task<IReadOnlyList<Facilities.FacilitySportAssignmentDTO>> GetFacilitySportsAsync(Guid facilityId, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<List<Facilities.FacilitySportAssignmentDTO>>(HttpMethod.Get, $"api/admin/facilities/{facilityId}/sports", null, cancellationToken) ?? [];
+    public async Task<Facilities.SetFacilitySportResponse> SetFacilitySportAsync(Guid facilityId, Facilities.SetFacilitySportRequest request, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Facilities.SetFacilitySportResponse>(HttpMethod.Put, $"api/admin/facilities/{facilityId}/sports", request, cancellationToken)
+        ?? throw new HttpRequestException("Missing sport response.");
     public async Task<Facilities.CourseLayoutDTO> CreateLayoutAsync(Guid facilityId, Facilities.SaveCourseLayoutRequest request, CancellationToken cancellationToken = default) =>
         await client.SendAsync<Facilities.CourseLayoutDTO>(HttpMethod.Post, $"api/admin/facilities/{facilityId}/layouts", request, cancellationToken) ?? throw new HttpRequestException("Missing layout response.");
     public async Task<Facilities.CourseLayoutHistoryDTO> GetLayoutHistoryAsync(Guid facilityId, Guid id, CancellationToken cancellationToken = default) =>
