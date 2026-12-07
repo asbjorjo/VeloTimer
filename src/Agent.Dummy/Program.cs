@@ -11,7 +11,8 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.ConfigureAgent(agentType: "Dummy");
 
 
-// Add services for specific system
+// Add services for specific system. Dummy:Profile picks the cycling velodrome (default) or the skating oval.
+builder.Services.Configure<DummyOptions>(builder.Configuration.GetSection(DummyOptions.Section));
 builder.Services.AddHostedService<DummyWorker>();
 
 // Optional fake timing source, so Source replays can be tried locally.

@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using VeloTime.Module.Displays.Storage;
+using VeloTime.Module.Facilities.Interface.Sports;
 using VeloTime.Module.Facilities.Model;
+using VeloTime.Module.Facilities.Service;
 using VeloTime.Module.Facilities.Storage;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Interface.Data;
@@ -188,6 +190,8 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
         }
         await statisticsContext.SaveChangesAsync();
 
+        await SeedSkatingOvalAsync(timingContext, facilityContext, statisticsContext, lap, cancellationToken);
+
         // Results are derived from dated configuration versions; seeded definitions count all recorded history.
         var unversioned = await statisticsContext.Set<StatisticsItemConfig>().Include(c => c.StatisticsItem)
             .Where(c => !statisticsContext.Set<StatisticsConfigVersion>().Any(v => v.StatisticsItemConfigId == c.Id))
@@ -199,5 +203,79 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
         await DisplaysData.SeedAsync(displaysContext, facility.Id, new(lap.Id, s200m.Id, s4000m.Id), DateTimeOffset.UtcNow, cancellationToken);
 
         hostApplicationLifetime.StopApplication();
+    }
+
+    /// <summary>
+    /// The dev long track skating oval (multi-sport plan phase 4d): installation p3-oval-dev with four loops 100 m apart,
+    /// facility "Dev Ice Oval" in LongTrackSkating for all time, a 400 m layout, and the shared Lap item measured
+    /// finish to finish on it. Seeded before any passing at the oval, so nothing needs a change event.
+    /// </summary>
+    private static async Task SeedSkatingOvalAsync(TimingDbContext timingContext, FacilityDbContext facilityContext,
+        StatisticsDbContext statisticsContext, StatisticsItem lap, CancellationToken cancellationToken)
+    {
+        var oval = await timingContext.Set<Installation>().Include(i => i.TimingPoints)
+            .SingleOrDefaultAsync(i => i.AgentId == TimingData.OvalInstallation.AgentId, cancellationToken);
+        if (oval is null)
+        {
+            oval = TimingData.OvalInstallation;
+            oval.TimingPoints.AddRange(TimingData.OvalTimingPoints);
+            await timingContext.AddAsync(oval, cancellationToken);
+            await timingContext.SaveChangesAsync(cancellationToken);
+        }
+
+        var facility = await facilityContext.Set<Facility>()
+            .Include(f => f.Layouts).ThenInclude(l => l.Revisions).ThenInclude(r => r.Segments).ThenInclude(s => s.Start)
+            .SingleOrDefaultAsync(f => f.Name == FacilitiesData.OvalName, cancellationToken);
+        if (facility is null)
+        {
+            facility = new() { Id = Guid.NewGuid(), Name = FacilitiesData.OvalName, TimeZone = "Europe/Oslo" };
+            await facilityContext.AddAsync(facility, cancellationToken);
+            await facilityContext.AddAsync(FacilitySportService.Initial(facility.Id, SportType.LongTrackSkating), cancellationToken);
+            await facilityContext.SaveChangesAsync(cancellationToken);
+        }
+        if (oval.Facility != facility.Id)
+        {
+            await timingContext.Set<InstallationFacilityAssignment>().Where(a => a.InstallationId == oval.Id).ExecuteDeleteAsync(cancellationToken);
+            oval.Facility = facility.Id;
+            timingContext.Add(new InstallationFacilityAssignment { Id = Guid.NewGuid(), InstallationId = oval.Id, FacilityId = facility.Id });
+            await timingContext.SaveChangesAsync(cancellationToken);
+        }
+        if (facility.Layouts.Count == 0)
+        {
+            var points = oval.TimingPoints.OrderBy(t => t.SystemId, StringComparer.Ordinal).ToList();
+            List<CoursePoint> coursePoints = points.Select(t => new CoursePoint { Id = Guid.NewGuid(), Name = t.Description }).ToList();
+            foreach (var (point, timingPoint) in coursePoints.Zip(points))
+                point.TimingAssociations.Add(new CoursePointTimingAssociation
+                {
+                    Id = Guid.NewGuid(), CoursePointId = point.Id, CoursePoint = point, TimingPointId = timingPoint.Id
+                });
+            var layout = new CourseLayout { Id = Guid.NewGuid(), FacilityId = facility.Id, Facility = facility };
+            var revision = new CourseLayoutRevision { Id = Guid.NewGuid(), CourseLayoutId = layout.Id, CourseLayout = layout };
+            // Inner lane, 100 m between loops: one lap is 400 m.
+            for (var order = 0; order < coursePoints.Count; order++)
+                revision.Segments.Add(new CourseSegment
+                {
+                    Id = Guid.NewGuid(), Revision = revision, CourseLayoutRevisionId = revision.Id, Order = order,
+                    Start = coursePoints[order], End = coursePoints[(order + 1) % coursePoints.Count], Length = 100
+                });
+            layout.Revisions.Add(revision);
+            layout.Assignments.Add(new FacilityLayoutAssignment
+            {
+                Id = Guid.NewGuid(), FacilityId = facility.Id, CourseLayoutId = layout.Id, CourseLayout = layout
+            });
+            facility.Layouts.Add(layout);
+            await facilityContext.AddRangeAsync(coursePoints, cancellationToken);
+            await facilityContext.AddAsync(layout, cancellationToken);
+            await facilityContext.SaveChangesAsync(cancellationToken);
+        }
+
+        var finish = facility.Layouts.First().Revisions.SelectMany(r => r.Segments).Select(s => s.Start)
+            .Single(p => p.Name == "Finish").Id;
+        if (!await statisticsContext.Set<SimpleStatisticsItemConfig>()
+                .AnyAsync(c => c.StatisticsItem == lap && c.CoursePointStart == finish, cancellationToken))
+        {
+            statisticsContext.Add(new SimpleStatisticsItemConfig { StatisticsItem = lap, CoursePointStart = finish, CoursePointEnd = finish });
+            await statisticsContext.SaveChangesAsync(cancellationToken);
+        }
     }
 }
