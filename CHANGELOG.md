@@ -21,6 +21,17 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.4.0-alpha.6"></a>
+## [2.4.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.6) (2026-12-07)
+
+### Features
+
+* **statistics:** build sessions per facility sport and consume sport changes ([#357](https://www.github.com/asbjorjo/VeloTimer/issues/357)) ([2d3db5d](https://www.github.com/asbjorjo/VeloTimer/commit/2d3db5d69659ab0b84b62e9c1ffe637cd5098189))
+
+### Bug Fixes
+
+* **webui:** link fingerprinted assets so CSS caches as immutable ([#360](https://www.github.com/asbjorjo/VeloTimer/issues/360)) ([934a03a](https://www.github.com/asbjorjo/VeloTimer/commit/934a03ac365455350823206c101bf58a72267a6b))
+
 <a name="2.4.0-alpha.5"></a>
 ## [2.4.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.5) (2026-12-07)
 
