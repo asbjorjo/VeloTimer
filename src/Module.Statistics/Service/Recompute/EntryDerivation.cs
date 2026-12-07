@@ -24,6 +24,7 @@ public static class EntryDerivation
         foreach (var group in samples.GroupBy(s => (s.TransponderId, s.FacilityKey)))
         {
             var session = group.ToList();
+            var byEnd = session.ToLookup(s => s.EndPassingId);
             var completions = session.Where(s => s.CoursePointEndId == config.CoursePointEnd)
                 .DistinctBy(s => (s.StartPassingId, s.EndPassingId))
                 .OrderBy(s => s.TimeEnd).ThenBy(s => s.EndPassingId);
@@ -33,7 +34,7 @@ public static class EntryDerivation
                 {
                     StatisticsDistanceMode.CourseLayout => CourseLayoutLap(config, bounds, session, completion, hasMultiDependents, rejections),
                     StatisticsDistanceMode.Fixed when config.RequiredCoursePointIds.Length > 0 => RequiredPoints(config, bounds, session, completion),
-                    StatisticsDistanceMode.Fixed => Fixed(config, bounds, session, completion),
+                    StatisticsDistanceMode.Fixed => Fixed(config, bounds, session, byEnd, completion),
                     _ => Reject(rejections, "unsupported distance mode", completion, config)
                 };
                 if (entry is not null) entries.TryAdd(entry.Id, entry);
@@ -44,10 +45,13 @@ public static class EntryDerivation
 
     /// <summary>
     /// Fixed-distance point to point: the newest sample leaving the start point that ends at or before the
-    /// completion begins (or the completion itself) starts the entry.
+    /// completion begins (or the completion itself) starts the entry. When that path is shorter than the item's
+    /// distance and an unbroken run of samples back from the completion to an earlier departure from the start point
+    /// adds up to exactly the item's distance, that departure starts the entry instead: a distance window, so 500 m on
+    /// a 400 m oval is the last lap plus the 100 m before it (docs/multi-sport-plan.md, phase 4d).
     /// </summary>
     private static StatisticsEntry? Fixed(SimpleStatisticsItemConfig config, StatisticsDurationBounds bounds,
-        IReadOnlyList<Sample> session, Sample completion)
+        IReadOnlyList<Sample> session, ILookup<Guid, Sample> byEnd, Sample completion)
     {
         var start = session
             .Where(s => s.CoursePointStartId == config.CoursePointStart
@@ -55,8 +59,58 @@ public static class EntryDerivation
             .OrderByDescending(s => s.TimeEnd).ThenByDescending(s => s.StartPassingId)
             .FirstOrDefault();
         if (start is null) return null;
+        var (window, incomplete) = DistanceWindowStart(config, byEnd, completion);
+        if (incomplete) return null;
+        if (window is not null && window.TimeStart < start.TimeStart) start = window;
         return Create(config, bounds, completion.TransponderId, start.StartPassingId, start.TimeStart,
             completion.EndPassingId, completion.TimeEnd, completion.FacilityKey, checkpointsSatisfied: true);
+    }
+
+    /// <summary>
+    /// A distance window: the item's distance is the path from the start point to the completion plus whole laps of the
+    /// completion's closed loop (500 m on a 400 m oval is 100 m plus one lap). Walks back from
+    /// <paramref name="completion"/> over samples joined end to start (same passing, same point) and returns the
+    /// departure from the start point where their distances add up to the item's distance. Items that are not such a
+    /// window get no start and keep the newest departure, so cycling items and layouts whose lengths do not add up
+    /// behave as before. <c>Incomplete</c> when the item is a window but the unbroken run back from the completion is
+    /// shorter (the session began within it, or a sample is missing or conflicting): no entry.
+    /// </summary>
+    private static (Sample? Start, bool Incomplete) DistanceWindowStart(SimpleStatisticsItemConfig config,
+        ILookup<Guid, Sample> byEnd, Sample completion)
+    {
+        var target = config.StatisticsItem!.Distance;
+        if (!ValidDistance(target) || completion.ClosedLoopDistanceMetres is not { } loop || !ValidDistance(loop))
+            return (null, false);
+        var current = completion;
+        var total = 0d;
+        var isWindow = false;
+        // Each step adds a positive distance, so the walk stops by the item's distance; the cap guards odd data.
+        for (var steps = 0; steps < 10_000; steps++)
+        {
+            if (!ValidDistance(current.Distance)) return (null, isWindow);
+            total += current.Distance;
+            if (current.CoursePointStartId == config.CoursePointStart)
+            {
+                if (MatchesLoopDistance(total, target)) return isWindow ? (current, false) : (null, false);
+                if (!isWindow)
+                {
+                    // The shortest path: a window only when whole laps make up the rest of the distance.
+                    var laps = (target - total) / loop;
+                    var whole = Math.Round(laps);
+                    if (whole < 1 || Math.Abs(laps - whole) > 1e-9) return (null, false);
+                    isWindow = true;
+                }
+            }
+            if (total > target) return (null, isWindow);
+            var joined = byEnd[current.StartPassingId]
+                .Where(s => s.CoursePointEndId == current.CoursePointStartId && s.TimeEnd == current.TimeStart).ToList();
+            if (joined.Count == 0) return (null, isWindow);
+            // Conflicting evidence for the edge before (different points or distances) ends the window.
+            if (joined.Any(s => s.CoursePointStartId != joined[0].CoursePointStartId || s.Distance != joined[0].Distance))
+                return (null, isWindow);
+            current = joined[0];
+        }
+        return (null, isWindow);
     }
 
     /// <summary>
