@@ -54,7 +54,20 @@
             <MudTd DataLabel="@L["ReplayMode"]">@ModeName(context.Mode)@(context.LoopIds.Count > 0 ? $" ({string.Join(", ", context.LoopIds)})" : "")</MudTd>
             <MudTd DataLabel="@L["ReplayRange"]">@Stamp(context.FromUtc) – @Stamp(context.ToUtc)</MudTd>
             <MudTd DataLabel="@L["ReplayState"]">@StateName(context)</MudTd>
-            <MudTd DataLabel="@L["ReplayCounts"]">@Counts(context)</MudTd>
+            <MudTd DataLabel="@L["ReplayCounts"]">
+                @Counts(context)
+                @if (context.AgentRejectReasons.Count > 0)
+                {
+                    @* The agent's own reasons for records it could not map to passings, most frequent first. *@
+                    <MudText Typo="Typo.caption" Class="d-block mt-1" id="@($"replay-reject-reasons-{context.RequestId}")">@L["ReplayAgentRejectReasons"]</MudText>
+                    <ul class="mt-0 mb-0 pl-4" data-testid="replay-reject-reasons" aria-labelledby="@($"replay-reject-reasons-{context.RequestId}")">
+                        @foreach (var reason in context.AgentRejectReasons)
+                        {
+                            <li><MudText Typo="Typo.caption">@RejectReason(reason)</MudText></li>
+                        }
+                    </ul>
+                }
+            </MudTd>
         </RowTemplate>
         <NoRecordsContent><MudText>@L["NoReplays"]</MudText></NoRecordsContent>
     </MudTable>
@@ -193,6 +206,12 @@
         summary = L["ReplayCountsWithNew", summary, replay.NewInAgentStore];
         return replay.AgentRejected > 0 ? L["ReplayCountsWithAgentRejected", summary, replay.AgentRejected] : summary;
     }
+
+    internal string RejectReason(PassingReplayRejectReasonDTO reason) =>
+        L["ReplayAgentRejectReason", reason.Reason == OtherRejectReasons ? L["ReplayAgentRejectReasonOther"].Value : reason.Reason, reason.Count];
+
+    /// <summary>The agent's bucket for reasons beyond the 20 it reports (<c>PassingReplayRejectReasonV1.OtherReason</c>).</summary>
+    private const string OtherRejectReasons = "Other reasons";
 
     public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
 }

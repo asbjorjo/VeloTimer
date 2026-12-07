@@ -421,6 +421,8 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
             ExpiresAt = replay.ExpiresAt.UtcDateTime, State = replay.State ?? "", Reason = replay.Reason,
             StatusReportedAt = replay.StatusReportedAt?.UtcDateTime, UpdatedAt = replay.UpdatedAt.UtcDateTime,
             Read = replay.Read, Published = replay.Published, NewInAgentStore = replay.NewInAgentStore, AgentRejected = replay.AgentRejected,
+            AgentRejectReasons = (replay.AgentRejectReasons ?? []).Where(r => r is not null)
+                .Select(r => new Timing.PassingReplayRejectReasonDTO { Reason = r.Reason ?? "", Count = r.Count }).ToList(),
             Recorded = replay.Recorded, Duplicate = replay.Duplicate, Conflict = replay.Conflict, Rejected = replay.Rejected
         };
     }
