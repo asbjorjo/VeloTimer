@@ -15,6 +15,8 @@ internal sealed record FacilityLookupSnapshot
     public Guid[] LayoutIds { get; init; } = [];
     /// <summary>Inverted so snapshots cached before the switch existed read as live timing on.</summary>
     public bool LiveTimingOff { get; init; }
+    /// <summary>The facility's current sport (a Facilities <c>SportType</c> name); older snapshots read as track cycling.</summary>
+    public string Sport { get; init; } = nameof(VeloTime.Module.Facilities.Interface.Sports.SportType.TrackCycling);
     public FacilityLookupSnapshot() { }
     public FacilityLookupSnapshot(Guid id, string name, string timeZone, Guid[] layoutIds, bool liveTimingOff = false) =>
         (Id, Name, TimeZone, LayoutIds, LiveTimingOff) = (id, name, timeZone, layoutIds, liveTimingOff);
@@ -80,7 +82,10 @@ internal static class FacilityLookupSnapshots
             !VeloTime.Module.Facilities.Interface.FacilityTimeZone.IsValid(facility.TimeZone) ||
             facility.Layouts is null || facility.Layouts.Any(id => id == Guid.Empty))
             throw new InvalidDataException("The facility response is invalid.");
-        return new(facility.Id, facility.Name, facility.TimeZone, facility.Layouts.ToArray(), !facility.LiveTiming);
+        return new(facility.Id, facility.Name, facility.TimeZone, facility.Layouts.ToArray(), !facility.LiveTiming)
+        {
+            Sport = facility.CurrentSport.ToString()
+        };
     }
 
     public static LayoutLookupSnapshot From(FacilitiesClient.CourseLayoutDTO layout) => From(layout, null, null);
@@ -115,7 +120,9 @@ internal static class FacilityLookupSnapshots
     }
 
     public static FacilitiesContract.FacilityDTO ToContract(FacilityLookupSnapshot facility) =>
-        new() { Id = facility.Id, Name = facility.Name, TimeZone = facility.TimeZone, LiveTiming = !facility.LiveTimingOff, Layouts = facility.LayoutIds.ToList() };
+        new() { Id = facility.Id, Name = facility.Name, TimeZone = facility.TimeZone, LiveTiming = !facility.LiveTimingOff, Layouts = facility.LayoutIds.ToList(),
+            CurrentSport = Enum.TryParse<VeloTime.Module.Facilities.Interface.Sports.SportType>(facility.Sport, out var sport) ? sport
+                : VeloTime.Module.Facilities.Interface.Sports.SportProfiles.DefaultSport };
 
     public static FacilitiesContract.CourseLayoutDTO ToContract(LayoutLookupSnapshot layout) =>
         new()

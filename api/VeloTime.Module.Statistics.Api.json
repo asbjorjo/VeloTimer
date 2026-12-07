@@ -5944,6 +5944,10 @@
             "items": {
               "$ref": "#/components/schemas/RiderSessionItemDTO"
             }
+          },
+          "sport": {
+            "type": "string",
+            "default": "TrackCycling"
           }
         }
       },
