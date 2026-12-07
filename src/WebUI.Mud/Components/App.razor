@@ -19,10 +19,10 @@
 
 <body>
     <Routes @rendermode="PageRenderMode" InitialDarkMode="@initialDarkMode" />
-    <script src="_framework/blazor.web.js" autostart="false"></script>
+    <script src=@Assets["_framework/blazor.web.js"] autostart="false"></script>
     <script src=@Assets["_content/MudBlazor/MudBlazor.min.js"]></script>
     <script src=@Assets["_content/Extensions.MudBlazor.StaticInput/NavigationObserver.js"]></script>
-    <script src="language.js"></script>
+    <script src=@Assets["language.js"]></script>
     <script>
         Blazor.start({ webAssembly: { applicationCulture: document.documentElement.lang } });
     </script>
