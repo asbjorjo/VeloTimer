@@ -21,6 +21,15 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.3.2"></a>
+## [2.3.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.3.2) (2026-12-07)
+
+### Bug Fixes
+
+* **displays:** show the last good content on basic screens when Displays times out ([aeca614](https://www.github.com/asbjorjo/VeloTimer/commit/aeca6145d36a79fa4c5ab953ba455f217296a86e))
+* **displays:** show the last good content on basic screens when Displays times out ([#358](https://www.github.com/asbjorjo/VeloTimer/issues/358)) ([3e7181a](https://www.github.com/asbjorjo/VeloTimer/commit/3e7181aead47716862b5f091a9b9d57136561a8e))
+* **facilities:** fall back to the known visibility snapshot after 2 s ([2693ea7](https://www.github.com/asbjorjo/VeloTimer/commit/2693ea763cd6346aa44ade6e8995eb75a80bae22))
+
 <a name="2.3.1"></a>
 ## [2.3.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.3.1) (2026-12-07)
 
