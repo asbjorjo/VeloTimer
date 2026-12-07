@@ -1,6 +1,8 @@
 @using System.Text.Json
 @using VeloTime.Module.Displays.Interface.Data
 @using VeloTime.WebUI.Mud.Client.Components.Displays
+@using VeloTime.WebUI.Mud.Displays
+@inject IServiceProvider Services
 @* The whole info-screen document: no app shell, notification bell, cookie banner, Blazor or MudBlazor script.
    Rendered by DisplayScreenEndpoints with HtmlRenderer; page 0 is in the initial HTML, so it works without script.
    display.js reads the data-* attributes on #vt-display-screen to poll, rotate and reload.
@@ -17,9 +19,9 @@
         <meta http-equiv="refresh" content="@($"{basic.Seconds};url={basic.Url}")" />
     }
     <title>@Content.Name</title>
-    <link rel="stylesheet" href="/_content/VeloTime.Ui.Tokens/velotime-tokens.css" />
-    <link rel="stylesheet" href="/_content/VeloTime.Ui.Tokens/velotime-display.css" />
-    <link rel="stylesheet" href="/css/velotime.css" />
+    <link rel="stylesheet" href="@Asset("_content/VeloTime.Ui.Tokens/velotime-tokens.css")" />
+    <link rel="stylesheet" href="@Asset("_content/VeloTime.Ui.Tokens/velotime-display.css")" />
+    <link rel="stylesheet" href="@Asset("css/velotime.css")" />
     <link rel="icon" type="image/png" href="/favicon.png" />
 </head>
 <body class="vt-display-screen-body">
@@ -36,12 +38,15 @@
              data-pages="@Durations" data-frame-etag="@FrameETag">
             <DisplayFrame Content="Content" PageIndex="0" />
         </div>
-        <script type="module" src="/_content/VeloTime.Ui.Tokens/display.js"></script>
+        <script type="module" src="@Asset("_content/VeloTime.Ui.Tokens/display.js")"></script>
     }
 </body>
 </html>
 
 @code {
+    /// <summary>The fingerprinted URL (cached as immutable) of a static asset; see <see cref="StaticAssetUrls"/>.</summary>
+    private string Asset(string path) => StaticAssetUrls.Url(Services, path);
+
     [Parameter, EditorRequired] public DisplayContentDTO Content { get; set; } = default!;
     /// <summary>The ETag of the embedded page-0 frame, so the first poll can answer 304.</summary>
     [Parameter] public string? FrameETag { get; set; }

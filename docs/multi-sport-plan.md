@@ -1,6 +1,6 @@
 # Multi-sport support per facility
 
-Status: approved plan; phases 1 (#350) and 2 (#352) implemented, phase 3 in two PRs (#357 and the item sport filter). Decisions confirmed by the owner on 2026-11-29; revised 2026-12-06 against `develop` after 2.3.0.
+Status: approved plan; phases 1 (#350) and 2 (#352) implemented, phase 3 in two PRs (#357 merged, #359 the item sport filter). Decisions confirmed by the owner on 2026-11-29; revised 2026-12-06 against `develop` after 2.3.0.
 
 ## Summary
 

@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
@@ -304,6 +305,33 @@ public sealed class DisplayScreenTests
     }
 
     [Fact]
+    public async Task Screen_LinksFingerprintedAssetsThatAreCachedAsImmutable()
+    {
+        // Plain asset URLs are served as no-cache, so a kiosk revalidated every stylesheet on each page reload.
+        var (app, _) = await App(staticAssets: true);
+        await using var _app = app;
+        var client = app.GetTestClient();
+        using var manifest = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(
+            Path.Combine(AppContext.BaseDirectory, "VeloTime.WebUI.Mud.staticwebassets.endpoints.json")));
+        var cacheControl = manifest.RootElement.GetProperty("Endpoints").EnumerateArray().ToLookup(
+            endpoint => "/" + endpoint.GetProperty("Route").GetString(),
+            endpoint => endpoint.GetProperty("ResponseHeaders").EnumerateArray()
+                .Where(header => header.GetProperty("Name").GetString() == "Cache-Control")
+                .Select(header => header.GetProperty("Value").GetString()).SingleOrDefault());
+
+        foreach (var (path, count) in new[] { ("/display/sample", 4), ("/display/sample/basic", 3), ("/display/nope", 3) })
+        {
+            using var response = await client.GetAsync(path);
+            var html = await response.Content.ReadAsStringAsync();
+            var assets = System.Text.RegularExpressions.Regex.Matches(html, "(?:href|src)=\"(/[^\"]+\\.(?:css|js))\"")
+                .Select(match => match.Groups[1].Value).ToArray();
+            Assert.Equal(count, assets.Length);
+            Assert.Contains(assets, asset => asset.StartsWith("/css/velotime.", StringComparison.Ordinal));
+            Assert.All(assets, asset => Assert.Contains("immutable", Assert.Single(cacheControl[asset].Distinct())));
+        }
+    }
+
+    [Fact]
     public async Task Screen_UnknownSlugIsAPlainNotFoundPageAndAnOutageRetries()
     {
         var (app, api) = await App();
@@ -390,9 +418,14 @@ public sealed class DisplayScreenTests
             Assert.Contains($"\"code\":\"{DisplayErrorCodes.NotFound}\"", await frame.Content.ReadAsStringAsync());
         }
         api.Override = _ => throw new HttpRequestException("down");
-        using var outage = await client.GetAsync("/display/sample");
+        // A screen this WebUI never rendered (no last good content to stand in) gets the unavailable page.
+        using var outage = await client.GetAsync("/display/sample-dark");
         Assert.Equal(HttpStatusCode.ServiceUnavailable, outage.StatusCode);
         Assert.Equal("1", outage.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
+        // One it rendered keeps showing that content, still marked as VeloTime's.
+        using var stale = await client.GetAsync("/display/sample");
+        Assert.Equal(HttpStatusCode.OK, stale.StatusCode);
+        Assert.Equal("1", stale.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
     }
 
     [Fact]
@@ -674,6 +707,70 @@ public sealed class DisplayScreenTests
     }
 
     [Fact]
+    public async Task BasicScreen_DisplaysTimingOutRendersTheLastGoodContentInsteadOfAnUnavailablePage()
+    {
+        var (app, api) = await App();
+        await using var _ = app;
+        var client = app.GetTestClient();
+
+        var fresh = await client.GetStringAsync("/display/sample/basic/1");
+        Assert.Contains("<h1 class=\"vt-display-title\">This season</h1>", fresh);
+
+        // The Displays read times out (the reader's resilience timeout) or fails outright: the basic screen keeps
+        // turning its pages with the last content it rendered, and tries Displays again on every page.
+        foreach (var failure in new Func<Exception>[] { () => new Polly.Timeout.TimeoutRejectedException(), () => new HttpRequestException("down") })
+        {
+            api.Override = _ => throw failure();
+            var calls = api.Requests.Count;
+            using var stale = await client.GetAsync("/display/sample/basic/1");
+            var html = await stale.Content.ReadAsStringAsync();
+            Assert.Equal(HttpStatusCode.OK, stale.StatusCode);
+            Assert.Contains("<h1 class=\"vt-display-title\">This season</h1>", html);
+            Assert.Contains("content=\"12;url=/display/sample/basic/2\"", html);
+            Assert.DoesNotContain("Screen unavailable", html);
+            Assert.Equal(calls + 1, api.Requests.Count);
+            // Every page of the stored content is served, and the script screen document falls back too.
+            Assert.Contains("data-page=\"2\"", await client.GetStringAsync("/display/sample/basic/2"));
+            Assert.Contains("data-slug=\"sample\"", await client.GetStringAsync("/display/sample"));
+        }
+
+        // A screen that never loaded has nothing to stand in: the unavailable page as before.
+        using (var never = await client.GetAsync("/display/sample-dark/basic"))
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, never.StatusCode);
+            Assert.Contains("Screen unavailable", await never.Content.ReadAsStringAsync());
+        }
+
+        // Displays answering again: fresh content; a slug Displays no longer knows (deleted or disabled) is forgotten.
+        api.Override = null;
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/display/sample/basic")).StatusCode);
+        api.Override = request => request.RequestUri!.AbsolutePath.Contains("/content", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.NotFound)
+            : null;
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/display/sample/basic")).StatusCode);
+        api.Override = _ => throw new HttpRequestException("down");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync("/display/sample/basic")).StatusCode);
+    }
+
+    [Fact]
+    public void LastGoodContent_ExpiresAfterItsLifetime()
+    {
+        var clock = new MovableTime(Now);
+        var lastGood = new DisplayLastGoodContent(clock);
+        lastGood.Store(DisplaySamples.Content(Now));
+        clock.Now = Now + DisplayLastGoodContent.Lifetime;
+        Assert.NotNull(lastGood.Get("sample"));
+        clock.Now += TimeSpan.FromSeconds(1);
+        Assert.Null(lastGood.Get("sample"));
+    }
+
+    private sealed class MovableTime(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
     public void ScreenCss_EveryContainerUnitHasAViewportFallbackAndPortraitStacksWithoutContainerQueries()
     {
         var css = File.ReadAllText(Path.Combine(FindRepository(), "src", "Ui.Tokens", "wwwroot", "velotime-display.css"));
@@ -767,7 +864,8 @@ public sealed class DisplayScreenTests
     }
 
     /// <summary>The screen routes in a pipeline like production's: cookie auth, antiforgery and localization.</summary>
-    private static async Task<(WebApplication App, DisplaySamples.FakeDisplaysApi Api)> App(DisplaySamples.FakeDisplaysApi? api = null)
+    private static async Task<(WebApplication App, DisplaySamples.FakeDisplaysApi Api)> App(DisplaySamples.FakeDisplaysApi? api = null,
+        bool staticAssets = false)
     {
         api ??= new DisplaySamples.FakeDisplaysApi(slug => slug switch
         {
@@ -775,8 +873,17 @@ public sealed class DisplayScreenTests
             "sample-dark" => DisplaySamples.Content(Now, DisplayTheme.Dark, DisplayLanguage.NorwegianBokmal, slug: "sample-dark"),
             _ => null
         });
-        var builder = WebApplication.CreateBuilder();
+        // With staticAssets: the WebUI's own build manifest and Razor component endpoints, as Program.cs maps them.
+        var builder = staticAssets
+            ? WebApplication.CreateBuilder(new WebApplicationOptions
+            {
+                ApplicationName = typeof(VeloTime.WebUI.Mud.Components.App).Assembly.GetName().Name,
+                ContentRootPath = AppContext.BaseDirectory,
+                EnvironmentName = Environments.Production
+            })
+            : WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
+        if (staticAssets) builder.Services.AddRazorComponents();
         builder.Logging.SetMinimumLevel(LogLevel.Critical);
         builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie();
@@ -786,8 +893,14 @@ public sealed class DisplayScreenTests
             .ConfigurePrimaryHttpMessageHandler(() => api);
         builder.Services.AddScoped<DisplayContentReader>();
         builder.Services.AddSingleton<TimeProvider>(new FixedTime(Now.AddMinutes(5)));
+        builder.Services.AddSingleton<DisplayLastGoodContent>();
         var app = builder.Build();
         app.UseAuthentication(); app.UseAuthorization(); app.UseAntiforgery();
+        if (staticAssets)
+        {
+            app.MapStaticAssets();
+            app.MapRazorComponents<VeloTime.WebUI.Mud.Components.App>();
+        }
         app.MapDisplayScreenEndpoints();
         await app.StartAsync();
         return (app, api);
