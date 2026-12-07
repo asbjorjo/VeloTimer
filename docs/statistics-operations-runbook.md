@@ -181,7 +181,7 @@ The counts mean:
 |---|---|
 | read | passings the agent found in the range |
 | new to the agent | `Source` only: passings the agent did not have in its store before. Passings it missed while down show up here. |
-| rejected by the agent | `Source` only, shown when above 0: records the agent read from the source but could not turn into passings, for example a decoder record without a passing number. They were not sent. The agent log lists the reasons. |
+| rejected by the agent | `Source` only, shown when above 0: records the agent read from the source but could not turn into passings, for example a decoder record without a passing number. They were not sent. The reasons and their counts are listed under the counts (up to 20, the rest under "Other reasons"); the agent log has the same list. |
 | recorded | new passings Timing stored. Statistics picks them up on its own; no recompute is needed. |
 | duplicates | passings Timing already had. Expected for most of a replay. |
 | conflicts | passings that contradict a recorded one; they are kept for review |

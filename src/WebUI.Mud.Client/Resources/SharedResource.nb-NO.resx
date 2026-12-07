@@ -849,6 +849,9 @@
   <data name="ReplayCountsSummary" xml:space="preserve"><value>{0} lest, {1} registrert, {2} duplikater, {3} konflikter, {4} avvist</value></data>
   <data name="ReplayCountsWithNew" xml:space="preserve"><value>{0}, {1} nye for agenten</value></data>
   <data name="ReplayCountsWithAgentRejected" xml:space="preserve"><value>{0}, {1} avvist av agenten</value></data>
+  <data name="ReplayAgentRejectReasons" xml:space="preserve"><value>Avvist av agenten:</value></data>
+  <data name="ReplayAgentRejectReason" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ReplayAgentRejectReasonOther" xml:space="preserve"><value>Andre årsaker</value></data>
   <data name="ReplayReasonNoCapabilityReport" xml:space="preserve"><value>Agenten har ikke sendt en funksjonsrapport ennå.</value></data>
   <data name="ReplayReasonUnsupportedMode" xml:space="preserve"><value>Agenten kan ikke sende på nytt fra denne kilden.</value></data>
   <data name="ReplayReasonInvalidRange" xml:space="preserve"><value>Starten må være før slutten.</value></data>

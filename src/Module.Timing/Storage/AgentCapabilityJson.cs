@@ -37,3 +37,22 @@ internal static class StringListJson
     public static readonly ValueComparer<List<string>> Comparer =
         new((left, right) => left!.SequenceEqual(right!), value => Serialize(value).GetHashCode(), value => value.ToList());
 }
+
+/// <summary>Maps <see cref="PassingReplayRequest.AgentRejectReasons"/> to one JSON column (<c>jsonb</c> on PostgreSQL).</summary>
+internal static class RejectReasonJson
+{
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+
+    private static string Serialize(List<PassingReplayRejectReason> value) => JsonSerializer.Serialize(value, Options);
+
+    private static List<PassingReplayRejectReason> Deserialize(string json) =>
+        string.IsNullOrWhiteSpace(json) ? [] : JsonSerializer.Deserialize<List<PassingReplayRejectReason>>(json, Options) ?? [];
+
+    public static readonly ValueConverter<List<PassingReplayRejectReason>, string> Converter =
+        new(value => Serialize(value), json => Deserialize(json));
+
+    public static readonly ValueComparer<List<PassingReplayRejectReason>> Comparer =
+        new((left, right) => Serialize(left!) == Serialize(right!),
+            value => Serialize(value).GetHashCode(),
+            value => Deserialize(Serialize(value)));
+}

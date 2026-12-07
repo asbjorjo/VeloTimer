@@ -47,6 +47,16 @@ public class AgentDbContext : DbContext
                 text => text.Length == 0 ? new List<string>() : text.Split('\n', StringSplitOptions.None).ToList(),
                 new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<List<string>>(
                     (a, b) => a!.SequenceEqual(b!), ids => string.Join('\n', ids).GetHashCode(), ids => ids.ToList()));
+            e.Property(x => x.RejectReasons).HasConversion(
+                reasons => System.Text.Json.JsonSerializer.Serialize(reasons, (System.Text.Json.JsonSerializerOptions?)null),
+                text => string.IsNullOrEmpty(text)
+                    ? new Dictionary<string, int>(StringComparer.Ordinal)
+                    : new Dictionary<string, int>(System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(text, (System.Text.Json.JsonSerializerOptions?)null)!, StringComparer.Ordinal),
+                new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<Dictionary<string, int>>(
+                    (a, b) => a!.Count == b!.Count && !a.Except(b).Any(),
+                    reasons => reasons.Count,
+                    reasons => new Dictionary<string, int>(reasons, StringComparer.Ordinal)))
+                .IsRequired();
             e.Property(x => x.Mode).HasMaxLength(32);
             e.Property(x => x.State).HasMaxLength(32);
             e.Ignore(x => x.IsFinished);

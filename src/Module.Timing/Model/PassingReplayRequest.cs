@@ -34,6 +34,8 @@ public class PassingReplayRequest
     public int NewInAgentStore { get; set; }
     /// <summary>Records a <c>Source</c> replay read but the agent could not map to passings (never sent to Timing).</summary>
     public int AgentRejected { get; set; }
+    /// <summary><see cref="AgentRejected"/> by reason, most frequent first, as the agent last reported it.</summary>
+    public List<PassingReplayRejectReason> AgentRejectReasons { get; set; } = [];
 
     // What Timing made of the replayed passings.
     public int Recorded { get; set; }
@@ -42,6 +44,13 @@ public class PassingReplayRequest
     public int Rejected { get; set; }
 
     public DateTime UpdatedAt { get; set; }
+}
+
+/// <summary>How many records of a replay the agent rejected for one reason.</summary>
+public class PassingReplayRejectReason
+{
+    public string Reason { get; set; } = string.Empty;
+    public int Count { get; set; }
 }
 
 public enum PassingReplayRequestState

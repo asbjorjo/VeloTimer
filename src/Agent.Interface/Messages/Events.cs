@@ -38,7 +38,8 @@ public record PassingReplayCapability(
 /// or free text for any other failure). <paramref name="NewInAgentStore"/> counts passings a <c>Source</c> replay added
 /// to the agent store and is 0 for <c>AgentStore</c> replays. <paramref name="Rejected"/> counts records a
 /// <c>Source</c> replay read but the agent could not turn into passings (for example a decoder record without a
-/// passing number); they are not in <paramref name="Read"/> and were not published.
+/// passing number); they are not in <paramref name="Read"/> and were not published. <paramref name="RejectReasons"/>
+/// groups them by reason, most frequent first, so the platform can show why; agents that predate it send none.
 /// </summary>
 public record PassingReplayStatusV1(
     Guid RequestId,
@@ -48,7 +49,21 @@ public record PassingReplayStatusV1(
     int Published,
     int NewInAgentStore,
     int Rejected,
-    string? Reason);
+    string? Reason,
+    IReadOnlyList<PassingReplayRejectReasonV1>? RejectReasons = null);
+
+/// <summary>
+/// How many records of a <c>Source</c> replay the agent rejected for one <paramref name="Reason"/>. A status carries at
+/// most <see cref="MaxReasons"/> of them, each reason at most <see cref="MaxReasonLength"/> characters; further distinct
+/// reasons are counted under <see cref="OtherReason"/>.
+/// </summary>
+public record PassingReplayRejectReasonV1(string Reason, int Count)
+{
+    public const int MaxReasons = 20;
+    public const int MaxReasonLength = 200;
+    /// <summary>Collects the rejects whose reason did not fit in <see cref="MaxReasons"/>.</summary>
+    public const string OtherReason = "Other reasons";
+}
 
 /// <summary>
 /// A passing observed by an agent. <paramref name="SourcePassingId"/> is the agent's stable local passing ID and must

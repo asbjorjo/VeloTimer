@@ -13,6 +13,7 @@ using VeloTime.Module.Timing.Interface.Data;
 using VeloTime.Module.Timing.Model;
 using VeloTime.Module.Timing.Service;
 using VeloTime.Module.Timing.Storage;
+using VeloTime.Module.Timing.Mapping;
 using ZiggyCreatures.Caching.Fusion;
 using ZiggyCreatures.Caching.Fusion.Serialization.SystemTextJson;
 
@@ -641,6 +642,30 @@ public sealed class TimingServiceTests
         database.Storage.ChangeTracker.Clear();
         var stored = await database.Storage.Set<PassingReplayRequest>().AsNoTracking().SingleAsync();
         Assert.Equal((PassingReplayRequestState.Completed, 412, 412, 4), (stored.State, stored.Read, stored.Published, stored.AgentRejected));
+    }
+
+    [Fact]
+    public async Task ReplayStatus_KeepsTheAgentsRejectReasons()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var replay = await SeedReplayAsync(database, "reasons-agent");
+        var service = new PassingReplayRequestService(database.Storage);
+        var t = DateTime.UtcNow;
+        VeloTime.Agent.Interface.Messages.Events.PassingReplayStatusV1 Status(DateTime at, string state,
+            IReadOnlyList<VeloTime.Agent.Interface.Messages.Events.PassingReplayRejectReasonV1>? reasons) =>
+            new(replay.Id, at, state, 10, 10, 0, 7, null, reasons);
+
+        Assert.True(await service.ApplyStatusAsync("reasons-agent", Status(t, "Running",
+            [new("no passing number", 2), new("Unsupported v1 timing system 3", 5), new(new string('x', 300), 1), new(" ", 4)]), default));
+        // An agent that predates reasons sends none; what was reported stays.
+        Assert.True(await service.ApplyStatusAsync("reasons-agent", Status(t.AddSeconds(1), "Completed", null), default));
+
+        database.Storage.ChangeTracker.Clear();
+        var stored = await database.Storage.Set<PassingReplayRequest>().AsNoTracking().SingleAsync();
+        Assert.Equal([("Unsupported v1 timing system 3", 5), ("no passing number", 2), (new string('x', 200), 1)],
+            stored.AgentRejectReasons.Select(r => (r.Reason, r.Count)));
+        var dto = stored.ToDto();
+        Assert.Equal("Unsupported v1 timing system 3", dto.AgentRejectReasons[0].Reason);
     }
 
     [Fact]
