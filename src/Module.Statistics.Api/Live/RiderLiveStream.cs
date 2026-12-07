@@ -96,7 +96,7 @@ internal sealed class RiderLiveStream(
         foreach (var rider in refresh)
         {
             if (!states.TryGetValue(rider, out var state)) continue;
-            var read = await RiderLiveReader.ReadAsync(storage, rider, visible, options.SessionGap, now, null, cancellationToken);
+            var read = await RiderLiveReader.ReadAsync(storage, rider, visible, now, null, cancellationToken);
             var liveTimingOff = read.Block == RiderLiveBlock.LiveTimingOff ? read.FacilityId : null;
             state.Diff(read.Live, liveTimingOff, resumeAfter, json, events, changed);
         }

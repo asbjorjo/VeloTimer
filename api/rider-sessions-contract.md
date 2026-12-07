@@ -109,7 +109,7 @@ caller without access gets 403 whether or not the session exists.
 ## Live
 
 Phases 1 and 3 of [docs/live-rider-feed-plan.md](../docs/live-rider-feed-plan.md). The **live session** is the rider's
-latest owned session whose last passing is less than `Statistics:Live:SessionGap` (1 hour) ago. Unlike the list, it
+latest owned session whose last passing is less than its session gap (the facility sport's gap, 1 hour by default) ago. Unlike the list, it
 does not need a valid result: a warm-up is live too.
 
 | Route | Operation | Returns |

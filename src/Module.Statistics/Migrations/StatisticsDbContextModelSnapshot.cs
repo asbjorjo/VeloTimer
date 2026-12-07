@@ -399,6 +399,20 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("sample_count");
 
+                    b.Property<TimeSpan>("SessionGap")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("interval")
+                        .HasDefaultValue(new TimeSpan(0, 1, 0, 0, 0))
+                        .HasColumnName("session_gap");
+
+                    b.Property<string>("SportType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("TrackCycling")
+                        .HasColumnName("sport_type");
+
                     b.Property<Guid>("StartPassingId")
                         .HasColumnType("uuid")
                         .HasColumnName("start_passing_id");

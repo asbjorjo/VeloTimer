@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Facilities.Interface.Sports;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using VeloTime.Module.Common;
@@ -123,6 +124,10 @@ public class StatisticsDbContext : BaseDbContext
             // A rider's own session list, newest first.
             e.HasIndex(s => new { s.StatsProfileUserId, s.TimeStart })
                 .HasDatabaseName("ix_riding_session_owner_time");
+            // Defaults keep rows written by the release before sports valid: every facility was track cycling.
+            e.Property(s => s.SportType).HasConversion<string>().HasMaxLength(32).HasDefaultValue(SportProfiles.DefaultSport)
+                .HasSentinel((SportType)(-1));
+            e.Property(s => s.SessionGap).HasDefaultValue(SportProfiles.DefaultSessionGap).HasSentinel(TimeSpan.MinValue);
         });
         modelBuilder.Entity<StatisticsFacility>(e =>
         {

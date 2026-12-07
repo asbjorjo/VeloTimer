@@ -1,7 +1,7 @@
 # Facility sport contract
 
 Dated sport assignments per facility, phase 2 of [docs/multi-sport-plan.md](../docs/multi-sport-plan.md). Facilities owns
-the record; Statistics starts consuming it in phase 3.
+the record; Statistics reads it from the course history (phase 3).
 
 ## Model
 
@@ -41,6 +41,5 @@ Reads that carry the sport:
 through the Facilities outbox in the edit's transaction, on topic `velotime-facilities` with the facility as session
 id (the same session as `CourseConfigChangedV1`). The affected interval is the edited interval.
 
-No subscription takes it yet: Statistics adds its `velotime-facilities` rule and consumer with phase 3, so until then
-Service Bus drops it. The outbox keeps every dispatched payload, and phase 3 reads the sport from the course history,
-so nothing is lost.
+Statistics consumes it on its `velotime-facilities` `statistics` subscription (rule `FacilitySportChangedV1`, phase 3):
+it evicts the facility's cached course history and queues a recompute of the facility's transponders over the interval.

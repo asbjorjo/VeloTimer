@@ -1,3 +1,4 @@
+using VeloTime.Module.Facilities.Interface.Sports;
 using Microsoft.EntityFrameworkCore;
 using VeloTime.Module.Statistics.Api.Endpoints;
 using VeloTime.Module.Statistics.Interface.Data;
@@ -23,20 +24,29 @@ internal sealed record RiderLiveRead(RiderLiveSessionDTO? Live, RiderLiveBlock B
 }
 
 /// <summary>
-/// Reads a rider's live session: their latest owned session whose last passing is less than the gap ago. It is not
+/// Reads a rider's live session: their latest owned session whose last passing is less than its session gap ago. It is not
 /// shown when its facility is outside the caller's facility scope (no Website in effect) or has live timing switched
 /// off; neither applies to platform admins.
 /// </summary>
 internal static class RiderLiveReader
 {
     internal static async Task<RiderLiveRead> ReadAsync(StatisticsDbContext storage, Guid rider, LiveScope scope,
-        TimeSpan gap, DateTime nowUtc, DateTime? sinceUtc, CancellationToken cancellationToken)
+        DateTime nowUtc, DateTime? sinceUtc, CancellationToken cancellationToken)
     {
-        var openSince = nowUtc - gap;
-        var session = await storage.Set<RidingSession>().AsNoTracking()
-            .Where(s => s.StatsProfileUserId == rider && s.TimeEnd >= openSince)
-            .OrderByDescending(s => s.TimeEnd).ThenByDescending(s => s.Id)
-            .FirstOrDefaultAsync(cancellationToken);
+        // A session is open until its sport's gap has passed since its last passing; no gap is longer than the maximum.
+        var openSince = nowUtc - SportProfiles.MaximumSessionGap;
+        var candidates = storage.Set<RidingSession>().AsNoTracking()
+            .Where(s => s.StatsProfileUserId == rider && s.TimeEnd >= openSince);
+        // PostgreSQL compares each session's own gap; SQLite test hosts cannot add an interval, so they filter the
+        // (at most a day of) candidates in memory.
+        var session = storage.Database.IsNpgsql()
+            ? await candidates.Where(s => s.TimeEnd + s.SessionGap >= nowUtc)
+                .OrderByDescending(s => s.TimeEnd).ThenByDescending(s => s.Id)
+                .FirstOrDefaultAsync(cancellationToken)
+            : (await candidates.ToListAsync(cancellationToken))
+                .Where(s => s.TimeEnd + s.SessionGap >= nowUtc)
+                .OrderByDescending(s => s.TimeEnd).ThenByDescending(s => s.Id)
+                .FirstOrDefault();
         if (session is null) return RiderLiveRead.NotRiding;
         if (!scope.Facilities.Allows(session.FacilityId)) return new(null, RiderLiveBlock.FacilityInactive, session.FacilityId);
         if (scope.LiveTimingOff.Contains(session.FacilityId)) return new(null, RiderLiveBlock.LiveTimingOff, session.FacilityId);

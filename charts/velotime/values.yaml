@@ -120,6 +120,8 @@ messageBusTopology:
           rules:
             - name: CourseConfigChangedV1
               sqlFilter: MessageName = 'CourseConfigChangedV1'
+            - name: FacilitySportChangedV1
+              sqlFilter: MessageName = 'FacilitySportChangedV1'
 migrationJobs:
   backoffLimit: 1
   activeDeadlineSeconds: 600
