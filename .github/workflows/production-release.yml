@@ -157,7 +157,8 @@ jobs:
               [ "$(printf '%s\n%s\n' "$develop_core" "$APP_VERSION" | sort -V | tail -n 1)" = "$develop_core" ]
           }
           keep_develop_versions() {
-            git checkout origin/develop -- $(git ls-files '*.csproj' 'charts/*/Chart.yaml' 'charts/*/values.yaml' CHANGELOG.md)
+            mapfile -t files < <(git ls-files '*.csproj' 'charts/*/Chart.yaml' 'charts/*/values.yaml' CHANGELOG.md)
+            git checkout origin/develop -- "${files[@]}"
             for chart in charts/*/Chart.yaml; do
               git show "origin/master:$chart" >/dev/null 2>&1 || continue
               released=$(git show "origin/master:$chart" | grep -m1 '^version:' || true)
@@ -219,14 +220,6 @@ jobs:
             if [ "$hotfix" = true ]; then keep_develop_versions; fi
             if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
               git commit --quiet --no-edit -m "$message"
-            fi
-            if git push origin HEAD:develop; then exit 0; fi
-          done
-          exit 1
-              fi
-              # Only release version files conflicted: redo the merge taking
-              # master's side for conflicting hunks; develop's other changes stay.
-              git merge --no-ff --no-edit -X theirs -m "$message" origin/master
             fi
             if git push origin HEAD:develop; then exit 0; fi
           done
