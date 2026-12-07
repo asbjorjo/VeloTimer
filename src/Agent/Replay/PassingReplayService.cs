@@ -152,6 +152,7 @@ public sealed class PassingReplayService(
             if (!resuming)
             {
                 request.Read = request.Published = request.NewInAgentStore = request.Rejected = 0;
+                request.RejectReasons = new(StringComparer.Ordinal);
                 request.CheckpointTime = null;
                 request.CheckpointId = null;
             }
@@ -229,7 +230,7 @@ public sealed class PassingReplayService(
             if (chunk.Count == 0) break;
             afterTime = chunk[^1].Time;
             afterId = chunk[^1].Id;
-            await PublishChunkAsync(request, chunk, storeIfAbsent: false, afterTime, afterId, 0, progress, cancellationToken);
+            await PublishChunkAsync(request, chunk, storeIfAbsent: false, afterTime, afterId, null, progress, cancellationToken);
             if (chunk.Count < ChunkSize) break;
             await Task.Delay(options.Value.ChunkPause, time, cancellationToken);
         }
@@ -249,15 +250,15 @@ public sealed class PassingReplayService(
         var chunk = new List<Passing>(chunkSize);
         DateTime? latest = null;
         var dropped = 0;
-        var rejectedSinceFlush = 0;
+        var rejectsSinceFlush = new Dictionary<string, int>(StringComparer.Ordinal);
         var rejects = new Dictionary<string, int>(StringComparer.Ordinal);
 
         async Task FlushAsync(DateTime? checkpointTime)
         {
             await WaitForOutboxAsync(request, progress, cancellationToken);
-            await PublishChunkAsync(request, chunk, storeIfAbsent: true, checkpointTime, null, rejectedSinceFlush, progress, cancellationToken);
+            await PublishChunkAsync(request, chunk, storeIfAbsent: true, checkpointTime, null, rejectsSinceFlush, progress, cancellationToken);
             chunk.Clear();
-            rejectedSinceFlush = 0;
+            rejectsSinceFlush.Clear();
             await Task.Delay(options.Value.ChunkPause, time, cancellationToken);
         }
 
@@ -319,8 +320,8 @@ public sealed class PassingReplayService(
 
                 if (item.Passing is not { } passing)
                 {
-                    rejectedSinceFlush++;
                     var reason = item.RejectReason ?? "unknown";
+                    rejectsSinceFlush[reason] = rejectsSinceFlush.GetValueOrDefault(reason) + 1;
                     rejects[reason] = rejects.GetValueOrDefault(reason) + 1;
                     continue;
                 }
@@ -366,7 +367,7 @@ public sealed class PassingReplayService(
 
         // Publish what was read, also when the source stopped: publishing is idempotent. A stopped replay does not
         // resume, so it keeps no checkpoint for the partial chunk.
-        if (chunk.Count > 0 || rejectedSinceFlush > 0)
+        if (chunk.Count > 0 || rejectsSinceFlush.Count > 0)
             await FlushAsync(stopped is null && checkpointing && chunk.Count > 0 ? AsUtc(chunk[^1].Time) : request.CheckpointTime);
         if (dropped > 0)
             log.LogWarning("Replay {RequestId}: the source returned {Dropped} passings outside the requested range or loops; they were skipped.",
@@ -421,9 +422,11 @@ public sealed class PassingReplayService(
 
     /// <summary>Enqueues a chunk and, in the same transaction, the request's new counts and checkpoint.</summary>
     private async Task PublishChunkAsync(ReplayRequest request, List<Passing> chunk, bool storeIfAbsent, DateTime? checkpointTime,
-        Guid? checkpointId, int rejected, Progress progress, CancellationToken cancellationToken)
+        Guid? checkpointId, IReadOnlyDictionary<string, int>? rejects, Progress progress, CancellationToken cancellationToken)
     {
         var before = (request.Read, request.Published, request.NewInAgentStore, request.Rejected, request.CheckpointTime, request.CheckpointId, request.UpdatedAtUtc);
+        var reasonsBefore = new Dictionary<string, int>(request.RejectReasons, StringComparer.Ordinal);
+        var rejected = rejects?.Values.Sum() ?? 0;
         var published = storeIfAbsent ? chunk.DistinctBy(p => p.Id).Count() : chunk.Count;
         try
         {
@@ -435,6 +438,7 @@ public sealed class PassingReplayService(
                     request.Published += published;
                     request.NewInAgentStore += inserted;
                     request.Rejected += rejected;
+                    if (rejects is not null) request.AddRejects(rejects);
                     request.CheckpointTime = checkpointTime;
                     request.CheckpointId = checkpointId;
                     request.UpdatedAtUtc = time.GetUtcNow().UtcDateTime;
@@ -444,6 +448,7 @@ public sealed class PassingReplayService(
         catch
         {
             (request.Read, request.Published, request.NewInAgentStore, request.Rejected, request.CheckpointTime, request.CheckpointId, request.UpdatedAtUtc) = before;
+            request.RejectReasons = reasonsBefore;
             throw;
         }
         // Pace the replay so it cannot fill the topic faster than the replay lane drains it.
@@ -498,7 +503,8 @@ public sealed class PassingReplayService(
     }
 
     private static PassingReplayStatusV1 Status(ReplayRequest request, string state, DateTime reportedAt) =>
-        new(request.RequestId, reportedAt, state, request.Read, request.Published, request.NewInAgentStore, request.Rejected, request.Reason);
+        new(request.RequestId, reportedAt, state, request.Read, request.Published, request.NewInAgentStore, request.Rejected, request.Reason,
+            request.RejectReasons.Count == 0 ? null : request.RejectReasonList());
 
     private static DateTime AsUtc(DateTime value) => value.Kind switch
     {

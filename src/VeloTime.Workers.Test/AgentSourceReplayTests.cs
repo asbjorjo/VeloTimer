@@ -113,8 +113,29 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
         Assert.Equal(3, Replayed(command.RequestId).Count);
         var last = Statuses(command.RequestId)[^1];
         Assert.Equal((PassingReplayStates.Completed, 3, 3, 3), (last.State, last.Read, last.Published, last.Rejected));
+        Assert.Equal([new PassingReplayRejectReasonV1("no passing number", 2), new PassingReplayRejectReasonV1("no RTC offset", 1)],
+            last.RejectReasons!);
         await using var scope = provider.CreateAsyncScope();
-        Assert.Equal(3, (await scope.ServiceProvider.GetRequiredService<AgentDbContext>().Set<ReplayRequest>().SingleAsync()).Rejected);
+        var stored = await scope.ServiceProvider.GetRequiredService<AgentDbContext>().Set<ReplayRequest>().SingleAsync();
+        Assert.Equal(3, stored.Rejected);
+        Assert.Equal(new Dictionary<string, int> { ["no passing number"] = 2, ["no RTC offset"] = 1 }, stored.RejectReasons);
+    }
+
+    [Fact]
+    public void RejectReasons_AreBoundedAndCut()
+    {
+        var request = new ReplayRequest { RequestId = Guid.NewGuid(), Mode = PassingReplayModes.Source, State = PassingReplayStates.Running };
+        request.AddRejects(Enumerable.Range(0, 30).Select(i => KeyValuePair.Create($"reason {i:00}", 30 - i)));
+        request.AddRejects([KeyValuePair.Create(new string('x', 500), 1), KeyValuePair.Create("reason 00", 5), KeyValuePair.Create(" ", 2)]);
+
+        Assert.Equal(PassingReplayRejectReasonV1.MaxReasons, request.RejectReasons.Count);
+        Assert.Equal(35, request.RejectReasons["reason 00"]);
+        // reasons 19..29 (11 down to 1, sum 66), the long one (1) and the blank one ("unknown", 2) do not fit.
+        Assert.Equal(66 + 1 + 2, request.RejectReasons[PassingReplayRejectReasonV1.OtherReason]);
+        var list = request.RejectReasonList();
+        Assert.Equal(("Other reasons", 69), (list[0].Reason, list[0].Count));
+        Assert.Equal(("reason 00", 35), (list[1].Reason, list[1].Count));
+        Assert.All(list, r => Assert.True(r.Reason.Length <= PassingReplayRejectReasonV1.MaxReasonLength));
     }
 
     [Fact]
