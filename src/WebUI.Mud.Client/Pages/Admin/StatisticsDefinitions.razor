@@ -54,6 +54,7 @@
                         <MudItem xs="12" md="6"><MudNumericField T="double" @bind-Value="_distanceDraft.Value" Label="@L["DistanceInUnit", _distanceDraft.Settings.DistanceUnit]" Min="@_distanceDraft.Settings.DistanceFromMetres(0.001)" Culture="_distanceDraft.Settings.NumberCulture" Required="true" RequiredError="@L["RequiredError"]" /></MudItem>
                     }
                 }
+                <MudItem xs="12" md="6"><MudTextField @bind-Value="_hallOfFameCategory" Label="@L["HallOfFameCategory"]" HelperText="@L["HallOfFameCategoryHelp"]" MaxLength="32" Validation="@(new Func<string?, string?>(ValidateHallOfFameCategory))" /></MudItem>
                 <MudItem xs="12"><MudTextField @bind-Value="_description" Label="@L["Description"]" Lines="3" /></MudItem>
             }
             else
@@ -238,6 +239,7 @@ else
     private StatisticsThresholdDraft _thresholds = default!;
     private StatisticsItemDTO? SelectedItem => _items.FirstOrDefault(item => item.Id == _itemId);
     private StatisticsDistanceMode _distanceMode;
+    private string? _hallOfFameCategory;
     private bool _requireNewFixedDistance;
     private double? _newFixedDistance;
     private double FixedDistance => _requireNewFixedDistance
@@ -266,7 +268,13 @@ else
     };
     private StatisticsConfigurationType _type;
     private string _formStart = "";
-    private string FormState => FormSnapshot.Of(_name, _description, _distanceMode, _requireNewFixedDistance, _newFixedDistance,
+    /// <summary>Empty is none; otherwise a slug that is not one of the lap categories, which come from the layout.</summary>
+    private string? ValidateHallOfFameCategory(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null :
+        !HallOfFameQuery.IsCategorySlug(value.Trim()) ? L["HallOfFameCategoryInvalid"] :
+        HallOfFameQuery.IsLapCategory(value.Trim()) ? L["HallOfFameCategoryLapReserved"] : null;
+
+    private string FormState => FormSnapshot.Of(_name, _description, _hallOfFameCategory, _distanceMode, _requireNewFixedDistance, _newFixedDistance,
         _distanceDraft?.Value, _thresholds?.Minimum, _thresholds?.Maximum, _thresholds?.LowerValid, _thresholds?.UpperValid,
         _itemId, _type, _parentId, _repetitions, _sessionBestOnly, _facilityId, _layoutId, _startId, _endId, _requiredPoints.Selected,
         _effectiveMode, _effectiveDraft.Wall, _effectiveDraft.Offset);
@@ -323,6 +331,7 @@ else
         _effectiveMode = EffectiveMode.AllHistory;
         _type = StatisticsConfigurationType.Simple;
         _name = _description = "";
+        _hallOfFameCategory = null;
         _distanceMode = StatisticsDistanceMode.Fixed;
         _requireNewFixedDistance = false;
         _newFixedDistance = null;
@@ -348,6 +357,7 @@ else
         _effectiveMode = EffectiveMode.Now;
         _name = item.Name;
         _description = item.Description;
+        _hallOfFameCategory = item.HallOfFameCategory;
         _distanceMode = item.DistanceMode ?? StatisticsDistanceMode.Fixed;
         _requireNewFixedDistance = _distanceMode == StatisticsDistanceMode.CourseLayout;
         _distanceDraft = new(_requireNewFixedDistance ? 0 : item.Distance, Display);
@@ -533,7 +543,7 @@ else
                         ApplyToAllHistory = _id.HasValue && _effectiveMode == EffectiveMode.AllHistory ? true : null
                     }, _lifetime.Token);
             else
-                await Administration.SaveItemAsync(_id, new(_name, _description, _distanceMode == StatisticsDistanceMode.Fixed ? (float)FixedDistance : 0, _thresholds.Minimum, _thresholds.Maximum) { DistanceMode = _distanceMode, EffectiveFromUtc = _id.HasValue ? effectiveFrom : null,
+                await Administration.SaveItemAsync(_id, new(_name, _description, _distanceMode == StatisticsDistanceMode.Fixed ? (float)FixedDistance : 0, _thresholds.Minimum, _thresholds.Maximum) { DistanceMode = _distanceMode, HallOfFameCategory = _hallOfFameCategory?.Trim() ?? "", EffectiveFromUtc = _id.HasValue ? effectiveFrom : null,
                     ApplyToAllHistory = _id.HasValue && _effectiveMode == EffectiveMode.AllHistory ? true : null }, _lifetime.Token);
             _editing = false;
             Snackbar.Add(L["ThresholdSettingsSaved"], Severity.Success);

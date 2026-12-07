@@ -15,11 +15,11 @@ internal static class HallOfFameEndpoints
             .AllowAnonymous()
             .WithName("GetHallOfFame")
             .WithSummary("Get ten all-time public personal bests or lap totals; quantities use SI units")
-            .ProducesProblem(400).ProducesProblem(402).ProducesProblem(409);
+            .ProducesProblem(400).ProducesProblem(402).ProducesProblem(409).ProducesProblem(503);
 
     private static async Task<Results<Ok<HallOfFameDTO>, ValidationProblem, ProblemHttpResult>> Get(
         HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
-        ILoggerFactory loggerFactory, FacilityGate gate, CancellationToken cancellationToken,
+        ILoggerFactory loggerFactory, FacilityGate gate, FacilityLaps laps, CancellationToken cancellationToken,
         string? category = null, string? facilityId = null)
     {
         http.Response.Headers.CacheControl = "no-store";
@@ -38,9 +38,18 @@ internal static class HallOfFameEndpoints
             ? (FacilityScope.All, facility.ToString("N"))
             : (visible, $"all:{visible.Fingerprint}");
         var logger = loggerFactory.CreateLogger("HallOfFame");
-        var snapshot = await PublicLeaderboardCache.GetOrComputeAsync(cache, configuration,
-            $"hall-of-fame:{request.Category}:{scope}",
-            token => ComputeAsync(storage, request, facilities, logger, token), cancellationToken);
+        HallOfFameSnapshot snapshot;
+        try
+        {
+            snapshot = await PublicLeaderboardCache.GetOrComputeAsync(cache, configuration,
+                $"hall-of-fame:{request.Category}:{scope}",
+                token => ComputeAsync(storage, laps, request, facilities, logger, token), cancellationToken);
+        }
+        catch (FacilityLapsUnavailableException exception)
+        {
+            logger.LogWarning(exception, "Hall of Fame could not resolve the facility laps.");
+            return LapDistance.LapsUnavailable();
+        }
 
         if (snapshot.Problem is { } problem)
             return TypedResults.Problem(problem, statusCode: 409);
@@ -49,20 +58,22 @@ internal static class HallOfFameEndpoints
             snapshot.Laps.Select(row => new HallOfFameLapsDTO(row.ProfileName, row.LapCount, row.TotalDistanceMetres)).ToList()));
     }
 
-    private static async Task<HallOfFameSnapshot> ComputeAsync(StatisticsDbContext storage, HallOfFameRequest request,
-        FacilityScope facilities, ILogger logger, CancellationToken cancellationToken)
+    private static async Task<HallOfFameSnapshot> ComputeAsync(StatisticsDbContext storage, FacilityLaps laps,
+        HallOfFameRequest request, FacilityScope facilities, ILogger logger, CancellationToken cancellationToken)
     {
-        var name = HallOfFameQuery.ItemName(request.Category);
-        var items = await LapDistance.FindByNameAsync(storage, name, cancellationToken);
-        if (items.Count == 0) return new HallOfFameSnapshot { IsAvailable = false };
-        if (items.Count != 1 || request.Category == "laps" && !LapDistance.HasCountableDefinition(items[0]))
+        // The lap categories take each facility's lap from its layout; the others rank the item carrying the slug.
+        StatisticsItem item;
+        if (HallOfFameQuery.IsLapCategory(request.Category))
         {
-            logger.LogWarning(
-                "Hall of Fame category {Category} has ambiguous definitions or an invalid lap distance.", request.Category);
-            return new HallOfFameSnapshot { Problem = "The statistics definition must be corrected before this leaderboard can be loaded." };
+            if (await LapDistance.LapItemAsync(laps, request.FacilityId, facilities, cancellationToken) is not { } lap)
+                return new HallOfFameSnapshot { IsAvailable = false };
+            item = lap;
         }
+        else if (await storage.Set<StatisticsItem>().AsNoTracking()
+                     .SingleOrDefaultAsync(candidate => candidate.HallOfFameCategory == request.Category, cancellationToken) is { } ranked)
+            item = ranked;
+        else return new HallOfFameSnapshot { IsAvailable = false };
 
-        var item = items[0];
         var itemId = item.Id;
         var entries = storage.Set<StatisticsEntry>().AsNoTracking().Where(entry =>
             entry.StatisticsItem.Id == itemId && entry.IsValid &&
@@ -71,7 +82,7 @@ internal static class HallOfFameEndpoints
             entries = entries.Where(entry => entry.Facility.Id == request.FacilityId.Value);
         entries = entries.Visible(facilities);
 
-        if (request.Category == "laps")
+        if (request.Category == HallOfFameQuery.LapsCategory)
             return await ComputeLapsAsync(storage, entries, item, request.FacilityId, facilities, logger, cancellationToken);
 
         // Correlated LIMIT 1 probes, never a window over every entry of the item (what GroupBy(...).First() or
@@ -80,7 +91,7 @@ internal static class HallOfFameEndpoints
         // all-facility lap category ranks by speed, because lap lengths differ between facilities, and probes each
         // rider on ix_statistics_entry_hall_of_fame_speed.
         List<HallOfFameTimeRow> times;
-        if (request.Category == "lap" && !request.FacilityId.HasValue)
+        if (request.Category == HallOfFameQuery.LapCategory && !request.FacilityId.HasValue)
         {
             var profiles = storage.Set<StatsProfile>().Where(profile => profile.IsPublic);
             // Hall of Fame times never include derny-paced entries (lap totals still count them).

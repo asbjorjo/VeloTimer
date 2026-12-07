@@ -34,6 +34,7 @@ public static class StatisticsConfigurationCacheKeys
 /// </summary>
 public sealed class StatisticsConfigurationHistory(HybridCache cache, IStatisticsConfigurationSource source,
     ICacheInvalidationOperations? invalidation = null, ILogger<StatisticsConfigurationHistory>? logger = null)
+    : IFacilityCourseHistoryReader
 {
     // Bounded staleness is only a backstop: every history is evicted by its change event before the recompute it triggers.
     private static readonly HybridCacheEntryOptions EntryOptions = new()

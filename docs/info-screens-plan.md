@@ -83,7 +83,7 @@ Statistics gets three anonymous endpoints under `/public/facilities/{facilityId}
 | --- | --- | --- |
 | `GET latest?itemId&limit` | Newest entries for the item across all its configurations at the facility: profile name, duration, speed (m/s), distance, end time, optional split durations | Splits come from Multi contributors; no split column for Simple items |
 | `GET leaderboard?itemId&from&to&limit` | Best entry per rider in the window, competition ranks (1, 1, 3), deterministic tie order (duration, end time, id) | Same ranking rules as Hall of Fame |
-| `GET lap-totals?from&to&limit&measure` | Valid entry count and summed `DistanceMetres` per rider for the facility's default lap item | Uses the default-lap flag from the multi-sport plan, falling back to the item named Lap until it lands |
+| `GET lap-totals?from&to&limit&measure` | Valid entry count and summed `DistanceMetres` per rider for the facility's lap item | The lap comes from the facility's layout (multi-sport plan, phase 1): the configuration from the layout's lap line to itself |
 
 All values are SI and UTC per AGENTS.md; the screen converts to km/h or pace. Limits cap at 50. Each endpoint gets PostgreSQL tests for ranking, ties, private riders and windows, and the OpenAPI document and contract file are regenerated in the same commit.
 

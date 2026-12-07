@@ -32,6 +32,9 @@ internal sealed class PublicStatisticsTestHost : IAsyncDisposable
     public readonly SqlCapture Sql = new();
     private StatisticsApiFactory root = null!;
     public TestFacilityVisibilityState Visibility => root.Visibility;
+    public TestFacilityCourses Courses => root.Courses;
+    /// <summary>Every facility's lap line (<see cref="TestFacilityCourses"/>): a lap configuration runs from it to itself.</summary>
+    public static readonly Guid LapLine = TestFacilityCourses.LapLine;
     public WebApplicationFactory<Program> App { get; private set; } = null!;
     private string? adminConnection;
     private string? database;

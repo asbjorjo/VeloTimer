@@ -191,7 +191,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
     private async Task<IReadOnlyList<Contracts.StatisticsItemDTO>> GetItemsCoreAsync(CancellationToken cancellationToken)
     {
         var snapshots = await cache.GetAdminAsync(
-            AccessPolicies.Statistics, "statistics-admin-items", "statistics-item-distance-mode-v2",
+            AccessPolicies.Statistics, "statistics-admin-items", "statistics-item-hall-of-fame-category-v3",
             (IStatisticsClient factoryClient, CancellationToken token) => Execute(async () =>
                 (await factoryClient.ListStatisticsItemsAsync(token)
                     ?? throw new InvalidDataException("The statistics item list is missing."))
@@ -250,6 +250,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         {
             Name = request.Name, Description = request.Description, Distance = request.Distance,
             DistanceMode = (int?)request.DistanceMode,
+            HallOfFameCategory = request.HallOfFameCategory,
             MinDuration = StatisticsDurationTransport.Format(request.MinDuration),
             MaxDuration = StatisticsDurationTransport.Format(request.MaxDuration),
             EffectiveFromUtc = id.HasValue ? Utc(request.EffectiveFromUtc) : null,
@@ -320,7 +321,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             throw new InvalidDataException("The statistics item response is invalid.");
         return new(item.Id, item.Name, item.Description, item.Distance,
             StatisticsDurationTransport.Parse(item.MinDuration), StatisticsDurationTransport.Parse(item.MaxDuration))
-        { DistanceMode = (Contracts.StatisticsDistanceMode?)item.DistanceMode };
+        { DistanceMode = (Contracts.StatisticsDistanceMode?)item.DistanceMode, HallOfFameCategory = item.HallOfFameCategory };
     }
 
     private static Contracts.StatisticsConfigurationDTO Map(StatisticsConfigurationDTO config, Guid? expectedId = null)
