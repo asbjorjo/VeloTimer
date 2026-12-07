@@ -1072,7 +1072,7 @@ public sealed class DisplaySettingsBrowserHostTests
     public sealed class FakeStatisticsService : IStatisticsService
     {
         public Task<Stats.ActivitySummaryDTO> GetActivityAsync(DateTimeOffset from, DateTimeOffset? to = null, Guid? facilityId = null,
-            CancellationToken cancellationToken = default) =>
+            CancellationToken cancellationToken = default, string? sport = null) =>
             Task.FromResult(new Stats.ActivitySummaryDTO(14, 9, 3, 412_500, TimeSpan.FromMinutes(2), DateTimeOffset.UtcNow));
         public Task<HallOfFameView> GetHallOfFameAsync(Stats.HallOfFameRequest request, CancellationToken cancellationToken = default) =>
             Task.FromResult(new HallOfFameView(true,
@@ -1096,7 +1096,7 @@ public sealed class DisplaySettingsBrowserHostTests
                 new(Guid.Parse("00000101-0000-0000-0000-000000000001"), "Rider 45 kmh", ItemId, ConfigId, FacilityId, TimeSpan.FromSeconds(20), 45, new DateTimeOffset(2026, 10, 25, 0, 30, 0, TimeSpan.Zero)),
                 new(Guid.Parse("00000102-0000-0000-0000-000000000001"), "Rider 36 kmh", ItemId, request.StatisticsItemConfigId ?? PursuitConfigId, FacilityId, TimeSpan.FromSeconds(25), 36, new DateTimeOffset(2026, 10, 25, 1, 30, 0, TimeSpan.Zero))
             ], null, null));
-        public Task<IReadOnlyList<BestStatisticsResultView>> GetBestResultsAsync(Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyList<BestStatisticsResultView>> GetBestResultsAsync(Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, CancellationToken cancellationToken = default, string? sport = null) =>
             Task.FromResult<IReadOnlyList<BestStatisticsResultView>>(
             [
                 new(Guid.NewGuid(), "Lap", "Rider 45 kmh", "Harness Arena", TimeSpan.FromSeconds(20), 45),

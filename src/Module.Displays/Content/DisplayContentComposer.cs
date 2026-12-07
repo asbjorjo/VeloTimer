@@ -287,7 +287,7 @@ public sealed class DisplayContentComposer(
         var start = from < end - DisplayLimits.MaximumActivityPeriod ? end - DisplayLimits.MaximumActivityPeriod : from;
         if (end - start < TimeSpan.FromSeconds(1))
             return new(DisplayPanelStatus.Ok, Activity: new DisplayActivityDTO(0, 0, 0, 0, TimeSpan.Zero));
-        var response = await statistics.GetActivitySummaryAsync(start.ToUniversalTime(), end.ToUniversalTime(), facilityId, ct);
+        var response = await statistics.GetActivitySummaryAsync(start.ToUniversalTime(), end.ToUniversalTime(), facilityId, null, ct);
         return new(DisplayPanelStatus.Ok, Activity: new DisplayActivityDTO(response.ActiveNow, response.Sessions, response.Riders,
             response.DistanceMetres, Duration(response.ActiveWindow)));
     }

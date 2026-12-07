@@ -122,17 +122,17 @@ internal static class PublicFacilityStatisticsEndpoints
 
     private static Task<Results<Ok<PublicLapTotalsDTO>, ValidationProblem, ProblemHttpResult>> GetLapTotals(
         HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
-        ILoggerFactory loggerFactory, FacilityGate gate, FacilityLaps laps, CancellationToken cancellationToken,
+        ILoggerFactory loggerFactory, FacilityGate gate, FacilityLaps laps, FacilitySports sports, CancellationToken cancellationToken,
         string facilityId, string? from = null, string? to = null, string? limit = null, string? measure = null) =>
-        LapTotalsResponseAsync(http, storage, cache, configuration, loggerFactory, gate, laps, cancellationToken,
+        LapTotalsResponseAsync(http, storage, cache, configuration, loggerFactory, gate, laps, sports, cancellationToken,
             (out PublicLapTotalsRequest? request, out Dictionary<string, string[]> errors) =>
                 PublicFacilityStatisticsQuery.TryParseLapTotals(facilityId, Query(http), out request, out errors));
 
     private static Task<Results<Ok<PublicLapTotalsDTO>, ValidationProblem, ProblemHttpResult>> GetAllFacilityLapTotals(
         HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
-        ILoggerFactory loggerFactory, FacilityGate gate, FacilityLaps laps, CancellationToken cancellationToken,
-        string? from = null, string? to = null, string? limit = null, string? measure = null) =>
-        LapTotalsResponseAsync(http, storage, cache, configuration, loggerFactory, gate, laps, cancellationToken,
+        ILoggerFactory loggerFactory, FacilityGate gate, FacilityLaps laps, FacilitySports sports, CancellationToken cancellationToken,
+        string? from = null, string? to = null, string? limit = null, string? measure = null, string? sport = null) =>
+        LapTotalsResponseAsync(http, storage, cache, configuration, loggerFactory, gate, laps, sports, cancellationToken,
             (out PublicLapTotalsRequest? request, out Dictionary<string, string[]> errors) =>
                 PublicFacilityStatisticsQuery.TryParseAllFacilityLapTotals(Query(http), out request, out errors));
 
@@ -140,7 +140,8 @@ internal static class PublicFacilityStatisticsEndpoints
 
     private static async Task<Results<Ok<PublicLapTotalsDTO>, ValidationProblem, ProblemHttpResult>> LapTotalsResponseAsync(
         HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
-        ILoggerFactory loggerFactory, FacilityGate gate, FacilityLaps laps, CancellationToken cancellationToken, LapTotalsParser parse)
+        ILoggerFactory loggerFactory, FacilityGate gate, FacilityLaps laps, FacilitySports sports, CancellationToken cancellationToken,
+        LapTotalsParser parse)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (Duplicates(http) is { } duplicates) return duplicates;
@@ -151,10 +152,21 @@ internal static class PublicFacilityStatisticsEndpoints
         // carry the visibility, so a cached answer never outlives a subscription change.
         var visible = await gate.ScopeAsync(cancellationToken);
         if (request!.FacilityId is { } single && !visible.Allows(single)) return FacilityInactive.Problem();
+        if (!SportFilter.TryParse(request.Sport, out var sport)) return SportFilter.UnknownSport();
+        var logger = loggerFactory.CreateLogger("PublicFacilityStatistics");
+        if (request.FacilityId is null)
+        {
+            // A sport keeps the visible facilities currently in it; the narrowed scope's fingerprint keys the cache.
+            try { visible = await visible.NarrowAsync(sports, sport, cancellationToken); }
+            catch (FacilityLapsUnavailableException exception)
+            {
+                logger.LogWarning(exception, "Lap totals could not resolve the facilities' sports.");
+                return LapDistance.LapsUnavailable();
+            }
+        }
         var (facilities, scope) = request.FacilityId is { } facility
             ? (FacilityScope.All, facility.ToString("N"))
             : (visible, $"all:{visible.Fingerprint}");
-        var logger = loggerFactory.CreateLogger("PublicFacilityStatistics");
         LapTotalsSnapshot snapshot;
         try
         {

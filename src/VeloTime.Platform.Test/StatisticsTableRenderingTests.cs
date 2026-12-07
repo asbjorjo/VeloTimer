@@ -500,11 +500,11 @@ public sealed class StatisticsTableRenderingTests
             VeloTime.Module.Statistics.Interface.Data.GetPublicStatisticsResultsRequest request,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<BestStatisticsResultView>> GetBestResultsAsync(Guid? facilityId = null, DateTimeOffset? from = null,
-            DateTimeOffset? to = null, CancellationToken cancellationToken = default) => get(facilityId, from, to, cancellationToken);
+            DateTimeOffset? to = null, CancellationToken cancellationToken = default, string? sport = null) => get(facilityId, from, to, cancellationToken);
         public Task<VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsDTO> GetLapTotalsAsync(VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsRequest request,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<VeloTime.Module.Statistics.Interface.Data.ActivitySummaryDTO> GetActivityAsync(DateTimeOffset from, DateTimeOffset? to = null,
-            Guid? facilityId = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            Guid? facilityId = null, CancellationToken cancellationToken = default, string? sport = null) => throw new NotSupportedException();
     }
 
     public sealed class TableHost : ComponentBase
