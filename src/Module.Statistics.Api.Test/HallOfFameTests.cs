@@ -67,6 +67,20 @@ public sealed class HallOfFameTests
             Assert.Contains("LIMIT 1", sql, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("NOT EXISTS", sql, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("LIMIT", sql, StringComparison.OrdinalIgnoreCase);
+            if (category == "lap")
+            {
+                // The speed probe compares the speed index's own key columns: a join inside it (item by UUID, profile
+                // visibility, facility by UUID) loses the index order, and PostgreSQL reads every rider's whole history.
+                var probes = host.Sql.Commands.Select(command => command.Text)
+                    .Where(text => text.Contains("ORDER BY s1.speed DESC", StringComparison.Ordinal)).ToList();
+                Assert.NotEmpty(probes);
+                Assert.All(probes, probe =>
+                {
+                    var inner = probe[probe.IndexOf("SELECT s1.id", StringComparison.Ordinal)..probe.IndexOf("LIMIT 1", StringComparison.Ordinal)];
+                    Assert.DoesNotContain("JOIN", inner, StringComparison.OrdinalIgnoreCase);
+                    Assert.Contains("s1.statistics_item_key = ", inner, StringComparison.Ordinal);
+                });
+            }
         }
     }
 
