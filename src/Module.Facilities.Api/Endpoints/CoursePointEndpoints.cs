@@ -30,21 +30,14 @@ internal static class CoursePointEndpoints
     }
 
     static async Task<Results<Ok<FacilityDTO>, NotFound>> GetFacilityByCoursePointId(
-        Guid id, FacilitiesService facilities, FacilityDbContext storage, CancellationToken cancellationToken)
+        Guid id, FacilitiesService facilities, FacilityDbContext storage, TimeProvider clock, CancellationToken cancellationToken)
     {
         if (!await storage.Set<CoursePoint>().AnyAsync(point => point.Id == id, cancellationToken))
             return TypedResults.NotFound();
         var facility = await facilities.FacilityByCoursePoint(id, cancellationToken);
         return facility is null
             ? TypedResults.NotFound()
-            : TypedResults.Ok(new FacilityDTO
-            {
-                Id = facility.Id,
-                Name = facility.Name,
-                TimeZone = facility.TimeZone,
-                LiveTiming = facility.LiveTiming,
-                Layouts = facility.Layouts.Select(layout => layout.Id).ToList()
-            });
+            : TypedResults.Ok(await FacilityEndpoints.ToDtoAsync(storage, clock, facility, cancellationToken));
     }
 
     static async Task<Results<Ok<CoursePointDTO>, NotFound>> GetCoursePointById(

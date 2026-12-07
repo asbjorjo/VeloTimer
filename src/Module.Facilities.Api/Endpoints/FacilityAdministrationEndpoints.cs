@@ -40,6 +40,18 @@ internal static class FacilityAdministrationEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithDescription("Sets whether the facility runs the layout over [ValidFromUtc, ValidToUtc). Statistics recompute results in the interval.");
+        var sports = endpoints.MapGroup("/facility/{facilityId:guid}/sports")
+            .RequireAuthorization(AccessPolicies.Facilities)
+            .AddEndpointFilter(FacilityAccess.RequireFacilityManage).ProducesProblem(StatusCodes.Status403Forbidden);
+        sports.MapGet("", GetSports).WithName("GetFacilitySports")
+            .Produces<IReadOnlyList<FacilitySportAssignmentDTO>>().Produces(StatusCodes.Status404NotFound)
+            .WithDescription("The facility's sport assignments in start order. Time no assignment covers counts as TrackCycling.");
+        sports.MapPut("", SetSport).WithName("SetFacilitySport")
+            .Produces<SetFacilitySportResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithDescription("Sets the facility's sport over [ValidFromUtc, ValidToUtc), trimming or splitting the assignments around it. One sport per facility at any instant. Statistics recompute results in the interval.");
         endpoints.MapPut("/coursepoint/{id:guid}/timing-link", SetTimingLink)
             .RequireAuthorization(AccessPolicies.TimingLink).AddEndpointFilter<AdministrationDependencyFilter>()
             .AddEndpointFilter(FacilityAccess.RequireCoursePointTimingLink).ProducesProblem(StatusCodes.Status403Forbidden)
@@ -154,6 +166,40 @@ internal static class FacilityAdministrationEndpoints
         catch (Exception exception) when (IsAssociationConstraintFailure(exception))
         {
             return Conflict("The layout's assignments changed concurrently; reload and try again.");
+        }
+    }
+
+    private static async Task<Results<Ok<IReadOnlyList<FacilitySportAssignmentDTO>>, NotFound>> GetSports(Guid facilityId,
+        FacilityDbContext storage, CancellationToken cancellationToken)
+    {
+        if (!await storage.Set<Facility>().AnyAsync(facility => facility.Id == facilityId, cancellationToken)) return TypedResults.NotFound();
+        return TypedResults.Ok(await new FacilitySportService(storage).HistoryAsync(facilityId, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<SetFacilitySportResponse>, NotFound, ProblemHttpResult>> SetSport(Guid facilityId,
+        SetFacilitySportRequest request, FacilityDbContext storage, [FromServices] ICourseConfigEventPublisher publisher,
+        HybridCache cache, IOutputCacheStore output, ICacheInvalidationOperations invalidation, ILogger<FacilityDbContext> logger,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var edit = await new FacilitySportService(storage).SetAsync(facilityId, request, DateTimeOffset.UtcNow, publisher.EnqueueAsync,
+                cancellationToken);
+            if (edit.ChangeId.HasValue)
+                await FacilitiesOutputCache.InvalidateRelationshipsWithOperationsAsync(cache, output, logger, invalidation);
+            return TypedResults.Ok(new SetFacilitySportResponse(edit.ChangeId, edit.Assignments));
+        }
+        catch (KeyNotFoundException)
+        {
+            return TypedResults.NotFound();
+        }
+        catch (CourseConfigurationValidationException exception)
+        {
+            return Invalid(exception.Message);
+        }
+        catch (Exception exception) when (IsAssociationConstraintFailure(exception))
+        {
+            return Conflict("The facility's sport changed concurrently; reload and try again.");
         }
     }
 
