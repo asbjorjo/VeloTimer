@@ -10,7 +10,7 @@
 
 <PageTitle>@Title</PageTitle>
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
-    <PageHeader Title="@Title" Subtitle="@(_rider is null ? L["PersonalBestsDescription"] : L["CoachPersonalBestsDescription"])">
+    <PageHeader Title="@Title" Subtitle="@(_rider is null ? L[Site.Key("PersonalBestsDescription")] : L["CoachPersonalBestsDescription"])">
         <Actions>
             <CoachRiderSwitcher Riders="_coached" Selected="_rider" SelectedChanged="RiderChanged" />
         </Actions>
@@ -38,7 +38,7 @@
     else
     {
         <div class="vt-tiles" data-testid="personal-totals">
-            <StatTile Label="@L["PersonalLapCount"]" TestId="lap-count"
+            <StatTile Label="@L[Site.Key("PersonalLapCount")]" TestId="lap-count"
                       Value="@(_bests.LapCount is { } laps ? laps.ToString("N0", Display.NumberCulture) : "-")" />
             <StatTile Label="@L["PersonalLapDistance"]" TestId="lap-distance"
                       Value="@(_bests.LapDistanceMetres is { } metres ? Display.Distance(metres, "N0") : "-")" />

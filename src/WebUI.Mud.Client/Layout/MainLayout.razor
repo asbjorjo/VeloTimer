@@ -8,7 +8,7 @@
 @inject ThemeState ThemeState
 @implements IDisposable
 
-<MudThemeProvider Theme="VeloTimeTheme.Theme" IsDarkMode="ThemeState.IsDark" />
+<MudThemeProvider Theme="VeloTimeTheme.For(Site.Sport)" IsDarkMode="ThemeState.IsDark" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
@@ -35,7 +35,7 @@
         <nav class="d-none d-md-flex gap-1" aria-label="@L["MainNavigation"]">
             <MudButton Href="./" Class="@AreaClass(AppArea.Results)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.Results)">@L["AreaResults"]</MudButton>
             <AuthorizeView>
-                <MudButton Href="sessions" Class="@AreaClass(AppArea.MyRiding)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.MyRiding)">@L["AreaMyRiding"]</MudButton>
+                <MudButton Href="sessions" Class="@AreaClass(AppArea.MyRiding)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.MyRiding)">@L[Site.Key("AreaMyRiding")]</MudButton>
             </AuthorizeView>
             @if (_canAdminister)
             {
@@ -47,6 +47,7 @@
         <NotificationBell />
         @* Language and theme live in the menu drawer on phones, so the bar keeps room for the account menu. *@
         <div class="d-none d-sm-flex align-center">
+            @if (_area != AppArea.Admin) { <SportSwitcher IsAppBar="true" /> }
             <LanguageSelector IsAppBar="true" />
             <MudMenu Icon="@ThemeIcon" Color="Color.Inherit" aria-label="@L["ThemeMode"]" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
                 <MudMenuItem Icon="@Icons.Material.Filled.BrightnessAuto" OnClick="@(() => SetTheme(ThemeState.System))">@L["ThemeSystem"]@Check(ThemeState.System)</MudMenuItem>
@@ -192,6 +193,9 @@
         (AdministrationPolicies.Displays, "admin/displays"),
         (AdministrationPolicies.Access, "admin/access"),
     ];
+
+    /// <summary>The visit's sport; the palette follows it (an ice palette on skating hosts).</summary>
+    [CascadingParameter] public SiteSport Site { get; set; } = SiteSport.Default;
 
     private bool _drawerOpen;
     private AppArea _area;

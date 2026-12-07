@@ -17,7 +17,7 @@
                    ValueChanged="FacilityChanged" Label="@L["Facility"]" Variant="Variant.Outlined" Dense="true"
                    Disabled="@_loadingFacilities">
             <MudSelectItem T="string" Value="@string.Empty">@L["HallOfFameAllFacilities"]</MudSelectItem>
-            @foreach (var facility in _facilities)
+            @foreach (var facility in _facilities.Where(f => f.Sport == Site.Sport || f.Id == _request.FacilityId))
             {
                 <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.PickerName(L)</MudSelectItem>
             }
@@ -159,7 +159,8 @@
         {
             try
             {
-                categories = await Statistics.GetHallOfFameCategoriesAsync(facilityId, cancellationToken: _lifetime.Token);
+                // All facilities show the site's sport; one facility shows its own.
+                categories = await Statistics.GetHallOfFameCategoriesAsync(facilityId, facilityId is null ? Site.Name : null, _lifetime.Token);
                 _categoriesByFacility[key] = categories;
             }
             catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
@@ -167,7 +168,7 @@
             {
                 // Keep today's track cycling tabs; the boards still answer for any slug.
                 Logger.LogWarning(exception, "Hall of Fame categories could not be loaded.");
-                categories = new HallOfFameCategoriesDTO("TrackCycling", HallOfFameQuery.Categories);
+                categories = new HallOfFameCategoriesDTO(facilityId is null ? Site.Name : "TrackCycling", HallOfFameQuery.Categories);
             }
         }
         _sport = categories.Sport;

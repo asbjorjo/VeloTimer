@@ -42,6 +42,7 @@
     <None Include="..\WebUI.Mud.Client\Resources\SharedResource*.resx" Link="Resources\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\WebUI.Mud\Components\App.razor" Link="Fixtures\App.razor" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\WebUI.Mud\wwwroot\language.js" Link="Fixtures\language.js" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\WebUI.Mud\wwwroot\sport.js" Link="Fixtures\sport.js" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Ui.Tokens\wwwroot\theme.js" Link="Fixtures\theme.js" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

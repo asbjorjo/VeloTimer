@@ -13,7 +13,7 @@
         <MudNavLink Href="results" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Leaderboard">@L["AllResultsNav"]</MudNavLink>
         <MudNavLink Href="hall-of-fame" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.WorkspacePremium">@L["HallOfFame"]</MudNavLink>
         <AuthorizeView>
-            <div class="vt-rail-heading">@L["AreaMyRiding"]</div>
+            <div class="vt-rail-heading">@L[Site.Key("AreaMyRiding")]</div>
             <MudNavLink Href="live" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Timer">@L["LiveTitle"]</MudNavLink>
             <MudNavLink Href="sessions" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.DirectionsBike">@L["MySessions"]</MudNavLink>
             <MudNavLink Href="personal-bests" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.EmojiEvents">@L["PersonalBestsTitle"]</MudNavLink>
@@ -76,6 +76,7 @@
         <div class="vt-rail-heading">@L["LanguageAndTheme"]</div>
         <div class="vt-drawer-settings">
             <LanguageSelector />
+            <SportSwitcher />
             <div class="vt-theme-switch" role="group" aria-label="@L["ThemeMode"]">
                 @foreach (var (mode, icon, label) in ThemeModes)
                 {
@@ -96,6 +97,8 @@
 </MudNavMenu>
 
 @code {
+    [CascadingParameter] public global::VeloTime.WebUI.Mud.Client.Services.SiteSport Site { get; set; } = global::VeloTime.WebUI.Mud.Client.Services.SiteSport.Default;
+
     private static readonly string[] TimingPolicies =
         [AdministrationPolicies.Installations, AdministrationPolicies.TimingView, AdministrationPolicies.TranspondersSeen, AdministrationPolicies.Timing];
     private static readonly string[] StatisticsPolicies = [AdministrationPolicies.EntriesModerate, AdministrationPolicies.Statistics];

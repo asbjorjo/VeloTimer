@@ -391,8 +391,12 @@ public sealed class DisplaySettingsBrowserHostTests
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
             var culture = Context?.Features.Get<Microsoft.AspNetCore.Localization.IRequestCultureFeature>()?.RequestCulture.UICulture.Name == "nb-NO" ? "nb-NO" : "en";
+            var site = VeloTime.WebUI.Mud.Client.Services.SiteSport.Resolve(
+                Context?.Request.Cookies[VeloTime.WebUI.Mud.Client.Services.SiteSport.Cookie],
+                Context?.Request.Headers[VeloTime.WebUI.Mud.Client.Services.SiteSport.Header].ToString(), null);
             builder.OpenElement(0, "html");
             builder.AddAttribute(1, "lang", culture);
+            builder.AddAttribute(1, "data-vt-sport", site.Skating ? "skating" : "cycling");
             builder.OpenElement(2, "head");
             builder.AddMarkupContent(3, """
                 <meta charset="utf-8"><base href="/"><title>VeloTime display settings harness (TEST ONLY)</title>
@@ -406,6 +410,8 @@ public sealed class DisplaySettingsBrowserHostTests
             builder.CloseElement();
             builder.OpenElement(4, "body");
             builder.OpenComponent<Routes>(5);
+            builder.AddComponentParameter(5, nameof(Routes.Sport), site.Sport);
+            builder.AddComponentParameter(5, nameof(Routes.HostSport), site.HostSport);
             builder.AddComponentRenderMode(new InteractiveServerRenderMode(prerender: false));
             builder.CloseComponent();
             // Test-only language bridge: cookie-backed, same contract as language.js state/select.
@@ -420,6 +426,7 @@ public sealed class DisplaySettingsBrowserHostTests
                   }
                 };
                 </script>
+                <script src="/sport.js"></script>
                 <script src="/_content/MudBlazor/MudBlazor.min.js"></script>
                 <script src="/_framework/blazor.web.js"></script>
                 """);

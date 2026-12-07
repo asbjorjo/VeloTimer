@@ -137,8 +137,8 @@ public sealed class StatisticsTableRenderingTests
         Assert.DoesNotContain("Best times - last 30 days", html);
 
         // The Most laps tile reads the lap-totals query for today only (open end, so Statistics can reuse it), by lap count,
-        // and sits among Today's best right after the lap item.
-        Assert.Equal(new VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsRequest(null, activityFrom!.Value, null, 10, VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsMeasure.Laps), lapRequest);
+        // and sits among Today's best right after the lap item. All facilities means those of the site's sport.
+        Assert.Equal(new VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsRequest(null, activityFrom!.Value, null, 10, VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsMeasure.Laps, "TrackCycling"), lapRequest);
         Assert.Contains("data-testid=\"today-most-laps\"", html);
         Assert.Contains("Most laps", html);
         Assert.Contains("1,234<span class=\"vt-stat-unit\">laps</span>", html);
