@@ -5,7 +5,7 @@ namespace VeloTime.Module.Export;
 
 /// <summary>
 /// Writes an <see cref="ExportActivity"/> as a FIT activity file (Garmin FIT SDK): file id, timer events around each
-/// pause, one record per passing, laps, one session (cycling, track cycling) and the activity. No positions, heart
+/// pause, one record per passing, laps, one session (sport and sub-sport from <see cref="ExportSport"/>) and the activity. No positions, heart
 /// rate, power or cadence.
 /// </summary>
 public static class FitActivityWriter
@@ -14,6 +14,7 @@ public static class FitActivityWriter
 
     public static byte[] Write(ExportActivity activity)
     {
+        var sport = ExportSport.For(activity.Sport);
         using var stream = new MemoryStream();
         var encoder = new Encode(ProtocolVersion.V20);
         encoder.Open(stream);
@@ -60,8 +61,8 @@ public static class FitActivityWriter
             mesg.SetEvent(Event.Lap);
             mesg.SetEventType(EventType.Stop);
             mesg.SetLapTrigger(LapTrigger.Distance);
-            mesg.SetSport(Sport.Cycling);
-            mesg.SetSubSport(SubSport.TrackCycling);
+            mesg.SetSport(sport.Sport);
+            mesg.SetSubSport(sport.SubSport);
             mesg.SetIntensity(Intensity.Active);
             mesg.SetTotalElapsedTime((float)lap.ElapsedTime.TotalSeconds);
             mesg.SetTotalTimerTime((float)lap.ElapsedTime.TotalSeconds);
@@ -80,8 +81,8 @@ public static class FitActivityWriter
         session.SetEvent(Event.Session);
         session.SetEventType(EventType.Stop);
         session.SetTrigger(SessionTrigger.ActivityEnd);
-        session.SetSport(Sport.Cycling);
-        session.SetSubSport(SubSport.TrackCycling);
+        session.SetSport(sport.Sport);
+        session.SetSubSport(sport.SubSport);
         session.SetTotalElapsedTime((float)activity.ElapsedTime.TotalSeconds);
         session.SetTotalTimerTime((float)activity.TimerTime.TotalSeconds);
         session.SetTotalDistance((float)activity.DistanceMetres);

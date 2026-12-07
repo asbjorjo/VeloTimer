@@ -66,6 +66,6 @@ public static class ExportActivityBuilder
 
         var end = ordered.Count > 0 ? ordered[^1].TimeEnd.ToUniversalTime() : session.TimeEnd.ToUniversalTime();
         CloseLap(end);
-        return new ExportActivity(session.Id, start, end, timer, distance, maxSpeed, records, laps, pauses, samples.Truncated);
+        return new ExportActivity(session.Id, start, end, timer, distance, maxSpeed, records, laps, pauses, samples.Truncated, session.Sport);
     }
 }

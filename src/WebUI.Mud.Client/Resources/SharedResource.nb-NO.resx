@@ -65,6 +65,26 @@
   <data name="SportType_InlineSkating" xml:space="preserve"><value>Rulleskøyter</value></data>
   <data name="SportType_Running" xml:space="preserve"><value>Løping</value></data>
   <data name="SportType_Other" xml:space="preserve"><value>Annet</value></data>
+  <data name="SportParticipant_TrackCycling" xml:space="preserve"><value>Rytter</value></data>
+  <data name="SportParticipants_TrackCycling" xml:space="preserve"><value>Ryttere</value></data>
+  <data name="SportParticipant_RoadCircuitCycling" xml:space="preserve"><value>Rytter</value></data>
+  <data name="SportParticipants_RoadCircuitCycling" xml:space="preserve"><value>Ryttere</value></data>
+  <data name="SportParticipant_Bmx" xml:space="preserve"><value>Rytter</value></data>
+  <data name="SportParticipants_Bmx" xml:space="preserve"><value>Ryttere</value></data>
+  <data name="SportParticipant_MountainBike" xml:space="preserve"><value>Rytter</value></data>
+  <data name="SportParticipants_MountainBike" xml:space="preserve"><value>Ryttere</value></data>
+  <data name="SportParticipant_LongTrackSkating" xml:space="preserve"><value>Skøyteløper</value></data>
+  <data name="SportParticipants_LongTrackSkating" xml:space="preserve"><value>Skøyteløpere</value></data>
+  <data name="SportParticipant_ShortTrackSkating" xml:space="preserve"><value>Skøyteløper</value></data>
+  <data name="SportParticipants_ShortTrackSkating" xml:space="preserve"><value>Skøyteløpere</value></data>
+  <data name="SportParticipant_InlineSkating" xml:space="preserve"><value>Skøyteløper</value></data>
+  <data name="SportParticipants_InlineSkating" xml:space="preserve"><value>Skøyteløpere</value></data>
+  <data name="SportParticipant_Running" xml:space="preserve"><value>Løper</value></data>
+  <data name="SportParticipants_Running" xml:space="preserve"><value>Løpere</value></data>
+  <data name="SportParticipant_Other" xml:space="preserve"><value>Utøver</value></data>
+  <data name="SportParticipants_Other" xml:space="preserve"><value>Utøvere</value></data>
+  <data name="TodayParticipants" xml:space="preserve"><value>{0} i dag</value></data>
+  <data name="YesterdayParticipants" xml:space="preserve"><value>{0} i går</value></data>
   <data name="HallOfFameDescription" xml:space="preserve"><value>De ti beste offentlige profilene gjennom tidene. Bare gyldige resultater teller.</value></data>
   <data name="HallOfFameLap" xml:space="preserve"><value>Runde</value></data>
   <data name="HallOfFameLapCount" xml:space="preserve"><value>Antall runder</value></data>
@@ -953,9 +973,6 @@
   <data name="TodayOnTrackHelp" xml:space="preserve">
     <value>Passerte en tidtakingssløyfe de siste {0} min</value>
   </data>
-  <data name="TodayRiders" xml:space="preserve">
-    <value>Ryttere i dag</value>
-  </data>
   <data name="TodaySessions" xml:space="preserve">
     <value>Økter i dag</value>
   </data>
@@ -1207,7 +1224,6 @@
   <data name="ScreenPeriodAllTime" xml:space="preserve"><value>Alle tider</value></data>
   <data name="ScreenPeriodLastNDays" xml:space="preserve"><value>Siste {0} dager</value></data>
   <data name="ScreenPeriodFixedWindow" xml:space="preserve"><value>{0} – {1}</value></data>
-  <data name="ScreenColumnRider" xml:space="preserve"><value>Rytter</value></data>
   <data name="ScreenColumnTime" xml:space="preserve"><value>Tid</value></data>
   <data name="ScreenColumnSplit" xml:space="preserve"><value>Mellomtid</value></data>
   <data name="ScreenColumnClockTime" xml:space="preserve"><value>Kl.</value></data>
@@ -1221,7 +1237,6 @@
   <data name="ScreenActivity" xml:space="preserve"><value>Aktivitet</value></data>
   <data name="ScreenActivityOnTrack" xml:space="preserve"><value>På banen nå</value></data>
   <data name="ScreenActivitySessions" xml:space="preserve"><value>Økter</value></data>
-  <data name="ScreenActivityRiders" xml:space="preserve"><value>Ryttere</value></data>
   <data name="ScreenActivityDistance" xml:space="preserve"><value>Distanse</value></data>
   <data name="ScreenNoResults" xml:space="preserve"><value>Ingen resultater ennå</value></data>
   <data name="ScreenNothingToShow" xml:space="preserve"><value>Ingenting å vise ennå</value></data>
@@ -1633,17 +1648,16 @@
   <data name="TodayMostLapsTied" xml:space="preserve"><value>{0} +{1}</value></data>
   <data name="TodayShowingYesterday" xml:space="preserve"><value>Ingen aktivitet ennå i dag, så her vises i går. Dagens resultater dukker opp her så snart noen sykler.</value></data>
   <data name="YesterdayFastest" xml:space="preserve"><value>Raskest i går</value></data>
-  <data name="YesterdayRiders" xml:space="preserve"><value>Ryttere i går</value></data>
   <data name="YesterdaySessions" xml:space="preserve"><value>Økter i går</value></data>
   <data name="YesterdayDistance" xml:space="preserve"><value>Distanse i går</value></data>
   <data name="YesterdayBest" xml:space="preserve"><value>Gårsdagens beste</value></data>
   <data name="LiveTitle" xml:space="preserve"><value>Direkte</value></data>
-  <data name="LiveDescription" xml:space="preserve"><value>Rundetidene dine mens du sykler. Åpne siden på mobilen, eller la en trener holde den ved banen.</value></data>
-  <data name="LiveSince" xml:space="preserve"><value>sykler siden {0}</value></data>
+  <data name="LiveDescription" xml:space="preserve"><value>Rundetidene dine mens du er på banen. Åpne siden på mobilen, eller la en trener holde den ved banen.</value></data>
+  <data name="LiveSince" xml:space="preserve"><value>på banen siden {0}</value></data>
   <data name="LiveConnected" xml:space="preserve"><value>Direkte</value></data>
   <data name="LiveReconnecting" xml:space="preserve"><value>Kobler til igjen</value></data>
   <data name="LiveIdle" xml:space="preserve"><value>Du er ikke på banen akkurat nå</value></data>
-  <data name="LiveIdleHelp" xml:space="preserve"><value>Sykle med transponderen din, så dukker rundene opp her i løpet av sekunder. Siden holder seg åpen og fanger opp neste økt.</value></data>
+  <data name="LiveIdleHelp" xml:space="preserve"><value>Gå på banen med transponderen din, så dukker rundene opp her i løpet av sekunder. Siden holder seg åpen og fanger opp neste økt.</value></data>
   <data name="LiveLast" xml:space="preserve"><value>Siste</value></data>
   <data name="LiveBest" xml:space="preserve"><value>Beste i økta</value></data>
   <data name="LiveSinceLastPassing" xml:space="preserve"><value>Siden siste passering</value></data>

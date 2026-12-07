@@ -92,7 +92,7 @@
         <div class="vt-live-callouts">
             <MudSwitch T="bool" Value="_settings.Enabled" ValueChanged="CalloutsChanged" Color="Color.Primary" Disabled="@(!_speech)"
                        Label="@L["LiveCalloutsEnabled"]" data-testid="live-callouts-enabled" />
-            <MudSelect T="RiderLiveCalloutFormat" Value="_settings.Format" ValueChanged="FormatChanged" Label="@L["LiveCalloutFormat"]"
+            <MudSelect T="RiderLiveCalloutFormat" Value="CalloutFormat" ValueChanged="FormatChanged" Label="@L["LiveCalloutFormat"]"
                        Variant="Variant.Outlined" Dense="true" Disabled="@(!_speech)" Class="vt-select-wide">
                 <MudSelectItem T="RiderLiveCalloutFormat" Value="RiderLiveCalloutFormat.Short">@L["LiveCalloutShort"]</MudSelectItem>
                 <MudSelectItem T="RiderLiveCalloutFormat" Value="RiderLiveCalloutFormat.Full">@L["LiveCalloutFull"]</MudSelectItem>
@@ -129,8 +129,11 @@
     private string _facilityName = "";
     private Guid? _facilityId;
 
-    /// <summary>Per-device callout settings (browser storage), off until the rider turns them on.</summary>
-    private sealed record CalloutSettings(bool Enabled = false, RiderLiveCalloutFormat Format = RiderLiveCalloutFormat.Short, Guid? Source = null);
+    /// <summary>Per-device callout settings (browser storage), off until the rider turns them on. No format yet means
+    /// the session sport's default.</summary>
+    private sealed record CalloutSettings(bool Enabled = false, RiderLiveCalloutFormat? Format = null, Guid? Source = null);
+
+    private RiderLiveCalloutFormat CalloutFormat => _settings.Format ?? RiderLiveCallout.DefaultFormat(_view.Session?.Sport);
 
     private string Title => _rider is null ? L["LiveTitle"] : L["LiveCoachTitle", RiderName];
 
@@ -264,11 +267,11 @@
         if (!_settings.Enabled || !_speech || _module is null) return;
         var latest = added.Select(id => _view.Find(_source, id)).OfType<RiderLiveTime>().MaxBy(t => t.TimeEnd);
         if (latest is null) return;
-        await SpeakAsync(RiderLiveCallout.Text(latest.Duration, _settings.Format, Display.NumberCulture));
+        await SpeakAsync(RiderLiveCallout.Text(latest.Duration, CalloutFormat, Display.NumberCulture));
     }
 
     private Task TestCallout() =>
-        SpeakAsync(RiderLiveCallout.Text(_view.Best(_source)?.Duration ?? TimeSpan.FromSeconds(22.2), _settings.Format, Display.NumberCulture));
+        SpeakAsync(RiderLiveCallout.Text(_view.Best(_source)?.Duration ?? TimeSpan.FromSeconds(22.2), CalloutFormat, Display.NumberCulture));
 
     private async Task SpeakAsync(string text)
     {

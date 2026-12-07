@@ -65,6 +65,26 @@
   <data name="SportType_InlineSkating" xml:space="preserve"><value>Inline skating</value></data>
   <data name="SportType_Running" xml:space="preserve"><value>Running</value></data>
   <data name="SportType_Other" xml:space="preserve"><value>Other</value></data>
+  <data name="SportParticipant_TrackCycling" xml:space="preserve"><value>Rider</value></data>
+  <data name="SportParticipants_TrackCycling" xml:space="preserve"><value>Riders</value></data>
+  <data name="SportParticipant_RoadCircuitCycling" xml:space="preserve"><value>Rider</value></data>
+  <data name="SportParticipants_RoadCircuitCycling" xml:space="preserve"><value>Riders</value></data>
+  <data name="SportParticipant_Bmx" xml:space="preserve"><value>Rider</value></data>
+  <data name="SportParticipants_Bmx" xml:space="preserve"><value>Riders</value></data>
+  <data name="SportParticipant_MountainBike" xml:space="preserve"><value>Rider</value></data>
+  <data name="SportParticipants_MountainBike" xml:space="preserve"><value>Riders</value></data>
+  <data name="SportParticipant_LongTrackSkating" xml:space="preserve"><value>Skater</value></data>
+  <data name="SportParticipants_LongTrackSkating" xml:space="preserve"><value>Skaters</value></data>
+  <data name="SportParticipant_ShortTrackSkating" xml:space="preserve"><value>Skater</value></data>
+  <data name="SportParticipants_ShortTrackSkating" xml:space="preserve"><value>Skaters</value></data>
+  <data name="SportParticipant_InlineSkating" xml:space="preserve"><value>Skater</value></data>
+  <data name="SportParticipants_InlineSkating" xml:space="preserve"><value>Skaters</value></data>
+  <data name="SportParticipant_Running" xml:space="preserve"><value>Runner</value></data>
+  <data name="SportParticipants_Running" xml:space="preserve"><value>Runners</value></data>
+  <data name="SportParticipant_Other" xml:space="preserve"><value>Athlete</value></data>
+  <data name="SportParticipants_Other" xml:space="preserve"><value>Athletes</value></data>
+  <data name="TodayParticipants" xml:space="preserve"><value>{0} today</value></data>
+  <data name="YesterdayParticipants" xml:space="preserve"><value>{0} yesterday</value></data>
   <data name="HallOfFameDescription" xml:space="preserve"><value>All-time top ten public profiles. Only valid results count.</value></data>
   <data name="HallOfFameLap" xml:space="preserve"><value>Lap</value></data>
   <data name="HallOfFameLapCount" xml:space="preserve"><value>Lap count</value></data>
@@ -953,9 +973,6 @@
   <data name="TodayOnTrackHelp" xml:space="preserve">
     <value>Passed a timing loop in the last {0} min</value>
   </data>
-  <data name="TodayRiders" xml:space="preserve">
-    <value>Riders today</value>
-  </data>
   <data name="TodaySessions" xml:space="preserve">
     <value>Sessions today</value>
   </data>
@@ -1207,7 +1224,6 @@
   <data name="ScreenPeriodAllTime" xml:space="preserve"><value>All time</value></data>
   <data name="ScreenPeriodLastNDays" xml:space="preserve"><value>Last {0} days</value></data>
   <data name="ScreenPeriodFixedWindow" xml:space="preserve"><value>{0} – {1}</value></data>
-  <data name="ScreenColumnRider" xml:space="preserve"><value>Rider</value></data>
   <data name="ScreenColumnTime" xml:space="preserve"><value>Time</value></data>
   <data name="ScreenColumnSplit" xml:space="preserve"><value>Split</value></data>
   <data name="ScreenColumnClockTime" xml:space="preserve"><value>At</value></data>
@@ -1221,7 +1237,6 @@
   <data name="ScreenActivity" xml:space="preserve"><value>Activity</value></data>
   <data name="ScreenActivityOnTrack" xml:space="preserve"><value>On track now</value></data>
   <data name="ScreenActivitySessions" xml:space="preserve"><value>Sessions</value></data>
-  <data name="ScreenActivityRiders" xml:space="preserve"><value>Riders</value></data>
   <data name="ScreenActivityDistance" xml:space="preserve"><value>Distance</value></data>
   <data name="ScreenNoResults" xml:space="preserve"><value>No results yet</value></data>
   <data name="ScreenNothingToShow" xml:space="preserve"><value>Nothing to show yet</value></data>
@@ -1633,17 +1648,16 @@
   <data name="TodayMostLapsTied" xml:space="preserve"><value>{0} +{1}</value></data>
   <data name="TodayShowingYesterday" xml:space="preserve"><value>No activity yet today, so this shows yesterday. Today’s results appear here as soon as someone rides.</value></data>
   <data name="YesterdayFastest" xml:space="preserve"><value>Fastest yesterday</value></data>
-  <data name="YesterdayRiders" xml:space="preserve"><value>Riders yesterday</value></data>
   <data name="YesterdaySessions" xml:space="preserve"><value>Sessions yesterday</value></data>
   <data name="YesterdayDistance" xml:space="preserve"><value>Distance yesterday</value></data>
   <data name="YesterdayBest" xml:space="preserve"><value>Yesterday’s best</value></data>
   <data name="LiveTitle" xml:space="preserve"><value>Live</value></data>
-  <data name="LiveDescription" xml:space="preserve"><value>Your lap times as you ride. Open this page on your phone or let a coach hold it trackside.</value></data>
-  <data name="LiveSince" xml:space="preserve"><value>riding since {0}</value></data>
+  <data name="LiveDescription" xml:space="preserve"><value>Your lap times while you are on track. Open this page on your phone or let a coach hold it trackside.</value></data>
+  <data name="LiveSince" xml:space="preserve"><value>on track since {0}</value></data>
   <data name="LiveConnected" xml:space="preserve"><value>Live</value></data>
   <data name="LiveReconnecting" xml:space="preserve"><value>Reconnecting</value></data>
   <data name="LiveIdle" xml:space="preserve"><value>You are not on the track right now</value></data>
-  <data name="LiveIdleHelp" xml:space="preserve"><value>Ride with your transponder and your laps show up here within seconds. The page stays open and picks up your next session.</value></data>
+  <data name="LiveIdleHelp" xml:space="preserve"><value>Go on track with your transponder and your laps show up here within seconds. The page stays open and picks up your next session.</value></data>
   <data name="LiveLast" xml:space="preserve"><value>Last</value></data>
   <data name="LiveBest" xml:space="preserve"><value>Best this session</value></data>
   <data name="LiveSinceLastPassing" xml:space="preserve"><value>Since last passing</value></data>

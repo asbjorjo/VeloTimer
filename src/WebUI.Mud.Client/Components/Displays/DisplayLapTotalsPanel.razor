@@ -15,7 +15,7 @@ else
             <div class="vt-display-table" role="table">
                 <div class="vt-display-row vt-display-row-head" role="row">
                     <span class="vt-display-cell vt-display-cell-rank" role="columnheader">#</span>
-                    <span class="vt-display-cell vt-display-cell-name" role="columnheader">@Format["ScreenColumnRider"]</span>
+                    <span class="vt-display-cell vt-display-cell-name" role="columnheader">@Format.Participant</span>
                     @if (Show(DisplayLapMeasure.Laps))
                     {
                         <span class="vt-display-cell vt-display-cell-laps@(Measure == DisplayLapMeasure.Laps ? " vt-display-cell-measure" : "")" role="columnheader">@Format["ScreenColumnLaps"]</span>

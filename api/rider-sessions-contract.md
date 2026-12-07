@@ -172,5 +172,6 @@ Stream events (`event:` type, `data:` one JSON object, camelCase like the REST r
 | `MaxSpeed` | Fastest sample; null when the session has no samples |
 | `ValidEntryCount` | Valid Simple and Multi entries in the session (all owners) |
 | `Items` | Items the rider has entries for, by item distance then name |
+| `Sport` | The facility's sport when the session started (Facilities `SportType` name, `TrackCycling` by default); the live page and exports follow it |
 
 Contracts are in `VeloTime.Module.Statistics.Interface.Data/RiderSessionDTO.cs` and `RiderLiveDTO.cs`.

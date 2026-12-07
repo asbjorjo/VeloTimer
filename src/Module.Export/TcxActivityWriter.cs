@@ -5,7 +5,7 @@ using System.Xml;
 namespace VeloTime.Module.Export;
 
 /// <summary>
-/// Writes an <see cref="ExportActivity"/> as a Garmin Training Center (TCX v2) activity: sport Biking, one Lap per
+/// Writes an <see cref="ExportActivity"/> as a Garmin Training Center (TCX v2) activity: sport from <see cref="ExportSport"/> (Biking, Running or Other), one Lap per
 /// lap with its trackpoints (time, cumulative distance, speed in the ActivityExtension), no positions. TCX has no
 /// timer pauses; a pause shows as the gap between two laps.
 /// </summary>
@@ -27,7 +27,7 @@ public static class TcxActivityWriter
             xml.WriteAttributeString("xmlns", "ns3", null, Ax);
             xml.WriteStartElement("Activities", Tcx);
             xml.WriteStartElement("Activity", Tcx);
-            xml.WriteAttributeString("Sport", "Biking");
+            xml.WriteAttributeString("Sport", ExportSport.For(activity.Sport).Tcx);
             xml.WriteElementString("Id", Tcx, Time(activity.Start));
 
             var records = activity.Records.OrderBy(r => r.Time).ToList();
