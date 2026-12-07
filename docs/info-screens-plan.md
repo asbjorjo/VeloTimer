@@ -106,6 +106,13 @@ tick, and there is no offline marker. The screen CSS gives every container unit 
 query for portrait stacking, so browsers without container queries still scale the full-viewport screen. No API or data
 change; see the [README](../README.md#info-screens).
 
+A basic screen reloads the whole document on every page turn, so it has no previous content to keep. WebUI therefore
+keeps the last content each slug rendered (screen documents and frames, in process, 12 h, forgotten on a 404) and,
+when the Displays read fails or times out, renders that instead of the unavailable page; the next page turn tries
+Displays again. A slug WebUI never rendered still gets the unavailable page. The script screen document falls back the
+same way. Facilities visibility reads wait at most 2 s for Facilities once a snapshot is known, then use it, so a
+slow Facilities cannot hold Displays or Statistics past the screens' timeouts.
+
 A disabled or unknown slug returns 404 with a plain VeloTime page. Every fetch records "last seen" per display in the cache, so admins can see that a screen is alive.
 
 **Layout that scales.** The frame root is a CSS size container and all display sizes use container units (`cqh`, `cqw`), so text and rows scale with the screen instead of breakpoints. Rows that don't fit are cut, never scrolled. New classes go in `velotime.css` as `vt-display-*`; no inline styles.
