@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.3.1"></a>
+## [2.3.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.3.1) (2026-12-07)
+
+### Bug Fixes
+
+* **statistics:** probe the Hall of Fame lap speed index without joins ([#351](https://www.github.com/asbjorjo/VeloTimer/issues/351)) ([f2f61f1](https://www.github.com/asbjorjo/VeloTimer/commit/f2f61f1ee2a2d1a0411920f6f937f72bba1e481c))
+* **statistics:** probe the Hall of Fame lap speed index without joins ([#353](https://www.github.com/asbjorjo/VeloTimer/issues/353)) ([d133f6d](https://www.github.com/asbjorjo/VeloTimer/commit/d133f6ddd132c140eda22ac60dd819c9e6207955))
+
 <a name="2.3.0"></a>
 ## [2.3.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.3.0) (2026-12-06)
 
