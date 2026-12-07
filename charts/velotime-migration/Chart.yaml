@@ -3,7 +3,7 @@ name: velotime-migration
 description: Velotime data migration jobs
 type: application
 version: 2.3.1
-appVersion: "2.3.1"
+appVersion: "2.4.0-alpha.1"
 dependencies:
   - name: velotime-users-migration
     version: 0.1.0
