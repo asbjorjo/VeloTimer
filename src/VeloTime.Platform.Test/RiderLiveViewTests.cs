@@ -123,6 +123,26 @@ public sealed class RiderLiveViewTests
     public void Callout_SpeaksPacingDigitsOrTheFullTime(double seconds, RiderLiveCalloutFormat format, string culture, string expected) =>
         Assert.Equal(expected, RiderLiveCallout.Text(TimeSpan.FromSeconds(seconds), format, CultureInfo.GetCultureInfo(culture)));
 
+    [Theory]
+    [InlineData("TrackCycling", RiderLiveCalloutFormat.Short)]
+    [InlineData("LongTrackSkating", RiderLiveCalloutFormat.Full)]
+    [InlineData("ShortTrackSkating", RiderLiveCalloutFormat.Full)]
+    [InlineData("Running", RiderLiveCalloutFormat.Short)]
+    [InlineData(null, RiderLiveCalloutFormat.Short)]
+    public void Callout_DefaultsToTheFullTimeWhereLapTimeComesFirst(string? sport, RiderLiveCalloutFormat expected) =>
+        Assert.Equal(expected, RiderLiveCallout.DefaultFormat(sport));
+
+    [Fact]
+    public void SessionEvent_CarriesTheSessionSport()
+    {
+        var view = new RiderLiveView();
+        var session = Guid.NewGuid();
+        view.Apply(Event(RiderLiveEvents.Session, new RiderLiveSessionStateDTO(Rider,
+            new RiderSessionSummaryDTO(session, Guid.NewGuid(), T0, T0.AddMinutes(5), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5),
+                1000, 11, 12, 1, [], "LongTrackSkating"))));
+        Assert.Equal("LongTrackSkating", view.Session!.Sport);
+    }
+
     private static RiderLiveMessage SessionEvent(Guid session) => Event(RiderLiveEvents.Session, new RiderLiveSessionStateDTO(Rider,
         new RiderSessionSummaryDTO(session, Guid.NewGuid(), T0, T0.AddMinutes(5), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5),
             1000, 11, 12, 1, [])));

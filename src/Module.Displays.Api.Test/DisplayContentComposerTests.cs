@@ -85,6 +85,17 @@ public sealed class DisplayContentComposerTests
     }
 
     [Fact]
+    public async Task CarriesTheFacilitySport()
+    {
+        SeedLatest();
+        fake.FacilitySport = "LongTrackSkating";
+
+        var content = await Composer().ComposeAsync(Saved(AllKinds()));
+
+        Assert.Equal("LongTrackSkating", content.Facility.Sport);
+    }
+
+    [Fact]
     public async Task ComposesEveryPanelKind()
     {
         SeedLatest();
@@ -93,7 +104,7 @@ public sealed class DisplayContentComposerTests
 
         Assert.Equal((DisplayId, 1L, "sola-arena", false), (content.Id, content.Version, content.Slug, content.IsPreview));
         Assert.Equal(Now, content.GeneratedAtUtc);
-        Assert.Equal(new DisplayContentFacilityDTO(FakeDependencies.FacilityId, "Sola Arena"), content.Facility);
+        Assert.Equal(new DisplayContentFacilityDTO(FakeDependencies.FacilityId, "Sola Arena", "TrackCycling"), content.Facility);
         Assert.Equal("Europe/Oslo", content.TimeZone);
         Assert.Equal([0, 1], content.Pages.Select(p => p.Order));
         Assert.Equal((display.Pages[1].Id!.Value, "Records", 20, DisplayPageLayout.Grid2x2),

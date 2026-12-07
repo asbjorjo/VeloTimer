@@ -131,7 +131,8 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
     private static Contracts.RiderSessionSummaryDTO Map(RiderSessionSummaryDTO session) => new(
         session.Id, session.FacilityId, session.TimeStart, session.TimeEnd, Duration(session.TimeOnTrack), Duration(session.MovingTime),
         session.DistanceMetres, session.AverageSpeed, session.MaxSpeed, session.ValidEntryCount,
-        session.Items.Select(item => new Contracts.RiderSessionItemDTO(item.StatisticsItemId, item.Name)).ToList());
+        session.Items.Select(item => new Contracts.RiderSessionItemDTO(item.StatisticsItemId, item.Name)).ToList(),
+        string.IsNullOrEmpty(session.Sport) ? "TrackCycling" : session.Sport);
 
     // NSwag carries TimeSpan as the invariant "c" string; zero is valid here (a session of one passing).
     internal static TimeSpan Duration(string? value) =>

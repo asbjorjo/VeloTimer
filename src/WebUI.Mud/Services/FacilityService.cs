@@ -32,7 +32,7 @@ namespace VeloTime.WebUI.Mud.Services
                     ? all.Select(facility => visible.Contains(facility.Id) ? facility : new FacilityView
                     {
                         Id = facility.Id, Name = facility.Name, TimeZone = facility.TimeZone, Installations = facility.Installations,
-                        LayoutId = facility.LayoutId, IsSelected = facility.IsSelected, WebsiteOff = true
+                        LayoutId = facility.LayoutId, IsSelected = facility.IsSelected, WebsiteOff = true, Sport = facility.Sport
                     }).ToArray()
                     : all.Where(facility => visible.Contains(facility.Id)).ToArray();
             }
@@ -110,7 +110,7 @@ namespace VeloTime.WebUI.Mud.Services
         private async Task<IEnumerable<FacilityView>> GetFacilityListAsync(CancellationToken token)
         {
             var f = await cache.GetPublicAsync(
-                "facility-list", "facility-view-v2", "all",
+                "facility-list", "facility-view-v3", "all",
                 async (IFacilitiesClient factoryClient, CancellationToken factoryToken) =>
                     FacilityLookupSnapshots.Facilities(await factoryClient.FacilityAllAsync(cancellationToken: factoryToken)),
                 [FacilitiesCacheTags.Relationships], token);
@@ -121,6 +121,7 @@ namespace VeloTime.WebUI.Mud.Services
                 Name = facility.Name,
                 TimeZone = facility.TimeZone,
                 LayoutId = facility.LayoutIds.ToArray(),
+                Sport = VeloTime.WebUI.Mud.Client.Services.SportWords.Parse(facility.Sport),
             }).OrderBy(facility => facility.Name).ToArray();
         }
 

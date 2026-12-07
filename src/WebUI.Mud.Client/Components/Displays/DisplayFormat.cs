@@ -17,8 +17,9 @@ public sealed class DisplayFormat
     private static readonly ResourceManager Resources =
         new("VeloTime.WebUI.Mud.Client.Resources.SharedResource", typeof(SharedResource).Assembly);
 
-    private DisplayFormat(DisplayLanguage language, TimeZoneInfo timeZone)
+    private DisplayFormat(DisplayLanguage language, TimeZoneInfo timeZone, VeloTime.Module.Facilities.Interface.Sports.SportType sport)
     {
+        Sport = sport;
         LanguageTag = language == DisplayLanguage.NorwegianBokmal ? "nb-NO" : "en";
         Culture = CultureInfo.GetCultureInfo(LanguageTag);
         TimeZone = timeZone;
@@ -29,10 +30,19 @@ public sealed class DisplayFormat
     public CultureInfo Culture { get; }
     /// <summary>The display's IANA zone; UTC when the host does not know it.</summary>
     public TimeZoneInfo TimeZone { get; }
+    /// <summary>The facility's sport; the participant words follow it.</summary>
+    public VeloTime.Module.Facilities.Interface.Sports.SportType Sport { get; }
 
-    public static DisplayFormat For(DisplayContentDTO content) => For(content.Language, content.TimeZone);
+    public static DisplayFormat For(DisplayContentDTO content) => For(content.Language, content.TimeZone, content.Facility?.Sport);
 
-    public static DisplayFormat For(DisplayLanguage language, string? timeZone) => new(language, Zone(timeZone));
+    public static DisplayFormat For(DisplayLanguage language, string? timeZone, string? sport = null) =>
+        new(language, Zone(timeZone), SportWords.Parse(sport));
+
+    /// <summary>"Rider" (or the sport's word) in the display language.</summary>
+    public string Participant => this[SportWords.ParticipantKey(Sport)];
+
+    /// <summary>"Riders" (or the sport's word) in the display language.</summary>
+    public string Participants => this[SportWords.ParticipantsKey(Sport)];
 
     private static TimeZoneInfo Zone(string? id) =>
         !string.IsNullOrWhiteSpace(id) && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) ? zone : TimeZoneInfo.Utc;

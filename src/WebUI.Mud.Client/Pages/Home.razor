@@ -2,6 +2,7 @@
 @inherits PresentationComponentBase
 @using Microsoft.AspNetCore.WebUtilities
 @using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.Module.Facilities.Interface.Sports
 @using VeloTime.WebUI.Mud.Client.ViewModel
 @inject IStatisticsService Statistics
 @inject IFacilityService Facilities
@@ -61,7 +62,7 @@
     <div class="vt-tiles" data-testid="today-activity">
         <StatTile Label="@L["TodayOnTrack"]" Value="@Count(_live?.ActiveNow)" Loading="@(_live is null)" Tone="@(_live?.ActiveNow > 0 ? StatusTone.Live : StatusTone.Neutral)"
                   Caption="@(_live is { } a ? L["TodayOnTrackHelp", (int)a.ActiveWindow.TotalMinutes].Value : null)" />
-        <StatTile Label="@L[_showingYesterday ? "YesterdayRiders" : "TodayRiders"]" Value="@Count(_activity?.Riders)" Loading="@(_activity is null)" Tone="StatusTone.Info" />
+        <StatTile Label="@L[_showingYesterday ? "YesterdayParticipants" : "TodayParticipants", SportWords.Participants(L, ShownSport)]" Value="@Count(_activity?.Riders)" Loading="@(_activity is null)" Tone="StatusTone.Info" />
         <StatTile Label="@L[_showingYesterday ? "YesterdaySessions" : "TodaySessions"]" Value="@Count(_activity?.Sessions)" Loading="@(_activity is null)" Tone="StatusTone.Info" />
         <StatTile Label="@L[_showingYesterday ? "YesterdayDistance" : "TodayDistance"]" Value="@(_activity is { } d ? Display.DistanceParts(d.DistanceMetres, "N0").Value : null)"
                   Unit="@(_activity is { } u ? Display.DistanceParts(u.DistanceMetres, "N0").Unit : null)" Loading="@(_activity is null)" />
@@ -152,6 +153,11 @@
     /// The zone "today" is counted in: the selected facility's zone, so a facility's day starts at its local
     /// midnight wherever the visitor is; with all facilities, the visitor's display zone.
     /// </summary>
+    /// <summary>The selected facility's sport, or the default sport across all facilities.</summary>
+    private SportType ShownSport => _facilityId is { } selected
+        ? _facilities.FirstOrDefault(f => f.Id == selected)?.Sport ?? SportProfiles.DefaultSport
+        : SportProfiles.DefaultSport;
+
     private TimeZoneInfo? DayZone => (_facilityId is { } id ? IanaTimeZones.Find(_facilities.FirstOrDefault(f => f.Id == id)?.TimeZone) : null) ?? Display.Zone;
 
     /// <summary>Start of today in <see cref="DayZone"/>, as a UTC instant.</summary>

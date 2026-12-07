@@ -252,8 +252,24 @@ public sealed class DisplayScreenTests
         Assert.Equal("Sesong 2026–2027", nb.Period(new(DisplayPeriodKind.Season, null, null, null, 2026, 2027)));
         // Summer time: 10:05 UTC is 12:05 in Oslo.
         Assert.Equal("12:05:09", en.ClockWithSeconds(new DateTimeOffset(2026, 7, 1, 10, 5, 9, TimeSpan.Zero)));
-        Assert.Equal("Rider", en["ScreenColumnRider"]);
-        Assert.Equal("Rytter", nb["ScreenColumnRider"]);
+        Assert.Equal("Rider", en.Participant);
+        Assert.Equal("Ryttere", nb.Participants);
+        var skating = DisplayFormat.For(DisplayLanguage.NorwegianBokmal, "Europe/Oslo", "LongTrackSkating");
+        Assert.Equal("Skøyteløper", skating.Participant);
+        Assert.Equal("Skøyteløpere", skating.Participants);
+        Assert.Equal("Rider", DisplayFormat.For(DisplayLanguage.English, null, "NotASport").Participant);
+    }
+
+    [Fact]
+    public void Format_HasParticipantWordsForEverySportInBothLanguages()
+    {
+        foreach (var language in new[] { DisplayLanguage.English, DisplayLanguage.NorwegianBokmal })
+            foreach (var sport in Enum.GetNames<VeloTime.Module.Facilities.Interface.Sports.SportType>())
+            {
+                var format = DisplayFormat.For(language, null, sport);
+                Assert.DoesNotContain("SportParticipant", format.Participant);
+                Assert.DoesNotContain("SportParticipant", format.Participants);
+            }
     }
 
     [Theory]
