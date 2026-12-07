@@ -341,6 +341,26 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
     }
 
     [Fact]
+    public void DummySchedule_SkatingProfileLapsTheOvalLoopsInOrder()
+    {
+        var skating = DummyProfile.For("Skating");
+        var all = DummySchedule.Between(T0, T0.AddHours(1), skating).ToList();
+
+        Assert.Equal(["oval-0", "oval-1", "oval-2", "oval-3"], all.Select(p => p.LoopId).Distinct().Order());
+        Assert.Empty(all.Select(p => p.TransponderId).Intersect(DummySchedule.Transponders));
+        // The fastest skater passes the finish every 30 s (give or take the jitter), a quarter lap between loops.
+        var fastest = all.Where(p => p.TransponderId == skating.Transponders[0]).ToList();
+        var finishes = fastest.Where(p => p.LoopId == "oval-0").Select(p => p.Time).ToList();
+        // Laps within a stint; the 20 minute break each hour is the one longer gap.
+        var gaps = finishes.Zip(finishes.Skip(1), (a, b) => (b - a).TotalSeconds).ToList();
+        Assert.All(gaps.Where(g => g < 600), g => Assert.InRange(g, 29, 31));
+        Assert.True(gaps.Count(g => g >= 600) <= 1);
+        Assert.Equal(["oval-0", "oval-1", "oval-2", "oval-3", "oval-0"],
+            fastest.SkipWhile(p => p.LoopId != "oval-0").Take(5).Select(p => p.LoopId));
+        Assert.Throws<InvalidOperationException>(() => DummyProfile.For("Curling"));
+    }
+
+    [Fact]
     public async Task DummySource_StopsAtTheCurrentTimeAndHonoursTheLoopFilter()
     {
         var clock = new FixedClock(T0.AddMinutes(30));

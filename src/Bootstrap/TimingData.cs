@@ -12,6 +12,20 @@ public static class TimingData
         AgentId = "velotimer-v1", TimingSystem = TimingSystem.MyLaps_X2, AgentStatus = AgentStatus.Active,
         Description = "VeloTimer v1 migration"
     };
+    /// <summary>The dev long track skating oval's P3 decoder; the dummy agent drives it with <c>Dummy:Profile=Skating</c>.</summary>
+    public static Installation OvalInstallation => new Installation
+    {
+        AgentId = "p3-oval-dev", TimingSystem = TimingSystem.MyLaps_P3, AgentStatus = AgentStatus.Active,
+        Description = "Dev ice oval (dummy agent, skating profile)"
+    };
+    /// <summary>Four loops 100 m apart on the 400 m oval; the system IDs are the skating dummy's loop IDs.</summary>
+    public static List<TimingPoint> OvalTimingPoints => new List<TimingPoint>
+    {
+        new TimingPoint{ Description = "Finish", SystemId = "oval-0" },
+        new TimingPoint{ Description = "100m", SystemId = "oval-1" },
+        new TimingPoint{ Description = "200m", SystemId = "oval-2" },
+        new TimingPoint{ Description = "300m", SystemId = "oval-3" }
+    };
     public static List<TimingPoint> timingPoints => new List<TimingPoint>
     {
         new TimingPoint{ Description = "Finish", SystemId = "0" },
