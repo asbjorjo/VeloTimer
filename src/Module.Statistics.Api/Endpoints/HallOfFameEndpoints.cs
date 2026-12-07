@@ -82,14 +82,9 @@ internal static class HallOfFameEndpoints
         List<HallOfFameTimeRow> times;
         if (request.Category == "lap" && !request.FacilityId.HasValue)
         {
-            var profiles = storage.Set<StatsProfile>().Where(profile => profile.IsPublic);
-            // Hall of Fame times never include derny-paced entries (lap totals still count them).
-            var speedEntries = entries.Where(entry => entry.Speed > 0 && entry.Speed <= double.MaxValue && !entry.DernyPaced);
-            var bestIds = profiles.Select(profile => speedEntries.Where(entry => entry.StatsProfileUserId == profile.UserId)
-                .OrderByDescending(entry => entry.Speed).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
-                .Select(entry => (Guid?)entry.Id)
-                .FirstOrDefault());
-            times = await storage.Set<StatisticsEntry>().AsNoTracking().Where(entry => bestIds.Contains(entry.Id))
+            var probe = await SpeedProbeAsync(storage, item.Key, facilities, cancellationToken);
+            if (probe is null) return new HallOfFameSnapshot { IsAvailable = true, Times = [] };
+            times = await storage.Set<StatisticsEntry>().AsNoTracking().Where(entry => probe.Contains(entry.Id))
                 .OrderByDescending(entry => entry.Speed).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
                 .Take(HallOfFameQuery.Limit)
                 .Select(entry => new HallOfFameTimeRow
@@ -113,6 +108,39 @@ internal static class HallOfFameEndpoints
                 .ToList();
         }
         return new HallOfFameSnapshot { IsAvailable = true, Times = times };
+    }
+
+    /// <summary>
+    /// Each public rider's fastest valid, unpaced entry of the item at the visible facilities, as entry ids. The probe
+    /// compares only columns of <c>ix_statistics_entry_hall_of_fame_speed</c> (item key, rider, speed DESC, time_end,
+    /// id) and the entry's facility key, with the item and facility keys resolved beforehand: a join inside the probe
+    /// (item by UUID, profile visibility, facility by UUID) loses the index order, and PostgreSQL then reads and sorts
+    /// each rider's whole history instead of stopping at the first row (seconds rather than milliseconds on millions
+    /// of laps). Returns null when no facility is visible.
+    /// </summary>
+    private static async Task<IQueryable<Guid?>?> SpeedProbeAsync(StatisticsDbContext storage, int itemKey,
+        FacilityScope facilities, CancellationToken cancellationToken)
+    {
+        // Hall of Fame times never include derny-paced entries (lap totals still count them).
+        var entries = storage.Set<StatisticsEntry>().AsNoTracking().Where(entry =>
+            entry.StatisticsItemKey == itemKey && entry.IsValid && !entry.DernyPaced &&
+            entry.Speed > 0 && entry.Speed <= double.MaxValue);
+        if (facilities.Visible is { } visible)
+        {
+            var ids = visible.ToList();
+            var keys = await storage.Set<StatisticsFacility>().AsNoTracking()
+                .Where(facility => ids.Contains(facility.Id)).Select(facility => facility.Key)
+                .ToListAsync(cancellationToken);
+            if (keys.Count == 0) return null;
+            // A residual filter on the probe: it walks past a rider's laps at hidden facilities.
+            entries = entries.Where(entry => keys.Contains(entry.FacilityKey));
+        }
+
+        return storage.Set<StatsProfile>().Where(profile => profile.IsPublic)
+            .Select(profile => entries.Where(entry => entry.StatsProfileUserId == profile.UserId)
+                .OrderByDescending(entry => entry.Speed).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
+                .Select(entry => (Guid?)entry.Id)
+                .FirstOrDefault());
     }
 
     /// <summary>
