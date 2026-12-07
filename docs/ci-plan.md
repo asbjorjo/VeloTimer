@@ -39,7 +39,7 @@ Cutover (before #103 merges, owner 2026-12-04):
 
 - `v2` is renamed to `develop`. PRs target it, it deploys to development, it builds `X.Y.Z-alpha.N`. Workflows, AGENTS.md, Dependabot and the infra `GitRepository` patch name `develop`; the `devel` ruleset covers `develop`. A version-named branch would read wrong once v3 exists.
 - `master` is production. It only moves through a promotion PR from `develop`, merged with a merge commit (the `main` ruleset allows only merge commits, and the merge commit takes the PR title as its subject). `git log --first-parent master` shows one merge per release; `develop` is 0 commits ahead after each release instead of growing by every squashed promotion (it was 803 ahead after 2.2.0, when promotions were squash merges). The push to `master` runs a stable versionize bump (`2.1.0` first), images, charts and a GitHub Release, then merges `master` back into `develop` so the release commit and csproj versions don't drift apart (a fast-forward when `develop` hasn't moved since the promotion).
-- Hotfixes: branch from `master`, PR into `master`, same back-merge.
+- Hotfixes: branch from `master`, PR into `master`, same back-merge, except that `develop` keeps its own prerelease versions (`2.4.0-alpha.N` after a `2.3.1` hotfix) and takes only the chart version and `master`'s CHANGELOG section. The `master` ruleset requires `ci / ci-ok`, which only the develop-push run reports, so a hotfix PR (which reports `ci-ok`) needs a bypass or `ci-ok` added to the ruleset.
 
 ## Workflow layout
 

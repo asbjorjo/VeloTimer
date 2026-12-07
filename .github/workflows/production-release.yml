@@ -144,10 +144,56 @@ jobs:
               *) return 1 ;;
             esac
           }
+          # A hotfix releases from master while develop is already on the next
+          # minor's prereleases (2.3.1 on master, 2.4.0-alpha.N on develop). Then
+          # develop keeps its own version files, which must match the latest tag
+          # reachable from develop (check-versions.sh); only the chart version
+          # (= last stable release) and master's CHANGELOG section come across.
+          is_hotfix() {
+            local develop_version develop_core
+            develop_version=$(grep -oP '(?<=<Version>)[^<]+' "$(git ls-files '*.csproj' | head -n 1)" | head -n 1)
+            develop_core="${develop_version%%-*}"
+            [ "$develop_core" != "$APP_VERSION" ] &&
+              [ "$(printf '%s\n%s\n' "$develop_core" "$APP_VERSION" | sort -V | tail -n 1)" = "$develop_core" ]
+          }
+          keep_develop_versions() {
+            git checkout origin/develop -- $(git ls-files '*.csproj' 'charts/*/Chart.yaml' 'charts/*/values.yaml' CHANGELOG.md)
+            for chart in charts/*/Chart.yaml; do
+              git show "origin/master:$chart" >/dev/null 2>&1 || continue
+              released=$(git show "origin/master:$chart" | grep -m1 '^version:' || true)
+              [ -n "$released" ] && sed -i "s/^version:.*/${released}/" "$chart"
+            done
+            # Insert master's section above the first older entry in develop's CHANGELOG.
+            git show origin/master:CHANGELOG.md | python3 -c '
+          import re, sys
+          version = sys.argv[1]
+          master = sys.stdin.read()
+          develop = open("CHANGELOG.md").read()
+          marker = f"<a name=\"{version}\"></a>"
+          if marker in develop or marker not in master:
+              sys.exit(0)
+          start = master.index(marker)
+          following = master.find("<a name=", start + len(marker))
+          section = master[start:following if following >= 0 else len(master)]
+          def key(v):
+              core, _, pre = v.partition("-")
+              return (tuple(int(x) for x in core.split(".")), pre == "", pre)
+          for match in re.finditer(r"<a name=\"([^\"]+)\"></a>", develop):
+              if key(match.group(1)) < key(version):
+                  develop = develop[:match.start()] + section + develop[match.start():]
+                  break
+          else:
+              develop = develop.rstrip("\n") + "\n\n" + section
+          open("CHANGELOG.md", "w").write(develop)
+          ' "$APP_VERSION"
+            git add -u
+          }
           for _ in 1 2 3; do
             git fetch --quiet origin master develop
             git checkout --quiet -B develop origin/develop
-            if ! git merge --no-edit -m "$message" origin/master; then
+            hotfix=false
+            if is_hotfix; then hotfix=true; fi
+            if ! git merge --no-commit origin/master; then
               others=""
               while IFS= read -r file; do
                 is_release_file "$file" || others="${others}${file}"$'\n'
@@ -165,6 +211,18 @@ jobs:
                 } >> "$GITHUB_STEP_SUMMARY"
                 echo "::error ::master did not merge cleanly into develop; see the job summary."
                 exit 1
+              fi
+              # Only release version files conflicted: redo the merge taking
+              # master's side for conflicting hunks; develop's other changes stay.
+              git merge --no-ff --no-commit -X theirs origin/master
+            fi
+            if [ "$hotfix" = true ]; then keep_develop_versions; fi
+            if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+              git commit --quiet --no-edit -m "$message"
+            fi
+            if git push origin HEAD:develop; then exit 0; fi
+          done
+          exit 1
               fi
               # Only release version files conflicted: redo the merge taking
               # master's side for conflicting hunks; develop's other changes stay.
