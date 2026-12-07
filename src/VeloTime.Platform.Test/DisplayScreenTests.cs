@@ -390,9 +390,14 @@ public sealed class DisplayScreenTests
             Assert.Contains($"\"code\":\"{DisplayErrorCodes.NotFound}\"", await frame.Content.ReadAsStringAsync());
         }
         api.Override = _ => throw new HttpRequestException("down");
-        using var outage = await client.GetAsync("/display/sample");
+        // A screen this WebUI never rendered (no last good content to stand in) gets the unavailable page.
+        using var outage = await client.GetAsync("/display/sample-dark");
         Assert.Equal(HttpStatusCode.ServiceUnavailable, outage.StatusCode);
         Assert.Equal("1", outage.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
+        // One it rendered keeps showing that content, still marked as VeloTime's.
+        using var stale = await client.GetAsync("/display/sample");
+        Assert.Equal(HttpStatusCode.OK, stale.StatusCode);
+        Assert.Equal("1", stale.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
     }
 
     [Fact]
@@ -674,6 +679,70 @@ public sealed class DisplayScreenTests
     }
 
     [Fact]
+    public async Task BasicScreen_DisplaysTimingOutRendersTheLastGoodContentInsteadOfAnUnavailablePage()
+    {
+        var (app, api) = await App();
+        await using var _ = app;
+        var client = app.GetTestClient();
+
+        var fresh = await client.GetStringAsync("/display/sample/basic/1");
+        Assert.Contains("<h1 class=\"vt-display-title\">This season</h1>", fresh);
+
+        // The Displays read times out (the reader's resilience timeout) or fails outright: the basic screen keeps
+        // turning its pages with the last content it rendered, and tries Displays again on every page.
+        foreach (var failure in new Func<Exception>[] { () => new Polly.Timeout.TimeoutRejectedException(), () => new HttpRequestException("down") })
+        {
+            api.Override = _ => throw failure();
+            var calls = api.Requests.Count;
+            using var stale = await client.GetAsync("/display/sample/basic/1");
+            var html = await stale.Content.ReadAsStringAsync();
+            Assert.Equal(HttpStatusCode.OK, stale.StatusCode);
+            Assert.Contains("<h1 class=\"vt-display-title\">This season</h1>", html);
+            Assert.Contains("content=\"12;url=/display/sample/basic/2\"", html);
+            Assert.DoesNotContain("Screen unavailable", html);
+            Assert.Equal(calls + 1, api.Requests.Count);
+            // Every page of the stored content is served, and the script screen document falls back too.
+            Assert.Contains("data-page=\"2\"", await client.GetStringAsync("/display/sample/basic/2"));
+            Assert.Contains("data-slug=\"sample\"", await client.GetStringAsync("/display/sample"));
+        }
+
+        // A screen that never loaded has nothing to stand in: the unavailable page as before.
+        using (var never = await client.GetAsync("/display/sample-dark/basic"))
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, never.StatusCode);
+            Assert.Contains("Screen unavailable", await never.Content.ReadAsStringAsync());
+        }
+
+        // Displays answering again: fresh content; a slug Displays no longer knows (deleted or disabled) is forgotten.
+        api.Override = null;
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/display/sample/basic")).StatusCode);
+        api.Override = request => request.RequestUri!.AbsolutePath.Contains("/content", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.NotFound)
+            : null;
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/display/sample/basic")).StatusCode);
+        api.Override = _ => throw new HttpRequestException("down");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync("/display/sample/basic")).StatusCode);
+    }
+
+    [Fact]
+    public void LastGoodContent_ExpiresAfterItsLifetime()
+    {
+        var clock = new MovableTime(Now);
+        var lastGood = new DisplayLastGoodContent(clock);
+        lastGood.Store(DisplaySamples.Content(Now));
+        clock.Now = Now + DisplayLastGoodContent.Lifetime;
+        Assert.NotNull(lastGood.Get("sample"));
+        clock.Now += TimeSpan.FromSeconds(1);
+        Assert.Null(lastGood.Get("sample"));
+    }
+
+    private sealed class MovableTime(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
     public void ScreenCss_EveryContainerUnitHasAViewportFallbackAndPortraitStacksWithoutContainerQueries()
     {
         var css = File.ReadAllText(Path.Combine(FindRepository(), "src", "Ui.Tokens", "wwwroot", "velotime-display.css"));
@@ -786,6 +855,7 @@ public sealed class DisplayScreenTests
             .ConfigurePrimaryHttpMessageHandler(() => api);
         builder.Services.AddScoped<DisplayContentReader>();
         builder.Services.AddSingleton<TimeProvider>(new FixedTime(Now.AddMinutes(5)));
+        builder.Services.AddSingleton<DisplayLastGoodContent>();
         var app = builder.Build();
         app.UseAuthentication(); app.UseAuthorization(); app.UseAntiforgery();
         app.MapDisplayScreenEndpoints();
