@@ -120,7 +120,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             sample.SpeedMetresPerSecond is { } speed && double.IsFinite(speed) ? speed : null, sample.FacilityId);
     }
 
-    private const string DefinitionsTag = "velotime:webui:statistics-definitions";
+    internal const string DefinitionsTag = "velotime:webui:statistics-definitions";
 
     public Task<Contracts.AdminStatisticsEntriesPageDTO> ListEntriesAsync(Contracts.GetAdminStatisticsEntriesRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {

@@ -50,10 +50,14 @@ public sealed class BestStatisticsServiceTests
             Assert.Equal(facilityId, args[0]);
             return new FacilityDTO { Id = facilityId, Name = "Arena" };
         });
-        using var cache = new WebUiCacheTestHost(facilities);
+        using var cache = new WebUiCacheTestHost(facilities, statistics);
         var service = new StatisticsService(statistics, cache.Cache);
 
         var rows = await service.GetBestResultsAsync(facilityId, from, to, cancellation.Token, "LongTrackSkating");
+        // Today refreshes best results every minute on every open page; item definitions are shared through the cache.
+        _ = await service.GetBestResultsAsync(facilityId, from, to, cancellation.Token, "LongTrackSkating");
+        Assert.Single(((PlatformServiceTests.TestProxy)(object)statistics).Calls,
+            call => call.Method.Name == nameof(IStatisticsClient.GetPublicStatisticsDiscoveryAsync));
 
         Assert.Equal(2, rows.Count);
         Assert.All(rows, row => Assert.Equal("Arena", row.FacilityName));
@@ -69,9 +73,12 @@ public sealed class BestStatisticsServiceTests
     [Fact]
     public async Task BestResults_EmptyDataDoesNotRequestFacilities()
     {
-        var statistics = PlatformServiceTests.TestProxy.Create<IStatisticsClient>((_, _) => new List<BestStatisticsResultDTO>());
+        var statistics = PlatformServiceTests.TestProxy.Create<IStatisticsClient>((method, _) =>
+            method.Name == nameof(IStatisticsClient.GetPublicStatisticsDiscoveryAsync)
+                ? new PublicStatisticsDiscoveryDTO { Items = [], Configurations = [], UnavailableConfigurations = [] }
+                : new List<BestStatisticsResultDTO>());
         var facilities = PlatformServiceTests.TestProxy.Create<IFacilitiesClient>((_, _) => throw new InvalidOperationException());
-        using var cache = new WebUiCacheTestHost(facilities);
+        using var cache = new WebUiCacheTestHost(facilities, statistics);
         Assert.Empty(await new StatisticsService(statistics, cache.Cache).GetBestResultsAsync());
     }
 
