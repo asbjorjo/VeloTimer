@@ -175,6 +175,7 @@ builder.Services.AddScoped<IAuthDebugService, AuthDebugService>();
 builder.Services.AddScoped<IFacilityService, FacilityService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<IRiderSessionService, RiderSessionService>();
+builder.Services.AddScoped<IRankingProfileService, RankingProfileService>();
 // The live stream stays open for hours: no resilience handler (its total timeout would end it) and no client timeout.
 // RemoveAllResilienceHandlers is experimental, but the only way to drop the default handler from one client.
 #pragma warning disable EXTEXP0001

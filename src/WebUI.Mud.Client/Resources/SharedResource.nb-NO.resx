@@ -1898,4 +1898,29 @@
   <data name="LiveTimingOffThisFacility" xml:space="preserve"><value>dette anlegget</value></data>
   <data name="LiveTimingOffHelp" xml:space="preserve"><value>Anlegget har slått av direktetider for nå. Rundene dine registreres fortsatt og vises i Mine økter.</value></data>
   <data name="LiveSquadTimingOff" xml:space="preserve"><value>Direkte tider av</value></data>
+  <data name="RankingGender" xml:space="preserve"><value>Kjønn</value></data>
+  <data name="RankingGenderFemale" xml:space="preserve"><value>Kvinner</value></data>
+  <data name="RankingGenderMale" xml:space="preserve"><value>Menn</value></data>
+  <data name="RankingGenderUnset" xml:space="preserve"><value>Ikke satt</value></data>
+  <data name="RankingGenderAll" xml:space="preserve"><value>Alle ryttere</value></data>
+  <data name="RankingAgeGroup" xml:space="preserve"><value>Aldersklasse</value></data>
+  <data name="RankingAgeGroupAll" xml:space="preserve"><value>Alle aldre</value></data>
+  <data name="AgeGroupU17" xml:space="preserve"><value>Under 17</value></data>
+  <data name="AgeGroupJunior" xml:space="preserve"><value>Junior (17–18)</value></data>
+  <data name="AgeGroupU23" xml:space="preserve"><value>U23 (19–22)</value></data>
+  <data name="AgeGroupSenior" xml:space="preserve"><value>Senior (23–29)</value></data>
+  <data name="AgeGroupMasters" xml:space="preserve"><value>Master {0}–{1}</value></data>
+  <data name="AgeGroupOver" xml:space="preserve"><value>Master {0}+</value></data>
+  <data name="RankingGroupNote" xml:space="preserve"><value>Bare ryttere som har oppgitt kjønn og fødselsår vises her, og hver tid teller med rytterens alder i året den ble kjørt.</value></data>
+  <data name="RankingGroupNoteSignIn" xml:space="preserve"><value>Logg inn og legg til dine under Konto, Personvern.</value></data>
+  <data name="RankingGroupNoteSettings" xml:space="preserve"><value>Legg til eller endre dine.</value></data>
+  <data name="RankingProfile" xml:space="preserve"><value>Rangering etter kjønn og alder</value></data>
+  <data name="RankingProfileHelp" xml:space="preserve"><value>Valgfritt. Brukes bare til å plassere deg i rangeringene etter kjønn og aldersklasse i Hall of Fame, og bare mens statistikken din er offentlig. Andre ser aldri fødselsåret ditt.</value></data>
+  <data name="RankingBirthYear" xml:space="preserve"><value>Fødselsår</value></data>
+  <data name="RankingAgeGroupThisYear" xml:space="preserve"><value>I år sykler du i {0}.</value></data>
+  <data name="RankingProfileLoadFailed" xml:space="preserve"><value>Rangeringsopplysningene dine kunne ikke lastes.</value></data>
+  <data name="RankingProfileSaved" xml:space="preserve"><value>Rangeringsopplysningene er lagret.</value></data>
+  <data name="RankingProfileSaveFailed" xml:space="preserve"><value>Rangeringsopplysningene dine kunne ikke lagres. Prøv igjen.</value></data>
+  <data name="RankingBirthYearInvalid" xml:space="preserve"><value>Skriv et fødselsår fra 1900 til i år, eller la feltet stå tomt.</value></data>
+  <data name="PrivacyStoredRanking" xml:space="preserve"><value>Kjønn og fødselsår, hvis du legger dem inn, for å plassere deg i rangeringene etter kjønn og aldersklasse. Andre ser bare at du er med i en klasse, aldri fødselsåret ditt.</value></data>
 </root>

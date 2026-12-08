@@ -4,10 +4,20 @@
     {
       "date": "2026-12-08",
       "title": {
-        "en": "Intermediate points: all or any",
-        "nb": "Mellompunkter: alle eller ett"
+        "en": "Hall of Fame by gender and age",
+        "nb": "Hall of Fame etter kjønn og alder"
       },
       "items": [
+        {
+          "audience": "everyone",
+          "en": "The Hall of Fame can now show women and men separately and by age group: under 17, junior, under 23, senior and masters in ten-year groups from 30. Each time counts at the rider's age in the year it was ridden.",
+          "nb": "Hall of Fame kan nå vise kvinner og menn hver for seg og etter aldersklasse: under 17, junior, U23, senior og master i tiårsklasser fra 30. Hver tid teller med rytterens alder i året den ble kjørt."
+        },
+        {
+          "audience": "riders",
+          "en": "To appear in these rankings, add your gender and birth year under Account, Privacy. Both are optional, and others never see your birth year.",
+          "nb": "For å komme med i disse rangeringene legger du inn kjønn og fødselsår under Konto, Personvern. Begge er valgfrie, og andre ser aldri fødselsåret ditt."
+        },
         {
           "audience": "admins",
           "en": "Statistics configurations with two or more required intermediate points can now count a result when it passes at least one of them, not only when it passes all of them in order. Pick the option under Required intermediate points when you edit a configuration.",
