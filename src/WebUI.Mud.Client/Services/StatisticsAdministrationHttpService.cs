@@ -37,6 +37,9 @@ public sealed class StatisticsAdministrationHttpService(HttpClient client) : ISt
     public async Task<IReadOnlyList<StatisticsConfigurationDTO>> GetConfigurationsAsync(CancellationToken cancellationToken = default) =>
         await client.GetFromJsonAsync<List<StatisticsConfigurationDTO>>($"{Root}/configurations", cancellationToken) ?? throw new InvalidDataException("The statistics definition list is missing.");
 
+    public async Task<IReadOnlyList<StatisticsConfigurationView>> GetConfigurationViewsAsync(CancellationToken cancellationToken = default) =>
+        await client.GetFromJsonAsync<List<StatisticsConfigurationView>>($"{Root}/configuration-views", cancellationToken) ?? throw new InvalidDataException("The statistics definition list is missing.");
+
     public async Task<IReadOnlyList<StatisticsConfigurationVersionDTO>> GetConfigurationVersionsAsync(Guid id, CancellationToken cancellationToken = default) =>
         await client.GetFromJsonAsync<List<StatisticsConfigurationVersionDTO>>($"{Root}/configurations/{id:D}/versions", cancellationToken)
         ?? throw new InvalidDataException("The statistics configuration versions are missing.");

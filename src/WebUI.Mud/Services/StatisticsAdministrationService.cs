@@ -188,6 +188,20 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
     public Task<IReadOnlyList<Contracts.StatisticsConfigurationDTO>> GetConfigurationsAsync(CancellationToken cancellationToken = default) =>
         GetConfigurationsCoreAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<StatisticsConfigurationView>> GetConfigurationViewsAsync(CancellationToken cancellationToken = default)
+    {
+        var configurations = await GetConfigurationsCoreAsync(cancellationToken);
+        CourseReferenceSnapshot[] references;
+        try { references = await CourseReferenceSnapshot.GetAsync(cache, cancellationToken); }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Names only label configurations: keep the page usable when Facilities is unavailable.
+            logger.LogError(exception, "Statistics configuration course references could not be loaded.");
+            references = [];
+        }
+        return StatisticsConfigurationViews.Resolve(configurations, references);
+    }
+
     private async Task<IReadOnlyList<Contracts.StatisticsItemDTO>> GetItemsCoreAsync(CancellationToken cancellationToken)
     {
         var snapshots = await cache.GetAdminAsync(

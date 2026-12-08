@@ -234,6 +234,8 @@ else
     private readonly Dictionary<Guid, string> _pointNames = [];
     private readonly Dictionary<Guid, Guid> _pointFacilities = [];
     private readonly Dictionary<Guid, Guid> _layoutFacilities = [];
+    /// <summary>Configuration ID → the layout holding a legacy endpoint-only definition's endpoints, as the BFF resolved it.</summary>
+    private readonly Dictionary<Guid, Guid> _legacyLayouts = [];
     private CourseLayoutDetailView? _layoutDetail;
     private StatisticsRequiredPointsDraft _requiredPoints = new();
     private Guid? _originalStartId, _originalEndId;
@@ -306,22 +308,31 @@ else
         try
         {
             _items = StatisticsItemOrder.Sort(await Administration.GetItemsAsync(_lifetime.Token));
-            _configs = await Administration.GetConfigurationsAsync(_lifetime.Token);
+            // The BFF resolves facility, layout and course-point names from its cached Facilities data.
+            var views = await Administration.GetConfigurationViewsAsync(_lifetime.Token);
+            _configs = views.Select(view => view.Configuration).ToArray();
             _facilities = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).ToList();
             _pointNames.Clear();
             _pointFacilities.Clear();
             _layoutFacilities.Clear();
-            foreach (var facility in _facilities)
+            _legacyLayouts.Clear();
+            foreach (var view in views)
             {
-                foreach (var layout in await Facilities.GetFacilityLayoutsAsync(facility.Id, _lifetime.Token))
+                if (view.FacilityId is not { } facilityId) continue;
+                var config = view.Configuration;
+                void Point(Guid? id, string? name)
                 {
-                    _layoutFacilities[layout.Id] = facility.Id;
-                    var detail = await Facilities.GetCourseLayoutDetailAsync(layout.Id, _lifetime.Token);
-                    foreach (var point in detail.Segments.SelectMany(segment => new[] { segment.StartPoint, segment.EndPoint }))
-                    {
-                        _pointNames[point.Id] = $"{facility.Name}: {PointLabel(point)}";
-                        _pointFacilities[point.Id] = facility.Id;
-                    }
+                    if (id is not { } pointId || name is null) return;
+                    _pointNames[pointId] = $"{view.FacilityName}: {(string.IsNullOrWhiteSpace(name) ? L["UnnamedCoursePoint"].Value : name)}";
+                    _pointFacilities[pointId] = facilityId;
+                }
+                Point(config.CoursePointStart, view.StartName);
+                Point(config.CoursePointEnd, view.EndName);
+                foreach (var (id, name) in view.RequiredPointNames) Point(id, name);
+                if (view.CourseLayoutId is { } layoutId)
+                {
+                    _layoutFacilities[layoutId] = facilityId;
+                    if (config.RequiredCoursePoints is null) _legacyLayouts[config.Id] = layoutId;
                 }
             }
         }
@@ -400,9 +411,15 @@ else
             _facilityId = layoutFacility;
         else if (_startId.HasValue && _pointFacilities.TryGetValue(_startId.Value, out var pointFacility))
             _facilityId = pointFacility;
+        var inferLegacyLayout = config.RequiredCoursePoints is null;
+        if (inferLegacyLayout && _legacyLayouts.TryGetValue(config.Id, out var legacyLayout) && _layoutFacilities.ContainsKey(legacyLayout))
+        {
+            _layoutId = legacyLayout;
+            inferLegacyLayout = false;
+        }
         var opened = FormState;
         _formStart = opened;
-        await ReloadReferences(true, config.RequiredCoursePoints is null);
+        await ReloadReferences(true, inferLegacyLayout);
         // Loading can fill in the layout of a legacy definition; that is not a change made by the user.
         if (_editing && _id == config.Id && _formStart == opened && Dirty) _formStart = FormState;
     }

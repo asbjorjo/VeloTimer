@@ -229,6 +229,7 @@ public sealed class DisplaySettingsBrowserHostTests
             // Statistics definitions (/admin/statistics/configurations) with a version history.
             nameof(IStatisticsAdministrationService.GetItemsAsync) => StatisticsDefinitionSamples.Items,
             nameof(IStatisticsAdministrationService.GetConfigurationsAsync) => StatisticsDefinitionSamples.Configurations,
+            nameof(IStatisticsAdministrationService.GetConfigurationViewsAsync) => StatisticsDefinitionSamples.ConfigurationViews,
             nameof(IStatisticsAdministrationService.GetConfigurationVersionsAsync) => StatisticsDefinitionSamples.Versions((Guid)args[0]!),
             nameof(IStatisticsAdministrationService.SaveItemAsync) or nameof(IStatisticsAdministrationService.SaveConfigurationAsync) => null,
             _ => throw new NotSupportedException(method.Name)
@@ -1065,6 +1066,14 @@ public sealed class DisplaySettingsBrowserHostTests
             },
             new(KiloConfig, KiloItem, Stats.StatisticsConfigurationType.Multi, null, null, LapConfig, 4, null, null) { SetBestOnly = false },
         ];
+
+        internal static IReadOnlyList<StatisticsConfigurationView> ConfigurationViews =>
+            VeloTime.WebUI.Mud.Services.StatisticsConfigurationViews.Resolve(Configurations, Segments
+                .SelectMany(segment => new[] { (segment.Start, segment.StartName), (segment.End, segment.EndName) }).DistinctBy(point => point.Item1)
+                .Select(point => new VeloTime.WebUI.Mud.Services.CourseReferenceSnapshot
+                {
+                    FacilityId = FacilityId, FacilityName = "Harness Arena", LayoutId = LayoutId, PointId = point.Item1, PointName = point.Item2
+                }).ToArray());
 
         internal static IReadOnlyList<Stats.StatisticsConfigurationVersionDTO> Versions(Guid configurationId)
         {
