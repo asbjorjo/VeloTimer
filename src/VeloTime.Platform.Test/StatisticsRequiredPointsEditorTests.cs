@@ -267,6 +267,20 @@ public sealed class StatisticsRequiredPointsEditorTests
         public HttpStatusCode? SaveFailure;
         public StatisticsConfigurationDTO Config => new(Id(500), Id(400), StatisticsConfigurationType.Simple, Id(0), Id(3), null, null)
         { RequiredCoursePoints = new(Facilities.SavedLayout.Id, [Id(1), Id(2)]) };
+        public StatisticsConfigurationView ConfigView
+        {
+            get
+            {
+                var names = Facilities.SavedLayout.Segments.SelectMany(segment => new[] { segment.StartPoint, segment.EndPoint })
+                    .DistinctBy(point => point.Id).ToDictionary(point => point.Id, point => point.Name);
+                return new()
+                {
+                    Configuration = Config, FacilityId = Id(300), FacilityName = "Facility", CourseLayoutId = Facilities.SavedLayout.Id,
+                    StartName = names.GetValueOrDefault(Id(0)), EndName = names.GetValueOrDefault(Id(3)),
+                    RequiredPointNames = names.Where(name => name.Key == Id(1) || name.Key == Id(2)).ToDictionary()
+                };
+            }
+        }
         public StatisticsDefinitions Component = default!;
         public EditorHost Host = default!;
         public StatisticsRequiredPointsDraft Draft => Field<StatisticsRequiredPointsDraft>("_requiredPoints");
@@ -285,7 +299,7 @@ public sealed class StatisticsRequiredPointsEditorTests
             services.AddSingleton(PlatformServiceTests.TestProxy.Create<IStatisticsAdministrationService>((method, args) => method.Name switch
             {
                 nameof(IStatisticsAdministrationService.GetItemsAsync) => new StatisticsItemDTO[] { new(Id(400), "Distance", "", 250) },
-                nameof(IStatisticsAdministrationService.GetConfigurationsAsync) => new[] { Config },
+                nameof(IStatisticsAdministrationService.GetConfigurationViewsAsync) => new[] { ConfigView },
                 nameof(IStatisticsAdministrationService.SaveConfigurationAsync) => Save((SaveStatisticsConfigurationRequest)args[1]!),
                 _ => throw new NotSupportedException(method.Name)
             }));

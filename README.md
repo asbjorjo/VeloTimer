@@ -620,6 +620,9 @@ Interactive Auto/BFF infrastructure. Navigation and direct URLs enforce module r
   items, Simple coursepoint configurations, and Multi repetition configurations.
   Definitions with dependencies cannot be deleted. Recorded results prevent changes
   to timing semantics; create a new definition instead. Descriptive edits are allowed.
+  The page reads `/api/admin/statistics/configuration-views`: each configuration with its
+  facility, layout and coursepoint names, resolved by the BFF from Facilities layout data
+  cached under the Facilities relationships tag.
 * `/transponders` lets a signed-in user register a MyLaps X2 code, list their own
   ownership periods, end an active period, or permanently delete a selected period.
   Registration has an editable start date (today by default) and an optional end
