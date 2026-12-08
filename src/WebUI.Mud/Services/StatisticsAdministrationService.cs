@@ -230,6 +230,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         var required = version.RequiredCoursePoints is { } requirements
             ? new Contracts.StatisticsRequiredCoursePoints(requirements.CourseLayoutId,
                 requirements.CoursePointIds?.ToArray() ?? throw new InvalidDataException("The statistics configuration version is invalid."))
+            { Match = (Contracts.StatisticsRequiredPointsMatch)requirements.Match }
             : null;
         return new Contracts.StatisticsConfigurationVersionDTO(version.Id, version.StatisticsItemConfigId, version.StatisticsItemId,
             version.ValidFromUtc?.UtcDateTime, version.ValidToUtc?.UtcDateTime, version.Distance,
@@ -285,7 +286,8 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             RequiredCoursePoints = request.RequiredCoursePoints is { } requirements ? new StatisticsRequiredCoursePoints
             {
                 CourseLayoutId = requirements.CourseLayoutId,
-                CoursePointIds = requirements.CoursePointIds?.ToArray()
+                CoursePointIds = requirements.CoursePointIds?.ToArray(),
+                Match = (int)requirements.Match
             } : null,
             ValidFromUtc = id.HasValue ? null : Utc(request.ValidFromUtc),
             EffectiveFromUtc = id.HasValue ? Utc(request.EffectiveFromUtc) : null,

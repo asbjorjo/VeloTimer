@@ -272,7 +272,8 @@ internal static class StatisticsDefinitionEndpoints
             StatisticsItemConfig config = request.Type == StatisticsConfigurationType.Simple
                 ? new SimpleStatisticsItemConfig { StatisticsItem = null!, CoursePointStart = request.CoursePointStart!.Value, CoursePointEnd = request.CoursePointEnd!.Value,
                     RequiredCourseLayoutId = request.RequiredCoursePoints?.CourseLayoutId,
-                    RequiredCoursePointIds = request.RequiredCoursePoints?.CoursePointIds?.ToArray() ?? [] }
+                    RequiredCoursePointIds = request.RequiredCoursePoints?.CoursePointIds?.ToArray() ?? [],
+                    RequiredCoursePointsMatch = StatisticsRequiredPointsValidation.StoredMatch(request.RequiredCoursePoints) }
                 : new MultiStatisticsItemConfig { StatisticsItem = null!, ParentConfig = null!, ParentConfigId = request.ParentConfigId!.Value, Repetitions = request.Repetitions!.Value,
                     SetBestOnly = request.SetBestOnly ?? false };
             config.Id = Guid.NewGuid();
@@ -318,7 +319,8 @@ internal static class StatisticsDefinitionEndpoints
             // Keep the original request unchanged: transaction retries must preserve the newly loaded snapshot,
             // not turn a prior attempt's preserved value into an explicit replacement.
             var proposedRequest = config is SimpleStatisticsItemConfig existingSimple && request.RequiredCoursePoints is null
-                ? request with { RequiredCoursePoints = new(existingSimple.RequiredCourseLayoutId, existingSimple.RequiredCoursePointIds.ToArray()) }
+                ? request with { RequiredCoursePoints = new(existingSimple.RequiredCourseLayoutId, existingSimple.RequiredCoursePointIds.ToArray())
+                    { Match = existingSimple.RequiredCoursePointsMatch } }
                 : request;
             if (await ValidateConfiguration(proposedRequest, storage, points, layouts, cancellationToken, id) is { } error) return Invalid(error);
 
@@ -334,6 +336,7 @@ internal static class StatisticsDefinitionEndpoints
                 simple.CoursePointEnd = request.CoursePointEnd!.Value;
                 simple.RequiredCourseLayoutId = proposedRequest.RequiredCoursePoints?.CourseLayoutId;
                 simple.RequiredCoursePointIds = proposedRequest.RequiredCoursePoints?.CoursePointIds?.ToArray() ?? [];
+                simple.RequiredCoursePointsMatch = StatisticsRequiredPointsValidation.StoredMatch(proposedRequest.RequiredCoursePoints);
             }
             else if (config is MultiStatisticsItemConfig multi)
             {
@@ -364,7 +367,7 @@ internal static class StatisticsDefinitionEndpoints
                 version.ItemMaxDuration, version.MinDuration, version.MaxDuration,
                 version.CoursePointStart == Guid.Empty ? null : version.CoursePointStart,
                 version.CoursePointEnd == Guid.Empty ? null : version.CoursePointEnd,
-                version.RequiredCoursePointIds.Length == 0 ? null : new(version.RequiredCourseLayoutId, version.RequiredCoursePointIds.ToArray()),
+                StatisticsRequiredPointsValidation.ToContract(version.RequiredCourseLayoutId, version.RequiredCoursePointIds, version.RequiredCoursePointsMatch),
                 version.ParentConfigId, version.Repetitions)
             {
                 SetBestOnly = version.ParentConfigId is null ? null : version.SetBestOnly,
@@ -416,7 +419,7 @@ internal static class StatisticsDefinitionEndpoints
     private static StatisticsConfigurationDTO ToDto(StatisticsItemConfig config) => config switch
     {
         SimpleStatisticsItemConfig simple => new(simple.Id, simple.StatisticsItemId, StatisticsConfigurationType.Simple, simple.CoursePointStart, simple.CoursePointEnd, null, null, simple.MinDuration, simple.MaxDuration)
-        { RequiredCoursePoints = simple.RequiredCoursePointIds.Length == 0 ? null : new(simple.RequiredCourseLayoutId, simple.RequiredCoursePointIds.ToArray()) },
+        { RequiredCoursePoints = StatisticsRequiredPointsValidation.ToContract(simple.RequiredCourseLayoutId, simple.RequiredCoursePointIds, simple.RequiredCoursePointsMatch) },
         MultiStatisticsItemConfig multi => new(multi.Id, multi.StatisticsItemId, StatisticsConfigurationType.Multi, null, null, multi.ParentConfigId, multi.Repetitions, multi.MinDuration, multi.MaxDuration)
         { SetBestOnly = multi.SetBestOnly },
         _ => throw new InvalidOperationException("Unknown configuration type.")

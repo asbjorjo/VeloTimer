@@ -603,6 +603,12 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("uuid[]")
                         .HasColumnName("required_course_point_ids");
 
+                    b.Property<int>("RequiredCoursePointsMatch")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("required_course_points_match");
+
                     b.Property<bool>("SetBestOnly")
                         .HasColumnType("boolean")
                         .HasColumnName("session_best_only");
@@ -1240,6 +1246,12 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("uuid[]")
                         .HasDefaultValue(new Guid[0])
                         .HasColumnName("required_course_point_ids");
+
+                    b.Property<int>("RequiredCoursePointsMatch")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("required_course_points_match");
 
                     b.HasIndex("StatisticsItemId", "CoursePointStart", "CoursePointEnd")
                         .HasDatabaseName("ix_statistics_item_config_statistics_item_id_course_point_star");

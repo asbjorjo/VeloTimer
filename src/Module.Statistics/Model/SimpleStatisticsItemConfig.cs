@@ -1,4 +1,6 @@
-﻿namespace VeloTime.Module.Statistics.Model;
+﻿using VeloTime.Module.Statistics.Interface.Data;
+
+namespace VeloTime.Module.Statistics.Model;
 
 public abstract class StatisticsItemConfig
 {
@@ -24,6 +26,10 @@ public class SimpleStatisticsItemConfig : StatisticsItemConfig
     /// Empty preserves legacy behavior. Replace with a copied array only at a validated structural
     /// save; never reorder from a subsequently changed Facilities layout or mutate in place.</summary>
     public Guid[] RequiredCoursePointIds { get; set; } = [];
+
+    /// <summary>Whether an attempt must pass every required point in order (All) or at least one (Any).
+    /// All when no points are required.</summary>
+    public StatisticsRequiredPointsMatch RequiredCoursePointsMatch { get; set; }
 }
 
 public class  MultiStatisticsItemConfig : StatisticsItemConfig

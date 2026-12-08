@@ -19,8 +19,23 @@ namespace VeloTime.Module.Statistics.Interface.Data;
 /// structural changes or preserve and validate an immutable path snapshot before enforcement.
 ///
 /// Requirements are structural and cannot be changed after this Simple configuration or a
-/// dependent Multi has results. No requirements preserves legacy processing. Missing or out-of-order
+/// dependent Multi has results. No requirements preserves legacy processing.
+/// <see cref="Match"/> says whether an attempt must pass every listed point (All, in course order) or at least one
+/// of them (Any). It is ignored, and stored as All, when the list is empty. Missing or out-of-order
 /// observations retain an invalid entry; later arrivals do not repair it. The checkpoint outcome
 /// must be retained independently of the displayed reason for threshold revalidation.
 /// </remarks>
-public sealed record StatisticsRequiredCoursePoints(Guid? CourseLayoutId, IReadOnlyList<Guid>? CoursePointIds);
+public sealed record StatisticsRequiredCoursePoints(Guid? CourseLayoutId, IReadOnlyList<Guid>? CoursePointIds)
+{
+    /// <summary>All (default, also when omitted): every listed point in course order. Any: at least one of them.</summary>
+    public StatisticsRequiredPointsMatch Match { get; init; }
+}
+
+/// <summary>How an attempt must pass a Simple configuration's required intermediate points. Numeric values are stable on the wire.</summary>
+public enum StatisticsRequiredPointsMatch
+{
+    /// <summary>Every required point, in course order.</summary>
+    All = 0,
+    /// <summary>At least one of the required points.</summary>
+    Any = 1
+}

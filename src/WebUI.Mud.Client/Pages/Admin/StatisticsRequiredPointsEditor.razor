@@ -1,5 +1,6 @@
 @inherits PresentationComponentBase
 @using VeloTime.WebUI.Mud.Client.ViewModel
+@using VeloTime.Module.Statistics.Interface.Data
 
 <fieldset class="pa-4 rounded border-solid border-1 mud-border-lines-default">
     <legend class="px-2">@L["RequiredIntermediatePoints"]</legend>
@@ -36,19 +37,40 @@
             }
         </MudStack>
     }
-    <MudText Typo="Typo.subtitle2" Class="mt-2">@L["SelectedRequiredPoints"]</MudText>
+    @if (Draft.Selected.Count > 1)
+    {
+        <MudText Typo="Typo.subtitle2" Class="mt-2" id="required-points-match-label">@L["RequiredPointsMatch"]</MudText>
+        <MudRadioGroup T="StatisticsRequiredPointsMatch" Value="Draft.Match" ValueChanged="SetMatch" Disabled="Disabled"
+                       aria-labelledby="required-points-match-label">
+            <MudRadio T="StatisticsRequiredPointsMatch" Value="StatisticsRequiredPointsMatch.All" Color="Color.Primary">@L["RequiredPointsMatchAll"]</MudRadio>
+            <MudRadio T="StatisticsRequiredPointsMatch" Value="StatisticsRequiredPointsMatch.Any" Color="Color.Primary">@L["RequiredPointsMatchAny"]</MudRadio>
+        </MudRadioGroup>
+    }
+    <MudText Typo="Typo.subtitle2" Class="mt-2">@L[AnyOf ? "SelectedRequiredPointsAny" : "SelectedRequiredPoints"]</MudText>
     @if (Draft.Selected.Count == 0)
     {
         <MudText Typo="Typo.body2">@L["NoRequiredPoints"]</MudText>
     }
     else
     {
-        <ol>
-            @foreach (var id in Draft.Selected)
-            {
-                <li>@PointLabel(id)</li>
-            }
-        </ol>
+        @if (AnyOf)
+        {
+            <ul>
+                @foreach (var id in Draft.Selected)
+                {
+                    <li>@PointLabel(id)</li>
+                }
+            </ul>
+        }
+        else
+        {
+            <ol>
+                @foreach (var id in Draft.Selected)
+                {
+                    <li>@PointLabel(id)</li>
+                }
+            </ol>
+        }
         <MudButton OnClick="Clear" Disabled="Disabled" StartIcon="@Icons.Material.Filled.Clear">@L["ClearRequiredPoints"]</MudButton>
     }
 </fieldset>
@@ -63,4 +85,6 @@
     [Parameter] public bool Disabled { get; set; }
     private void Toggle(Guid id) { if (!Disabled && Path is not null) Draft.Toggle(id, Path); }
     private void Clear() { if (!Disabled) Draft.Clear(); }
+    private bool AnyOf => Draft.Selected.Count > 1 && Draft.Match == StatisticsRequiredPointsMatch.Any;
+    private void SetMatch(StatisticsRequiredPointsMatch match) { if (!Disabled) Draft.Match = match; }
 }

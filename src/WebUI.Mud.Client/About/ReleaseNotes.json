@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-08",
+      "title": {
+        "en": "Intermediate points: all or any",
+        "nb": "Mellompunkter: alle eller ett"
+      },
+      "items": [
+        {
+          "audience": "admins",
+          "en": "Statistics configurations with two or more required intermediate points can now count a result when it passes at least one of them, not only when it passes all of them in order. Pick the option under Required intermediate points when you edit a configuration.",
+          "nb": "Statistikkoppsett med to eller flere påkrevde mellompunkter kan nå telle et resultat når det passerer minst ett av dem, ikke bare når det passerer alle i rekkefølge. Velg dette under Påkrevde mellompunkter når du redigerer et oppsett."
+        }
+      ]
+    },
+    {
       "date": "2026-12-07",
       "title": {
         "en": "Long efforts count per set",

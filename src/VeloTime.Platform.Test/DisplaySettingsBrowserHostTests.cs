@@ -1049,7 +1049,7 @@ public sealed class DisplaySettingsBrowserHostTests
         [
             new(LapConfig, LapItem, Stats.StatisticsConfigurationType.Simple, Finish, Finish, null, null, TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(25))
             {
-                RequiredCoursePoints = new(LayoutId, [Hundred, PursuitA])
+                RequiredCoursePoints = new(LayoutId, [Hundred, PursuitA]) { Match = Stats.StatisticsRequiredPointsMatch.Any }
             },
             new(KiloConfig, KiloItem, Stats.StatisticsConfigurationType.Multi, null, null, LapConfig, 4, null, null) { SetBestOnly = false },
         ];
