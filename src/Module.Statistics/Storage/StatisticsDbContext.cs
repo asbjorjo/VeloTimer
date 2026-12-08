@@ -173,6 +173,8 @@ public class StatisticsDbContext : BaseDbContext
                 .OnDelete(DeleteBehavior.ClientNoAction);
             e.HasIndex(s => new { s.StatisticsItemId, s.CoursePointStart, s.CoursePointEnd });
             e.Property(s => s.RequiredCoursePointIds).IsRequired();
+            // Existing Simple rows read All, the behaviour before the match existed.
+            e.Property(s => s.RequiredCoursePointsMatch).HasDefaultValue(StatisticsRequiredPointsMatch.All);
             if (Database.IsNpgsql())
             {
                 e.Property(s => s.RequiredCoursePointIds).HasDefaultValue(Array.Empty<Guid>());
@@ -198,6 +200,7 @@ public class StatisticsDbContext : BaseDbContext
                 .OnDelete(DeleteBehavior.Cascade);
             e.Property(v => v.DistanceMode).HasDefaultValue(StatisticsDistanceMode.Fixed);
             e.Property(v => v.RequiredCoursePointIds).IsRequired();
+            e.Property(v => v.RequiredCoursePointsMatch).HasDefaultValue(StatisticsRequiredPointsMatch.All);
             e.Property(v => v.SetBestOnly).HasColumnName("session_best_only");
             e.HasIndex(v => new { v.StatisticsItemConfigId, v.ValidFromUtc }).IsUnique()
                 .HasDatabaseName("ux_statistics_config_version_config_from");

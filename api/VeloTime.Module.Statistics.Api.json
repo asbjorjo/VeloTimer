@@ -6446,8 +6446,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "match": {
+            "$ref": "#/components/schemas/StatisticsRequiredPointsMatch"
           }
         }
+      },
+      "StatisticsRequiredPointsMatch": {
+        "type": "integer"
       },
       "StatsProfileResponse": {
         "required": [

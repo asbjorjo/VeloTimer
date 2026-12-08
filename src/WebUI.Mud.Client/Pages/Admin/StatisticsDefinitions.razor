@@ -207,7 +207,8 @@ else
                     @ConnectionLabel(context)
                     @if (context.RequiredCoursePoints?.CoursePointIds is { Count: > 0 } required)
                     {
-                        <MudText Typo="Typo.body2">@L["RequiredPointsSummary", string.Join(", ", required.Select(RequiredPointName))]</MudText>
+                        <MudText Typo="Typo.body2">@L[context.RequiredCoursePoints.Match == StatisticsRequiredPointsMatch.Any && required.Count > 1
+                            ? "RequiredPointsSummaryAny" : "RequiredPointsSummary", string.Join(", ", required.Select(RequiredPointName))]</MudText>
                     }
                 </MudTd>
             </RowTemplate>
@@ -287,7 +288,7 @@ else
 
     private string FormState => FormSnapshot.Of(_name, _description, _hallOfFameCategory, _sport, _distanceMode, _requireNewFixedDistance, _newFixedDistance,
         _distanceDraft?.Value, _thresholds?.Minimum, _thresholds?.Maximum, _thresholds?.LowerValid, _thresholds?.UpperValid,
-        _itemId, _type, _parentId, _repetitions, _setBestOnly, _facilityId, _layoutId, _startId, _endId, _requiredPoints.Selected,
+        _itemId, _type, _parentId, _repetitions, _setBestOnly, _facilityId, _layoutId, _startId, _endId, _requiredPoints.Selected, _requiredPoints.Match,
         _effectiveMode, _effectiveDraft.Wall, _effectiveDraft.Offset);
     private bool Dirty => _editing && FormState != _formStart;
     private bool IsConfigurations => Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("admin/statistics/configurations", StringComparison.OrdinalIgnoreCase);

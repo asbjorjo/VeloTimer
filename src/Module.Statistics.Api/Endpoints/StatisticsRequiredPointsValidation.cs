@@ -9,12 +9,21 @@ internal static class StatisticsRequiredPointsValidation
     internal static string? ValidateShape(StatisticsRequiredCoursePoints requirements, Guid start, Guid end)
     {
         if (requirements.CoursePointIds is not { } ids) return "Required coursepoint IDs must be an array; use an empty array to clear requirements.";
+        if (!Enum.IsDefined(requirements.Match)) return "Required coursepoint match must be All or Any.";
         if (ids.Count == 0) return requirements.CourseLayoutId is null ? null : "Empty requirements must have a null layout ID.";
         if (requirements.CourseLayoutId.GetValueOrDefault() == Guid.Empty) return "Select a layout for required coursepoints.";
         if (ids.Any(id => id == Guid.Empty || id == start || id == end) || ids.Distinct().Count() != ids.Count)
             return "Required coursepoints must be unique, nonempty and distinct from both endpoints.";
         return null;
     }
+
+    /// <summary>The stored match: All when no points are required, since there is nothing to match.</summary>
+    internal static StatisticsRequiredPointsMatch StoredMatch(StatisticsRequiredCoursePoints? requirements) =>
+        requirements?.CoursePointIds is { Count: > 0 } ? requirements.Match : StatisticsRequiredPointsMatch.All;
+
+    /// <summary>The contract value of stored requirements; null when none are configured.</summary>
+    internal static StatisticsRequiredCoursePoints? ToContract(Guid? layoutId, Guid[] pointIds, StatisticsRequiredPointsMatch match) =>
+        pointIds.Length == 0 ? null : new(layoutId, pointIds.ToArray()) { Match = match };
 
     internal static string? ValidatePath(CourseLayoutDTO layout, Guid facilityId, Guid start, Guid end, IReadOnlyList<Guid> required)
     {

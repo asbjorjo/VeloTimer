@@ -34,7 +34,7 @@ public class StatisticsDefinitionCacheSerializationTests
                 {
                     Id = simpleId, StatisticsItemId = itemId, Type = 0, CoursePointStart = start, CoursePointEnd = end,
                     MinDuration = "00:00:10",
-                    RequiredCoursePoints = new() { CourseLayoutId = layoutId, CoursePointIds = points }
+                    RequiredCoursePoints = new() { CourseLayoutId = layoutId, CoursePointIds = points, Match = 1 }
                 },
                 new()
                 {
@@ -64,6 +64,7 @@ public class StatisticsDefinitionCacheSerializationTests
         var simple = Assert.Single(configurations, c => c.Id == simpleId);
         Assert.Equal(layoutId, simple.RequiredCoursePoints!.CourseLayoutId);
         Assert.Equal(points, simple.RequiredCoursePoints.CoursePointIds);
+        Assert.Equal(VeloTime.Module.Statistics.Interface.Data.StatisticsRequiredPointsMatch.Any, simple.RequiredCoursePoints.Match);
         Assert.Equal(TimeSpan.FromSeconds(10), simple.MinDuration);
         var plain = Assert.Single(configurations, c => c.Id == plainId);
         Assert.Null(plain.RequiredCoursePoints!.CourseLayoutId);

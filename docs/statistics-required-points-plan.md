@@ -16,6 +16,22 @@ Simple statistics configurations identify start and end course points. A complet
 4. Include required-point selection in the existing statistics administration UI.
 5. Do not handle late/out-of-order events retroactively: later arrivals do not repair previously classified entries. Document the limitation.
 
+## All or any of the points (2026-12-08)
+
+A Simple configuration's requirements carry a match, `StatisticsRequiredCoursePoints.Match`:
+
+- **All** (default, `0`): behaviour 1 above. Every required point, in course order.
+- **Any** (`1`): the attempt passes at least one of the required points. It must still be one continuous
+  attempt from start to finish on the same rider and facility; order among the points does not matter.
+  This suits a missed read on one loop, where the sample runs straight past it to the next point.
+
+The match is stored on the configuration (`required_course_points_match`) and on each dated version, and
+it changes together with the points and layout: an undated edit that only changes the match applies to all
+history, like any other course-point change. Empty requirements always store All. Omitted requirements on
+an update preserve the match. Existing rows read All, so the migration changes no results and needs no
+recompute; switching a configuration to Any recomputes its history through the usual definition edit. The
+administration editor shows the choice once two or more points are selected.
+
 ## Current architecture and design considerations
 
 - `src/Module.Statistics/Service/StatisticsService.cs` selects Simple configurations by end point and chooses a stored `Sample` whose start matches the configured point; it doesn't presently verify an uninterrupted sequence, point order, or matching facility through the entire interval. Avoid accidentally combining observations from separate attempts or facilities; make attempt and boundary semantics explicit and test start=finish, repeated visits, overlapping samples, equal timestamps and transponder isolation.

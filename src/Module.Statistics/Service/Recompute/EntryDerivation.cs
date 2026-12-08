@@ -115,14 +115,16 @@ public static class EntryDerivation
 
     /// <summary>
     /// Required course points: the newest observed start (departure or arrival) before the completion, then
-    /// one continuous ordered attempt through every required point. An unsatisfied attempt is kept, invalid.
+    /// one continuous ordered attempt through every required point (All) or at least one of them (Any). An
+    /// unsatisfied attempt is kept, invalid.
     /// </summary>
     private static StatisticsEntry? RequiredPoints(SimpleStatisticsItemConfig config, StatisticsDurationBounds bounds,
         IReadOnlyList<Sample> session, Sample completion)
     {
         if (AttemptStart(config, session, completion) is not { } start) return null;
         var result = OrderedCourseAttempt.Evaluate(Evidence(session, start.Time, completion.TimeEnd).Select(Edge),
-            start.Time, completion.TimeEnd, config.CoursePointStart, config.CoursePointEnd, config.RequiredCoursePointIds);
+            start.Time, completion.TimeEnd, config.CoursePointStart, config.CoursePointEnd, config.RequiredCoursePointIds,
+            config.RequiredCoursePointsMatch);
         return Create(config, bounds, completion.TransponderId, start.PassingId, start.Time,
             completion.EndPassingId, completion.TimeEnd, completion.FacilityKey, result.RequiredCoursePointsSatisfied);
     }
@@ -159,7 +161,7 @@ public static class EntryDerivation
             return Reject(rejections, "lap path has missing or conflicting layout/length evidence", completion, config);
 
         var ordered = OrderedCourseAttempt.Evaluate(evidence.Select(Edge), start.Time, completion.TimeEnd,
-            config.CoursePointStart, config.CoursePointEnd, config.RequiredCoursePointIds);
+            config.CoursePointStart, config.CoursePointEnd, config.RequiredCoursePointIds, config.RequiredCoursePointsMatch);
         if (!ordered.Continuous)
             return Reject(rejections, "lap path is not continuously ordered", completion, config);
 

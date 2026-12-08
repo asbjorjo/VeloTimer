@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service.Recompute;
 using VeloTime.Module.Statistics.Storage;
@@ -30,6 +31,7 @@ public static class StatisticsConfigVersioning
         CoursePointEnd = (config as SimpleStatisticsItemConfig)?.CoursePointEnd ?? Guid.Empty,
         RequiredCourseLayoutId = (config as SimpleStatisticsItemConfig)?.RequiredCourseLayoutId,
         RequiredCoursePointIds = (config as SimpleStatisticsItemConfig)?.RequiredCoursePointIds.ToArray() ?? [],
+        RequiredCoursePointsMatch = (config as SimpleStatisticsItemConfig)?.RequiredCoursePointsMatch ?? StatisticsRequiredPointsMatch.All,
         ParentConfigId = (config as MultiStatisticsItemConfig)?.ParentConfigId,
         Repetitions = (config as MultiStatisticsItemConfig)?.Repetitions,
         SetBestOnly = (config as MultiStatisticsItemConfig)?.SetBestOnly ?? false
@@ -137,6 +139,7 @@ public static class StatisticsConfigVersioning
             CoursePointEnd = after.CoursePointEnd,
             RequiredCourseLayoutId = after.RequiredCourseLayoutId,
             RequiredCoursePointIds = after.RequiredCoursePointIds.ToArray(),
+            RequiredCoursePointsMatch = after.RequiredCoursePointsMatch,
             ParentConfigId = before.ParentConfigId,
             Repetitions = before.Repetitions,
             SetBestOnly = before.SetBestOnly
@@ -180,7 +183,8 @@ public static class StatisticsConfigVersioning
         CoursePointStart = version.CoursePointStart,
         CoursePointEnd = version.CoursePointEnd,
         RequiredCourseLayoutId = version.RequiredCourseLayoutId,
-        RequiredCoursePointIds = version.RequiredCoursePointIds
+        RequiredCoursePointIds = version.RequiredCoursePointIds,
+        RequiredCoursePointsMatch = version.RequiredCoursePointsMatch
     };
 
     /// <summary>The version as a transient Multi configuration with its item and its parent's key, for derivation.</summary>
@@ -217,6 +221,7 @@ public static class StatisticsConfigVersioning
         && a.ItemMaxDuration == b.ItemMaxDuration && a.MinDuration == b.MinDuration && a.MaxDuration == b.MaxDuration
         && a.CoursePointStart == b.CoursePointStart && a.CoursePointEnd == b.CoursePointEnd
         && a.RequiredCourseLayoutId == b.RequiredCourseLayoutId && a.RequiredCoursePointIds.SequenceEqual(b.RequiredCoursePointIds)
+        && a.RequiredCoursePointsMatch == b.RequiredCoursePointsMatch
         && a.ParentConfigId == b.ParentConfigId && a.Repetitions == b.Repetitions && a.SetBestOnly == b.SetBestOnly && a.StatisticsItemId == b.StatisticsItemId;
 
     /// <summary>
@@ -230,7 +235,8 @@ public static class StatisticsConfigVersioning
         var own = overwrite.HasFlag(StatisticsValueScope.Configuration);
         T Pick<T>(T current, T was, T now, bool force) => force || !EqualityComparer<T>.Default.Equals(was, now) ? now : current;
         var points = !own && before.RequiredCourseLayoutId == after.RequiredCourseLayoutId
-            && before.RequiredCoursePointIds.SequenceEqual(after.RequiredCoursePointIds);
+            && before.RequiredCoursePointIds.SequenceEqual(after.RequiredCoursePointIds)
+            && before.RequiredCoursePointsMatch == after.RequiredCoursePointsMatch;
         return new StatisticsConfigVersion
         {
             StatisticsItemConfigId = version.StatisticsItemConfigId,
@@ -243,9 +249,10 @@ public static class StatisticsConfigVersioning
             MaxDuration = Pick(version.MaxDuration, before.MaxDuration, after.MaxDuration, own),
             CoursePointStart = Pick(version.CoursePointStart, before.CoursePointStart, after.CoursePointStart, own),
             CoursePointEnd = Pick(version.CoursePointEnd, before.CoursePointEnd, after.CoursePointEnd, own),
-            // Required checkpoints and their layout are validated together, so they change together.
+            // Required checkpoints, their layout and match are validated together, so they change together.
             RequiredCourseLayoutId = points ? version.RequiredCourseLayoutId : after.RequiredCourseLayoutId,
             RequiredCoursePointIds = points ? version.RequiredCoursePointIds : after.RequiredCoursePointIds.ToArray(),
+            RequiredCoursePointsMatch = points ? version.RequiredCoursePointsMatch : after.RequiredCoursePointsMatch,
             ParentConfigId = Pick(version.ParentConfigId, before.ParentConfigId, after.ParentConfigId, own),
             Repetitions = Pick(version.Repetitions, before.Repetitions, after.Repetitions, own),
             SetBestOnly = Pick(version.SetBestOnly, before.SetBestOnly, after.SetBestOnly, own)
@@ -270,6 +277,7 @@ public static class StatisticsConfigVersioning
         CoursePointEnd = values.CoursePointEnd,
         RequiredCourseLayoutId = values.RequiredCourseLayoutId,
         RequiredCoursePointIds = values.RequiredCoursePointIds.ToArray(),
+        RequiredCoursePointsMatch = values.RequiredCoursePointsMatch,
         ParentConfigId = values.ParentConfigId,
         Repetitions = values.Repetitions,
         SetBestOnly = values.SetBestOnly

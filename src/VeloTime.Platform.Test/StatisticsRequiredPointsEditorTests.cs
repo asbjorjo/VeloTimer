@@ -52,6 +52,34 @@ public sealed class StatisticsRequiredPointsEditorTests
     }
 
     [Fact]
+    public async Task AnyMatchShowsForTwoOrMorePointsAndSavesAsAChange()
+    {
+        await using var test = new Harness();
+        await test.Run(async () =>
+        {
+            await test.Invoke("EditConfiguration", test.Config);
+            test.Host.Refresh();
+            Assert.Contains("At least one of the selected points", test.Html);
+            Assert.Equal(StatisticsRequiredPointsMatch.All, test.Draft.Match);
+            Assert.False(test.Tracker.HasUnsavedChanges);
+            test.Draft.Match = StatisticsRequiredPointsMatch.Any;
+            test.Host.Refresh();
+            Assert.True(test.Tracker.HasUnsavedChanges);
+            Assert.Contains("Selected points (at least one must be passed)", test.Html);
+            await test.Invoke("Save");
+            var request = Assert.Single(test.Requests);
+            Assert.Equal(StatisticsRequiredPointsMatch.Any, request.RequiredCoursePoints!.Match);
+            Assert.Equal(new[] { Id(1), Id(2) }, request.RequiredCoursePoints.CoursePointIds);
+
+            var path = StatisticsRequiredPointsDraft.IntermediatePath(test.Facilities.SavedLayout, Id(0), Id(3))!;
+            await test.Invoke("EditConfiguration", test.Config);
+            test.Draft.Toggle(Id(2), path);
+            test.Host.Refresh();
+            Assert.DoesNotContain("At least one of the selected points", test.Html); // One point: all and any are the same.
+        });
+    }
+
+    [Fact]
     public async Task NewSelectionSavesInCourseOrderAndExistingSelectionCanBeCleared()
     {
         await using var test = new Harness();
