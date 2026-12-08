@@ -41,7 +41,7 @@
                 <ChildContent>
             <MudGrid Class="mb-4">
                 <MudItem xs="12" sm="9">
-                    <MudSelect T="Guid?" @bind-Value="_reuseId" Label="@L["ReuseCoursepoint"]" Clearable="true" Disabled="_busy">
+                    <MudSelect T="Guid?" @bind-Value="_reuseId" ToStringFunc="FacilityPointName" Label="@L["ReuseCoursepoint"]" Clearable="true" Disabled="_busy">
                         @foreach (var point in _facilityPoints.Where(point => _points.All(existing => existing.Id != point.Id)))
                         { <MudSelectItem T="Guid?" Value="@((Guid?)point.Id)">@point.Name</MudSelectItem> }
                     </MudSelect>
@@ -60,7 +60,7 @@
                 </ChildContent>
             </PageSection>
             <PageSection Title="@L["TimingAssociationAdmin"]" TestId="layout-association">
-                <MudSelect T="Guid?" Value="_associationCoursePointId" ValueChanged="SelectAssociationCoursePoint" Label="@L["Coursepoint"]" Disabled="@(_busy || _dirty || _conflictPreview is not null)">
+                <MudSelect T="Guid?" Value="_associationCoursePointId" ValueChanged="SelectAssociationCoursePoint" ToStringFunc="FacilityPointName" Label="@L["Coursepoint"]" Disabled="@(_busy || _dirty || _conflictPreview is not null)">
                     @foreach (var point in _facilityPoints) { <MudSelectItem T="Guid?" Value="@((Guid?)point.Id)">@point.Name</MudSelectItem> }
                 </MudSelect>
                 @if (_associationCoursePointId is { } selectedId)
@@ -85,7 +85,7 @@
                     }
                     <MudDivider Class="my-4" />
                     <MudText Typo="Typo.subtitle1">@L["ChangeTimingAssociation"]</MudText>
-                    <MudSelect T="Guid?" @bind-Value="_associationTimingPointId" @bind-Value:after="AssociationInputChanged" Label="@L["TimingPoint"]" Clearable="true" Disabled="@(_busy || _dirty || _conflictPreview is not null)">
+                    <MudSelect T="Guid?" @bind-Value="_associationTimingPointId" @bind-Value:after="AssociationInputChanged" ToStringFunc="TimingPointName" Label="@L["TimingPoint"]" Clearable="true" Disabled="@(_busy || _dirty || _conflictPreview is not null)">
                         @foreach (var timing in _timingPoints) { <MudSelectItem T="Guid?" Value="@((Guid?)timing.Id)">@timing.Name</MudSelectItem> }
                     </MudSelect>
                     <MudText Typo="Typo.subtitle2">@L["AssociationChangeMode"]</MudText>
@@ -207,10 +207,10 @@
                 <HeaderContent><MudTh>@L["Order"]</MudTh><MudTh>@L["Start"]</MudTh><MudTh>@L["End"]</MudTh><MudTh>@L["LengthInUnit", _editorSettings.DistanceUnit]</MudTh><MudTh /></HeaderContent>
                 <RowTemplate>
                     <MudTd DataLabel="@L["Order"]">@(_segments.IndexOf(context) + 1)</MudTd>
-                    <MudTd DataLabel="@L["Start"]"><MudSelect T="Guid?" @bind-Value="context.StartId" @bind-Value:after="MarkDirty" Required="true" RequiredError="@L["RequiredError"]" Margin="Margin.Dense" Disabled="_busy">
+                    <MudTd DataLabel="@L["Start"]"><MudSelect T="Guid?" @bind-Value="context.StartId" @bind-Value:after="MarkDirty" ToStringFunc="LayoutPointName" Required="true" RequiredError="@L["RequiredError"]" Margin="Margin.Dense" Disabled="_busy">
                         @foreach (var point in _points) { <MudSelectItem T="Guid?" Value="@((Guid?)point.Id)">@point.Name</MudSelectItem> }
                     </MudSelect></MudTd>
-                    <MudTd DataLabel="@L["End"]"><MudSelect T="Guid?" @bind-Value="context.EndId" @bind-Value:after="MarkDirty" Required="true" RequiredError="@L["RequiredError"]" Margin="Margin.Dense" Disabled="_busy">
+                    <MudTd DataLabel="@L["End"]"><MudSelect T="Guid?" @bind-Value="context.EndId" @bind-Value:after="MarkDirty" ToStringFunc="LayoutPointName" Required="true" RequiredError="@L["RequiredError"]" Margin="Margin.Dense" Disabled="_busy">
                         @foreach (var point in _points) { <MudSelectItem T="Guid?" Value="@((Guid?)point.Id)">@point.Name</MudSelectItem> }
                     </MudSelect></MudTd>
                     <MudTd DataLabel="@L["LengthInUnit", _editorSettings.DistanceUnit]"><MudNumericField T="double" @bind-Value="context.Length" @bind-Value:after="MarkDirty" Min="@_editorSettings.DistanceFromMetres(0.001)" Culture="_editorSettings.NumberCulture" Required="true" RequiredError="@L["RequiredError"]" Margin="Margin.Dense" Disabled="_busy" /></MudTd>
@@ -268,6 +268,10 @@
     private sealed class EditablePoint { public Guid Id { get; init; } = Guid.NewGuid(); public string Name { get; set; } = ""; public Guid? TimingPointId { get; set; } }
     private sealed class EditableSegment { public Guid Id { get; init; } = Guid.NewGuid(); public Guid? StartId { get; set; } public Guid? EndId { get; set; } public DistanceEditorValue Distance { get; set; } = default!; public double Length { get => Distance.Value; set => Distance.Value = value; } }
     private sealed record TimingChoice(Guid Id, string Name);
+    // MudSelect shows ToStringFunc(Value) as the selected text; without it a value set before its options load shows the raw id.
+    private string FacilityPointName(Guid? id) => _facilityPoints.FirstOrDefault(point => point.Id == id)?.Name ?? "";
+    private string TimingPointName(Guid? id) => _timingPoints.FirstOrDefault(point => point.Id == id)?.Name ?? "";
+    private string LayoutPointName(Guid? id) => _points.FirstOrDefault(point => point.Id == id)?.Name ?? "";
     public override Task SetParametersAsync(ParameterView parameters)
     {
         LayoutId = parameters.TryGetValue<Guid?>(nameof(LayoutId), out var id) ? id : null;

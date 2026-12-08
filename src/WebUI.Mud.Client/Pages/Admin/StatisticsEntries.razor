@@ -24,12 +24,12 @@
         <ErrorState Message="@_referenceError" OnRetry="LoadReferences" Retrying="_referencesLoading" />
     }
     <FilterBar Label="@L["Filters"]">
-        <MudSelect T="Guid?" Value="_itemId" ValueChanged="SelectItem" Label="@L["StatisticsItemLabel"]" Disabled="Busy"
+        <MudSelect T="Guid?" Value="_itemId" ValueChanged="SelectItem" ToStringFunc="ItemOptionName" Label="@L["StatisticsItemLabel"]" Disabled="Busy"
                    Variant="Variant.Outlined" Margin="Margin.Dense" Class="vt-filter-field">
             <MudSelectItem T="Guid?" Value="@((Guid?)null)">@L["StatisticsAllItems"]</MudSelectItem>
             @foreach (var item in _items) { <MudSelectItem T="Guid?" Value="@((Guid?)item.Id)">@item.Name</MudSelectItem> }
         </MudSelect>
-        <MudSelect T="Guid?" @bind-Value="_configurationId" Label="@L["Configuration"]" Disabled="Busy"
+        <MudSelect T="Guid?" @bind-Value="_configurationId" ToStringFunc="ConfigurationOptionName" Label="@L["Configuration"]" Disabled="Busy"
                    Variant="Variant.Outlined" Margin="Margin.Dense" Class="vt-filter-field">
             <MudSelectItem T="Guid?" Value="@((Guid?)null)">@L["StatisticsAllConfigurations"]</MudSelectItem>
             @foreach (var config in _configurations.Where(config => !_itemId.HasValue || config.StatisticsItemId == _itemId))
@@ -40,7 +40,7 @@
         {
             <div class="vt-filter-field"><TransponderPicker Value="_transponderFilter" ValueChanged="SelectTransponderFilter" Required="false" Disabled="Busy" /></div>
         }
-        <MudSelect T="Guid?" @bind-Value="_facilityId" Label="@L["Facility"]" Disabled="Busy"
+        <MudSelect T="Guid?" @bind-Value="_facilityId" ToStringFunc="FacilityOptionName" Label="@L["Facility"]" Disabled="Busy"
                    Variant="Variant.Outlined" Margin="Margin.Dense" Class="vt-filter-field">
             <MudSelectItem T="Guid?" Value="@((Guid?)null)">@L["HallOfFameAllFacilities"]</MudSelectItem>
             @foreach (var facility in FacilityOptions) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
@@ -301,6 +301,11 @@
     private IReadOnlyList<StatisticsItemDTO> _items = [];
     private IReadOnlyList<StatisticsConfigurationDTO> _configurations = [];
     private IReadOnlyList<FacilityView> _facilities = [];
+    // MudSelect shows ToStringFunc(Value) as the selected text; without it a value set before its options load shows the raw id.
+    private string ItemOptionName(Guid? id) => id is null ? L["StatisticsAllItems"].Value : _items.FirstOrDefault(item => item.Id == id)?.Name ?? "";
+    private string ConfigurationOptionName(Guid? id) => id is null ? L["StatisticsAllConfigurations"].Value
+        : _configurations.FirstOrDefault(config => config.Id == id) is { } config ? ConfigurationLabel(config) : "";
+    private string FacilityOptionName(Guid? id) => id is null ? L["HallOfFameAllFacilities"].Value : _facilities.FirstOrDefault(facility => facility.Id == id)?.Name ?? "";
     private IReadOnlyList<AdminStatisticsEntryDTO> Rows => _page?.Items ?? Array.Empty<AdminStatisticsEntryDTO>();
     private AdminStatisticsEntriesPageDTO? _page;
     private GetAdminStatisticsEntriesRequest _request = new();
