@@ -1032,6 +1032,15 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
+                    b.Property<int?>("BirthYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("birth_year");
+
+                    b.Property<string>("Gender")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("gender");
+
                     b.Property<bool>("IsPublic")
                         .HasColumnType("boolean")
                         .HasColumnName("is_public");
@@ -1052,7 +1061,10 @@ namespace VeloTime.Module.Statistics.Migrations
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("ProfileName"), "gin");
                     NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("ProfileName"), new[] { "gin_trgm_ops" });
 
-                    b.ToTable("stats_profile", "statistics");
+                    b.ToTable("stats_profile", "statistics", t =>
+                        {
+                            t.HasCheckConstraint("ck_stats_profile_gender", "gender IN ('Female', 'Male')");
+                        });
                 });
 
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.TransponderBatteryWarning", b =>

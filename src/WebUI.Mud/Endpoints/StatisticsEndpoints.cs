@@ -57,7 +57,7 @@ internal static class StatisticsEndpoints
         http.Response.Headers.CacheControl = "no-store";
         var values = http.Request.Query.ToDictionary(pair => pair.Key, pair => (string?)pair.Value[0]);
         values["category"] = HallOfFameQuery.LapCategory;
-        if (http.Request.Query.Any(pair => pair.Value.Count != 1 || pair.Key == "category") ||
+        if (http.Request.Query.Any(pair => pair.Value.Count != 1 || pair.Key is "category" or "gender" or "ageGroup") ||
             !HallOfFameQuery.TryParse(values, out var request, out _))
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["query"] = ["Supply at most a sport and a facility ID, each once."] });
         return await PublicResponse(http, async () =>

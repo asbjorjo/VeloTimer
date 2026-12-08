@@ -102,6 +102,7 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddScoped<IStatisticsService, FakeStatisticsService>();
         builder.Services.AddScoped<IFacilityService, FakeFacilityService>();
         builder.Services.AddSingleton<IRiderSessionService, FakeRiderSessionService>();
+        builder.Services.AddSingleton<IRankingProfileService, FakeRankingProfileService>();
         builder.Services.AddSingleton<IRiderLiveService, FakeRiderLiveService>();
         builder.Services.AddScoped<ITransponderManagementService, FakeTransponderManagementService>();
         builder.Services.AddScoped<ITransponderStatusService, FakeTransponderStatusService>();
@@ -565,6 +566,17 @@ public sealed class DisplaySettingsBrowserHostTests
     public sealed class HarnessAuthenticationStateProvider : AuthenticationStateProvider
     {
         public override Task<AuthenticationState> GetAuthenticationStateAsync() => Task.FromResult(new AuthenticationState(User()));
+    }
+
+    /// <summary>The rider's ranking details, kept in memory for the browser host.</summary>
+    public sealed class FakeRankingProfileService : IRankingProfileService
+    {
+        private Stats.RankingProfileDTO _profile = new(null, null);
+
+        public Task<Stats.RankingProfileDTO> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(_profile);
+
+        public Task<Stats.RankingProfileDTO> SaveAsync(Stats.RankingProfileDTO profile, CancellationToken cancellationToken = default) =>
+            Task.FromResult(_profile = profile);
     }
 
     public sealed class FakeHomeFacilityService : IHomeFacilityService
@@ -1082,7 +1094,15 @@ public sealed class DisplaySettingsBrowserHostTests
             CancellationToken cancellationToken = default, string? sport = null) =>
             Task.FromResult(new Stats.ActivitySummaryDTO(14, 9, 3, 412_500, TimeSpan.FromMinutes(2), DateTimeOffset.UtcNow));
         public Task<HallOfFameView> GetHallOfFameAsync(Stats.HallOfFameRequest request, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new HallOfFameView(true,
+            Task.FromResult(request.Gender is not null || request.AgeGroup is not null
+                ? new HallOfFameView(true,
+                    request.Category == "laps" ? [] :
+                    [
+                        new("Grouped rider", TimeSpan.FromSeconds(21.1), 11.85, "Harness Arena"),
+                        new("Second grouped", TimeSpan.FromSeconds(22.6), 11.06, "Harness Arena")
+                    ],
+                    request.Category == "laps" ? [new("Grouped rider", 6, 1500)] : [])
+                : new HallOfFameView(true,
                 request.Category == "laps" ? [] :
                 [
                     new("Harness rider", TimeSpan.FromSeconds(20), 12.5, "Harness Arena"),

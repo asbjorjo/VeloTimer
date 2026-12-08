@@ -1,0 +1,111 @@
+@using VeloTime.Module.Statistics.Interface.Data
+@inject IRankingProfileService Ranking
+@inject ILogger<RankingProfileSettings> Logger
+@implements IDisposable
+
+@* Birth year and gender category for gendered and age-grouped rankings (docs/ranking-groups-plan.md). *@
+<PageSection Title="@L["RankingProfile"]" Subtitle="@L["RankingProfileHelp"]" TestId="ranking-profile">
+    @if (_loadError)
+    {
+        <ErrorState Message="@L["RankingProfileLoadFailed"]" OnRetry="LoadAsync" Retrying="_busy" />
+    }
+    else
+    {
+        <div class="d-flex flex-wrap gap-4 align-start">
+            <MudNumericField T="int?" @bind-Value="_birthYear" InputId="ranking-birth-year" Label="@L["RankingBirthYear"]"
+                             HelperText="@AgeGroupHint" Min="RankingGroups.MinBirthYear" Max="_currentYear" HideSpinButtons="true"
+                             Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Disabled="@(_busy || !_loaded)" Class="vt-max-360" />
+            <MudSelect T="string" InputId="ranking-gender" @bind-Value="_gender" Label="@L["RankingGender"]"
+                       Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(_busy || !_loaded)" Class="vt-max-360">
+                <MudSelectItem T="string" Value="@string.Empty">@L["RankingGenderUnset"]</MudSelectItem>
+                @foreach (var gender in RankingGroups.Genders)
+                {
+                    <MudSelectItem T="string" Value="@gender">@L[$"RankingGender{gender}"]</MudSelectItem>
+                }
+            </MudSelect>
+        </div>
+        <div class="mt-3">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="@(_busy || !_loaded || !Changed)"
+                       data-testid="ranking-profile-save">@L["Save"]</MudButton>
+        </div>
+        @if (_status is not null)
+        {
+            <MudText Typo="Typo.body2" Class="@(_saveFailed ? "mud-error-text mt-2" : "vt-muted mt-2")" role="status">@L[_status]</MudText>
+        }
+    }
+</PageSection>
+
+@code {
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly int _currentYear = DateTime.UtcNow.Year;
+    private RankingProfileDTO _saved = new(null, null);
+    private int? _birthYear;
+    private string _gender = "";
+    private bool _busy;
+    private bool _loaded;
+    private bool _loadError;
+    private bool _saveFailed;
+    private string? _status;
+
+    private bool Changed => _birthYear != _saved.BirthYear || (_gender == "" ? null : _gender) != _saved.Gender;
+
+    private bool ValidYear => _birthYear is null || RankingGroups.IsBirthYear(_birthYear, _currentYear);
+
+    /// <summary>The age group the rider rides in this year, so they can check the year they typed.</summary>
+    private string? AgeGroupHint => _birthYear is { } year && ValidYear &&
+        RankingGroups.AgeGroupOf(RankingGroups.RaceAge(year, _currentYear)) is { } group
+            ? L["RankingAgeGroupThisYear", AgeGroupLabels.Label(L, group)].Value
+            : null;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _busy = true; _loadError = false;
+        try
+        {
+            _saved = await Ranking.GetAsync(_lifetime.Token);
+            (_birthYear, _gender) = (_saved.BirthYear, _saved.Gender ?? "");
+            _loaded = true;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            Logger.LogWarning(exception, "Ranking details could not be loaded.");
+            _loadError = true;
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task SaveAsync()
+    {
+        _status = null; _saveFailed = false;
+        if (!ValidYear)
+        {
+            _saveFailed = true;
+            _status = "RankingBirthYearInvalid";
+            return;
+        }
+        _busy = true;
+        try
+        {
+            _saved = await Ranking.SaveAsync(new RankingProfileDTO(_birthYear, _gender == "" ? null : _gender), _lifetime.Token);
+            (_birthYear, _gender) = (_saved.BirthYear, _saved.Gender ?? "");
+            _status = "RankingProfileSaved";
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            Logger.LogWarning(exception, "Ranking details could not be saved.");
+            _saveFailed = true;
+            _status = "RankingProfileSaveFailed";
+        }
+        finally { _busy = false; }
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

@@ -66,15 +66,17 @@ internal static class LapDistance
     /// </summary>
     internal static async Task<List<ProfileTotals>> AllTimePerProfileAsync(StatisticsDbContext storage,
         IQueryable<StatisticsEntry> entries, StatisticsItem item, Guid? facilityId, FacilityScope facilities,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, RankingFilter? ranking = null)
     {
         if (!storage.Database.IsNpgsql()) return await PerProfileAsync(entries, cancellationToken);
 
+        ranking ??= RankingFilter.Open;
         var itemKey = item.Key;
-        var profiles = storage.Set<StatsProfile>();
+        var profiles = ranking.Profiles(storage.Set<StatsProfile>());
+        if (ranking.Age is not null) return await AgedPerProfileAsync(storage, profiles, item, facilityId, facilities, ranking, cancellationToken);
         var totals = storage.Set<StatisticsEntryTotal>().AsNoTracking().Where(total =>
             total.StatisticsItemKey == itemKey && total.EntryCount > 0 &&
-            profiles.Any(profile => profile.UserId == total.StatsProfileUserId && profile.IsPublic))
+            profiles.Any(profile => profile.UserId == total.StatsProfileUserId))
             .InFacilities(storage, facilityId, facilities, total => total.FacilityKey);
         var rows = await totals.GroupBy(total => total.StatsProfileUserId)
             .Select(group => new
@@ -85,6 +87,35 @@ internal static class LapDistance
                 Sum = group.Sum(total => total.PositiveDistanceSum),
                 Bad = group.Sum(total => total.BadDistanceCount)
             })
+            .ToListAsync(cancellationToken);
+        return rows.Select(row => new ProfileTotals(row.UserId, row.Positive, (double)row.Sum, row.Bad + row.Null)).ToList();
+    }
+
+    /// <summary>
+    /// All-time totals in an age group on PostgreSQL: sums the trigger-kept <see cref="StatisticsEntryHour"/> rows of
+    /// the ranking's riders whose UTC year puts the rider at a race age inside the group, one row per rider-hour
+    /// rather than every lap.
+    /// </summary>
+    private static async Task<List<ProfileTotals>> AgedPerProfileAsync(StatisticsDbContext storage,
+        IQueryable<StatsProfile> profiles, StatisticsItem item, Guid? facilityId, FacilityScope facilities,
+        RankingFilter ranking, CancellationToken cancellationToken)
+    {
+        var (itemKey, min, max) = (item.Key, ranking.MinAge, ranking.MaxAge);
+        var hours = storage.Set<StatisticsEntryHour>().AsNoTracking()
+            .Where(hour => hour.StatisticsItemKey == itemKey)
+            .InFacilities(storage, facilityId, facilities, hour => hour.FacilityKey);
+        var rows = await (from hour in hours
+                          join profile in profiles on hour.StatsProfileUserId equals profile.UserId
+                          where hour.HourStart.Year - profile.BirthYear >= min && hour.HourStart.Year - profile.BirthYear <= max
+                          group hour by hour.StatsProfileUserId into grouped
+                          select new
+                          {
+                              UserId = grouped.Key,
+                              Null = grouped.Sum(hour => hour.NullDistanceCount),
+                              Positive = grouped.Sum(hour => hour.PositiveDistanceCount),
+                              Sum = grouped.Sum(hour => hour.PositiveDistanceSum),
+                              Bad = grouped.Sum(hour => hour.BadDistanceCount)
+                          })
             .ToListAsync(cancellationToken);
         return rows.Select(row => new ProfileTotals(row.UserId, row.Positive, (double)row.Sum, row.Bad + row.Null)).ToList();
     }

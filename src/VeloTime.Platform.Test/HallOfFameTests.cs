@@ -27,8 +27,20 @@ public sealed class HallOfFameTests
         var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         typeof(VeloTime.WebUI.Mud.Client.Pages.Statistics.HallOfFame).GetProperty("Navigation", flags)!.SetValue(page, navigation);
         typeof(VeloTime.WebUI.Mud.Client.Pages.Statistics.HallOfFame).GetMethod("Navigate", flags)!
-            .Invoke(page, ["200m", facilityId]);
+            .Invoke(page, ["200m", facilityId, null, null]);
         Assert.Equal(expected, navigation.Target);
+    }
+
+    [Fact]
+    public void PageNavigation_KeepsGenderAndAgeGroup()
+    {
+        var page = new VeloTime.WebUI.Mud.Client.Pages.Statistics.HallOfFame();
+        var navigation = new RecordingNavigation();
+        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        typeof(VeloTime.WebUI.Mud.Client.Pages.Statistics.HallOfFame).GetProperty("Navigation", flags)!.SetValue(page, navigation);
+        typeof(VeloTime.WebUI.Mud.Client.Pages.Statistics.HallOfFame).GetMethod("Navigate", flags)!
+            .Invoke(page, ["laps", null, "Female", "70+"]);
+        Assert.Equal("/hall-of-fame?tab=laps&gender=Female&ageGroup=70%2B", navigation.Target);
     }
 
     private sealed class RecordingNavigation : NavigationManager
@@ -106,7 +118,9 @@ public sealed class HallOfFameTests
             Assert.Equal("lap", args[0]);
             Assert.Equal(facilityId.ToString("D"), args[1]);
             Assert.Null(args[2]);
-            Assert.Equal(cancellation.Token, args[3]);
+            Assert.Null(args[3]);
+            Assert.Null(args[4]);
+            Assert.Equal(cancellation.Token, args[5]);
             return new HallOfFameDTO
             {
                 IsAvailable = true, Laps = [],
