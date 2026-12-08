@@ -51,7 +51,7 @@
                 <MudItem xs="12" md="6"><MudSelect T="string" @bind-Value="_system" @bind-Value:after="MarkDirty" Label="@L["TimingSystem"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _pointEditing || _installation?.LastSeen is not null)">
                     <MudSelectItem Value="@("Unknown")">@L["UnknownSystem"]</MudSelectItem><MudSelectItem Value="@("MyLaps_X2")">MyLaps X2</MudSelectItem><MudSelectItem Value="@("MyLaps_P3")">MyLaps P3</MudSelectItem>
                 </MudSelect></MudItem>
-                <MudItem xs="12" md="6"><MudSelect T="Guid?" @bind-Value="_facilityId" @bind-Value:after="MarkDirty" Label="@L["Facility"]" Clearable="@_access.OnPlatform(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage)" Disabled="@(_busy || _pointEditing)">
+                <MudItem xs="12" md="6"><MudSelect T="Guid?" @bind-Value="_facilityId" @bind-Value:after="MarkDirty" ToStringFunc="FacilityOptionName" Label="@L["Facility"]" Clearable="@_access.OnPlatform(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage)" Disabled="@(_busy || _pointEditing)">
                     @foreach (var facility in FacilityOptions) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
                 </MudSelect></MudItem>
                 <MudItem xs="12" md="6"><MudTextField @bind-Value="_description" @bind-Value:after="MarkDirty" Label="@L["Description"]" Disabled="@(_busy || _pointEditing)" /></MudItem>
@@ -106,7 +106,7 @@
                     <MudGrid>
                         <MudItem xs="12" md="4"><MudTextField @bind-Value="_pointSystemId" Label="@L["HardwareSystemId"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="_busy" /></MudItem>
                         <MudItem xs="12" md="4"><MudTextField @bind-Value="_pointDescription" Label="@L["Description"]" Disabled="_busy" /></MudItem>
-                        <MudItem xs="12" md="4"><MudSelect T="Guid?" Value="_coursePointId" ValueChanged="SelectCoursePoint" Label="@L["Coursepoint"]" Clearable="true" Disabled="@(_busy || _conflictPreview is not null)">
+                        <MudItem xs="12" md="4"><MudSelect T="Guid?" Value="_coursePointId" ValueChanged="SelectCoursePoint" ToStringFunc="CoursePointOptionName" Label="@L["Coursepoint"]" Clearable="true" Disabled="@(_busy || _conflictPreview is not null)">
                             @foreach (var point in _coursePoints)
                             { <MudSelectItem T="Guid?" Value="@((Guid?)point.Id)">@point.Name</MudSelectItem> }
                         </MudSelect></MudItem>
@@ -189,6 +189,9 @@
     private IDisposable? _unsavedRegistration;
     private IReadOnlyList<Facility> _facilities = [];
     private List<CoursePoint> _coursePoints = [];
+    // MudSelect shows ToStringFunc(Value) as the selected text; without it a value set before its options load shows the raw id.
+    private string FacilityOptionName(Guid? id) => _facilities.FirstOrDefault(facility => facility.Id == id)?.Name ?? "";
+    private string CoursePointOptionName(Guid? id) => _coursePoints.FirstOrDefault(point => point.Id == id)?.Name ?? "";
     private Dictionary<Guid, string> _timingPointNames = [];
     private InstallationDTO? _installation;
     private MudForm? _installationForm, _pointForm;

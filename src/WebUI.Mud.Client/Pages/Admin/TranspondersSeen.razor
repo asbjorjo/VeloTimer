@@ -20,7 +20,7 @@
         </Actions>
     </PageHeader>
     <FilterBar>
-        <MudSelect T="Guid?" Value="_facilityId" ValueChanged="FacilityChanged" Label="@L["Facility"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+        <MudSelect T="Guid?" Value="_facilityId" ValueChanged="FacilityChanged" ToStringFunc="FacilityOptionName" Label="@L["Facility"]" Variant="Variant.Outlined" Margin="Margin.Dense"
                    Class="vt-filter-field" Disabled="_loading" data-testid="transponders-seen-facility">
             @foreach (var facility in _facilities) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
         </MudSelect>
@@ -99,6 +99,8 @@
     private readonly CancellationTokenSource _lifetime = new();
     private CancellationTokenSource? _activeLoad;
     private IReadOnlyList<FacilityView> _facilities = [];
+    // MudSelect shows ToStringFunc(Value) as the selected text; without it a value set before its options load shows the raw id.
+    private string FacilityOptionName(Guid? id) => _facilities.FirstOrDefault(facility => facility.Id == id)?.Name ?? "";
     private IReadOnlyList<TransponderSeenView> _rows = [];
     private Guid? _facilityId;
     private int _days = TranspondersSeenDays.Default;

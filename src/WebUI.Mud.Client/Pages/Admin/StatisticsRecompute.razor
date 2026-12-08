@@ -57,7 +57,7 @@
         }
         else if (_scope == RecomputeScope.Installation)
         {
-            <MudSelect T="Guid?" @bind-Value="_installationId" Label="@L["Installation"]" Required="true" RequiredError="@L["SelectInstallation"]"
+            <MudSelect T="Guid?" @bind-Value="_installationId" ToStringFunc="InstallationOptionName" Label="@L["Installation"]" Required="true" RequiredError="@L["SelectInstallation"]"
                        Disabled="@(_saving || _installations is null)" data-testid="recompute-installation">
                 @foreach (var installation in _installations ?? [])
                 {
@@ -138,6 +138,8 @@
     private TransponderOption? _transponder;
     private Guid? _installationId;
     private IReadOnlyList<VeloTime.Module.Timing.Interface.Data.InstallationDTO>? _installations;
+    // MudSelect shows ToStringFunc(Value) as the selected text; without it a value set before its options load shows the raw id.
+    private string InstallationOptionName(Guid? id) => _installations?.FirstOrDefault(installation => installation.Id == id) is { } found ? InstallationName(found) : "";
     private readonly Dictionary<Guid, string> _transponderNames = [], _userNames = [];
 
     private enum RecomputeScope { All, Transponder, Installation }
