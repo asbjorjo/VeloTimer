@@ -72,8 +72,7 @@ public sealed class StatisticsTableRenderingTests
     [Fact]
     public async Task Home_ShowsTodaysFastestAndActivityWithoutThirtyDayTable()
     {
-        var before = DateTimeOffset.UtcNow;
-        var bestCalls = new List<(object? Facility, DateTimeOffset From, DateTimeOffset To)>();
+        var bestCalls = new List<(object? Facility, DateTimeOffset From, DateTimeOffset? To)>();
         DateTimeOffset? activityFrom = null;
         VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsRequest? lapRequest = null;
         var service = PlatformServiceTests.TestProxy.Create<IStatisticsService>((method, args) =>
@@ -92,7 +91,7 @@ public sealed class StatisticsTableRenderingTests
                 return new VeloTime.Module.Statistics.Interface.Data.ActivitySummaryDTO(5, 4, 2, 123_400, TimeSpan.FromMinutes(2), DateTimeOffset.UtcNow);
             }
             Assert.Equal(nameof(IStatisticsService.GetBestResultsAsync), method.Name);
-            bestCalls.Add((args[0], Assert.IsType<DateTimeOffset>(args[1]), Assert.IsType<DateTimeOffset>(args[2])));
+            bestCalls.Add((args[0], Assert.IsType<DateTimeOffset>(args[1]), (DateTimeOffset?)args[2]));
             return (IReadOnlyList<BestStatisticsResultView>)
             [
                 new(Guid.NewGuid(), "200m", "Sprinter", "Arena", TimeSpan.FromSeconds(11.5), 62.6),
@@ -121,10 +120,10 @@ public sealed class StatisticsTableRenderingTests
         Assert.InRange(activityFrom!.Value, expectedStart.AddSeconds(-5), expectedStart.AddSeconds(5));
         // Only today's best results are read; the slow rolling 30-day table is no longer on the front page.
         var today = Assert.Single(bestCalls);
-        Assert.True(today.To - today.From < TimeSpan.FromDays(2));
         Assert.Null(today.Facility);
         Assert.Equal(activityFrom, today.From);
-        Assert.InRange(today.To, before, DateTimeOffset.UtcNow);
+        // Today's window runs up to now (no end), so Statistics can reuse one answer across every open front page.
+        Assert.Null(today.To);
 
         // The hero shows today's fastest lap even though the 200 m winner was faster.
         Assert.Contains("<div class=\"vt-hero-time\">18.400</div>", html);
@@ -266,7 +265,7 @@ public sealed class StatisticsTableRenderingTests
         var auckland = TimeZoneInfo.FindSystemTimeZoneById("Pacific/Auckland");
         var todayStart = IanaTimeZones.StartOfDay(DateTimeOffset.UtcNow, auckland);
         var yesterdayStart = IanaTimeZones.StartOfDay(todayStart.AddTicks(-1), auckland);
-        var bestCalls = new List<(DateTimeOffset From, DateTimeOffset To)>();
+        var bestCalls = new List<(DateTimeOffset From, DateTimeOffset? To)>();
         var activityCalls = new List<(DateTimeOffset From, DateTimeOffset? To)>();
         var lapCalls = new List<VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsRequest>();
         var service = PlatformServiceTests.TestProxy.Create<IStatisticsService>((method, args) =>
@@ -289,7 +288,7 @@ public sealed class StatisticsTableRenderingTests
                         todayHasActivity ? 2_000 : 0, TimeSpan.FromMinutes(2), DateTimeOffset.UtcNow);
             }
             var bestFrom = Assert.IsType<DateTimeOffset>(args[1]);
-            bestCalls.Add((bestFrom, Assert.IsType<DateTimeOffset>(args[2])));
+            bestCalls.Add((bestFrom, (DateTimeOffset?)args[2]));
             return bestFrom == yesterdayStart
                 ? (IReadOnlyList<BestStatisticsResultView>)[new(Guid.NewGuid(), "Lap", "Yesterday rider", "Rink", TimeSpan.FromSeconds(19.25), 46.8)]
                 : [];
@@ -338,7 +337,7 @@ public sealed class StatisticsTableRenderingTests
 
         // Yesterday is the previous calendar day in the facility's zone, closed at today's start.
         Assert.Equal([(todayStart, (DateTimeOffset?)null), (yesterdayStart, todayStart)], activityCalls);
-        Assert.Equal((yesterdayStart, todayStart), bestCalls[1]);
+        Assert.Equal((yesterdayStart, (DateTimeOffset?)todayStart), bestCalls[1]);
         Assert.Equal(new VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsRequest(rink, yesterdayStart, todayStart, 10,
             VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsMeasure.Laps), lapCalls[1]);
         Assert.Equal(TimeSpan.Zero, TimeZoneInfo.ConvertTime(yesterdayStart, auckland).TimeOfDay);

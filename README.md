@@ -531,8 +531,10 @@ retain their contracts. See the [public API contract](api/statistics-public-cont
 The Today page ranks today's public riders by lap count or distance through the anonymous BFF route
 `GET /api/statistics/lap-totals?from=...&facilityId=...&measure=laps|distance&limit=...`
 (facility optional), which forwards to the Statistics lap-totals query for that facility or
-`/api/statistics/public/lap-totals` across all facilities. Windows running up to now are reused for
-`Statistics:PublicLiveTotalsCacheSeconds` (default 15).
+`/api/statistics/public/lap-totals` across all facilities. Today's best results and activity summary are also read with
+an open end. Windows running up to now are reused for `Statistics:PublicLiveTotalsCacheSeconds` (default 15) by lap
+totals, best results and activity, so every open Today page shares one query per interval. The BFF also caches the
+statistics item distances it uses to order best results (30 s, evicted by definition edits).
 
 Cookie-authenticated operations:
 
