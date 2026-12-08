@@ -1061,7 +1061,10 @@ namespace VeloTime.Module.Statistics.Migrations
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("ProfileName"), "gin");
                     NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("ProfileName"), new[] { "gin_trgm_ops" });
 
-                    b.ToTable("stats_profile", "statistics");
+                    b.ToTable("stats_profile", "statistics", t =>
+                        {
+                            t.HasCheckConstraint("ck_stats_profile_gender", "gender IN ('Female', 'Male')");
+                        });
                 });
 
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.TransponderBatteryWarning", b =>

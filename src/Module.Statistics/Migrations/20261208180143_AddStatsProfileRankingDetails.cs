@@ -24,11 +24,22 @@ namespace VeloTime.Module.Statistics.Migrations
                 type: "character varying(16)",
                 maxLength: 16,
                 nullable: true);
+
+            migrationBuilder.AddCheckConstraint(
+                name: "ck_stats_profile_gender",
+                schema: "statistics",
+                table: "stats_profile",
+                sql: "gender IN ('Female', 'Male')");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropCheckConstraint(
+                name: "ck_stats_profile_gender",
+                schema: "statistics",
+                table: "stats_profile");
+
             migrationBuilder.DropColumn(
                 name: "birth_year",
                 schema: "statistics",

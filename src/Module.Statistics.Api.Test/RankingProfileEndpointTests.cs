@@ -66,6 +66,17 @@ public sealed class RankingProfileEndpointTests(StatisticsApiFactory factory) : 
         }
     }
 
+    [Fact]
+    public async Task PostgreSql_RejectsAnUnknownGenderInTheDatabase()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+        if (!storage.Database.IsNpgsql()) return;
+        storage.Add(new StatsProfile { UserId = Guid.NewGuid(), ProfileName = "Unchecked", Gender = "Other" });
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(() => storage.SaveChangesAsync());
+        Assert.Contains("ck_stats_profile_gender", exception.InnerException?.Message);
+    }
+
     [Theory]
     [InlineData(1899, null)]
     [InlineData(3000, null)]

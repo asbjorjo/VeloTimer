@@ -326,6 +326,8 @@ public class StatisticsDbContext : BaseDbContext
             p.Property(k => k.Gender).HasMaxLength(16);
             if (Database.IsNpgsql())
             {
+                // The ranking categories of RankingGroups.Genders; NULL is unset.
+                p.ToTable(t => t.HasCheckConstraint("ck_stats_profile_gender", "gender IN ('Female', 'Male')"));
                 p.HasIndex(k => k.ProfileName)
                     .HasMethod("gin")
                     .HasOperators("gin_trgm_ops")
