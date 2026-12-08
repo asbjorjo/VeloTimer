@@ -503,6 +503,11 @@ across linked transponders and configurations. Rows contain profile name, time,
 speed, and the winning result's facility. Only valid entries linked to currently
 public profiles qualify. Equal durations use earliest completion, then entry ID.
 
+Gender and Age group selectors narrow every tab to riders who set those details
+under Account → Privacy (`/hall-of-fame?gender=Female&ageGroup=40-49`). An age
+group counts each result at the rider's race age in the year it was ridden; see
+[docs/ranking-groups-plan.md](docs/ranking-groups-plan.md).
+
 Lap count aggregates valid completed **Lap statistics entries**, not raw passings
 or overlapping distance-event results. Rows show profile name, lap count, and
 total distance, without facility names. Distance is count multiplied by the

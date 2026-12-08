@@ -323,6 +323,7 @@ public class StatisticsDbContext : BaseDbContext
         modelBuilder.Entity<StatsProfile>(p =>
         {
             p.HasKey(k => k.UserId);
+            p.Property(k => k.Gender).HasMaxLength(16);
             if (Database.IsNpgsql())
             {
                 p.HasIndex(k => k.ProfileName)

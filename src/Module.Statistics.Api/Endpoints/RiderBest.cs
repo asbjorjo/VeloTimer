@@ -19,7 +19,7 @@ internal static class RiderBest
     /// <summary>The best entry of every (public rider, facility) pair in scope; callers keep each rider's best.</summary>
     internal static IQueryable<StatisticsEntry> PerRiderAndFacility(StatisticsDbContext storage, Guid itemId,
         Guid? facilityId, FacilityScope facilities, DateTime? from = null, DateTime? to = null, TimeSpan? below = null,
-        bool excludeDernyPaced = false)
+        bool excludeDernyPaced = false, RankingFilter? ranking = null)
     {
         // Keys as scalar subqueries, so the probe compares the index columns directly.
         var itemKey = storage.Set<StatisticsItem>().Where(item => item.Id == itemId).Select(item => item.Key);
@@ -31,32 +31,51 @@ internal static class RiderBest
         // A residual filter on the same probe: it walks past a rider's derny-paced times to their first unpaced one.
         if (excludeDernyPaced) entries = entries.Where(entry => !entry.DernyPaced);
 
-        IQueryable<Guid?> bestIds;
-        var profiles = storage.Set<StatsProfile>();
+        // The ranking's riders (public, in its gender, with a birth year for an age group) and their birth years, so
+        // an age group bounds each probe by race age as a residual filter without a join inside the probe.
+        ranking ??= RankingFilter.Open;
+        var ranked = ranking.Profiles(storage.Set<StatsProfile>().AsNoTracking());
+        var (minAge, maxAge, aged) = (ranking.MinAge, ranking.MaxAge, ranking.Age is not null);
+        IQueryable<RiderPair> pairs;
         if (storage.Database.IsNpgsql())
         {
-            var pairs = storage.Set<StatisticsEntryTotal>().AsNoTracking().Where(total =>
-                total.StatisticsItemKey == itemKey.First() && total.EntryCount > 0 &&
-                profiles.Any(profile => profile.UserId == total.StatsProfileUserId && profile.IsPublic))
+            var totals = storage.Set<StatisticsEntryTotal>().AsNoTracking().Where(total =>
+                    total.StatisticsItemKey == itemKey.First() && total.EntryCount > 0)
                 .InFacilities(storage, facilityId, facilities, total => total.FacilityKey);
-            bestIds = pairs.Select(pair => entries
-                .Where(entry => entry.StatsProfileUserId == pair.StatsProfileUserId && entry.FacilityKey == pair.FacilityKey)
-                .OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
-                .Select(entry => (Guid?)entry.Id)
-                .FirstOrDefault());
+            pairs = from total in totals
+                    join profile in ranked on total.StatsProfileUserId equals profile.UserId
+                    select new RiderPair { UserId = total.StatsProfileUserId, FacilityKey = total.FacilityKey, BirthYear = profile.BirthYear };
         }
         else
         {
             var scoped = entries.Where(entry => entry.StatsProfile != null && entry.StatsProfile.IsPublic).Visible(facilities);
             if (facilityId is { } facility) scoped = scoped.Where(entry => entry.Facility.Id == facility);
-            var pairs = scoped.Select(entry => new { UserId = entry.StatsProfileUserId, entry.FacilityKey }).Distinct();
-            bestIds = pairs.Select(pair => entries
+            var riders = scoped.Select(entry => new { UserId = entry.StatsProfileUserId!.Value, entry.FacilityKey }).Distinct();
+            pairs = from rider in riders
+                    join profile in ranked on rider.UserId equals profile.UserId
+                    select new RiderPair { UserId = rider.UserId, FacilityKey = rider.FacilityKey, BirthYear = profile.BirthYear };
+        }
+        var bestIds = aged
+            ? pairs.Select(pair => entries
+                .Where(entry => entry.StatsProfileUserId == pair.UserId && entry.FacilityKey == pair.FacilityKey &&
+                    entry.TimeEnd.Year - pair.BirthYear >= minAge && entry.TimeEnd.Year - pair.BirthYear <= maxAge)
+                .OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
+                .Select(entry => (Guid?)entry.Id)
+                .FirstOrDefault())
+            : pairs.Select(pair => entries
                 .Where(entry => entry.StatsProfileUserId == pair.UserId && entry.FacilityKey == pair.FacilityKey)
                 .OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
                 .Select(entry => (Guid?)entry.Id)
                 .FirstOrDefault());
-        }
         return storage.Set<StatisticsEntry>().AsNoTracking().Where(entry => bestIds.Contains(entry.Id));
+    }
+
+    /// <summary>A (rider, facility) pair to probe and the rider's birth year for an age group.</summary>
+    private sealed class RiderPair
+    {
+        public Guid UserId { get; init; }
+        public short FacilityKey { get; init; }
+        public int? BirthYear { get; init; }
     }
 
     /// <summary>One rider's best entry, with what leaderboards and Hall of Fame show.</summary>
@@ -73,9 +92,9 @@ internal static class RiderBest
     /// </summary>
     internal static async Task<List<Best>> PerRiderAsync(StatisticsDbContext storage, Guid itemId, Guid? facilityId,
         FacilityScope facilities, int limit, CancellationToken cancellationToken, DateTime? from = null, DateTime? to = null,
-        TimeSpan? below = null, TimeSpan? above = null, bool excludeDernyPaced = false)
+        TimeSpan? below = null, TimeSpan? above = null, bool excludeDernyPaced = false, RankingFilter? ranking = null)
     {
-        var candidates = await PerRiderAndFacility(storage, itemId, facilityId, facilities, from, to, below, excludeDernyPaced)
+        var candidates = await PerRiderAndFacility(storage, itemId, facilityId, facilities, from, to, below, excludeDernyPaced, ranking)
             .Select(entry => new Best(entry.Id, entry.StatsProfileUserId!.Value, entry.StatsProfile!.ProfileName,
                 entry.Duration, entry.Speed, entry.TimeEnd, entry.Facility.Id))
             .ToListAsync(cancellationToken);

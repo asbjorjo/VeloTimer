@@ -12,9 +12,12 @@ public sealed record HallOfFameDTO(bool IsAvailable, IReadOnlyList<HallOfFameTim
 /// <summary>
 /// Validated all-time leaderboard selection; null facility means all facilities. The sport (a Facilities <c>SportType</c>
 /// name) picks the item ranking in the category and, without a facility, the facilities compared; null means the
-/// facility's current sport, or track cycling without a facility.
+/// facility's current sport, or track cycling without a facility. <paramref name="Gender"/> (a
+/// <see cref="RankingGroups.Genders"/> value) and <paramref name="AgeGroup"/> (a <see cref="RankingGroups.AgeGroups"/>
+/// slug) keep only riders in that group; an age group counts each result at the rider's race age in its year.
 /// </summary>
-public sealed record HallOfFameRequest(string Category, Guid? FacilityId = null, string? Sport = null);
+public sealed record HallOfFameRequest(string Category, Guid? FacilityId = null, string? Sport = null,
+    string? Gender = null, string? AgeGroup = null);
 
 /// <summary>The Hall of Fame categories of one sport, in page order: the lap first, item categories by distance, lap totals last.</summary>
 public sealed record HallOfFameCategoriesDTO(string Sport, IReadOnlyList<string> Categories);
@@ -57,7 +60,7 @@ public static partial class HallOfFameQuery
         out HallOfFameRequest request, out Dictionary<string, string[]> errors)
     {
         errors = new(StringComparer.Ordinal);
-        foreach (var key in values.Keys.Where(key => key is not ("category" or "facilityId" or "sport")))
+        foreach (var key in values.Keys.Where(key => key is not ("category" or "facilityId" or "sport" or "gender" or "ageGroup")))
             errors[key] = ["Unsupported Hall of Fame parameter."];
         var category = values.TryGetValue("category", out var selected) ? selected : LapCategory;
         if (!IsCategorySlug(category))
@@ -75,7 +78,19 @@ public static partial class HallOfFameQuery
             if (!IsSportName(sportName)) errors["sport"] = ["Select a sport such as TrackCycling."];
             else sport = sportName;
         }
-        request = new(category ?? "", facility, sport);
+        string? gender = null;
+        if (values.TryGetValue("gender", out var genderName))
+        {
+            if (!RankingGroups.IsGender(genderName)) errors["gender"] = ["Select Female or Male."];
+            else gender = genderName;
+        }
+        string? ageGroup = null;
+        if (values.TryGetValue("ageGroup", out var ageGroupSlug))
+        {
+            if (RankingGroups.FindAgeGroup(ageGroupSlug) is null) errors["ageGroup"] = ["Select an age group such as junior or 40-49."];
+            else ageGroup = ageGroupSlug;
+        }
+        request = new(category ?? "", facility, sport, gender, ageGroup);
         return errors.Count == 0;
     }
 
@@ -84,6 +99,8 @@ public static partial class HallOfFameQuery
         var values = new Dictionary<string, string?> { ["category"] = request.Category };
         if (request.FacilityId.HasValue) values["facilityId"] = request.FacilityId.Value.ToString("D");
         if (request.Sport is not null) values["sport"] = request.Sport;
+        if (request.Gender is not null) values["gender"] = request.Gender;
+        if (request.AgeGroup is not null) values["ageGroup"] = request.AgeGroup;
         if (!TryParse(values, out _, out _)) throw new ArgumentException("Invalid Hall of Fame selection.", nameof(request));
         return values;
     }
