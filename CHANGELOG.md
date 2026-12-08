@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.5.0-alpha.1"></a>
+## [2.5.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.5.0-alpha.1) (2026-12-08)
+
+### Features
+
+* **statistics:** rank the Hall of Fame by gender and age group ([#370](https://www.github.com/asbjorjo/VeloTimer/issues/370)) ([0d8bd64](https://www.github.com/asbjorjo/VeloTimer/commit/0d8bd64463a6e0314e5ecd7332fc644da95fc86a))
+
 <a name="2.5.0-alpha.0"></a>
 ## [2.5.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.5.0-alpha.0) (2026-12-08)
 
