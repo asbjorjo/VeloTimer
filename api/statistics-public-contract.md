@@ -254,6 +254,7 @@ Existing best-results, samples, and admin contracts/authorization remain unchang
 `GET /api/statistics/activity?from=&to=&facilityId=` is anonymous and returns `ActivitySummaryDTO`. The WebUI BFF proxies it at `/api/statistics/activity` with the same query and `Cache-Control: no-store`.
 
 - `from` is required and `to` defaults to now. The range must be non-empty and at most 31 days. `facilityId`, when given, must not be the empty UUID. Anything else is `400`.
+- Without `to` (a window running up to now, such as Today and info screens), the summary is reused per `from`, facility (or visible facilities and sport) for `Statistics:PublicLiveTotalsCacheSeconds` (default 15; 0 disables), the same reuse as lap totals. `AsOfUtc` is the time it was computed, so riders on track now can lag by that interval. Requests with `to` are always computed live.
 - The summary covers riding sessions linked to **public** statistics profiles only. Sessions without a profile, or with a private one, are never counted, so the counts cannot reveal a private rider at a track.
 - `Sessions` counts sessions that overlap `[from, to)`, using `TimeEnd >= from` and `TimeStart < to`. `Riders` counts distinct profiles among them, and `DistanceMetres` sums their distance in metres.
 - `ActiveNow` counts distinct profiles among those sessions whose latest passing (`TimeEnd`) is at most `ActiveWindow` (2 minutes) before `AsOfUtc`. `AsOfUtc` is the server's UTC time.
@@ -529,3 +530,7 @@ regression validation remain later gates, not claims of the API/service compile 
 that sport, and activity counts only sessions ridden in it. With a facility the sport is ignored, because the facility's
 own sport wins. An unknown sport returns 400, and 503 is returned when the facilities' sports cannot be read. The WebUI
 BFF passes the same parameter through.
+
+`best-results` with `from` and no `to` (Today) reuses its winners per `from` and facility (or visible facilities in the
+sport) for `Statistics:PublicLiveTotalsCacheSeconds` (default 15; 0 disables), like activity and lap totals, so a new
+day's best can take up to that long to appear. Requests with `to`, or without `from`, are computed live.

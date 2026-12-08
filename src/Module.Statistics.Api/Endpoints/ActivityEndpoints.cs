@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Storage;
@@ -21,7 +22,8 @@ internal static class ActivityEndpoints
     }
 
     private static async Task<Results<Ok<ActivitySummaryDTO>, ProblemHttpResult>> GetActivity(
-        HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken,
+        HttpContext http, StatisticsDbContext storage, FacilityGate gate, HybridCache cache, IConfiguration configuration,
+        CancellationToken cancellationToken,
         DateTimeOffset from, DateTimeOffset? to = null, Guid? facilityId = null, string? sport = null)
     {
         if (!SportFilter.TryParse(sport, out var selected)) return SportFilter.UnknownSport();
@@ -46,15 +48,49 @@ internal static class ActivityEndpoints
             sessions = sessions.Where(session => session.SportType == only);
         sessions = sessions.Visible(visible);
 
+        if (to is not null) return TypedResults.Ok(await SummarizeAsync(sessions, activeSince, now, cancellationToken));
+
+        // A window running up to now (Today) is polled by every open front page; a short reuse keeps one pass per
+        // window and facility scope, not one per viewer. On track now may lag by the reuse window (15 s by default),
+        // well inside the two-minute active window. The key carries the visibility, like lap totals.
+        var scope = facilityId is { } facility ? facility.ToString("N") : $"all:{visible.Fingerprint}:{selected}";
+        var snapshot = await PublicLeaderboardCache.GetOrComputeLiveAsync(cache, configuration,
+            $"activity:{scope}:{from.UtcTicks}",
+            async token => ActivitySnapshot.From(await SummarizeAsync(sessions, activeSince, now, token)), cancellationToken);
+        return TypedResults.Ok(snapshot.ToDto());
+    }
+
+    private static async Task<ActivitySummaryDTO> SummarizeAsync(IQueryable<RidingSession> sessions, DateTime activeSince,
+        DateTimeOffset now, CancellationToken cancellationToken)
+    {
         var rows = await sessions
             .Select(session => new { session.StatsProfileUserId, session.TimeEnd, session.DistanceMetres })
             .ToListAsync(cancellationToken);
-        return TypedResults.Ok(new ActivitySummaryDTO(
+        return new ActivitySummaryDTO(
             rows.Count,
             rows.Select(row => row.StatsProfileUserId).Distinct().Count(),
             rows.Where(row => row.TimeEnd >= activeSince).Select(row => row.StatsProfileUserId).Distinct().Count(),
             rows.Sum(row => row.DistanceMetres),
             ActiveWindow,
-            now));
+            now);
     }
+}
+
+/// <summary>A cached activity summary: a flat class, because the module cache serializer cannot read positional records.</summary>
+internal sealed class ActivitySnapshot
+{
+    public int Sessions { get; set; }
+    public int Riders { get; set; }
+    public int ActiveNow { get; set; }
+    public double DistanceMetres { get; set; }
+    public TimeSpan ActiveWindow { get; set; }
+    public DateTimeOffset AsOfUtc { get; set; }
+
+    internal static ActivitySnapshot From(ActivitySummaryDTO summary) => new()
+    {
+        Sessions = summary.Sessions, Riders = summary.Riders, ActiveNow = summary.ActiveNow,
+        DistanceMetres = summary.DistanceMetres, ActiveWindow = summary.ActiveWindow, AsOfUtc = summary.AsOfUtc
+    };
+
+    internal ActivitySummaryDTO ToDto() => new(Sessions, Riders, ActiveNow, DistanceMetres, ActiveWindow, AsOfUtc);
 }

@@ -195,12 +195,12 @@
         {
             var now = DateTimeOffset.UtcNow;
             var start = DayStart(now);
-            var day = await LoadDayAsync(start, now, null);
+            var day = await LoadDayAsync(start, null);
             _live = day.Activity;
             if (!HasActivity(day))
             {
                 // Nothing yet today: show yesterday (the previous calendar day in the same zone) until the first activity.
-                var yesterday = await LoadDayAsync(PreviousDayStart(start), start, start);
+                var yesterday = await LoadDayAsync(PreviousDayStart(start), start);
                 if (HasActivity(yesterday)) day = yesterday;
             }
             _showingYesterday = !ReferenceEquals(day.Activity, _live);
@@ -220,12 +220,12 @@
     private sealed record DayData(IReadOnlyList<BestStatisticsResultView> Best, ActivitySummaryDTO Activity, PublicLapTotalsDTO? Laps);
 
     /// <summary>
-    /// Best results, activity and lap totals for one day: today has an open end (<paramref name="end"/> null) for the
-    /// activity and lap-totals queries; a past day is closed at <paramref name="end"/>.
+    /// Best results, activity and lap totals for one day: today has an open end (<paramref name="end"/> null), so
+    /// Statistics reuses each answer briefly across every open front page; a past day is closed at <paramref name="end"/>.
     /// </summary>
-    private async Task<DayData> LoadDayAsync(DateTimeOffset start, DateTimeOffset until, DateTimeOffset? end)
+    private async Task<DayData> LoadDayAsync(DateTimeOffset start, DateTimeOffset? end)
     {
-        var best = Statistics.GetBestResultsAsync(_facilityId, start, until, _lifetime.Token, SportFilter);
+        var best = Statistics.GetBestResultsAsync(_facilityId, start, end, _lifetime.Token, SportFilter);
         var activity = Statistics.GetActivityAsync(start, end, _facilityId, _lifetime.Token, SportFilter);
         var laps = LoadLapsAsync(start, end);
         return new(BestStatisticsResultView.Sort(await best), await activity, await laps);
