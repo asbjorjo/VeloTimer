@@ -18,7 +18,7 @@ namespace VeloTime.Agent.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("agent")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -191,6 +191,11 @@ namespace VeloTime.Agent.Migrations
                     b.Property<DateTime>("ReceivedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("received_at_utc");
+
+                    b.Property<string>("RejectReasons")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reject_reasons");
 
                     b.Property<int>("Rejected")
                         .HasColumnType("integer")

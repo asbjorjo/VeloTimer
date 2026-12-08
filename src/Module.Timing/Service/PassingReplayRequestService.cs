@@ -159,6 +159,18 @@ public sealed class PassingReplayRequestService(TimingDbContext storage, IMessag
         replay.Published = status.Published;
         replay.NewInAgentStore = status.NewInAgentStore;
         replay.AgentRejected = status.Rejected;
+        // An agent that predates reject reasons sends none; keep what it last reported.
+        if (status.RejectReasons is { } reasons)
+            replay.AgentRejectReasons = reasons
+                .Where(r => r.Count > 0 && !string.IsNullOrWhiteSpace(r.Reason))
+                .OrderByDescending(r => r.Count)
+                .Take(PassingReplayRejectReasonV1.MaxReasons)
+                .Select(r => new PassingReplayRejectReason
+                {
+                    Reason = r.Reason.Length <= PassingReplayRejectReasonV1.MaxReasonLength ? r.Reason : r.Reason[..PassingReplayRejectReasonV1.MaxReasonLength],
+                    Count = r.Count
+                })
+                .ToList();
         replay.Reason = status.Reason;
         replay.UpdatedAt = PassingTime.Normalize(_time.GetUtcNow().UtcDateTime);
         await storage.SaveChangesAsync(cancellationToken);

@@ -45,6 +45,15 @@ public static class MessagingExtensions
                     transportMessage.SessionId = message.FacilityId.ToString();
                     transportMessage.MessageId = message.EventId.ToString();
                 }));
+            // Statistics consumes it on its velotime-facilities subscription (docs/multi-sport-plan.md, phase 3).
+            mbb.Produce<FacilitySportChangedV1>(producer => producer
+                .DefaultTopic(CourseConfigTopic)
+                .WithModifier((message, transportMessage) =>
+                {
+                    // Same session as the facility's course configuration changes, so one consumer sees them in order.
+                    transportMessage.SessionId = message.FacilityId.ToString();
+                    transportMessage.MessageId = message.EventId.ToString();
+                }));
             mbb.UseOutbox();
             mbb.AddOutboxUsingDbContext<FacilityDbContext>(options =>
             {

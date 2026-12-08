@@ -18,7 +18,7 @@ namespace VeloTime.Module.Facilities.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("facility")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "public", "btree_gist");
@@ -244,6 +244,54 @@ namespace VeloTime.Module.Facilities.Migrations
                         });
                 });
 
+            modelBuilder.Entity("VeloTime.Module.Facilities.Model.FacilitySportAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
+                    b.Property<string>("PrimaryMetric")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("primary_metric");
+
+                    b.Property<TimeSpan?>("SessionGap")
+                        .HasColumnType("interval")
+                        .HasColumnName("session_gap");
+
+                    b.Property<string>("Sport")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("sport");
+
+                    b.Property<DateTimeOffset?>("ValidFromUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_from_utc");
+
+                    b.Property<DateTimeOffset?>("ValidToUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_to_utc");
+
+                    b.HasKey("Id")
+                        .HasName("pk_facility_sport_assignment");
+
+                    b.HasIndex("FacilityId", "ValidFromUtc", "ValidToUtc")
+                        .HasDatabaseName("ix_facility_sport_assignment_facility_id_valid_from_utc_valid_");
+
+                    b.ToTable("facility_sport_assignment", "facility", t =>
+                        {
+                            t.HasCheckConstraint("ck_facility_sport_assignment_finite_bounds", "(valid_from_utc IS NULL OR isfinite(valid_from_utc)) AND (valid_to_utc IS NULL OR isfinite(valid_to_utc))");
+
+                            t.HasCheckConstraint("ck_facility_sport_assignment_interval", "valid_from_utc IS NULL OR valid_to_utc IS NULL OR valid_from_utc < valid_to_utc");
+                        });
+                });
+
             modelBuilder.Entity("VeloTime.Module.Facilities.Model.FacilitySubscription", b =>
                 {
                     b.Property<Guid>("FacilityId")
@@ -427,6 +475,16 @@ namespace VeloTime.Module.Facilities.Migrations
                         .HasConstraintName("fk_facility_layout_assignment_facility_facility_id");
 
                     b.Navigation("CourseLayout");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Facilities.Model.FacilitySportAssignment", b =>
+                {
+                    b.HasOne("VeloTime.Module.Facilities.Model.Facility", null)
+                        .WithMany()
+                        .HasForeignKey("FacilityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_facility_sport_assignment_facility_facility_id");
                 });
 
             modelBuilder.Entity("VeloTime.Module.Facilities.Model.FacilitySubscription", b =>

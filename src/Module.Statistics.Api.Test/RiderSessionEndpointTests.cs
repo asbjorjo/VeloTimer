@@ -1,3 +1,4 @@
+using VeloTime.Module.Facilities.Interface.Sports;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,7 +20,7 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
     private readonly StatisticsItem flying = new() { Id = Guid.NewGuid(), Name = "Flying 200 m", Distance = 200 };
     private readonly RidingSession today = Session(Rider, Now.AddHours(-2), 3);
     private readonly RidingSession warmUp = Session(Rider, Now.AddHours(-1), 0);
-    private readonly RidingSession lastWeek = Session(Rider, Now.AddDays(-7), 1);
+    private readonly RidingSession lastWeek = WithSport(Session(Rider, Now.AddDays(-7), 1), SportType.LongTrackSkating);
     private readonly RidingSession someoneElse = Session(Other, Now.AddHours(-3), 2);
     private readonly List<StatisticsEntry> entries = [];
 
@@ -40,6 +41,7 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         Assert.Equal(TimeSpan.FromMinutes(40), first.TimeOnTrack);
         Assert.Equal(1000d / 120, first.AverageSpeed!.Value, 9);
         Assert.Equal(16.5, first.MaxSpeed);
+        Assert.Equal(["TrackCycling", "LongTrackSkating"], page.Sessions.Select(s => s.Sport));
 
         var paged = (await client.GetFromJsonAsync<RiderSessionsPageDTO>($"{Root}?pageSize=1"))!;
         Assert.Equal(today.Id, Assert.Single(paged.Sessions).Id);
@@ -164,6 +166,12 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         using var anonymous = factory.CreateClient();
         anonymous.DefaultRequestHeaders.Add("X-Test-Anonymous", "true");
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/statistics/me/recent-facilities")).StatusCode);
+    }
+
+    private static RidingSession WithSport(RidingSession session, SportType sport)
+    {
+        session.SportType = sport;
+        return session;
     }
 
     private static RidingSession At(RidingSession session, Guid facility)

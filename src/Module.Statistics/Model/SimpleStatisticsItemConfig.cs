@@ -31,8 +31,9 @@ public class  MultiStatisticsItemConfig : StatisticsItemConfig
     public required SimpleStatisticsItemConfig ParentConfig { get; set; }
     public Guid ParentConfigId { get; set; }
     public required int Repetitions { get; set; }
-    /// <summary>Keep only each riding session's best window (fastest valid one, else fastest) instead of every
-    /// sliding window. Long efforts (3000 m, 4000 m) use it: leaderboards only read the best, and each lap
-    /// would otherwise write a window that overlaps the previous one almost entirely.</summary>
-    public bool SessionBestOnly { get; set; }
+    /// <summary>Keep only each set's best window (fastest valid one, else fastest) instead of every sliding window.
+    /// A set is a stretch of riding between track exits inside a riding session. Long efforts (3000 m, 4000 m) use
+    /// it: leaderboards only read the best, and each lap would otherwise write a window that overlaps the previous
+    /// one almost entirely. Stored in the <c>session_best_only</c> column, its name before sets.</summary>
+    public bool SetBestOnly { get; set; }
 }

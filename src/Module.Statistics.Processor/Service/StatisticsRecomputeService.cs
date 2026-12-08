@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using VeloTime.Module.Facilities.Interface.Sports;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service.Live;
 using VeloTime.Module.Statistics.Service.Recompute;
@@ -13,13 +14,10 @@ public sealed class StatisticsRecomputeOptions
 {
     public const string Section = "Statistics:Recompute";
 
-    /// <summary>Passings at least this far apart start a new riding session (decision §6.2).</summary>
-    [Range(typeof(TimeSpan), "00:01:00", "1.00:00:00")]
-    public TimeSpan SessionGap { get; set; } = SessionBuilder.DefaultSessionGap;
-
     /// <summary>
-    /// Derny passings further apart than this end its period on track (docs/derny-paced-plan.md). Keep it below
-    /// <see cref="SessionGap"/>; a period never spans two sessions anyway.
+    /// Derny passings further apart than this end its period on track (docs/derny-paced-plan.md). Keep it below the
+    /// session gap of track cycling; a period never spans two sessions anyway. The session gap itself comes from each
+    /// facility's sport (docs/multi-sport-plan.md).
     /// </summary>
     [Range(typeof(TimeSpan), "00:00:10", "01:00:00")]
     public TimeSpan DernyGap { get; set; } = DernyPacing.DefaultGap;
@@ -70,7 +68,8 @@ public sealed class StatisticsRecomputeService(
     BatteryWarningDetector? batteryWarnings = null)
 {
     private readonly TimeProvider time = timeProvider ?? TimeProvider.System;
-    private TimeSpan Gap => options.Value.SessionGap;
+    // The shortest cluster gap; facilities whose sport has a longer session gap widen the cluster.
+    private static TimeSpan Gap => SessionBuilder.DefaultSessionGap;
 
     /// <summary>Runs one step. Never throws for a failed recompute; the failure is recorded on its requests.</summary>
     public async Task<RecomputeStepResult> ProcessNextAsync(CancellationToken cancellationToken)
@@ -246,38 +245,30 @@ public sealed class StatisticsRecomputeService(
         if (start is null || end is null) return []; // No facts, so nothing can be derived.
 
         // Expand to whole clusters of the transponder's passings (all facilities). Every facility session
-        // lies inside one cluster, and clusters only grow, so every stored row lies inside one too.
+        // lies inside one cluster, and clusters only grow, so every stored row lies inside one too. The cluster gap is
+        // the longest session gap of any facility the cluster reaches; a longer one found while resolving widens it.
+        var clusterGap = Gap;
         var clusterStart = start.Value;
-        while (await facts.Where(f => f.Time < clusterStart && f.Time > clusterStart - Gap)
-                   .MinAsync(f => (DateTime?)f.Time, cancellationToken) is { } earlier)
-            clusterStart = earlier;
         var clusterEnd = end.Value < clusterStart ? clusterStart : end.Value;
-        while (await facts.Where(f => f.Time > clusterEnd && f.Time < clusterEnd + Gap)
-                   .MaxAsync(f => (DateTime?)f.Time, cancellationToken) is { } later)
-            clusterEnd = later;
-
-        var loaded = await facts.Where(f => f.Time >= clusterStart && f.Time <= clusterEnd).ToListAsync(cancellationToken);
-        var resolved = new List<ResolvedPassing>(loaded.Count);
         var installations = new Dictionary<Guid, InstallationFacilityHistory>();
         var courses = new Dictionary<Guid, FacilityCourseHistory>();
-        var unresolvedFacts = new Dictionary<Guid, (UnresolvedPassingReason Reason, Guid? FacilityId)>();
-        foreach (var fact in loaded)
+        List<PassingFact> loaded;
+        List<ResolvedPassing> resolved;
+        Dictionary<Guid, (UnresolvedPassingReason Reason, Guid? FacilityId)> unresolvedFacts;
+        while (true)
         {
-            if (!installations.TryGetValue(fact.InstallationId, out var installation))
-                installations[fact.InstallationId] = installation = await configuration.GetInstallationAsync(fact.InstallationId, cancellationToken);
-            if (installation.ResolveFacility(fact.Time) is not { } facilityId)
-            {
-                unresolvedFacts[fact.PassingId] = (UnresolvedPassingReason.NoFacility, null);
-                continue;
-            }
-            if (!courses.TryGetValue(facilityId, out var course))
-                courses[facilityId] = course = await configuration.GetFacilityCourseAsync(facilityId, cancellationToken);
-            if (course.ResolveCoursePoint(fact.TimingPointId, fact.Time) is not { } coursePointId)
-            {
-                unresolvedFacts[fact.PassingId] = (UnresolvedPassingReason.NoCoursePoint, facilityId);
-                continue;
-            }
-            resolved.Add(new(fact.PassingId, fact.TransponderId, fact.TimingPointId, fact.Time, facilityId, coursePointId));
+            while (await facts.Where(f => f.Time < clusterStart && f.Time > clusterStart - clusterGap)
+                       .MinAsync(f => (DateTime?)f.Time, cancellationToken) is { } earlier)
+                clusterStart = earlier;
+            while (await facts.Where(f => f.Time > clusterEnd && f.Time < clusterEnd + clusterGap)
+                       .MaxAsync(f => (DateTime?)f.Time, cancellationToken) is { } later)
+                clusterEnd = later;
+            (loaded, resolved, unresolvedFacts) = await ResolveAsync(facts, clusterStart, clusterEnd, installations, courses,
+                cancellationToken);
+            var longest = resolved.Select(p => p.FacilityId).Distinct()
+                .Select(facility => courses[facility].LongestSessionGap()).Append(clusterGap).Max();
+            if (longest <= clusterGap) break;
+            clusterGap = longest;
         }
         var unresolved = unresolvedFacts.Count;
         var facilityKeys = await StatisticsFacilities.KeysAsync(storage, resolved.Select(p => p.FacilityId), cancellationToken);
@@ -288,7 +279,7 @@ public sealed class StatisticsRecomputeService(
             .Where(v => (v.ValidToUtc == null || v.ValidToUtc > clusterStart) && (v.ValidFromUtc == null || v.ValidFromUtc <= clusterEnd))
             .ToListAsync(cancellationToken);
         var configs = await storage.Set<StatisticsItemConfig>().AsNoTracking()
-            .Select(c => new ConfigKeys(c.Id, c.Key, c.StatisticsItem.Key, c is MultiStatisticsItemConfig))
+            .Select(c => new ConfigKeys(c.Id, c.Key, c.StatisticsItem.Key, c is MultiStatisticsItemConfig, c.StatisticsItem.Sport))
             .ToDictionaryAsync(c => c.Id, cancellationToken);
         var simpleVersions = versions.Where(v => configs.TryGetValue(v.StatisticsItemConfigId, out var config) && !config.Multi)
             .OrderBy(v => v.StatisticsItemConfigId).ThenBy(v => v.ValidFromUtc ?? DateTime.MinValue).ToList();
@@ -312,10 +303,12 @@ public sealed class StatisticsRecomputeService(
         // here, plus the stored periods of other dernies at the cluster's facilities. A derny whose periods change
         // queues the facility over the changed span (below), so entries computed before its passings arrived are
         // re-marked whatever the order.
-        var builtSessions = SessionBuilder.Sessions(resolved, Gap);
+        var builtSessions = SessionBuilder.Sessions(resolved, (facility, at) => courses[facility].SportAt(at));
         var dernyFacilities = (await storage.Set<DernyTransponder>().AsNoTracking()
             .Where(d => d.TransponderId == transponderId).Select(d => d.FacilityId).ToListAsync(cancellationToken)).ToHashSet();
-        var ownPresences = DernyPacing.Presences(builtSessions, dernyFacilities, options.Value.DernyGap);
+        // Derny pacing applies only in sports that use it (track cycling); elsewhere a derny transponder is just a rider.
+        var ownPresences = DernyPacing.Presences(builtSessions.Where(session => session.Sport.DernyPacing), dernyFacilities,
+            options.Value.DernyGap);
         var sessionFacilities = builtSessions.Select(s => s.FacilityId).Distinct().ToList();
         var presences = (await storage.Set<DernyPresence>().AsNoTracking()
                 .Where(p => p.TransponderId != transponderId && sessionFacilities.Contains(p.FacilityId)
@@ -343,24 +336,36 @@ public sealed class StatisticsRecomputeService(
             var (sessionStart, sessionEnd) = (session.Start, session.End);
             var simple = new List<StatisticsEntry>();
             foreach (var version in simpleVersions.Where(v => v.Overlaps(sessionStart, sessionEnd)))
+            {
+                // Item sport filter: an item for another sport derives nothing here; each completion it would have
+                // judged counts as a sport-mismatch rejection.
+                if (configs[version.StatisticsItemConfigId].ItemSport is { } itemSport && itemSport != session.Sport.Sport)
+                {
+                    foreach (var completion in sessionSamples.Where(s => s.CoursePointEndId == version.CoursePointEnd && version.Contains(s.TimeEnd)))
+                        rejections.Add(new(SportMismatch, completion.TimeEnd, version.StatisticsItemConfigId));
+                    continue;
+                }
                 simple.AddRange(Versioned(version, EntryDerivation.Simple(SimpleConfig(version, configs), version.Bounds(),
                     sessionSamples, parentsWithMulti.Contains(version.StatisticsItemConfigId), rejections)));
+            }
             reviews.AddRange(RecomputeDiff.CarryManualDecisions(storedById, simple, now));
             var multi = new List<StatisticsEntry>();
             foreach (var version in multiVersions.Where(v => v.Overlaps(sessionStart, sessionEnd)))
             {
+                if (configs[version.StatisticsItemConfigId].ItemSport is { } itemSport && itemSport != session.Sport.Sport)
+                    continue;
                 if (version.DistanceMode == Interface.Data.StatisticsDistanceMode.CourseLayout
                     || simpleVersions.Any(p => p.StatisticsItemConfigId == version.ParentConfigId
                         && p.DistanceMode == Interface.Data.StatisticsDistanceMode.CourseLayout))
                     continue;
                 var windows = Versioned(version, EntryDerivation.Multi(MultiConfig(version, configs), version.Bounds(), simple)).ToList();
                 reviews.AddRange(RecomputeDiff.CarryManualDecisions(storedById, windows, now));
-                multi.AddRange(version.SessionBestOnly ? EntryDerivation.SessionBest(windows) : windows);
+                multi.AddRange(version.SetBestOnly ? EntryDerivation.SetBest(windows, sessionSamples) : windows);
             }
             foreach (var entry in simple.Concat(multi))
             {
                 entry.SessionId = session.Id;
-                entry.DernyPaced = DernyPacing.IsPaced(session.FacilityId, entry.TimeStart, entry.TimeEnd, presences);
+                entry.DernyPaced = session.Sport.DernyPacing && DernyPacing.IsPaced(session.FacilityId, entry.TimeStart, entry.TimeEnd, presences);
             }
             sessions[^1].ValidEntryCount = simple.Count(e => e.IsValid) + multi.Count(e => e.IsValid);
             entries.AddRange(simple);
@@ -414,6 +419,37 @@ public sealed class StatisticsRecomputeService(
         return hints;
     }
 
+    /// <summary>Loads the transponder's facts in [start, end] and resolves each to its facility and course point at its time.</summary>
+    private async Task<(List<PassingFact> Loaded, List<ResolvedPassing> Resolved,
+        Dictionary<Guid, (UnresolvedPassingReason Reason, Guid? FacilityId)> Unresolved)> ResolveAsync(
+        IQueryable<PassingFact> facts, DateTime start, DateTime end, Dictionary<Guid, InstallationFacilityHistory> installations,
+        Dictionary<Guid, FacilityCourseHistory> courses, CancellationToken cancellationToken)
+    {
+        var loaded = await facts.Where(f => f.Time >= start && f.Time <= end).ToListAsync(cancellationToken);
+        var resolved = new List<ResolvedPassing>(loaded.Count);
+        var unresolvedFacts = new Dictionary<Guid, (UnresolvedPassingReason Reason, Guid? FacilityId)>();
+        foreach (var fact in loaded)
+        {
+
+            if (!installations.TryGetValue(fact.InstallationId, out var installation))
+                installations[fact.InstallationId] = installation = await configuration.GetInstallationAsync(fact.InstallationId, cancellationToken);
+            if (installation.ResolveFacility(fact.Time) is not { } facilityId)
+            {
+                unresolvedFacts[fact.PassingId] = (UnresolvedPassingReason.NoFacility, null);
+                continue;
+            }
+            if (!courses.TryGetValue(facilityId, out var course))
+                courses[facilityId] = course = await configuration.GetFacilityCourseAsync(facilityId, cancellationToken);
+            if (course.ResolveCoursePoint(fact.TimingPointId, fact.Time) is not { } coursePointId)
+            {
+                unresolvedFacts[fact.PassingId] = (UnresolvedPassingReason.NoCoursePoint, facilityId);
+                continue;
+            }
+            resolved.Add(new(fact.PassingId, fact.TransponderId, fact.TimingPointId, fact.Time, facilityId, coursePointId));
+        }
+        return (loaded, resolved, unresolvedFacts);
+    }
+
     /// <summary>
     /// One hint per owner of the recomputed sessions that ended within the hint window. Entries carry the owner at
     /// their own time, but an ownership change inside a live session is rare enough that session owners suffice;
@@ -458,7 +494,10 @@ public sealed class StatisticsRecomputeService(
         }
     }
 
-    private sealed record ConfigKeys(Guid Id, int Key, int ItemKey, bool Multi);
+    /// <summary>The rejection reason for a completion of an item whose sport differs from its session's.</summary>
+    internal const string SportMismatch = "item sport differs from the session's sport";
+
+    private sealed record ConfigKeys(Guid Id, int Key, int ItemKey, bool Multi, SportType? ItemSport);
 
     private static SimpleStatisticsItemConfig SimpleConfig(StatisticsConfigVersion version, IReadOnlyDictionary<Guid, ConfigKeys> configs)
     {

@@ -60,6 +60,11 @@ Status: approved plan (owner, 2026-11-28). Phases 1 to 3 implemented; Phase 4 (e
     a record the agent read but cannot map. Rejects are counted in `PassingReplayStatusV1.Rejected`
     (`agent.replay_request.rejected`, Timing `agent_rejected`, shown as "rejected by the agent") and logged grouped by
     reason. They are not in `Read`.
+  - The grouped reasons also travel with every status as `PassingReplayStatusV1.RejectReasons` (reason + count, most
+    frequent first; at most 20 reasons of at most 200 characters, further reasons counted under `Other reasons`).
+    The agent keeps them in `agent.replay_request.reject_reasons` (JSON, reset when a replay starts over), Timing in
+    `passing_replay_request.agent_reject_reasons` (`jsonb`), and the admin replay history lists them under the counts.
+    Agents built before this send none and Timing keeps what it last had.
   - Throwing `PassingReplaySourceUnavailableException`, before or during enumeration, fails the replay with reason
     `SourceUnavailable` (`PassingReplayFailureReasons`). Any other exception fails it with its message. The state is
     `Failed`, not `Rejected`, because the request had already been accepted.
@@ -219,7 +224,8 @@ public record PassingReplayStatusV1(
     int Read, int Published,
     int NewInAgentStore,   // Source mode only
     int Rejected,          // Source mode only: records the agent could not map to passings
-    string? Reason);       // set for Rejected and Failed (SourceUnavailable, Timeout or free text)
+    string? Reason,        // set for Rejected and Failed (SourceUnavailable, Timeout or free text)
+    IReadOnlyList<PassingReplayRejectReasonV1>? RejectReasons = null); // Rejected grouped by reason (reason, count)
 ```
 
 The agent re-checks the request against its own current capabilities and rejects with a reason

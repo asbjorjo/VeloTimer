@@ -22,8 +22,9 @@ internal static class ActivityEndpoints
 
     private static async Task<Results<Ok<ActivitySummaryDTO>, ProblemHttpResult>> GetActivity(
         HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken,
-        DateTimeOffset from, DateTimeOffset? to = null, Guid? facilityId = null)
+        DateTimeOffset from, DateTimeOffset? to = null, Guid? facilityId = null, string? sport = null)
     {
+        if (!SportFilter.TryParse(sport, out var selected)) return SportFilter.UnknownSport();
         var now = (http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
         var end = to ?? now;
         if (facilityId == Guid.Empty || from >= end || end - from > TimeSpan.FromDays(31))
@@ -40,6 +41,9 @@ internal static class ActivityEndpoints
         if (facilityId is { } single && !visible.Allows(single)) return FacilityInactive.Problem();
         if (facilityId.HasValue)
             sessions = sessions.Where(session => session.FacilityId == facilityId.Value);
+        // Across facilities, a sport counts the sessions ridden in it (each session records its sport).
+        else if (selected is { } only)
+            sessions = sessions.Where(session => session.SportType == only);
         sessions = sessions.Visible(visible);
 
         var rows = await sessions

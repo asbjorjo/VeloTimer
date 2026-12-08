@@ -16,7 +16,11 @@ public sealed class RiderPersonalBestEndpointTests(StatisticsApiFactory factory)
     private static readonly Guid Rider = Guid.Parse("5b8a3f0e-1c2d-4e5f-8a9b-0c1d2e3f4a5b");
     private static readonly Guid Other = Guid.Parse("6c9b4f1f-2d3e-4f60-9bac-1d2e3f4a5b6c");
 
-    private readonly StatisticsItem lap = new() { Id = Guid.NewGuid(), Name = "Lap", Distance = 250 };
+    // The lap: a layout-distance item looping on the lap line (its laps record 250 m snapshots).
+    private readonly StatisticsItem lap = new()
+    {
+        Id = Guid.NewGuid(), Name = "Lap", Distance = 0, DistanceMode = StatisticsDistanceMode.CourseLayout
+    };
     private readonly StatisticsItem flying = new() { Id = Guid.NewGuid(), Name = "200m", Distance = 200 };
     private readonly StatisticsItem kilo = new() { Id = Guid.NewGuid(), Name = "1000m", Distance = 1000 };
     private readonly StatisticsItem layoutLap = new()
@@ -44,7 +48,7 @@ public sealed class RiderPersonalBestEndpointTests(StatisticsApiFactory factory)
 
         var bests = (await client.GetFromJsonAsync<RiderPersonalBestsDTO>($"{Me}/personal-bests"))!;
         // Course-layout items first (they rank by speed), then by distance.
-        Assert.Equal(["Course lap", "200m", "Lap", "1000m"], bests.Bests.Select(b => b.Name));
+        Assert.Equal(["Course lap", "Lap", "200m", "1000m"], bests.Bests.Select(b => b.Name));
         var fly = bests.Bests.Single(b => b.StatisticsItemId == flying.Id);
         Assert.Equal(TimeSpan.FromSeconds(11), fly.Best.Duration); // away beats home; the 10 s effort is invalid
         Assert.Equal(Away, fly.Best.FacilityId);
@@ -198,10 +202,19 @@ public sealed class RiderPersonalBestEndpointTests(StatisticsApiFactory factory)
         return entries;
     }
 
-    private static SimpleStatisticsItemConfig Config(StatisticsItem item) => new()
+    /// <summary>The item named Lap gets the lap configuration (the layout's lap line to itself); others a random course.</summary>
+    private static SimpleStatisticsItemConfig Config(StatisticsItem item)
     {
-        Id = Guid.NewGuid(), StatisticsItem = item, CoursePointStart = Guid.NewGuid(), CoursePointEnd = Guid.NewGuid()
-    };
+        var lap = item.Name == "Lap";
+        return new()
+        {
+            Id = Guid.NewGuid(), StatisticsItem = item,
+            CoursePointStart = lap ? TestFacilityCourses.LapLine : Guid.NewGuid(),
+            CoursePointEnd = lap ? TestFacilityCourses.LapLine : Guid.NewGuid()
+        };
+    }
+
+    private static double Metres(StatisticsItem item) => item.Distance > 0 ? item.Distance : 250;
 
     private static StatisticsEntry Entry(Guid session, StatisticsFacility facility, StatisticsItem item, StatisticsItemConfig config,
         StatsProfile profile, DateTime end, double seconds, bool valid = true, double? metres = null) => new()
@@ -209,7 +222,7 @@ public sealed class RiderPersonalBestEndpointTests(StatisticsApiFactory factory)
         Id = Guid.NewGuid(), StatisticsItem = item, StatisticsItemConfig = config, StatsProfile = profile,
         TransponderId = Guid.NewGuid(), Facility = facility, SessionId = session,
         TimeStart = end.AddSeconds(-seconds), TimeEnd = end, Duration = TimeSpan.FromSeconds(seconds),
-        Speed = (metres ?? item.Distance) / seconds, DistanceMetres = metres ?? item.Distance, IsValid = valid,
+        Speed = (metres ?? Metres(item)) / seconds, DistanceMetres = metres ?? Metres(item), IsValid = valid,
         InvalidReason = valid ? null : StatisticsEntryInvalidReason.ManuallyInvalidated,
         ManualInvalidationChangedByUserId = valid ? null : Guid.NewGuid(),
         ManualInvalidationChangedAtUtc = valid ? null : new DateTimeOffset(end, TimeSpan.Zero)

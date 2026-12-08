@@ -84,6 +84,13 @@ internal static class StartupExtensions
                     .WithConsumer<CourseConfigChangedHandler>()
                     .Instances(1)
                     .EnableSession());
+                mbb.Consume<FacilitySportChangedV1>(x => x
+                    .Topic("velotime-facilities")
+                    .SubscriptionName("statistics")
+                    .SubscriptionSqlFilter($"MessageName = '{nameof(FacilitySportChangedV1)}'")
+                    .WithConsumer<FacilitySportChangedHandler>()
+                    .Instances(1)
+                    .EnableSession());
                 mbb.Consume<InstallationFacilityChangedV1>(x => x
                     .Topic("velotime-timing")
                     .SubscriptionName("statistics")

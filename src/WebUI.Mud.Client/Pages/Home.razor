@@ -2,6 +2,7 @@
 @inherits PresentationComponentBase
 @using Microsoft.AspNetCore.WebUtilities
 @using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.Module.Facilities.Interface.Sports
 @using VeloTime.WebUI.Mud.Client.ViewModel
 @inject IStatisticsService Statistics
 @inject IFacilityService Facilities
@@ -17,7 +18,7 @@
             <MudSelect T="string" InputId="today-facility" Value="@(_facilityId?.ToString("D") ?? "")" ValueChanged="FacilityChanged"
                        Label="@L["Facility"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="vt-select-facility" Disabled="@(_facilities.Count == 0)">
                 <MudSelectItem T="string" Value="@string.Empty">@L["HallOfFameAllFacilities"]</MudSelectItem>
-                @foreach (var facility in _facilities)
+                @foreach (var facility in PickerFacilities)
                 {
                     <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.PickerName(L)@(facility.Id == _homeFacilityId ? $" · {L["HomeFacilityMarker"]}" : null)</MudSelectItem>
                 }
@@ -61,7 +62,7 @@
     <div class="vt-tiles" data-testid="today-activity">
         <StatTile Label="@L["TodayOnTrack"]" Value="@Count(_live?.ActiveNow)" Loading="@(_live is null)" Tone="@(_live?.ActiveNow > 0 ? StatusTone.Live : StatusTone.Neutral)"
                   Caption="@(_live is { } a ? L["TodayOnTrackHelp", (int)a.ActiveWindow.TotalMinutes].Value : null)" />
-        <StatTile Label="@L[_showingYesterday ? "YesterdayRiders" : "TodayRiders"]" Value="@Count(_activity?.Riders)" Loading="@(_activity is null)" Tone="StatusTone.Info" />
+        <StatTile Label="@L[_showingYesterday ? "YesterdayParticipants" : "TodayParticipants", SportWords.Participants(L, ShownSport)]" Value="@Count(_activity?.Riders)" Loading="@(_activity is null)" Tone="StatusTone.Info" />
         <StatTile Label="@L[_showingYesterday ? "YesterdaySessions" : "TodaySessions"]" Value="@Count(_activity?.Sessions)" Loading="@(_activity is null)" Tone="StatusTone.Info" />
         <StatTile Label="@L[_showingYesterday ? "YesterdayDistance" : "TodayDistance"]" Value="@(_activity is { } d ? Display.DistanceParts(d.DistanceMetres, "N0").Value : null)"
                   Unit="@(_activity is { } u ? Display.DistanceParts(u.DistanceMetres, "N0").Unit : null)" Loading="@(_activity is null)" />
@@ -74,7 +75,7 @@
         }
         else if (_best.Count == 0)
         {
-            <EmptyState Title="@L["TodayNoResults"]" Message="@L["TodayNoResultsHelp"]" Icon="@Icons.Material.Outlined.Timer">
+            <EmptyState Title="@L["TodayNoResults"]" Message="@L[Site.Key("TodayNoResultsHelp")]" Icon="@Icons.Material.Outlined.Timer">
                 <Action><MudButton Href="/hall-of-fame" Variant="Variant.Text" Color="Color.Primary">@L["HallOfFame"]</MudButton></Action>
             </EmptyState>
         }
@@ -152,6 +153,18 @@
     /// The zone "today" is counted in: the selected facility's zone, so a facility's day starts at its local
     /// midnight wherever the visitor is; with all facilities, the visitor's display zone.
     /// </summary>
+    /// <summary>The selected facility's sport, or the default sport across all facilities.</summary>
+    private SportType ShownSport => _facilityId is { } selected
+        ? _facilities.FirstOrDefault(f => f.Id == selected)?.Sport ?? SportProfiles.DefaultSport
+        : Site.Sport;
+
+    /// <summary>The site sport's facilities, plus the selected and home ones whatever their sport.</summary>
+    private IEnumerable<FacilityView> PickerFacilities => _facilities.Where(f =>
+        f.Sport == Site.Sport || f.Id == _facilityId || f.Id == _homeFacilityId);
+
+    /// <summary>All-facility lists cover the site sport's facilities; one facility's lists ignore it.</summary>
+    private string? SportFilter => _facilityId is null ? Site.Name : null;
+
     private TimeZoneInfo? DayZone => (_facilityId is { } id ? IanaTimeZones.Find(_facilities.FirstOrDefault(f => f.Id == id)?.TimeZone) : null) ?? Display.Zone;
 
     /// <summary>Start of today in <see cref="DayZone"/>, as a UTC instant.</summary>
@@ -212,8 +225,8 @@
     /// </summary>
     private async Task<DayData> LoadDayAsync(DateTimeOffset start, DateTimeOffset until, DateTimeOffset? end)
     {
-        var best = Statistics.GetBestResultsAsync(_facilityId, start, until, _lifetime.Token);
-        var activity = Statistics.GetActivityAsync(start, end, _facilityId, _lifetime.Token);
+        var best = Statistics.GetBestResultsAsync(_facilityId, start, until, _lifetime.Token, SportFilter);
+        var activity = Statistics.GetActivityAsync(start, end, _facilityId, _lifetime.Token, SportFilter);
         var laps = LoadLapsAsync(start, end);
         return new(BestStatisticsResultView.Sort(await best), await activity, await laps);
     }
@@ -231,7 +244,7 @@
         try
         {
             return await Statistics.GetLapTotalsAsync(
-                new PublicLapTotalsRequest(_facilityId, start, end, LapLimit, PublicLapTotalsMeasure.Laps), _lifetime.Token);
+                new PublicLapTotalsRequest(_facilityId, start, end, LapLimit, PublicLapTotalsMeasure.Laps, SportFilter), _lifetime.Token);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return null; }
         catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)

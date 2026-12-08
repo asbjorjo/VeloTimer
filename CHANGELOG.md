@@ -21,6 +21,108 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.4.0-alpha.12"></a>
+## [2.4.0-alpha.12](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.12) (2026-12-07)
+
+### Features
+
+* **statistics:** keep the best Multi window per set instead of per session ([#367](https://www.github.com/asbjorjo/VeloTimer/issues/367)) ([eba5bba](https://www.github.com/asbjorjo/VeloTimer/commit/eba5bba8db27a00e87400b57d652e106aff33f38))
+
+<a name="2.4.0-alpha.11"></a>
+## [2.4.0-alpha.11](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.11) (2026-12-07)
+
+### Features
+
+* **agent:** show replay reject reasons in admin replay history ([#364](https://www.github.com/asbjorjo/VeloTimer/issues/364)) ([f97087a](https://www.github.com/asbjorjo/VeloTimer/commit/f97087a21c3ecab4eca5b9d7e3d20773a942cad8))
+* **statistics:** time skating distances as distance windows on a dev ice oval ([#366](https://www.github.com/asbjorjo/VeloTimer/issues/366)) ([9150cbc](https://www.github.com/asbjorjo/VeloTimer/commit/9150cbcf8a271078b01bba8100d2161fe00a848e))
+
+<a name="2.4.0-alpha.10"></a>
+## [2.4.0-alpha.10](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.10) (2026-12-07)
+
+### Features
+
+* **webui:** open on the host's sport with a sport switcher and ice palette ([#365](https://www.github.com/asbjorjo/VeloTimer/issues/365)) ([74ec251](https://www.github.com/asbjorjo/VeloTimer/commit/74ec251074f044ca36d12678af15554f58ef2412))
+
+<a name="2.4.0-alpha.9"></a>
+## [2.4.0-alpha.9](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.9) (2026-12-07)
+
+### Features
+
+* **webui:** follow the sport in exports, info screens, Today and live callouts ([#363](https://www.github.com/asbjorjo/VeloTimer/issues/363)) ([4870149](https://www.github.com/asbjorjo/VeloTimer/commit/4870149e0f99fbb1cf338c6d964629dedc2bc5d5))
+
+<a name="2.4.0-alpha.8"></a>
+## [2.4.0-alpha.8](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.8) (2026-12-07)
+
+### Features
+
+* **webui:** edit facility sports and list Hall of Fame tabs per sport ([#362](https://www.github.com/asbjorjo/VeloTimer/issues/362)) ([daf13a5](https://www.github.com/asbjorjo/VeloTimer/commit/daf13a52c7a603f9078cc4d47d5aa3208fe4fdf8))
+
+<a name="2.4.0-alpha.7"></a>
+## [2.4.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.7) (2026-12-07)
+
+### Features
+
+* **statistics:** filter statistics items by sport and list Hall of Fame categories per sport ([#359](https://www.github.com/asbjorjo/VeloTimer/issues/359)) ([071e510](https://www.github.com/asbjorjo/VeloTimer/commit/071e510a37380ed86790197c64a205a89e1bcaa9))
+
+<a name="2.4.0-alpha.6"></a>
+## [2.4.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.6) (2026-12-07)
+
+### Features
+
+* **statistics:** build sessions per facility sport and consume sport changes ([#357](https://www.github.com/asbjorjo/VeloTimer/issues/357)) ([2d3db5d](https://www.github.com/asbjorjo/VeloTimer/commit/2d3db5d69659ab0b84b62e9c1ffe637cd5098189))
+
+### Bug Fixes
+
+* **webui:** link fingerprinted assets so CSS caches as immutable ([#360](https://www.github.com/asbjorjo/VeloTimer/issues/360)) ([934a03a](https://www.github.com/asbjorjo/VeloTimer/commit/934a03ac365455350823206c101bf58a72267a6b))
+
+<a name="2.4.0-alpha.5"></a>
+## [2.4.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.5) (2026-12-07)
+
+### Bug Fixes
+
+* **ci:** restore develop's prerelease versions after the 2.3.2 back-merge ([#361](https://www.github.com/asbjorjo/VeloTimer/issues/361)) ([8293f2e](https://www.github.com/asbjorjo/VeloTimer/commit/8293f2ec1fffe6c5c667a78dab26b6918380045a))
+* **displays:** show the last good content on basic screens when Displays times out ([aeca614](https://www.github.com/asbjorjo/VeloTimer/commit/aeca6145d36a79fa4c5ab953ba455f217296a86e))
+* **displays:** show the last good content on basic screens when Displays times out ([#356](https://www.github.com/asbjorjo/VeloTimer/issues/356)) ([34c7b59](https://www.github.com/asbjorjo/VeloTimer/commit/34c7b59fa3cc32a7015d808550f60f6a6e932206))
+* **displays:** show the last good content on basic screens when Displays times out ([#358](https://www.github.com/asbjorjo/VeloTimer/issues/358)) ([3e7181a](https://www.github.com/asbjorjo/VeloTimer/commit/3e7181aead47716862b5f091a9b9d57136561a8e))
+* **facilities:** fall back to the known visibility snapshot after 2 s ([2693ea7](https://www.github.com/asbjorjo/VeloTimer/commit/2693ea763cd6346aa44ade6e8995eb75a80bae22))
+
+<a name="2.4.0-alpha.4"></a>
+## [2.4.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.4) (2026-12-07)
+
+### Features
+
+* **facilities:** add dated sport assignments per facility ([#352](https://www.github.com/asbjorjo/VeloTimer/issues/352)) ([b680b01](https://www.github.com/asbjorjo/VeloTimer/commit/b680b01af11dd4b8dd9274720cfc9493c69579d2))
+
+<a name="2.4.0-alpha.3"></a>
+## [2.4.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.3) (2026-12-07)
+
+### Bug Fixes
+
+* **ci:** keep develop's prerelease versions when a hotfix merges back ([#355](https://www.github.com/asbjorjo/VeloTimer/issues/355)) ([e93a156](https://www.github.com/asbjorjo/VeloTimer/commit/e93a156d0cc7e5aac7cf533fa563b65d0d08c819))
+
+<a name="2.4.0-alpha.2"></a>
+## [2.4.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.2) (2026-12-07)
+
+### Bug Fixes
+
+* **ci:** restore develop's prerelease versions after the 2.3.1 back-merge ([#354](https://www.github.com/asbjorjo/VeloTimer/issues/354)) ([5759ffe](https://www.github.com/asbjorjo/VeloTimer/commit/5759ffe42667e26bd8048a8920f5ab101892a89a))
+* **statistics:** probe the Hall of Fame lap speed index without joins ([#351](https://www.github.com/asbjorjo/VeloTimer/issues/351)) ([f2f61f1](https://www.github.com/asbjorjo/VeloTimer/commit/f2f61f1ee2a2d1a0411920f6f937f72bba1e481c))
+* **statistics:** probe the Hall of Fame lap speed index without joins ([#353](https://www.github.com/asbjorjo/VeloTimer/issues/353)) ([d133f6d](https://www.github.com/asbjorjo/VeloTimer/commit/d133f6ddd132c140eda22ac60dd819c9e6207955))
+
+<a name="2.4.0-alpha.1"></a>
+## [2.4.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.1) (2026-12-07)
+
+### Bug Fixes
+
+* **statistics:** probe the Hall of Fame lap speed index without joins ([#351](https://www.github.com/asbjorjo/VeloTimer/issues/351)) ([28253bd](https://www.github.com/asbjorjo/VeloTimer/commit/28253bdf71a160d36857a6a9f6027f1a900163eb))
+
+<a name="2.4.0-alpha.0"></a>
+## [2.4.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0-alpha.0) (2026-12-07)
+
+### Features
+
+* **statistics:** take the lap from the facility layout and Hall of Fame categories from items ([#350](https://www.github.com/asbjorjo/VeloTimer/issues/350)) ([8c56067](https://www.github.com/asbjorjo/VeloTimer/commit/8c560675ddb2f0dba3f0bda598ea490932ba4993))
+
 <a name="2.3.2"></a>
 ## [2.3.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.3.2) (2026-12-07)
 
@@ -37,6 +139,13 @@ All notable changes to this project will be documented in this file. See [versio
 
 * **statistics:** probe the Hall of Fame lap speed index without joins ([#351](https://www.github.com/asbjorjo/VeloTimer/issues/351)) ([f2f61f1](https://www.github.com/asbjorjo/VeloTimer/commit/f2f61f1ee2a2d1a0411920f6f937f72bba1e481c))
 * **statistics:** probe the Hall of Fame lap speed index without joins ([#353](https://www.github.com/asbjorjo/VeloTimer/issues/353)) ([d133f6d](https://www.github.com/asbjorjo/VeloTimer/commit/d133f6ddd132c140eda22ac60dd819c9e6207955))
+
+<a name="2.3.1-alpha.0"></a>
+## [2.3.1-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.3.1-alpha.0) (2026-12-06)
+
+### Bug Fixes
+
+* **ci:** treat a no-bump prerelease after a stable release as nothing to release ([#348](https://www.github.com/asbjorjo/VeloTimer/issues/348)) ([8a2ff5d](https://www.github.com/asbjorjo/VeloTimer/commit/8a2ff5dcbe2882c82e0a460bce2d168c2925d1a3))
 
 <a name="2.3.0"></a>
 ## [2.3.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.3.0) (2026-12-06)

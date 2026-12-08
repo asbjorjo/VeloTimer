@@ -26,9 +26,11 @@ internal sealed class DummyReplaySourceOptions
 /// A <c>Source</c> replay over <see cref="DummySchedule"/>: it regenerates the passings the dummy would have sent live,
 /// including for periods the dummy was not running. Nothing after the current time is returned.
 /// </summary>
-internal sealed class DummyReplaySource(IOptions<DummyReplaySourceOptions> options, TimeProvider? timeProvider = null) : IPassingReplaySource
+internal sealed class DummyReplaySource(IOptions<DummyReplaySourceOptions> options, TimeProvider? timeProvider = null,
+    IOptions<DummyOptions>? dummy = null) : IPassingReplaySource
 {
     private readonly TimeProvider time = timeProvider ?? TimeProvider.System;
+    private readonly DummyProfile profile = DummyProfile.For(dummy?.Value.Profile);
 
     public bool ReadsInTimeOrder => true;
 
@@ -39,7 +41,7 @@ internal sealed class DummyReplaySource(IOptions<DummyReplaySourceOptions> optio
     {
         var now = time.GetUtcNow().UtcDateTime;
         var to = range.ToUtc < now ? range.ToUtc : now;
-        foreach (var passing in DummySchedule.Between(range.FromUtc, to))
+        foreach (var passing in DummySchedule.Between(range.FromUtc, to, profile))
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (range.LoopIds is { Count: > 0 } loops && !loops.Contains(passing.LoopId)) continue;

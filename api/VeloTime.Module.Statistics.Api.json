@@ -36,6 +36,13 @@
               "type": "string",
               "format": "date-time"
             }
+          },
+          {
+            "name": "sport",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -64,6 +71,16 @@
           },
           "402": {
             "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -106,6 +123,13 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "sport",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -164,6 +188,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "sport",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -206,6 +237,83 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/statistics/hall-of-fame/categories": {
+      "get": {
+        "tags": [
+          "Statistics"
+        ],
+        "summary": "List one sport's Hall of Fame categories in page order",
+        "operationId": "GetHallOfFameCategories",
+        "parameters": [
+          {
+            "name": "sport",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "facilityId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HallOfFameCategoriesDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -215,7 +323,7 @@
         "tags": [
           "Statistics"
         ],
-        "summary": "Get valid default-lap counts and summed distance in metres per public rider across all facilities in a UTC window",
+        "summary": "Get valid lap counts (each facility's lap from its layout) and summed distance in metres per public rider across all facilities in a UTC window",
         "operationId": "GetPublicLapTotals",
         "parameters": [
           {
@@ -245,6 +353,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "sport",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -270,6 +385,16 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -806,7 +931,7 @@
         "tags": [
           "Statistics"
         ],
-        "summary": "Get valid default-lap counts and summed distance in metres per public rider at a facility in a UTC window",
+        "summary": "Get valid lap counts (each facility's lap from its layout) and summed distance in metres per public rider at a facility in a UTC window",
         "operationId": "GetPublicFacilityLapTotals",
         "parameters": [
           {
@@ -879,6 +1004,16 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4241,6 +4376,24 @@
           }
         }
       },
+      "HallOfFameCategoriesDTO": {
+        "required": [
+          "sport",
+          "categories"
+        ],
+        "type": "object",
+        "properties": {
+          "sport": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "HallOfFameDTO": {
         "required": [
           "isAvailable",
@@ -5791,6 +5944,10 @@
             "items": {
               "$ref": "#/components/schemas/RiderSessionItemDTO"
             }
+          },
+          "sport": {
+            "type": "string",
+            "default": "TrackCycling"
           }
         }
       },
@@ -5864,7 +6021,7 @@
               }
             ]
           },
-          "sessionBestOnly": {
+          "setBestOnly": {
             "type": [
               "null",
               "boolean"
@@ -5932,6 +6089,18 @@
               {
                 "$ref": "#/components/schemas/StatisticsDistanceMode"
               }
+            ]
+          },
+          "hallOfFameCategory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sport": {
+            "type": [
+              "null",
+              "string"
             ]
           },
           "effectiveFromUtc": {
@@ -6024,7 +6193,7 @@
               }
             ]
           },
-          "sessionBestOnly": {
+          "setBestOnly": {
             "type": [
               "null",
               "boolean"
@@ -6155,7 +6324,7 @@
             ],
             "format": "int32"
           },
-          "sessionBestOnly": {
+          "setBestOnly": {
             "type": [
               "null",
               "boolean"
@@ -6238,6 +6407,18 @@
               {
                 "$ref": "#/components/schemas/StatisticsDistanceMode"
               }
+            ]
+          },
+          "hallOfFameCategory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sport": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }

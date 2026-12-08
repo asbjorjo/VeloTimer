@@ -25,6 +25,7 @@ public sealed class FakeDependencies : HttpMessageHandler
     /// <summary>Route names: latest, leaderboard, lap-totals, activity, discovery, facility.</summary>
     public ConcurrentDictionary<string, bool> Failing { get; } = new();
     public string? FacilityName { get; set; } = "Sola Arena";
+    public string FacilitySport { get; set; } = "TrackCycling";
     /// <summary>Items with a public configuration at <see cref="FacilityId"/>.</summary>
     public Dictionary<Guid, string> Items { get; } = new() { [Item200] = "200m", [ItemLap] = "Lap" };
     public bool LapItemAvailable { get; set; } = true;
@@ -78,7 +79,7 @@ public sealed class FakeDependencies : HttpMessageHandler
         object? body = route switch
         {
             "facility" when FacilityName is null => null,
-            "facility" => new { id = FacilityId, name = FacilityName, layouts = Array.Empty<Guid>() },
+            "facility" => new { id = FacilityId, name = FacilityName, layouts = Array.Empty<Guid>(), currentSport = FacilitySport },
             "discovery" => new
             {
                 items = Items.Select(i => new { id = i.Key, name = i.Value, description = "", distance = 200f }).ToArray(),

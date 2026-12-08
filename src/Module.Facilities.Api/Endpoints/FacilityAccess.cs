@@ -39,7 +39,7 @@ internal static class FacilityAccess
         var http = context.HttpContext;
         Guid? facilityId = Guid.TryParse(http.GetRouteValue("facilityId")?.ToString(), out var id) ? id : null;
         if (!await ManagesAsync(http.User, http.RequestServices.GetRequiredService<IAccessSnapshotResolver>(), facilityId, http.RequestAborted))
-            return Forbidden("Changing course layouts needs facility.manage on the facility.");
+            return Forbidden("Changing a facility's course layouts or sport needs facility.manage on the facility.");
         return await next(context);
     }
 

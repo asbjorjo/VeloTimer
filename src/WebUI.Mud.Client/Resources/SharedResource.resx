@@ -49,6 +49,70 @@
   <data name="NotificationsSaved" xml:space="preserve"><value>Notice saved.</value></data>
   <data name="NotificationsEnded" xml:space="preserve"><value>Notice ended.</value></data>
   <data name="HallOfFame" xml:space="preserve"><value>Hall of Fame</value></data>
+  <data name="HallOfFameCategory" xml:space="preserve"><value>Hall of Fame category</value></data>
+  <data name="HallOfFameCategoryHelp" xml:space="preserve"><value>Optional. Ranks this item's times in the Hall of Fame under this short name, for example 200m. Laps come from the layout.</value></data>
+  <data name="HallOfFameCategoryInvalid" xml:space="preserve"><value>Use up to 32 lowercase letters, digits or hyphens.</value></data>
+  <data name="HallOfFameCategoryLapReserved" xml:space="preserve"><value>Lap and laps come from each facility's layout and cannot be set on an item.</value></data>
+  <data name="StatisticsItemSport" xml:space="preserve"><value>Sport</value></data>
+  <data name="StatisticsItemSportAll" xml:space="preserve"><value>All sports</value></data>
+  <data name="StatisticsItemSportHelp" xml:space="preserve"><value>Results for this item are only recorded in sessions of this sport. Changing it recalculates all history.</value></data>
+  <data name="SportType_TrackCycling" xml:space="preserve"><value>Track cycling</value></data>
+  <data name="SportType_RoadCircuitCycling" xml:space="preserve"><value>Road circuit cycling</value></data>
+  <data name="SportType_Bmx" xml:space="preserve"><value>BMX</value></data>
+  <data name="SportType_MountainBike" xml:space="preserve"><value>Mountain biking</value></data>
+  <data name="SportType_LongTrackSkating" xml:space="preserve"><value>Long track speed skating</value></data>
+  <data name="SportType_ShortTrackSkating" xml:space="preserve"><value>Short track speed skating</value></data>
+  <data name="SportType_InlineSkating" xml:space="preserve"><value>Inline skating</value></data>
+  <data name="SportType_Running" xml:space="preserve"><value>Running</value></data>
+  <data name="SportType_Other" xml:space="preserve"><value>Other</value></data>
+  <data name="AreaMyRiding_Skating" xml:space="preserve"><value>My skating</value></data>
+  <data name="TodayNoResultsHelp_Skating" xml:space="preserve"><value>Results appear here as skaters set times on the ice.</value></data>
+  <data name="MySessionsEmpty_Skating" xml:space="preserve"><value>No sessions yet. Skate with your transponder and your sessions show up here.</value></data>
+  <data name="PersonalLapCount_Skating" xml:space="preserve"><value>Laps skated</value></data>
+  <data name="RidersICoachTitle_Skating" xml:space="preserve"><value>Skaters I coach</value></data>
+  <data name="RidersICoachHelp_Skating" xml:space="preserve"><value>Skaters who invited you as their coach. Their sessions are under My sessions.</value></data>
+  <data name="RidersICoachEmpty_Skating" xml:space="preserve"><value>You do not coach any skaters.</value></data>
+  <data name="AboutVeloTimeSubtitle_Skating" xml:space="preserve"><value>Timing and statistics for speed skaters, coaches and ice rinks.</value></data>
+  <data name="LiveSquadRiders_Skating" xml:space="preserve"><value>Skaters</value></data>
+  <data name="LiveSquadDescription_Skating" xml:space="preserve"><value>The skaters you coach on one screen. Skaters on the ice come first; open a card for their times and callouts.</value></data>
+  <data name="PersonalBestsDescription_Skating" xml:space="preserve"><value>Your best time for every distance, and how many laps you have skated. Open a distance to see your top 10 with when and where.</value></data>
+  <data name="SportSwitcher" xml:space="preserve"><value>Sport</value></data>
+  <data name="CookiePurposeSport" xml:space="preserve"><value>Remembers the sport you picked, cycling or skating, on this device.</value></data>
+  <data name="SportParticipant_TrackCycling" xml:space="preserve"><value>Rider</value></data>
+  <data name="SportParticipants_TrackCycling" xml:space="preserve"><value>Riders</value></data>
+  <data name="SportParticipant_RoadCircuitCycling" xml:space="preserve"><value>Rider</value></data>
+  <data name="SportParticipants_RoadCircuitCycling" xml:space="preserve"><value>Riders</value></data>
+  <data name="SportParticipant_Bmx" xml:space="preserve"><value>Rider</value></data>
+  <data name="SportParticipants_Bmx" xml:space="preserve"><value>Riders</value></data>
+  <data name="SportParticipant_MountainBike" xml:space="preserve"><value>Rider</value></data>
+  <data name="SportParticipants_MountainBike" xml:space="preserve"><value>Riders</value></data>
+  <data name="SportParticipant_LongTrackSkating" xml:space="preserve"><value>Skater</value></data>
+  <data name="SportParticipants_LongTrackSkating" xml:space="preserve"><value>Skaters</value></data>
+  <data name="SportParticipant_ShortTrackSkating" xml:space="preserve"><value>Skater</value></data>
+  <data name="SportParticipants_ShortTrackSkating" xml:space="preserve"><value>Skaters</value></data>
+  <data name="SportParticipant_InlineSkating" xml:space="preserve"><value>Skater</value></data>
+  <data name="SportParticipants_InlineSkating" xml:space="preserve"><value>Skaters</value></data>
+  <data name="SportParticipant_Running" xml:space="preserve"><value>Runner</value></data>
+  <data name="SportParticipants_Running" xml:space="preserve"><value>Runners</value></data>
+  <data name="SportParticipant_Other" xml:space="preserve"><value>Athlete</value></data>
+  <data name="SportParticipants_Other" xml:space="preserve"><value>Athletes</value></data>
+  <data name="TodayParticipants" xml:space="preserve"><value>{0} today</value></data>
+  <data name="YesterdayParticipants" xml:space="preserve"><value>{0} yesterday</value></data>
+  <data name="FacilitySport" xml:space="preserve"><value>Sport</value></data>
+  <data name="FacilitySportCurrent" xml:space="preserve"><value>Current sport: {0}</value></data>
+  <data name="FacilitySportNone" xml:space="preserve"><value>No sport set; the facility counts as {0}.</value></data>
+  <data name="FacilitySportSessionGap" xml:space="preserve"><value>Session gap</value></data>
+  <data name="FacilitySportSessionGapMinutes" xml:space="preserve"><value>Session gap (minutes)</value></data>
+  <data name="FacilitySportSessionGapHelp" xml:space="preserve"><value>Optional. Leave empty for the sport's default of {0} minutes.</value></data>
+  <data name="FacilitySportGapMinutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="FacilitySportGapDefault" xml:space="preserve"><value>Default ({0} min)</value></data>
+  <data name="FacilitySportChange" xml:space="preserve"><value>Change sport</value></data>
+  <data name="FacilitySportRecomputeGuidance" xml:space="preserve"><value>Statistics recalculates sessions and results at this facility in the chosen interval.</value></data>
+  <data name="FacilitySportSave" xml:space="preserve"><value>Save sport</value></data>
+  <data name="FacilitySportSaved" xml:space="preserve"><value>Sport saved. Statistics is recalculating the interval.</value></data>
+  <data name="FacilitySportUnchanged" xml:space="preserve"><value>The facility already had this sport in that interval.</value></data>
+  <data name="FacilitySportLoadFailed" xml:space="preserve"><value>The facility's sport could not be loaded.</value></data>
+  <data name="FacilitySportSaveFailed" xml:space="preserve"><value>The sport could not be saved.</value></data>
   <data name="HallOfFameDescription" xml:space="preserve"><value>All-time top ten public profiles. Only valid results count.</value></data>
   <data name="HallOfFameLap" xml:space="preserve"><value>Lap</value></data>
   <data name="HallOfFameLapCount" xml:space="preserve"><value>Lap count</value></data>
@@ -785,6 +849,9 @@
   <data name="ReplayCountsSummary" xml:space="preserve"><value>{0} read, {1} recorded, {2} duplicates, {3} conflicts, {4} rejected</value></data>
   <data name="ReplayCountsWithNew" xml:space="preserve"><value>{0}, {1} new to the agent</value></data>
   <data name="ReplayCountsWithAgentRejected" xml:space="preserve"><value>{0}, {1} rejected by the agent</value></data>
+  <data name="ReplayAgentRejectReasons" xml:space="preserve"><value>Rejected by the agent:</value></data>
+  <data name="ReplayAgentRejectReason" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ReplayAgentRejectReasonOther" xml:space="preserve"><value>Other reasons</value></data>
   <data name="ReplayReasonNoCapabilityReport" xml:space="preserve"><value>The agent has not sent a capability report yet.</value></data>
   <data name="ReplayReasonUnsupportedMode" xml:space="preserve"><value>The agent cannot replay from this source.</value></data>
   <data name="ReplayReasonInvalidRange" xml:space="preserve"><value>The start must be before the end.</value></data>
@@ -937,9 +1004,6 @@
   <data name="TodayOnTrackHelp" xml:space="preserve">
     <value>Passed a timing loop in the last {0} min</value>
   </data>
-  <data name="TodayRiders" xml:space="preserve">
-    <value>Riders today</value>
-  </data>
   <data name="TodaySessions" xml:space="preserve">
     <value>Sessions today</value>
   </data>
@@ -1055,7 +1119,7 @@
     <value>Could not load your home facility.</value>
   </data>
   <data name="LanguageAndTheme" xml:space="preserve">
-    <value>Language and theme</value>
+    <value>Language, sport and theme</value>
   </data>
   <data name="ThemeHelp" xml:space="preserve">
     <value>The theme is saved to your account and this browser.</value>
@@ -1191,7 +1255,6 @@
   <data name="ScreenPeriodAllTime" xml:space="preserve"><value>All time</value></data>
   <data name="ScreenPeriodLastNDays" xml:space="preserve"><value>Last {0} days</value></data>
   <data name="ScreenPeriodFixedWindow" xml:space="preserve"><value>{0} – {1}</value></data>
-  <data name="ScreenColumnRider" xml:space="preserve"><value>Rider</value></data>
   <data name="ScreenColumnTime" xml:space="preserve"><value>Time</value></data>
   <data name="ScreenColumnSplit" xml:space="preserve"><value>Split</value></data>
   <data name="ScreenColumnClockTime" xml:space="preserve"><value>At</value></data>
@@ -1205,7 +1268,6 @@
   <data name="ScreenActivity" xml:space="preserve"><value>Activity</value></data>
   <data name="ScreenActivityOnTrack" xml:space="preserve"><value>On track now</value></data>
   <data name="ScreenActivitySessions" xml:space="preserve"><value>Sessions</value></data>
-  <data name="ScreenActivityRiders" xml:space="preserve"><value>Riders</value></data>
   <data name="ScreenActivityDistance" xml:space="preserve"><value>Distance</value></data>
   <data name="ScreenNoResults" xml:space="preserve"><value>No results yet</value></data>
   <data name="ScreenNothingToShow" xml:space="preserve"><value>Nothing to show yet</value></data>
@@ -1617,17 +1679,16 @@
   <data name="TodayMostLapsTied" xml:space="preserve"><value>{0} +{1}</value></data>
   <data name="TodayShowingYesterday" xml:space="preserve"><value>No activity yet today, so this shows yesterday. Today’s results appear here as soon as someone rides.</value></data>
   <data name="YesterdayFastest" xml:space="preserve"><value>Fastest yesterday</value></data>
-  <data name="YesterdayRiders" xml:space="preserve"><value>Riders yesterday</value></data>
   <data name="YesterdaySessions" xml:space="preserve"><value>Sessions yesterday</value></data>
   <data name="YesterdayDistance" xml:space="preserve"><value>Distance yesterday</value></data>
   <data name="YesterdayBest" xml:space="preserve"><value>Yesterday’s best</value></data>
   <data name="LiveTitle" xml:space="preserve"><value>Live</value></data>
-  <data name="LiveDescription" xml:space="preserve"><value>Your lap times as you ride. Open this page on your phone or let a coach hold it trackside.</value></data>
-  <data name="LiveSince" xml:space="preserve"><value>riding since {0}</value></data>
+  <data name="LiveDescription" xml:space="preserve"><value>Your lap times while you are on track. Open this page on your phone or let a coach hold it trackside.</value></data>
+  <data name="LiveSince" xml:space="preserve"><value>on track since {0}</value></data>
   <data name="LiveConnected" xml:space="preserve"><value>Live</value></data>
   <data name="LiveReconnecting" xml:space="preserve"><value>Reconnecting</value></data>
   <data name="LiveIdle" xml:space="preserve"><value>You are not on the track right now</value></data>
-  <data name="LiveIdleHelp" xml:space="preserve"><value>Ride with your transponder and your laps show up here within seconds. The page stays open and picks up your next session.</value></data>
+  <data name="LiveIdleHelp" xml:space="preserve"><value>Go on track with your transponder and your laps show up here within seconds. The page stays open and picks up your next session.</value></data>
   <data name="LiveLast" xml:space="preserve"><value>Last</value></data>
   <data name="LiveBest" xml:space="preserve"><value>Best this session</value></data>
   <data name="LiveSinceLastPassing" xml:space="preserve"><value>Since last passing</value></data>
@@ -1738,8 +1799,8 @@
   <data name="DatabaseStorageNoIndexes" xml:space="preserve"><value>This table has no indexes</value></data>
   <data name="DatabaseStorageSize" xml:space="preserve"><value>Size</value></data>
   <data name="DatabaseStorageLoadFailed" xml:space="preserve"><value>Could not load database storage.</value></data>
-  <data name="SessionBestOnly" xml:space="preserve"><value>Only each session's best window</value></data>
-  <data name="SessionBestOnlyHelp" xml:space="preserve"><value>Keep only the fastest window of each riding session instead of every sliding window. Use it for long efforts such as 3000 m and 4000 m; leaderboards and the Hall of Fame only read the best.</value></data>
+  <data name="SetBestOnly" xml:space="preserve"><value>Only each set's best window</value></data>
+  <data name="SetBestOnlyHelp" xml:space="preserve"><value>Keep only the fastest window of each set instead of every sliding window. A new set starts each time the rider leaves the track (no passing for 2 minutes or more). Use it for long efforts such as 3000 m and 4000 m; leaderboards and the Hall of Fame only read the best.</value></data>
   <data name="PersonalBestsTitle" xml:space="preserve"><value>Personal bests</value></data>
   <data name="PersonalBestsDescription" xml:space="preserve"><value>Your best time for every distance, and how many laps you have ridden. Open a distance to see your top 10 with when and where.</value></data>
   <data name="CoachPersonalBests" xml:space="preserve"><value>Personal bests of {0}</value></data>

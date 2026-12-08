@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Facilities.Interface;
 using VeloTime.Module.Facilities.Interface.Data;
+using VeloTime.Module.Facilities.Interface.Sports;
 using VeloTime.Module.Facilities.Model;
 using VeloTime.Module.Facilities.Storage;
 using VeloTime.Module.Common;
@@ -72,34 +73,29 @@ internal static class FacilityEndpoints
             var visible = (await subscriptions.VisibilityAsync(cancellationToken)).VisibleFacilities(feature, clock.GetUtcNow());
             query = query.Where(facility => visible.Contains(facility.Id));
         }
-        return TypedResults.Ok(
-            await query.OrderBy(f => f.Name).ThenBy(f => f.Id)
+        var facilities = await query.OrderBy(f => f.Name).ThenBy(f => f.Id)
                         .Select(f => new FacilityDTO {
                             Id = f.Id,
                             Name = f.Name,
                             TimeZone = f.TimeZone,
                             LiveTiming = f.LiveTiming,
                             Layouts = f.Layouts.Select(l => l.Id).ToList()
-                        }).ToListAsync(cancellationToken));
+                        }).ToListAsync(cancellationToken);
+        await WithCurrentSportAsync(storage, clock, facilities, cancellationToken);
+        return TypedResults.Ok(facilities);
     }
 
-    async static Task<Results<Ok<FacilityDTO>, NotFound>> GetFacilityById(Guid id, FacilityDbContext storage)
+    async static Task<Results<Ok<FacilityDTO>, NotFound>> GetFacilityById(Guid id, FacilityDbContext storage, TimeProvider clock,
+        CancellationToken cancellationToken)
     {
         var facility = await storage.Set<Facility>()
             .Include(f => f.Layouts)
-            .FirstOrDefaultAsync(f => f.Id == id);
+            .FirstOrDefaultAsync(f => f.Id == id, cancellationToken);
         if (facility == null)
         {
             return TypedResults.NotFound();
         }
-        return TypedResults.Ok(new FacilityDTO
-        {
-            Id = facility.Id,
-            Name = facility.Name,
-            TimeZone = facility.TimeZone,
-            LiveTiming = facility.LiveTiming,
-            Layouts = facility.Layouts.Select(l => l.Id).ToList()
-        });
+        return TypedResults.Ok(await ToDtoAsync(storage, clock, facility, cancellationToken));
     }
 
     private static async Task<Results<Created<FacilityDTO>, ProblemHttpResult>> CreateFacility(SaveFacilityRequest request, FacilityDbContext storage,
@@ -110,14 +106,18 @@ internal static class FacilityEndpoints
         if (Invalid(request) is { } problem) return problem;
         var facility = new Facility { Id = Guid.NewGuid(), Name = request.Name.Trim(), TimeZone = request.TimeZone.Trim(), LiveTiming = request.LiveTiming ?? true };
         storage.Add(facility);
+        // A new facility starts as track cycling for all time; admins date other sports with the sport endpoint.
+        var sport = FacilitySportService.Initial(facility.Id);
+        storage.Add(sport);
         await storage.SaveChangesAsync(cancellationToken);
         if (!facility.LiveTiming) await FacilityVisibilityCache.EvictAsync(cache, logger);
-        return TypedResults.Created($"/api/facilities/facility/{facility.Id}", ToDto(facility));
+        return TypedResults.Created($"/api/facilities/facility/{facility.Id}", ToDto(facility, sport.Sport));
     }
 
     private static async Task<Results<Ok<FacilityDTO>, NotFound, ProblemHttpResult>> UpdateFacility(Guid id, SaveFacilityRequest request,
         FacilityDbContext storage, HybridCache cache, IOutputCacheStore output, ICacheInvalidationOperations invalidation,
-        ILogger<FacilityDbContext> logger, ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken cancellationToken)
+        ILogger<FacilityDbContext> logger, ClaimsPrincipal user, IAccessSnapshotResolver access, TimeProvider clock,
+        CancellationToken cancellationToken)
     {
         if (!await FacilityAccess.ManagesAsync(user, access, id, cancellationToken))
             return FacilityAccess.Forbidden("Updating a facility needs facility.manage on it.");
@@ -133,17 +133,30 @@ internal static class FacilityEndpoints
         await FacilitiesOutputCache.InvalidateRelationshipsWithOperationsAsync(cache, output, logger, invalidation);
         // Live streams read the switch from the visibility snapshot.
         if (liveTimingChanged) await FacilityVisibilityCache.EvictAsync(cache, logger);
-        return TypedResults.Ok(ToDto(facility));
+        return TypedResults.Ok(await ToDtoAsync(storage, clock, facility, cancellationToken));
     }
 
-    private static FacilityDTO ToDto(Facility facility) => new()
+    internal static FacilityDTO ToDto(Facility facility, SportType currentSport) => new()
     {
         Id = facility.Id,
         Name = facility.Name,
         TimeZone = facility.TimeZone,
         LiveTiming = facility.LiveTiming,
+        CurrentSport = currentSport,
         Layouts = facility.Layouts.Select(layout => layout.Id).ToList()
     };
+
+    internal static async Task<FacilityDTO> ToDtoAsync(FacilityDbContext storage, TimeProvider clock, Facility facility,
+        CancellationToken cancellationToken) =>
+        ToDto(facility, await new FacilitySportService(storage).SportAtAsync(facility.Id, clock.GetUtcNow(), cancellationToken));
+
+    private static async Task WithCurrentSportAsync(FacilityDbContext storage, TimeProvider clock, IReadOnlyCollection<FacilityDTO> facilities,
+        CancellationToken cancellationToken)
+    {
+        var sports = await new FacilitySportService(storage).SportsAtAsync(facilities.Select(facility => facility.Id).ToList(),
+            clock.GetUtcNow(), cancellationToken);
+        foreach (var facility in facilities) facility.CurrentSport = sports[facility.Id];
+    }
 
     private static ProblemHttpResult? Invalid(SaveFacilityRequest request) =>
         string.IsNullOrWhiteSpace(request.Name) ? TypedResults.Problem(detail: "Facility name is required.", statusCode: 400)
@@ -165,7 +178,8 @@ internal static class FacilityEndpoints
             var dependencies = await references.GetDependenciesAsync(module, "facilities", id, cancellationToken);
             if (dependencies.Count > 0) return TypedResults.Problem(detail: dependencies.Description, statusCode: 409);
         }
-        // The facility's subscription and its history go with it.
+        // The facility's subscription, its history and its sport assignments go with it.
+        storage.RemoveRange(await storage.Set<FacilitySportAssignment>().Where(row => row.FacilityId == id).ToListAsync(cancellationToken));
         storage.RemoveRange(await storage.Set<FacilitySubscription>().Where(row => row.FacilityId == id).ToListAsync(cancellationToken));
         storage.RemoveRange(await storage.Set<FacilitySubscriptionChange>().Where(row => row.FacilityId == id).ToListAsync(cancellationToken));
         storage.Remove(facility);

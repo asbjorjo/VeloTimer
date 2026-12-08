@@ -48,6 +48,8 @@ public static class DisplayContentCache
     }
 
     public static string FacilityName(Guid facilityId) => $"velotime:displays:facility-name:v1:{facilityId:D}";
+    /// <summary>The facility's current sport name (docs/multi-sport-plan.md), for the screen's participant words.</summary>
+    public static string FacilitySport(Guid facilityId) => $"velotime:displays:facility-sport:v1:{facilityId:D}";
     public static string FacilityItems(Guid facilityId) => $"velotime:displays:facility-items:v1:{facilityId:D}";
     /// <summary>The facility's notices for everyone (Notifications), shared by every screen at the facility.</summary>
     public static string FacilityNotices(Guid facilityId) => $"velotime:displays:facility-notices:v1:{facilityId:D}";
@@ -100,7 +102,10 @@ public sealed class DisplayContentComposer(
         var zone = TimeZoneInfo.FindSystemTimeZoneById(display.TimeZone);
         var lifetime = DisplayContentCache.PanelLifetime(display.RefreshSeconds);
         var items = new Lazy<Task<Dictionary<Guid, string>?>>(() => FacilityItemsAsync(display.FacilityId, ct));
-        var facilityName = FacilityNameAsync(display.FacilityId, ct);
+        // Name and sport are cached apart but read from one Facilities call when both miss.
+        var facility = new SharedFetch<FacilitiesClient.FacilityDTO>(token => facilities.Facility2Async(display.FacilityId, token));
+        var facilityName = FacilityNameAsync(display.FacilityId, facility, ct);
+        var facilitySport = FacilitySportAsync(display.FacilityId, facility, ct);
         var notices = display.Footer.ShowNotices ? NoticesAsync(display, lifetime, now, ct) : Task.FromResult<IReadOnlyList<DisplayNoticeDTO>>([]);
 
         var pages = display.Pages.Select((page, index) => (page, index)).ToArray();
@@ -112,13 +117,13 @@ public sealed class DisplayContentComposer(
                 : null;
             return PanelAsync(display, preview, id, panel, period, lifetime, items, now, ct);
         }))).ToArray();
-        await Task.WhenAll(panelTasks.Cast<Task>().Append(facilityName).Append(notices));
+        await Task.WhenAll(panelTasks.Cast<Task>().Append(facilityName).Append(facilitySport).Append(notices));
 
         var composedPages = pages.Select(p => new DisplayContentPageDTO(
             p.page.Id ?? PlaceholderId(p.index, -1), p.index, p.page.Title, p.page.DurationSeconds, p.page.Layout,
             panelTasks[p.index].Result.OrderBy(x => x.Slot).ToArray())).ToArray();
         return new DisplayContentDTO(display.Id, display.Version, display.Slug, display.Name, display.Theme, display.Language,
-            display.RefreshSeconds, display.TimeZone, new DisplayContentFacilityDTO(display.FacilityId, await facilityName),
+            display.RefreshSeconds, display.TimeZone, new DisplayContentFacilityDTO(display.FacilityId, await facilityName, await facilitySport),
             display.Header, display.Footer with { SponsorAssetIds = display.Footer.SponsorAssetIds ?? [] }, composedPages, now, preview,
             Notices: await notices);
     }
@@ -287,7 +292,7 @@ public sealed class DisplayContentComposer(
         var start = from < end - DisplayLimits.MaximumActivityPeriod ? end - DisplayLimits.MaximumActivityPeriod : from;
         if (end - start < TimeSpan.FromSeconds(1))
             return new(DisplayPanelStatus.Ok, Activity: new DisplayActivityDTO(0, 0, 0, 0, TimeSpan.Zero));
-        var response = await statistics.GetActivitySummaryAsync(start.ToUniversalTime(), end.ToUniversalTime(), facilityId, ct);
+        var response = await statistics.GetActivitySummaryAsync(start.ToUniversalTime(), end.ToUniversalTime(), facilityId, null, ct);
         return new(DisplayPanelStatus.Ok, Activity: new DisplayActivityDTO(response.ActiveNow, response.Sessions, response.Riders,
             response.DistanceMetres, Duration(response.ActiveWindow)));
     }
@@ -307,13 +312,25 @@ public sealed class DisplayContentComposer(
         }
     }
 
-    private async Task<string?> FacilityNameAsync(Guid facilityId, CancellationToken ct)
+    /// <summary>One call shared by its callers: the first caller's token starts it.</summary>
+    private sealed class SharedFetch<T>(Func<CancellationToken, Task<T>> fetch)
+    {
+        private readonly Lock gate = new();
+        private Task<T>? task;
+
+        public Task<T> GetAsync(CancellationToken token)
+        {
+            lock (gate) return task ??= fetch(token);
+        }
+    }
+
+    private async Task<string?> FacilityNameAsync(Guid facilityId, SharedFetch<FacilitiesClient.FacilityDTO> facility, CancellationToken ct)
     {
         var name = await CachedReferenceAsync(DisplayContentCache.FacilityName(facilityId), async token =>
         {
             try
             {
-                return new Reference<string>((await facilities.Facility2Async(facilityId, token)).Name);
+                return new Reference<string>((await facility.GetAsync(token)).Name);
             }
             catch (FacilitiesClient.ApiException e) when (e.StatusCode == 404)
             {
@@ -322,6 +339,20 @@ public sealed class DisplayContentComposer(
         }, ct);
         return name;
     }
+
+    /// <summary>The facility's current sport name; null when Facilities could not be reached or no longer knows it.</summary>
+    private Task<string?> FacilitySportAsync(Guid facilityId, SharedFetch<FacilitiesClient.FacilityDTO> facility, CancellationToken ct) =>
+        CachedReferenceAsync(DisplayContentCache.FacilitySport(facilityId), async token =>
+        {
+            try
+            {
+                return new Reference<string>((await facility.GetAsync(token)).CurrentSport.ToString());
+            }
+            catch (FacilitiesClient.ApiException e) when (e.StatusCode == 404)
+            {
+                return new Reference<string>(null);
+            }
+        }, ct);
 
     /// <summary>Statistics item id to name for the items with a public configuration at the facility; null when unknown.</summary>
     private Task<Dictionary<Guid, string>?> FacilityItemsAsync(Guid facilityId, CancellationToken ct) =>

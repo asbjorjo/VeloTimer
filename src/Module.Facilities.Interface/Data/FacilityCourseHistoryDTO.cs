@@ -10,6 +10,11 @@ public sealed class FacilityCourseHistoryDTO
     public required Guid FacilityId { get; init; }
     public required IReadOnlyList<CourseLayoutHistoryDTO> Layouts { get; init; }
     public required IReadOnlyList<CoursePointTimingAssociationSnapshot> Associations { get; init; }
+    /// <summary>
+    /// The facility's sport over time, in start order. Never overlapping; time no assignment covers counts as
+    /// track cycling. Empty from Facilities releases before sport assignments.
+    /// </summary>
+    public IReadOnlyList<FacilitySportAssignmentDTO> Sports { get; init; } = [];
 }
 
 /// <summary>One layout: when the facility runs it, and its geometry revisions.</summary>

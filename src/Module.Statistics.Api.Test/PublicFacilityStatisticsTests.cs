@@ -330,7 +330,7 @@ public sealed class PublicFacilityStatisticsTests
         var tieA = Profile("Tie A");
         var tieB = Profile("Tie B");
         var rows = new List<object>();
-        // Many short: 4 laps, two with a null snapshot (Fixed fallback 250 m) = 4 * 250 = 1000 m.
+        // Many short: 4 laps of 250 m = 1000 m.
         for (var index = 0; index < 4; index++)
             rows.Add(Entry(index % 2 == 0 ? lap : other, many, 20, from.AddMinutes(index), distance: index < 2 ? null : 250));
         // Few long: 2 laps of 600 m = 1200 m.
@@ -381,10 +381,6 @@ public sealed class PublicFacilityStatisticsTests
         Assert.Equal(new[] { 1, 1, 3, 3 }, all.Rows.Select(row => row.Rank));
         Assert.Equal(2400, all.Rows[0].TotalDistanceMetres);
 
-        // The Fixed fallback follows the current definition.
-        await host.MutateAsync(async storage =>
-            (await storage.Set<StatisticsItem>().SingleAsync(item => item.Id == lap.StatisticsItemId)).Distance = 400);
-        Assert.Equal(1300, (await Get<PublicLapTotalsDTO>(client, LapTotals(window))).Rows[0].TotalDistanceMetres);
         if (postgres)
             Assert.Contains(host.Sql.Commands, command => command.Text.Contains("GROUP BY", StringComparison.OrdinalIgnoreCase)
                 && command.Text.Contains("SUM(", StringComparison.OrdinalIgnoreCase)
@@ -406,31 +402,14 @@ public sealed class PublicFacilityStatisticsTests
         Assert.Null(missing.StatisticsItemId);
         Assert.Empty(missing.Rows);
 
-        // CourseLayout uses snapshots only; a missing snapshot is a conflict, never a zero-distance lap.
+        // The lap uses snapshots only; a missing snapshot is a conflict, never a zero-distance lap.
         var lap = Config("Lap");
-        lap.StatisticsItem.DistanceMode = StatisticsDistanceMode.CourseLayout;
-        lap.StatisticsItem.Distance = 0;
         var rider = Profile("Rider");
         var unsnapshotted = Entry(lap, rider, 20, T0.AddHours(3));
+        unsnapshotted.DistanceMetres = null;
         await host.SeedAsync(Entry(lap, rider, 20, T0, distance: 333.33), unsnapshotted);
         var before = await Get<PublicLapTotalsDTO>(client, LapTotals($"to={Format(T0.AddHours(1))}"));
         Assert.Equal(333.33, Assert.Single(before.Rows).TotalDistanceMetres, 8);
-        Assert.Equal(HttpStatusCode.Conflict, await Status(client, PublicFacilityStatisticsQuery.LapTotalsPath(Facility)));
-
-        // A Fixed item must have a positive distance.
-        await host.MutateAsync(async storage =>
-        {
-            var item = await storage.Set<StatisticsItem>().SingleAsync(item => item.Id == lap.StatisticsItemId);
-            item.DistanceMode = StatisticsDistanceMode.Fixed;
-            item.Distance = 0;
-        });
-        Assert.Equal(HttpStatusCode.Conflict, await Status(client, PublicFacilityStatisticsQuery.LapTotalsPath(Facility)));
-        await host.MutateAsync(async storage =>
-            (await storage.Set<StatisticsItem>().SingleAsync(item => item.Id == lap.StatisticsItemId)).Distance = 250);
-        Assert.Equal(583.33, Assert.Single((await Get<PublicLapTotalsDTO>(client, LapTotals(""))).Rows).TotalDistanceMetres, 8);
-
-        // Two items named Lap are ambiguous.
-        await host.SeedAsync(new StatisticsItem { Id = Guid.NewGuid(), Name = "Lap", Distance = 400 });
         Assert.Equal(HttpStatusCode.Conflict, await Status(client, PublicFacilityStatisticsQuery.LapTotalsPath(Facility)));
     }
 
@@ -660,19 +639,34 @@ public sealed class PublicFacilityStatisticsTests
     private static SimpleStatisticsItemConfig Config(string name) =>
         Config(new StatisticsItem { Id = Guid.NewGuid(), Name = name, Distance = name == "200m" ? 200 : 250 });
 
-    private static SimpleStatisticsItemConfig Config(StatisticsItem item) => new()
+    private static SimpleStatisticsItemConfig Config(StatisticsItem item)
     {
-        Id = Guid.NewGuid(), StatisticsItem = item, StatisticsItemId = item.Id,
-        CoursePointStart = PublicStatisticsTestHost.Start, CoursePointEnd = PublicStatisticsTestHost.End
-    };
+        // The item named Lap is the lap: it takes its distance from the layout and runs from the lap line to itself.
+        var lap = item.Name == "Lap";
+        if (lap)
+        {
+            item.DistanceMode = StatisticsDistanceMode.CourseLayout;
+            item.Distance = 0;
+        }
+        return new()
+        {
+            Id = Guid.NewGuid(), StatisticsItem = item, StatisticsItemId = item.Id,
+            CoursePointStart = lap ? PublicStatisticsTestHost.LapLine : PublicStatisticsTestHost.Start,
+            CoursePointEnd = lap ? PublicStatisticsTestHost.LapLine : PublicStatisticsTestHost.End
+        };
+    }
+
+    /// <summary>A lap's recorded snapshot: the given distance, else 250 m for the layout-distance lap.</summary>
+    private static double? Snapshot(SimpleStatisticsItemConfig config, double? distance) =>
+        distance ?? (config.StatisticsItem.DistanceMode == StatisticsDistanceMode.CourseLayout ? 250 : null);
 
     private static StatisticsEntry Entry(SimpleStatisticsItemConfig config, StatsProfile? profile, int seconds, DateTime timeEnd,
         Guid? facility = null, Guid? id = null, double? distance = null, Guid? transponder = null) => new()
     {
         Id = id ?? Guid.NewGuid(), StatisticsItem = config.StatisticsItem,
         StatisticsItemConfig = config, StatsProfile = profile, TransponderId = transponder ?? Guid.NewGuid(),
-        Duration = TimeSpan.FromSeconds(seconds), Speed = (distance ?? config.StatisticsItem.Distance) / seconds,
-        DistanceMetres = distance, Facility = new() { Id = facility ?? Facility },
+        Duration = TimeSpan.FromSeconds(seconds), Speed = (Snapshot(config, distance) ?? config.StatisticsItem.Distance) / seconds,
+        DistanceMetres = Snapshot(config, distance), Facility = new() { Id = facility ?? Facility },
         TimeStart = timeEnd.AddSeconds(-seconds), TimeEnd = timeEnd
     };
 

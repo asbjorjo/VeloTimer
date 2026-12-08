@@ -49,6 +49,70 @@
   <data name="NotificationsSaved" xml:space="preserve"><value>Varselet er lagret.</value></data>
   <data name="NotificationsEnded" xml:space="preserve"><value>Varselet er avsluttet.</value></data>
   <data name="HallOfFame" xml:space="preserve"><value>Æresgalleri</value></data>
+  <data name="HallOfFameCategory" xml:space="preserve"><value>Kategori i Hall of Fame</value></data>
+  <data name="HallOfFameCategoryHelp" xml:space="preserve"><value>Valgfritt. Rangerer tidene for denne øvelsen i Hall of Fame under dette korte navnet, for eksempel 200m. Runder kommer fra banekonfigurasjonen.</value></data>
+  <data name="HallOfFameCategoryInvalid" xml:space="preserve"><value>Bruk opptil 32 små bokstaver, sifre eller bindestreker.</value></data>
+  <data name="HallOfFameCategoryLapReserved" xml:space="preserve"><value>Lap og laps kommer fra hvert anleggs banekonfigurasjon og kan ikke settes på en øvelse.</value></data>
+  <data name="StatisticsItemSport" xml:space="preserve"><value>Idrett</value></data>
+  <data name="StatisticsItemSportAll" xml:space="preserve"><value>Alle idretter</value></data>
+  <data name="StatisticsItemSportHelp" xml:space="preserve"><value>Resultater for denne øvelsen registreres bare i økter i denne idretten. Endring beregner hele historikken på nytt.</value></data>
+  <data name="SportType_TrackCycling" xml:space="preserve"><value>Banesykling</value></data>
+  <data name="SportType_RoadCircuitCycling" xml:space="preserve"><value>Sykling på lukket løype</value></data>
+  <data name="SportType_Bmx" xml:space="preserve"><value>BMX</value></data>
+  <data name="SportType_MountainBike" xml:space="preserve"><value>Terrengsykling</value></data>
+  <data name="SportType_LongTrackSkating" xml:space="preserve"><value>Skøyteløp på langbane</value></data>
+  <data name="SportType_ShortTrackSkating" xml:space="preserve"><value>Kortbaneløp på skøyter</value></data>
+  <data name="SportType_InlineSkating" xml:space="preserve"><value>Rulleskøyter</value></data>
+  <data name="SportType_Running" xml:space="preserve"><value>Løping</value></data>
+  <data name="SportType_Other" xml:space="preserve"><value>Annet</value></data>
+  <data name="AreaMyRiding_Skating" xml:space="preserve"><value>Min skøyting</value></data>
+  <data name="TodayNoResultsHelp_Skating" xml:space="preserve"><value>Resultatene vises her etter hvert som skøyteløpere setter tider på isen.</value></data>
+  <data name="MySessionsEmpty_Skating" xml:space="preserve"><value>Ingen økter ennå. Gå på skøyter med transponderen din, så dukker øktene opp her.</value></data>
+  <data name="PersonalLapCount_Skating" xml:space="preserve"><value>Runder gått</value></data>
+  <data name="RidersICoachTitle_Skating" xml:space="preserve"><value>Skøyteløpere jeg er trener for</value></data>
+  <data name="RidersICoachHelp_Skating" xml:space="preserve"><value>Skøyteløpere som har invitert deg som trener. Øktene deres finner du under Mine økter.</value></data>
+  <data name="RidersICoachEmpty_Skating" xml:space="preserve"><value>Du er ikke trener for noen skøyteløpere.</value></data>
+  <data name="AboutVeloTimeSubtitle_Skating" xml:space="preserve"><value>Tidtaking og statistikk for skøyteløpere, trenere og isbaner.</value></data>
+  <data name="LiveSquadRiders_Skating" xml:space="preserve"><value>Skøyteløpere</value></data>
+  <data name="LiveSquadDescription_Skating" xml:space="preserve"><value>Skøyteløperne du er trener for på én skjerm. Skøyteløpere på isen kommer først; åpne et kort for tidene og opplesningen.</value></data>
+  <data name="PersonalBestsDescription_Skating" xml:space="preserve"><value>Din beste tid på hver distanse, og hvor mange runder du har gått. Åpne en distanse for å se topp 10 med når og hvor.</value></data>
+  <data name="SportSwitcher" xml:space="preserve"><value>Idrett</value></data>
+  <data name="CookiePurposeSport" xml:space="preserve"><value>Husker idretten du valgte, sykling eller skøyter, på denne enheten.</value></data>
+  <data name="SportParticipant_TrackCycling" xml:space="preserve"><value>Rytter</value></data>
+  <data name="SportParticipants_TrackCycling" xml:space="preserve"><value>Ryttere</value></data>
+  <data name="SportParticipant_RoadCircuitCycling" xml:space="preserve"><value>Rytter</value></data>
+  <data name="SportParticipants_RoadCircuitCycling" xml:space="preserve"><value>Ryttere</value></data>
+  <data name="SportParticipant_Bmx" xml:space="preserve"><value>Rytter</value></data>
+  <data name="SportParticipants_Bmx" xml:space="preserve"><value>Ryttere</value></data>
+  <data name="SportParticipant_MountainBike" xml:space="preserve"><value>Rytter</value></data>
+  <data name="SportParticipants_MountainBike" xml:space="preserve"><value>Ryttere</value></data>
+  <data name="SportParticipant_LongTrackSkating" xml:space="preserve"><value>Skøyteløper</value></data>
+  <data name="SportParticipants_LongTrackSkating" xml:space="preserve"><value>Skøyteløpere</value></data>
+  <data name="SportParticipant_ShortTrackSkating" xml:space="preserve"><value>Skøyteløper</value></data>
+  <data name="SportParticipants_ShortTrackSkating" xml:space="preserve"><value>Skøyteløpere</value></data>
+  <data name="SportParticipant_InlineSkating" xml:space="preserve"><value>Skøyteløper</value></data>
+  <data name="SportParticipants_InlineSkating" xml:space="preserve"><value>Skøyteløpere</value></data>
+  <data name="SportParticipant_Running" xml:space="preserve"><value>Løper</value></data>
+  <data name="SportParticipants_Running" xml:space="preserve"><value>Løpere</value></data>
+  <data name="SportParticipant_Other" xml:space="preserve"><value>Utøver</value></data>
+  <data name="SportParticipants_Other" xml:space="preserve"><value>Utøvere</value></data>
+  <data name="TodayParticipants" xml:space="preserve"><value>{0} i dag</value></data>
+  <data name="YesterdayParticipants" xml:space="preserve"><value>{0} i går</value></data>
+  <data name="FacilitySport" xml:space="preserve"><value>Idrett</value></data>
+  <data name="FacilitySportCurrent" xml:space="preserve"><value>Nåværende idrett: {0}</value></data>
+  <data name="FacilitySportNone" xml:space="preserve"><value>Ingen idrett satt; anlegget regnes som {0}.</value></data>
+  <data name="FacilitySportSessionGap" xml:space="preserve"><value>Øktpause</value></data>
+  <data name="FacilitySportSessionGapMinutes" xml:space="preserve"><value>Øktpause (minutter)</value></data>
+  <data name="FacilitySportSessionGapHelp" xml:space="preserve"><value>Valgfritt. La stå tomt for idrettens standard på {0} minutter.</value></data>
+  <data name="FacilitySportGapMinutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="FacilitySportGapDefault" xml:space="preserve"><value>Standard ({0} min)</value></data>
+  <data name="FacilitySportChange" xml:space="preserve"><value>Endre idrett</value></data>
+  <data name="FacilitySportRecomputeGuidance" xml:space="preserve"><value>Statistikken beregner økter og resultater ved dette anlegget på nytt i valgt periode.</value></data>
+  <data name="FacilitySportSave" xml:space="preserve"><value>Lagre idrett</value></data>
+  <data name="FacilitySportSaved" xml:space="preserve"><value>Idretten er lagret. Statistikken beregnes på nytt for perioden.</value></data>
+  <data name="FacilitySportUnchanged" xml:space="preserve"><value>Anlegget hadde allerede denne idretten i den perioden.</value></data>
+  <data name="FacilitySportLoadFailed" xml:space="preserve"><value>Anleggets idrett kunne ikke lastes.</value></data>
+  <data name="FacilitySportSaveFailed" xml:space="preserve"><value>Idretten kunne ikke lagres.</value></data>
   <data name="HallOfFameDescription" xml:space="preserve"><value>De ti beste offentlige profilene gjennom tidene. Bare gyldige resultater teller.</value></data>
   <data name="HallOfFameLap" xml:space="preserve"><value>Runde</value></data>
   <data name="HallOfFameLapCount" xml:space="preserve"><value>Antall runder</value></data>
@@ -785,6 +849,9 @@
   <data name="ReplayCountsSummary" xml:space="preserve"><value>{0} lest, {1} registrert, {2} duplikater, {3} konflikter, {4} avvist</value></data>
   <data name="ReplayCountsWithNew" xml:space="preserve"><value>{0}, {1} nye for agenten</value></data>
   <data name="ReplayCountsWithAgentRejected" xml:space="preserve"><value>{0}, {1} avvist av agenten</value></data>
+  <data name="ReplayAgentRejectReasons" xml:space="preserve"><value>Avvist av agenten:</value></data>
+  <data name="ReplayAgentRejectReason" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ReplayAgentRejectReasonOther" xml:space="preserve"><value>Andre årsaker</value></data>
   <data name="ReplayReasonNoCapabilityReport" xml:space="preserve"><value>Agenten har ikke sendt en funksjonsrapport ennå.</value></data>
   <data name="ReplayReasonUnsupportedMode" xml:space="preserve"><value>Agenten kan ikke sende på nytt fra denne kilden.</value></data>
   <data name="ReplayReasonInvalidRange" xml:space="preserve"><value>Starten må være før slutten.</value></data>
@@ -937,9 +1004,6 @@
   <data name="TodayOnTrackHelp" xml:space="preserve">
     <value>Passerte en tidtakingssløyfe de siste {0} min</value>
   </data>
-  <data name="TodayRiders" xml:space="preserve">
-    <value>Ryttere i dag</value>
-  </data>
   <data name="TodaySessions" xml:space="preserve">
     <value>Økter i dag</value>
   </data>
@@ -1055,7 +1119,7 @@
     <value>Kunne ikke laste hjemmeanlegget ditt.</value>
   </data>
   <data name="LanguageAndTheme" xml:space="preserve">
-    <value>Språk og tema</value>
+    <value>Språk, idrett og tema</value>
   </data>
   <data name="ThemeHelp" xml:space="preserve">
     <value>Temaet lagres på kontoen din og i denne nettleseren.</value>
@@ -1191,7 +1255,6 @@
   <data name="ScreenPeriodAllTime" xml:space="preserve"><value>Alle tider</value></data>
   <data name="ScreenPeriodLastNDays" xml:space="preserve"><value>Siste {0} dager</value></data>
   <data name="ScreenPeriodFixedWindow" xml:space="preserve"><value>{0} – {1}</value></data>
-  <data name="ScreenColumnRider" xml:space="preserve"><value>Rytter</value></data>
   <data name="ScreenColumnTime" xml:space="preserve"><value>Tid</value></data>
   <data name="ScreenColumnSplit" xml:space="preserve"><value>Mellomtid</value></data>
   <data name="ScreenColumnClockTime" xml:space="preserve"><value>Kl.</value></data>
@@ -1205,7 +1268,6 @@
   <data name="ScreenActivity" xml:space="preserve"><value>Aktivitet</value></data>
   <data name="ScreenActivityOnTrack" xml:space="preserve"><value>På banen nå</value></data>
   <data name="ScreenActivitySessions" xml:space="preserve"><value>Økter</value></data>
-  <data name="ScreenActivityRiders" xml:space="preserve"><value>Ryttere</value></data>
   <data name="ScreenActivityDistance" xml:space="preserve"><value>Distanse</value></data>
   <data name="ScreenNoResults" xml:space="preserve"><value>Ingen resultater ennå</value></data>
   <data name="ScreenNothingToShow" xml:space="preserve"><value>Ingenting å vise ennå</value></data>
@@ -1617,17 +1679,16 @@
   <data name="TodayMostLapsTied" xml:space="preserve"><value>{0} +{1}</value></data>
   <data name="TodayShowingYesterday" xml:space="preserve"><value>Ingen aktivitet ennå i dag, så her vises i går. Dagens resultater dukker opp her så snart noen sykler.</value></data>
   <data name="YesterdayFastest" xml:space="preserve"><value>Raskest i går</value></data>
-  <data name="YesterdayRiders" xml:space="preserve"><value>Ryttere i går</value></data>
   <data name="YesterdaySessions" xml:space="preserve"><value>Økter i går</value></data>
   <data name="YesterdayDistance" xml:space="preserve"><value>Distanse i går</value></data>
   <data name="YesterdayBest" xml:space="preserve"><value>Gårsdagens beste</value></data>
   <data name="LiveTitle" xml:space="preserve"><value>Direkte</value></data>
-  <data name="LiveDescription" xml:space="preserve"><value>Rundetidene dine mens du sykler. Åpne siden på mobilen, eller la en trener holde den ved banen.</value></data>
-  <data name="LiveSince" xml:space="preserve"><value>sykler siden {0}</value></data>
+  <data name="LiveDescription" xml:space="preserve"><value>Rundetidene dine mens du er på banen. Åpne siden på mobilen, eller la en trener holde den ved banen.</value></data>
+  <data name="LiveSince" xml:space="preserve"><value>på banen siden {0}</value></data>
   <data name="LiveConnected" xml:space="preserve"><value>Direkte</value></data>
   <data name="LiveReconnecting" xml:space="preserve"><value>Kobler til igjen</value></data>
   <data name="LiveIdle" xml:space="preserve"><value>Du er ikke på banen akkurat nå</value></data>
-  <data name="LiveIdleHelp" xml:space="preserve"><value>Sykle med transponderen din, så dukker rundene opp her i løpet av sekunder. Siden holder seg åpen og fanger opp neste økt.</value></data>
+  <data name="LiveIdleHelp" xml:space="preserve"><value>Gå på banen med transponderen din, så dukker rundene opp her i løpet av sekunder. Siden holder seg åpen og fanger opp neste økt.</value></data>
   <data name="LiveLast" xml:space="preserve"><value>Siste</value></data>
   <data name="LiveBest" xml:space="preserve"><value>Beste i økta</value></data>
   <data name="LiveSinceLastPassing" xml:space="preserve"><value>Siden siste passering</value></data>
@@ -1738,8 +1799,8 @@
   <data name="DatabaseStorageNoIndexes" xml:space="preserve"><value>Tabellen har ingen indekser</value></data>
   <data name="DatabaseStorageSize" xml:space="preserve"><value>Størrelse</value></data>
   <data name="DatabaseStorageLoadFailed" xml:space="preserve"><value>Kunne ikke laste databaselagring.</value></data>
-  <data name="SessionBestOnly" xml:space="preserve"><value>Bare beste vindu per økt</value></data>
-  <data name="SessionBestOnlyHelp" xml:space="preserve"><value>Behold bare det raskeste vinduet i hver økt i stedet for alle glidende vinduer. Bruk det for lange drag som 3000 m og 4000 m; ledertavler og Æresgalleri leser bare det beste.</value></data>
+  <data name="SetBestOnly" xml:space="preserve"><value>Bare beste vindu per drag</value></data>
+  <data name="SetBestOnlyHelp" xml:space="preserve"><value>Behold bare det raskeste vinduet i hvert drag i stedet for alle glidende vinduer. Et nytt drag starter hver gang rytteren forlater banen (ingen passering på 2 minutter eller mer). Bruk det for lange drag som 3000 m og 4000 m; ledertavler og Æresgalleri leser bare det beste.</value></data>
   <data name="PersonalBestsTitle" xml:space="preserve"><value>Personlige rekorder</value></data>
   <data name="PersonalBestsDescription" xml:space="preserve"><value>Din beste tid på hver distanse, og hvor mange runder du har kjørt. Åpne en distanse for å se topp 10 med når og hvor.</value></data>
   <data name="CoachPersonalBests" xml:space="preserve"><value>Personlige rekorder for {0}</value></data>

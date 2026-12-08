@@ -1,5 +1,7 @@
 @using VeloTime.WebUI.Mud.Client.Components.Displays
 @using VeloTime.Module.Displays.Interface
+@using VeloTime.WebUI.Mud.Displays
+@inject IServiceProvider Services
 @* Plain VeloTime page for an unknown or disabled screen (404), a screen that could not be loaded (503, retried by
    a meta refresh) or an inactive screen (402: Info screens off at its facility, retried by a meta refresh). Language
    follows the browser, since there is no display to take it from, except on an inactive screen. *@
@@ -13,9 +15,9 @@
         <meta http-equiv="refresh" content="@(RefreshUrl is { } url ? $"{retry};url={url}" : retry.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
     }
     <title>@Format[TitleKey] · VeloTime</title>
-    <link rel="stylesheet" href="/_content/VeloTime.Ui.Tokens/velotime-tokens.css" />
-    <link rel="stylesheet" href="/_content/VeloTime.Ui.Tokens/velotime-display.css" />
-    <link rel="stylesheet" href="/css/velotime.css" />
+    <link rel="stylesheet" href="@Asset("_content/VeloTime.Ui.Tokens/velotime-tokens.css")" />
+    <link rel="stylesheet" href="@Asset("_content/VeloTime.Ui.Tokens/velotime-display.css")" />
+    <link rel="stylesheet" href="@Asset("css/velotime.css")" />
     <link rel="icon" type="image/png" href="/favicon.png" />
 </head>
 <body class="vt-display-screen-body">
@@ -28,6 +30,9 @@
 </html>
 
 @code {
+    /// <summary>The fingerprinted URL (cached as immutable) of a static asset; see <see cref="StaticAssetUrls"/>.</summary>
+    private string Asset(string path) => StaticAssetUrls.Url(Services, path);
+
     [Parameter] public DisplayLanguage Language { get; set; } = DisplayLanguage.English;
     /// <summary>False: not found. True: unavailable, with <see cref="RetrySeconds"/>.</summary>
     [Parameter] public bool Unavailable { get; set; }

@@ -67,6 +67,17 @@ public class FacilityDbContext : BaseDbContext
         assignment.HasIndex(a => new { a.FacilityId, a.ValidFromUtc, a.ValidToUtc });
         assignment.HasIndex(a => new { a.CourseLayoutId, a.ValidFromUtc, a.ValidToUtc });
 
+        var sport = modelBuilder.Entity<FacilitySportAssignment>();
+        sport.ToTable("facility_sport_assignment", table =>
+            table.HasCheckConstraint("ck_facility_sport_assignment_interval",
+                "valid_from_utc IS NULL OR valid_to_utc IS NULL OR valid_from_utc < valid_to_utc"));
+        sport.Property(a => a.ValidFromUtc).HasColumnName("valid_from_utc").UsePropertyAccessMode(PropertyAccessMode.Property);
+        sport.Property(a => a.ValidToUtc).HasColumnName("valid_to_utc").UsePropertyAccessMode(PropertyAccessMode.Property);
+        sport.Property(a => a.Sport).HasConversion<string>().HasMaxLength(32);
+        sport.Property(a => a.PrimaryMetric).HasConversion<string>().HasMaxLength(16);
+        sport.HasOne<Facility>().WithMany().HasForeignKey(a => a.FacilityId).OnDelete(DeleteBehavior.Restrict);
+        sport.HasIndex(a => new { a.FacilityId, a.ValidFromUtc, a.ValidToUtc });
+
         modelBuilder.Entity<CourseSegment>()
             .HasOne(s => s.Revision).WithMany(r => r.Segments)
             .HasForeignKey(s => s.CourseLayoutRevisionId).OnDelete(DeleteBehavior.Restrict);
@@ -104,6 +115,10 @@ public class FacilityDbContext : BaseDbContext
                     "(valid_to_utc IS NULL OR isfinite(valid_to_utc))"));
             assignment.ToTable("facility_layout_assignment", table =>
                 table.HasCheckConstraint("ck_facility_layout_assignment_finite_bounds",
+                    "(valid_from_utc IS NULL OR isfinite(valid_from_utc)) AND " +
+                    "(valid_to_utc IS NULL OR isfinite(valid_to_utc))"));
+            sport.ToTable("facility_sport_assignment", table =>
+                table.HasCheckConstraint("ck_facility_sport_assignment_finite_bounds",
                     "(valid_from_utc IS NULL OR isfinite(valid_from_utc)) AND " +
                     "(valid_to_utc IS NULL OR isfinite(valid_to_utc))"));
         }

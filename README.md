@@ -359,6 +359,12 @@ release version files (`<Version>` in each `.csproj`, the charts' `Chart.yaml` a
 the job resolves those hunks to `master`'s side. If anything else conflicts, the
 job fails with a summary and the merge is done by hand.
 
+A hotfix (a PR from a branch off `master` into `master`) releases a version older than
+`develop`'s prereleases, for example `2.3.1` while `develop` is on `2.4.0-alpha.N`. Then the
+back-merge keeps `develop`'s `<Version>`, chart `appVersion` and image tags, which must match
+the latest tag reachable from `develop`; only the charts' `version` takes the released value,
+and `master`'s CHANGELOG section is inserted above `develop`'s first older entry.
+
 Manual Publish runs remain available: leave `prerelease` empty for the existing
 stable publishing behavior or supply an identifier such as `alpha` or `beta`.
 Successful manual Publish runs still trigger the

@@ -47,7 +47,7 @@ public sealed class WebUiEndpointAuthorizationTests
         "GET /api/layouts/{layoutId:guid}",
         "GET /api/statistics/activity",
         "GET /api/statistics/best-results",
-        "GET /api/statistics/hall-of-fame",
+        "GET /api/statistics/hall-of-fame", "GET /api/statistics/hall-of-fame/categories",
         "GET /api/statistics/lap-totals",
         "GET /api/statistics/public/discovery",
         "GET /api/statistics/public/results",

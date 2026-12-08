@@ -243,6 +243,8 @@ public sealed partial class StatisticsManualInvalidationTests
     {
         await using var host = await PublicStatisticsTestHost.CreateAsync(postgres: true);
         var config = Config();
+        // Ranked in the Hall of Fame through its category slug.
+        config.StatisticsItem.HallOfFameCategory = "200m";
         var entry = Entry(config, 1);
         await host.SeedAsync(entry);
         using var admin = Admin(host);
@@ -250,11 +252,11 @@ public sealed partial class StatisticsManualInvalidationTests
         var results = $"/api/statistics/public/results?facilityId={entry.Facility.Id}&itemId={config.StatisticsItemId}&configurationId={config.Id}";
         Assert.Single((await publicClient.GetFromJsonAsync<PublicStatisticsResultsPageDTO>(results))!.Items);
         Assert.Single((await publicClient.GetFromJsonAsync<List<BestStatisticsResultDTO>>("/api/statistics/best-results"))!);
-        Assert.Single((await publicClient.GetFromJsonAsync<HallOfFameDTO>("/api/statistics/hall-of-fame?category=lap"))!.Times);
+        Assert.Single((await publicClient.GetFromJsonAsync<HallOfFameDTO>("/api/statistics/hall-of-fame?category=200m"))!.Times);
         await Set(admin, entry.Id, true, "Exclude");
         Assert.Empty((await publicClient.GetFromJsonAsync<PublicStatisticsResultsPageDTO>(results))!.Items);
         Assert.Empty((await publicClient.GetFromJsonAsync<List<BestStatisticsResultDTO>>("/api/statistics/best-results"))!);
-        Assert.Empty((await publicClient.GetFromJsonAsync<HallOfFameDTO>("/api/statistics/hall-of-fame?category=lap"))!.Times);
+        Assert.Empty((await publicClient.GetFromJsonAsync<HallOfFameDTO>("/api/statistics/hall-of-fame?category=200m"))!.Times);
         await Set(admin, entry.Id, false, "Include again");
         Assert.Equal(entry.Id, Assert.Single((await publicClient.GetFromJsonAsync<PublicStatisticsResultsPageDTO>(results))!.Items).Id);
         Assert.Equal(entry.Id, Assert.Single((await publicClient.GetFromJsonAsync<List<BestStatisticsResultDTO>>("/api/statistics/best-results"))!).Id);

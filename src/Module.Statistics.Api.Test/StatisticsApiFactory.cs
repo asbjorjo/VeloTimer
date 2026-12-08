@@ -25,6 +25,7 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
     public Action<IServiceCollection>? ConfigureAdditionalServices { get; init; }
     public InMemoryRiderLiveHints LiveHints { get; } = new();
     public TestFacilityVisibilityState Visibility { get; } = new();
+    public TestFacilityCourses Courses { get; } = new();
     public string? PostgreSqlConnectionString { get; init; }
     public int PublicLeaderboardCacheSeconds { get; init; }
     private string? postgresAdminConnectionString;
@@ -88,6 +89,9 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
             RemoveServices<VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility>(services);
             services.AddSingleton(Visibility);
             services.AddSingleton<VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility, TestFacilityVisibility>();
+            // Lap lines from the stand-in course histories, not Facilities.
+            RemoveServices<Service.IFacilityCourseHistoryReader>(services);
+            services.AddSingleton<Service.IFacilityCourseHistoryReader>(Courses);
             // Live hints stay in process; tests publish through LiveHints.
             RemoveServices<Service.Live.IRiderLiveHints>(services);
             services.AddSingleton<Service.Live.IRiderLiveHints>(LiveHints);

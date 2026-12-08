@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-07",
+      "title": {
+        "en": "Long efforts count per set",
+        "nb": "Lange distanser teller per drag"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "3000 m and 4000 m times now keep your best from each set instead of only the best of the whole session, so two efforts in one session both show up in your results.",
+          "nb": "Tider på 3000 m og 4000 m beholder nå det beste fra hvert drag i stedet for bare det beste i hele økten, så to forsøk i samme økt vises begge i resultatene dine."
+        }
+      ]
+    },
+    {
       "date": "2026-12-05",
       "title": {
         "en": "Derny-paced times and a live timing switch",

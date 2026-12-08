@@ -170,7 +170,7 @@ second. The UI converts to km/h or pace and to local time, and localizes period 
 | --- | --- |
 | `DisplayContentDTO` | `id`, `version` (preview: `00000000-…` and `0`), `slug`, `name`, `theme`, `language`, `refreshSeconds`, `timeZone`, `facility`, `header` (`DisplayHeaderDTO`), `footer` (`DisplayFooterDTO`, `sponsorAssetIds` always a list), `pages`, `generatedAtUtc`, `isPreview`, `isInactive` (Info screens off at the facility: no pages, no facility name; see [facility-subscription-contract.md](facility-subscription-contract.md#info-screens-phase-3)), `notices` (`DisplayNoticeDTO` list, below) |
 | `DisplayNoticeDTO` | `id`, `severity` (`info`, `warning`, `error`), `title`, `body`: the facility's notices addressed to everyone that are active at composition time, in the display's language, most severe first. Read anonymously from Notifications (`GET /api/notifications/active?facilityId=`), cached per facility for the panel lifetime with a 12-hour last good list. Empty when `footer.showNotices` is off or nothing is known; null on an inactive screen. The frame shows at most 3 in the footer in place of its text, or in a footer bar of their own when the footer is off |
-| `DisplayContentFacilityDTO` | `id`, `name` (null when Facilities is unreachable or no longer knows it) |
+| `DisplayContentFacilityDTO` | `id`, `name` and `sport` (the facility's current Facilities `SportType` name; the screen's participant words follow it). `name` and `sport` are null when Facilities is unreachable or no longer knows it |
 | `DisplayContentPageDTO` | `id`, `order` (zero-based rotation position), `title?` (replaces the header title), `durationSeconds`, `layout`, `panels` (by slot) |
 | `DisplayContentPanelDTO` | `id`, `slot`, `kind`, `title?`, `settings` (the normalised `DisplayPanelSettingsDTO`, so `columns`, `rows`, `measure`, `columnCount`, `highlightSeconds` are available to the renderer), `status`, `reason?`, `period?`, `itemName?`, and one data field: `latestResults?`, `leaderboard?`, `lapTotals?`, `activity?`, `text?`, `image?` |
 | `DisplayResolvedPeriodDTO` | `kind`, `fromUtc?` (inclusive), `toUtc?` (exclusive), `days?` (lastNDays), `seasonStartYear?`, `seasonEndYear?` (season and previousSeason) |
@@ -188,7 +188,7 @@ Panel data by kind, all for the display's facility and only public riders, from 
   before `generatedAtUtc` (never when `highlightSeconds` is null); it is computed per request, not cached.
   `splitDurations` is empty for Simple items.
 - `leaderboard`: `GET leaderboard?itemId&from&to&limit=rows` over the resolved period.
-- `lapTotals`: `GET lap-totals?from&to&limit=rows&measure`. No default lap item: `notConfigured`/`noDefaultLapItem`
+- `lapTotals`: `GET lap-totals?from&to&limit=rows&measure`. No lap item for the facility's layout: `notConfigured`/`noDefaultLapItem`
   with `lapTotals.isAvailable = false` and no rows.
 - `activity`: `GET /api/statistics/activity?from&to&facilityId`, which summarises at most 31 days. A resolved period
   longer than 31 days plus one hour (the DST hour of a calendar month), and allTime, is

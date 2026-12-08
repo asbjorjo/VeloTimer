@@ -399,6 +399,20 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("sample_count");
 
+                    b.Property<TimeSpan>("SessionGap")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("interval")
+                        .HasDefaultValue(new TimeSpan(0, 1, 0, 0, 0))
+                        .HasColumnName("session_gap");
+
+                    b.Property<string>("SportType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("TrackCycling")
+                        .HasColumnName("sport_type");
+
                     b.Property<Guid>("StartPassingId")
                         .HasColumnType("uuid")
                         .HasColumnName("start_passing_id");
@@ -589,7 +603,7 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("uuid[]")
                         .HasColumnName("required_course_point_ids");
 
-                    b.Property<bool>("SessionBestOnly")
+                    b.Property<bool>("SetBestOnly")
                         .HasColumnType("boolean")
                         .HasColumnName("session_best_only");
 
@@ -905,6 +919,11 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasDefaultValue(0)
                         .HasColumnName("distance_mode");
 
+                    b.Property<string>("HallOfFameCategory")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("hall_of_fame_category");
+
                     b.Property<int>("Key")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -925,11 +944,23 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<string>("Sport")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("sport");
+
                     b.HasKey("Id")
                         .HasName("pk_statistics_item");
 
                     b.HasAlternateKey("Key")
                         .HasName("ak_statistics_item_key");
+
+                    b.HasIndex("Sport", "HallOfFameCategory")
+                        .IsUnique()
+                        .HasDatabaseName("ux_statistics_item_sport_hall_of_fame_category")
+                        .HasFilter("hall_of_fame_category IS NOT NULL");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("Sport", "HallOfFameCategory"), false);
 
                     b.ToTable("statistics_item", "statistics", t =>
                         {
@@ -1169,7 +1200,7 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("repetitions");
 
-                    b.Property<bool>("SessionBestOnly")
+                    b.Property<bool>("SetBestOnly")
                         .HasColumnType("boolean")
                         .HasColumnName("session_best_only");
 

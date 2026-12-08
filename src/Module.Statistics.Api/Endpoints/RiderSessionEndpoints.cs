@@ -442,7 +442,7 @@ internal static class RiderSessionEndpoints
     internal static RiderSessionSummaryDTO Summary(RidingSession s, IReadOnlyList<RiderSessionItemDTO> items) => new(
         s.Id, s.FacilityId, Utc(s.TimeStart), Utc(s.TimeEnd), s.TimeEnd - s.TimeStart, s.MovingTime, s.DistanceMetres,
         s.MovingTime > TimeSpan.Zero ? s.DistanceMetres / s.MovingTime.TotalSeconds : null,
-        s.SampleCount > 0 ? s.MaxSpeed : null, s.ValidEntryCount, items);
+        s.SampleCount > 0 ? s.MaxSpeed : null, s.ValidEntryCount, items, s.SportType.ToString());
 
     internal static Guid? Rider(ClaimsPrincipal user) => AdministrationAuthorization.UserId(user);
 

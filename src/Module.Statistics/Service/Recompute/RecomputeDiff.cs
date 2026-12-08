@@ -161,6 +161,8 @@ public static class RecomputeDiff
         Set(to.MaxSpeed, from.MaxSpeed, v => to.MaxSpeed = v);
         Set(to.ValidEntryCount, from.ValidEntryCount, v => to.ValidEntryCount = v);
         Set(to.StatsProfileUserId, from.StatsProfileUserId, v => to.StatsProfileUserId = v);
+        Set(to.SportType, from.SportType, v => to.SportType = v);
+        Set(to.SessionGap, from.SessionGap, v => to.SessionGap = v);
         return changed;
 
         void Set<T>(T current, T value, Action<T> assign)

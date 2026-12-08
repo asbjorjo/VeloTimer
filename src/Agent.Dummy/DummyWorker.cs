@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using VeloTime.Agent.Model;
 using VeloTime.Agent.Service;
 
@@ -17,7 +18,6 @@ namespace VeloTime.Agent.Dummy
     /// </summary>
     internal class DummyWorker : IHostedService
     {
-        private static readonly string[] Loops = DummySchedule.Loops;
         private static readonly TimeSpan PassingPoll = TimeSpan.FromSeconds(1);
         private const double NominalNoise = 20;
         private static readonly TimeSpan StatusInterval = TimeSpan.FromSeconds(5);
@@ -26,14 +26,16 @@ namespace VeloTime.Agent.Dummy
 
         private readonly ILogger<DummyWorker> logger;
         private readonly IServiceScopeFactory scopes;
+        private readonly DummyProfile profile;
         private CancellationTokenSource? stopping;
         private Task? running;
         private Task? status;
 
-        public DummyWorker(ILogger<DummyWorker> logger, IServiceScopeFactory scopes)
+        public DummyWorker(ILogger<DummyWorker> logger, IServiceScopeFactory scopes, IOptions<DummyOptions> options)
         {
             this.logger = logger;
             this.scopes = scopes;
+            profile = DummyProfile.For(options.Value.Profile);
         }
 
         // MessagingService is scoped; use one scope per operation.
@@ -45,7 +47,7 @@ namespace VeloTime.Agent.Dummy
 
         public Task StartAsync(CancellationToken cancellationToken)
         {
-            logger.LogInformation("Dummy Worker started");
+            logger.LogInformation("Dummy Worker started with the {Profile} profile", profile.Name);
             stopping = new CancellationTokenSource();
             running = RunAsync(stopping.Token);
             status = RunStatusAsync(stopping.Token);
@@ -62,7 +64,7 @@ namespace VeloTime.Agent.Dummy
                 while (await timer.WaitForNextTickAsync(cancellationToken))
                 {
                     var now = DateTime.UtcNow;
-                    var due = DummySchedule.Between(sentUntil, now).ToList();
+                    var due = DummySchedule.Between(sentUntil, now, profile).ToList();
                     try
                     {
                         if (due.Count > 0) await SendAsync(service => service.SendEventsAsync(due, cancellationToken));
@@ -83,7 +85,7 @@ namespace VeloTime.Agent.Dummy
         private async Task RunStatusAsync(CancellationToken cancellationToken)
         {
             var random = new Random();
-            var noise = Loops.ToDictionary(l => l, _ => NominalNoise);
+            var noise = profile.Loops.ToDictionary(l => l, _ => NominalNoise);
             var temperature = NominalTemperature;
             try
             {
@@ -92,7 +94,7 @@ namespace VeloTime.Agent.Dummy
                 {
                     var time = DateTime.UtcNow;
                     temperature = Math.Clamp(temperature + (random.NextDouble() - 0.5) * 0.2, NominalTemperature - 10, NominalTemperature + 15);
-                    foreach (var loop in Loops)
+                    foreach (var loop in profile.Loops)
                     {
                         // Random walk pulled back towards the nominal level, with rare spikes of interference.
                         var next = noise[loop] + (random.NextDouble() - 0.5) * 4 + (NominalNoise - noise[loop]) * 0.05;

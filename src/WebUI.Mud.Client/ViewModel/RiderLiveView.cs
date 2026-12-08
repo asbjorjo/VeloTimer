@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using VeloTime.Module.Facilities.Interface.Sports;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.WebUI.Mud.Client.Services;
 
@@ -163,6 +164,14 @@ public enum RiderLiveCalloutFormat
 
 public static class RiderLiveCallout
 {
+    /// <summary>
+    /// The format before the user picks one: pacing calls where speed comes first (cycling), the whole time where lap
+    /// time does (speed skating, whose 400 m laps take half a minute and more).
+    /// </summary>
+    public static RiderLiveCalloutFormat DefaultFormat(string? sport) =>
+        SportProfiles.For(SportWords.Parse(sport)).PrimaryMetric == PrimaryMetric.LapTime
+            ? RiderLiveCalloutFormat.Full : RiderLiveCalloutFormat.Short;
+
     /// <summary>
     /// The words to speak for <paramref name="duration"/>, rounded to tenths. Short: "2 2" for 22.2 s (the speech engine
     /// reads the digits in the page's language). Full: "22.2", or "1 05.3" above a minute, with the culture's decimal sign.

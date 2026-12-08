@@ -20,6 +20,7 @@ public sealed record RiderSessionsPageDTO(IReadOnlyList<RiderSessionSummaryDTO> 
 /// <param name="MaxSpeed">Fastest sample, or null when the session has no samples.</param>
 /// <param name="ValidEntryCount">Valid results in the session.</param>
 /// <param name="Items">The statistics items with at least one result in the session, by name.</param>
+/// <param name="Sport">The facility's sport when the session started (a Facilities <c>SportType</c> name, docs/multi-sport-plan.md).</param>
 public sealed record RiderSessionSummaryDTO(
     Guid Id,
     Guid FacilityId,
@@ -31,7 +32,8 @@ public sealed record RiderSessionSummaryDTO(
     double? AverageSpeed,
     double? MaxSpeed,
     int ValidEntryCount,
-    IReadOnlyList<RiderSessionItemDTO> Items);
+    IReadOnlyList<RiderSessionItemDTO> Items,
+    string Sport = "TrackCycling");
 
 /// <summary>A statistics item ridden in a session.</summary>
 public sealed record RiderSessionItemDTO(Guid StatisticsItemId, string Name);

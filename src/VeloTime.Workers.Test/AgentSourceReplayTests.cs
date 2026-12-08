@@ -113,8 +113,29 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
         Assert.Equal(3, Replayed(command.RequestId).Count);
         var last = Statuses(command.RequestId)[^1];
         Assert.Equal((PassingReplayStates.Completed, 3, 3, 3), (last.State, last.Read, last.Published, last.Rejected));
+        Assert.Equal([new PassingReplayRejectReasonV1("no passing number", 2), new PassingReplayRejectReasonV1("no RTC offset", 1)],
+            last.RejectReasons!);
         await using var scope = provider.CreateAsyncScope();
-        Assert.Equal(3, (await scope.ServiceProvider.GetRequiredService<AgentDbContext>().Set<ReplayRequest>().SingleAsync()).Rejected);
+        var stored = await scope.ServiceProvider.GetRequiredService<AgentDbContext>().Set<ReplayRequest>().SingleAsync();
+        Assert.Equal(3, stored.Rejected);
+        Assert.Equal(new Dictionary<string, int> { ["no passing number"] = 2, ["no RTC offset"] = 1 }, stored.RejectReasons);
+    }
+
+    [Fact]
+    public void RejectReasons_AreBoundedAndCut()
+    {
+        var request = new ReplayRequest { RequestId = Guid.NewGuid(), Mode = PassingReplayModes.Source, State = PassingReplayStates.Running };
+        request.AddRejects(Enumerable.Range(0, 30).Select(i => KeyValuePair.Create($"reason {i:00}", 30 - i)));
+        request.AddRejects([KeyValuePair.Create(new string('x', 500), 1), KeyValuePair.Create("reason 00", 5), KeyValuePair.Create(" ", 2)]);
+
+        Assert.Equal(PassingReplayRejectReasonV1.MaxReasons, request.RejectReasons.Count);
+        Assert.Equal(35, request.RejectReasons["reason 00"]);
+        // reasons 19..29 (11 down to 1, sum 66), the long one (1) and the blank one ("unknown", 2) do not fit.
+        Assert.Equal(66 + 1 + 2, request.RejectReasons[PassingReplayRejectReasonV1.OtherReason]);
+        var list = request.RejectReasonList();
+        Assert.Equal(("Other reasons", 69), (list[0].Reason, list[0].Count));
+        Assert.Equal(("reason 00", 35), (list[1].Reason, list[1].Count));
+        Assert.All(list, r => Assert.True(r.Reason.Length <= PassingReplayRejectReasonV1.MaxReasonLength));
     }
 
     [Fact]
@@ -338,6 +359,26 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
         Assert.Equal(all.Count, all.Select(p => p.Id).Distinct().Count());
         Assert.All(all, p => Assert.True(p.Time >= T0 && p.Time < T0.AddHours(2)));
         Assert.Equal(DummySchedule.Transponders.Order(), all.Select(p => p.TransponderId).Distinct().Order());
+    }
+
+    [Fact]
+    public void DummySchedule_SkatingProfileLapsTheOvalLoopsInOrder()
+    {
+        var skating = DummyProfile.For("Skating");
+        var all = DummySchedule.Between(T0, T0.AddHours(1), skating).ToList();
+
+        Assert.Equal(["oval-0", "oval-1", "oval-2", "oval-3"], all.Select(p => p.LoopId).Distinct().Order());
+        Assert.Empty(all.Select(p => p.TransponderId).Intersect(DummySchedule.Transponders));
+        // The fastest skater passes the finish every 30 s (give or take the jitter), a quarter lap between loops.
+        var fastest = all.Where(p => p.TransponderId == skating.Transponders[0]).ToList();
+        var finishes = fastest.Where(p => p.LoopId == "oval-0").Select(p => p.Time).ToList();
+        // Laps within a stint; the 20 minute break each hour is the one longer gap.
+        var gaps = finishes.Zip(finishes.Skip(1), (a, b) => (b - a).TotalSeconds).ToList();
+        Assert.All(gaps.Where(g => g < 600), g => Assert.InRange(g, 29, 31));
+        Assert.True(gaps.Count(g => g >= 600) <= 1);
+        Assert.Equal(["oval-0", "oval-1", "oval-2", "oval-3", "oval-0"],
+            fastest.SkipWhile(p => p.LoopId != "oval-0").Take(5).Select(p => p.LoopId));
+        Assert.Throws<InvalidOperationException>(() => DummyProfile.For("Curling"));
     }
 
     [Fact]

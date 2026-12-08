@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
@@ -251,8 +252,24 @@ public sealed class DisplayScreenTests
         Assert.Equal("Sesong 2026–2027", nb.Period(new(DisplayPeriodKind.Season, null, null, null, 2026, 2027)));
         // Summer time: 10:05 UTC is 12:05 in Oslo.
         Assert.Equal("12:05:09", en.ClockWithSeconds(new DateTimeOffset(2026, 7, 1, 10, 5, 9, TimeSpan.Zero)));
-        Assert.Equal("Rider", en["ScreenColumnRider"]);
-        Assert.Equal("Rytter", nb["ScreenColumnRider"]);
+        Assert.Equal("Rider", en.Participant);
+        Assert.Equal("Ryttere", nb.Participants);
+        var skating = DisplayFormat.For(DisplayLanguage.NorwegianBokmal, "Europe/Oslo", "LongTrackSkating");
+        Assert.Equal("Skøyteløper", skating.Participant);
+        Assert.Equal("Skøyteløpere", skating.Participants);
+        Assert.Equal("Rider", DisplayFormat.For(DisplayLanguage.English, null, "NotASport").Participant);
+    }
+
+    [Fact]
+    public void Format_HasParticipantWordsForEverySportInBothLanguages()
+    {
+        foreach (var language in new[] { DisplayLanguage.English, DisplayLanguage.NorwegianBokmal })
+            foreach (var sport in Enum.GetNames<VeloTime.Module.Facilities.Interface.Sports.SportType>())
+            {
+                var format = DisplayFormat.For(language, null, sport);
+                Assert.DoesNotContain("SportParticipant", format.Participant);
+                Assert.DoesNotContain("SportParticipant", format.Participants);
+            }
     }
 
     [Theory]
@@ -301,6 +318,33 @@ public sealed class DisplayScreenTests
 
         using var dark = await client.GetAsync("/display/sample-dark");
         Assert.Contains("<html lang=\"nb-NO\" class=\"vt-display-document vt-display-theme-dark\">", await dark.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Screen_LinksFingerprintedAssetsThatAreCachedAsImmutable()
+    {
+        // Plain asset URLs are served as no-cache, so a kiosk revalidated every stylesheet on each page reload.
+        var (app, _) = await App(staticAssets: true);
+        await using var _app = app;
+        var client = app.GetTestClient();
+        using var manifest = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(
+            Path.Combine(AppContext.BaseDirectory, "VeloTime.WebUI.Mud.staticwebassets.endpoints.json")));
+        var cacheControl = manifest.RootElement.GetProperty("Endpoints").EnumerateArray().ToLookup(
+            endpoint => "/" + endpoint.GetProperty("Route").GetString(),
+            endpoint => endpoint.GetProperty("ResponseHeaders").EnumerateArray()
+                .Where(header => header.GetProperty("Name").GetString() == "Cache-Control")
+                .Select(header => header.GetProperty("Value").GetString()).SingleOrDefault());
+
+        foreach (var (path, count) in new[] { ("/display/sample", 4), ("/display/sample/basic", 3), ("/display/nope", 3) })
+        {
+            using var response = await client.GetAsync(path);
+            var html = await response.Content.ReadAsStringAsync();
+            var assets = System.Text.RegularExpressions.Regex.Matches(html, "(?:href|src)=\"(/[^\"]+\\.(?:css|js))\"")
+                .Select(match => match.Groups[1].Value).ToArray();
+            Assert.Equal(count, assets.Length);
+            Assert.Contains(assets, asset => asset.StartsWith("/css/velotime.", StringComparison.Ordinal));
+            Assert.All(assets, asset => Assert.Contains("immutable", Assert.Single(cacheControl[asset].Distinct())));
+        }
     }
 
     [Fact]
@@ -836,7 +880,8 @@ public sealed class DisplayScreenTests
     }
 
     /// <summary>The screen routes in a pipeline like production's: cookie auth, antiforgery and localization.</summary>
-    private static async Task<(WebApplication App, DisplaySamples.FakeDisplaysApi Api)> App(DisplaySamples.FakeDisplaysApi? api = null)
+    private static async Task<(WebApplication App, DisplaySamples.FakeDisplaysApi Api)> App(DisplaySamples.FakeDisplaysApi? api = null,
+        bool staticAssets = false)
     {
         api ??= new DisplaySamples.FakeDisplaysApi(slug => slug switch
         {
@@ -844,8 +889,17 @@ public sealed class DisplayScreenTests
             "sample-dark" => DisplaySamples.Content(Now, DisplayTheme.Dark, DisplayLanguage.NorwegianBokmal, slug: "sample-dark"),
             _ => null
         });
-        var builder = WebApplication.CreateBuilder();
+        // With staticAssets: the WebUI's own build manifest and Razor component endpoints, as Program.cs maps them.
+        var builder = staticAssets
+            ? WebApplication.CreateBuilder(new WebApplicationOptions
+            {
+                ApplicationName = typeof(VeloTime.WebUI.Mud.Components.App).Assembly.GetName().Name,
+                ContentRootPath = AppContext.BaseDirectory,
+                EnvironmentName = Environments.Production
+            })
+            : WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
+        if (staticAssets) builder.Services.AddRazorComponents();
         builder.Logging.SetMinimumLevel(LogLevel.Critical);
         builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie();
@@ -858,6 +912,11 @@ public sealed class DisplayScreenTests
         builder.Services.AddSingleton<DisplayLastGoodContent>();
         var app = builder.Build();
         app.UseAuthentication(); app.UseAuthorization(); app.UseAntiforgery();
+        if (staticAssets)
+        {
+            app.MapStaticAssets();
+            app.MapRazorComponents<VeloTime.WebUI.Mud.Components.App>();
+        }
         app.MapDisplayScreenEndpoints();
         await app.StartAsync();
         return (app, api);

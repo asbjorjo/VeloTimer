@@ -34,6 +34,13 @@ namespace VeloTime.Platform.Test;
 /// </summary>
 public sealed class DisplaySettingsBrowserHostTests
 {
+    private static readonly DateTimeOffset HarnessSkatingFrom = new DateTimeOffset(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(1);
+    private static readonly VeloTime.Module.Facilities.Interface.Data.FacilitySportAssignmentDTO[] HarnessSports =
+    [
+        new() { Sport = VeloTime.Module.Facilities.Interface.Sports.SportType.TrackCycling, ValidFromUtc = null, ValidToUtc = HarnessSkatingFrom },
+        new() { Sport = VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating, ValidFromUtc = HarnessSkatingFrom, ValidToUtc = null, SessionGap = TimeSpan.FromMinutes(30) }
+    ];
+
     public const string AuthenticationScheme = "BrowserHarness";
     public static readonly Guid UserId = Guid.Parse("0000000a-0000-0000-0000-00000000000a");
     public static readonly Guid OtherOwnerId = Guid.Parse("0000000b-0000-0000-0000-00000000000b");
@@ -202,6 +209,10 @@ public sealed class DisplaySettingsBrowserHostTests
                 new EnrollmentCodeDTO { AgentId = "p3-new-venue", Code = "VT-K7Q2M-XB4TD-9RZ3W-HN6PA", ExpiresAtUtc = DateTime.UtcNow.AddHours(48) },
             nameof(IInfrastructureAdministrationService.RevokeAgentAsync) => new InstallationDTO { Id = PendingInstallationId, AgentId = "p3-new-venue", AgentStatus = "Revoked", TimingSystem = new() { Name = "MyLaps_P3" } },
             nameof(IInfrastructureAdministrationService.GetPassingReplaysAsync) => (IReadOnlyList<PassingReplayRequestDTO>)[],
+            nameof(IInfrastructureAdministrationService.GetLayoutsAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.CourseLayoutDTO>)[],
+            // Facility sport (docs/multi-sport-plan.md): track cycling until a skating season set from the first of next month.
+            nameof(IInfrastructureAdministrationService.GetFacilitySportsAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilitySportAssignmentDTO>)HarnessSports,
+            nameof(IInfrastructureAdministrationService.SetFacilitySportAsync) => new VeloTime.Module.Facilities.Interface.Data.SetFacilitySportResponse(Guid.NewGuid(), HarnessSports),
             _ => throw new NotSupportedException(method.Name)
         }));
         builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<IStatisticsAdministrationService>((method, args) => method.Name switch
@@ -380,8 +391,12 @@ public sealed class DisplaySettingsBrowserHostTests
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
             var culture = Context?.Features.Get<Microsoft.AspNetCore.Localization.IRequestCultureFeature>()?.RequestCulture.UICulture.Name == "nb-NO" ? "nb-NO" : "en";
+            var site = VeloTime.WebUI.Mud.Client.Services.SiteSport.Resolve(
+                Context?.Request.Cookies[VeloTime.WebUI.Mud.Client.Services.SiteSport.Cookie],
+                Context?.Request.Headers[VeloTime.WebUI.Mud.Client.Services.SiteSport.Header].ToString(), null);
             builder.OpenElement(0, "html");
             builder.AddAttribute(1, "lang", culture);
+            builder.AddAttribute(1, "data-vt-sport", site.Skating ? "skating" : "cycling");
             builder.OpenElement(2, "head");
             builder.AddMarkupContent(3, """
                 <meta charset="utf-8"><base href="/"><title>VeloTime display settings harness (TEST ONLY)</title>
@@ -395,6 +410,8 @@ public sealed class DisplaySettingsBrowserHostTests
             builder.CloseElement();
             builder.OpenElement(4, "body");
             builder.OpenComponent<Routes>(5);
+            builder.AddComponentParameter(5, nameof(Routes.Sport), site.Sport);
+            builder.AddComponentParameter(5, nameof(Routes.HostSport), site.HostSport);
             builder.AddComponentRenderMode(new InteractiveServerRenderMode(prerender: false));
             builder.CloseComponent();
             // Test-only language bridge: cookie-backed, same contract as language.js state/select.
@@ -409,6 +426,7 @@ public sealed class DisplaySettingsBrowserHostTests
                   }
                 };
                 </script>
+                <script src="/sport.js"></script>
                 <script src="/_content/MudBlazor/MudBlazor.min.js"></script>
                 <script src="/_framework/blazor.web.js"></script>
                 """);
@@ -1033,7 +1051,7 @@ public sealed class DisplaySettingsBrowserHostTests
             {
                 RequiredCoursePoints = new(LayoutId, [Hundred, PursuitA])
             },
-            new(KiloConfig, KiloItem, Stats.StatisticsConfigurationType.Multi, null, null, LapConfig, 4, null, null) { SessionBestOnly = false },
+            new(KiloConfig, KiloItem, Stats.StatisticsConfigurationType.Multi, null, null, LapConfig, 4, null, null) { SetBestOnly = false },
         ];
 
         internal static IReadOnlyList<Stats.StatisticsConfigurationVersionDTO> Versions(Guid configurationId)
@@ -1041,7 +1059,7 @@ public sealed class DisplaySettingsBrowserHostTests
             var october = new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc);
             var november = new DateTime(2026, 11, 20, 17, 30, 0, DateTimeKind.Utc);
             if (configurationId == KiloConfig)
-                return [Version(KiloConfig, KiloItem, null, null, 1000, null, null, null, null, october) with { ParentConfigId = LapConfig, Repetitions = 4, SessionBestOnly = false }];
+                return [Version(KiloConfig, KiloItem, null, null, 1000, null, null, null, null, october) with { ParentConfigId = LapConfig, Repetitions = 4, SetBestOnly = false }];
             return
             [
                 Version(LapConfig, LapItem, null, october, 250, null, null, null, TimeSpan.FromSeconds(30), october.AddDays(-20)),
@@ -1061,7 +1079,7 @@ public sealed class DisplaySettingsBrowserHostTests
     public sealed class FakeStatisticsService : IStatisticsService
     {
         public Task<Stats.ActivitySummaryDTO> GetActivityAsync(DateTimeOffset from, DateTimeOffset? to = null, Guid? facilityId = null,
-            CancellationToken cancellationToken = default) =>
+            CancellationToken cancellationToken = default, string? sport = null) =>
             Task.FromResult(new Stats.ActivitySummaryDTO(14, 9, 3, 412_500, TimeSpan.FromMinutes(2), DateTimeOffset.UtcNow));
         public Task<HallOfFameView> GetHallOfFameAsync(Stats.HallOfFameRequest request, CancellationToken cancellationToken = default) =>
             Task.FromResult(new HallOfFameView(true,
@@ -1085,7 +1103,7 @@ public sealed class DisplaySettingsBrowserHostTests
                 new(Guid.Parse("00000101-0000-0000-0000-000000000001"), "Rider 45 kmh", ItemId, ConfigId, FacilityId, TimeSpan.FromSeconds(20), 45, new DateTimeOffset(2026, 10, 25, 0, 30, 0, TimeSpan.Zero)),
                 new(Guid.Parse("00000102-0000-0000-0000-000000000001"), "Rider 36 kmh", ItemId, request.StatisticsItemConfigId ?? PursuitConfigId, FacilityId, TimeSpan.FromSeconds(25), 36, new DateTimeOffset(2026, 10, 25, 1, 30, 0, TimeSpan.Zero))
             ], null, null));
-        public Task<IReadOnlyList<BestStatisticsResultView>> GetBestResultsAsync(Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyList<BestStatisticsResultView>> GetBestResultsAsync(Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, CancellationToken cancellationToken = default, string? sport = null) =>
             Task.FromResult<IReadOnlyList<BestStatisticsResultView>>(
             [
                 new(Guid.NewGuid(), "Lap", "Rider 45 kmh", "Harness Arena", TimeSpan.FromSeconds(20), 45),

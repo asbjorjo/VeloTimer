@@ -39,6 +39,33 @@ public sealed partial class DesignTokensTests
     }
 
     [Fact]
+    public void TokenCss_IceSchemesMatchThePalette()
+    {
+        var css = Read("src", "Ui.Tokens", "wwwroot", "velotime-tokens.css");
+        var light = Block(css, "[data-vt-sport=\"skating\"]:not([data-vt-theme=\"dark\"]) {");
+        var dark = Block(css, "[data-vt-sport=\"skating\"][data-vt-theme=\"dark\"] {");
+        var browserDark = Block(css, "[data-vt-sport=\"skating\"]:not([data-vt-theme]) {");
+
+        // Only what the ice palette changes is overridden; every override matches the palette.
+        foreach (var (property, value) in SchemeTokens)
+        {
+            if (value(VeloTimePalette.IceLight) != value(VeloTimePalette.Light))
+                Assert.Equal(value(VeloTimePalette.IceLight), light[property], StringComparer.OrdinalIgnoreCase);
+            if (value(VeloTimePalette.IceDark) != value(VeloTimePalette.Dark))
+                Assert.Equal(value(VeloTimePalette.IceDark), dark[property], StringComparer.OrdinalIgnoreCase);
+        }
+        foreach (var (property, value) in light)
+            Assert.Equal(SchemeTokens.Single(token => token.Property == property).Value(VeloTimePalette.IceLight), value, StringComparer.OrdinalIgnoreCase);
+        foreach (var (property, value) in dark)
+            Assert.Equal(SchemeTokens.Single(token => token.Property == property).Value(VeloTimePalette.IceDark), value, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(dark, browserDark);
+        Assert.Equal(VeloTimePalette.IceLight.Primary, VeloTimeTheme.Skating.PaletteLight.Primary.ToString(MudBlazor.Utilities.MudColorOutputFormats.Hex), StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(VeloTimePalette.IceDark.Surface, VeloTimeTheme.Skating.PaletteDark.Surface.ToString(MudBlazor.Utilities.MudColorOutputFormats.Hex), StringComparer.OrdinalIgnoreCase);
+        Assert.Same(VeloTimeTheme.Skating, VeloTimeTheme.For(VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating));
+        Assert.Same(VeloTimeTheme.Theme, VeloTimeTheme.For(VeloTime.Module.Facilities.Interface.Sports.SportType.TrackCycling));
+    }
+
+    [Fact]
     public void TokenCss_BrandColoursAndFontsMatchThePalette()
     {
         var brand = Block(Read("src", "Ui.Tokens", "wwwroot", "velotime-tokens.css"), ":root {");

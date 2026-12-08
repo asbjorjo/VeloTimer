@@ -62,9 +62,9 @@ caller's scope (hidden facilities are left out), as `RiderPersonalBestsDTO`. Eac
 item, the rider's valid result count, `RankBySpeed` and the best result (`RiderPersonalResultDTO`: entry, session,
 facility, end time, duration, speed, distance), so the UI can say when and where. Fixed-distance items rank by
 duration; course-layout items (a lap, whose length differs between facilities) rank by speed and come first, then
-items by distance. `LapCount` and `LapDistanceMetres` are the rider's valid laps of the default lap item (named `Lap`)
-with the Hall of Fame lap rules, private profiles included; both are null when that item is missing, ambiguous or not
-countable.
+items by distance. `LapCount` and `LapDistanceMetres` are the rider's valid laps of the lap item of the facilities they rode (each
+facility's lap from its layout, see the facility lap in statistics-public-contract.md) with the Hall of Fame lap rules,
+private profiles included; both are null when there is no lap item or Facilities cannot answer.
 
 `GET /api/statistics/me/items/{statisticsItemId}/personal-bests?limit=10` (`GetOwnItemTopResults`)
 
@@ -109,7 +109,7 @@ caller without access gets 403 whether or not the session exists.
 ## Live
 
 Phases 1 and 3 of [docs/live-rider-feed-plan.md](../docs/live-rider-feed-plan.md). The **live session** is the rider's
-latest owned session whose last passing is less than `Statistics:Live:SessionGap` (1 hour) ago. Unlike the list, it
+latest owned session whose last passing is less than its session gap (the facility sport's gap, 1 hour by default) ago. Unlike the list, it
 does not need a valid result: a warm-up is live too.
 
 | Route | Operation | Returns |
@@ -172,5 +172,6 @@ Stream events (`event:` type, `data:` one JSON object, camelCase like the REST r
 | `MaxSpeed` | Fastest sample; null when the session has no samples |
 | `ValidEntryCount` | Valid Simple and Multi entries in the session (all owners) |
 | `Items` | Items the rider has entries for, by item distance then name |
+| `Sport` | The facility's sport when the session started (Facilities `SportType` name, `TrackCycling` by default); the live page and exports follow it |
 
 Contracts are in `VeloTime.Module.Statistics.Interface.Data/RiderSessionDTO.cs` and `RiderLiveDTO.cs`.

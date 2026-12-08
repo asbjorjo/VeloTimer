@@ -1,5 +1,5 @@
 ﻿<!DOCTYPE html>
-<html lang="@documentLanguage" data-vt-theme="@(initialDarkMode ? "dark" : "light")">
+<html lang="@documentLanguage" data-vt-theme="@(initialDarkMode ? "dark" : "light")" data-vt-sport="@(site.Skating ? "skating" : "cycling")">
 
 <head>
     <meta charset="utf-8" />
@@ -18,11 +18,12 @@
 </head>
 
 <body>
-    <Routes @rendermode="PageRenderMode" InitialDarkMode="@initialDarkMode" />
-    <script src="_framework/blazor.web.js" autostart="false"></script>
+    <Routes @rendermode="PageRenderMode" InitialDarkMode="@initialDarkMode" Sport="@site.Sport" HostSport="@site.HostSport" />
+    <script src=@Assets["_framework/blazor.web.js"] autostart="false"></script>
     <script src=@Assets["_content/MudBlazor/MudBlazor.min.js"]></script>
     <script src=@Assets["_content/Extensions.MudBlazor.StaticInput/NavigationObserver.js"]></script>
-    <script src="language.js"></script>
+    <script src=@Assets["language.js"]></script>
+    <script src=@Assets["sport.js"]></script>
     <script>
         Blazor.start({ webAssembly: { applicationCulture: document.documentElement.lang } });
     </script>
@@ -39,6 +40,14 @@
 
     // Resolved by theme.js (src/Ui.Tokens) from the chosen mode and the browser's colour scheme.
     private bool initialDarkMode => HttpContext.Request.Cookies["velotime-dark"] == "1";
+
+    [Inject] private IConfiguration Configuration { get; set; } = default!;
+
+    // The gateway sets the host's sport header; the visitor's pick in the sport cookie wins (multi-sport plan).
+    private VeloTime.WebUI.Mud.Client.Services.SiteSport site => VeloTime.WebUI.Mud.Client.Services.SiteSport.Resolve(
+        HttpContext.Request.Cookies[VeloTime.WebUI.Mud.Client.Services.SiteSport.Cookie],
+        HttpContext.Request.Headers[VeloTime.WebUI.Mud.Client.Services.SiteSport.Header].ToString(),
+        Configuration[VeloTime.WebUI.Mud.Client.Services.SiteSport.DefaultSportSetting]);
 
     private string documentLanguage =>
         HttpContext.Features.Get<Microsoft.AspNetCore.Localization.IRequestCultureFeature>()?

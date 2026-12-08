@@ -231,7 +231,7 @@ public sealed partial class StatisticsServiceTests
     }
 
     [Fact]
-    public void SessionBest_KeepsFastestValidWindowPerFacilityAndManualDecisions()
+    public void SetBest_KeepsFastestValidWindowPerFacilityAndManualDecisions()
     {
         var transponderId = Guid.NewGuid();
         var facilityId = Guid.NewGuid();
@@ -255,15 +255,53 @@ public sealed partial class StatisticsServiceTests
         manual.IsValid = false;
         manual.InvalidReason = Interface.Data.StatisticsEntryInvalidReason.ManuallyInvalidated;
 
-        var kept = EntryDerivation.SessionBest(windows);
+        // No samples: the whole session is one set.
+        var kept = EntryDerivation.SetBest(windows, []);
 
         Assert.Equal(3, kept.Count);
         Assert.Contains(manual, kept);
         Assert.Contains(kept, window => window.FacilityKey == StatisticsTestKeys.FacilityKey(facilityId) && window.IsValid && window.Duration == TimeSpan.FromSeconds(20));
-        // No valid window at the other facility: its fastest window still stands for the session.
+        // No valid window at the other facility: its fastest window still stands for the set.
         Assert.False(Assert.Single(kept, window => window.FacilityKey == elsewhere.FacilityKey).IsValid);
         Assert.Equal(kept.OrderBy(window => window.TimeEnd).ThenBy(window => window.Id), kept);
-        Assert.Equal(kept, EntryDerivation.SessionBest(windows.Reverse()));
+        Assert.Equal(kept, EntryDerivation.SetBest(windows.Reverse(), []));
+    }
+
+    [Fact]
+    public void SetBest_KeepsTheFastestWindowOfEachSetBetweenTrackExits()
+    {
+        var transponderId = Guid.NewGuid();
+        var facilityId = Guid.NewGuid();
+        var (start, end) = (Guid.NewGuid(), Guid.NewGuid());
+        var parent = CreateSimpleConfig(Guid.NewGuid(), start, end, "Parent", 100);
+        var aggregate = CreateMultiConfig(parent, 2, "Two laps", 200);
+        var time = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        var laps = new List<StatisticsEntry>();
+        var samples = new List<Sample>();
+        void Ride(DateTime from, params int[] seconds)
+        {
+            foreach (var lap in seconds)
+            {
+                var lapStart = laps.Count == 0 || laps[^1].TimeEnd < from ? from : laps[^1].TimeEnd;
+                laps.Add(CreateEntry(transponderId, parent, lapStart, lapStart.AddSeconds(lap), facilityId));
+                samples.Add(CreateSample(transponderId, start, end, lapStart, lapStart.AddSeconds(lap), facilityId));
+            }
+        }
+        // Set 1: windows of 22 and 19 s. A 3 minute stop on the infield (one long sample) starts set 2: 21 and 23 s.
+        // After a 5 minute gap without passings set 3: one window of 25 s.
+        Ride(time, 12, 10, 9);
+        var stopStart = laps[^1].TimeEnd;
+        samples.Add(CreateSample(transponderId, start, end, stopStart, stopStart.AddMinutes(3), facilityId));
+        Ride(stopStart.AddMinutes(3), 10, 11, 12);
+        Ride(laps[^1].TimeEnd.AddMinutes(5), 12, 13);
+        var windows = EntryDerivation.Multi(aggregate, StatisticsDurationBounds.Unbounded, laps)
+            .Where(window => window.Duration < TimeSpan.FromMinutes(1)).ToList();
+
+        Assert.Equal(3, EntryDerivation.SetStarts(samples).Count);
+        var kept = EntryDerivation.SetBest(windows, samples);
+
+        Assert.Equal([19, 21, 25], kept.Select(window => window.Duration.TotalSeconds).ToList());
+        Assert.Equal(kept, EntryDerivation.SetBest(windows.AsEnumerable().Reverse(), samples.AsEnumerable().Reverse()));
     }
 
     private static IReadOnlyList<StatisticsEntry> Derive(SimpleStatisticsItemConfig config, params IEnumerable<Sample> samples) =>

@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Facilities.Interface.Sports;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using VeloTime.Module.Common;
@@ -123,6 +124,10 @@ public class StatisticsDbContext : BaseDbContext
             // A rider's own session list, newest first.
             e.HasIndex(s => new { s.StatsProfileUserId, s.TimeStart })
                 .HasDatabaseName("ix_riding_session_owner_time");
+            // Defaults keep rows written by the release before sports valid: every facility was track cycling.
+            e.Property(s => s.SportType).HasConversion<string>().HasMaxLength(32).HasDefaultValue(SportProfiles.DefaultSport)
+                .HasSentinel((SportType)(-1));
+            e.Property(s => s.SessionGap).HasDefaultValue(SportProfiles.DefaultSessionGap).HasSentinel(TimeSpan.MinValue);
         });
         modelBuilder.Entity<StatisticsFacility>(e =>
         {
@@ -134,6 +139,13 @@ public class StatisticsDbContext : BaseDbContext
         {
             SurrogateKey(e, item => item.Key);
             e.Property(item => item.DistanceMode).HasDefaultValue(StatisticsDistanceMode.Fixed);
+            e.Property(item => item.HallOfFameCategory).HasMaxLength(32);
+            e.Property(item => item.Sport).HasConversion<string>().HasMaxLength(32);
+            // A category is unique per sport; items for all sports (a null sport) share one namespace.
+            // (SQLite test hosts keep NULLs distinct, so they need no filter; it would name the PostgreSQL column.)
+            var category = e.HasIndex(item => new { item.Sport, item.HallOfFameCategory }).IsUnique()
+                .HasDatabaseName("ux_statistics_item_sport_hall_of_fame_category");
+            if (Database.IsNpgsql()) category.AreNullsDistinct(false).HasFilter("hall_of_fame_category IS NOT NULL");
             if (Database.IsNpgsql())
             {
                 e.ToTable(t => t.HasCheckConstraint("ck_statistics_item_duration_bounds",
@@ -174,6 +186,8 @@ public class StatisticsDbContext : BaseDbContext
                 .IsRequired()
                 .OnDelete(DeleteBehavior.ClientNoAction);
             e.HasIndex(m => new { m.StatisticsItemId, m.ParentConfigId });
+            // Was SessionBestOnly; the column keeps its name so the release before keeps reading it during a rollout.
+            e.Property(m => m.SetBestOnly).HasColumnName("session_best_only");
         });
         modelBuilder.Entity<StatisticsConfigVersion>(e =>
         {
@@ -184,6 +198,7 @@ public class StatisticsDbContext : BaseDbContext
                 .OnDelete(DeleteBehavior.Cascade);
             e.Property(v => v.DistanceMode).HasDefaultValue(StatisticsDistanceMode.Fixed);
             e.Property(v => v.RequiredCoursePointIds).IsRequired();
+            e.Property(v => v.SetBestOnly).HasColumnName("session_best_only");
             e.HasIndex(v => new { v.StatisticsItemConfigId, v.ValidFromUtc }).IsUnique()
                 .HasDatabaseName("ux_statistics_config_version_config_from");
             e.HasIndex(v => v.StatisticsItemId).HasDatabaseName("ix_statistics_config_version_item");

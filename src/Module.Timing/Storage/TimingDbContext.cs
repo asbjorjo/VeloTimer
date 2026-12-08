@@ -130,6 +130,10 @@ public class TimingDbContext : BaseDbContext
                 .HasConversion(StringListJson.Converter, StringListJson.Comparer)
                 .IsRequired();
             if (Database.IsNpgsql()) loops.HasColumnType("jsonb");
+            var rejectReasons = e.Property(r => r.AgentRejectReasons)
+                .HasConversion(RejectReasonJson.Converter, RejectReasonJson.Comparer)
+                .IsRequired();
+            if (Database.IsNpgsql()) rejectReasons.HasColumnType("jsonb");
         });
         modelBuilder.Entity<InstallationFacilityAssignment>(e =>
         {

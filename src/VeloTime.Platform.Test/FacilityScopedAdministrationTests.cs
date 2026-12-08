@@ -294,6 +294,41 @@ public sealed class FacilityScopedAdministrationTests
     }
 
     [Fact]
+    public async Task FacilitySports_MapTheSportAndSessionGapBothWays()
+    {
+        var from = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var facilities = PlatformServiceTests.TestProxy.Create<VeloTime.Module.Facilities.Client.IFacilitiesClient>((method, args) =>
+        {
+            var assignments = new List<VeloTime.Module.Facilities.Client.FacilitySportAssignmentDTO>
+            {
+                new() { Sport = VeloTime.Module.Facilities.Client.SportType.TrackCycling, ValidFromUtc = null, ValidToUtc = from },
+                new() { Sport = VeloTime.Module.Facilities.Client.SportType.LongTrackSkating, ValidFromUtc = from, ValidToUtc = null, SessionGap = "00:30:00" }
+            };
+            if (method.Name == nameof(VeloTime.Module.Facilities.Client.IFacilitiesClient.GetFacilitySportsAsync)) return assignments;
+            Assert.Equal(nameof(VeloTime.Module.Facilities.Client.IFacilitiesClient.SetFacilitySportAsync), method.Name);
+            var body = Assert.IsType<VeloTime.Module.Facilities.Client.SetFacilitySportRequest>(args[1]);
+            Assert.Equal((VeloTime.Module.Facilities.Client.SportType.LongTrackSkating, from, "00:30:00"), (body.Sport, body.ValidFromUtc!.Value, body.SessionGap));
+            Assert.Null(body.PrimaryMetric);
+            return new VeloTime.Module.Facilities.Client.SetFacilitySportResponse { ChangeId = Guid.NewGuid(), Assignments = assignments };
+        });
+        var timing = PlatformServiceTests.TestProxy.Create<ITimingClient>((method, _) => throw new NotSupportedException(method.Name));
+        using var host = new WebUiCacheTestHost(timing, facilities);
+        host.Authentication.User = FacilityPrincipal((AccessPermissions.FacilityManage, FacilityA));
+        var service = new InfrastructureAdministrationService(facilities, timing, host.Cache);
+
+        var read = await service.GetFacilitySportsAsync(FacilityA);
+        Assert.Equal(TimeSpan.FromMinutes(30), read[1].SessionGap);
+        Assert.Equal(VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating, read[1].Sport);
+        var saved = await service.SetFacilitySportAsync(FacilityA, new()
+        {
+            Sport = VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating, ValidFromUtc = from, ValidToUtc = null,
+            SessionGap = TimeSpan.FromMinutes(30)
+        });
+        Assert.NotNull(saved.ChangeId);
+        Assert.Equal(2, saved.Assignments.Count);
+    }
+
+    [Fact]
     public async Task EntryModeration_PassesRiderHiddenToTheUi()
     {
         var statistics = PlatformServiceTests.TestProxy.Create<IStatisticsClient>((method, _) =>

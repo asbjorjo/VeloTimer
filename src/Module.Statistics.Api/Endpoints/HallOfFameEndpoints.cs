@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
+using VeloTime.Module.Facilities.Interface.Sports;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service;
@@ -10,17 +11,79 @@ namespace VeloTime.Module.Statistics.Api.Endpoints;
 
 internal static class HallOfFameEndpoints
 {
-    internal static void MapHallOfFameEndpoints(this IEndpointRouteBuilder endpoints) =>
+    internal static void MapHallOfFameEndpoints(this IEndpointRouteBuilder endpoints)
+    {
         endpoints.MapGet("/hall-of-fame", Get)
             .AllowAnonymous()
             .WithName("GetHallOfFame")
             .WithSummary("Get ten all-time public personal bests or lap totals; quantities use SI units")
-            .ProducesProblem(400).ProducesProblem(402).ProducesProblem(409);
+            .ProducesProblem(400).ProducesProblem(402).ProducesProblem(409).ProducesProblem(503);
+        endpoints.MapGet("/hall-of-fame/categories", GetCategories)
+            .AllowAnonymous()
+            .WithName("GetHallOfFameCategories")
+            .WithSummary("List one sport's Hall of Fame categories in page order")
+            .ProducesProblem(400).ProducesProblem(402).ProducesProblem(503);
+    }
+
+    /// <summary>
+    /// The sport a board is for: the requested one, else the facility's current sport, else track cycling. Null when
+    /// the requested name is not a known sport.
+    /// </summary>
+    private static async Task<SportType?> SportAsync(FacilitySports sports, string? requested, Guid? facilityId,
+        CancellationToken cancellationToken)
+    {
+        if (requested is not null)
+            return Enum.TryParse<SportType>(requested, ignoreCase: false, out var parsed) && SportProfiles.IsKnown(parsed)
+                && requested == parsed.ToString() ? parsed : null;
+        return facilityId is { } facility
+            ? await sports.AtAsync(facility, DateTime.UtcNow, cancellationToken)
+            : SportProfiles.DefaultSport;
+    }
+
+    private static ValidationProblem UnknownSport() =>
+        TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["sport"] = ["Select a known sport such as TrackCycling."] });
+
+    private static async Task<Results<Ok<HallOfFameCategoriesDTO>, ValidationProblem, ProblemHttpResult>> GetCategories(
+        HttpContext http, StatisticsDbContext storage, FacilityGate gate, FacilitySports sports, ILogger<FacilitySports> logger,
+        CancellationToken cancellationToken, string? sport = null, string? facilityId = null)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        var values = http.Request.Query.ToDictionary(pair => pair.Key, pair => (string?)pair.Value[0]);
+        values["category"] = HallOfFameQuery.LapCategory;
+        if (http.Request.Query.Any(pair => pair.Value.Count != 1 || pair.Key == "category") ||
+            !HallOfFameQuery.TryParse(values, out var request, out var errors))
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["query"] = ["Supply at most a sport and a facility ID, each once."] });
+        if (request.FacilityId is { } single && !(await gate.ScopeAsync(cancellationToken)).Allows(single))
+            return FacilityInactive.Problem();
+        SportType? resolved;
+        try
+        {
+            resolved = await SportAsync(sports, request.Sport, request.FacilityId, cancellationToken);
+        }
+        catch (FacilityLapsUnavailableException exception)
+        {
+            logger.LogWarning(exception, "Hall of Fame categories could not resolve the facility's sport.");
+            return LapDistance.LapsUnavailable();
+        }
+        if (resolved is not { } selected) return UnknownSport();
+
+        // Items for the sport and items for every sport; a slug on both is one category.
+        var items = await storage.Set<StatisticsItem>().AsNoTracking()
+            .Where(item => item.HallOfFameCategory != null && (item.Sport == selected || item.Sport == null))
+            .Select(item => new { Category = item.HallOfFameCategory!, item.Distance })
+            .ToListAsync(cancellationToken);
+        var categories = items.GroupBy(item => item.Category, StringComparer.Ordinal)
+            .Select(group => (Category: group.Key, Distance: group.Min(item => item.Distance)))
+            .OrderBy(category => category.Distance).ThenBy(category => category.Category, StringComparer.Ordinal)
+            .Select(category => category.Category);
+        return TypedResults.Ok(new HallOfFameCategoriesDTO(selected.ToString(),
+            [HallOfFameQuery.LapCategory, .. categories, HallOfFameQuery.LapsCategory]));
+    }
 
     private static async Task<Results<Ok<HallOfFameDTO>, ValidationProblem, ProblemHttpResult>> Get(
         HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
-        ILoggerFactory loggerFactory, FacilityGate gate, CancellationToken cancellationToken,
-        string? category = null, string? facilityId = null)
+        ILoggerFactory loggerFactory, FacilityGate gate, FacilityLaps laps, FacilitySports sports, CancellationToken cancellationToken,
+        string? category = null, string? facilityId = null, string? sport = null)
     {
         http.Response.Headers.CacheControl = "no-store";
         var duplicates = http.Request.Query.Where(pair => pair.Value.Count != 1)
@@ -34,13 +97,32 @@ internal static class HallOfFameEndpoints
         // carries the visibility, so a cached board never outlives a subscription change.
         var visible = await gate.ScopeAsync(cancellationToken);
         if (request.FacilityId is { } single && !visible.Allows(single)) return FacilityInactive.Problem();
-        var (facilities, scope) = request.FacilityId is { } facility
-            ? (FacilityScope.All, facility.ToString("N"))
-            : (visible, $"all:{visible.Fingerprint}");
         var logger = loggerFactory.CreateLogger("HallOfFame");
-        var snapshot = await PublicLeaderboardCache.GetOrComputeAsync(cache, configuration,
-            $"hall-of-fame:{request.Category}:{scope}",
-            token => ComputeAsync(storage, request, facilities, logger, token), cancellationToken);
+        HallOfFameSnapshot snapshot;
+        try
+        {
+            // Each board is for one sport (docs/multi-sport-plan.md): it picks the item ranking in the category and,
+            // without a facility, compares only the visible facilities currently in that sport.
+            if (await SportAsync(sports, request.Sport, request.FacilityId, cancellationToken) is not { } selected)
+                return UnknownSport();
+            FacilityScope facilities;
+            string scope;
+            if (request.FacilityId is { } facility)
+                (facilities, scope) = (FacilityScope.All, facility.ToString("N"));
+            else
+            {
+                facilities = FacilityScope.Of(await sports.OfSportAsync(selected, visible.Visible, DateTime.UtcNow, cancellationToken));
+                scope = $"all:{facilities.Fingerprint}";
+            }
+            snapshot = await PublicLeaderboardCache.GetOrComputeAsync(cache, configuration,
+                $"hall-of-fame:{selected}:{request.Category}:{scope}",
+                token => ComputeAsync(storage, laps, request, selected, facilities, logger, token), cancellationToken);
+        }
+        catch (FacilityLapsUnavailableException exception)
+        {
+            logger.LogWarning(exception, "Hall of Fame could not resolve the facility laps.");
+            return LapDistance.LapsUnavailable();
+        }
 
         if (snapshot.Problem is { } problem)
             return TypedResults.Problem(problem, statusCode: 409);
@@ -49,20 +131,24 @@ internal static class HallOfFameEndpoints
             snapshot.Laps.Select(row => new HallOfFameLapsDTO(row.ProfileName, row.LapCount, row.TotalDistanceMetres)).ToList()));
     }
 
-    private static async Task<HallOfFameSnapshot> ComputeAsync(StatisticsDbContext storage, HallOfFameRequest request,
-        FacilityScope facilities, ILogger logger, CancellationToken cancellationToken)
+    private static async Task<HallOfFameSnapshot> ComputeAsync(StatisticsDbContext storage, FacilityLaps laps,
+        HallOfFameRequest request, SportType sport, FacilityScope facilities, ILogger logger, CancellationToken cancellationToken)
     {
-        var name = HallOfFameQuery.ItemName(request.Category);
-        var items = await LapDistance.FindByNameAsync(storage, name, cancellationToken);
-        if (items.Count == 0) return new HallOfFameSnapshot { IsAvailable = false };
-        if (items.Count != 1 || request.Category == "laps" && !LapDistance.HasCountableDefinition(items[0]))
+        // The lap categories take each facility's lap from its layout; the others rank the item carrying the slug.
+        StatisticsItem item;
+        if (HallOfFameQuery.IsLapCategory(request.Category))
         {
-            logger.LogWarning(
-                "Hall of Fame category {Category} has ambiguous definitions or an invalid lap distance.", request.Category);
-            return new HallOfFameSnapshot { Problem = "The statistics definition must be corrected before this leaderboard can be loaded." };
+            if (await LapDistance.LapItemAsync(laps, request.FacilityId, facilities, cancellationToken) is not { } lap)
+                return new HallOfFameSnapshot { IsAvailable = false };
+            item = lap;
         }
+        // The sport's own item ranks in the category before an item for every sport.
+        else if (await storage.Set<StatisticsItem>().AsNoTracking()
+                     .Where(candidate => candidate.HallOfFameCategory == request.Category && (candidate.Sport == sport || candidate.Sport == null))
+                     .OrderBy(candidate => candidate.Sport == null).FirstOrDefaultAsync(cancellationToken) is { } ranked)
+            item = ranked;
+        else return new HallOfFameSnapshot { IsAvailable = false };
 
-        var item = items[0];
         var itemId = item.Id;
         var entries = storage.Set<StatisticsEntry>().AsNoTracking().Where(entry =>
             entry.StatisticsItem.Id == itemId && entry.IsValid &&
@@ -71,7 +157,7 @@ internal static class HallOfFameEndpoints
             entries = entries.Where(entry => entry.Facility.Id == request.FacilityId.Value);
         entries = entries.Visible(facilities);
 
-        if (request.Category == "laps")
+        if (request.Category == HallOfFameQuery.LapsCategory)
             return await ComputeLapsAsync(storage, entries, item, request.FacilityId, facilities, logger, cancellationToken);
 
         // Correlated LIMIT 1 probes, never a window over every entry of the item (what GroupBy(...).First() or
@@ -80,7 +166,7 @@ internal static class HallOfFameEndpoints
         // all-facility lap category ranks by speed, because lap lengths differ between facilities, and probes each
         // rider on ix_statistics_entry_hall_of_fame_speed.
         List<HallOfFameTimeRow> times;
-        if (request.Category == "lap" && !request.FacilityId.HasValue)
+        if (request.Category == HallOfFameQuery.LapCategory && !request.FacilityId.HasValue)
         {
             var probe = await SpeedProbeAsync(storage, item.Key, facilities, cancellationToken);
             if (probe is null) return new HallOfFameSnapshot { IsAvailable = true, Times = [] };

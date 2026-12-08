@@ -34,8 +34,9 @@ public sealed record DisplayContentDTO(
 /// </summary>
 public sealed record DisplayNoticeDTO(Guid Id, DisplayNoticeSeverity Severity, string Title, string Body);
 
-/// <summary>Name is null when Facilities could not be reached or no longer knows the facility.</summary>
-public sealed record DisplayContentFacilityDTO(Guid Id, string? Name);
+/// <summary>Name and Sport are null when Facilities could not be reached or no longer knows the facility. Sport is the
+/// facility's current Facilities <c>SportType</c> name (docs/multi-sport-plan.md); the screen words follow it.</summary>
+public sealed record DisplayContentFacilityDTO(Guid Id, string? Name, string? Sport = null);
 
 /// <summary>Pages in rotation order (Order is zero-based); Title replaces the header title while shown.</summary>
 public sealed record DisplayContentPageDTO(

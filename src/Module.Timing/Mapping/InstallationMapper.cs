@@ -88,6 +88,7 @@ public static class PassingReplayRequestMapper
         Published = replay.Published,
         NewInAgentStore = replay.NewInAgentStore,
         AgentRejected = replay.AgentRejected,
+        AgentRejectReasons = [.. replay.AgentRejectReasons.Select(r => new PassingReplayRejectReasonDTO { Reason = r.Reason, Count = r.Count })],
         Recorded = replay.Recorded,
         Duplicate = replay.Duplicate,
         Conflict = replay.Conflict,

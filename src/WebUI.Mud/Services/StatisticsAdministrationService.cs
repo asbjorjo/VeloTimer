@@ -191,7 +191,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
     private async Task<IReadOnlyList<Contracts.StatisticsItemDTO>> GetItemsCoreAsync(CancellationToken cancellationToken)
     {
         var snapshots = await cache.GetAdminAsync(
-            AccessPolicies.Statistics, "statistics-admin-items", "statistics-item-distance-mode-v2",
+            AccessPolicies.Statistics, "statistics-admin-items", "statistics-item-hall-of-fame-category-v3",
             (IStatisticsClient factoryClient, CancellationToken token) => Execute(async () =>
                 (await factoryClient.ListStatisticsItemsAsync(token)
                     ?? throw new InvalidDataException("The statistics item list is missing."))
@@ -238,7 +238,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             StatisticsDurationTransport.Parse(version.MinDuration), StatisticsDurationTransport.Parse(version.MaxDuration),
             version.CoursePointStart, version.CoursePointEnd, required, version.ParentConfigId, version.Repetitions)
         {
-            SessionBestOnly = version.SessionBestOnly,
+            SetBestOnly = version.SetBestOnly,
             CreatedAtUtc = version.CreatedAtUtc?.UtcDateTime
         };
     }
@@ -250,6 +250,8 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         {
             Name = request.Name, Description = request.Description, Distance = request.Distance,
             DistanceMode = (int?)request.DistanceMode,
+            HallOfFameCategory = request.HallOfFameCategory,
+            Sport = request.Sport,
             MinDuration = StatisticsDurationTransport.Format(request.MinDuration),
             MaxDuration = StatisticsDurationTransport.Format(request.MaxDuration),
             EffectiveFromUtc = id.HasValue ? Utc(request.EffectiveFromUtc) : null,
@@ -277,7 +279,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         {
             StatisticsItemId = request.StatisticsItemId, Type = (int)request.Type, CoursePointStart = request.CoursePointStart,
             CoursePointEnd = request.CoursePointEnd, ParentConfigId = request.ParentConfigId, Repetitions = request.Repetitions,
-            SessionBestOnly = request.SessionBestOnly,
+            SetBestOnly = request.SetBestOnly,
             MinDuration = StatisticsDurationTransport.Format(request.MinDuration),
             MaxDuration = StatisticsDurationTransport.Format(request.MaxDuration),
             RequiredCoursePoints = request.RequiredCoursePoints is { } requirements ? new StatisticsRequiredCoursePoints
@@ -320,7 +322,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             throw new InvalidDataException("The statistics item response is invalid.");
         return new(item.Id, item.Name, item.Description, item.Distance,
             StatisticsDurationTransport.Parse(item.MinDuration), StatisticsDurationTransport.Parse(item.MaxDuration))
-        { DistanceMode = (Contracts.StatisticsDistanceMode?)item.DistanceMode };
+        { DistanceMode = (Contracts.StatisticsDistanceMode?)item.DistanceMode, HallOfFameCategory = item.HallOfFameCategory, Sport = item.Sport };
     }
 
     private static Contracts.StatisticsConfigurationDTO Map(StatisticsConfigurationDTO config, Guid? expectedId = null)
@@ -342,8 +344,8 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             StatisticsDurationTransport.Parse(config.MinDuration), StatisticsDurationTransport.Parse(config.MaxDuration))
         {
             RequiredCoursePoints = StatisticsRequiredPointsTransport.Map(config),
-            SessionBestOnly = (Contracts.StatisticsConfigurationType)config.Type == Contracts.StatisticsConfigurationType.Multi
-                ? config.SessionBestOnly ?? false : null
+            SetBestOnly = (Contracts.StatisticsConfigurationType)config.Type == Contracts.StatisticsConfigurationType.Multi
+                ? config.SetBestOnly ?? false : null
         };
     }
 

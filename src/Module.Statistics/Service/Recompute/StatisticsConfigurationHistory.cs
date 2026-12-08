@@ -23,7 +23,7 @@ public static class StatisticsConfigurationCacheKeys
     public const string Tag = "Statistics.ConfigurationHistory";
     public static string Installation(Guid installationId) => $"velotime:statistics:config-history:installation:v2:{installationId:D}";
     public static string Ownership(Guid transponderId) => $"velotime:statistics:config-history:ownership:v1:{transponderId:D}";
-    public static string FacilityCourse(Guid facilityId) => $"velotime:statistics:config-history:facility-course:v2:{facilityId:D}";
+    public static string FacilityCourse(Guid facilityId) => $"velotime:statistics:config-history:facility-course:v3:{facilityId:D}";
 }
 
 /// <summary>
@@ -34,6 +34,7 @@ public static class StatisticsConfigurationCacheKeys
 /// </summary>
 public sealed class StatisticsConfigurationHistory(HybridCache cache, IStatisticsConfigurationSource source,
     ICacheInvalidationOperations? invalidation = null, ILogger<StatisticsConfigurationHistory>? logger = null)
+    : IFacilityCourseHistoryReader
 {
     // Bounded staleness is only a backstop: every history is evicted by its change event before the recompute it triggers.
     private static readonly HybridCacheEntryOptions EntryOptions = new()
