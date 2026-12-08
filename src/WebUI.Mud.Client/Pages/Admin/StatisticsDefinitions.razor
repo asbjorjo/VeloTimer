@@ -70,7 +70,7 @@
             else
             {
                 <MudItem xs="12" md="6">
-                    <MudSelect T="Guid?" @bind-Value="_itemId" Label="@L["StatisticsItemLabel"]" Required="true" RequiredError="@L["RequiredError"]">
+                    <MudSelect T="Guid?" @bind-Value="_itemId" ToStringFunc="ItemOptionLabel" Label="@L["StatisticsItemLabel"]" Required="true" RequiredError="@L["RequiredError"]">
                         @foreach (var item in _items) { <MudSelectItem T="Guid?" Value="@((Guid?)item.Id)">@item.Name (@ItemDistance(item))</MudSelectItem> }
                     </MudSelect>
                 </MudItem>
@@ -83,26 +83,26 @@
                 @if (_type == StatisticsConfigurationType.Simple)
                 {
                     <MudItem xs="12" md="6">
-                        <MudSelect T="Guid?" Value="_facilityId" ValueChanged="SelectFacility" Label="@L["Facility"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _referencesLoading)">
+                        <MudSelect T="Guid?" Value="_facilityId" ValueChanged="SelectFacility" ToStringFunc="FacilityOptionLabel" Label="@L["Facility"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _referencesLoading)">
                             @foreach (var facility in _facilities) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
                         </MudSelect>
                     </MudItem>
                     <MudItem xs="12" md="6">
-                        <MudSelect T="Guid?" Value="_layoutId" ValueChanged="SelectLayout" Label="@L["CourseLayout"]" Required="@(!_id.HasValue)" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _referencesLoading || !_facilityId.HasValue)">
+                        <MudSelect T="Guid?" Value="_layoutId" ValueChanged="SelectLayout" ToStringFunc="LayoutOptionLabel" Label="@L["CourseLayout"]" Required="@(!_id.HasValue)" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _referencesLoading || !_facilityId.HasValue)">
                             @if (_layoutId.HasValue && !_layouts.Any(layout => layout.Id == _layoutId))
                             { <MudSelectItem T="Guid?" Value="_layoutId">@L["CurrentCourseLayout"]</MudSelectItem> }
                             @foreach (var layout in _layouts) { <MudSelectItem T="Guid?" Value="@((Guid?)layout.Id)">@LayoutLabel(layout)</MudSelectItem> }
                         </MudSelect>
                     </MudItem>
                     <MudItem xs="12" md="6">
-                        <MudSelect T="Guid?" @bind-Value="_startId" Label="@L["StartCoursepoint"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _referencesLoading || !_layoutId.HasValue || _referenceError is not null)">
+                        <MudSelect T="Guid?" @bind-Value="_startId" ToStringFunc="PointOptionLabel" Label="@L["StartCoursepoint"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _referencesLoading || !_layoutId.HasValue || _referenceError is not null)">
                             @if (_startId.HasValue && !_points.Any(point => point.Id == _startId))
                             { <MudSelectItem T="Guid?" Value="_startId">@PointName(_startId)</MudSelectItem> }
                             @foreach (var point in _points) { <MudSelectItem T="Guid?" Value="@((Guid?)point.Id)">@PointLabel(point)</MudSelectItem> }
                         </MudSelect>
                     </MudItem>
                     <MudItem xs="12" md="6">
-                        <MudSelect T="Guid?" @bind-Value="_endId" Label="@L["EndCoursepoint"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _referencesLoading || !_layoutId.HasValue || _referenceError is not null)">
+                        <MudSelect T="Guid?" @bind-Value="_endId" ToStringFunc="PointOptionLabel" Label="@L["EndCoursepoint"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _referencesLoading || !_layoutId.HasValue || _referenceError is not null)">
                             @if (_endId.HasValue && !_points.Any(point => point.Id == _endId))
                             { <MudSelectItem T="Guid?" Value="_endId">@PointName(_endId)</MudSelectItem> }
                             @foreach (var point in _points) { <MudSelectItem T="Guid?" Value="@((Guid?)point.Id)">@PointLabel(point)</MudSelectItem> }
@@ -126,7 +126,7 @@
                 {
                     <MudItem xs="12"><MudText Typo="Typo.body2">@L["RequiredPointsInherited"]</MudText></MudItem>
                     <MudItem xs="12" md="8">
-                        <MudSelect T="Guid?" @bind-Value="_parentId" Label="@L["SimpleParentConfiguration"]" Required="true" RequiredError="@L["RequiredError"]">
+                        <MudSelect T="Guid?" @bind-Value="_parentId" ToStringFunc="ParentOptionLabel" Label="@L["SimpleParentConfiguration"]" Required="true" RequiredError="@L["RequiredError"]">
                             @foreach (var parent in _configs.Where(config => config.Type == StatisticsConfigurationType.Simple))
                             { <MudSelectItem T="Guid?" Value="@((Guid?)parent.Id)">@ConfigurationLabel(parent)</MudSelectItem> }
                         </MudSelect>
@@ -612,6 +612,20 @@ else
     private string LayoutLabel(CourseLayoutView layout) =>
         CourseLayoutNames.Route(layout.Segments.Select(segment => (segment.Order, (string?)segment.StartName, (string?)segment.EndName)), L["UnnamedCoursePoint"].Value)
         ?? L["EmptyCourseLayout"].Value;
+    // MudSelect shows ToStringFunc(Value) as the selected text; without it a value set before its options load shows the raw id.
+    private string ItemOptionLabel(Guid? id) => id is not { } value ? ""
+        : _items.FirstOrDefault(item => item.Id == value) is { } item ? $"{item.Name} ({ItemDistance(item)})" : L["MissingItem"].Value;
+    private string FacilityOptionLabel(Guid? id) => id is not { } value ? ""
+        : _facilities.FirstOrDefault(facility => facility.Id == value)?.Name ?? (_referencesLoading ? "" : L["Unknown"].Value);
+    private string LayoutOptionLabel(Guid? id) => id is not { } value ? ""
+        : _layouts.FirstOrDefault(layout => layout.Id == value) is { } layout ? LayoutLabel(layout)
+        : _referencesLoading ? "" : L["CurrentCourseLayout"].Value;
+    private string PointOptionLabel(Guid? id) => id is not { } value ? ""
+        : _points.FirstOrDefault(point => point.Id == value) is { } point ? PointLabel(point)
+        : _pointNames.TryGetValue(value, out var name) ? name
+        : _referencesLoading ? "" : L["MissingCoursepoint"].Value;
+    private string ParentOptionLabel(Guid? id) => id is not { } value ? ""
+        : _configs.FirstOrDefault(config => config.Id == value) is { } parent ? ConfigurationLabel(parent) : L["MissingParent"].Value;
     private string PointName(Guid? id) => id.HasValue && _pointNames.TryGetValue(id.Value, out var name) ? name : L["MissingCoursepoint"].Value;
     private string RequiredPointName(Guid id) => _points.FirstOrDefault(point => point.Id == id) is { } point ? PointLabel(point)
         : _pointNames.GetValueOrDefault(id) ?? L["MissingCoursepoint"].Value;
