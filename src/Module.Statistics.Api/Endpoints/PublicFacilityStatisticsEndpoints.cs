@@ -153,7 +153,7 @@ internal static class PublicFacilityStatisticsEndpoints
         var visible = await gate.ScopeAsync(cancellationToken);
         if (request!.FacilityId is { } single && !visible.Allows(single)) return FacilityInactive.Problem();
         if (!SportFilter.TryParse(request.Sport, out var sport)) return SportFilter.UnknownSport();
-        var logger = loggerFactory.CreateLogger("PublicFacilityStatistics");
+        var logger = loggerFactory.CreateLogger("VeloTime.Module.Statistics.Api.PublicFacilityStatistics");
         if (request.FacilityId is null)
         {
             // A sport keeps the visible facilities currently in it; the narrowed scope's fingerprint keys the cache.

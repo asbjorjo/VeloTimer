@@ -120,7 +120,7 @@ internal static class StatisticsEndpoints
             var status = exception.StatusCode is { } upstream ? (int)upstream : 502;
             status = status is 400 or 401 or 403 or 404 or 409 or 503 ? status : 502;
             http.RequestServices.GetRequiredService<ILoggerFactory>()
-                .CreateLogger("WebUI.PublicStatistics")
+                .CreateLogger("VeloTime.WebUI.PublicStatistics")
                 .LogWarning("Public statistics request failed for {Path}, status {Status}", http.Request.Path.ToString().Replace("\r", string.Empty).Replace("\n", string.Empty), status);
             return Results.Problem(statusCode: status, detail: status switch
             {

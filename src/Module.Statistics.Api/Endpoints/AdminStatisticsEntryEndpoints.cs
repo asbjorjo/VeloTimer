@@ -88,7 +88,7 @@ internal static class AdminStatisticsEntryEndpoints
         if (truncated) samples.RemoveAt(limit);
         if (samples.Any(sample => !double.IsFinite(sample.Distance)))
         {
-            loggerFactory.CreateLogger("StatisticsEntrySamples").LogWarning(
+            loggerFactory.CreateLogger("VeloTime.Module.Statistics.Api.StatisticsEntrySamples").LogWarning(
                 "Statistics entry {EntryId} has a sample with nonfinite distance in its window.", id);
             return TypedResults.Problem(
                 detail: "A sample has an invalid stored distance and must be corrected before these samples can be loaded.",
