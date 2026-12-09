@@ -49,7 +49,7 @@ internal static class CultureResolver
             {
                 unavailable = true;
                 context.RequestServices.GetRequiredService<ILoggerFactory>()
-                    .CreateLogger("WebUI.LanguagePreference")
+                    .CreateLogger("VeloTime.WebUI.LanguagePreference")
                     .LogError("Could not resolve the signed-in language preference ({ExceptionType}).",
                         exception.GetType().Name);
             }

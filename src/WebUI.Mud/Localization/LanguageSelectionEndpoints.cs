@@ -61,7 +61,7 @@ internal static class LanguageSelectionEndpoints
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
                     http.RequestServices.GetRequiredService<ILoggerFactory>()
-                        .CreateLogger("WebUI.LanguagePreference")
+                        .CreateLogger("VeloTime.WebUI.LanguagePreference")
                         .LogError("Could not save the signed-in language preference ({ExceptionType}).", exception.GetType().Name);
                     return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable);
                 }

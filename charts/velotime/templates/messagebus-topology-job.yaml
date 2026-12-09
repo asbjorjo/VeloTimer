@@ -65,6 +65,9 @@ spec:
                 secretKeyRef:
                   name: {{ $secretName | quote }}
                   key: {{ $secretKey | quote }}
+            {{- with include "velotime.logLevelEnv" $root }}
+            {{- . | trim | nindent 12 }}
+            {{- end }}
           volumeMounts:
             - name: topology
               mountPath: /config

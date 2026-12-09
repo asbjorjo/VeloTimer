@@ -95,6 +95,10 @@ spec:
                 name: {{ $name }}
             - secretRef:
                 name: {{ $secret | quote }}
+          {{- with include "velotime.logLevelEnv" $root }}
+          env:
+            {{- . | trim | nindent 12 }}
+          {{- end }}
           resources:
             requests:
               memory: 256Mi

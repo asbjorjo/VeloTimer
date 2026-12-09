@@ -285,7 +285,7 @@ internal static class StatsProfileEndpoints
     internal static async Task EvictPublicLeaderboardsAsync(HybridCache cache, ICacheInvalidationOperations invalidation,
         ILoggerFactory loggerFactory)
     {
-        var logger = loggerFactory.CreateLogger("StatsProfiles");
+        var logger = loggerFactory.CreateLogger("VeloTime.Module.Statistics.Api.StatsProfiles");
         try
         {
             await StatisticsCacheInvalidation.InvalidateAsync(cache, logger, [], [StatisticsCacheTags.PublicLeaderboards], invalidation);

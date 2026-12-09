@@ -12,6 +12,8 @@ namespace VeloTime.Module.Profiles.Api.Endpoints;
 
 internal static class ProfilePreferenceEndpoints
 {
+    // Under the VeloTime prefix so production keeps these at Information while third-party categories log warnings only.
+    private const string LogCategory = "VeloTime.Module.Profiles.Api.ProfilePreferences";
     private static readonly IReadOnlyList<TimeZoneOptionDTO> TimeZones = CreateTimeZoneCatalogue();
     private static readonly HashSet<string> TimeZoneIds = TimeZones.Select(zone => zone.Id).ToHashSet(StringComparer.Ordinal);
 
@@ -94,7 +96,7 @@ internal static class ProfilePreferenceEndpoints
         ILanguagePreferenceService preferences,
         HybridCache cache,
         ICacheInvalidationOperations invalidation,
-        ILogger<Program> logger,
+        ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         if (!TryGetIdentity(user, out var issuer, out var subject))
@@ -112,7 +114,7 @@ internal static class ProfilePreferenceEndpoints
 
         var preference = await preferences.UpdateAsync(issuer, subject, request!.Language, cancellationToken);
         await ProfilePreferenceCache.InvalidateAsync(
-            cache, invalidation, logger, ProfilePreferenceCache.LanguagePreferenceKey(issuer, subject),
+            cache, invalidation, loggerFactory.CreateLogger(LogCategory), ProfilePreferenceCache.LanguagePreferenceKey(issuer, subject),
             nameof(UpdateLanguagePreference));
         return TypedResults.Ok(preference);
     }
@@ -142,7 +144,7 @@ internal static class ProfilePreferenceEndpoints
         DisplayPreferenceService preferences,
         HybridCache cache,
         ICacheInvalidationOperations invalidation,
-        ILogger<Program> logger,
+        ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         if (!TryGetIdentity(user, out var issuer, out var subject))
@@ -167,7 +169,7 @@ internal static class ProfilePreferenceEndpoints
         }
 
         await ProfilePreferenceCache.InvalidateAsync(
-            cache, invalidation, logger, ProfilePreferenceCache.DisplayPreferenceKey(issuer, subject),
+            cache, invalidation, loggerFactory.CreateLogger(LogCategory), ProfilePreferenceCache.DisplayPreferenceKey(issuer, subject),
             nameof(UpdateDisplayPreference));
         return TypedResults.Ok(preference);
     }
@@ -178,7 +180,7 @@ internal static class ProfilePreferenceEndpoints
         DisplayPreferenceService preferences,
         HybridCache cache,
         ICacheInvalidationOperations invalidation,
-        ILogger<Program> logger,
+        ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         if (!TryGetIdentity(user, out var issuer, out var subject))
@@ -194,7 +196,7 @@ internal static class ProfilePreferenceEndpoints
 
         var preference = await preferences.SetThemeModeAsync(issuer, subject, request!.ThemeMode, cancellationToken);
         await ProfilePreferenceCache.InvalidateAsync(
-            cache, invalidation, logger, ProfilePreferenceCache.DisplayPreferenceKey(issuer, subject),
+            cache, invalidation, loggerFactory.CreateLogger(LogCategory), ProfilePreferenceCache.DisplayPreferenceKey(issuer, subject),
             nameof(UpdateThemeMode));
         return TypedResults.Ok(preference);
     }

@@ -154,7 +154,7 @@ internal static class PublicStatisticsEndpoints
 
     private static ProblemHttpResult DependencyProblem(Exception exception, ILoggerFactory loggerFactory)
     {
-        loggerFactory.CreateLogger("PublicStatistics").LogWarning(exception, "Public statistics facility resolution failed.");
+        loggerFactory.CreateLogger("VeloTime.Module.Statistics.Api.PublicStatistics").LogWarning(exception, "Public statistics facility resolution failed.");
         var unavailable = exception is OperationCanceledException ||
             exception is HttpRequestException { StatusCode: HttpStatusCode.ServiceUnavailable };
         return TypedResults.Problem("Statistics configuration discovery could not resolve Facilities.",

@@ -97,7 +97,7 @@ internal static class HallOfFameEndpoints
         // carries the visibility, so a cached board never outlives a subscription change.
         var visible = await gate.ScopeAsync(cancellationToken);
         if (request.FacilityId is { } single && !visible.Allows(single)) return FacilityInactive.Problem();
-        var logger = loggerFactory.CreateLogger("HallOfFame");
+        var logger = loggerFactory.CreateLogger("VeloTime.Module.Statistics.Api.HallOfFame");
         HallOfFameSnapshot snapshot;
         try
         {
