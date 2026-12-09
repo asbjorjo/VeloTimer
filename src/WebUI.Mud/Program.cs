@@ -235,7 +235,8 @@ app.UseAntiforgery();
 
 // Kubernetes readiness and liveness probes (docs/production-cluster-plan.md Part 2).
 app.MapDefaultEndpoints();
-app.MapStaticAssets();
+// Static files never need the user's grants (AccessClaimsTransformation).
+app.MapStaticAssets().WithMetadata(VeloTime.WebUI.Mud.Access.SkipAccessClaimsMetadata.Instance);
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()

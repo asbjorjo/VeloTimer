@@ -211,9 +211,12 @@ public sealed class HttpPersonalTokenResolver(IHttpClientFactory clients, IServi
         }
         catch (HttpRequestException exception) { throw new PersonalTokenUnavailableException("Access unreachable.", exception); }
         catch (JsonException exception) { throw new PersonalTokenUnavailableException("Access returned an unreadable token.", exception); }
-        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        catch (PersonalTokenUnavailableException) { throw; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception exception)
         {
-            throw new PersonalTokenUnavailableException("Access timed out.", exception);
+            // Timeouts and the resilience pipeline's own rejections (TimeoutRejectedException, BrokenCircuitException).
+            throw new PersonalTokenUnavailableException("Access timed out or refused the call.", exception);
         }
     }
 
