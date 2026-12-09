@@ -229,9 +229,6 @@
   <data name="Link" xml:space="preserve"><value>Koble til</value></data>
   <data name="Unlink" xml:space="preserve"><value>Koble fra</value></data>
   <data name="RequestId" xml:space="preserve"><value>Forespørsels-ID</value></data>
-  <data name="DevelopmentMode" xml:space="preserve"><value>Utviklingsmodus</value></data>
-  <data name="DevelopmentModeDescription" xml:space="preserve"><value>Hvis du bytter til utviklingsmiljøet, vises mer detaljert feilinformasjon.</value></data>
-  <data name="DevelopmentModeWarning" xml:space="preserve"><value>Utviklingsmiljøet skal ikke brukes i distribuerte applikasjoner, fordi det kan vise sensitive unntaksdetaljer.</value></data>
   <data name="HostErrorMessage" xml:space="preserve"><value>Det oppstod en feil under behandlingen av forespørselen.</value></data>
   <data name="TransponderStatus" xml:space="preserve"><value>Transponderstatus</value></data>
   <data name="RetryStatus" xml:space="preserve"><value>Prøv statusen på nytt</value></data>
