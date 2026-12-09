@@ -323,9 +323,12 @@ Helm chart packages are not published by the development workflow.
 
 Development runs are serialized without cancelling active publishing; newer
 pushes may replace pending runs. Publish releases the commit its run tested. If
-`develop` has moved on by the time it starts, or before it has pushed the version
+someone pushed to the branch by the time it starts, or before it has pushed the version
 commit and tag (which it does before building anything), it publishes nothing and
-the run for the newer push releases both. The chart image tag commit is rebased
+the run for the newer push releases both. Commits the release bot pushed itself
+(version, chart and back-merge commits) start no run, so when only those moved the
+branch, Publish versions on top of them instead: a merge that lands while the previous
+release is still running is still released. The chart image tag commit is rebased
 onto anything merged while the images were built. Version commits, chart tag commits and version
 tags are pushed with the release bot GitHub App's token when the repository has
 it configured, so they can bypass branch rulesets; otherwise with `GITHUB_TOKEN`.
@@ -363,6 +366,7 @@ A hotfix (a PR from a branch off `master` into `master`) releases a version olde
 `develop`'s prereleases, for example `2.3.1` while `develop` is on `2.4.0-alpha.N`. Then the
 back-merge keeps `develop`'s `<Version>`, chart `appVersion` and image tags, which must match
 the latest tag reachable from `develop`; only the charts' `version` takes the released value,
+every chart's `velotime-library` dependency is pinned to the library version that comes across,
 and `master`'s CHANGELOG section is inserted above `develop`'s first older entry.
 
 Manual Publish runs remain available: leave `prerelease` empty for the existing

@@ -79,7 +79,10 @@ jobs:
             yq '.version' "$file"
           }
 
-          if [[ -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]] && ! git diff --quiet "$BEFORE" HEAD -- charts/velotime-library; then
+          # The library's own Chart.yaml/Chart.lock are left out: the release may sit on top of an
+          # earlier release's chart commit (publish.yml), whose version bump is no library change.
+          if [[ -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]] && ! git diff --quiet "$BEFORE" HEAD -- charts/velotime-library \
+            ':!charts/velotime-library/Chart.yaml' ':!charts/velotime-library/Chart.lock'; then
             LIB_VERSION=$(bump velotime-library)
             export LIB_VERSION
             while IFS= read -r file; do
