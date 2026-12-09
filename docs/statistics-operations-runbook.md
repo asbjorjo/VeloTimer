@@ -218,6 +218,14 @@ active message counts and the replay pods. With KEDA autoscaling (`replay.autosc
 0 while nothing is replayed and start within about 30 seconds of the first replayed passing; `kubectl -n velotime get
 scaledobject` shows whether KEDA can read the subscriptions.
 
+The Statistics replay lane is also the background recompute lane: it claims every recompute request except live
+passings (`Statistics:Recompute:Claims=Background`). Where it drains that work (it always runs, or
+`replay.autoscaling.database.enabled` lets KEDA scale it on due background requests) the live processor claims only
+live passings (`Live`), so configuration, admin, migration and replay recomputes never delay riders on track. A
+configuration change or recompute job that does not progress then usually means the background lane is at 0 and KEDA
+cannot read the database: check `kubectl -n velotime describe scaledobject module-statistics-processor-replay` and the
+`-database` TriggerAuthentication's Secret key (`VELOTIMEDB_URI`).
+
 Inspect requests:
 
 ```sql

@@ -113,6 +113,10 @@ internal static class StartupExtensions
             .Bind(configuration.GetSection(StatisticsRecomputeOptions.Section))
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        // The replay lane is the background lane: configuration, admin, migration and replay recomputes. The live
+        // processor claims everything unless told to leave background work to that lane (production cluster plan, Part 3).
+        services.PostConfigure<StatisticsRecomputeOptions>(o =>
+            o.Claims ??= lane.IsReplay ? RecomputeClaimScope.Background : RecomputeClaimScope.All);
         services.AddSingleton<StatisticsRecomputeSignal>();
         services.AddScoped<IStatisticsConfigurationSource, HttpStatisticsConfigurationSource>();
         services.AddScoped<StatisticsConfigurationHistory>();
