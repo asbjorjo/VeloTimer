@@ -99,6 +99,7 @@ jobs:
           PRERELEASE: ${{ inputs.prerelease }}
           RELEASE_AS: ${{ inputs.release-as }}
           PUBLISH_REF: ${{ github.ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           # True when every commit pushed onto the branch after $1 (first-parent, so a
           # back-merge counts as the bot's one commit) is the release bot's own.
@@ -138,6 +139,19 @@ jobs:
             echo "$output"
             if [[ $status -ne 0 ]]; then
               if [[ -z "$RELEASE_AS" ]] && .github/scripts/versionize-nothing-to-release.sh <<< "$output"; then
+                # A run that claimed a version and then failed (a registry hiccup while pushing
+                # images) left its version commit and tag on the branch, so a re-run finds
+                # nothing new to version. A re-run or a manual run then finishes publishing that
+                # version, unless (stable) its GitHub Release already exists.
+                APP_VERSION=$(grep -oP '(?<=<Version>)[^<]+' src/AppHost/VeloTime.AppHost.csproj | head -n 1)
+                if [[ ( "$GITHUB_RUN_ATTEMPT" -gt 1 || "$GITHUB_EVENT_NAME" == workflow_dispatch ) && -n "$APP_VERSION" ]] &&
+                  git merge-base --is-ancestor "refs/tags/v$APP_VERSION" HEAD 2>/dev/null &&
+                  { [[ -n "$PRERELEASE" ]] || ! gh release view "v$APP_VERSION" >/dev/null 2>&1; }; then
+                  echo "::notice ::Finishing the publish of v$APP_VERSION, which an earlier run claimed but did not complete."
+                  echo "version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+                  echo "claimed=true" >> "$GITHUB_OUTPUT"
+                  exit 0
+                fi
                 echo "::notice ::No version-bumping commits since the last release; skipping publish."
                 echo "claimed=false" >> "$GITHUB_OUTPUT"
                 exit 0
@@ -182,9 +196,16 @@ jobs:
         if: steps.claim.outputs.claimed == 'true'
         run: dotnet nuget push "nupkgs/*.nupkg" -s https://nuget.pkg.github.com/asbjorjo/index.json -k ${{secrets.GITHUB_TOKEN}} --skip-duplicate
 
+      # The registry push sometimes fails mid-way (CONTAINER1013); pushing an image again is harmless.
       - name: Push to GHCR
         if: steps.claim.outputs.claimed == 'true'
-        run: dotnet publish VeloTimer.sln --configuration Release /t:PublishContainer -p ContainerRegistry=ghcr.io
+        run: |
+          for attempt in 1 2 3; do
+            if dotnet publish VeloTimer.sln --configuration Release /t:PublishContainer -p ContainerRegistry=ghcr.io; then exit 0; fi
+            echo "::warning ::Pushing images failed (attempt $attempt); retrying in 30 s."
+            sleep 30
+          done
+          exit 1
 
       - name: Update chart versions
         if: steps.claim.outputs.claimed == 'true' && inputs.prerelease != ''
