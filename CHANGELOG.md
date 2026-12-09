@@ -21,6 +21,16 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.6.0-alpha.2"></a>
+## [2.6.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.2) (2026-12-09)
+
+### Bug Fixes
+
+* **ci:** release a merge that lands while the previous release runs ([87dc9de](https://www.github.com/asbjorjo/VeloTimer/commit/87dc9defa83800df8d41f795a1baf8cdf51d34bc))
+* **ci:** release a merge that lands while the previous release runs ([#386](https://www.github.com/asbjorjo/VeloTimer/issues/386)) ([f5af967](https://www.github.com/asbjorjo/VeloTimer/commit/f5af967bb7a47487767afe63a561461e06f758b2))
+* **ci:** release a merge that lands while the previous release runs ([#387](https://www.github.com/asbjorjo/VeloTimer/issues/387)) ([cd5dfbc](https://www.github.com/asbjorjo/VeloTimer/commit/cd5dfbc91c1d6254c4919b92166f560ff9080af7))
+* **statistics:** skip transponders another recompute worker holds ([#383](https://www.github.com/asbjorjo/VeloTimer/issues/383)) ([ee5c80b](https://www.github.com/asbjorjo/VeloTimer/commit/ee5c80b0e61ecd47b814be6716f0c811b7c9e39f))
+
 <a name="2.6.0-alpha.1"></a>
 ## [2.6.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.1) (2026-12-09)
 
