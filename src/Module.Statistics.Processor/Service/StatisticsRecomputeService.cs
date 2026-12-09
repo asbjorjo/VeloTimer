@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 using VeloTime.Module.Facilities.Interface.Sports;
 using VeloTime.Module.Statistics.Model;
@@ -94,23 +95,11 @@ public sealed class StatisticsRecomputeService(
 
         var now = time.GetUtcNow().UtcDateTime;
         var (min, max) = ClaimRange;
-        await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
-        // Only this host's claim scope (live, background or all). Live passings first, then configuration and admin work, then replays (RecomputeClaimOrder). The partial index
-        // ix_recompute_request_claim serves this order, so a claim stays cheap however large a replay backlog grows.
-        var transponderId = (await storage.Database.SqlQuery<Guid>($"""
-            SELECT transponder_id AS "Value" FROM statistics.recompute_request
-            WHERE transponder_id IS NOT NULL AND claim_priority BETWEEN {min} AND {max}
-              AND (not_before_utc IS NULL OR not_before_utc <= {now})
-            ORDER BY claim_priority, id LIMIT 1 FOR UPDATE SKIP LOCKED
-            """).ToListAsync(cancellationToken)).Cast<Guid?>().FirstOrDefault();
-        if (transponderId is not { } transponder)
-        {
-            await transaction.RollbackAsync(cancellationToken);
-            return new(RecomputeStepOutcome.Idle);
-        }
+        var (claimed, transponder) = await ClaimAsync(min, max, now, cancellationToken);
+        if (claimed is null) return new(RecomputeStepOutcome.Idle);
+        await using var transaction = claimed;
 
-        await ownership.LockTransponderAsync(transponder, cancellationToken);
-        // Requests committed while we waited for the lock are included; later ones stay for the next step. Requests
+        // Requests committed before the lock are included; later ones stay for the next step. Requests
         // outside this host's scope stay too: the live lane never takes on a full-history recompute, and the background
         // lane leaves a rider's live passings to the live lane.
         var requests = await storage.Set<RecomputeRequest>()
@@ -168,6 +157,50 @@ public sealed class StatisticsRecomputeService(
                 transponder, attempts, delay);
             return new(RecomputeStepOutcome.Failed, transponder, exception);
         }
+    }
+
+    /// <summary>Most transponders a claim skips because another worker holds their lock, before the step idles.</summary>
+    private const int MaxBusyTransponders = 16;
+
+    /// <summary>
+    /// Opens the step's transaction on the first due request in scope (live passings first, then configuration and
+    /// admin work, then replays; RecomputeClaimOrder, served by ix_recompute_request_claim) whose transponder lock is
+    /// free. A transponder another worker is recomputing is skipped rather than waited for: a full-history recompute
+    /// holds its lock for minutes, and waiting would stall every other rider behind it (and hit the command timeout).
+    /// Returns no transaction when nothing is claimable.
+    /// </summary>
+    private async Task<(IDbContextTransaction? Transaction, Guid Transponder)> ClaimAsync(int min, int max, DateTime now,
+        CancellationToken cancellationToken)
+    {
+        var busy = new List<Guid>();
+        while (busy.Count < MaxBusyTransponders)
+        {
+            var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                var skipped = busy.ToArray();
+                var candidate = (await storage.Database.SqlQuery<Guid>($"""
+                    SELECT transponder_id AS "Value" FROM statistics.recompute_request
+                    WHERE transponder_id IS NOT NULL AND claim_priority BETWEEN {min} AND {max}
+                      AND (not_before_utc IS NULL OR not_before_utc <= {now})
+                      AND NOT (transponder_id = ANY ({skipped}))
+                    ORDER BY claim_priority, id LIMIT 1 FOR UPDATE SKIP LOCKED
+                    """).ToListAsync(cancellationToken)).Cast<Guid?>().FirstOrDefault();
+                if (candidate is { } transponder && await StatisticsLocks.TryLockTransponderAsync(storage, transponder, cancellationToken))
+                    return (transaction, transponder);
+                await transaction.RollbackAsync(cancellationToken);
+                await transaction.DisposeAsync();
+                if (candidate is not { } held) return (null, default);
+                busy.Add(held);
+            }
+            catch
+            {
+                await transaction.DisposeAsync();
+                throw;
+            }
+        }
+        logger.LogDebug("Every claimable recompute request belongs to a transponder another worker holds; idling");
+        return (null, default);
     }
 
     private (int Min, int Max) ClaimRange => RecomputeClaimOrder.Range(options.Value.Claims ?? RecomputeClaimScope.All);
