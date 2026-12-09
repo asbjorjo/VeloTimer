@@ -21,6 +21,15 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.5.4"></a>
+## [2.5.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.5.4) (2026-12-09)
+
+### Bug Fixes
+
+* **charts:** set log levels for every VeloTime container from global values ([692be43](https://www.github.com/asbjorjo/VeloTimer/commit/692be43422320ef8502620252b51c9db5eb81c3f))
+* **charts:** set log levels for every VeloTime container from global values ([#385](https://www.github.com/asbjorjo/VeloTimer/issues/385)) ([8c6ea2d](https://www.github.com/asbjorjo/VeloTimer/commit/8c6ea2dc1691761ca03f6d62219fd1d6c1cd9268))
+* **platform:** name every log category under the VeloTime prefix ([3fd8d4a](https://www.github.com/asbjorjo/VeloTimer/commit/3fd8d4aa2089fec5e7d9121e3a0a6cd4b1060c5e))
+
 <a name="2.5.3"></a>
 ## [2.5.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.5.3) (2026-12-09)
 
