@@ -40,6 +40,13 @@ public sealed class StatisticsRecomputeOptions
     /// the recompute backlog; otherwise configuration and admin recomputes are never claimed.
     /// </summary>
     public RecomputeClaimScope? Claims { get; set; }
+
+    /// <summary>
+    /// Passings rebuilt at once when one step recomputes a long range (each chunk widened to whole clusters of the
+    /// transponder's passings). Bounds the memory of a full-history recompute of a busy transponder.
+    /// </summary>
+    [Range(100, 1_000_000)]
+    public int ChunkPassings { get; set; } = 10_000;
 }
 
 public enum RecomputeStepOutcome
@@ -260,6 +267,69 @@ public sealed class StatisticsRecomputeService(
         var start = from ?? await facts.MinAsync(f => (DateTime?)f.Time, cancellationToken);
         var end = to ?? await facts.MaxAsync(f => (DateTime?)f.Time, cancellationToken);
         if (start is null || end is null) return []; // No facts, so nothing can be derived.
+        if (end < start) end = start;
+
+        // A long range (a full-history recompute of a busy transponder) is rebuilt in chunks of about
+        // ChunkPassings passings, each widened to whole clusters, so memory follows the chunk rather than the
+        // transponder's whole history. Sessions never span clusters, so the result is the same as in one piece; all
+        // chunks share the caller's transaction and transponder lock. Stored rows are swept over contiguous ranges,
+        // so a row between two clusters is still removed.
+        var hints = new List<RiderLiveHint>();
+        var totals = new ChunkResult(default, 0, 0, 0, 0, 0, 0, []);
+        var (anchorFrom, rowFrom) = (start.Value, start.Value);
+        while (true)
+        {
+            var anchorTo = await ChunkEndAsync(facts, anchorFrom, end.Value, cancellationToken);
+            var chunk = await RecomputeChunkAsync(transponderId, anchorFrom, anchorTo, rowFrom, dernyReason, cancellationToken);
+            totals = totals.Add(chunk);
+            if (chunk.ClusterEnd >= end.Value) break;
+            // Stored times are whole microseconds: the next sweep starts strictly after this chunk's last instant.
+            rowFrom = chunk.ClusterEnd.AddTicks(TimeSpan.TicksPerMicrosecond);
+            var clusterEnd = chunk.ClusterEnd;
+            anchorFrom = await facts.Where(f => f.Time > clusterEnd && f.Time <= end.Value)
+                .MinAsync(f => (DateTime?)f.Time, cancellationToken) ?? end.Value;
+        }
+        hints.AddRange(totals.Hints.GroupBy(h => h.RiderId)
+            .Select(g => g.MaxBy(h => h.LatestPassingUtc)!));
+        metrics.RecomputeCommitted(stopwatch.Elapsed.TotalMilliseconds, totals.Unresolved, totals.Rejected, totals.Changed,
+            totals.Reviews);
+        activity?.SetTag("Passings", totals.Passings);
+        activity?.SetTag("Unresolved", totals.Unresolved);
+        activity?.SetTag("RowsChanged", totals.Changed);
+        activity?.SetTag("Chunks", totals.Chunks);
+        return hints;
+    }
+
+    /// <summary>The end of the chunk starting at <paramref name="from"/>: the time of its last passing, or the range end.</summary>
+    private async Task<DateTime> ChunkEndAsync(IQueryable<PassingFact> facts, DateTime from, DateTime end,
+        CancellationToken cancellationToken)
+    {
+        var size = options.Value.ChunkPassings;
+        // Two rows at most: the chunk's last passing and, if there is one, the passing after it within the range.
+        var times = await facts.Where(f => f.Time >= from && f.Time <= end).OrderBy(f => f.Time)
+            .Skip(size - 1).Take(2).Select(f => f.Time).ToListAsync(cancellationToken);
+        return times.Count == 2 ? times[0] : end;
+    }
+
+    private sealed record ChunkResult(DateTime ClusterEnd, int Chunks, int Passings, int Unresolved, int Rejected, int Changed,
+        int Reviews, IReadOnlyList<RiderLiveHint> Hints)
+    {
+        public ChunkResult Add(ChunkResult chunk) => new(chunk.ClusterEnd, Chunks + 1, Passings + chunk.Passings,
+            Unresolved + chunk.Unresolved, Rejected + chunk.Rejected, Changed + chunk.Changed, Reviews + chunk.Reviews,
+            [.. Hints, .. chunk.Hints]);
+    }
+
+    /// <summary>
+    /// Rebuilds the whole clusters around [anchorFrom, anchorTo] and diff-applies them against the stored rows from
+    /// the earlier of <paramref name="rowFrom"/> and the cluster start to the cluster end. Saves and clears the
+    /// change tracker, so the next chunk starts empty.
+    /// </summary>
+    private async Task<ChunkResult> RecomputeChunkAsync(Guid transponderId, DateTime anchorFrom, DateTime anchorTo,
+        DateTime rowFrom, RecomputeReason dernyReason, CancellationToken cancellationToken)
+    {
+        var facts = storage.Set<PassingFact>().AsNoTracking().Where(f => f.TransponderId == transponderId);
+        DateTime? start = anchorFrom;
+        DateTime? end = anchorTo;
 
         // Expand to whole clusters of the transponder's passings (all facilities). Every facility session
         // lies inside one cluster, and clusters only grow, so every stored row lies inside one too. The cluster gap is
@@ -288,6 +358,8 @@ public sealed class StatisticsRecomputeService(
             clusterGap = longest;
         }
         var unresolved = unresolvedFacts.Count;
+        // Stored rows are swept from the end of the previous chunk, so none falls between two chunks.
+        var rowStart = rowFrom < clusterStart ? rowFrom : clusterStart;
         var facilityKeys = await StatisticsFacilities.KeysAsync(storage, resolved.Select(p => p.FacilityId), cancellationToken);
 
         // Every configuration version that holds anywhere in the cluster; each entry uses the version holding at
@@ -306,14 +378,14 @@ public sealed class StatisticsRecomputeService(
         var parentsWithMulti = multiVersions.Select(m => m.ParentConfigId).OfType<Guid>().ToHashSet();
 
         var storedSamples = await storage.Set<Sample>()
-            .Where(s => s.TransponderId == transponderId && s.TimeStart >= clusterStart && s.TimeEnd <= clusterEnd)
+            .Where(s => s.TransponderId == transponderId && s.TimeStart >= rowStart && s.TimeEnd <= clusterEnd)
             .ToListAsync(cancellationToken);
         var storedEntries = await storage.Set<StatisticsEntry>()
-            .Where(e => e.TransponderId == transponderId && e.TimeStart >= clusterStart && e.TimeEnd <= clusterEnd)
+            .Where(e => e.TransponderId == transponderId && e.TimeStart >= rowStart && e.TimeEnd <= clusterEnd)
             .ToListAsync(cancellationToken);
         var storedById = storedEntries.ToDictionary(e => e.Id);
         var storedSessions = await storage.Set<RidingSession>()
-            .Where(s => s.TransponderId == transponderId && s.TimeStart >= clusterStart && s.TimeEnd <= clusterEnd)
+            .Where(s => s.TransponderId == transponderId && s.TimeStart >= rowStart && s.TimeEnd <= clusterEnd)
             .ToListAsync(cancellationToken);
 
         // Derny pacing (docs/derny-paced-plan.md): this transponder's own periods on track where it is a derny, derived
@@ -333,7 +405,7 @@ public sealed class StatisticsRecomputeService(
                 .ToListAsync(cancellationToken))
             .Concat(ownPresences).ToList();
         var storedPresences = await storage.Set<DernyPresence>()
-            .Where(p => p.TransponderId == transponderId && p.TimeStart >= clusterStart && p.TimeEnd <= clusterEnd)
+            .Where(p => p.TransponderId == transponderId && p.TimeStart >= rowStart && p.TimeEnd <= clusterEnd)
             .ToListAsync(cancellationToken);
 
         var now = time.GetUtcNow().UtcDateTime;
@@ -409,7 +481,7 @@ public sealed class StatisticsRecomputeService(
         storage.AddRange(presencePlan.Inserts);
         foreach (var span in presencePlan.Changed)
             StatisticsRecomputeScheduler.Facility(storage, span.FacilityId, dernyReason, from: span.From, to: span.To);
-        await ApplyUnresolvedAsync(transponderId, clusterStart, clusterEnd, loaded, unresolvedFacts, now, cancellationToken);
+        await ApplyUnresolvedAsync(transponderId, rowStart, clusterEnd, loaded, unresolvedFacts, now, cancellationToken);
         var warning = batteryWarnings is null ? null
             : await batteryWarnings.DetectAsync(transponderId, sessions.Zip(sessionFacts), now, cancellationToken);
         await storage.SaveChangesAsync(cancellationToken);
@@ -420,10 +492,6 @@ public sealed class StatisticsRecomputeService(
             logger.LogDebug("Derny {TransponderId} changed {Count} period(s) on track; queued their facilities", transponderId,
                 presencePlan.Changed.Count);
         var hints = changed == 0 ? [] : LiveHints(sessions.Concat(sessionPlan.Deletes), now);
-        metrics.RecomputeCommitted(stopwatch.Elapsed.TotalMilliseconds, unresolved, rejections.Count, changed, reviews.Count);
-        activity?.SetTag("Passings", loaded.Count);
-        activity?.SetTag("Unresolved", unresolved);
-        activity?.SetTag("RowsChanged", changed);
         if (warning is not null)
             logger.LogInformation("Session {SessionId} of transponder {TransponderId} read {Poor} of {Passings} passings poorly; "
                 + "queued battery warning {WarningId}", warning.SessionId, transponderId, warning.PoorPassings, warning.Passings, warning.Id);
@@ -433,7 +501,7 @@ public sealed class StatisticsRecomputeService(
         logger.LogDebug("Recomputed transponder {TransponderId} over {Start:o}..{End:o}: {Passings} passings ({Unresolved} unresolved), " +
             "{Sessions} sessions, {Samples} samples, {Entries} entries, {Changed} rows changed, {Rejected} rejected candidates",
             transponderId, clusterStart, clusterEnd, loaded.Count, unresolved, sessions.Count, samples.Count, entries.Count, changed, rejections.Count);
-        return hints;
+        return new(clusterEnd, 1, loaded.Count, unresolved, rejections.Count, changed, reviews.Count, [.. hints]);
     }
 
     /// <summary>Loads the transponder's facts in [start, end] and resolves each to its facility and course point at its time.</summary>

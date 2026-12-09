@@ -231,6 +231,48 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     }
 
     [PostgreSqlStatisticsFact]
+    public async Task AFullRecomputeInSmallChunksRebuildsTheSameRowsAndSweepsRowsBetweenClusters()
+    {
+        var rider = Guid.NewGuid();
+        await DefineLapAsync();
+        // Four sessions more than the session gap apart, so four clusters.
+        await RecordAsync(rider, 0, 20, 41, 4000, 4020, 4041, 8000, 8020, 8041, 12000, 12020, 12041);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        var before = await SnapshotAsync();
+        Assert.Equal(4, await CountAsync<RidingSession>());
+
+        // Two passings per chunk: each chunk widens to its whole cluster, and the result matches one piece.
+        await QueueFullRecomputeAsync(rider);
+        Assert.Equal(rider, (await StepAsync(chunkPassings: 2)).TransponderId);
+        Assert.Equal(before, await SnapshotAsync());
+
+        // Rows whose passings are gone lie between two chunks' clusters; the contiguous sweep still removes them.
+        await using (var db = Db())
+            await db.Set<PassingFact>().Where(f => f.TransponderId == rider && f.Time >= T0.AddSeconds(4000) && f.Time <= T0.AddSeconds(4041))
+                .ExecuteDeleteAsync();
+        await QueueFullRecomputeAsync(rider);
+        Assert.Equal(rider, (await StepAsync(chunkPassings: 2)).TransponderId);
+        Assert.Equal(3, await CountAsync<RidingSession>());
+        var chunked = await SnapshotAsync();
+        await QueueFullRecomputeAsync(rider);
+        Assert.Equal(rider, (await StepAsync()).TransponderId);
+        Assert.Equal(chunked, await SnapshotAsync());
+    }
+
+    private async Task QueueFullRecomputeAsync(Guid transponder)
+    {
+        await using var db = Db();
+        StatisticsRecomputeScheduler.Transponder(db, transponder, null, null, RecomputeReason.Manual);
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<int> CountAsync<T>() where T : class
+    {
+        await using var db = Db();
+        return await db.Set<T>().CountAsync();
+    }
+
+    [PostgreSqlStatisticsFact]
     public async Task LatePassingInsideASessionRebuildsOnlyThatSession()
     {
         var rider = Guid.NewGuid();
@@ -877,13 +919,14 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     /// <summary>An instant as PostgreSQL stores it (whole microseconds).</summary>
     private static DateTime Stored(DateTime value) => value.AddTicks(-(value.Ticks % 10));
 
-    private async Task<RecomputeStepResult> StepAsync(BatteryWarningOptions? battery = null, RecomputeClaimScope? claims = null)
+    private async Task<RecomputeStepResult> StepAsync(BatteryWarningOptions? battery = null, RecomputeClaimScope? claims = null,
+        int chunkPassings = 10_000)
     {
         await using var db = Db();
         var history = new StatisticsConfigurationHistory(services.GetRequiredService<HybridCache>(), source);
         await history.EvictAsync([Installation, .. source.Assignments.Keys], [Facility]);
         return await new StatisticsRecomputeService(db, history, new StatisticsOwnershipService(db, owners),
-            Microsoft.Extensions.Options.Options.Create(new StatisticsRecomputeOptions { Claims = claims }),
+            Microsoft.Extensions.Options.Options.Create(new StatisticsRecomputeOptions { Claims = claims, ChunkPassings = chunkPassings }),
             Microsoft.Extensions.Options.Options.Create(new RiderLiveOptions()), hints,
             Metrics(), NullLogger<StatisticsRecomputeService>.Instance, time,
             battery is null ? null : new BatteryWarningDetector(db, Microsoft.Extensions.Options.Options.Create(battery)))
