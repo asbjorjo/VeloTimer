@@ -1920,4 +1920,38 @@
   <data name="RankingProfileSaveFailed" xml:space="preserve"><value>Your ranking details could not be saved. Try again.</value></data>
   <data name="RankingBirthYearInvalid" xml:space="preserve"><value>Enter a birth year from 1900 to this year, or leave it empty.</value></data>
   <data name="PrivacyStoredRanking" xml:space="preserve"><value>Your gender and birth year, if you add them, to place you in the gender and age group rankings. Others only see that you appear in a group, never your birth year.</value></data>
+  <data name="AdminOverviewTitle" xml:space="preserve"><value>Overview</value></data>
+  <data name="AdminThisFacilityGroup" xml:space="preserve"><value>This facility</value></data>
+  <data name="AdminPlatformGroup" xml:space="preserve"><value>Platform</value></data>
+  <data name="OverviewSportSince" xml:space="preserve"><value>since {0}</value></data>
+  <data name="OverviewAgentsOnline" xml:space="preserve"><value>Agents online</value></data>
+  <data name="OverviewLoopsOk" xml:space="preserve"><value>Loops OK</value></data>
+  <data name="OverviewTranspondersSeen" xml:space="preserve"><value>Transponders seen</value></data>
+  <data name="OverviewLastSevenDays" xml:space="preserve"><value>last 7 days</value></data>
+  <data name="OverviewAgentsAndLoops" xml:space="preserve"><value>Agents and loops</value></data>
+  <data name="OverviewPassingsLastHourNote" xml:space="preserve"><value>Numbers are passings in the last hour.</value></data>
+  <data name="AgentHealthOnline" xml:space="preserve"><value>Online</value></data>
+  <data name="AgentHealthIdle" xml:space="preserve"><value>Idle</value></data>
+  <data name="AgentHealthOffline" xml:space="preserve"><value>Offline</value></data>
+  <data name="AgentHealthPending" xml:space="preserve"><value>Pending</value></data>
+  <data name="AgentHealthRevoked" xml:space="preserve"><value>Revoked</value></data>
+  <data name="OverviewCourseLayoutsAndSport" xml:space="preserve"><value>Course layouts and sport</value></data>
+  <data name="OverviewAll" xml:space="preserve"><value>All</value></data>
+  <data name="OverviewNoDisplays" xml:space="preserve"><value>No info screens yet.</value></data>
+  <data name="OverviewPages" xml:space="preserve"><value>{0} pages</value></data>
+  <data name="OverviewNoActiveNotices" xml:space="preserve"><value>No active notices.</value></data>
+  <data name="OverviewNoticeUntil" xml:space="preserve"><value>until {0}</value></data>
+  <data name="OverviewRidersAndResults" xml:space="preserve"><value>Riders and results</value></data>
+  <data name="OverviewPeople" xml:space="preserve"><value>People</value></data>
+  <data name="OverviewGrants" xml:space="preserve"><value>Access grants</value></data>
+  <data name="OverviewPendingInvites" xml:space="preserve"><value>Pending invites</value></data>
+  <data name="OverviewLoadFailed" xml:space="preserve"><value>Could not load your facilities.</value></data>
+  <data name="OverviewAllOk" xml:space="preserve"><value>All OK</value></data>
+  <data name="OverviewIssues" xml:space="preserve"><value>{0} issues</value></data>
+  <data name="OverviewTimingCaption" xml:space="preserve"><value>{0} of {1} agents online · {2} of {3} loops OK</value></data>
+  <data name="OverviewSeenAgo" xml:space="preserve"><value>seen {0} ago</value></data>
+  <data name="OverviewNeverSeen" xml:space="preserve"><value>never seen</value></data>
+  <data name="OverviewDays" xml:space="preserve"><value>{0} days</value></data>
+  <data name="OverviewOneIssue" xml:space="preserve"><value>1 issue</value></data>
+  <data name="OverviewOnePage" xml:space="preserve"><value>1 page</value></data>
 </root>

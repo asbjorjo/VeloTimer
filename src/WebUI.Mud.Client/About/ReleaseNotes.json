@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-09",
+      "title": {
+        "en": "Admin overview for facilities",
+        "nb": "Adminoversikt for anlegg"
+      },
+      "items": [
+        {
+          "audience": "admins",
+          "en": "Admin now opens on an overview of your facility: its sport, agents and loops, info screens, notices and people, with links to the pages behind them. The admin menu is shorter: Timing, Info screens and Notifications stay, the rest is on the overview. If you manage more than one facility, pick it at the top; your choice is remembered on every device.",
+          "nb": "Admin åpner nå med en oversikt over anlegget ditt: idrett, agenter og sløyfer, infoskjermer, varsler og personer, med lenker til sidene bak. Adminmenyen er kortere: Tidtaking, Infoskjermer og Varsler blir værende, resten ligger på oversikten. Har du flere anlegg, velger du anlegg øverst, og valget huskes på alle enhetene dine."
+        }
+      ]
+    },
+    {
       "date": "2026-12-08",
       "title": {
         "en": "Hall of Fame by gender and age",

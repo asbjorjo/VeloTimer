@@ -9,10 +9,11 @@ internal static class LoopHealthEndpoints
     internal static void MapLoopHealthEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var health = endpoints.MapGroup("/admin/timing").RequireAuthorization(AccessPolicies.TimingView);
-        health.MapGet("/loop-health", async ([FromServices] ILoopHealthAdministrationService service, HttpContext http, CancellationToken cancellationToken) =>
+        health.MapGet("/loop-health", async ([FromServices] ILoopHealthAdministrationService service, HttpContext http, CancellationToken cancellationToken,
+            Guid? facilityId = null) =>
         {
             http.Response.Headers.CacheControl = "no-store";
-            return Results.Ok(await service.GetOverviewAsync(cancellationToken));
+            return Results.Ok(await service.GetOverviewAsync(cancellationToken, facilityId is { } id && id != Guid.Empty ? id : null));
         });
         health.MapGet("/installations/{id:guid}/loop-health", async (Guid id, DateTimeOffset fromUtc, DateTimeOffset toUtc,
             [FromServices] ILoopHealthAdministrationService service, HttpContext http, CancellationToken cancellationToken, string bucket = "auto",
