@@ -5,6 +5,10 @@ messaging:
   consumer:
     maxConcurrentSessions: ""
 replicaCount: 1
+# Recompute claims (Live, Background or All). Empty: Live while the replay lane below drains background recomputes
+# (it always runs, or autoscaling.database is on), otherwise the app default All.
+recompute:
+  claims: ""
 # Replay lane: a second Deployment of this image consuming only replayed passings, without sessions, so replays
 # never hold up live riders (docs/production-cluster-plan.md Part 3). Empty consumers/prefetch keep the app defaults
 # (4 and 0); resources default to this chart's.
@@ -26,6 +30,14 @@ replay:
     connectionSecret:
       name: velotime-messagebus-management
       key: ConnectionStrings__MessageBusManagement
+    # Also scale on due background recompute requests (configuration, admin, migration and replay work), so the live
+    # processor can leave them to this lane. KEDA reads a PostgreSQL connection URI (empty name: this chart's Secret).
+    database:
+      enabled: false
+      targetRows: 100
+      connectionSecret:
+        name: ""
+        key: VELOTIMEDB_URI
 cache:
   host: cache-service
   port: 1234

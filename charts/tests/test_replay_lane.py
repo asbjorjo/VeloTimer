@@ -86,6 +86,55 @@ class ReplayLaneTests(unittest.TestCase):
                                    "key": "ConnectionStrings__MessageBusManagement"}], auth)
                 self.assertNotIn(name, {d["metadata"]["name"] for d in documents if d["kind"] == "PodDisruptionBudget"})
 
+    def live_claims(self, documents):
+        return self.named(documents, "ConfigMap", "velotime-module-statistics-processor")["data"].get(
+            "Statistics__Recompute__Claims")
+
+    def test_statistics_replay_lane_is_the_background_recompute_lane(self):
+        config = self.named(self.documents, "ConfigMap", "velotime-module-statistics-processor-replay")
+        self.assertEqual("Background", config["data"]["Statistics__Recompute__Claims"])
+        timing = self.named(self.documents, "ConfigMap", "velotime-module-timing-processor-replay")
+        self.assertNotIn("Statistics__Recompute__Claims", timing["data"])
+        # An always-running lane drains background recomputes, so the live processor keeps to live passings.
+        self.assertEqual("Live", self.live_claims(self.documents))
+
+    def test_live_processor_claims_everything_unless_a_lane_drains_background_recomputes(self):
+        cases = {
+            "lane disabled": (["module-statistics-processor.replay.enabled=false"], None),
+            "scaled on replays only": (["module-statistics-processor.replay.autoscaling.enabled=true"], None),
+            "scaled on the recompute backlog": (["module-statistics-processor.replay.autoscaling.enabled=true",
+                                                 "module-statistics-processor.replay.autoscaling.database.enabled=true"], "Live"),
+            "explicit": (["module-statistics-processor.replay.enabled=false",
+                          "module-statistics-processor.recompute.claims=Live"], "Live"),
+        }
+        for case, (settings, expected) in cases.items():
+            with self.subTest(case=case):
+                self.assertEqual(expected, self.live_claims(render(*settings, release="velotime")))
+
+    def test_database_trigger_scales_the_statistics_lane_on_due_background_recomputes(self):
+        documents = render("module-timing-processor.replay.autoscaling.enabled=true",
+                           "module-timing-processor.replay.autoscaling.database.enabled=true",
+                           "module-statistics-processor.existingSecret=module-statistics-processor",
+                           "module-statistics-processor.replay.autoscaling.enabled=true",
+                           "module-statistics-processor.replay.autoscaling.database.enabled=true",
+                           "module-statistics-processor.replay.autoscaling.database.targetRows=50", release="velotime")
+        name = "velotime-module-statistics-processor-replay"
+        triggers = self.named(documents, "ScaledObject", name)["spec"]["triggers"]
+        self.assertEqual(["azure-servicebus", "postgresql"], [t["type"] for t in triggers])
+        database = triggers[1]
+        self.assertEqual("SELECT count(*) FROM statistics.recompute_request WHERE claim_priority > 0 "
+                         "AND (not_before_utc IS NULL OR not_before_utc <= now())", database["metadata"]["query"])
+        self.assertEqual(("50", "0"), (database["metadata"]["targetQueryValue"],
+                                       database["metadata"]["activationTargetQueryValue"]))
+        self.assertEqual(f"{name}-database", database["authenticationRef"]["name"])
+        auth = self.named(documents, "TriggerAuthentication", f"{name}-database")["spec"]["secretTargetRef"]
+        self.assertEqual([{"parameter": "connection", "name": "module-statistics-processor", "key": "VELOTIMEDB_URI"}], auth)
+        # Timing has no recompute queue: its lane keeps the Service Bus trigger only.
+        timing = self.named(documents, "ScaledObject", "velotime-module-timing-processor-replay")["spec"]["triggers"]
+        self.assertEqual(["azure-servicebus"], [t["type"] for t in timing])
+        self.assertNotIn("velotime-module-timing-processor-replay-database",
+                         {d["metadata"]["name"] for d in documents if d["kind"] == "TriggerAuthentication"})
+
     def test_topology_routes_replays_to_session_free_subscriptions(self):
         subscriptions = {
             (topic["name"], subscription["name"]): subscription

@@ -32,6 +32,14 @@ public sealed class StatisticsRecomputeOptions
 
     [Range(typeof(TimeSpan), "00:00:01", "01:00:00")]
     public TimeSpan MaxFailureDelay { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Which requests this host claims (<see cref="RecomputeClaimScope"/>). Unset, the live processor claims
+    /// <see cref="RecomputeClaimScope.All"/> and the replay lane <see cref="RecomputeClaimScope.Background"/>.
+    /// Set the live processor to <see cref="RecomputeClaimScope.Live"/> only when a background lane runs or scales on
+    /// the recompute backlog; otherwise configuration and admin recomputes are never claimed.
+    /// </summary>
+    public RecomputeClaimScope? Claims { get; set; }
 }
 
 public enum RecomputeStepOutcome
@@ -78,12 +86,14 @@ public sealed class StatisticsRecomputeService(
         if (await ExpandNextRangeRequestAsync(cancellationToken)) return new(RecomputeStepOutcome.Expanded);
 
         var now = time.GetUtcNow().UtcDateTime;
+        var (min, max) = ClaimRange;
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
-        // Live passings first, then configuration and admin work, then replays (RecomputeClaimOrder). The partial index
+        // Only this host's claim scope (live, background or all). Live passings first, then configuration and admin work, then replays (RecomputeClaimOrder). The partial index
         // ix_recompute_request_claim serves this order, so a claim stays cheap however large a replay backlog grows.
         var transponderId = (await storage.Database.SqlQuery<Guid>($"""
             SELECT transponder_id AS "Value" FROM statistics.recompute_request
-            WHERE transponder_id IS NOT NULL AND (not_before_utc IS NULL OR not_before_utc <= {now})
+            WHERE transponder_id IS NOT NULL AND claim_priority BETWEEN {min} AND {max}
+              AND (not_before_utc IS NULL OR not_before_utc <= {now})
             ORDER BY claim_priority, id LIMIT 1 FOR UPDATE SKIP LOCKED
             """).ToListAsync(cancellationToken)).Cast<Guid?>().FirstOrDefault();
         if (transponderId is not { } transponder)
@@ -93,11 +103,14 @@ public sealed class StatisticsRecomputeService(
         }
 
         await ownership.LockTransponderAsync(transponder, cancellationToken);
-        // Requests committed while we waited for the lock are included; later ones stay for the next step.
+        // Requests committed while we waited for the lock are included; later ones stay for the next step. Requests
+        // outside this host's scope stay too: the live lane never takes on a full-history recompute, and the background
+        // lane leaves a rider's live passings to the live lane.
         var requests = await storage.Set<RecomputeRequest>()
             .FromSql($"""
                 SELECT * FROM statistics.recompute_request
-                WHERE transponder_id = {transponder} AND (not_before_utc IS NULL OR not_before_utc <= {now})
+                WHERE transponder_id = {transponder} AND claim_priority BETWEEN {min} AND {max}
+                  AND (not_before_utc IS NULL OR not_before_utc <= {now})
                 ORDER BY id FOR UPDATE SKIP LOCKED
                 """)
             .AsNoTracking().ToListAsync(cancellationToken);
@@ -150,13 +163,17 @@ public sealed class StatisticsRecomputeService(
         }
     }
 
+    private (int Min, int Max) ClaimRange => RecomputeClaimOrder.Range(options.Value.Claims ?? RecomputeClaimScope.All);
+
     /// <summary>Replaces one range-wide request by one request per transponder with facts in its range.</summary>
     private async Task<bool> ExpandNextRangeRequestAsync(CancellationToken cancellationToken)
     {
+        var (min, max) = ClaimRange;
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
         var request = (await storage.Set<RecomputeRequest>()
             .FromSql($"""
-                SELECT * FROM statistics.recompute_request WHERE transponder_id IS NULL
+                SELECT * FROM statistics.recompute_request
+                WHERE transponder_id IS NULL AND claim_priority BETWEEN {min} AND {max}
                 ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED
                 """)
             .AsNoTracking().ToListAsync(cancellationToken)).FirstOrDefault();
