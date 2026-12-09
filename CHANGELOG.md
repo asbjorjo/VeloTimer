@@ -21,6 +21,18 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.6.0-alpha.3"></a>
+## [2.6.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.3) (2026-12-09)
+
+### Bug Fixes
+
+* **ci:** add a workflow that rewrites existing release notes ([eee5b3f](https://www.github.com/asbjorjo/VeloTimer/commit/eee5b3fc71c1cc025539dd4554b60560b1bd8a06))
+* **ci:** write release notes from the release CHANGELOG sections ([#388](https://www.github.com/asbjorjo/VeloTimer/issues/388)) ([6fe9cde](https://www.github.com/asbjorjo/VeloTimer/commit/6fe9cde24c325c27606216148739d706c9c2f440))
+* **ci:** write release notes from the release's CHANGELOG sections ([c2dca28](https://www.github.com/asbjorjo/VeloTimer/commit/c2dca28c97b75788589e6daf6d97ffe90c6e407b))
+* **statistics:** skip recompute claims whose owner another worker holds ([46c0896](https://www.github.com/asbjorjo/VeloTimer/commit/46c0896ed62aaedc2cf90c55f757f4602e928b12))
+* **statistics:** skip recompute claims whose owner another worker holds ([#389](https://www.github.com/asbjorjo/VeloTimer/issues/389)) ([61554c3](https://www.github.com/asbjorjo/VeloTimer/commit/61554c3e51aa49af35e1ed007139d094a4348216))
+* **statistics:** skip recompute claims whose owner another worker holds ([#390](https://www.github.com/asbjorjo/VeloTimer/issues/390)) ([56e2d4b](https://www.github.com/asbjorjo/VeloTimer/commit/56e2d4b066d6c8675f5fb6290ebdeb19b722524a))
+
 <a name="2.6.0-alpha.2"></a>
 ## [2.6.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.2) (2026-12-09)
 
