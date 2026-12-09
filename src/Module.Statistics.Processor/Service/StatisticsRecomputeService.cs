@@ -165,8 +165,10 @@ public sealed class StatisticsRecomputeService(
     /// <summary>
     /// Opens the step's transaction on the first due request in scope (live passings first, then configuration and
     /// admin work, then replays; RecomputeClaimOrder, served by ix_recompute_request_claim) whose transponder lock is
-    /// free. A transponder another worker is recomputing is skipped rather than waited for: a full-history recompute
-    /// holds its lock for minutes, and waiting would stall every other rider behind it (and hit the command timeout).
+    /// free, and whose owners' profile locks are free. A transponder another worker is recomputing, or one whose owner
+    /// another worker is recomputing through a different transponder, is skipped rather than waited for: a full-history
+    /// recompute holds its locks for minutes, and waiting would stall every other rider behind it (and hit the command
+    /// timeout).
     /// Returns no transaction when nothing is claimable.
     /// </summary>
     private async Task<(IDbContextTransaction? Transaction, Guid Transponder)> ClaimAsync(int min, int max, DateTime now,
@@ -186,7 +188,8 @@ public sealed class StatisticsRecomputeService(
                       AND NOT (transponder_id = ANY ({skipped}))
                     ORDER BY claim_priority, id LIMIT 1 FOR UPDATE SKIP LOCKED
                     """).ToListAsync(cancellationToken)).Cast<Guid?>().FirstOrDefault();
-                if (candidate is { } transponder && await StatisticsLocks.TryLockTransponderAsync(storage, transponder, cancellationToken))
+                if (candidate is { } transponder && await StatisticsLocks.TryLockTransponderAsync(storage, transponder, cancellationToken)
+                    && await ownership.TryLockOwnersAsync(transponder, cancellationToken))
                     return (transaction, transponder);
                 await transaction.RollbackAsync(cancellationToken);
                 await transaction.DisposeAsync();

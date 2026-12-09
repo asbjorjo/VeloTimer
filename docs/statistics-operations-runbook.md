@@ -124,6 +124,16 @@ SELECT transponder_id, attempts, not_before_utc, last_error
 FROM statistics.recompute_request WHERE attempts > 0 ORDER BY not_before_utc DESC LIMIT 20;
 ```
 
+A recompute holds its transponder's lock and the profile locks of the transponder's owners for its whole transaction, which can take minutes for a full history. A worker never waits for these locks: its claim skips a transponder whose transponder or owner lock another worker holds, and idles once it has skipped 16. See who holds advisory locks and for how long:
+
+```sql
+SELECT a.pid, a.application_name, a.state, now() - a.xact_start AS xact_age, l.objid, l.granted,
+       left(a.query, 120) AS query
+FROM pg_locks l JOIN pg_stat_activity a USING (pid)
+WHERE l.locktype = 'advisory'
+ORDER BY l.granted, xact_age DESC;
+```
+
 ### Unresolved passings
 
 A passing is unresolved when its installation had no facility assignment at its time (`NoFacility`), or its timing point had no course point association (`NoCoursePoint`).

@@ -188,6 +188,37 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     }
 
     [PostgreSqlStatisticsFact]
+    public async Task AClaimSkipsATransponderWhoseOwnerAnotherWorkerIsRecomputingInsteadOfWaiting()
+    {
+        await DefineLapAsync();
+        var (owner, other) = (Guid.NewGuid(), Guid.NewGuid());
+        var (shared, free) = (Guid.NewGuid(), Guid.NewGuid());
+        owners.Periods.Add(new(Guid.NewGuid(), shared, owner, new DateTimeOffset(T0.AddMinutes(-1)), null));
+        owners.Periods.Add(new(Guid.NewGuid(), free, other, new DateTimeOffset(T0.AddMinutes(-1)), null));
+        // Oldest first, so the shared owner's transponder is first in claim order.
+        await RecordAsync(shared, 0, 20);
+        await RecordAsync(free, 0, 20);
+
+        // Another worker recomputes a different transponder of the same owner and holds the owner's profile lock.
+        await using (var worker = Db())
+        {
+            await using var holding = await worker.Database.BeginTransactionAsync();
+            Assert.True(await StatisticsLocks.TryLockProfileAsync(worker, owner, CancellationToken.None));
+
+            var claim = StepAsync();
+            Assert.Same(claim, await Task.WhenAny(claim, Task.Delay(TimeSpan.FromSeconds(10))));
+            Assert.Equal(free, (await claim).TransponderId);
+            Assert.Equal(RecomputeStepOutcome.Idle, (await StepAsync()).Outcome);
+            await holding.RollbackAsync();
+        }
+
+        var step = await StepAsync();
+        Assert.Equal((RecomputeStepOutcome.Recomputed, shared), (step.Outcome, step.TransponderId));
+        await using var verify = Db();
+        Assert.True(await verify.Set<StatisticsEntry>().AnyAsync(e => e.StatsProfileUserId == owner));
+    }
+
+    [PostgreSqlStatisticsFact]
     public async Task AReplayedPassingNeverWidensARequestBeingRecomputedOrRetrying()
     {
         await DefineLapAsync();
