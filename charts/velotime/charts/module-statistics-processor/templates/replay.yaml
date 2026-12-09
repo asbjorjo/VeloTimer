@@ -1,1 +1,9 @@
-{{ include "velotime.replayLane" (dict "root" $ "modeKey" "Statistics__Processor__Mode" "topic" "velotime-timing" "subscription" "statistics-replay") }}
+{{- /*
+The replay lane is also the background recompute lane: it claims every recompute request except live passings
+(RecomputeClaimScope.Background), and with replay.autoscaling.database.enabled it scales on the due ones, so
+configuration, admin and migration recomputes start it too (docs/production-cluster-plan.md Part 3).
+claim_priority > 0 is everything but live passings (RecomputeClaimOrder).
+*/ -}}
+{{ include "velotime.replayLane" (dict "root" $ "modeKey" "Statistics__Processor__Mode" "topic" "velotime-timing" "subscription" "statistics-replay"
+  "config" (dict "Statistics__Recompute__Claims" "Background")
+  "databaseQuery" "SELECT count(*) FROM statistics.recompute_request WHERE claim_priority > 0 AND (not_before_utc IS NULL OR not_before_utc <= now())") }}
