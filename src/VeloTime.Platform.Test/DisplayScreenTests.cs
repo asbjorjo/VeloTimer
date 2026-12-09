@@ -734,7 +734,12 @@ public sealed class DisplayScreenTests
 
         // The Displays read times out (the reader's resilience timeout) or fails outright: the basic screen keeps
         // turning its pages with the last content it rendered, and tries Displays again on every page.
-        foreach (var failure in new Func<Exception>[] { () => new Polly.Timeout.TimeoutRejectedException(), () => new HttpRequestException("down") })
+        // Any other failure falls back the same way: a public screen always shows its last good view.
+        foreach (var failure in new Func<Exception>[]
+                 {
+                     () => new Polly.Timeout.TimeoutRejectedException(), () => new HttpRequestException("down"),
+                     () => new InvalidOperationException("unexpected")
+                 })
         {
             api.Override = _ => throw failure();
             var calls = api.Requests.Count;
@@ -750,7 +755,7 @@ public sealed class DisplayScreenTests
             Assert.Contains("data-slug=\"sample\"", await client.GetStringAsync("/display/sample"));
         }
 
-        // A screen that never loaded has nothing to stand in: the unavailable page as before.
+        // A screen that never loaded has nothing to stand in: the self-refreshing unavailable page, never a crash.
         using (var never = await client.GetAsync("/display/sample-dark/basic"))
         {
             Assert.Equal(HttpStatusCode.ServiceUnavailable, never.StatusCode);
