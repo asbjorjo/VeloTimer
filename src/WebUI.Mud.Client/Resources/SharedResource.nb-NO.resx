@@ -1920,4 +1920,58 @@
   <data name="RankingProfileSaveFailed" xml:space="preserve"><value>Rangeringsopplysningene dine kunne ikke lagres. Prøv igjen.</value></data>
   <data name="RankingBirthYearInvalid" xml:space="preserve"><value>Skriv et fødselsår fra 1900 til i år, eller la feltet stå tomt.</value></data>
   <data name="PrivacyStoredRanking" xml:space="preserve"><value>Kjønn og fødselsår, hvis du legger dem inn, for å plassere deg i rangeringene etter kjønn og aldersklasse. Andre ser bare at du er med i en klasse, aldri fødselsåret ditt.</value></data>
+  <data name="MeOverview" xml:space="preserve"><value>Oversikt</value></data>
+  <data name="MeGreeting" xml:space="preserve"><value>Hei, {0}</value></data>
+  <data name="MeHomeFacility" xml:space="preserve"><value>Hjemmeanlegg: {0}</value></data>
+  <data name="MeSubtitle" xml:space="preserve"><value>Øktene dine, personlige rekorder og framgang</value></data>
+  <data name="MeAccountSettings" xml:space="preserve"><value>Kontoinnstillinger</value></data>
+  <data name="MeLoadFailed" xml:space="preserve"><value>Oversikten kunne ikke lastes.</value></data>
+  <data name="MeCardFailed" xml:space="preserve"><value>Dette kunne ikke lastes akkurat nå.</value></data>
+  <data name="MeLiveNow" xml:space="preserve"><value>På banen nå på {0}</value></data>
+  <data name="MeLiveRiding" xml:space="preserve"><value>{0} på banen</value></data>
+  <data name="MeLastLap" xml:space="preserve"><value>siste runde {0}</value></data>
+  <data name="MeOpenLive" xml:space="preserve"><value>Åpne live</value></data>
+  <data name="MeSetupTransponder" xml:space="preserve"><value>Legg til transponderen din for å registrere økter.</value></data>
+  <data name="MeSetupHomeFacility" xml:space="preserve"><value>Velg hjemmeanlegget ditt.</value></data>
+  <data name="MeSetupRanking" xml:space="preserve"><value>Legg inn fødselsår og kjønn for å vises i aldersklassene.</value></data>
+  <data name="MeSetupAction" xml:space="preserve"><value>Sett opp</value></data>
+  <data name="MeSetupDismiss" xml:space="preserve"><value>Skjul tipset</value></data>
+  <data name="MeThisWeek" xml:space="preserve"><value>Denne uka</value></data>
+  <data name="MeVsLastWeek" xml:space="preserve"><value>{0} mot forrige uke</value></data>
+  <data name="MeSessionsThisWeek" xml:space="preserve"><value>Økter denne uka</value></data>
+  <data name="MeMovingCaption" xml:space="preserve"><value>{0} i bevegelse</value></data>
+  <data name="MeThisMonth" xml:space="preserve"><value>Denne måneden</value></data>
+  <data name="MeMonthCaption" xml:space="preserve"><value>{0} økter · {1}</value></data>
+  <data name="MeLapDistanceCaption" xml:space="preserve"><value>{0} totalt</value></data>
+  <data name="MeLatestSession" xml:space="preserve"><value>Siste økt</value></data>
+  <data name="MeOpenSession" xml:space="preserve"><value>Åpne økta</value></data>
+  <data name="MeSpeedTrace" xml:space="preserve"><value>Fart gjennom økta</value></data>
+  <data name="MePrevious" xml:space="preserve"><value>forrige {0}</value></data>
+  <data name="MeNoSessions" xml:space="preserve"><value>Ingen økter ennå</value></data>
+  <data name="MeNoSessionsHelp" xml:space="preserve"><value>Øktene dine vises her etter at du har vært på banen med transponderen din.</value></data>
+  <data name="MeSeeAll" xml:space="preserve"><value>Alle</value></data>
+  <data name="MeNewBest" xml:space="preserve"><value>Ny</value></data>
+  <data name="MeDistancePerWeek" xml:space="preserve"><value>Distanse per uke</value></data>
+  <data name="MeDistancePerMonth" xml:space="preserve"><value>Distanse per måned</value></data>
+  <data name="MeChartRange" xml:space="preserve"><value>Periode i grafen</value></data>
+  <data name="MeWeeks12" xml:space="preserve"><value>12 uker</value></data>
+  <data name="MeMonths12" xml:space="preserve"><value>12 måneder</value></data>
+  <data name="MeWeek" xml:space="preserve"><value>Uke</value></data>
+  <data name="MeMonth" xml:space="preserve"><value>Måned</value></data>
+  <data name="MeSessions" xml:space="preserve"><value>Økter</value></data>
+  <data name="MeWeekOf" xml:space="preserve"><value>Uka fra {0}</value></data>
+  <data name="MeWeekShort" xml:space="preserve"><value>u{0}</value></data>
+  <data name="MeBucketSessions" xml:space="preserve"><value>{0} økter</value></data>
+  <data name="MeRecentSessions" xml:space="preserve"><value>Nylige økter</value></data>
+  <data name="MeNoRecentSessions" xml:space="preserve"><value>Ingen tidligere økter.</value></data>
+  <data name="MeManage" xml:space="preserve"><value>Administrer</value></data>
+  <data name="MeTransponderOk" xml:space="preserve"><value>OK</value></data>
+  <data name="MeNoTransponders" xml:space="preserve"><value>Ingen transponder ennå.</value></data>
+  <data name="MeCoachUntil" xml:space="preserve"><value>til {0}</value></data>
+  <data name="MeCoachPendingInvites" xml:space="preserve"><value>Ventende invitasjoner</value></data>
+  <data name="MeNoCoaches" xml:space="preserve"><value>Ingen trenere.</value></data>
+  <data name="MeOnTrack" xml:space="preserve"><value>På banen</value></data>
+  <data name="MeAccountDisplay" xml:space="preserve"><value>Visning og språk</value></data>
+  <data name="MeAccountPrivacy" xml:space="preserve"><value>Personvern og rangering</value></data>
+  <data name="MeAccountSecurity" xml:space="preserve"><value>Sikkerhet og tokener</value></data>
 </root>

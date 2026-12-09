@@ -1920,4 +1920,58 @@
   <data name="RankingProfileSaveFailed" xml:space="preserve"><value>Your ranking details could not be saved. Try again.</value></data>
   <data name="RankingBirthYearInvalid" xml:space="preserve"><value>Enter a birth year from 1900 to this year, or leave it empty.</value></data>
   <data name="PrivacyStoredRanking" xml:space="preserve"><value>Your gender and birth year, if you add them, to place you in the gender and age group rankings. Others only see that you appear in a group, never your birth year.</value></data>
+  <data name="MeOverview" xml:space="preserve"><value>Overview</value></data>
+  <data name="MeGreeting" xml:space="preserve"><value>Hi, {0}</value></data>
+  <data name="MeHomeFacility" xml:space="preserve"><value>Home facility: {0}</value></data>
+  <data name="MeSubtitle" xml:space="preserve"><value>Your sessions, personal bests and progress</value></data>
+  <data name="MeAccountSettings" xml:space="preserve"><value>Account settings</value></data>
+  <data name="MeLoadFailed" xml:space="preserve"><value>Your overview could not be loaded.</value></data>
+  <data name="MeCardFailed" xml:space="preserve"><value>This could not be loaded right now.</value></data>
+  <data name="MeLiveNow" xml:space="preserve"><value>On track now at {0}</value></data>
+  <data name="MeLiveRiding" xml:space="preserve"><value>{0} on track</value></data>
+  <data name="MeLastLap" xml:space="preserve"><value>last lap {0}</value></data>
+  <data name="MeOpenLive" xml:space="preserve"><value>Open live</value></data>
+  <data name="MeSetupTransponder" xml:space="preserve"><value>Add your transponder to start recording sessions.</value></data>
+  <data name="MeSetupHomeFacility" xml:space="preserve"><value>Choose your home facility.</value></data>
+  <data name="MeSetupRanking" xml:space="preserve"><value>Add your birth year and gender to appear in age group rankings.</value></data>
+  <data name="MeSetupAction" xml:space="preserve"><value>Set up</value></data>
+  <data name="MeSetupDismiss" xml:space="preserve"><value>Hide this tip</value></data>
+  <data name="MeThisWeek" xml:space="preserve"><value>This week</value></data>
+  <data name="MeVsLastWeek" xml:space="preserve"><value>{0} vs last week</value></data>
+  <data name="MeSessionsThisWeek" xml:space="preserve"><value>Sessions this week</value></data>
+  <data name="MeMovingCaption" xml:space="preserve"><value>{0} moving</value></data>
+  <data name="MeThisMonth" xml:space="preserve"><value>This month</value></data>
+  <data name="MeMonthCaption" xml:space="preserve"><value>{0} sessions · {1}</value></data>
+  <data name="MeLapDistanceCaption" xml:space="preserve"><value>{0} in total</value></data>
+  <data name="MeLatestSession" xml:space="preserve"><value>Latest session</value></data>
+  <data name="MeOpenSession" xml:space="preserve"><value>Open session</value></data>
+  <data name="MeSpeedTrace" xml:space="preserve"><value>Speed through the session</value></data>
+  <data name="MePrevious" xml:space="preserve"><value>previous {0}</value></data>
+  <data name="MeNoSessions" xml:space="preserve"><value>No sessions yet</value></data>
+  <data name="MeNoSessionsHelp" xml:space="preserve"><value>Your sessions show up here after you have been on track with your transponder.</value></data>
+  <data name="MeSeeAll" xml:space="preserve"><value>All</value></data>
+  <data name="MeNewBest" xml:space="preserve"><value>New</value></data>
+  <data name="MeDistancePerWeek" xml:space="preserve"><value>Distance per week</value></data>
+  <data name="MeDistancePerMonth" xml:space="preserve"><value>Distance per month</value></data>
+  <data name="MeChartRange" xml:space="preserve"><value>Chart range</value></data>
+  <data name="MeWeeks12" xml:space="preserve"><value>12 weeks</value></data>
+  <data name="MeMonths12" xml:space="preserve"><value>12 months</value></data>
+  <data name="MeWeek" xml:space="preserve"><value>Week</value></data>
+  <data name="MeMonth" xml:space="preserve"><value>Month</value></data>
+  <data name="MeSessions" xml:space="preserve"><value>Sessions</value></data>
+  <data name="MeWeekOf" xml:space="preserve"><value>Week of {0}</value></data>
+  <data name="MeWeekShort" xml:space="preserve"><value>w{0}</value></data>
+  <data name="MeBucketSessions" xml:space="preserve"><value>{0} sessions</value></data>
+  <data name="MeRecentSessions" xml:space="preserve"><value>Recent sessions</value></data>
+  <data name="MeNoRecentSessions" xml:space="preserve"><value>No earlier sessions.</value></data>
+  <data name="MeManage" xml:space="preserve"><value>Manage</value></data>
+  <data name="MeTransponderOk" xml:space="preserve"><value>OK</value></data>
+  <data name="MeNoTransponders" xml:space="preserve"><value>No transponder yet.</value></data>
+  <data name="MeCoachUntil" xml:space="preserve"><value>until {0}</value></data>
+  <data name="MeCoachPendingInvites" xml:space="preserve"><value>Pending invites</value></data>
+  <data name="MeNoCoaches" xml:space="preserve"><value>No coaches.</value></data>
+  <data name="MeOnTrack" xml:space="preserve"><value>On track</value></data>
+  <data name="MeAccountDisplay" xml:space="preserve"><value>Display and language</value></data>
+  <data name="MeAccountPrivacy" xml:space="preserve"><value>Privacy and rankings</value></data>
+  <data name="MeAccountSecurity" xml:space="preserve"><value>Security and tokens</value></data>
 </root>

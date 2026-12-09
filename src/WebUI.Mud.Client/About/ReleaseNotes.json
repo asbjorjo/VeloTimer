@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-09",
+      "title": {
+        "en": "Your own overview under My riding",
+        "nb": "Din egen oversikt under Min sykling"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "My riding now opens on an overview: whether you are on track right now, your distance this week and this month, your latest session with its personal bests, your best times with the newest marked, distance per week or month, and your transponders, coaches and account settings in one place.",
+          "nb": "Min sykling åpner nå med en oversikt: om du er på banen akkurat nå, distansen din denne uka og denne måneden, siste økt med personlige rekorder, de beste tidene dine med de nyeste merket, distanse per uke eller måned, og transpondere, trenere og kontoinnstillinger samlet på ett sted."
+        }
+      ]
+    },
+    {
       "date": "2026-12-08",
       "title": {
         "en": "Hall of Fame by gender and age",

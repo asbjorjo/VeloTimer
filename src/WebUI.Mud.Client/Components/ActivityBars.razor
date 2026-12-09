@@ -1,0 +1,93 @@
+@inherits PresentationComponentBase
+@using VeloTime.Module.Statistics.Interface.Data
+@* Distance per week or month on the My riding overview: one bar per bucket, the current one emphasised; a hidden
+   table carries the same numbers for screen readers. *@
+
+<div class="vt-activity-bars" data-testid="activity-bars">
+    <svg viewBox="0 0 @Width @Height" width="100%" role="img" aria-label="@Label" preserveAspectRatio="xMidYMid meet">
+        @for (var line = 0; line <= GridLines; line++)
+        {
+            var y = Top + Plot * line / GridLines;
+            var value = Max * (GridLines - line) / GridLines;
+            <line x1="@Left" x2="@(Width - Right)" y1="@F(y)" y2="@F(y)" class="vt-activity-grid" />
+            @SvgText(Left - 6, y + 4, "end", value.ToString("N0", Display.NumberCulture))
+        }
+        @for (var i = 0; i < Series.Buckets.Count; i++)
+        {
+            var bucket = Series.Buckets[i];
+            var height = Max > 0 ? Plot * Km(bucket.DistanceMetres) / Max : 0;
+            var slot = (Width - Left - Right) / Series.Buckets.Count;
+            var x = Left + i * slot + slot * 0.15;
+            <rect x="@F(x)" y="@F(Top + Plot - height)" width="@F(slot * 0.7)" height="@F(height)" rx="3"
+                  class="@(i == Series.Buckets.Count - 1 ? "vt-activity-bar current" : "vt-activity-bar")">
+                <title>@BucketLabel(bucket): @Display.Distance(bucket.DistanceMetres, "N1"), @L["MeBucketSessions", bucket.Sessions], @RiderSessionFormat.Span(bucket.MovingTime)</title>
+            </rect>
+            @if (ShowLabel(i))
+            {
+                @SvgText(x + slot * 0.35, Height - 6, "middle", AxisLabel(bucket))
+            }
+        }
+        @SvgText(Width - Right, Top - 2, "end", Display.DistanceParts(20_000).Unit)
+    </svg>
+    <table class="mud-sr-only">
+        <caption>@Label</caption>
+        <thead><tr><th scope="col">@L[Monthly ? "MeMonth" : "MeWeek"]</th><th scope="col">@L["Distance"]</th><th scope="col">@L["MeSessions"]</th><th scope="col">@L["SessionMovingTime"]</th></tr></thead>
+        <tbody>
+            @foreach (var bucket in Series.Buckets)
+            {
+                <tr><th scope="row">@BucketLabel(bucket)</th><td>@Display.Distance(bucket.DistanceMetres, "N1")</td><td>@bucket.Sessions</td><td>@RiderSessionFormat.Span(bucket.MovingTime)</td></tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RiderActivitySeriesDTO Series { get; set; } = default!;
+    [Parameter] public bool Monthly { get; set; }
+
+    private const double Width = 760, Height = 220, Left = 40, Right = 10, Top = 14, Bottom = 26, GridLines = 4;
+    private const double Plot = Height - Top - Bottom;
+
+    private string Label => L[Monthly ? "MeDistancePerMonth" : "MeDistancePerWeek"];
+
+    /// <summary>The axis top in the user's large unit (km or mi), rounded up to a step that divides by the grid lines.</summary>
+    private double Max
+    {
+        get
+        {
+            var top = Series.Buckets.Count == 0 ? 0 : Series.Buckets.Max(b => Km(b.DistanceMetres));
+            if (top <= 0) return GridLines;
+            var step = Math.Pow(10, Math.Floor(Math.Log10(top / GridLines)));
+            foreach (var factor in new[] { 1d, 2, 2.5, 5, 10 })
+                if (step * factor * GridLines >= top) return step * factor * GridLines;
+            return step * 10 * GridLines;
+        }
+    }
+
+    /// <summary>Metres in the large unit the user reads distances in (km, or miles for feet).</summary>
+    private double Km(double metres) => Display.DistanceUnit == "ft" ? metres / 1609.344 : metres / 1000;
+
+    private string BucketLabel(RiderActivityBucketDTO bucket)
+    {
+        var local = TimeZoneInfo.ConvertTime(bucket.Start, Zone);
+        return Monthly ? local.ToString("MMMM yyyy", Display.DateTimeCulture)
+            : L["MeWeekOf", local.ToString("d", Display.DateTimeCulture)];
+    }
+
+    private string AxisLabel(RiderActivityBucketDTO bucket)
+    {
+        var local = TimeZoneInfo.ConvertTime(bucket.Start, Zone);
+        return Monthly ? local.ToString("MMM", Display.DateTimeCulture)
+            : L["MeWeekShort", System.Globalization.ISOWeek.GetWeekOfYear(local.DateTime)];
+    }
+
+    private bool ShowLabel(int index) => Monthly || (Series.Buckets.Count - 1 - index) % 2 == 0;
+
+    private TimeZoneInfo Zone => IanaTimeZones.Find(Series.TimeZone) ?? TimeZoneInfo.Utc;
+
+    /// <summary>An SVG text label (Razor reserves the <c>text</c> element inside code blocks).</summary>
+    private static MarkupString SvgText(double x, double y, string anchor, string content) => new(
+        $"<text x=\"{F(x)}\" y=\"{F(y)}\" text-anchor=\"{anchor}\" class=\"vt-activity-axis\">{System.Net.WebUtility.HtmlEncode(content)}</text>");
+
+    private static string F(double value) => value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+}
