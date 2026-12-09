@@ -77,6 +77,14 @@ All notable changes to this project will be documented in this file. See [versio
 
 * **statistics:** keep background recomputes off the live processor ([#378](https://www.github.com/asbjorjo/VeloTimer/issues/378)) ([f2632da](https://www.github.com/asbjorjo/VeloTimer/commit/f2632daf68fd8bf65ca1ae6a743738d8b99322eb))
 
+<a name="2.5.8"></a>
+## [2.5.8](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.5.8) (2026-12-09)
+
+### Bug Fixes
+
+* **statistics:** log background recompute progress at Information ([a0bac63](https://www.github.com/asbjorjo/VeloTimer/commit/a0bac63f24dfe9dc01de0fb8f262a932e289c7b6))
+* **statistics:** log background recompute progress at Information ([#391](https://www.github.com/asbjorjo/VeloTimer/issues/391)) ([7c59496](https://www.github.com/asbjorjo/VeloTimer/commit/7c5949637f8addd2d5b719a1f64ac40f4d0efa07))
+
 <a name="2.5.7"></a>
 ## [2.5.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.5.7) (2026-12-09)
 
