@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Security.Claims;
+using Duende.AccessTokenManagement;
 using Duende.AccessTokenManagement.OpenIdConnect;
 using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Common;
@@ -16,7 +17,16 @@ public sealed class WebUiAccessSnapshotSource(IUserTokenManager tokens, IHttpCli
     {
         var id = AdministrationAuthorization.UserId(user);
         if (id is null) return AccessSnapshotDTO.Empty(Guid.Empty);
-        var token = await tokens.GetAccessTokenAsync(user, ct: cancellationToken);
+        TokenResult<UserToken> token;
+        try
+        {
+            // A token refresh calls Keycloak, which can time out like any upstream.
+            token = await tokens.GetAccessTokenAsync(user, ct: cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new AccessSnapshotUnavailableException("The signed-in user's access token could not be loaded.", exception, transient: true);
+        }
         if (!token.Succeeded || string.IsNullOrEmpty(token.Token.AccessToken.ToString()))
             throw new AccessSnapshotUnavailableException("No access token for the signed-in user.");
         return await AccessSnapshotHttp.LoadAsync(clients.CreateClient(HttpAccessSnapshotSource.ClientName),
