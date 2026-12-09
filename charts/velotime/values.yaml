@@ -6,6 +6,11 @@ global:
   oidcAuthority: ""
   imagePullSecrets:
     - name: ghcr
+  # Log level overrides for every VeloTime container, rendered as Logging__LogLevel__<category> env vars (they beat
+  # appsettings.json). Empty keeps the appsettings.json levels. Production quiets third-party libraries with
+  # Default: Warning, Microsoft.Hosting.Lifetime: Warning (appsettings.json sets it to Information) and VeloTime: Information.
+  logging:
+    logLevel: {}
 valkey:
   replicaCount: 1
   fullnameOverride: cache-service
