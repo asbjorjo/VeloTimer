@@ -391,6 +391,12 @@ uses the existing server implementations during prerendering/server execution an
 the HTTP implementations when WebAssembly runs. Access and refresh tokens are not
 serialized into browser authentication state.
 
+The Helm chart runs the WebUI as `Production` (`webui.environment`): errors go to `/Error` instead of the
+developer exception page, and HSTS is sent. A cluster may set `Development` for the access token debug page. TLS ends
+at the gateway, so the chart sets `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` and the WebUI takes the scheme from
+`X-Forwarded-Proto`; without it, sign-in redirects would go to `http://`. The domain APIs and processors set no
+environment and run as `Production`.
+
 Public reads:
 
 * `GET /api/facilities`

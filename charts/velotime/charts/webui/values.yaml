@@ -1,4 +1,7 @@
 existingSecret: ""
+# ASP.NET Core environment. Production shows the error page instead of the developer exception page and sends HSTS;
+# Development also turns on the access token debug page. Development clusters may set Development.
+environment: Production
 keycloak:
   host: ""
 cache:
