@@ -83,6 +83,10 @@ spec:
               optional: true
           - secretRef:
               name: {{ .Values.existingSecret | default (include "velotime.fullname" .) }}
+        {{- with include "velotime.logLevelEnv" . }}
+        env:
+          {{- . | trim | nindent 10 }}
+        {{- end }}
         {{- if $probesEnabled }}
         # /health: every registered check (database, cache) passes; /alive: the process answers. ServiceDefaults
         # MapDefaultEndpoints maps both in every environment.

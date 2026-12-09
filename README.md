@@ -1355,6 +1355,26 @@ competing-claim tests run concurrently against real PostgreSQL and link mutation
 exercise PostgreSQL transaction locks. The default SQLite test run checks the same
 ownership conflict sequentially.
 
+## Log levels
+
+Each service reads its levels from `Logging:LogLevel` in `appsettings.json`. A cluster overrides them for every
+VeloTime container (APIs, processors, replay lanes, WebUI, migration, topology and bootstrap jobs) with
+`global.logging.logLevel` in the `velotime` chart; each entry becomes a `Logging__LogLevel__<category>` env var,
+which beats `appsettings.json`. Production keeps our own categories and quiets third-party libraries:
+
+```yaml
+global:
+  logging:
+    logLevel:
+      Default: Warning
+      Microsoft.Hosting.Lifetime: Warning   # appsettings.json sets this one to Information
+      VeloTime: Information
+```
+
+The `VeloTime` prefix only covers loggers whose category starts with `VeloTime.`: `ILogger<T>` for types in a
+`VeloTime.*` namespace, and named categories created as `CreateLogger("VeloTime.<Area>.<Name>")`. Name new
+string categories that way, or production drops their information logs.
+
 ## Helm schema migrations
 
 Install or upgrade the **application `velotime` chart** to run Facilities,
