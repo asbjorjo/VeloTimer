@@ -2,7 +2,7 @@ apiVersion: v2
 name: velotime-migration
 description: Velotime data migration jobs
 type: application
-version: 2.5.6
+version: 2.5.7
 appVersion: "2.6.0-alpha.2"
 dependencies:
   - name: velotime-users-migration
