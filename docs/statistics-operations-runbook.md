@@ -104,7 +104,7 @@ Derived rows (entries, samples, hour and total rollups, manual decision reviews)
 
 ### Recompute backlog is old or growing
 
-1. Open the recompute page. If a large job is running and its remaining count keeps falling, the backlog is expected. Wait for it to finish.
+1. Open the recompute page. If a large job is running and its remaining count keeps falling, the backlog is expected. Wait for it to finish. The background lane (the replay processor in production) also logs each finished transponder at Information: `Recomputed transponder … for Configuration (1 request(s)) in …: N passings in C chunk(s), R rows changed; P requests left in this lane` (counted up to 100,000). Live passing steps log the same at Debug only.
 2. If requests are *retrying*, read the last error. The usual cause is that Facilities or Timing is unreachable. Configuration history is read through the shared cache, and on purpose there is no stale fallback (plan §4.3), so a recompute fails while the owner of the history is down. Fix the dependency. The requests then retry on their own.
 3. To retry now instead of waiting for the backoff:
 
