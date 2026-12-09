@@ -30,7 +30,7 @@ public sealed class LoopHealthRenderingTests
         [
             new LoopHealthCurrent(FinishId, "finish", "Finish", Now.AddSeconds(-10), 14, true, 40, 12, 2, 0, Trend),
             new LoopHealthCurrent(StartId, "start", "", null, null, null, 0, 0, 0, 0, Enumerable.Repeat<double?>(null, 12).ToList())
-        ])
+        ], Guid.NewGuid(), "Active", "1.0.0", null, null, AgentHealth.Online)
     ]);
 
     [Theory]
