@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.5.2"></a>
+## [2.5.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.5.2) (2026-12-09)
+
+### Bug Fixes
+
+* **statistics:** recompute long ranges in chunks to bound memory ([d686db6](https://www.github.com/asbjorjo/VeloTimer/commit/d686db69951485256596723097d9d1bed0253217))
+* **statistics:** recompute long ranges in chunks to bound memory ([#381](https://www.github.com/asbjorjo/VeloTimer/issues/381)) ([9cffa0b](https://www.github.com/asbjorjo/VeloTimer/commit/9cffa0bca468f004e68cf1c0a831dea08833d451))
+
 <a name="2.5.1"></a>
 ## [2.5.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.5.1) (2026-12-09)
 
