@@ -162,6 +162,32 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     }
 
     [PostgreSqlStatisticsFact]
+    public async Task AClaimSkipsATransponderAnotherWorkerIsRecomputingInsteadOfWaiting()
+    {
+        await DefineLapAsync();
+        var (busy, free) = (Guid.NewGuid(), Guid.NewGuid());
+        // Oldest first, so the busy transponder's request is first in claim order.
+        await RecordAsync(busy, 0, 20);
+        await RecordAsync(free, 0, 20);
+
+        // Another worker holds the busy transponder's lock, as during a long full-history recompute.
+        await using (var other = Db())
+        {
+            await using var holding = await other.Database.BeginTransactionAsync();
+            await StatisticsLocks.LockTransponderAsync(other, busy, CancellationToken.None);
+
+            var claim = StepAsync();
+            Assert.Same(claim, await Task.WhenAny(claim, Task.Delay(TimeSpan.FromSeconds(10))));
+            Assert.Equal(free, (await claim).TransponderId);
+            Assert.Equal(RecomputeStepOutcome.Idle, (await StepAsync()).Outcome);
+            await holding.RollbackAsync();
+        }
+
+        Assert.Equal(busy, (await StepAsync()).TransponderId);
+        Assert.Equal(RecomputeStepOutcome.Idle, (await StepAsync()).Outcome);
+    }
+
+    [PostgreSqlStatisticsFact]
     public async Task AReplayedPassingNeverWidensARequestBeingRecomputedOrRetrying()
     {
         await DefineLapAsync();
