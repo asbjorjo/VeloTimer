@@ -65,6 +65,19 @@ internal static class ProfilePreferenceEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
+        endpoints.MapGet(ProfilePreferenceRoutes.AdminFacility, GetAdminFacility)
+            .RequireAuthorization()
+            .WithName("GetAdminFacilityPreference")
+            .WithSummary("Get the facility the authenticated user's admin Overview opened last; null when none is saved")
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        endpoints.MapPut(ProfilePreferenceRoutes.AdminFacility, UpdateAdminFacility)
+            .RequireAuthorization()
+            .WithName("UpdateAdminFacilityPreference")
+            .WithSummary("Save or clear (null) the facility the authenticated user's admin Overview opens")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
         endpoints.MapGet(ProfilePreferenceRoutes.SupportedTimeZoneCatalogue, GetTimeZones)
             .RequireAuthorization()
             .WithName("GetSupportedTimeZones")
@@ -298,6 +311,28 @@ internal static class ProfilePreferenceEndpoints
             return InvalidIdentity();
         if (request is null || request.FacilityId == Guid.Empty)
             return PreferenceProblem("Invalid home facility", "Home facility must be a non-empty facility ID, or null to clear it.",
+                ProfilePreferenceErrorCodes.InvalidFacility);
+        return TypedResults.Ok(await preferences.SetAsync(issuer, subject, request.FacilityId, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<AdminFacilityPreferenceDTO>, ProblemHttpResult>> GetAdminFacility(
+        ClaimsPrincipal user, AdminFacilityPreferenceService preferences, CancellationToken cancellationToken)
+    {
+        if (!TryGetIdentity(user, out var issuer, out var subject))
+            return InvalidIdentity();
+        return TypedResults.Ok(await preferences.GetAsync(issuer, subject, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<AdminFacilityPreferenceDTO>, ProblemHttpResult>> UpdateAdminFacility(
+        ClaimsPrincipal user,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] UpdateAdminFacilityPreferenceRequest? request,
+        AdminFacilityPreferenceService preferences,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetIdentity(user, out var issuer, out var subject))
+            return InvalidIdentity();
+        if (request is null || request.FacilityId == Guid.Empty)
+            return PreferenceProblem("Invalid admin facility", "Admin facility must be a non-empty facility ID, or null to clear it.",
                 ProfilePreferenceErrorCodes.InvalidFacility);
         return TypedResults.Ok(await preferences.SetAsync(issuer, subject, request.FacilityId, cancellationToken));
     }

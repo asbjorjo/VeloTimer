@@ -8,6 +8,7 @@ public static class ProfilePreferenceRoutes
     public const string UpdateDisplayPreference = "/api/profiles/me/preferences/display";
     public const string SupportedTimeZoneCatalogue = "/api/profiles/me/preferences/time-zones";
     public const string HomeFacility = "/api/profiles/me/preferences/home-facility";
+    public const string AdminFacility = "/api/profiles/me/preferences/admin-facility";
     public const string UpdateThemeMode = "/api/profiles/me/preferences/display/theme";
 }
 
