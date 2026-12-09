@@ -198,7 +198,16 @@ Additive change to `GET /admin/loop-health`:
 - `LoopHealthCurrent` gains a derived `State` (`Ok`, `Noisy`, `NotSynchronised`, `WeakReads`, `NoPassings`,
   `NoStatus`) so the WebUI does not duplicate the loop health page's rules; the loop health page switches to it too.
 
-### BFF: overview (phases 1 and 3)
+### Phase 1 as built
+
+- Cards load from the existing BFF routes in parallel, each with its own failure handling, so phase 1 needs no
+  composite endpoint; the overview endpoint below moves to phase 3 with the attention list.
+- The loop states stay in the WebUI (`LoopHealthView.State`, shared with the loop health page). Timing derives only the
+  agent `health`, with the options `Timing:AgentOnlineWindow` (5 min) and `Timing:AgentIdleWindow` (1 h).
+- The saved facility is `profiles.admin_facility_preference`, read and written through
+  `/api/profiles/me/preferences/admin-facility` (BFF `/api/profile/preferences/admin-facility`).
+
+### BFF: overview (phase 3)
 
 `GET /api/admin/facilities/{facilityId}/overview` composes the header and the counts: facility, current sport and
 since date, subscription, live timing, active layout, counts of info screens, active notices, derny transponders,
