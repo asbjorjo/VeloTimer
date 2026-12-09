@@ -164,6 +164,13 @@ jobs:
               released=$(git show "origin/master:$chart" | grep -m1 '^version:' || true)
               [ -n "$released" ] && sed -i "s/^version:.*/${released}/" "$chart"
             done
+            # Pin every chart's library dependency to the library version that came across, as
+            # charts-publish.yml does; develop's own Chart.yaml files still pin the older one.
+            LIB_VERSION=$(yq '.version' charts/velotime-library/Chart.yaml)
+            export LIB_VERSION
+            while IFS= read -r file; do
+              yq -i '(.dependencies[] | select(.name == "velotime-library") | .version) = strenv(LIB_VERSION)' "$file"
+            done < <(grep -rl --include=Chart.yaml 'name: velotime-library' charts)
             # Insert master's section above the first older entry in develop's CHANGELOG.
             git show origin/master:CHANGELOG.md | python3 -c '
           import re, sys
