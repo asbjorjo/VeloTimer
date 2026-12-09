@@ -223,8 +223,23 @@ passings (`Statistics:Recompute:Claims=Background`). Where it drains that work (
 `replay.autoscaling.database.enabled` lets KEDA scale it on due background requests) the live processor claims only
 live passings (`Live`), so configuration, admin, migration and replay recomputes never delay riders on track. A
 configuration change or recompute job that does not progress then usually means the background lane is at 0 and KEDA
-cannot read the database: check `kubectl -n velotime describe scaledobject module-statistics-processor-replay` and the
+cannot read the database: check `kubectl -n velotime describe scaledobject velotime-module-statistics-processor-replay` and the
 `-database` TriggerAuthentication's Secret key (`VELOTIMEDB_URI`).
+
+A long range (a full-history recompute of a busy transponder) is rebuilt in chunks of
+`Statistics:Recompute:ChunkPassings` (default 10,000) passings, each widened to whole clusters (runs of passings
+less than a session gap apart), so a step's memory follows the chunk, not the transponder's history. One cluster is
+never split: a transponder that is never away for a session gap (lying next to a loop, a test transponder) forms one
+cluster as long as that stretch. A recompute that still fails with `OutOfMemoryException` usually means such a
+cluster; find its size with:
+
+```sql
+WITH f AS (
+  SELECT time, CASE WHEN time - lag(time) OVER (ORDER BY time) <= interval '30 minutes' THEN 0 ELSE 1 END AS starts
+  FROM statistics.passing_fact WHERE transponder_id = '<transponder id>'),
+g AS (SELECT time, sum(starts) OVER (ORDER BY time) AS cluster FROM f)
+SELECT cluster, count(*) AS passings, min(time), max(time) FROM g GROUP BY cluster ORDER BY passings DESC LIMIT 5;
+```
 
 Inspect requests:
 
