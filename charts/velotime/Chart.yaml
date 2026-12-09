@@ -54,5 +54,5 @@ dependencies:
     version: 0.7.6
     repository: "https://valkey.io/valkey-helm/"
   - name: velotime-library
-    version: 0.2.1
+    version: 0.2.2
     repository: "file://../velotime-library"
