@@ -228,9 +228,6 @@
   <data name="Link" xml:space="preserve"><value>Link</value></data>
   <data name="Unlink" xml:space="preserve"><value>Unlink</value></data>
   <data name="RequestId" xml:space="preserve"><value>Request ID</value></data>
-  <data name="DevelopmentMode" xml:space="preserve"><value>Development Mode</value></data>
-  <data name="DevelopmentModeDescription" xml:space="preserve"><value>Switching to the Development environment displays more detailed error information.</value></data>
-  <data name="DevelopmentModeWarning" xml:space="preserve"><value>The Development environment should not be enabled for deployed applications because it can expose sensitive exception details.</value></data>
   <data name="HostErrorMessage" xml:space="preserve"><value>An error occurred while processing your request.</value></data>
   <data name="TransponderStatus" xml:space="preserve"><value>Transponder status</value></data>
   <data name="RetryStatus" xml:space="preserve"><value>Retry status</value></data>
@@ -654,7 +651,7 @@
   <data name="ThresholdSpeedRange" xml:space="preserve"><value>speed {0} — {1}</value></data>
   <data name="ThresholdSettingsSaved" xml:space="preserve"><value>Settings saved. Historical revalidation runs in the background; existing results may remain unchanged until it finishes.</value></data>
   <data name="RequiredIntermediatePoints" xml:space="preserve"><value>Required intermediate points</value></data>
-  <data name="RequiredIntermediatePointsHelp" xml:space="preserve"><value>Optional. Select points that must be passed between start and finish. They are saved in forward course order; closed courses wrap, and equal start and finish means one full lap. Missing or out-of-order observations make the result invalid; late observations do not repair it.</value></data>
+  <data name="RequiredIntermediatePointsHelp" xml:space="preserve"><value>Optional. Select points that must be passed between start and finish. They are saved in forward course order; closed courses wrap, and equal start and finish means one full lap. Missing or out-of-order observations make the result invalid; late observations do not repair it. With two or more points, choose whether results must pass all of them or at least one.</value></data>
   <data name="RequiredPointsLoading" xml:space="preserve"><value>Loading course points. Your selections are retained.</value></data>
   <data name="RequiredPointsChoosePath" xml:space="preserve"><value>Select a layout and endpoints on one continuous, unambiguous forward course. Equal endpoints require a closed course.</value></data>
   <data name="RequiredPointsNoIntermediates" xml:space="preserve"><value>There are no intermediate points on this path.</value></data>
@@ -665,6 +662,12 @@
   <data name="ClearRequiredPoints" xml:space="preserve"><value>Clear required points</value></data>
   <data name="RequiredPointsInherited" xml:space="preserve"><value>Multi configurations inherit the required intermediate points from their Simple parent.</value></data>
   <data name="RequiredPointsSummary" xml:space="preserve"><value>Required points: {0}</value></data>
+  <data name="RequiredPointsMatch" xml:space="preserve"><value>Results must pass</value></data>
+  <data name="RequiredPointsMatchAll" xml:space="preserve"><value>All selected points, in course order</value></data>
+  <data name="RequiredPointsMatchAny" xml:space="preserve"><value>At least one of the selected points</value></data>
+  <data name="SelectedRequiredPointsAny" xml:space="preserve"><value>Selected points (at least one must be passed)</value></data>
+  <data name="RequiredPointsSummaryAny" xml:space="preserve"><value>Required points (any one of): {0}</value></data>
+  <data name="RequiredPointsAnyOf" xml:space="preserve"><value>Any one of: {0}</value></data>
   <data name="StatisticsStructureLocked" xml:space="preserve"><value>The change conflicts with the current definition. Structural changes, including required points, are locked once this configuration or a dependent Multi has results. Keep the structure unchanged or create a new configuration. Your draft is retained.</value></data>
   <data name="StatisticsEndpointsOutsideLayout" xml:space="preserve"><value>Select start and finish points belonging to the selected facility and layout. Existing endpoint selections have not been cleared.</value></data>
   <data name="StatisticsEntries" xml:space="preserve"><value>Statistics entries</value></data>
@@ -1892,4 +1895,29 @@
   <data name="LiveTimingOffThisFacility" xml:space="preserve"><value>this facility</value></data>
   <data name="LiveTimingOffHelp" xml:space="preserve"><value>The facility has switched off live times for now. Your laps are still recorded and show up in My sessions.</value></data>
   <data name="LiveSquadTimingOff" xml:space="preserve"><value>Live timing off</value></data>
+  <data name="RankingGender" xml:space="preserve"><value>Gender</value></data>
+  <data name="RankingGenderFemale" xml:space="preserve"><value>Women</value></data>
+  <data name="RankingGenderMale" xml:space="preserve"><value>Men</value></data>
+  <data name="RankingGenderUnset" xml:space="preserve"><value>Not set</value></data>
+  <data name="RankingGenderAll" xml:space="preserve"><value>All riders</value></data>
+  <data name="RankingAgeGroup" xml:space="preserve"><value>Age group</value></data>
+  <data name="RankingAgeGroupAll" xml:space="preserve"><value>All ages</value></data>
+  <data name="AgeGroupU17" xml:space="preserve"><value>Under 17</value></data>
+  <data name="AgeGroupJunior" xml:space="preserve"><value>Junior (17–18)</value></data>
+  <data name="AgeGroupU23" xml:space="preserve"><value>Under 23 (19–22)</value></data>
+  <data name="AgeGroupSenior" xml:space="preserve"><value>Senior (23–29)</value></data>
+  <data name="AgeGroupMasters" xml:space="preserve"><value>Masters {0}–{1}</value></data>
+  <data name="AgeGroupOver" xml:space="preserve"><value>Masters {0}+</value></data>
+  <data name="RankingGroupNote" xml:space="preserve"><value>Only riders who have set their gender and birth year appear here, and each time counts at the rider's age in the year it was ridden.</value></data>
+  <data name="RankingGroupNoteSignIn" xml:space="preserve"><value>Sign in and add yours under Account, Privacy.</value></data>
+  <data name="RankingGroupNoteSettings" xml:space="preserve"><value>Add or change yours.</value></data>
+  <data name="RankingProfile" xml:space="preserve"><value>Rankings by gender and age</value></data>
+  <data name="RankingProfileHelp" xml:space="preserve"><value>Optional. Used only to place you in the gender and age group rankings in the Hall of Fame, and only while your statistics are public. Others never see your birth year.</value></data>
+  <data name="RankingBirthYear" xml:space="preserve"><value>Birth year</value></data>
+  <data name="RankingAgeGroupThisYear" xml:space="preserve"><value>This year you ride in {0}.</value></data>
+  <data name="RankingProfileLoadFailed" xml:space="preserve"><value>Your ranking details could not be loaded.</value></data>
+  <data name="RankingProfileSaved" xml:space="preserve"><value>Ranking details saved.</value></data>
+  <data name="RankingProfileSaveFailed" xml:space="preserve"><value>Your ranking details could not be saved. Try again.</value></data>
+  <data name="RankingBirthYearInvalid" xml:space="preserve"><value>Enter a birth year from 1900 to this year, or leave it empty.</value></data>
+  <data name="PrivacyStoredRanking" xml:space="preserve"><value>Your gender and birth year, if you add them, to place you in the gender and age group rankings. Others only see that you appear in a group, never your birth year.</value></data>
 </root>

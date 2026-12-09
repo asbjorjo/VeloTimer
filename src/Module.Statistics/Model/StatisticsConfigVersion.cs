@@ -39,6 +39,7 @@ public class StatisticsConfigVersion
     public Guid CoursePointEnd { get; init; }
     public Guid? RequiredCourseLayoutId { get; init; }
     public Guid[] RequiredCoursePointIds { get; init; } = [];
+    public StatisticsRequiredPointsMatch RequiredCoursePointsMatch { get; init; }
 
     /// <summary>Multi only.</summary>
     public Guid? ParentConfigId { get; init; }

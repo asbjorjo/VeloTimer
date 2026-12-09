@@ -238,7 +238,7 @@ internal sealed class PublicStatisticsDiscovery(
     {
         SimpleStatisticsItemConfig simple => new(config.Id, config.StatisticsItemId,
             StatisticsConfigurationType.Simple, simple.CoursePointStart, simple.CoursePointEnd, null, null, config.MinDuration, config.MaxDuration)
-        { RequiredCoursePoints = simple.RequiredCoursePointIds.Length == 0 ? null : new(simple.RequiredCourseLayoutId, simple.RequiredCoursePointIds.ToArray()) },
+        { RequiredCoursePoints = StatisticsRequiredPointsValidation.ToContract(simple.RequiredCourseLayoutId, simple.RequiredCoursePointIds, simple.RequiredCoursePointsMatch) },
         MultiStatisticsItemConfig multi => new(config.Id, config.StatisticsItemId,
             StatisticsConfigurationType.Multi, null, null, multi.ParentConfigId, multi.Repetitions, config.MinDuration, config.MaxDuration),
         _ => throw new InvalidOperationException("Unknown statistics configuration type.")

@@ -47,6 +47,8 @@ internal static class StatisticsAdministrationEndpoints
             Results.Ok(await service.GetItemsAsync(cancellationToken)));
         statistics.MapGet("/configurations", async (IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.GetConfigurationsAsync(cancellationToken)));
+        statistics.MapGet("/configuration-views", async (IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.GetConfigurationViewsAsync(cancellationToken)));
         statistics.MapGet("/configurations/{id:guid}/versions", async (Guid id, HttpContext http, IStatisticsAdministrationService service,
             CancellationToken cancellationToken) =>
         {

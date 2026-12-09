@@ -1,0 +1,47 @@
+# Gendered and age-grouped rankings
+
+Status: implemented (Hall of Fame). Requested 2026-12-08: "Extend users' stats profile with age and gender to allow
+for gendered and age grouped rankings."
+
+## Decisions
+
+1. **Where the data lives.** `statistics.stats_profile` gets two nullable columns, `birth_year` (integer) and
+   `gender` (`Female` or `Male`, up to 16 characters). Statistics owns the rankings, so the filters stay inside one
+   service and one database; no event or cross-service read is needed. Both start unset (additive migration, no
+   backfill, no recompute).
+2. **Birth year, not birth date.** Rankings only need the year, and a year is less personal data than a date.
+   Accepted from 1900 to the current UTC year.
+3. **Gender categories.** `Female` and `Male`, shown as Women and Men, matching competition categories. Unset riders
+   appear in the open rankings only.
+4. **Age groups (owner pick, 2026-12-08: "UCI style, 10-year masters").** By race age: under 17 (`u17`, 0-16),
+   junior (`junior`, 17-18), under 23 (`u23`, 19-22), senior (`senior`, 23-29), then masters `30-39`, `40-49`,
+   `50-59`, `60-69` and `70+`. The list lives in `RankingGroups.AgeGroups` (Statistics.Interface).
+5. **Race age at the time of the ride.** UCI race age: the UTC year the result ended minus the birth year. A rider's
+   2019 time at race age 39 stays in 30-39 after they turn 40; an all-time board for 40-49 shows only results ridden
+   at 40-49. Lap totals in an age group count only laps ridden at that age.
+6. **Privacy.** Only the rider reads or writes the values (`GET`/`PUT /api/statistics/me/ranking-profile`, BFF
+   `api/me/ranking-profile`). No other route returns them, coaches and admins included. Public boards reveal only
+   that a public rider is in the selected group; private profiles stay out of every board as before. The privacy
+   page lists the data, and the Account → Privacy section explains its use. No consent or cookie change: nothing new
+   is stored in the browser.
+7. **Scope.** The Hall of Fame gets Gender and Age group filters (`gender`, `ageGroup` query parameters on the API,
+   BFF and page URL). Info screen leaderboards and the Results page keep open rankings for now; adding the same
+   filter there reuses `RankingFilter` and `RiderBest.PerRiderAsync(..., ranking:)`.
+
+## Implementation notes
+
+- `RankingFilter` (Statistics.Api) narrows profiles (public, gender, birth year present) and applies race age as a
+  residual filter on each rider's LIMIT 1 probe (`RiderBest`, the Hall of Fame speed probe). The probe keeps its
+  index order: the birth year comes from the outer (rider, facility) row, never from a join inside the probe.
+- Age-grouped lap totals sum `statistics_entry_hour` rows (one per rider-hour) whose UTC year puts the rider in the
+  group, instead of every lap. Gender-only lap totals keep the all-time `statistics_entry_total` rows.
+- Cached boards carry the filter in their key; saving ranking details evicts public leaderboards like a profile
+  change does.
+- Saving ranking details for a user without a statistics profile creates one the way the Statistics processor does
+  for a new owner (public, placeholder name), so the details apply when results arrive.
+
+## Follow-ups (not planned yet)
+
+- Same filters on info screen leaderboard panels and the public Results page.
+- A self-service profile name and visibility editor; today names come from the v1 import or the processor's
+  placeholder.

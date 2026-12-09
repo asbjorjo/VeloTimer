@@ -122,6 +122,76 @@ public sealed class HallOfFameTests
         }
     }
 
+    [Theory]
+    [InlineData("lap")]
+    [InlineData("200m")]
+    public async Task Groups_RankOnlyTheGroupsRidersAtTheirRaceAge(string category) => await AssertGroups(category, postgres: false);
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task PostgreSql_GroupsRankOnlyTheGroupsRidersAtTheirRaceAge()
+    {
+        await AssertGroups("lap", postgres: true);
+        await AssertGroups("200m", postgres: true);
+    }
+
+    /// <summary>
+    /// Gendered and age-grouped boards (docs/ranking-groups-plan.md): only riders with the detail a filter needs, and
+    /// each result at the rider's race age in its UTC year, for times (both probe paths) and lap totals.
+    /// </summary>
+    private static async Task AssertGroups(string category, bool postgres)
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres);
+        var config = Config(ItemName(category));
+        // Race ages in 2026: Anna 46, Carl 36, Dora 42; Anna was 39 in 2019.
+        var anna = Grouped("Anna", RankingGroups.Female, 1980);
+        var bea = Grouped("Bea", RankingGroups.Female, null);
+        var carl = Grouped("Carl", RankingGroups.Male, 1990);
+        var dora = Grouped("Dora", null, 1984);
+        var hidden = Grouped("Hidden", RankingGroups.Female, 1980, isPublic: false);
+        var annaIn2019 = InYear(Entry(config, anna, 8), 2019);
+        await host.SeedAsync(Entry(config, anna, 10), annaIn2019, Entry(config, bea, 9), Entry(config, carl, 11),
+            Entry(config, dora, 12), Entry(config, hidden, 1));
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+
+        async Task<List<(string, double)>> Times(string query) =>
+            (await Get(client, $"category={category}&{query}")).Times.Select(row => (row.ProfileName, row.Duration.TotalSeconds)).ToList();
+        Assert.Equal([("Anna", 8), ("Bea", 9)], await Times("gender=Female"));
+        Assert.Equal([("Carl", 11)], await Times("gender=Male"));
+        Assert.Equal([("Anna", 10)], await Times("gender=Female&ageGroup=40-49"));
+        Assert.Equal([("Anna", 8), ("Carl", 11)], await Times("ageGroup=30-39"));
+        Assert.Equal([("Anna", 10), ("Dora", 12)], await Times($"ageGroup=40-49&facilityId={PublicStatisticsTestHost.Facility}"));
+        Assert.Empty(await Times("ageGroup=junior"));
+        if (postgres)
+        {
+            // Race age is a residual filter on the per-rider LIMIT 1 probes, never a join inside them.
+            var probes = host.Sql.Commands.Select(command => command.Text)
+                .Where(text => text.Contains("date_part('year'", StringComparison.Ordinal) && text.Contains("LIMIT 1", StringComparison.Ordinal)).ToList();
+            Assert.NotEmpty(probes);
+            Assert.All(probes, probe => Assert.DoesNotContain("ROW_NUMBER()", probe, StringComparison.OrdinalIgnoreCase));
+        }
+        // The open board is unchanged by the groups.
+        Assert.Equal(["Anna", "Bea", "Carl", "Dora"], (await Get(client, $"category={category}")).Times.Select(row => row.ProfileName));
+
+        if (category == "lap")
+        {
+            async Task<List<(string, long)>> Laps(string query) =>
+                (await Get(client, $"category=laps&{query}")).Laps.Select(row => (row.ProfileName, row.LapCount)).OrderBy(row => row.ProfileName).ToList();
+            Assert.Equal([("Anna", 2L), ("Bea", 1L)], await Laps("gender=Female"));
+            Assert.Equal([("Anna", 1L), ("Carl", 1L)], await Laps("ageGroup=30-39"));
+            Assert.Equal([("Anna", 1L), ("Dora", 1L)], await Laps("ageGroup=40-49"));
+        }
+    }
+
+    private static StatsProfile Grouped(string name, string? gender, int? birthYear, bool isPublic = true) =>
+        new() { UserId = Guid.NewGuid(), ProfileName = name, IsPublic = isPublic, Gender = gender, BirthYear = birthYear };
+
+    private static StatisticsEntry InYear(StatisticsEntry entry, int year)
+    {
+        entry.TimeStart = entry.TimeStart.AddYears(year - entry.TimeStart.Year);
+        entry.TimeEnd = entry.TimeEnd.AddYears(year - entry.TimeEnd.Year);
+        return entry;
+    }
+
     [Fact]
     public async Task Laps_CountOnlyValidLapsAcrossTransponders() => await AssertLaps(false);
 
@@ -282,6 +352,12 @@ public sealed class HallOfFameTests
     [InlineData("limit=100")]
     [InlineData("sport=")]
     [InlineData("sport=Track-Cycling")]
+    [InlineData("gender=Other")]
+    [InlineData("gender=female")]
+    [InlineData("gender=")]
+    [InlineData("ageGroup=35-39")]
+    [InlineData("ageGroup=")]
+    [InlineData("ageGroup=senior&ageGroup=junior")]
     public async Task RejectsInvalidQueries(string query)
     {
         await using var host = await PublicStatisticsTestHost.CreateAsync();

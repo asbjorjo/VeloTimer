@@ -21,6 +21,49 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.5.0-alpha.5"></a>
+## [2.5.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.5.0-alpha.5) (2026-12-09)
+
+### Bug Fixes
+
+* **charts:** run the WebUI as Production by default ([#376](https://www.github.com/asbjorjo/VeloTimer/issues/376)) ([3a5ec88](https://www.github.com/asbjorjo/VeloTimer/commit/3a5ec88454cf2c8e24fb97fb902bf3c954a6ce23))
+* **displays:** keep public screens up when the Access lookup times out ([#375](https://www.github.com/asbjorjo/VeloTimer/issues/375)) ([a4550c6](https://www.github.com/asbjorjo/VeloTimer/commit/a4550c67f9c395c0d6fe5f900ee56f4227dc5f38))
+
+<a name="2.5.0-alpha.4"></a>
+## [2.5.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.5.0-alpha.4) (2026-12-08)
+
+### Features
+
+* **webui:** resolve statistics configuration names in the BFF ([#374](https://www.github.com/asbjorjo/VeloTimer/issues/374)) ([f3e6a6d](https://www.github.com/asbjorjo/VeloTimer/commit/f3e6a6d0977f88153a53a142fba4badc7b986bf4))
+
+<a name="2.5.0-alpha.3"></a>
+## [2.5.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.5.0-alpha.3) (2026-12-08)
+
+### Bug Fixes
+
+* **webui:** show names in admin id selects ([#373](https://www.github.com/asbjorjo/VeloTimer/issues/373)) ([479f688](https://www.github.com/asbjorjo/VeloTimer/commit/479f68861c848e171bdedf1affebe47e712f3f1f))
+
+<a name="2.5.0-alpha.2"></a>
+## [2.5.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.5.0-alpha.2) (2026-12-08)
+
+### Bug Fixes
+
+* **webui:** show names in statistics configuration editor selects ([#372](https://www.github.com/asbjorjo/VeloTimer/issues/372)) ([5aedd7f](https://www.github.com/asbjorjo/VeloTimer/commit/5aedd7f4057bfe4a8a2c007120e082bd062b33e7))
+
+<a name="2.5.0-alpha.1"></a>
+## [2.5.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.5.0-alpha.1) (2026-12-08)
+
+### Features
+
+* **statistics:** rank the Hall of Fame by gender and age group ([#370](https://www.github.com/asbjorjo/VeloTimer/issues/370)) ([0d8bd64](https://www.github.com/asbjorjo/VeloTimer/commit/0d8bd64463a6e0314e5ecd7332fc644da95fc86a))
+
+<a name="2.5.0-alpha.0"></a>
+## [2.5.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.5.0-alpha.0) (2026-12-08)
+
+### Features
+
+* **statistics:** let required intermediate points match all or any ([#369](https://www.github.com/asbjorjo/VeloTimer/issues/369)) ([80e2436](https://www.github.com/asbjorjo/VeloTimer/commit/80e2436accca91ed661997a80b896a315641b380))
+
 <a name="2.4.0"></a>
 ## [2.4.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.4.0) (2026-12-08)
 

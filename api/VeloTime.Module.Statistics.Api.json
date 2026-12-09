@@ -172,7 +172,7 @@
         "tags": [
           "Statistics"
         ],
-        "summary": "Get ten all-time public personal bests or lap totals; quantities use SI units",
+        "summary": "Get ten all-time public personal bests or lap totals, optionally for one gender category (Female, Male) and age group (race age in the result's year); quantities use SI units",
         "operationId": "GetHallOfFame",
         "parameters": [
           {
@@ -191,6 +191,20 @@
           },
           {
             "name": "sport",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ageGroup",
             "in": "query",
             "schema": {
               "type": "string"
@@ -2352,6 +2366,88 @@
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/me/ranking-profile": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get the signed-in rider's birth year and gender category for rankings; both null when unset",
+        "operationId": "GetOwnRankingProfile",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingProfileDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Replace the signed-in rider's birth year and gender category for rankings; null clears a value",
+        "operationId": "SaveOwnRankingProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RankingProfileDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingProfileDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         },
         "security": [
@@ -4961,6 +5057,28 @@
           }
         }
       },
+      "RankingProfileDTO": {
+        "required": [
+          "birthYear",
+          "gender"
+        ],
+        "type": "object",
+        "properties": {
+          "birthYear": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "gender": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "RecomputeBacklogDTO": {
         "required": [
           "transponderRequests",
@@ -6446,8 +6564,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "match": {
+            "$ref": "#/components/schemas/StatisticsRequiredPointsMatch"
           }
         }
+      },
+      "StatisticsRequiredPointsMatch": {
+        "type": "integer"
       },
       "StatsProfileResponse": {
         "required": [

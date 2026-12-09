@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Primitives;
 using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
+using VeloTime.WebUI.Mud.Access;
 using VeloTime.WebUI.Mud.Client.Components.Displays;
 using VeloTime.WebUI.Mud.Components.Displays;
 using VeloTime.WebUI.Mud.Displays;
@@ -51,10 +52,12 @@ internal static class DisplayScreenEndpoints
 
     internal static void MapDisplayScreenEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet(ScreenRoute, Screen).AllowAnonymous().ExcludeFromDescription();
-        endpoints.MapGet(BasicScreenRoute, BasicScreen).AllowAnonymous().ExcludeFromDescription();
-        endpoints.MapGet(BasicScreenPageRoute, BasicScreenPage).AllowAnonymous().ExcludeFromDescription();
-        var bff = endpoints.MapGroup("/bff/displays").AllowAnonymous().ExcludeFromDescription();
+        // Public screens never use the viewer's grants: a signed-in browser must not make them wait on Access.
+        endpoints.MapGet(ScreenRoute, Screen).AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
+        endpoints.MapGet(BasicScreenRoute, BasicScreen).AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
+        endpoints.MapGet(BasicScreenPageRoute, BasicScreenPage).AllowAnonymous().ExcludeFromDescription()
+            .WithMetadata(SkipAccessClaimsMetadata.Instance);
+        var bff = endpoints.MapGroup("/bff/displays").AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
         bff.MapGet("/{slug}/content", Content);
         bff.MapGet("/{slug}/frame", Frame);
         bff.MapGet("/assets/{id:guid}", Asset);
@@ -84,7 +87,8 @@ internal static class DisplayScreenEndpoints
         var fromLastGood = false;
         DisplayContentReader.ContentResult result;
         try { result = await reader.ReadContentAsync(slug, null, ct); }
-        catch (Exception e) when (Dependency(e, http) && lastGood?.Get(slug) is { } stale)
+        // Any failure, not only a dependency's: a public screen always falls back to its last good view.
+        catch (Exception e) when (!http.RequestAborted.IsCancellationRequested && lastGood?.Get(slug) is { } stale)
         {
             // Public screens show stale data rather than an unavailable page; the next refresh tries Displays again.
             http.RequestServices.GetService<ILoggerFactory>()?.CreateLogger(typeof(DisplayScreenEndpoints))
@@ -92,8 +96,10 @@ internal static class DisplayScreenEndpoints
             result = new(DisplayContentReader.Outcome.Ok, null, [], stale);
             fromLastGood = true;
         }
-        catch (Exception e) when (Dependency(e, http))
+        catch (Exception e) when (!http.RequestAborted.IsCancellationRequested)
         {
+            http.RequestServices.GetService<ILoggerFactory>()?.CreateLogger(typeof(DisplayScreenEndpoints))
+                .LogWarning(e, "Displays read for screen {Slug} failed and no last good content is kept; rendering the retry page.", slug);
             return await Html(http, StatusCodes.Status503ServiceUnavailable, await Render<DisplayScreenMessage>(http, new()
             {
                 [nameof(DisplayScreenMessage.Language)] = BrowserLanguage(http),

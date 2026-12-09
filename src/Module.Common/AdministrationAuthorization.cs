@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -151,6 +152,12 @@ public interface IAccessSnapshotSource
 /// Merges the realm-role snapshot with the user's Access grants. Grants are cached per user for 30 seconds in the
 /// shared module cache when the host has one (Access evicts on change, the backplane reaches every replica), otherwise
 /// in memory; a request reuses its first answer.
+/// <para>
+/// Access being slow or down never fails the caller's request: a load gets <see cref="LoadBudget"/>, after which the
+/// user's last good grants (kept in process for <see cref="LastGoodLifetime"/>) or no grants are used. After a
+/// transient failure the process stops asking Access for <see cref="FailureBackoff"/>, so a stalled Access costs one
+/// request a short wait instead of every request the full HTTP resilience budget.
+/// </para>
 /// </summary>
 public sealed class AccessSnapshotResolver(
     IAccessSnapshotSource source,
@@ -160,6 +167,13 @@ public sealed class AccessSnapshotResolver(
     ILogger<AccessSnapshotResolver> logger) : IAccessSnapshotResolver
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(30);
+    /// <summary>How long one snapshot load may take before the request carries on without it.</summary>
+    public static readonly TimeSpan LoadBudget = TimeSpan.FromSeconds(3);
+    /// <summary>How long a user's last good grants stand in while Access cannot answer.</summary>
+    public static readonly TimeSpan LastGoodLifetime = TimeSpan.FromMinutes(5);
+    /// <summary>How long the process skips Access after a timeout or an unreachable Access.</summary>
+    public static readonly TimeSpan FailureBackoff = TimeSpan.FromSeconds(15);
+    internal const string BackoffKey = "velotime:access:snapshot:backoff";
     private static readonly object ItemKey = new();
 
     public Task<AccessSnapshotDTO> GetAsync(ClaimsPrincipal user, CancellationToken cancellationToken) =>
@@ -190,25 +204,67 @@ public sealed class AccessSnapshotResolver(
     private async Task<AccessSnapshotDTO> LoadCachedAsync(ClaimsPrincipal user, string subject, CancellationToken cancellationToken)
     {
         var key = Guid.TryParse(subject, out var id) ? AccessCacheKeys.Snapshot(id) : $"velotime:access:snapshot:v1:{subject}";
+        var lastGoodKey = $"{key}:last-good";
         try
         {
-            if (!source.Cacheable) return await source.LoadAsync(user, cancellationToken);
+            if (!source.Cacheable) return await LoadWithinBudgetAsync(user, cancellationToken);
+            AccessSnapshotDTO grants;
             if (services.GetService<HybridCache>() is { } hybrid)
-                return await hybrid.GetOrCreateAsync(key, (source, user), static async (state, ct) => await state.source.LoadAsync(state.user, ct),
+                grants = await hybrid.GetOrCreateAsync(key, (resolver: this, user),
+                    static async (state, ct) => await state.resolver.LoadWithinBudgetAsync(state.user, ct),
                     new HybridCacheEntryOptions { Expiration = Lifetime, LocalCacheExpiration = Lifetime },
                     [AccessCacheKeys.SnapshotTag], cancellationToken);
-            return await memory.GetOrCreateAsync(key, async entry =>
-            {
-                entry.AbsoluteExpirationRelativeToNow = Lifetime;
-                return await source.LoadAsync(user, cancellationToken);
-            }) ?? AccessSnapshotDTO.Empty(id);
+            else
+                grants = await memory.GetOrCreateAsync(key, async entry =>
+                {
+                    entry.AbsoluteExpirationRelativeToNow = Lifetime;
+                    return await LoadWithinBudgetAsync(user, cancellationToken);
+                }) ?? AccessSnapshotDTO.Empty(id);
+            memory.Set(lastGoodKey, grants, LastGoodLifetime);
+            return grants;
         }
         catch (AccessSnapshotUnavailableException exception)
         {
-            // Fail closed: no grants until Access answers again. Nothing is cached, so the next check retries.
+            if (source.Cacheable && memory.TryGetValue(lastGoodKey, out AccessSnapshotDTO? lastGood) && lastGood is not null)
+            {
+                logger.LogWarning(exception, "Access snapshot unavailable; using the user's last good grants for this request.");
+                return lastGood;
+            }
+            // Fail closed: no grants until Access answers again. Nothing is cached, so a later check retries.
             logger.LogWarning(exception, "Access snapshot unavailable; denying grant-based permissions for this request.");
             return AccessSnapshotDTO.Empty(id);
         }
+    }
+
+    /// <summary>
+    /// One load from the source, bounded by <see cref="LoadBudget"/>. Timeouts and transient failures start the
+    /// process-wide <see cref="FailureBackoff"/>; during it loads fail at once.
+    /// </summary>
+    private async Task<AccessSnapshotDTO> LoadWithinBudgetAsync(ClaimsPrincipal user, CancellationToken cancellationToken)
+    {
+        if (source.Cacheable && memory.TryGetValue(BackoffKey, out _))
+            throw new AccessSnapshotUnavailableException("Access failed moments ago; not asking again yet.", transient: true);
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(LoadBudget);
+        try
+        {
+            return await source.LoadAsync(user, budget.Token);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            StartBackoff();
+            throw new AccessSnapshotUnavailableException($"Access did not answer within {LoadBudget.TotalSeconds:0} s.", exception, transient: true);
+        }
+        catch (AccessSnapshotUnavailableException exception) when (exception.Transient)
+        {
+            StartBackoff();
+            throw;
+        }
+    }
+
+    private void StartBackoff()
+    {
+        if (source.Cacheable) memory.Set(BackoffKey, true, FailureBackoff);
     }
 
     private static AccessSnapshotDTO Copy(AccessSnapshotDTO snapshot) => new()
@@ -219,7 +275,13 @@ public sealed class AccessSnapshotResolver(
     };
 }
 
-public sealed class AccessSnapshotUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class AccessSnapshotUnavailableException(string message, Exception? inner = null, bool transient = false) : Exception(message, inner)
+{
+    public AccessSnapshotUnavailableException(string message, bool transient) : this(message, null, transient) { }
+
+    /// <summary>Access itself could not answer (timeout, unreachable, 5xx), as opposed to refusing this user.</summary>
+    public bool Transient { get; } = transient;
+}
 
 /// <summary>Asks Access for the caller's grants with the caller's own bearer token (module APIs).</summary>
 public sealed class HttpAccessSnapshotSource(IHttpClientFactory clients, IHttpContextAccessor accessor) : IAccessSnapshotSource
@@ -248,17 +310,21 @@ public static class AccessSnapshotHttp
         {
             using var response = await client.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
-                throw new AccessSnapshotUnavailableException($"Access answered {(int)response.StatusCode}.");
+                throw new AccessSnapshotUnavailableException($"Access answered {(int)response.StatusCode}.",
+                    transient: (int)response.StatusCode >= 500 || response.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests);
             var snapshot = await response.Content.ReadFromJsonAsync<AccessSnapshotDTO>(cancellationToken)
                            ?? throw new AccessSnapshotUnavailableException("Access returned no snapshot.");
             if (snapshot.UserId != userId) throw new AccessSnapshotUnavailableException("Access returned another user's snapshot.");
             return snapshot;
         }
-        catch (HttpRequestException exception) { throw new AccessSnapshotUnavailableException("Access unreachable.", exception); }
+        catch (AccessSnapshotUnavailableException) { throw; }
         catch (JsonException exception) { throw new AccessSnapshotUnavailableException("Access returned an unreadable snapshot.", exception); }
-        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception exception)
         {
-            throw new AccessSnapshotUnavailableException("Access timed out.", exception);
+            // HttpRequestException, timeouts, and the resilience pipeline's own rejections (Polly's
+            // TimeoutRejectedException and BrokenCircuitException derive from neither of the above).
+            throw new AccessSnapshotUnavailableException("Access unreachable or timed out.", exception, transient: true);
         }
     }
 }

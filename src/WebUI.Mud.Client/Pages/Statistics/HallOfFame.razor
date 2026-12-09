@@ -22,7 +22,36 @@
                 <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.PickerName(L)</MudSelectItem>
             }
         </MudSelect>
+        <MudSelect T="string" InputId="hall-of-fame-gender" Value="@(_request.Gender ?? "")" ValueChanged="GenderChanged"
+                   Label="@L["RankingGender"]" Variant="Variant.Outlined" Dense="true">
+            <MudSelectItem T="string" Value="@string.Empty">@L["RankingGenderAll"]</MudSelectItem>
+            @foreach (var gender in RankingGroups.Genders)
+            {
+                <MudSelectItem T="string" Value="@gender">@L[$"RankingGender{gender}"]</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="string" InputId="hall-of-fame-age-group" Value="@(_request.AgeGroup ?? "")" ValueChanged="AgeGroupChanged"
+                   Label="@L["RankingAgeGroup"]" Variant="Variant.Outlined" Dense="true">
+            <MudSelectItem T="string" Value="@string.Empty">@L["RankingAgeGroupAll"]</MudSelectItem>
+            @foreach (var group in RankingGroups.AgeGroups)
+            {
+                <MudSelectItem T="string" Value="@group.Slug">@AgeGroupLabel(group)</MudSelectItem>
+            }
+        </MudSelect>
     </FilterBar>
+    @if (_request.Gender is not null || _request.AgeGroup is not null)
+    {
+        <MudText Typo="Typo.body2" Class="vt-muted mb-2" data-testid="ranking-group-note">
+            @L["RankingGroupNote"]&#32;@if (!_signedIn)
+            {
+                <span>@L["RankingGroupNoteSignIn"]</span>
+            }
+            else
+            {
+                <MudLink Href="/profile?tab=privacy">@L["RankingGroupNoteSettings"]</MudLink>
+            }
+        </MudText>
+    }
     @if (_invalidSelection)
     {
         <MudAlert Severity="Severity.Warning" role="alert" Class="mb-4">
@@ -90,13 +119,21 @@
     private int _selectionVersion;
     private string? _lastHandledUri;
 
-    private readonly record struct HallOfFameCacheKey(string Category, string Facility);
+    private readonly record struct HallOfFameCacheKey(string Category, string Scope);
+    private bool _signedIn;
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private sealed class HallOfFameCacheEntry
     {
         public bool Loading { get; set; } = true;
         public bool Failed { get; set; }
         public HallOfFameView? Results { get; set; }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthenticationState is not null)
+            _signedIn = (await AuthenticationState).User.Identity?.IsAuthenticated == true;
     }
 
     protected override Task OnParametersSetAsync()
@@ -132,6 +169,7 @@
 
         var facilities = EnsureFacilitiesLoadedAsync();
         var preload = request.FacilityId.HasValue ? Task.CompletedTask : PreloadAsync(null);
+
         await facilities;
         if (!_disposed && selectionVersion == _selectionVersion)
         {
@@ -209,11 +247,12 @@
 
     private Task PreloadAsync(Guid? facilityId)
     {
-        var facilityKey = FacilityKey(facilityId);
+        var facilityKey = ScopeKey(facilityId, _request.Gender, _request.AgeGroup);
         if (_preloads.TryGetValue(facilityKey, out var existing)) return existing;
 
+        var (gender, ageGroup) = (_request.Gender, _request.AgeGroup);
         var loads = _categories
-            .Select(category => LoadCategoryAsync(category, facilityId))
+            .Select(category => LoadCategoryAsync(category, facilityId, gender, ageGroup))
             .ToArray();
         var preload = Task.WhenAll(loads);
         _preloads.Add(facilityKey, preload);
@@ -222,18 +261,18 @@
 
     private Task RetryCategoryAsync(string category) =>
         GetState(category)?.Failed == true
-            ? LoadCategoryAsync(category, _request.FacilityId)
+            ? LoadCategoryAsync(category, _request.FacilityId, _request.Gender, _request.AgeGroup)
             : Task.CompletedTask;
 
-    private async Task LoadCategoryAsync(string category, Guid? facilityId)
+    private async Task LoadCategoryAsync(string category, Guid? facilityId, string? gender, string? ageGroup)
     {
-        var key = CacheKey(category, facilityId);
+        var key = new HallOfFameCacheKey(category, ScopeKey(facilityId, gender, ageGroup));
         var state = new HallOfFameCacheEntry();
         _cache[key] = state;
         try
         {
             state.Results = await Statistics.GetHallOfFameAsync(
-                new HallOfFameRequest(category, facilityId, _sport), _lifetime.Token);
+                new HallOfFameRequest(category, facilityId, _sport, gender, ageGroup), _lifetime.Token);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception exception) when (IsExpectedLoadFailure(exception))
@@ -252,8 +291,13 @@
     private static bool IsExpectedLoadFailure(Exception exception) =>
         exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException or InvalidDataException;
 
-    private static HallOfFameCacheKey CacheKey(string category, Guid? facilityId) =>
-        new(category, FacilityKey(facilityId));
+    private HallOfFameCacheKey CacheKey(string category, Guid? facilityId) =>
+        new(category, ScopeKey(facilityId, _request.Gender, _request.AgeGroup));
+
+    private static string ScopeKey(Guid? facilityId, string? gender, string? ageGroup) =>
+        $"{FacilityKey(facilityId)}|{gender}|{ageGroup}";
+
+    private string AgeGroupLabel(AgeGroup group) => AgeGroupLabels.Label(L, group);
 
     private static string FacilityKey(Guid? facilityId) => facilityId?.ToString("N") ?? "all";
 
@@ -262,7 +306,7 @@
         if (index >= 0 && index < _categories.Count && index != _tabIndex)
         {
             _tabIndex = index;
-            Navigate(_categories[index], _request.FacilityId?.ToString("D"));
+            Navigate(_categories[index], _request.FacilityId?.ToString("D"), _request.Gender, _request.AgeGroup);
         }
     }
 
@@ -273,12 +317,21 @@
         _ => category
     };
 
-    private void FacilityChanged(string value) => Navigate(_request.Category, string.IsNullOrEmpty(value) ? null : value);
+    private void FacilityChanged(string value) =>
+        Navigate(_request.Category, string.IsNullOrEmpty(value) ? null : value, _request.Gender, _request.AgeGroup);
 
-    private void Navigate(string category, string? facilityId)
+    private void GenderChanged(string value) =>
+        Navigate(_request.Category, _request.FacilityId?.ToString("D"), string.IsNullOrEmpty(value) ? null : value, _request.AgeGroup);
+
+    private void AgeGroupChanged(string value) =>
+        Navigate(_request.Category, _request.FacilityId?.ToString("D"), _request.Gender, string.IsNullOrEmpty(value) ? null : value);
+
+    private void Navigate(string category, string? facilityId, string? gender, string? ageGroup)
     {
         var query = new Dictionary<string, string?> { ["tab"] = category };
         if (!string.IsNullOrEmpty(facilityId)) query["facilityId"] = facilityId;
+        if (!string.IsNullOrEmpty(gender)) query["gender"] = gender;
+        if (!string.IsNullOrEmpty(ageGroup)) query["ageGroup"] = ageGroup;
         Navigation.NavigateTo(QueryHelpers.AddQueryString("/hall-of-fame", query));
     }
 

@@ -391,6 +391,12 @@ uses the existing server implementations during prerendering/server execution an
 the HTTP implementations when WebAssembly runs. Access and refresh tokens are not
 serialized into browser authentication state.
 
+The Helm chart runs the WebUI as `Production` (`webui.environment`): errors go to `/Error` instead of the
+developer exception page, and HSTS is sent. A cluster may set `Development` for the access token debug page. TLS ends
+at the gateway, so the chart sets `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` and the WebUI takes the scheme from
+`X-Forwarded-Proto`; without it, sign-in redirects would go to `http://`. The domain APIs and processors set no
+environment and run as `Production`.
+
 Public reads:
 
 * `GET /api/facilities`
@@ -503,6 +509,11 @@ across linked transponders and configurations. Rows contain profile name, time,
 speed, and the winning result's facility. Only valid entries linked to currently
 public profiles qualify. Equal durations use earliest completion, then entry ID.
 
+Gender and Age group selectors narrow every tab to riders who set those details
+under Account → Privacy (`/hall-of-fame?gender=Female&ageGroup=40-49`). An age
+group counts each result at the rider's race age in the year it was ridden; see
+[docs/ranking-groups-plan.md](docs/ranking-groups-plan.md).
+
 Lap count aggregates valid completed **Lap statistics entries**, not raw passings
 or overlapping distance-event results. Rows show profile name, lap count, and
 total distance, without facility names. Distance is count multiplied by the
@@ -526,8 +537,10 @@ retain their contracts. See the [public API contract](api/statistics-public-cont
 The Today page ranks today's public riders by lap count or distance through the anonymous BFF route
 `GET /api/statistics/lap-totals?from=...&facilityId=...&measure=laps|distance&limit=...`
 (facility optional), which forwards to the Statistics lap-totals query for that facility or
-`/api/statistics/public/lap-totals` across all facilities. Windows running up to now are reused for
-`Statistics:PublicLiveTotalsCacheSeconds` (default 15).
+`/api/statistics/public/lap-totals` across all facilities. Today's best results and activity summary are also read with
+an open end. Windows running up to now are reused for `Statistics:PublicLiveTotalsCacheSeconds` (default 15) by lap
+totals, best results and activity, so every open Today page shares one query per interval. The BFF also caches the
+statistics item distances it uses to order best results (30 s, evicted by definition edits).
 
 Cookie-authenticated operations:
 
@@ -613,6 +626,9 @@ Interactive Auto/BFF infrastructure. Navigation and direct URLs enforce module r
   items, Simple coursepoint configurations, and Multi repetition configurations.
   Definitions with dependencies cannot be deleted. Recorded results prevent changes
   to timing semantics; create a new definition instead. Descriptive edits are allowed.
+  The page reads `/api/admin/statistics/configuration-views`: each configuration with its
+  facility, layout and coursepoint names, resolved by the BFF from Facilities layout data
+  cached under the Facilities relationships tag.
 * `/transponders` lets a signed-in user register a MyLaps X2 code, list their own
   ownership periods, end an active period, or permanently delete a selected period.
   Registration has an editable start date (today by default) and an optional end

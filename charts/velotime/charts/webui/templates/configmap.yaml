@@ -3,8 +3,10 @@ kind: ConfigMap
 metadata:
   name: {{ .Release.Name }}-{{ .Chart.Name }}
 data:
-  ASPNETCORE_ENVIRONMENT: Development
-  DOTNET_ENVIRONMENT: Development
+  ASPNETCORE_ENVIRONMENT: {{ .Values.environment | default "Production" | quote }}
+  DOTNET_ENVIRONMENT: {{ .Values.environment | default "Production" | quote }}
+  # The gateway terminates TLS: trust its X-Forwarded-Proto/For so sign-in redirects, cookies and HSTS see https.
+  ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
   services__module-facilities-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "facilities")}}
   services__module-statistics-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "statistics")}}
   services__module-profiles-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "profiles")}}

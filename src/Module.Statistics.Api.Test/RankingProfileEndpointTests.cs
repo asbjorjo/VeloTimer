@@ -1,0 +1,108 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using VeloTime.Module.Statistics.Interface.Data;
+using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Storage;
+
+namespace VeloTime.Module.Statistics.Api.Test;
+
+/// <summary>The rider's own ranking details (docs/ranking-groups-plan.md): only the rider reads or writes them.</summary>
+public sealed class RankingProfileEndpointTests(StatisticsApiFactory factory) : IClassFixture<StatisticsApiFactory>, IAsyncLifetime
+{
+    private const string Path = "/api/statistics/me/ranking-profile";
+
+    public Task InitializeAsync() => factory.InitializeDatabaseAsync();
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    [Fact]
+    public async Task Save_CreatesAMissingProfileAndOnlyTheRiderReadsIt()
+    {
+        var rider = Guid.NewGuid();
+        using var client = Client(rider);
+        Assert.Equal(new RankingProfileDTO(null, null), await client.GetFromJsonAsync<RankingProfileDTO>(Path));
+
+        using var saved = await client.PutAsJsonAsync(Path, new RankingProfileDTO(1980, RankingGroups.Female));
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using var read = await client.GetAsync(Path);
+        Assert.Equal("no-store", read.Headers.CacheControl?.ToString());
+        Assert.Equal(new RankingProfileDTO(1980, RankingGroups.Female), await read.Content.ReadFromJsonAsync<RankingProfileDTO>());
+
+        // A new profile gets what the processor gives a new owner: public, placeholder name.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var profile = await scope.ServiceProvider.GetRequiredService<StatisticsDbContext>()
+                .Set<StatsProfile>().AsNoTracking().SingleAsync(profile => profile.UserId == rider);
+            Assert.True(profile.IsPublic);
+            Assert.Equal((1980, RankingGroups.Female), (profile.BirthYear!.Value, profile.Gender));
+        }
+
+        using var other = Client(Guid.NewGuid());
+        Assert.Equal(new RankingProfileDTO(null, null), await other.GetFromJsonAsync<RankingProfileDTO>(Path));
+
+        // Null clears a value; the name and visibility stay.
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(Path, new RankingProfileDTO(null, RankingGroups.Female))).StatusCode);
+        Assert.Equal(new RankingProfileDTO(null, RankingGroups.Female), await client.GetFromJsonAsync<RankingProfileDTO>(Path));
+    }
+
+    [Fact]
+    public async Task Save_KeepsAnExistingProfilesNameAndVisibility()
+    {
+        var rider = Guid.NewGuid();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            storage.Add(new StatsProfile { UserId = rider, ProfileName = "Kept", IsPublic = false });
+            await storage.SaveChangesAsync();
+        }
+        using var client = Client(rider);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(Path, new RankingProfileDTO(1990, RankingGroups.Male))).StatusCode);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var profile = await scope.ServiceProvider.GetRequiredService<StatisticsDbContext>()
+                .Set<StatsProfile>().AsNoTracking().SingleAsync(profile => profile.UserId == rider);
+            Assert.Equal(("Kept", false, 1990, RankingGroups.Male), (profile.ProfileName, profile.IsPublic, profile.BirthYear!.Value, profile.Gender));
+        }
+    }
+
+    [Fact]
+    public async Task PostgreSql_RejectsAnUnknownGenderInTheDatabase()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+        if (!storage.Database.IsNpgsql()) return;
+        storage.Add(new StatsProfile { UserId = Guid.NewGuid(), ProfileName = "Unchecked", Gender = "Other" });
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(() => storage.SaveChangesAsync());
+        Assert.Contains("ck_stats_profile_gender", exception.InnerException?.Message);
+    }
+
+    [Theory]
+    [InlineData(1899, null)]
+    [InlineData(3000, null)]
+    [InlineData(null, "Other")]
+    [InlineData(null, "female")]
+    [InlineData(null, "")]
+    public async Task Save_RejectsInvalidValues(int? birthYear, string? gender)
+    {
+        using var client = Client(Guid.NewGuid());
+        using var response = await client.PutAsJsonAsync(Path, new RankingProfileDTO(birthYear, gender));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RequiresARiderSubject()
+    {
+        // The test handler signs in a non-UUID subject without the header, like a service account.
+        using var service = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Forbidden, (await service.GetAsync(Path)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await service.PutAsJsonAsync(Path, new RankingProfileDTO(1980, null))).StatusCode);
+    }
+
+    private HttpClient Client(Guid subject)
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Subject", subject.ToString());
+        return client;
+    }
+}

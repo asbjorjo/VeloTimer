@@ -282,7 +282,7 @@ internal static class StatsProfileEndpoints
     /// The change itself is durable; an eviction failure is logged and the leaderboards catch up when
     /// their entries expire.
     /// </summary>
-    private static async Task EvictPublicLeaderboardsAsync(HybridCache cache, ICacheInvalidationOperations invalidation,
+    internal static async Task EvictPublicLeaderboardsAsync(HybridCache cache, ICacheInvalidationOperations invalidation,
         ILoggerFactory loggerFactory)
     {
         var logger = loggerFactory.CreateLogger("StatsProfiles");

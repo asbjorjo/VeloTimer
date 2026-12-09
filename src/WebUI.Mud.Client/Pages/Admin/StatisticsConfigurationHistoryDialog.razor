@@ -114,7 +114,9 @@
             values.Add((L["StartCoursepoint"], PointName(version.CoursePointStart)));
             values.Add((L["EndCoursepoint"], PointName(version.CoursePointEnd)));
             values.Add((L["ConfigurationVersionRequiredPoints"], version.RequiredCoursePoints?.CoursePointIds is { Count: > 0 } required
-                ? string.Join(", ", required.Select(id => PointName(id))) : L["None"]));
+                ? version.RequiredCoursePoints.Match == StatisticsRequiredPointsMatch.Any && required.Count > 1
+                    ? L["RequiredPointsAnyOf", string.Join(", ", required.Select(id => PointName(id)))]
+                    : string.Join(", ", required.Select(id => PointName(id))) : L["None"]));
         }
         else
         {

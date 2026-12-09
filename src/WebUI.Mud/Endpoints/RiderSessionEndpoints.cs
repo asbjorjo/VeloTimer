@@ -19,6 +19,19 @@ internal static class RiderSessionEndpoints
         // The live stream (docs/live-rider-feed-plan.md phase 2): relays the Statistics API's events to the browser.
         me.MapGet("/live", (HttpContext http, [FromServices] IRiderLiveService live, CancellationToken cancellationToken) =>
             RelayAsync(http, live.OpenAsync(null, cancellationToken), cancellationToken));
+        // Ranking details (docs/ranking-groups-plan.md): the rider's own birth year and gender category.
+        me.MapGet("/ranking-profile", async (HttpContext http, [FromServices] IRankingProfileService ranking, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await ranking.GetAsync(cancellationToken));
+        });
+        me.MapPut("/ranking-profile", async (RankingProfileDTO request, [FromServices] IRankingProfileService ranking, CancellationToken cancellationToken) =>
+        {
+            if (!RankingGroups.IsBirthYear(request.BirthYear, DateTime.UtcNow.Year) ||
+                request.Gender is not null && !RankingGroups.IsGender(request.Gender))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["profile"] = ["Enter a valid birth year and gender category, or leave them empty."] });
+            return Results.Ok(await ranking.SaveAsync(request, cancellationToken));
+        });
         me.MapPut("/session-items", async (RiderSessionItemsDTO request, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
             Results.Ok(new RiderSessionItemsDTO(await sessions.SaveSelectedItemsAsync(request.StatisticsItemIds ?? [], cancellationToken))));
 

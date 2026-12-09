@@ -164,6 +164,56 @@ public sealed class StatisticsRequiredPointsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AnyMatch_RoundTripsIsPreservedAndChangesEveryVersionWithoutAnEffectiveDate()
+    {
+        var request = Request(points[1], points[3]) with
+        {
+            RequiredCoursePoints = new(layouts.Id, [points[1], points[3]]) { Match = StatisticsRequiredPointsMatch.Any }
+        };
+        var config = await Create(request);
+        Assert.Equal(StatisticsRequiredPointsMatch.Any, config.RequiredCoursePoints!.Match);
+        var listed = await client.GetFromJsonAsync<List<StatisticsConfigurationDTO>>(Root);
+        Assert.Equal(StatisticsRequiredPointsMatch.Any, Assert.Single(listed!).RequiredCoursePoints!.Match);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var service = scope.ServiceProvider.GetRequiredService<StatisticsService>();
+            Assert.Equal(StatisticsRequiredPointsMatch.Any,
+                Assert.Single(await service.GetStatisticsItemConfigByEndCoursePoint(points[^1])).RequiredCoursePointsMatch);
+        }
+
+        // Omitted requirements preserve the match along with the points.
+        var preserved = await client.PutAsJsonAsync($"{Root}/{config.Id}", request with { RequiredCoursePoints = null, MinDuration = TimeSpan.FromSeconds(1) });
+        Assert.Equal(HttpStatusCode.OK, preserved.StatusCode);
+        Assert.Equal(StatisticsRequiredPointsMatch.Any, (await preserved.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!.RequiredCoursePoints!.Match);
+
+        // Changing only the match is a course-point change: without an effective date it applies to all history.
+        var all = await client.PutAsJsonAsync($"{Root}/{config.Id}", Request(points[1], points[3]));
+        Assert.Equal(HttpStatusCode.OK, all.StatusCode);
+        Assert.Equal(StatisticsRequiredPointsMatch.All, (await all.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!.RequiredCoursePoints!.Match);
+        var versions = (await client.GetFromJsonAsync<List<StatisticsConfigurationVersionDTO>>($"{Root}/{config.Id}/versions"))!;
+        Assert.All(versions, version => Assert.Equal(StatisticsRequiredPointsMatch.All, version.RequiredCoursePoints!.Match));
+
+        // A match on cleared requirements is stored as All, so clearing then reselecting starts from All.
+        var cleared = await client.PutAsJsonAsync($"{Root}/{config.Id}", request with
+        {
+            RequiredCoursePoints = new(null, []) { Match = StatisticsRequiredPointsMatch.Any }
+        });
+        Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            Assert.Equal(StatisticsRequiredPointsMatch.All, (await storage.Set<SimpleStatisticsItemConfig>().SingleAsync(c => c.Id == config.Id)).RequiredCoursePointsMatch);
+        }
+
+        var unknown = new
+        {
+            statisticsItemId = itemId, type = 0, coursePointStart = points[0], coursePointEnd = points[^1],
+            requiredCoursePoints = new { courseLayoutId = layouts.Id, coursePointIds = new[] { points[1] }, match = 7 }
+        };
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Root, unknown)).StatusCode);
+    }
+
+    [Fact]
     public async Task InvalidShapesAndMultiRequirements_AreRejectedExplicitly()
     {
         var request = Request(points[1]);

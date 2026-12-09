@@ -19,7 +19,7 @@ public class StatisticsService(
         _ = Contracts.HallOfFameQuery.ToQuery(request);
         return PublicCall(async () =>
         {
-            var response = await statistics.GetHallOfFameAsync(request.Category, request.FacilityId?.ToString("D"), request.Sport, cancellationToken);
+            var response = await statistics.GetHallOfFameAsync(request.Category, request.FacilityId?.ToString("D"), request.Sport, request.Gender, request.AgeGroup, cancellationToken);
             if (response.Times.Count > Contracts.HallOfFameQuery.Limit || response.Laps.Count > Contracts.HallOfFameQuery.Limit)
                 throw new HttpRequestException("The Hall of Fame response exceeded its row limit.", null, HttpStatusCode.BadGateway);
             var names = new Dictionary<Guid, string>();
@@ -185,17 +185,28 @@ public class StatisticsService(
         }
     }
 
-    /// <summary>Item distances and lap flags for ordering result lists; ordering falls back to item names when discovery is unavailable.</summary>
+    /// <summary>
+    /// Item distances and lap flags for ordering result lists; ordering falls back to item names when discovery is
+    /// unavailable. Shared through the WebUI cache, because discovery resolves every configuration's course points and
+    /// Today asks for best results on every refresh of every open front page; definition edits evict it.
+    /// </summary>
     private async Task<IReadOnlyDictionary<Guid, (double? Distance, bool IsLap)>> GetItemDistancesAsync(CancellationToken cancellationToken)
     {
         try
         {
-            var discovery = await GetPublicDiscoveryAsync(cancellationToken);
-            return discovery.Items.ToDictionary(item => item.Id, item =>
-            {
-                var lap = item.DistanceMode == Contracts.StatisticsDistanceMode.CourseLayout;
-                return (lap || item.Distance <= 0 ? (double?)null : item.Distance, lap);
-            });
+            var items = await cache.GetPublicAsync(
+                "statistics-item-distances", "item-distance-v1", "all",
+                async (IStatisticsClient client, CancellationToken token) =>
+                    (await client.GetPublicStatisticsDiscoveryAsync(token)).Items.Select(item =>
+                    {
+                        var lap = (Contracts.StatisticsDistanceMode?)item.DistanceMode == Contracts.StatisticsDistanceMode.CourseLayout;
+                        return new ItemDistanceSnapshot
+                        {
+                            Id = item.Id, IsLap = lap, Distance = lap || item.Distance <= 0 ? null : item.Distance
+                        };
+                    }).ToArray(),
+                [StatisticsAdministrationService.DefinitionsTag], cancellationToken);
+            return items.ToDictionary(item => item.Id, item => (item.Distance, item.IsLap));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception exception) when (exception is HttpRequestException or Module.Statistics.Client.ApiException or InvalidDataException or OperationCanceledException)
@@ -235,4 +246,12 @@ public class StatisticsService(
                 return facility.Name;
             },
             [FacilitiesCacheTags.Relationships], cancellationToken);
+}
+
+/// <summary>A cached item distance: a flat class, because the module cache serializer cannot read positional records.</summary>
+internal sealed class ItemDistanceSnapshot
+{
+    public Guid Id { get; set; }
+    public double? Distance { get; set; }
+    public bool IsLap { get; set; }
 }

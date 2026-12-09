@@ -26,7 +26,7 @@
     <FilterBar Active="ActiveFilters" OnClearAll="ClearFilters">
         <MudTextField @bind-Value="_search" Placeholder="@L["SearchInstallations"]" Immediate="true" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
                       Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@L["SearchInstallations"]" />
-        <MudSelect T="Guid?" @bind-Value="_facilityId" Label="@L["Facility"]" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense">
+        <MudSelect T="Guid?" @bind-Value="_facilityId" ToStringFunc="FacilityOptionName" Label="@L["Facility"]" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense">
             @foreach (var facility in _facilityOptions) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
         </MudSelect>
     </FilterBar>
@@ -57,6 +57,8 @@
     private IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilityDTO> _facilityOptions = [];
     private IReadOnlyList<InstallationDTO> _installations = [];
     private IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilityDTO> _facilities = [];
+    // MudSelect shows ToStringFunc(Value) as the selected text; without it a value set before its options load shows the raw id.
+    private string FacilityOptionName(Guid? id) => _facilities.FirstOrDefault(facility => facility.Id == id)?.Name ?? "";
     private bool _loading = true, _busy;
     private string? _error;
     private string _search = "";

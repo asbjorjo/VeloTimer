@@ -120,7 +120,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             sample.SpeedMetresPerSecond is { } speed && double.IsFinite(speed) ? speed : null, sample.FacilityId);
     }
 
-    private const string DefinitionsTag = "velotime:webui:statistics-definitions";
+    internal const string DefinitionsTag = "velotime:webui:statistics-definitions";
 
     public Task<Contracts.AdminStatisticsEntriesPageDTO> ListEntriesAsync(Contracts.GetAdminStatisticsEntriesRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
@@ -188,6 +188,20 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
     public Task<IReadOnlyList<Contracts.StatisticsConfigurationDTO>> GetConfigurationsAsync(CancellationToken cancellationToken = default) =>
         GetConfigurationsCoreAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<StatisticsConfigurationView>> GetConfigurationViewsAsync(CancellationToken cancellationToken = default)
+    {
+        var configurations = await GetConfigurationsCoreAsync(cancellationToken);
+        CourseReferenceSnapshot[] references;
+        try { references = await CourseReferenceSnapshot.GetAsync(cache, cancellationToken); }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Names only label configurations: keep the page usable when Facilities is unavailable.
+            logger.LogError(exception, "Statistics configuration course references could not be loaded.");
+            references = [];
+        }
+        return StatisticsConfigurationViews.Resolve(configurations, references);
+    }
+
     private async Task<IReadOnlyList<Contracts.StatisticsItemDTO>> GetItemsCoreAsync(CancellationToken cancellationToken)
     {
         var snapshots = await cache.GetAdminAsync(
@@ -230,6 +244,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         var required = version.RequiredCoursePoints is { } requirements
             ? new Contracts.StatisticsRequiredCoursePoints(requirements.CourseLayoutId,
                 requirements.CoursePointIds?.ToArray() ?? throw new InvalidDataException("The statistics configuration version is invalid."))
+            { Match = (Contracts.StatisticsRequiredPointsMatch)requirements.Match }
             : null;
         return new Contracts.StatisticsConfigurationVersionDTO(version.Id, version.StatisticsItemConfigId, version.StatisticsItemId,
             version.ValidFromUtc?.UtcDateTime, version.ValidToUtc?.UtcDateTime, version.Distance,
@@ -285,7 +300,8 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             RequiredCoursePoints = request.RequiredCoursePoints is { } requirements ? new StatisticsRequiredCoursePoints
             {
                 CourseLayoutId = requirements.CourseLayoutId,
-                CoursePointIds = requirements.CoursePointIds?.ToArray()
+                CoursePointIds = requirements.CoursePointIds?.ToArray(),
+                Match = (int)requirements.Match
             } : null,
             ValidFromUtc = id.HasValue ? null : Utc(request.ValidFromUtc),
             EffectiveFromUtc = id.HasValue ? Utc(request.EffectiveFromUtc) : null,

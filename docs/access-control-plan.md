@@ -128,6 +128,11 @@ As built in phase 1: services load the snapshot with the caller's own token rath
 30 seconds, and rely on Access removing the cache key (the shared cache's Redis backplane evicts every replica)
 instead of an `AccessGrantsChangedV1` message, so there is no Access topic. The BFF route is `/api/access/me`.
 
+When Access is slow or down, a request never fails on the snapshot: a load gets 3 seconds, then the user's last good
+grants (kept in process for 5 minutes) stand in, or no grants when there are none. After a timeout or an unreachable
+Access the process skips Access for 15 seconds. The WebUI's claims transformation skips the lookup on endpoints that
+never use grants (public info screens and static assets), and public screens render their last good view on any failure.
+
 ## Phases
 
 Each phase is one VeloTimer PR into v2, plus an infra PR where noted. Existing grants are not migrated (alpha);

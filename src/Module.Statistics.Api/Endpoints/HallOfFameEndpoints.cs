@@ -16,7 +16,7 @@ internal static class HallOfFameEndpoints
         endpoints.MapGet("/hall-of-fame", Get)
             .AllowAnonymous()
             .WithName("GetHallOfFame")
-            .WithSummary("Get ten all-time public personal bests or lap totals; quantities use SI units")
+            .WithSummary("Get ten all-time public personal bests or lap totals, optionally for one gender category (Female, Male) and age group (race age in the result's year); quantities use SI units")
             .ProducesProblem(400).ProducesProblem(402).ProducesProblem(409).ProducesProblem(503);
         endpoints.MapGet("/hall-of-fame/categories", GetCategories)
             .AllowAnonymous()
@@ -50,7 +50,7 @@ internal static class HallOfFameEndpoints
         http.Response.Headers.CacheControl = "no-store";
         var values = http.Request.Query.ToDictionary(pair => pair.Key, pair => (string?)pair.Value[0]);
         values["category"] = HallOfFameQuery.LapCategory;
-        if (http.Request.Query.Any(pair => pair.Value.Count != 1 || pair.Key == "category") ||
+        if (http.Request.Query.Any(pair => pair.Value.Count != 1 || pair.Key is "category" or "gender" or "ageGroup") ||
             !HallOfFameQuery.TryParse(values, out var request, out var errors))
             return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["query"] = ["Supply at most a sport and a facility ID, each once."] });
         if (request.FacilityId is { } single && !(await gate.ScopeAsync(cancellationToken)).Allows(single))
@@ -83,7 +83,7 @@ internal static class HallOfFameEndpoints
     private static async Task<Results<Ok<HallOfFameDTO>, ValidationProblem, ProblemHttpResult>> Get(
         HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
         ILoggerFactory loggerFactory, FacilityGate gate, FacilityLaps laps, FacilitySports sports, CancellationToken cancellationToken,
-        string? category = null, string? facilityId = null, string? sport = null)
+        string? category = null, string? facilityId = null, string? sport = null, string? gender = null, string? ageGroup = null)
     {
         http.Response.Headers.CacheControl = "no-store";
         var duplicates = http.Request.Query.Where(pair => pair.Value.Count != 1)
@@ -115,7 +115,7 @@ internal static class HallOfFameEndpoints
                 scope = $"all:{facilities.Fingerprint}";
             }
             snapshot = await PublicLeaderboardCache.GetOrComputeAsync(cache, configuration,
-                $"hall-of-fame:{selected}:{request.Category}:{scope}",
+                $"hall-of-fame:{selected}:{request.Category}:{scope}{RankingFilter.Of(request).CacheKey}",
                 token => ComputeAsync(storage, laps, request, selected, facilities, logger, token), cancellationToken);
         }
         catch (FacilityLapsUnavailableException exception)
@@ -150,15 +150,16 @@ internal static class HallOfFameEndpoints
         else return new HallOfFameSnapshot { IsAvailable = false };
 
         var itemId = item.Id;
-        var entries = storage.Set<StatisticsEntry>().AsNoTracking().Where(entry =>
-            entry.StatisticsItem.Id == itemId && entry.IsValid &&
-            entry.StatsProfile != null && entry.StatsProfile.IsPublic);
+        // Gendered and age-grouped boards (docs/ranking-groups-plan.md) keep only the group's riders and results.
+        var ranking = RankingFilter.Of(request);
+        var entries = ranking.Entries(storage.Set<StatisticsEntry>().AsNoTracking().Where(entry =>
+            entry.StatisticsItem.Id == itemId && entry.IsValid));
         if (request.FacilityId.HasValue)
             entries = entries.Where(entry => entry.Facility.Id == request.FacilityId.Value);
         entries = entries.Visible(facilities);
 
         if (request.Category == HallOfFameQuery.LapsCategory)
-            return await ComputeLapsAsync(storage, entries, item, request.FacilityId, facilities, logger, cancellationToken);
+            return await ComputeLapsAsync(storage, entries, item, request.FacilityId, facilities, ranking, logger, cancellationToken);
 
         // Correlated LIMIT 1 probes, never a window over every entry of the item (what GroupBy(...).First() or
         // SelectMany(...Take(1)) over the entries translate to), which reads and sorts the item's whole history on every
@@ -168,7 +169,7 @@ internal static class HallOfFameEndpoints
         List<HallOfFameTimeRow> times;
         if (request.Category == HallOfFameQuery.LapCategory && !request.FacilityId.HasValue)
         {
-            var probe = await SpeedProbeAsync(storage, item.Key, facilities, cancellationToken);
+            var probe = await SpeedProbeAsync(storage, item.Key, facilities, ranking, cancellationToken);
             if (probe is null) return new HallOfFameSnapshot { IsAvailable = true, Times = [] };
             times = await storage.Set<StatisticsEntry>().AsNoTracking().Where(entry => probe.Contains(entry.Id))
                 .OrderByDescending(entry => entry.Speed).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
@@ -185,7 +186,7 @@ internal static class HallOfFameEndpoints
         else
         {
             times = (await RiderBest.PerRiderAsync(storage, itemId, request.FacilityId, facilities, HallOfFameQuery.Limit,
-                    cancellationToken, excludeDernyPaced: true))
+                    cancellationToken, excludeDernyPaced: true, ranking: ranking))
                 .Select(best => new HallOfFameTimeRow
                 {
                     ProfileName = best.ProfileName, Duration = best.Duration, SpeedMetresPerSecond = best.Speed,
@@ -205,7 +206,7 @@ internal static class HallOfFameEndpoints
     /// of laps). Returns null when no facility is visible.
     /// </summary>
     private static async Task<IQueryable<Guid?>?> SpeedProbeAsync(StatisticsDbContext storage, int itemKey,
-        FacilityScope facilities, CancellationToken cancellationToken)
+        FacilityScope facilities, RankingFilter ranking, CancellationToken cancellationToken)
     {
         // Hall of Fame times never include derny-paced entries (lap totals still count them).
         var entries = storage.Set<StatisticsEntry>().AsNoTracking().Where(entry =>
@@ -222,7 +223,18 @@ internal static class HallOfFameEndpoints
             entries = entries.Where(entry => keys.Contains(entry.FacilityKey));
         }
 
-        return storage.Set<StatsProfile>().Where(profile => profile.IsPublic)
+        var profiles = ranking.Profiles(storage.Set<StatsProfile>());
+        if (ranking.Age is not null)
+        {
+            // Race age as a residual filter on each rider's probe; the birth year comes from the outer profile row.
+            var (min, max) = (ranking.MinAge, ranking.MaxAge);
+            return profiles.Select(profile => entries.Where(entry => entry.StatsProfileUserId == profile.UserId &&
+                    entry.TimeEnd.Year - profile.BirthYear >= min && entry.TimeEnd.Year - profile.BirthYear <= max)
+                .OrderByDescending(entry => entry.Speed).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
+                .Select(entry => (Guid?)entry.Id)
+                .FirstOrDefault());
+        }
+        return profiles
             .Select(profile => entries.Where(entry => entry.StatsProfileUserId == profile.UserId)
                 .OrderByDescending(entry => entry.Speed).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
                 .Select(entry => (Guid?)entry.Id)
@@ -235,9 +247,9 @@ internal static class HallOfFameEndpoints
     /// </summary>
     private static async Task<HallOfFameSnapshot> ComputeLapsAsync(StatisticsDbContext storage,
         IQueryable<StatisticsEntry> entries, StatisticsItem item, Guid? facilityId, FacilityScope facilities,
-        ILogger logger, CancellationToken cancellationToken)
+        RankingFilter ranking, ILogger logger, CancellationToken cancellationToken)
     {
-        var totals = await LapDistance.AllTimePerProfileAsync(storage, entries, item, facilityId, facilities, cancellationToken);
+        var totals = await LapDistance.AllTimePerProfileAsync(storage, entries, item, facilityId, facilities, cancellationToken, ranking);
         if (totals.Any(row => row.Uncountable != 0))
         {
             logger.LogWarning("Lap entries have missing or invalid distance snapshots.");
