@@ -11,6 +11,11 @@ replay.autoscaling.maxReplicas (2) on the replay subscription's active messages 
 replay.autoscaling.messageCount, 500), back to 0 after replay.autoscaling.cooldownSeconds (600) without messages, and
 a TriggerAuthentication reading a Manage-rights Service Bus connection string from replay.autoscaling.connectionSecret.
 The Deployment then has no replicas field, so upgrades do not fight KEDA.
+
+Optional call keys: "config" (dict) adds settings to the lane's ConfigMap, and "databaseQuery" (a count query) lets
+replay.autoscaling.database.enabled add a KEDA postgresql trigger, so the lane also scales on work queued in the
+database (one replica per replay.autoscaling.database.targetRows, 100). That trigger reads a PostgreSQL connection URI
+from replay.autoscaling.database.connectionSecret (default: the processor's Secret, key VELOTIMEDB_URI).
 */ -}}
 {{- define "velotime.replayLane" -}}
 {{- $root := .root }}
@@ -45,8 +50,28 @@ data:
   {{- with $replay.prefetch }}
   {{ $prefix }}__ReplayPrefetch: {{ . | quote }}
   {{- end }}
+  {{- range $key, $value := (.config | default dict) }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
 {{- if $scaled }}
 {{- $secret := $scaling.connectionSecret | default dict }}
+{{- $database := $scaling.database | default dict }}
+{{- $databaseTrigger := and .databaseQuery (eq (toString (dig "enabled" false $database)) "true") }}
+{{- if $databaseTrigger }}
+{{- $databaseSecret := $database.connectionSecret | default dict }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: {{ include "velotime.fullname" $ctx }}-database
+  labels:
+    {{- include "velotime.labels" $ctx | nindent 4 }}
+spec:
+  secretTargetRef:
+    - parameter: connection
+      name: {{ $databaseSecret.name | default $values.existingSecret }}
+      key: {{ $databaseSecret.key | default "VELOTIMEDB_URI" }}
+{{- end }}
 ---
 apiVersion: keda.sh/v1alpha1
 kind: TriggerAuthentication
@@ -82,6 +107,15 @@ spec:
         activationMessageCount: "0"
       authenticationRef:
         name: {{ include "velotime.fullname" $ctx }}
+    {{- if $databaseTrigger }}
+    - type: postgresql
+      metadata:
+        query: {{ .databaseQuery | quote }}
+        targetQueryValue: {{ dig "targetRows" 100 $database | quote }}
+        activationTargetQueryValue: "0"
+      authenticationRef:
+        name: {{ include "velotime.fullname" $ctx }}-database
+    {{- end }}
 {{- else }}
 {{- with (include "velotime.pdb" $ctx) }}
 ---

@@ -340,6 +340,21 @@ Statistics replay lane scales on its subscription only: once it is empty and the
 worker drains the remaining `Replay` recomputes when it is idle, so the `postgresql` trigger was not needed. KEDA itself
 is installed by infra (`infrastructure/keda`).
 
+Background recompute lane (2026-12-09): one recompute step rebuilds one transponder's whole range in one transaction,
+and the live processor ran a single recompute loop, so a full-history recompute after a configuration change, an admin
+job or a migration held live passings behind it even though they claim first. `Statistics:Recompute:Claims`
+(`RecomputeClaimScope`: `All`, `Live`, `Background`) now splits the queue by `claim_priority`: `Live` claims and
+expands only `Passing` requests, `Background` everything else, and a step takes only the transponder's requests in its
+own scope, so the live lane never takes on a full-history request and the background lane leaves a rider's live
+passings alone. The Statistics replay lane is the background lane (`Background` in its ConfigMap). The chart sets
+the live processor to `Live` when that lane drains background work: it always runs (no autoscaling), or
+`replay.autoscaling.database.enabled` adds KEDA's `postgresql` trigger on
+`SELECT count(*) FROM statistics.recompute_request WHERE claim_priority > 0 AND (not_before_utc IS NULL OR not_before_utc <= now())`
+(one replica per `targetRows`, 100), read through a `TriggerAuthentication` on the processor Secret's
+`VELOTIMEDB_URI`. Otherwise (development, no replay lane) the live processor keeps `All`; `recompute.claims`
+overrides. A configuration or admin recompute then starts within one KEDA polling interval plus pod start-up
+(about a minute). The PostgreSQL server stays shared, so this isolates the processors, not the database.
+
 | Phase | Repo | Work | Depends on |
 | --- | --- | --- | --- |
 | 0 | — | Owner answers the open questions below | |

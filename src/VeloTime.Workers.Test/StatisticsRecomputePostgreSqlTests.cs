@@ -98,6 +98,41 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     }
 
     [PostgreSqlStatisticsFact]
+    public async Task TheLiveScopeClaimsOnlyLivePassingsAndTheBackgroundScopeEverythingElse()
+    {
+        await DefineLapAsync();
+        var (live, configured, replayed) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await ReplayAsync(replayed, 0);
+        await using (var db = Db())
+        {
+            StatisticsRecomputeScheduler.Transponder(db, configured, null, null, RecomputeReason.Configuration);
+            // A range-wide request: only the background scope expands it.
+            StatisticsRecomputeScheduler.All(db, RecomputeReason.Manual);
+            await db.SaveChangesAsync();
+        }
+        await RecordAsync(live, 0);
+
+        Assert.Equal(live, (await StepAsync(claims: RecomputeClaimScope.Live)).TransponderId);
+        Assert.Equal(RecomputeStepOutcome.Idle, (await StepAsync(claims: RecomputeClaimScope.Live)).Outcome);
+
+        await RecordAsync(live, 20);
+        Assert.Equal(RecomputeStepOutcome.Expanded, (await StepAsync(claims: RecomputeClaimScope.Background)).Outcome);
+        Assert.Equal(configured, (await StepAsync(claims: RecomputeClaimScope.Background)).TransponderId);
+        var background = new List<Guid?>();
+        RecomputeStepResult step;
+        while ((step = await StepAsync(claims: RecomputeClaimScope.Background)).Outcome != RecomputeStepOutcome.Idle)
+            background.Add(step.TransponderId);
+        // The manual request expanded to every transponder with facts, the live rider included; the rider's live
+        // passing stays for the live scope, which never takes on the full-history request.
+        Assert.Contains(replayed, background);
+        Assert.Contains(live, background);
+        await using (var db = Db())
+            Assert.Equal([RecomputeReason.Passing], await db.Set<RecomputeRequest>().Select(r => r.Reason).ToListAsync());
+        Assert.Equal(live, (await StepAsync(claims: RecomputeClaimScope.Live)).TransponderId);
+        Assert.Equal(RecomputeStepOutcome.Idle, (await StepAsync()).Outcome);
+    }
+
+    [PostgreSqlStatisticsFact]
     public async Task ReplayedPassingsOfATransponderShareOneRequestAndDeriveWhatLivePassingsDo()
     {
         await DefineLapAsync();
@@ -842,13 +877,13 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     /// <summary>An instant as PostgreSQL stores it (whole microseconds).</summary>
     private static DateTime Stored(DateTime value) => value.AddTicks(-(value.Ticks % 10));
 
-    private async Task<RecomputeStepResult> StepAsync(BatteryWarningOptions? battery = null)
+    private async Task<RecomputeStepResult> StepAsync(BatteryWarningOptions? battery = null, RecomputeClaimScope? claims = null)
     {
         await using var db = Db();
         var history = new StatisticsConfigurationHistory(services.GetRequiredService<HybridCache>(), source);
         await history.EvictAsync([Installation, .. source.Assignments.Keys], [Facility]);
         return await new StatisticsRecomputeService(db, history, new StatisticsOwnershipService(db, owners),
-            Microsoft.Extensions.Options.Options.Create(new StatisticsRecomputeOptions()),
+            Microsoft.Extensions.Options.Options.Create(new StatisticsRecomputeOptions { Claims = claims }),
             Microsoft.Extensions.Options.Options.Create(new RiderLiveOptions()), hints,
             Metrics(), NullLogger<StatisticsRecomputeService>.Instance, time,
             battery is null ? null : new BatteryWarningDetector(db, Microsoft.Extensions.Options.Options.Create(battery)))

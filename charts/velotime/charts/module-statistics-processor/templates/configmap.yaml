@@ -11,4 +11,19 @@ data:
   # Service Bus sessions (one per transponder) held at once; app default 32.
   Messaging__Consumer__MaxConcurrentSessions: {{ . | quote }}
   {{- end }}
+  {{- /*
+  Recompute claims (docs/production-cluster-plan.md Part 3): leave everything but live passings to the background
+  (replay) lane whenever that lane drains them: it always runs, or KEDA also scales it on the recompute backlog.
+  recompute.claims overrides; empty without such a lane keeps the app default (All).
+  */}}
+  {{- $claims := .Values.recompute.claims }}
+  {{- $replay := .Values.replay | default dict }}
+  {{- $scaling := $replay.autoscaling | default dict }}
+  {{- $laneRuns := ne (toString (dig "enabled" true $replay)) "false" }}
+  {{- $scaled := eq (toString (dig "enabled" false $scaling)) "true" }}
+  {{- $onBacklog := eq (toString (dig "database" "enabled" false $scaling)) "true" }}
+  {{- if and (not $claims) $laneRuns (or (not $scaled) $onBacklog) }}{{ $claims = "Live" }}{{ end }}
+  {{- with $claims }}
+  Statistics__Recompute__Claims: {{ . | quote }}
+  {{- end }}
   {{- include "velotime.oidcConfig" . | nindent 2 }}
