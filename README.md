@@ -344,7 +344,8 @@ CI, then Publish with no prerelease label, so versionize releases the stable
 version (`2.1.0-alpha.N` plus a `feat` commit gives `2.1.0`). It then publishes the
 Helm charts for that version to GHCR (chart version = release version, at
 `oci://ghcr.io/asbjorjo/charts/velotime` and `.../velotime-migration`), creates the `v<version>` GitHub Release
-marked latest, and merges `master` back into `develop` so the next alphas build on
+marked latest (notes from the release's CHANGELOG sections, plus the prereleases a promotion brings;
+the Release Notes workflow rewrites existing releases the same way), and merges `master` back into `develop` so the next alphas build on
 the released version. A manual run can set `release_as` to force a version;
 versionize refuses one below the current version or one whose tag exists.
 
