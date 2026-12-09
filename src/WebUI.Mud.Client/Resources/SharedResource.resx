@@ -228,9 +228,6 @@
   <data name="Link" xml:space="preserve"><value>Link</value></data>
   <data name="Unlink" xml:space="preserve"><value>Unlink</value></data>
   <data name="RequestId" xml:space="preserve"><value>Request ID</value></data>
-  <data name="DevelopmentMode" xml:space="preserve"><value>Development Mode</value></data>
-  <data name="DevelopmentModeDescription" xml:space="preserve"><value>Switching to the Development environment displays more detailed error information.</value></data>
-  <data name="DevelopmentModeWarning" xml:space="preserve"><value>The Development environment should not be enabled for deployed applications because it can expose sensitive exception details.</value></data>
   <data name="HostErrorMessage" xml:space="preserve"><value>An error occurred while processing your request.</value></data>
   <data name="TransponderStatus" xml:space="preserve"><value>Transponder status</value></data>
   <data name="RetryStatus" xml:space="preserve"><value>Retry status</value></data>
