@@ -2,6 +2,7 @@ using System.Diagnostics.Metrics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using VeloTime.Module.Facilities.Interface.Messages;
@@ -34,6 +35,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     private readonly ServiceProvider services;
     private readonly Source source = new();
     private readonly Owners owners = new();
+    private ILogger<StatisticsRecomputeService> log = NullLogger<StatisticsRecomputeService>.Instance;
     private readonly RecordingRiderLiveHints hints = new();
     private readonly ManualTime time = new(new DateTimeOffset(2026, 11, 21, 0, 0, 0, TimeSpan.Zero));
     private string admin = "";
@@ -216,6 +218,38 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         Assert.Equal((RecomputeStepOutcome.Recomputed, shared), (step.Outcome, step.TransponderId));
         await using var verify = Db();
         Assert.True(await verify.Set<StatisticsEntry>().AnyAsync(e => e.StatsProfileUserId == owner));
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task ABackgroundRecomputeLogsItsProgressAtInformationAndALivePassingOnlyAtDebug()
+    {
+        await DefineLapAsync();
+        var (rider, other) = (Guid.NewGuid(), Guid.NewGuid());
+        await RecordAsync(rider, 0, 20, 40);
+        var logs = new ListLogger();
+        log = logs;
+
+        Assert.Equal(rider, (await StepAsync()).TransponderId);
+        Assert.DoesNotContain(logs.Entries, e => e.Level >= LogLevel.Information);
+        Assert.Contains(logs.Entries, e => e.Level == LogLevel.Debug && e.Message.Contains("for Passing"));
+
+        await QueueFullRecomputeAsync(rider);
+        await QueueFullRecomputeAsync(other);
+        logs.Entries.Clear();
+        Assert.Equal(rider, (await StepAsync()).TransponderId);
+        var progress = Assert.Single(logs.Entries, e => e.Level == LogLevel.Information);
+        Assert.Contains($"Recomputed transponder {rider} for Configuration (1 request(s))", progress.Message);
+        Assert.Contains("3 passings in 1 chunk(s)", progress.Message);
+        Assert.EndsWith("; 1 requests left in this lane", progress.Message);
+    }
+
+    private sealed class ListLogger : ILogger<StatisticsRecomputeService>
+    {
+        public List<(LogLevel Level, string Message)> Entries { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => Entries.Add((logLevel, formatter(state, exception)));
     }
 
     [PostgreSqlStatisticsFact]
@@ -985,7 +1019,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         return await new StatisticsRecomputeService(db, history, new StatisticsOwnershipService(db, owners),
             Microsoft.Extensions.Options.Options.Create(new StatisticsRecomputeOptions { Claims = claims, ChunkPassings = chunkPassings }),
             Microsoft.Extensions.Options.Options.Create(new RiderLiveOptions()), hints,
-            Metrics(), NullLogger<StatisticsRecomputeService>.Instance, time,
+            Metrics(), log, time,
             battery is null ? null : new BatteryWarningDetector(db, Microsoft.Extensions.Options.Options.Create(battery)))
             .ProcessNextAsync(CancellationToken.None);
     }

@@ -84,6 +84,10 @@ public sealed class StatisticsRecomputeService(
     BatteryWarningDetector? batteryWarnings = null)
 {
     private readonly TimeProvider time = timeProvider ?? TimeProvider.System;
+    // Totals of the last RecomputeAsync, for the step's progress log.
+    private ChunkResult? lastRun;
+    // Most pending requests a progress log counts, so a huge backlog stays cheap to count.
+    private const int BacklogCountCap = 100_000;
     // The shortest cluster gap; facilities whose sport has a longer session gap widen the cluster.
     private static TimeSpan Gap => SessionBuilder.DefaultSessionGap;
 
@@ -126,6 +130,8 @@ public sealed class StatisticsRecomputeService(
             var reason = requests.Any(r => r.Reason == RecomputeReason.Passing) ? RecomputeReason.Passing
                 : requests.All(r => r.Reason == RecomputeReason.Replay) ? RecomputeReason.Replay
                 : RecomputeReason.Configuration;
+            var started = Stopwatch.StartNew();
+            lastRun = null;
             var hints = await RecomputeAsync(transponder, from, to, cancellationToken, reason);
             var ids = requests.Select(r => r.Id).ToArray();
             await storage.Set<RecomputeRequest>().Where(r => ids.Contains(r.Id)).ExecuteDeleteAsync(cancellationToken);
@@ -135,6 +141,7 @@ public sealed class StatisticsRecomputeService(
             await transaction.CommitAsync(cancellationToken);
             // After the commit, so a stream that re-reads on the hint sees the new rows.
             await liveHints.PublishAsync(hints, CancellationToken.None);
+            await LogProgressAsync(transponder, reason, requests.Count, started.Elapsed, min, max, cancellationToken);
             return new(RecomputeStepOutcome.Recomputed, transponder);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
@@ -157,6 +164,42 @@ public sealed class StatisticsRecomputeService(
                 transponder, attempts, delay);
             return new(RecomputeStepOutcome.Failed, transponder, exception);
         }
+    }
+
+    /// <summary>
+    /// Logs a finished step. Background work (configuration, definition, manual, migration and replay recomputes) logs
+    /// at Information with how much is left, so a long recompute shows progress where production keeps only
+    /// VeloTime Information logs; live passing steps run for every passing and stay at Debug.
+    /// </summary>
+    private async Task LogProgressAsync(Guid transponder, RecomputeReason reason, int requests, TimeSpan elapsed, int min, int max,
+        CancellationToken cancellationToken)
+    {
+        var run = lastRun;
+        if (reason == RecomputeReason.Passing)
+        {
+            logger.LogDebug("Recomputed transponder {TransponderId} for {Reason} in {Elapsed}: {Passings} passings, {Changed} rows changed",
+                transponder, reason, elapsed, run?.Passings ?? 0, run?.Changed ?? 0);
+            return;
+        }
+        if (!logger.IsEnabled(LogLevel.Information)) return;
+        int? pending;
+        try
+        {
+            // After the commit: a failed count must not undo the step, so it only drops the figure.
+            pending = (await storage.Database.SqlQuery<int>($"""
+                SELECT count(*)::int AS "Value" FROM (
+                    SELECT 1 FROM statistics.recompute_request
+                    WHERE claim_priority BETWEEN {min} AND {max} LIMIT {BacklogCountCap}) AS pending
+                """).ToListAsync(cancellationToken)).Single();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            pending = null;
+        }
+        logger.LogInformation("Recomputed transponder {TransponderId} for {Reason} ({Requests} request(s)) in {Elapsed}: " +
+            "{Passings} passings in {Chunks} chunk(s), {Changed} rows changed; {Pending}{More} requests left in this lane",
+            transponder, reason, requests, elapsed, run?.Passings ?? 0, run?.Chunks ?? 0, run?.Changed ?? 0,
+            pending?.ToString() ?? "?", pending >= BacklogCountCap ? "+" : "");
     }
 
     /// <summary>Most transponders a claim skips because another worker holds their lock, before the step idles.</summary>
@@ -327,6 +370,7 @@ public sealed class StatisticsRecomputeService(
         }
         hints.AddRange(totals.Hints.GroupBy(h => h.RiderId)
             .Select(g => g.MaxBy(h => h.LatestPassingUtc)!));
+        lastRun = totals;
         metrics.RecomputeCommitted(stopwatch.Elapsed.TotalMilliseconds, totals.Unresolved, totals.Rejected, totals.Changed,
             totals.Reviews);
         activity?.SetTag("Passings", totals.Passings);
