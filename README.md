@@ -328,7 +328,9 @@ commit and tag (which it does before building anything), it publishes nothing an
 the run for the newer push releases both. Commits the release bot pushed itself
 (version, chart and back-merge commits) start no run, so when only those moved the
 branch, Publish versions on top of them instead: a merge that lands while the previous
-release is still running is still released. The chart image tag commit is rebased
+release is still running is still released. A run that claimed a version and then failed
+(for example a registry error while pushing images) can be re-run, or for `master` started by
+hand: it finishes publishing that version. The chart image tag commit is rebased
 onto anything merged while the images were built. Version commits, chart tag commits and version
 tags are pushed with the release bot GitHub App's token when the repository has
 it configured, so they can bypass branch rulesets; otherwise with `GITHUB_TOKEN`.
