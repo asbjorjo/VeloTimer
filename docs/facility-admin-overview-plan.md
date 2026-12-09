@@ -4,7 +4,7 @@ Owner request (2026-12-09): a landing page for facility admins that shows the fa
 of recent activity over time, agent and loop status, and the other things a facility admin needs, and that takes
 clutter out of the admin menu by moving entries onto the page as cards and links.
 
-Status: plan only, owner questions at the end. Mockups (invented data) are in the project files under
+Status: plan only; owner decisions confirmed 2026-12-09 (see Decisions). Mockups (invented data) are in the project files under
 `facility-admin-overview/`: desktop light and dark, and phone.
 
 ## Summary
@@ -66,8 +66,10 @@ full width in the order below (`phone-light.png`).
 - Chips: **current sport** (filled, with "since" date from the sport history), time zone, Live timing on/off,
   subscription features (Website, Info screens). The sport chip links to Change sport for users with
   `facility.manage`.
-- The chosen facility is in the URL (`/admin?facility={id}`) so links can be shared, and is remembered for the next
-  visit (see question 3).
+- The chosen facility is in the URL (`/admin?facility={id}`) so links can be shared. The last choice is saved on the
+  account in Profiles (`profiles.admin_facility_preference`, like the home facility preference), so it follows the
+  user to every device; no cookie. With nothing saved, the page starts on the user's home facility when they
+  administer it, otherwise the first facility they administer.
 
 ### Status tiles (StatTile)
 
@@ -86,14 +88,15 @@ dashed line for the **previous period** of riders (muted), so busy and quiet wee
 24 h (hourly), 7 days (daily), 30 days (daily, default), 12 months (weekly). Buckets are in the facility's time zone.
 Hover shows riders, sessions, distance and ride time for the bucket.
 
-MudBlazor 9.5's `MudChart` has bar and line types but no mixed bar-and-line chart with two axes. Phase 2 adds a
-`ComboChart` to `Components/Ui` as a small SVG component (bars, one line on a second axis, one ghost line), themed
-from the tokens like `TrendChart`. If the owner prefers to stay on `MudChart`, the fallback is a bar chart with a
-metric switch (Riders, Sessions, Distance, Ride time) and no second axis.
+MudBlazor 9.5's `MudChart` draws one chart type with one y-axis, so it cannot combine bars with a line on a second
+axis. Phase 2 adds a `ComboChart` to `Components/Ui`: a Razor component that draws the SVG itself (axes, bars, one
+line on a second axis, a dashed previous-period line, hover tooltip, a hidden data table for screen readers), themed
+from the tokens like `TrendChart`. No new package; ApexCharts was considered and rejected (extra JS library and its
+own styling).
 
 Counting: every session at the facility counts, **private profiles and unowned transponders included**, as numbers
 only. Riders are distinct stats profiles plus distinct unowned transponders. This differs from the public Today
-tiles (public profiles only) on purpose: the facility admin needs the real load on the track (question 2).
+tiles (public profiles only) on purpose: the facility admin needs the real load on the track.
 
 ### When the track is busy
 
@@ -114,12 +117,14 @@ Agent status is derived, not stored:
 
 | Status | Rule |
 | --- | --- |
-| Online | `LastSeen` (passing or loop status) within 5 min |
-| Idle | `LastSeen` older, but the agent fetched a token within the token lifetime: the agent runs, the decoder is quiet |
+| Online | `LastSeen` within 5 min. Timing moves `LastSeen` when it handles a passing or a loop status message from the agent (in 30 s steps, `Timing:LastSeenResolution`) |
+| Idle | `LastSeen` older, but the agent fetched a message bus token within the last hour (`AgentTokenIssuer.TokenLifetime`, so a running agent fetches at least hourly): the agent runs, the decoder is quiet |
 | Offline | neither of the above; error tone |
 | Pending / Revoked | from `AgentStatus`; Pending links to the enrollment code |
 
-Thresholds are options in Timing (`Timing:Overview:OnlineWindow`, default 5 min), not hard-coded (question 4).
+The online window is a Timing option (`Timing:Overview:OnlineWindow`, default 5 min), not hard-coded. How often an
+agent sends loop status is the agent's choice; an agent that sends it every minute reads as Online whenever its
+decoder is connected.
 
 ### Needs attention
 
@@ -234,7 +239,8 @@ Platform          (platform grants only)
 
 ## Phases
 
-1. **Page shell and timing** (WebUI, Timing): `/admin` with header, facility picker and shared facility choice,
+1. **Page shell and timing** (WebUI, Timing, Profiles): `/admin` with header, facility picker and the saved facility
+   choice (Profiles migration and endpoint),
    Agents and loops card (Timing overview filter and agent fields), Timing tile, link cards from existing endpoints,
    BFF overview without the attention list, new rail and Admin home. Localized strings in both resx files and a
    "What's new" item.
@@ -246,17 +252,12 @@ Platform          (platform grants only)
 
 Each phase is one PR into develop with screenshots (desktop light and dark, phone in Norwegian).
 
-## Questions for the owner
+## Decisions (confirmed 2026-12-09)
 
-1. **Rail for facility admins**: keep Overview plus Timing, Info screens and Notices on the rail (recommended), or
-   Overview only with everything else as cards?
-2. **Activity counts**: count private profiles and unowned transponders as numbers on the admin chart (recommended),
-   or match the public Today tiles (public profiles only)?
-3. **Remembering the facility**: remember the last facility in a cookie (`velotime-admin-facility`, added to the
-   cookie register), or start from the user's home facility when they administer it, else the first one
-   (recommended: home facility first, then the cookie)?
-4. **Agent online window**: Online when seen within 5 minutes, Idle when only the token fetch is recent
-   (recommended), or another window?
-5. **Chart**: bars for riders with a distance line on a second axis (new small SVG `ComboChart`, recommended), or
-   stay on `MudChart` with a metric switch?
-6. **Busy heatmap**: include it in phase 2 (recommended), or leave it out?
+1. **Rail for facility admins**: Overview, Timing, Info screens and Notices stay on the rail; the rest are cards.
+2. **Activity counts**: the admin chart counts private profiles and unowned transponders, as numbers only.
+3. **Remembering the facility**: saved on the account in Profiles, starting from the home facility; no cookie.
+4. **Agent status**: Online when a passing or loop status arrived within 5 minutes, Idle when only a token fetch
+   within the last hour shows the agent running, Offline otherwise.
+5. **Chart**: our own SVG `ComboChart` (riders as bars, distance line on a second axis, previous period dashed).
+6. **Busy heatmap**: included in phase 2.
