@@ -70,21 +70,15 @@ jobs:
           fetch-depth: '0'
           ref: ${{ needs.publish.outputs.commit }}
 
-      - name: Setup .NET 10.0
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Restore .NET tools
-        run: dotnet tool restore
-
+      # The notes come from the CHANGELOG sections versionize wrote for this release (and the
+      # prereleases a promotion brings). `versionize changelog` without --version picks the
+      # highest tag, which is a stray v3.0.0-alpha.N from before the v2 reset.
       - name: Get changelog
+        env:
+          APP_VERSION: ${{ needs.publish.outputs.version }}
         run: |
           set -e
-          if ! CHANGELOG=$(dotnet tool run versionize -- changelog 2>&1); then
-            echo "::error ::$CHANGELOG"
-            exit 1
-          fi
+          CHANGELOG=$(python3 .github/scripts/release-notes.py "$APP_VERSION" CHANGELOG.md)
           {
             echo "CHANGELOG<<EOF"
             printf "%s\n\n" "# What's changed?"
