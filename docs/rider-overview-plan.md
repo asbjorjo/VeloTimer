@@ -4,7 +4,7 @@ Owner request (2026-12-09): clean up the athlete pages the same way as the facil
 ([facility-admin-overview-plan.md](facility-admin-overview-plan.md)): move the rider's own pages under `/me`, give them
 a landing page, and cut menu clutter. Old routes keep working through redirects.
 
-Status: plan only; owner questions open (see Questions). Mockups (invented data) are in the project files under
+Status: plan only; owner decisions confirmed 2026-12-09 (see Decisions). Mockups (invented data) are in the project files under
 `rider-overview/`: desktop light and dark, and phone.
 
 ## Summary
@@ -256,17 +256,11 @@ switch). The live banner refreshes on its own every 30 s.
 Each phase is one PR into develop with screenshots (desktop light and dark, phone in Norwegian). Phases 1 and 2 can
 also ship as one PR if preferred; phase 3 depends on 2.
 
-## Questions (with recommendations)
+## Decisions (confirmed 2026-12-09)
 
-1. **Coach views**: move them to `/coach/riders/{id}/...` (recommended: `/me` always means me, URLs are shareable
-   between coaches, and the Coaching area gets a home), or keep `?rider=` on the `/me` pages?
-2. **Transponders in the menu**: off the sub-navigation, reachable from the Overview card, setup prompt and account
-   menu (recommended), or keep them as a fifth sub-navigation item?
-3. **Account under My riding**: `/me/account` in the My riding area (recommended), or keep Account outside any area
-   at `/me/account`?
-4. **Where riders land after sign-in**: keep Today (`/`) as the start page for everyone (recommended: it is the
-   public front page and shows the track; the My riding button is one click), or send signed-in riders to `/me`?
-5. **Week start and time zone for tiles**: Monday weeks in the home facility's zone, falling back to the display
-   time zone (recommended), or always the display time zone?
-6. **Redirect lifetime**: keep the old routes redirecting indefinitely (recommended; no cost), or remove them after
-   the next stable release?
+1. **Coach views**: their own area, `/coach/riders/{id}/...`; `/me` always means the signed-in rider.
+2. **Transponders**: off the sub-navigation; reachable from the Overview card, the setup prompt and the account menu.
+3. **Account**: `/me/account`, inside the My riding area.
+4. **Start page**: Today (`/`) stays the start page after sign-in; My riding is one click away.
+5. **Weeks**: Monday weeks in the home facility's time zone, falling back to the display time zone.
+6. **Redirects**: the old routes keep redirecting indefinitely.
