@@ -7,6 +7,6 @@ dependencies:
   version: 0.1.0
 - name: velotime-library
   repository: file://../velotime-library
-  version: 0.2.1
-digest: sha256:208e7ea761c4ed2f2ec66166e26de693c663cfd4777ff8cb969dd2381e281940
-generated: "2026-12-06T11:44:56.406528506Z"
+  version: 0.2.2
+digest: sha256:5e9ffb93723a10f2336b24375df415db2f7f9621bdc2ebcf7120ae59cf419708
+generated: "2026-12-09T15:36:47.82645861Z"
