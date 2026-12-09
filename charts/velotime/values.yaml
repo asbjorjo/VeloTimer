@@ -1,7 +1,7 @@
 global:
   image:
     repository: ghcr.io/asbjorjo/
-    tag: 2.5.0
+    tag: 2.5.1
   oidcAudience: ""
   oidcAuthority: ""
   imagePullSecrets:
