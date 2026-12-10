@@ -36,6 +36,11 @@ public interface IRiderSessionService
 
     /// <summary>The rider's best results for one item that do not overlap in time, best first.</summary>
     Task<RiderItemTopResultsDTO> GetTopResultsAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>The rider's sessions, distance and time per <c>day</c>, <c>week</c> or <c>month</c> in an IANA time zone
+    /// (docs/rider-overview-plan.md); <paramref name="to"/> null means now.</summary>
+    Task<RiderActivitySeriesDTO> GetActivityAsync(Guid? riderId, DateTimeOffset from, DateTimeOffset? to, string bucket, string timeZone,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>Shared routes and query building for the BFF and its browser client.</summary>
@@ -78,6 +83,16 @@ public static class RiderSessionRoutes
     /// (docs/session-export-plan.md), served by the BFF as a file download.</summary>
     public static string ActivityUrl(Guid sessionId, string format, Guid? riderId = null) =>
         $"{SessionsUrl(riderId)}/{sessionId:D}/activity.{format}";
+
+    public static string ActivitySeriesUrl(Guid? riderId, DateTimeOffset from, DateTimeOffset? to, string bucket, string timeZone)
+    {
+        var query = new List<string> { $"from={Instant(from)}", $"bucket={Uri.EscapeDataString(bucket)}", $"timeZone={Uri.EscapeDataString(timeZone)}" };
+        if (to is { } end) query.Add($"to={Instant(end)}");
+        return $"{Root(riderId)}/activity?{string.Join('&', query)}";
+    }
+
+    private static string Instant(DateTimeOffset value) =>
+        Uri.EscapeDataString(value.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture));
 
     public static string ListUrl(Guid? facilityId, DateTimeOffset? from, DateTimeOffset? to, int offset, int pageSize, Guid? riderId = null)
     {

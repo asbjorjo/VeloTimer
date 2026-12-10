@@ -244,6 +244,10 @@ public sealed class CoachAccessRenderingTests
         public Task<RiderItemTopResultsDTO> GetTopResultsAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
             Read(nameof(GetTopResultsAsync), riderId, new RiderItemTopResultsDTO(statisticsItemId, false, []));
 
+        public Task<RiderActivitySeriesDTO> GetActivityAsync(Guid? riderId, DateTimeOffset from, DateTimeOffset? to, string bucket, string timeZone,
+            CancellationToken cancellationToken = default) =>
+            Read(nameof(GetActivityAsync), riderId, new RiderActivitySeriesDTO(bucket, timeZone, []));
+
         public Task<RiderProfileDTO?> GetRiderProfileAsync(Guid riderId, CancellationToken cancellationToken = default)
         {
             Calls.Add((nameof(GetRiderProfileAsync), riderId));
