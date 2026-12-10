@@ -1087,6 +1087,14 @@ ask for a new one. Pass the agent type to `ConfigureAgent("P3")` (or set
 pause and resume commands are logged and acknowledged. See
 [passing-replay-plan.md](docs/passing-replay-plan.md) for the replay capabilities.
 
+Agents export telemetry through `OTEL_EXPORTER_OTLP_ENDPOINT` like the services, and
+send `service.version` from the same version as the capability report
+(`Agent:AgentVersion`, else the entry assembly's version) unless
+`OTEL_RESOURCE_ATTRIBUTES` already sets it. Set the environment there with the
+current semantic convention attribute, for example
+`OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=production`; the production
+cluster collector adds the same attribute to every in-cluster signal.
+
 Every agent that sends passings through `MessagingService` advertises `AgentStore`
 passing replays: on `ReplayPassingsCommandV1` it re-sends the stored passings of a
 range with the `ReplayRequestId` header and reports progress with
