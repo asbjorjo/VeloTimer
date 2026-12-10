@@ -62,7 +62,7 @@
                 {
                     if (i % LabelStep == 0)
                     {
-                        <span style="@Invariant($"left: {(i + 0.5) / Points.Count * 100:0.##}%")">@Points[i].Label</span>
+                        <span class="@(i / LabelStep % 2 == 1 ? "is-minor" : null)" style="@Invariant($"left: {(i + 0.5) / Points.Count * 100:0.##}%")">@Points[i].Label</span>
                     }
                 }
             </div>

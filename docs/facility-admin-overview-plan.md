@@ -221,6 +221,25 @@ Additive change to `GET /admin/loop-health`:
   tooltip are HTML so text keeps its size on phones; a hidden table carries the data for screen readers.
 - The busy heatmap is a CSS grid, 06-23 local widened to any hour with riders, coloured by share of the busiest hour.
 
+### Phase 3 as built
+
+- `GET /api/admin/facilities/{facilityId}/overview` (BFF, `Facility.Overview`, 403 without any facility permission on
+  the facility) returns `FacilityOverviewView`: sport since, Website and Info screens subscription, derny and
+  transponders-seen counts, info screens, active notices, grant and invite counts, the attention list and the names of
+  failed sections. Sections the caller may not read are skipped without a call; each runs with a 5 s limit. The
+  facility itself, Agents and loops and the activity reads stay on their own calls.
+- The rules live in `WebUI.Mud.Client/ViewModel/FacilityAttention.cs`, shared with the Timing tile (which counts the
+  agent, loop and enrollment lines that are not Info):
+  - Agent Offline (Error) or Idle (Warning) only when a session ended at the facility within the last hour.
+  - Loops of online agents: any loop health state other than OK / no status (Warning), or no passings while another
+    loop of the agent had 20 or more (Warning). Offline and idle agents' loops are covered by the agent line.
+  - Enrollment code not used (Info), or expiring within a day (Warning).
+  - Low battery: transponders whose latest session here raised the battery warning in the last 14 days (Warning).
+  - Info screens exist but the Info screens subscription is off (Warning).
+  - Facility-wide recomputes queued (Info).
+- New Statistics read `GET /api/statistics/admin/facilities/{facilityId}/attention` for the battery, recompute and
+  last-passing inputs ([contract](../api/statistics-facility-activity-contract.md#attention)).
+
 ### BFF: overview (phase 3)
 
 `GET /api/admin/facilities/{facilityId}/overview` composes the header and the counts: facility, current sport and

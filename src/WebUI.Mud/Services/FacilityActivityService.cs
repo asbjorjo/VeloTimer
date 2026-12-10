@@ -37,6 +37,16 @@ public sealed class FacilityActivityService(IStatisticsClient statistics, WebUiC
                     .Select(cell => new Contracts.FacilityActivityHeatmapCellDTO(cell.DayOfWeek, cell.Hour, cell.AverageRiders)).ToList());
         });
 
+    public Task<Contracts.FacilityAttentionDTO> GetAttentionAsync(Guid facilityId, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            await cache.RequirePolicyAsync(AccessPolicies.FacilityOverview, cancellationToken);
+            var response = await statistics.GetFacilityAttentionAsync(facilityId, null, cancellationToken)
+                ?? throw new InvalidDataException("The facility attention response is missing.");
+            return new Contracts.FacilityAttentionDTO(response.FacilityId, response.Days,
+                (response.LowBatteryTransponders ?? []).ToList(), response.RecomputeRequests, response.LastPassingAt, response.AsOfUtc);
+        });
+
     private static List<Contracts.FacilityActivityBucketDTO> Buckets(IEnumerable<FacilityActivityBucketDTO>? buckets) =>
         (buckets ?? []).Where(bucket => bucket is not null)
             .Select(bucket => new Contracts.FacilityActivityBucketDTO(bucket.Start, bucket.Riders, bucket.Sessions,
