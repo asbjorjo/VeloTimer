@@ -1,3 +1,4 @@
+using VeloTime.Module.Statistics.Interface.Data;
 using SlimMessageBus;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service;
@@ -31,9 +32,11 @@ public sealed class TransponderOwnershipChangedHandler(
             throw new ArgumentException("Invalid transponder ownership period.", nameof(message));
 
         await configuration.EvictOwnershipAsync(message.TransponderId);
-        foreach (var range in ranges)
-            StatisticsRecomputeScheduler.Transponder(storage, message.TransponderId, range.OwnedFrom.UtcDateTime,
-                range.OwnedTo?.UtcDateTime, RecomputeReason.Configuration, message.EventId);
+        // One job over the span of every changed period: the worker recomputes a transponder's pending ranges as one.
+        var from = ranges.Min(range => range.OwnedFrom).UtcDateTime;
+        var to = ranges.Any(range => range.OwnedTo is null) ? (DateTime?)null : ranges.Max(range => range.OwnedTo!.Value).UtcDateTime;
+        StatisticsRecomputeScheduler.TransponderJob(storage, message.TransponderId, from, to, RecomputeReason.Configuration,
+            new RecomputeCause(RecomputeJobTrigger.TransponderOwnership, message.EventId));
         await storage.SaveChangesAsync(cancellationToken);
         storage.ChangeTracker.Clear();
         signal.Notify();

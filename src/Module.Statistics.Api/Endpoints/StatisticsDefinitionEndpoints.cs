@@ -154,7 +154,8 @@ internal static class StatisticsDefinitionEndpoints
             if (sport != item.Sport)
             {
                 item.Sport = sport;
-                StatisticsRecomputeScheduler.All(storage, RecomputeReason.Definition, item.Id, null);
+                StatisticsRecomputeScheduler.All(storage, RecomputeReason.Definition,
+                    new RecomputeCause(RecomputeJobTrigger.StatisticsConfiguration, item.Id));
             }
             // A dated edit (or one for all history) sets the submitted values in every version it reaches.
             var allHistory = request.ApplyToAllHistory == true;

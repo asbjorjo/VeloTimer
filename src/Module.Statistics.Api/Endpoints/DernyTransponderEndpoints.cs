@@ -66,7 +66,7 @@ internal static class DernyTransponderEndpoints
         if (!await ManagesAsync(user, access, facilityId, cancellationToken)) return TypedResults.Forbid();
         if (facilityId == Guid.Empty || transponderId == Guid.Empty)
             return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["transponderId"] = ["Use a nonempty ID."] });
-        Guid? actor = Guid.TryParse(user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+        var actor = Actor(user);
 
         return await StatisticsDefinitionTransaction.RunAsync<Results<Ok<DernyTranspondersDTO>, ValidationProblem, ForbidHttpResult>>(
             storage, async () =>
@@ -85,7 +85,8 @@ internal static class DernyTransponderEndpoints
                         FacilityId = facilityId, TransponderId = transponderId,
                         CreatedAtUtc = time.GetUtcNow().UtcDateTime, CreatedByUserId = actor
                     });
-                    StatisticsRecomputeScheduler.Transponder(storage, transponderId, null, null, RecomputeReason.Configuration);
+                    StatisticsRecomputeScheduler.TransponderJob(storage, transponderId, null, null, RecomputeReason.Configuration,
+                        new RecomputeCause(RecomputeJobTrigger.DernyTransponder, transponderId, RequestedByUserId: actor));
                     await storage.SaveChangesAsync(cancellationToken);
                     await storage.Database.CommitTransactionAsync(cancellationToken);
                     storage.ChangeTracker.Clear();
@@ -107,13 +108,17 @@ internal static class DernyTransponderEndpoints
                     .Where(d => d.FacilityId == facilityId && d.TransponderId == transponderId)
                     .ExecuteDeleteAsync(cancellationToken);
                 if (removed == 0) return TypedResults.NotFound();
-                StatisticsRecomputeScheduler.Transponder(storage, transponderId, null, null, RecomputeReason.Configuration);
+                StatisticsRecomputeScheduler.TransponderJob(storage, transponderId, null, null, RecomputeReason.Configuration,
+                    new RecomputeCause(RecomputeJobTrigger.DernyTransponder, transponderId, RequestedByUserId: Actor(user)));
                 await storage.SaveChangesAsync(cancellationToken);
                 await storage.Database.CommitTransactionAsync(cancellationToken);
                 storage.ChangeTracker.Clear();
                 return TypedResults.Ok(await ReadAsync(storage, facilityId, cancellationToken));
             }, cancellationToken);
     }
+
+    private static Guid? Actor(ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
 
     private static async Task<DernyTranspondersDTO> ReadAsync(StatisticsDbContext storage, Guid facilityId,
         CancellationToken cancellationToken)

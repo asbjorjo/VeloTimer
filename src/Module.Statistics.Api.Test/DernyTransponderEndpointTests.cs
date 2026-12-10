@@ -52,7 +52,15 @@ public sealed class DernyTransponderEndpointTests
             Assert.Empty((await removed.Content.ReadFromJsonAsync<DernyTranspondersDTO>())!.Transponders);
         }
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync(Url(PublicStatisticsTestHost.Facility, derny))).StatusCode);
-        await host.MutateAsync(async storage => Assert.Equal(2, await storage.Set<RecomputeRequest>().CountAsync()));
+        // Marking and unmarking are each tracked as a job.
+        await host.MutateAsync(async storage =>
+        {
+            Assert.Equal(2, await storage.Set<RecomputeRequest>().CountAsync());
+            var jobs = await storage.Set<RecomputeJob>().OrderBy(job => job.CreatedAtUtc).ToListAsync();
+            Assert.All(jobs, job => Assert.Equal((RecomputeJobTrigger.DernyTransponder, (Guid?)derny, (Guid?)derny),
+                (job.Trigger, job.TransponderId, job.CausationId)));
+            Assert.Equal([1, 1], jobs.Select(job => job.TotalTransponders!.Value));
+        });
 
         // Another facility is not theirs.
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(Url(PublicStatisticsTestHost.OtherFacility))).StatusCode);

@@ -106,9 +106,9 @@ public sealed class StatisticsRecomputeTransportTests
     }
 
     internal static RecomputeJobDTO Job() => new(Guid.NewGuid(),
-        new(2026, 11, 1, 0, 0, 0, TimeSpan.Zero), new(2026, 11, 2, 0, 0, 0, TimeSpan.Zero), null, Guid.NewGuid(),
-        "after layout fix", Guid.NewGuid(), new(2026, 11, 27, 22, 0, 0, TimeSpan.Zero), RecomputeJobStatus.Running,
-        12, 5, 1, "HttpRequestException: down", null);
+        new(2026, 11, 1, 0, 0, 0, TimeSpan.Zero), new(2026, 11, 2, 0, 0, 0, TimeSpan.Zero), null, Guid.NewGuid(), null,
+        RecomputeJobTrigger.Admin, null, "after layout fix", Guid.NewGuid(), new(2026, 11, 27, 22, 0, 0, TimeSpan.Zero),
+        RecomputeJobStatus.Running, 12, 5, 1, "HttpRequestException: down", null);
 
     private static Api.RecomputeJobDTO Generated(RecomputeJobDTO job) => new()
     {

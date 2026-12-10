@@ -229,10 +229,14 @@ public sealed class DisplaySettingsBrowserHostTests
             nameof(IStatisticsAdministrationService.GetRecomputeOverviewAsync) => new Stats.RecomputeOverviewDTO(
                 new Stats.RecomputeBacklogDTO(42, 1, 1, DateTimeOffset.UtcNow.AddMinutes(-12), "HttpRequestException: timing unavailable", [], 3, 0, null),
                 [
-                    new(Guid.NewGuid(), DateTimeOffset.UtcNow.AddDays(-1), null, null, null, "After layout fix", null, DateTimeOffset.UtcNow.AddMinutes(-12),
-                        Stats.RecomputeJobStatus.Running, 120, 42, 1, "HttpRequestException: timing unavailable", null),
-                    new(Guid.NewGuid(), null, null, null, null, null, null, DateTimeOffset.UtcNow.AddDays(-2),
-                        Stats.RecomputeJobStatus.Completed, 800, 0, 0, null, DateTimeOffset.UtcNow.AddDays(-2).AddMinutes(30))
+                    new(Guid.NewGuid(), DateTimeOffset.UtcNow.AddMinutes(-3), null, null, null, FacilityId, Stats.RecomputeJobTrigger.CourseConfiguration,
+                        Guid.NewGuid(), null, null, DateTimeOffset.UtcNow.AddMinutes(-3), Stats.RecomputeJobStatus.Running, 541, 520, 0, null, null),
+                    new(Guid.NewGuid(), null, null, Guid.NewGuid(), null, null, Stats.RecomputeJobTrigger.DernyTransponder, null, null, null,
+                        DateTimeOffset.UtcNow.AddMinutes(-5), Stats.RecomputeJobStatus.Completed, 1, 0, 0, null, DateTimeOffset.UtcNow.AddMinutes(-4)),
+                    new(Guid.NewGuid(), DateTimeOffset.UtcNow.AddDays(-1), null, null, null, null, Stats.RecomputeJobTrigger.Admin, null, "After layout fix", null,
+                        DateTimeOffset.UtcNow.AddMinutes(-12), Stats.RecomputeJobStatus.Running, 120, 42, 1, "HttpRequestException: timing unavailable", null),
+                    new(Guid.NewGuid(), null, null, null, null, null, Stats.RecomputeJobTrigger.Migration, null, "MultiSetBestWindows", null,
+                        DateTimeOffset.UtcNow.AddDays(-2), Stats.RecomputeJobStatus.Completed, 800, 0, 0, null, DateTimeOffset.UtcNow.AddDays(-2).AddMinutes(30))
                 ]),
             // Statistics definitions (/admin/statistics/configurations) with a version history.
             nameof(IStatisticsAdministrationService.GetItemsAsync) => StatisticsDefinitionSamples.Items,
