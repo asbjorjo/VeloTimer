@@ -21,6 +21,15 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.7.0-alpha.4"></a>
+## [2.7.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.4) (2026-12-10)
+
+### Bug Fixes
+
+* **charts:** make the legacy users migration job opt-in ([559e27e](https://www.github.com/asbjorjo/VeloTimer/commit/559e27ea411b0b69ec060a952c6999deeb937422))
+* **charts:** make the legacy users migration job opt-in ([#415](https://www.github.com/asbjorjo/VeloTimer/issues/415)) ([dcc22ef](https://www.github.com/asbjorjo/VeloTimer/commit/dcc22efda4f42a067b59bd48d31ed352be047745))
+* **webui:** stop hidden chart tables widening phone overviews ([#416](https://www.github.com/asbjorjo/VeloTimer/issues/416)) ([be54adc](https://www.github.com/asbjorjo/VeloTimer/commit/be54adca14c6eaac541989c4b328b2dd40bfa74c))
+
 <a name="2.7.0-alpha.3"></a>
 ## [2.7.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.3) (2026-12-10)
 
