@@ -28,6 +28,16 @@ All notable changes to this project will be documented in this file. See [versio
 
 * **statistics:** store riders' date of birth instead of birth year ([#407](https://www.github.com/asbjorjo/VeloTimer/issues/407)) ([7ee8b36](https://www.github.com/asbjorjo/VeloTimer/commit/7ee8b3619cd20293649532f42660a0af4a80ceef))
 
+<a name="2.6.1"></a>
+## [2.6.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.1) (2026-12-10)
+
+### Bug Fixes
+
+* **deps:** bump Microsoft.Bcl.Cryptography to 10.0.16 and Mvc.Core to 2.3.15 ([af49a1a](https://www.github.com/asbjorjo/VeloTimer/commit/af49a1abb1f3ab96503dce0e0d21715d6ad0fd9a))
+* **deps:** pin Microsoft.Extensions.Validation to 10.0.16 ([adbaa86](https://www.github.com/asbjorjo/VeloTimer/commit/adbaa86f0eb798c31bbcbbacde21ce08e62e6885))
+* **statistics:** store riders' date of birth instead of birth year ([ed6573a](https://www.github.com/asbjorjo/VeloTimer/commit/ed6573abcec73b7928928ad564719ae7c07bf7af))
+* **statistics:** store riders' date of birth instead of birth year ([#408](https://www.github.com/asbjorjo/VeloTimer/issues/408)) ([253d298](https://www.github.com/asbjorjo/VeloTimer/commit/253d298f419adfa6029f4a10c6bc6cd534fde246))
+
 <a name="2.6.0"></a>
 ## [2.6.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0) (2026-12-10)
 
