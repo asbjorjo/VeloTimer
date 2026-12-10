@@ -9,6 +9,11 @@
       },
       "items": [
         {
+          "audience": "riders",
+          "en": "You can now choose whether your name and results are public, under Account, Privacy, Public statistics. Turn it off to stay out of leaderboards, the Hall of Fame and info screens; you and your coaches still see all your sessions.",
+          "nb": "Nå kan du selv velge om navnet og resultatene dine er offentlige, under Konto, Personvern, Offentlig statistikk. Slå det av for å holde deg utenfor resultatlister, æresgalleriet og infoskjermer; du og trenerne dine ser fortsatt alle øktene dine."
+        },
+        {
           "audience": "admins",
           "en": "Info screens have shorter addresses, easier to type on a TV remote: /d/ and the screen name, with /b on the end for the basic screen. Screens already set up with the old /display/ addresses keep working and move to the new ones by themselves.",
           "nb": "Infoskjermene har fått kortere adresser som er enklere å skrive med TV-fjernkontrollen: /d/ og navnet på skjermen, med /b på slutten for den enkle skjermen. Skjermer som allerede bruker de gamle /display/-adressene, virker fortsatt og går over til de nye av seg selv."
