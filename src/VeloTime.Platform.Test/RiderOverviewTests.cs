@@ -97,7 +97,7 @@ public sealed class RiderOverviewTests
         Assert.Contains("data-testid=\"me-live\"", html);
         Assert.Contains("On track now at Sola Arena", html);
         Assert.Contains("last lap 0:18.710", html);
-        Assert.Contains("Add your birth year and gender", html);
+        Assert.Contains("Add your date of birth and gender", html);
         Assert.Contains("86.0", html); // this week, km
         Assert.Contains("12.0 km vs last week", html);
         Assert.Contains("Latest session", html);

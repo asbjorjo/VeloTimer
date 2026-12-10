@@ -9,6 +9,11 @@
       },
       "items": [
         {
+          "audience": "riders",
+          "en": "Your ranking details now take your date of birth instead of only the year, under Account, Privacy. If you had set a birth year, it shows as 1 January of that year until you change it. Age groups still use the year you were born, and others never see your date of birth.",
+          "nb": "Rangeringsopplysningene dine tar nå fødselsdatoen din i stedet for bare året, under Konto, Personvern. Hvis du hadde lagt inn fødselsår, vises det som 1. januar det året til du endrer det. Aldersklassene bruker fortsatt året du er født, og andre ser aldri fødselsdatoen din."
+        },
+        {
           "audience": "coaches",
           "en": "Coaching has its own place under My riding: every rider you coach with who is on track, this week's distance and their last ride, and each rider's own overview, sessions, personal bests and live timing one click away. Squad live moved there too, and Stop coaching is now on the coaching page instead of Account settings.",
           "nb": "Trening har fått sin egen plass under Min sykling: alle rytterne du er trener for med hvem som er på banen, distansen denne uka og siste tur, og hver rytters egen oversikt, økter, personlige rekorder og direktetid ett klikk unna. Lagvisningen direkte har flyttet dit, og Slutt som trener ligger nå på treningssiden i stedet for i kontoinnstillingene."

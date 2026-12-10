@@ -1907,18 +1907,18 @@
   <data name="AgeGroupSenior" xml:space="preserve"><value>Senior (23–29)</value></data>
   <data name="AgeGroupMasters" xml:space="preserve"><value>Master {0}–{1}</value></data>
   <data name="AgeGroupOver" xml:space="preserve"><value>Master {0}+</value></data>
-  <data name="RankingGroupNote" xml:space="preserve"><value>Bare ryttere som har oppgitt kjønn og fødselsår vises her, og hver tid teller med rytterens alder i året den ble kjørt.</value></data>
+  <data name="RankingGroupNote" xml:space="preserve"><value>Bare ryttere som har oppgitt kjønn og fødselsdato vises her, og hver tid teller med rytterens alder i året den ble kjørt.</value></data>
   <data name="RankingGroupNoteSignIn" xml:space="preserve"><value>Logg inn og legg til dine under Konto, Personvern.</value></data>
   <data name="RankingGroupNoteSettings" xml:space="preserve"><value>Legg til eller endre dine.</value></data>
   <data name="RankingProfile" xml:space="preserve"><value>Rangering etter kjønn og alder</value></data>
-  <data name="RankingProfileHelp" xml:space="preserve"><value>Valgfritt. Brukes bare til å plassere deg i rangeringene etter kjønn og aldersklasse i Hall of Fame, og bare mens statistikken din er offentlig. Andre ser aldri fødselsåret ditt.</value></data>
-  <data name="RankingBirthYear" xml:space="preserve"><value>Fødselsår</value></data>
+  <data name="RankingProfileHelp" xml:space="preserve"><value>Valgfritt. Brukes bare til å plassere deg i rangeringene etter kjønn og aldersklasse i Hall of Fame, og bare mens statistikken din er offentlig. Andre ser aldri fødselsdatoen din.</value></data>
+  <data name="RankingBirthDate" xml:space="preserve"><value>Fødselsdato</value></data>
   <data name="RankingAgeGroupThisYear" xml:space="preserve"><value>I år sykler du i {0}.</value></data>
   <data name="RankingProfileLoadFailed" xml:space="preserve"><value>Rangeringsopplysningene dine kunne ikke lastes.</value></data>
   <data name="RankingProfileSaved" xml:space="preserve"><value>Rangeringsopplysningene er lagret.</value></data>
   <data name="RankingProfileSaveFailed" xml:space="preserve"><value>Rangeringsopplysningene dine kunne ikke lagres. Prøv igjen.</value></data>
-  <data name="RankingBirthYearInvalid" xml:space="preserve"><value>Skriv et fødselsår fra 1900 til i år, eller la feltet stå tomt.</value></data>
-  <data name="PrivacyStoredRanking" xml:space="preserve"><value>Kjønn og fødselsår, hvis du legger dem inn, for å plassere deg i rangeringene etter kjønn og aldersklasse. Andre ser bare at du er med i en klasse, aldri fødselsåret ditt.</value></data>
+  <data name="RankingBirthDateInvalid" xml:space="preserve"><value>Skriv en fødselsdato fra 1. januar 1900 til i dag, eller la feltet stå tomt.</value></data>
+  <data name="PrivacyStoredRanking" xml:space="preserve"><value>Kjønn og fødselsdato, hvis du legger dem inn, for å plassere deg i rangeringene etter kjønn og aldersklasse. Andre ser bare at du er med i en klasse, aldri fødselsdatoen din.</value></data>
   <data name="MeOverview" xml:space="preserve"><value>Oversikt</value></data>
   <data name="MeGreeting" xml:space="preserve"><value>Hei, {0}</value></data>
   <data name="MeHomeFacility" xml:space="preserve"><value>Hjemmeanlegg: {0}</value></data>
@@ -1932,7 +1932,7 @@
   <data name="MeOpenLive" xml:space="preserve"><value>Åpne live</value></data>
   <data name="MeSetupTransponder" xml:space="preserve"><value>Legg til transponderen din for å registrere økter.</value></data>
   <data name="MeSetupHomeFacility" xml:space="preserve"><value>Velg hjemmeanlegget ditt.</value></data>
-  <data name="MeSetupRanking" xml:space="preserve"><value>Legg inn fødselsår og kjønn for å vises i aldersklassene.</value></data>
+  <data name="MeSetupRanking" xml:space="preserve"><value>Legg inn fødselsdato og kjønn for å vises i aldersklassene.</value></data>
   <data name="MeSetupAction" xml:space="preserve"><value>Sett opp</value></data>
   <data name="MeSetupDismiss" xml:space="preserve"><value>Skjul tipset</value></data>
   <data name="MeThisWeek" xml:space="preserve"><value>Denne uka</value></data>

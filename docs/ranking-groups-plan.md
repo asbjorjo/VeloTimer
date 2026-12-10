@@ -9,14 +9,18 @@ for gendered and age grouped rankings."
    `gender` (`Female` or `Male`, up to 16 characters). Statistics owns the rankings, so the filters stay inside one
    service and one database; no event or cross-service read is needed. Both start unset (additive migration, no
    backfill, no recompute).
-2. **Birth year, not birth date.** Rankings only need the year, and a year is less personal data than a date.
-   Accepted from 1900 to the current UTC year.
+2. **Date of birth (changed 2026-12-10, owner: "Fix birth year to birthday").** The profile stores the full date of
+   birth in `birth_date` (`date`) instead of the year, so a later feature can mark a rider's birthday (issue #406).
+   Age groups still use only its year (decision 5). Accepted from 1 January 1900 to today (UTC, with a day's grace
+   for riders east of UTC). The migration sets an existing birth year to 1 January of that year; `birth_year` stays,
+   unread and unwritten, for the previous release during the rollout and is dropped in the following release.
 3. **Gender categories.** `Female` and `Male`, shown as Women and Men, matching competition categories. Unset riders
    appear in the open rankings only.
 4. **Age groups (owner pick, 2026-12-08: "UCI style, 10-year masters").** By race age: under 17 (`u17`, 0-16),
    junior (`junior`, 17-18), under 23 (`u23`, 19-22), senior (`senior`, 23-29), then masters `30-39`, `40-49`,
    `50-59`, `60-69` and `70+`. The list lives in `RankingGroups.AgeGroups` (Statistics.Interface).
-5. **Race age at the time of the ride.** UCI race age: the UTC year the result ended minus the birth year. A rider's
+5. **Race age at the time of the ride.** UCI race age: the UTC year the result ended minus the year of birth,
+   whatever the day of birth. A rider's
    2019 time at race age 39 stays in 30-39 after they turn 40; an all-time board for 40-49 shows only results ridden
    at 40-49. Lap totals in an age group count only laps ridden at that age.
 6. **Privacy.** Only the rider reads or writes the values (`GET`/`PUT /api/statistics/me/ranking-profile`, BFF
@@ -30,9 +34,9 @@ for gendered and age grouped rankings."
 
 ## Implementation notes
 
-- `RankingFilter` (Statistics.Api) narrows profiles (public, gender, birth year present) and applies race age as a
+- `RankingFilter` (Statistics.Api) narrows profiles (public, gender, date of birth present) and applies race age as a
   residual filter on each rider's LIMIT 1 probe (`RiderBest`, the Hall of Fame speed probe). The probe keeps its
-  index order: the birth year comes from the outer (rider, facility) row, never from a join inside the probe.
+  index order: the birth year (of `birth_date`) comes from the outer (rider, facility) row, never from a join inside the probe.
 - Age-grouped lap totals sum `statistics_entry_hour` rows (one per rider-hour) whose UTC year puts the rider in the
   group, instead of every lap. Gender-only lap totals keep the all-time `statistics_entry_total` rows.
 - Cached boards carry the filter in their key; saving ranking details evicts public leaderboards like a profile

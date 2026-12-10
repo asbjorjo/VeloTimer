@@ -226,10 +226,10 @@ internal static class HallOfFameEndpoints
         var profiles = ranking.Profiles(storage.Set<StatsProfile>());
         if (ranking.Age is not null)
         {
-            // Race age as a residual filter on each rider's probe; the birth year comes from the outer profile row.
+            // Race age as a residual filter on each rider's probe; the birth year comes from the outer profile row's date of birth.
             var (min, max) = (ranking.MinAge, ranking.MaxAge);
             return profiles.Select(profile => entries.Where(entry => entry.StatsProfileUserId == profile.UserId &&
-                    entry.TimeEnd.Year - profile.BirthYear >= min && entry.TimeEnd.Year - profile.BirthYear <= max)
+                    entry.TimeEnd.Year - profile.BirthDate!.Value.Year >= min && entry.TimeEnd.Year - profile.BirthDate.Value.Year <= max)
                 .OrderByDescending(entry => entry.Speed).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
                 .Select(entry => (Guid?)entry.Id)
                 .FirstOrDefault());
