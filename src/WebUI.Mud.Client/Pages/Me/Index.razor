@@ -1,4 +1,5 @@
 @page "/me"
+@page "/coach/riders/{RiderId:guid}"
 @attribute [Authorize]
 @inherits PresentationComponentBase
 @using VeloTime.Module.Statistics.Interface.Data
@@ -7,13 +8,21 @@
 @inject IRiderSessionService Sessions
 @inject IFacilityService Facilities
 @implements IDisposable
-@* My riding overview (docs/rider-overview-plan.md phase 1): the landing page of the rider's own pages. *@
+@* My riding overview (docs/rider-overview-plan.md): the landing page of the rider's own pages, and under
+   /coach/riders/{id} a coached rider's overview with the rider's own cards (transponders, coaches, account) left out. *@
 
 <PageTitle>@L[Site.Key("AreaMyRiding")]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
     <PageHeader Title="@Greeting" Subtitle="@Subtitle">
         <Actions>
-            <MudButton Href="@RiderRoutes.Account" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Settings" Class="d-none d-sm-flex">@L["MeAccountSettings"]</MudButton>
+            @if (Own)
+            {
+                <MudButton Href="@RiderRoutes.Account" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Settings" Class="d-none d-sm-flex">@L["MeAccountSettings"]</MudButton>
+            }
+            else
+            {
+                <MudButton Href="@RiderRoutes.Coaching" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">@L["CoachingTitle"]</MudButton>
+            }
         </Actions>
     </PageHeader>
 
@@ -38,7 +47,7 @@
                     <span>@Display.Distance(live.DistanceMetres, "N1")</span>
                     @if (live.LastLap is { } lap) { <span>@L["MeLastLap", RiderSessionFormat.Result(lap)]</span> }
                 </span>
-                <MudButton Href="@RiderRoutes.Live" Variant="Variant.Filled" Color="Color.Error" Class="vt-me-live-open">@L["MeOpenLive"]</MudButton>
+                <MudButton Href="@RiderLiveRoutes.Page(RiderId)" Variant="Variant.Filled" Color="Color.Error" Class="vt-me-live-open">@L["MeOpenLive"]</MudButton>
             </section>
         }
         @if (SetupPrompt(view) is { } prompt && !_dismissed.Contains(prompt.Key))
@@ -79,7 +88,7 @@
         <div class="vt-me-grid">
             <PageSection Title="@L["MeLatestSession"]" Class="vt-me-wide" TestId="me-latest">
                 <Actions>
-                    @if (view.Latest is { } latestLink) { <MudLink Href="@RiderSessionRoutes.DetailPage(latestLink.Session.Id, null)">@L["MeOpenSession"]</MudLink> }
+                    @if (view.Latest is { } latestLink) { <MudLink Href="@RiderSessionRoutes.DetailPage(latestLink.Session.Id, RiderId)">@L["MeOpenSession"]</MudLink> }
                 </Actions>
                 <ChildContent>
                     @if (view.Latest is { } latest)
@@ -132,7 +141,7 @@
             </PageSection>
 
             <PageSection Title="@L["PersonalBestsTitle"]" Class="vt-me-narrow" TestId="me-bests">
-                <Actions><MudLink Href="@RiderRoutes.PersonalBests">@L["MeSeeAll"]</MudLink></Actions>
+                <Actions><MudLink Href="@RiderSessionRoutes.PersonalBestsPage(RiderId)">@L["MeSeeAll"]</MudLink></Actions>
                 <ChildContent>
                     @if (view.PersonalBests is { } pbs && pbs.Bests.Count > 0)
                     {
@@ -172,14 +181,14 @@
             </PageSection>
 
             <PageSection Title="@L["MeRecentSessions"]" Class="vt-me-side" TestId="me-recent">
-                <Actions><MudLink Href="@RiderRoutes.Sessions">@L["MeSeeAll"]</MudLink></Actions>
+                <Actions><MudLink Href="@RiderSessionRoutes.ListPage(RiderId)">@L["MeSeeAll"]</MudLink></Actions>
                 <ChildContent>
                     @if (view.Recent is { Count: > 0 } recent)
                     {
                         <ul class="vt-me-links">
                             @foreach (var session in recent)
                             {
-                                <li><a href="@RiderSessionRoutes.DetailPage(session.Id, null)">
+                                <li><a href="@RiderSessionRoutes.DetailPage(session.Id, RiderId)">
                                     <span>@ShortDay(session.TimeStart, session.FacilityId) · @FacilityName(session.FacilityId)</span>
                                     <span class="vt-muted">@Display.Distance(session.DistanceMetres, "N1") ›</span>
                                 </a></li>
@@ -191,6 +200,8 @@
                 </ChildContent>
             </PageSection>
 
+            @if (Own)
+            {
             <PageSection Title="@L["MyTransponders"]" Class="vt-me-quarter" TestId="me-transponders">
                 <Actions><MudLink Href="@RiderRoutes.Transponders">@L["MeManage"]</MudLink></Actions>
                 <ChildContent>
@@ -240,12 +251,12 @@
             @if (view.CoachedRiders is { Count: > 0 } coached)
             {
                 <PageSection Title="@L[Site.Key("RidersICoachTitle")]" Class="vt-me-quarter" TestId="me-coached">
-                    <Actions><MudLink Href="@($"{RiderLiveRoutes.SquadPage}?riders={string.Join(',', coached.Select(r => r.Id.ToString("D")))}")">@L["LiveSquadTitle"]</MudLink></Actions>
+                    <Actions><MudLink Href="@RiderRoutes.Coaching">@L["MeSeeAll"]</MudLink></Actions>
                     <ChildContent>
                         <ul class="vt-me-links">
                             @foreach (var rider in coached)
                             {
-                                <li><a href="@RiderSessionRoutes.ListPage(rider.Id)">
+                                <li><a href="@RiderRoutes.CoachRider(rider.Id)">
                                     <span>
                                         @if (rider.OnTrack) { <StatusChip Tone="StatusTone.Live" Text="@L["MeOnTrack"]" State="live" /> }
                                         @(rider.Name ?? L["CoachRiderUnnamed"].Value)
@@ -265,6 +276,7 @@
                     <li><a href="@RiderRoutes.AccountTab("security")"><span>@L["MeAccountSecurity"]</span><span class="vt-muted">›</span></a></li>
                 </ul>
             </PageSection>
+            }
         </div>
     }
 </MudContainer>
@@ -286,15 +298,34 @@
     private string? _error, _firstName;
     private PeriodicTimer? _timer;
 
-    private string Greeting => string.IsNullOrWhiteSpace(_firstName) ? L[Site.Key("AreaMyRiding")] : L["MeGreeting", _firstName];
+    /// <summary>The coached rider under <c>/coach/riders/{RiderId}</c>, or null for the signed-in rider's own overview.</summary>
+    [Parameter] public Guid? RiderId { get; set; }
 
-    private string? Subtitle => _view?.HomeFacilityId is { } home && _facilities.FirstOrDefault(f => f.Id == home) is { } facility
+    private bool Own => RiderId is null;
+    private Guid? _loadedFor;
+    private string? _riderName;
+
+    private string Greeting => !Own ? _riderName ?? L["CoachRiderUnnamed"]
+        : string.IsNullOrWhiteSpace(_firstName) ? L[Site.Key("AreaMyRiding")] : L["MeGreeting", _firstName];
+
+    private string? Subtitle => !Own ? L[Site.Key("CoachRiderOverviewSubtitle")] : _view?.HomeFacilityId is { } home && _facilities.FirstOrDefault(f => f.Id == home) is { } facility
         ? L["MeHomeFacility", facility.Name] : L["MeSubtitle"];
 
     protected override async Task OnParametersSetAsync()
     {
-        if (_started || !Display.IsReady) return;
+        if (!Display.IsReady || (_started && _loadedFor == RiderId)) return;
+        var first = !_started;
         _started = true;
+        _loadedFor = RiderId;
+        _view = null;
+        _series = null;
+        _trace = null;
+        _riderName = null;
+        if (RiderId is { } rider)
+        {
+            try { _riderName = (await Sessions.GetRiderProfileAsync(rider, _lifetime.Token))?.ProfileName; }
+            catch (HttpRequestException) { } // the name is a convenience; the cards still load
+        }
         if (AuthenticationState is not null)
         {
             var user = (await AuthenticationState).User;
@@ -304,7 +335,7 @@
         try { _facilities = (await Facilities.GetVisibleFacilitiesAsync(_lifetime.Token)).ToList(); }
         catch (HttpRequestException) { _facilities = []; } // Names are a convenience; the page still works.
         await LoadAsync();
-        if (RendererInfo.IsInteractive) _ = RefreshLiveAsync();
+        if (first && RendererInfo.IsInteractive) _ = RefreshLiveAsync();
     }
 
     private async Task LoadAsync()
@@ -312,7 +343,7 @@
         _error = null;
         try
         {
-            _view = await Overview.GetAsync(null, Zone, _lifetime.Token);
+            _view = await Overview.GetAsync(RiderId, Zone, _lifetime.Token);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
         catch (HttpRequestException exception)
@@ -332,7 +363,7 @@
         if (_view?.Latest is not { } latest) return;
         try
         {
-            var samples = await Sessions.GetSamplesAsync(null, latest.Session.Id, _lifetime.Token);
+            var samples = await Sessions.GetSamplesAsync(RiderId, latest.Session.Id, _lifetime.Token);
             _trace = samples.Samples.Select(s => (double?)Display.SpeedFromKilometresPerHour(s.Speed * 3.6)).ToList();
         }
         catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException) { _trace = null; }
@@ -347,8 +378,8 @@
         try
         {
             _series = _monthly
-                ? await Sessions.GetActivityAsync(null, now.AddMonths(-11).AddDays(-now.Day + 1), null, RiderActivityBuckets.Month, zone, _lifetime.Token)
-                : await Sessions.GetActivityAsync(null, now.AddDays(-7 * 11), null, RiderActivityBuckets.Week, zone, _lifetime.Token);
+                ? await Sessions.GetActivityAsync(RiderId, now.AddMonths(-11).AddDays(-now.Day + 1), null, RiderActivityBuckets.Month, zone, _lifetime.Token)
+                : await Sessions.GetActivityAsync(RiderId, now.AddDays(-7 * 11), null, RiderActivityBuckets.Week, zone, _lifetime.Token);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (HttpRequestException) { _chartError = true; }
@@ -370,7 +401,7 @@
             {
                 try
                 {
-                    var fresh = await Overview.GetAsync(null, Zone, _lifetime.Token);
+                    var fresh = await Overview.GetAsync(RiderId, Zone, _lifetime.Token);
                     var newSession = fresh.Latest?.Session.Id != _view?.Latest?.Session.Id;
                     _view = fresh;
                     if (newSession) await LoadTraceAsync();

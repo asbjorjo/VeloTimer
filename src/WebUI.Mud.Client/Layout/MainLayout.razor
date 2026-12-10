@@ -73,6 +73,10 @@
                         </div>
                         <MudDivider />
                         <MudMenuItem Href="@RiderRoutes.Overview" Icon="@Icons.Material.Filled.Dashboard">@L[Site.Key("AreaMyRiding")]</MudMenuItem>
+                        @if (_coaches)
+                        {
+                            <MudMenuItem Href="@RiderRoutes.Coaching" Icon="@Icons.Material.Filled.Groups">@L["CoachingTitle"]</MudMenuItem>
+                        }
                         <MudMenuItem Href="@RiderRoutes.Transponders" Icon="@Icons.Material.Filled.Sensors">@L["MyTransponders"]</MudMenuItem>
                         <MudMenuItem Href="@RiderRoutes.Account" Icon="@Icons.Material.Filled.Settings">@L["MeAccountSettings"]</MudMenuItem>
                         <MudDivider />
@@ -177,6 +181,7 @@
         new(RiderRoutes.PersonalBests, "PersonalBestsTitle", NavLinkMatch.Prefix),
         new(RiderRoutes.Live, "LiveTitle", NavLinkMatch.Prefix),
     ];
+    private static readonly IReadOnlyList<SectionLink> CoachLinks = [.. MyRidingLinks, new(RiderRoutes.Coaching, "CoachingTitle", NavLinkMatch.Prefix)];
     private static readonly (string Policy, string Home)[] AdminHomes =
     [
         // The first page the user may open: any facility grant opens the Overview, other platform grants their own pages.
@@ -199,12 +204,14 @@
     private bool _drawerOpen;
     private AppArea _area;
     private bool _canAdminister;
+    /// <summary>The user coaches someone: My riding shows Coaching (docs/rider-overview-plan.md "Coaching area").</summary>
+    private bool _coaches;
     private string _adminHome = "admin/timing/installations";
 
     private IReadOnlyList<SectionLink> SectionLinks => _area switch
     {
         AppArea.Results => ResultsLinks,
-        AppArea.MyRiding => MyRidingLinks,
+        AppArea.MyRiding => _coaches ? CoachLinks : MyRidingLinks,
         _ => [],
     };
 
@@ -244,7 +251,9 @@
     private async Task UpdateAdministrationAccess(AuthenticationState state)
     {
         _canAdminister = false;
+        _coaches = false;
         if (state.User.Identity?.IsAuthenticated != true) return;
+        _coaches = CoachedRiders.Ids(state.User).Count > 0;
         foreach (var (policy, home) in AdminHomes)
         {
             if ((await Authorization.AuthorizeAsync(state.User, policy)).Succeeded)

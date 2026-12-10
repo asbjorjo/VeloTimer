@@ -17,6 +17,13 @@ internal static class RiderSessionEndpoints
         var me = endpoints.MapGroup("/me").RequireAuthorization();
         MapReads(me);
         // The live stream (docs/live-rider-feed-plan.md phase 2): relays the Statistics API's events to the browser.
+        // The coaching page (docs/rider-overview-plan.md "Coaching area"): every coached rider with this week's distance.
+        me.MapGet("/coaching", async (HttpContext http, [FromServices] IRiderOverviewService overview, CancellationToken cancellationToken,
+            string timeZone = "UTC") =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await overview.GetCoachedRidersAsync(timeZone, cancellationToken));
+        });
         me.MapGet("/live", (HttpContext http, [FromServices] IRiderLiveService live, CancellationToken cancellationToken) =>
             RelayAsync(http, live.OpenAsync(null, cancellationToken), cancellationToken));
         // Ranking details (docs/ranking-groups-plan.md): the rider's own birth year and gender category.

@@ -13,6 +13,12 @@ public interface IRiderOverviewService
 {
     /// <param name="timeZone">The viewer's display time zone (IANA), used for weeks and months when they have no home facility.</param>
     Task<RiderOverviewView> GetAsync(Guid? riderId, string timeZone, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The riders the signed-in user coaches (at most <see cref="RiderOverviewSections.MaxCoachingRiders"/>), on track
+    /// first, each with this week's distance (docs/rider-overview-plan.md "Coaching area").
+    /// </summary>
+    Task<IReadOnlyList<RiderOverviewCoachedRider>> GetCoachedRidersAsync(string timeZone, CancellationToken cancellationToken = default);
 }
 
 /// <summary>The overview's cards; null when the card failed (see <see cref="Failed"/>) or does not apply.</summary>
@@ -52,7 +58,8 @@ public sealed record RiderOverviewCoaches(IReadOnlyList<RiderOverviewCoach> Acti
 public sealed record RiderOverviewCoach(Guid GrantId, string? Name, DateTimeOffset? ExpiresAt);
 
 /// <summary>A rider the viewer coaches: name (null without a statistics profile) and their latest listed session.</summary>
-public sealed record RiderOverviewCoachedRider(Guid Id, string? Name, DateTimeOffset? LastRide, bool OnTrack);
+/// <param name="WeekDistanceMetres">This week's distance, on the coaching page only; null when not read or unavailable.</param>
+public sealed record RiderOverviewCoachedRider(Guid Id, string? Name, DateTimeOffset? LastRide, bool OnTrack, double? WeekDistanceMetres = null);
 
 /// <summary>What the rider has not set up yet; the page shows the first missing one.</summary>
 public sealed record RiderOverviewSetup(bool HasTransponder, bool HasHomeFacility, bool HasRankingDetails)
@@ -75,11 +82,16 @@ public static class RiderOverviewSections
     /// <summary>Coached riders the overview lists at most.</summary>
     public const int MaxCoachedRiders = 10;
 
+    /// <summary>Coached riders the coaching page lists at most.</summary>
+    public const int MaxCoachingRiders = 50;
+
     /// <summary>Recent sessions after the latest.</summary>
     public const int RecentSessions = 5;
 
     /// <summary>A coached rider counts as on track when their latest session ended this recently.</summary>
     public static readonly TimeSpan OnTrackWindow = TimeSpan.FromMinutes(5);
+
+    public static string CoachingUrl(string timeZone) => $"api/me/coaching?timeZone={Uri.EscapeDataString(timeZone)}";
 
     public static string Url(Guid? riderId, string timeZone) =>
         $"{RiderSessionRoutes.Root(riderId)}/overview?timeZone={Uri.EscapeDataString(timeZone)}";
@@ -90,4 +102,7 @@ public sealed class RiderOverviewHttpService(HttpClient httpClient) : IRiderOver
     public async Task<RiderOverviewView> GetAsync(Guid? riderId, string timeZone, CancellationToken cancellationToken = default) =>
         await httpClient.GetFromJsonAsync<RiderOverviewView>(RiderOverviewSections.Url(riderId, timeZone), cancellationToken)
         ?? throw new HttpRequestException("The overview response was empty.");
+
+    public async Task<IReadOnlyList<RiderOverviewCoachedRider>> GetCoachedRidersAsync(string timeZone, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<List<RiderOverviewCoachedRider>>(RiderOverviewSections.CoachingUrl(timeZone), cancellationToken) ?? [];
 }

@@ -46,7 +46,7 @@ public sealed class RiderOverviewService(
         var bests = Card(RiderOverviewSections.PersonalBests, ct => sessions.GetPersonalBestsAsync(riderId, ct), failed, cancellationToken);
         var owned = own ? Card(RiderOverviewSections.Transponders, ct => TranspondersAsync(now, ct), failed, cancellationToken) : Task.FromResult<IReadOnlyList<RiderOverviewTransponder>?>(null);
         var coaches = own ? Card(RiderOverviewSections.Coaches, ct => CoachesAsync(now, ct), failed, cancellationToken) : Task.FromResult<RiderOverviewCoaches?>(null);
-        var coached = own ? Card(RiderOverviewSections.CoachedRiders, ct => CoachedAsync(now, ct), failed, cancellationToken) : Task.FromResult<IReadOnlyList<RiderOverviewCoachedRider>?>(null);
+        var coached = own ? Card(RiderOverviewSections.CoachedRiders, ct => CoachedAsync(now, RiderOverviewSections.MaxCoachedRiders, null, ct), failed, cancellationToken) : Task.FromResult<IReadOnlyList<RiderOverviewCoachedRider>?>(null);
         var rankingDetails = own ? Card(RiderOverviewSections.Setup, ct => ranking.GetAsync(ct), failed, cancellationToken) : Task.FromResult<Contracts.RankingProfileDTO?>(null);
 
         await Task.WhenAll(home, live, totals, list, latest, bests, owned, coaches, coached, rankingDetails);
@@ -158,19 +158,30 @@ public sealed class RiderOverviewService(
         return new RiderOverviewCoaches(active, pending);
     }
 
-    private async Task<IReadOnlyList<RiderOverviewCoachedRider>?> CoachedAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<RiderOverviewCoachedRider>> GetCoachedRidersAsync(string timeZone, CancellationToken cancellationToken = default)
     {
-        var ids = CoachedRiders.Ids(http.HttpContext?.User).Take(RiderOverviewSections.MaxCoachedRiders).ToList();
+        var zone = await ZoneAsync(homeFacility.GetAsync(cancellationToken), timeZone, cancellationToken);
+        return await CoachedAsync(time.GetUtcNow(), RiderOverviewSections.MaxCoachingRiders, zone, cancellationToken);
+    }
+
+    /// <param name="zone">When set, also reads each rider's distance this week in that zone (the coaching page).</param>
+    private async Task<IReadOnlyList<RiderOverviewCoachedRider>> CoachedAsync(DateTimeOffset now, int limit, string? zone, CancellationToken cancellationToken)
+    {
+        var ids = CoachedRiders.Ids(http.HttpContext?.User).Take(limit).ToList();
         var riders = await Task.WhenAll(ids.Select(async id =>
         {
             var profile = sessions.GetRiderProfileAsync(id, cancellationToken);
             var latest = sessions.ListAsync(id, null, null, null, 0, 1, cancellationToken);
+            var week = zone is null ? null : sessions.GetActivityAsync(id, now.AddSeconds(-1), now, Contracts.RiderActivityBuckets.Week, zone, cancellationToken);
             string? name = null;
+            double? distance = null;
             Contracts.RiderSessionSummaryDTO? last = null;
             try { name = (await profile)?.ProfileName; } catch (HttpRequestException) { }
             try { last = (await latest).Sessions.FirstOrDefault(); } catch (HttpRequestException) { }
+            if (week is not null)
+                try { distance = (await week).Buckets.LastOrDefault()?.DistanceMetres ?? 0; } catch (HttpRequestException) { }
             return new RiderOverviewCoachedRider(id, name, last?.TimeEnd,
-                last is not null && now - last.TimeEnd <= RiderOverviewSections.OnTrackWindow);
+                last is not null && now - last.TimeEnd <= RiderOverviewSections.OnTrackWindow, distance);
         }));
         return riders.OrderByDescending(r => r.OnTrack).ThenByDescending(r => r.LastRide)
             .ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).ToList();

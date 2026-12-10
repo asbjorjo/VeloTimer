@@ -4,10 +4,15 @@
     {
       "date": "2026-12-10",
       "title": {
-        "en": "Your pages under My riding, and a fuller admin overview",
-        "nb": "Sidene dine under Min sykling, og en fyldigere adminoversikt"
+        "en": "Coaching and your pages under My riding, and a fuller admin overview",
+        "nb": "Trening og sidene dine under Min sykling, og en fyldigere adminoversikt"
       },
       "items": [
+        {
+          "audience": "coaches",
+          "en": "Coaching has its own place under My riding: every rider you coach with who is on track, this week's distance and their last ride, and each rider's own overview, sessions, personal bests and live timing one click away. Squad live moved there too, and Stop coaching is now on the coaching page instead of Account settings.",
+          "nb": "Trening har fått sin egen plass under Min sykling: alle rytterne du er trener for med hvem som er på banen, distansen denne uka og siste tur, og hver rytters egen oversikt, økter, personlige rekorder og direktetid ett klikk unna. Lagvisningen direkte har flyttet dit, og Slutt som trener ligger nå på treningssiden i stedet for i kontoinnstillingene."
+        },
         {
           "audience": "riders",
           "en": "Sessions, personal bests, live, transponders and account settings now sit together under My riding. The menu is shorter: Overview, Sessions, Personal bests and Live, with transponders and account settings in the account menu. Old bookmarks and shared links still work.",

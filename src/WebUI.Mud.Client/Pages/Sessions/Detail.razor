@@ -1,4 +1,5 @@
 @page "/me/sessions/{Id:guid}"
+@page "/coach/riders/{RiderId:guid}/sessions/{Id:guid}"
 @attribute [Authorize]
 @inherits PresentationComponentBase
 @using VeloTime.Module.Statistics.Interface.Data
@@ -323,7 +324,8 @@
 
 @code {
     [Parameter] public Guid Id { get; set; }
-    [Parameter, SupplyParameterFromQuery(Name = RiderSessionRoutes.RiderQuery)] public string? RiderQuery { get; set; }
+    /// <summary>The coached rider under <c>/coach/riders/{RiderId}/...</c>, or null for the signed-in rider.</summary>
+    [Parameter] public Guid? RiderId { get; set; }
 
     private readonly CancellationTokenSource _lifetime = new();
     /// <summary>The coached rider whose session this is, or null for the signed-in rider's own.</summary>
@@ -350,7 +352,7 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        var rider = RiderSessionRoutes.ParseRider(RiderQuery);
+        var rider = RiderId;
         if (rider != _rider || (rider is not null && _riderName is null))
         {
             _rider = rider;
