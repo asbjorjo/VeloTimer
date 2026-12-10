@@ -5730,11 +5730,15 @@
           "toUtc",
           "transponderId",
           "installationId",
+          "facilityId",
+          "trigger",
+          "causationId",
           "note",
           "requestedByUserId",
           "createdAtUtc",
           "status",
           "totalTransponders",
+          "coveredTransponders",
           "remainingTransponders",
           "failingTransponders",
           "lastError",
@@ -5774,6 +5778,23 @@
             ],
             "format": "uuid"
           },
+          "facilityId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/RecomputeJobTrigger"
+          },
+          "causationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
           "note": {
             "type": [
               "null",
@@ -5801,6 +5822,10 @@
             ],
             "format": "int32"
           },
+          "coveredTransponders": {
+            "type": "integer",
+            "format": "int32"
+          },
           "remainingTransponders": {
             "type": "integer",
             "format": "int32"
@@ -5825,6 +5850,9 @@
         }
       },
       "RecomputeJobStatus": {
+        "type": "integer"
+      },
+      "RecomputeJobTrigger": {
         "type": "integer"
       },
       "RecomputeOverviewDTO": {

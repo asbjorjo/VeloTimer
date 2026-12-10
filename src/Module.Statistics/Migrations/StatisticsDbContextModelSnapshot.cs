@@ -214,13 +214,25 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("CausationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("causation_id");
+
                     b.Property<DateTime?>("CompletedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("completed_at_utc");
 
+                    b.Property<int>("CoveredTransponders")
+                        .HasColumnType("integer")
+                        .HasColumnName("covered_transponders");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
+
+                    b.Property<Guid?>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
 
                     b.Property<DateTime?>("FromUtc")
                         .HasColumnType("timestamp with time zone")
@@ -250,6 +262,12 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.Property<Guid?>("TransponderId")
                         .HasColumnType("uuid")
                         .HasColumnName("transponder_id");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("trigger");
 
                     b.HasKey("Id")
                         .HasName("pk_recompute_job");

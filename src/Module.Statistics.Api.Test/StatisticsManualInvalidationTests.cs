@@ -120,7 +120,16 @@ public sealed partial class StatisticsManualInvalidationTests
         Assert.True(restored.ManualInvalidationChangedAtUtc >= remarked.ManualInvalidationChangedAtUtc);
         AssertPersisted(restored, Assert.Single((await Page(client)).Items));
         AssertMeasurements(original, restored);
-        Assert.Equal(2, await Requests(host, entry.TransponderId));
+        // The restore is covered by the invalidation's request, still pending: it is tracked as a job but queues nothing.
+        Assert.Equal(1, await Requests(host, entry.TransponderId));
+        await using (var scope = host.App.Services.CreateAsyncScope())
+        {
+            var jobs = await scope.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<RecomputeJob>()
+                .Where(job => job.CausationId == entry.Id).OrderBy(job => job.CreatedAtUtc).ToListAsync();
+            Assert.Equal([RecomputeJobTrigger.EntryDecision, RecomputeJobTrigger.EntryDecision], jobs.Select(job => job.Trigger));
+            Assert.Equal([(1, 0, Actor), (0, 1, otherActor)],
+                jobs.Select(job => (job.TotalTransponders!.Value, job.CoveredTransponders, job.RequestedByUserId!.Value)));
+        }
         Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(Url(entry.Id), new StatisticsEntryManualInvalidationRequest(false, "Must not overwrite audit"))).StatusCode);
         AssertPersisted(restored, Assert.Single((await Page(client)).Items));
     }

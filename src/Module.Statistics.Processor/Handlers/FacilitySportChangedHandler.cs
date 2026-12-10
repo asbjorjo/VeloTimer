@@ -1,3 +1,4 @@
+using VeloTime.Module.Statistics.Interface.Data;
 using SlimMessageBus;
 using VeloTime.Module.Facilities.Interface.Messages;
 using VeloTime.Module.Statistics.Model;
@@ -30,7 +31,8 @@ public sealed class FacilitySportChangedHandler(
 
         var from = message.AffectedFromUtc?.UtcDateTime;
         var to = message.AffectedToUtc?.UtcDateTime;
-        StatisticsRecomputeScheduler.Facility(storage, message.FacilityId, RecomputeReason.Configuration, message.ChangeId, from, to);
+        StatisticsRecomputeScheduler.Facility(storage, message.FacilityId, RecomputeReason.Configuration,
+            new RecomputeCause(RecomputeJobTrigger.FacilitySport, message.ChangeId), from, to);
         await storage.SaveChangesAsync(cancellationToken);
         storage.ChangeTracker.Clear();
         signal.Notify();

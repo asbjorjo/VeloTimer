@@ -94,6 +94,18 @@ What happens next:
 - Live passings are always claimed before bulk work, so a large recompute does not delay live results.
 - A job is *Completed* when none of its requests remain. *Retrying* counts transponders whose recompute failed and is waiting for its backoff, and the last error is shown.
 
+### System recompute jobs
+
+Every recompute the system queues after a change is a job too, shown on the same page with its reason under *Requested*: statistics configuration changes, course layout changes, facility sport changes, installations moved between facilities, transponder ownership changes, derny transponders added or removed, derny periods that moved during a configuration recompute, invalidated or restored results, and migrations. `trigger` names the reason and `causationId` what changed (configuration, event, transponder or result). Live and replayed passings are not jobs: follow them with the backlog tiles and the replay history.
+
+A migration that changes how results are derived queues its full recompute as a job: copy the SQL from `StatisticsRecomputeScheduler.MigrationJobSql("<MigrationName>", "<optional condition>")` into the migration (do not call it from the migration, so an applied migration never changes).
+
+### Covered transponders are not queued twice
+
+When a job's range is split (or a one-transponder job is queued), a transponder is skipped if it already has a pending request that covers the new range: not being recomputed right now (its row is not locked), not retrying after an error, bounds containing the new range (an open bound only by an open bound), and claimed no later in the same lane (a live passing only by a live passing; replay work never covers configuration work). A request already running is never used, because it may have read the state before the change. The covering request stays locked until the new job's transaction commits, so no worker starts it before the change is visible. The job counts these transponders as *already queued*; a job whose transponders were all covered shows *Already queued* and is done as soon as it is queued. Its change is picked up when the earlier work runs.
+
+Pending requests for the same transponder that do not cover each other are still recomputed in one step: the worker takes every due request of a transponder in its lane and recomputes the union of their ranges.
+
 ## Database size
 
 **Admin → Statistics → Database storage** (`/admin/statistics/storage`, Statistics admins) shows the database size and every application table with its heap, TOAST, index total and planner row estimate, largest first; select a table for its indexes. It reads `pg_database_size`, `pg_total_relation_size`, `pg_relation_size` and `pg_indexes_size` from the catalog, through `GET /api/statistics/admin/storage`, and is never cached. Use it before and after a replay or a full recompute to measure growth per passing; one synthetic year was ~29 GB of Statistics data (review 2026-12-01).

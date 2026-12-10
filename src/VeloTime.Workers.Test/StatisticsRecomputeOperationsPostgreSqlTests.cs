@@ -106,6 +106,159 @@ public sealed class StatisticsRecomputeOperationsPostgreSqlTests : IAsyncLifetim
     }
 
     [PostgreSqlStatisticsFact]
+    public async Task SystemRangeJobIsTrackedAndSkipsTranspondersAlreadyCovered()
+    {
+        await DefineLapAsync();
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        await RecordAsync(first, FinishLoop, 0, 20);
+        await RecordAsync(second, FinishLoop, 5, 26);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+
+        var layout = Guid.NewGuid();
+        var wide = await QueueFacilityAsync(RecomputeJobTrigger.CourseConfiguration, layout, T0.AddHours(-1), T0.AddHours(1));
+        Assert.Equal(RecomputeStepOutcome.Expanded, (await StepAsync()).Outcome);
+        var queued = await JobAsync(wide);
+        Assert.Equal((RecomputeJobStatus.Running, (int?)2, 0, 2), (queued.Status, queued.TotalTransponders, queued.CoveredTransponders,
+            queued.RemainingTransponders));
+        Assert.Equal((RecomputeJobTrigger.CourseConfiguration, (Guid?)layout, (Guid?)Facility), (queued.Trigger, queued.CausationId, queued.FacilityId));
+
+        // A narrower change while both are still pending queues nothing: the pending requests already cover it.
+        var narrow = await QueueFacilityAsync(RecomputeJobTrigger.FacilitySport, null, T0, T0.AddSeconds(30));
+        Assert.Equal(RecomputeStepOutcome.Expanded, (await StepAsync()).Outcome);
+        var covered = await JobAsync(narrow);
+        Assert.Equal((RecomputeJobStatus.AlreadyQueued, (int?)0, 2, 0), (covered.Status, covered.TotalTransponders, covered.CoveredTransponders,
+            covered.RemainingTransponders));
+        Assert.NotNull(covered.CompletedAtUtc);
+
+        // An unbounded change is wider than the pending requests, so it queues its own.
+        var all = await QueueFacilityAsync(RecomputeJobTrigger.FacilitySport, null, null, null);
+        Assert.Equal(RecomputeStepOutcome.Expanded, (await StepAsync()).Outcome);
+        Assert.Equal(((int?)2, 0), ((await JobAsync(all)).TotalTransponders, (await JobAsync(all)).CoveredTransponders));
+        Assert.Equal(4, await PendingAsync());
+
+        // The worker still recomputes each transponder once, over the union of its pending requests.
+        Assert.Equal(RecomputeStepOutcome.Recomputed, (await StepAsync()).Outcome);
+        Assert.Equal(RecomputeStepOutcome.Recomputed, (await StepAsync()).Outcome);
+        Assert.Equal(RecomputeStepOutcome.Idle, (await StepAsync()).Outcome);
+        Assert.Equal(RecomputeJobStatus.Completed, (await JobAsync(wide)).Status);
+        Assert.Equal(RecomputeJobStatus.Completed, (await JobAsync(all)).Status);
+        Assert.NotNull((await JobAsync(all)).CompletedAtUtc);
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task RequestsBeingRecomputedOrRetryingNeverCoverNewWork()
+    {
+        var (running, retrying, idle) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await using (var db = Db())
+        {
+            foreach (var transponder in new[] { running, retrying, idle })
+                StatisticsRecomputeScheduler.Transponder(db, transponder, null, null, RecomputeReason.Configuration);
+            await db.SaveChangesAsync();
+            await db.Set<RecomputeRequest>().Where(r => r.TransponderId == retrying)
+                .ExecuteUpdateAsync(set => set.SetProperty(r => r.Attempts, 1).SetProperty(r => r.NotBeforeUtc, DateTime.UtcNow.AddMinutes(1)));
+        }
+
+        // A worker holds the running transponder's request (as a claim does) while the change is queued.
+        await using var worker = new NpgsqlConnection(connection);
+        await worker.OpenAsync();
+        await using var claim = await worker.BeginTransactionAsync();
+        await using (var command = new NpgsqlCommand(
+            $"SELECT id FROM statistics.recompute_request WHERE transponder_id = '{running}' FOR UPDATE", worker, claim))
+            await command.ExecuteScalarAsync();
+
+        await using (var db = Db())
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            var queued = await StatisticsRecomputeScheduler.QueueTranspondersAsync(db, [running, retrying, idle], T0, T0.AddMinutes(1),
+                RecomputeReason.Definition, null, DateTime.UtcNow, CancellationToken.None);
+            await transaction.CommitAsync();
+            Assert.Equal(2, queued);
+        }
+        await claim.RollbackAsync();
+        await using var check = Db();
+        Assert.Equal(1, await check.Set<RecomputeRequest>().CountAsync(r => r.TransponderId == idle));
+        Assert.Equal(2, await check.Set<RecomputeRequest>().CountAsync(r => r.TransponderId == running));
+        Assert.Equal(2, await check.Set<RecomputeRequest>().CountAsync(r => r.TransponderId == retrying));
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task OnlyRequestsClaimedNoLaterInTheSameLaneCoverNewWork()
+    {
+        var transponder = Guid.NewGuid();
+        await using (var db = Db())
+        {
+            // Pending work that is claimed after configuration work (replay) or in the live lane (passing).
+            StatisticsRecomputeScheduler.Transponder(db, transponder, null, null, RecomputeReason.Replay);
+            StatisticsRecomputeScheduler.Transponder(db, transponder, T0, T0, RecomputeReason.Passing);
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(1, await QueueAsync(transponder, T0.AddSeconds(-1), T0.AddSeconds(1), RecomputeReason.Configuration));
+        // Now the configuration request covers a later definition change, and the replay request covers a later replay.
+        Assert.Equal(0, await QueueAsync(transponder, T0, T0, RecomputeReason.Definition));
+        Assert.Equal(0, await QueueAsync(transponder, T0, T0, RecomputeReason.Replay));
+        // A live passing is never left to background work.
+        Assert.Equal(1, await QueueAsync(transponder, T0.AddSeconds(1), T0.AddSeconds(1), RecomputeReason.Passing));
+        Assert.Equal(0, await QueueAsync(transponder, T0, T0, RecomputeReason.Passing));
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task TransponderJobIsTrackedAndAlreadyQueuedWhenCovered()
+    {
+        await DefineLapAsync();
+        var rider = Guid.NewGuid();
+        await RecordAsync(rider, FinishLoop, 0, 20);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+
+        var derny = await TransponderJobAsync(rider, null, null, RecomputeJobTrigger.DernyTransponder);
+        var queued = await JobAsync(derny);
+        Assert.Equal((RecomputeJobStatus.Running, (int?)1, 0, (Guid?)rider), (queued.Status, queued.TotalTransponders, queued.CoveredTransponders,
+            queued.TransponderId));
+
+        var ownership = await TransponderJobAsync(rider, T0, T0.AddHours(1), RecomputeJobTrigger.TransponderOwnership);
+        var covered = await JobAsync(ownership);
+        Assert.Equal((RecomputeJobStatus.AlreadyQueued, (int?)0, 1), (covered.Status, covered.TotalTransponders, covered.CoveredTransponders));
+
+        Assert.Equal(rider, (await StepAsync()).TransponderId);
+        var completed = await JobAsync(derny);
+        Assert.Equal(RecomputeJobStatus.Completed, completed.Status);
+        Assert.NotNull(completed.CompletedAtUtc);
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task TransponderJobRequiresTheChangesTransaction()
+    {
+        await using var db = Db();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => StatisticsRecomputeScheduler.TransponderJobAsync(db, Guid.NewGuid(),
+            null, null, RecomputeReason.Configuration, new RecomputeCause(RecomputeJobTrigger.DernyTransponder), CancellationToken.None));
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task MigrationJobSqlQueuesATrackedFullRecomputeWhenFactsExist()
+    {
+        await using (var db = Db())
+            await db.Database.ExecuteSqlRawAsync(StatisticsRecomputeScheduler.MigrationJobSql("O'Brien migration"));
+        await using (var db = Db())
+            Assert.Equal(0, await db.Set<RecomputeJob>().CountAsync());
+
+        await DefineLapAsync();
+        await RecordAsync(Guid.NewGuid(), FinishLoop, 0, 20);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        await using (var db = Db())
+            await db.Database.ExecuteSqlRawAsync(StatisticsRecomputeScheduler.MigrationJobSql("O'Brien migration", "1 = 1"));
+        await using (var db = Db())
+        {
+            var job = await db.Set<RecomputeJob>().SingleAsync();
+            Assert.Equal((RecomputeJobTrigger.Migration, "O'Brien migration"), (job.Trigger, job.Note));
+            Assert.Equal(RecomputeReason.Definition, (await db.Set<RecomputeRequest>().SingleAsync(r => r.CausationId == job.Id)).Reason);
+        }
+        Assert.Equal(RecomputeStepOutcome.Expanded, (await StepAsync()).Outcome);
+        Assert.Equal(RecomputeStepOutcome.Recomputed, (await StepAsync()).Outcome);
+        await using (var db = Db())
+            Assert.Equal(RecomputeJobStatus.Completed,
+                (await JobAsync((await db.Set<RecomputeJob>().SingleAsync()).Id)).Status);
+    }
+
+    [PostgreSqlStatisticsFact]
     public async Task LivePassingsAreRecomputedBeforeEarlierBulkWork()
     {
         await DefineLapAsync();
@@ -221,6 +374,42 @@ public sealed class StatisticsRecomputeOperationsPostgreSqlTests : IAsyncLifetim
         var job = StatisticsOperations.CreateJob(db, transponder, installation, null, null, null, null, time.GetUtcNow().UtcDateTime);
         await db.SaveChangesAsync();
         return job.Id;
+    }
+
+    private async Task<Guid> QueueFacilityAsync(RecomputeJobTrigger trigger, Guid? causation, DateTime? from, DateTime? to)
+    {
+        await using var db = Db();
+        var request = StatisticsRecomputeScheduler.Facility(db, Facility, RecomputeReason.Configuration, new RecomputeCause(trigger, causation),
+            from, to);
+        await db.SaveChangesAsync();
+        return request.CausationId!.Value;
+    }
+
+    private async Task<Guid> TransponderJobAsync(Guid transponder, DateTime? from, DateTime? to, RecomputeJobTrigger trigger)
+    {
+        await using var db = Db();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var job = await StatisticsRecomputeScheduler.TransponderJobAsync(db, transponder, from, to, RecomputeReason.Configuration,
+            new RecomputeCause(trigger, transponder), CancellationToken.None);
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return job.Id;
+    }
+
+    private async Task<int> QueueAsync(Guid transponder, DateTime from, DateTime to, RecomputeReason reason)
+    {
+        await using var db = Db();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var queued = await StatisticsRecomputeScheduler.QueueTranspondersAsync(db, [transponder], from, to, reason, null, DateTime.UtcNow,
+            CancellationToken.None);
+        await transaction.CommitAsync();
+        return queued;
+    }
+
+    private async Task<int> PendingAsync()
+    {
+        await using var db = Db();
+        return await db.Set<RecomputeRequest>().CountAsync();
     }
 
     private async Task<RecomputeJobDTO> JobAsync(Guid id)

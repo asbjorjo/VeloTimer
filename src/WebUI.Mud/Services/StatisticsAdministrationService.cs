@@ -412,9 +412,10 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
     {
         if (job is null || job.Id == Guid.Empty || !Enum.IsDefined((Contracts.RecomputeJobStatus)job.Status))
             throw new InvalidDataException("The statistics recompute job is invalid.");
-        return new(job.Id, job.FromUtc, job.ToUtc, job.TransponderId, job.InstallationId, job.Note, job.RequestedByUserId,
-            job.CreatedAtUtc, (Contracts.RecomputeJobStatus)job.Status, job.TotalTransponders, job.RemainingTransponders,
-            job.FailingTransponders, job.LastError, job.CompletedAtUtc);
+        return new(job.Id, job.FromUtc, job.ToUtc, job.TransponderId, job.InstallationId, job.FacilityId,
+            (Contracts.RecomputeJobTrigger)job.Trigger, job.CausationId, job.Note, job.RequestedByUserId,
+            job.CreatedAtUtc, (Contracts.RecomputeJobStatus)job.Status, job.TotalTransponders, job.CoveredTransponders,
+            job.RemainingTransponders, job.FailingTransponders, job.LastError, job.CompletedAtUtc);
     }
 
     private static string? FirstValidationError(string? response)

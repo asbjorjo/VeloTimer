@@ -104,8 +104,11 @@ public sealed class StatisticsEndpointTests(StatisticsApiFactory factory) : ICla
         int Requests()
         {
             using var scope = factory.Services.CreateScope();
-            return scope.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<RecomputeRequest>()
-                .Count(request => request.CausationId == item.Id && request.FromUtc == null && request.TransponderId == null);
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            return storage.Set<RecomputeJob>()
+                .Where(job => job.CausationId == item.Id && job.Trigger == RecomputeJobTrigger.StatisticsConfiguration)
+                .Count(job => storage.Set<RecomputeRequest>()
+                    .Any(request => request.CausationId == job.Id && request.FromUtc == null && request.TransponderId == null));
         }
         var kept = await client.PutAsJsonAsync($"/api/statistics/admin/items/{item.Id}", new SaveStatisticsItemRequest("Kilo", "", 1000));
         Assert.Equal("TrackCycling", (await kept.Content.ReadFromJsonAsync<StatisticsItemDTO>())!.Sport);

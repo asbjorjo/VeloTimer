@@ -56,6 +56,7 @@ public class StatisticsDbContext : BaseDbContext
         modelBuilder.Entity<RecomputeJob>(e =>
         {
             e.Property(j => j.Note).HasMaxLength(500);
+            e.Property(j => j.Trigger).HasConversion<string>().HasMaxLength(32);
             e.HasIndex(j => new { j.CreatedAtUtc, j.Id }).HasDatabaseName("ix_recompute_job_created_id");
         });
         modelBuilder.Entity<UnresolvedPassing>(e =>
