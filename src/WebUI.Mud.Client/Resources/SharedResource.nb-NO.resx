@@ -1978,10 +1978,6 @@
   <data name="AdminThisFacilityGroup" xml:space="preserve"><value>Dette anlegget</value></data>
   <data name="AdminPlatformGroup" xml:space="preserve"><value>Plattform</value></data>
   <data name="OverviewSportSince" xml:space="preserve"><value>siden {0}</value></data>
-  <data name="OverviewAgentsOnline" xml:space="preserve"><value>Agenter tilkoblet</value></data>
-  <data name="OverviewLoopsOk" xml:space="preserve"><value>Sløyfer OK</value></data>
-  <data name="OverviewTranspondersSeen" xml:space="preserve"><value>Transpondere sett</value></data>
-  <data name="OverviewLastSevenDays" xml:space="preserve"><value>siste 7 dager</value></data>
   <data name="OverviewAgentsAndLoops" xml:space="preserve"><value>Agenter og sløyfer</value></data>
   <data name="OverviewPassingsLastHourNote" xml:space="preserve"><value>Tallene er passeringer siste time.</value></data>
   <data name="AgentHealthOnline" xml:space="preserve"><value>Tilkoblet</value></data>
@@ -2008,4 +2004,29 @@
   <data name="OverviewDays" xml:space="preserve"><value>{0} dager</value></data>
   <data name="OverviewOneIssue" xml:space="preserve"><value>1 avvik</value></data>
   <data name="OverviewOnePage" xml:space="preserve"><value>1 side</value></data>
+  <data name="OverviewActivity" xml:space="preserve"><value>Aktivitet</value></data>
+  <data name="OverviewActivityRange" xml:space="preserve"><value>Periode for aktivitet</value></data>
+  <data name="OverviewRange_24h" xml:space="preserve"><value>24 t</value></data>
+  <data name="OverviewRange_7d" xml:space="preserve"><value>7 dager</value></data>
+  <data name="OverviewRange_30d" xml:space="preserve"><value>30 dager</value></data>
+  <data name="OverviewRange_12m" xml:space="preserve"><value>12 måneder</value></data>
+  <data name="OverviewActivityLoadFailed" xml:space="preserve"><value>Kunne ikke laste aktiviteten.</value></data>
+  <data name="OverviewDistance" xml:space="preserve"><value>Distanse</value></data>
+  <data name="OverviewPreviousPeriod" xml:space="preserve"><value>Forrige periode</value></data>
+  <data name="OverviewPeriod" xml:space="preserve"><value>Periode</value></data>
+  <data name="OverviewSessions" xml:space="preserve"><value>Økter</value></data>
+  <data name="OverviewRideTime" xml:space="preserve"><value>Tid på banen</value></data>
+  <data name="OverviewWeekOf" xml:space="preserve"><value>Uken fra {0}</value></data>
+  <data name="OverviewActivityNote" xml:space="preserve"><value>Alle økter på anlegget telles, også private utøvere og transpondere uten eier. En økt telles når den starter.</value></data>
+  <data name="OverviewBusyTitle" xml:space="preserve"><value>Når banen er full</value></data>
+  <data name="OverviewBusyEmpty" xml:space="preserve"><value>Ingen økter de siste 8 ukene</value></data>
+  <data name="OverviewBusyCell" xml:space="preserve"><value>{0} {1}:00, {2} på banen i snitt</value></data>
+  <data name="OverviewBusyNote" xml:space="preserve"><value>Snitt på banen per time de siste {0} ukene</value></data>
+  <data name="OverviewSeenLastWeek" xml:space="preserve"><value>{0} på 7 dager</value></data>
+  <data name="OverviewLastSession" xml:space="preserve"><value>Siste passering for {0} siden</value></data>
+  <data name="OverviewNoSessionsYet" xml:space="preserve"><value>Ingen passeringer ennå</value></data>
+  <data name="OverviewSameAsLastWeek" xml:space="preserve"><value>Som forrige {0}</value></data>
+  <data name="OverviewVsLastWeek" xml:space="preserve"><value>{0} mot forrige {1}</value></data>
+  <data name="OverviewSessionsAndRideTime" xml:space="preserve"><value>{0} økter · {1} på banen</value></data>
+  <data name="OverviewHoursMinutes" xml:space="preserve"><value>{0} t {1} min</value></data>
 </root>

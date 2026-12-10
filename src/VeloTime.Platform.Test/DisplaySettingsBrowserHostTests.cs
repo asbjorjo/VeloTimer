@@ -283,6 +283,7 @@ public sealed class DisplaySettingsBrowserHostTests
         // Admin Overview (/admin): agents and loops at the harness facility, and the facility saved on the account.
         builder.Services.AddSingleton(HarnessLoopHealth());
         builder.Services.AddSingleton<IAdminFacilityService, FakeAdminFacilityService>();
+        builder.Services.AddSingleton<IFacilityActivityService, FakeFacilityActivityService>();
 
         await using var app = builder.Build();
         var shutdown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -500,6 +501,64 @@ public sealed class DisplaySettingsBrowserHostTests
             };
             return new LoopHealthOverview(now, 3600, args.Length > 1 && args[1] is Guid facility && facility != FacilityId ? [] : installations);
         });
+
+    /// <summary>
+    /// The Overview's activity: a busy track with evening peaks, busier Saturdays and quiet Fridays, a little quieter in
+    /// the period before. Deterministic, so screenshots are stable for a given day.
+    /// </summary>
+    public sealed class FakeFacilityActivityService : IFacilityActivityService
+    {
+        private static readonly double[] Weekday = [18, 24, 20, 26, 12, 30, 22]; // Monday first
+        private static double HourShare(int hour) => hour is < 6 or > 22 ? 0 : hour switch { >= 17 and <= 20 => 0.14, >= 7 and <= 9 => 0.08, _ => 0.03 };
+
+        public Task<VeloTime.Module.Statistics.Interface.Data.FacilityActivitySeriesDTO> GetSeriesAsync(Guid facilityId, string bucket,
+            int count, string timeZone, CancellationToken cancellationToken = default)
+        {
+            var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
+            var now = DateTimeOffset.UtcNow;
+            var local = TimeZoneInfo.ConvertTime(now, zone).DateTime;
+            DateTime Floor(DateTime t) => bucket switch
+            {
+                "hour" => new DateTime(t.Year, t.Month, t.Day, t.Hour, 0, 0),
+                "week" => t.Date.AddDays(-(((int)t.DayOfWeek + 6) % 7)),
+                _ => t.Date
+            };
+            DateTime Step(DateTime t, int n) => bucket switch { "hour" => t.AddHours(n), "week" => t.AddDays(7 * n), _ => t.AddDays(n) };
+            var current = Floor(local);
+            VeloTime.Module.Statistics.Interface.Data.FacilityActivityBucketDTO Bucket(DateTime start, double factor)
+            {
+                var day = Weekday[((int)start.DayOfWeek + 6) % 7] * (1 + 0.15 * Math.Sin(start.DayOfYear));
+                var riders = bucket switch
+                {
+                    "hour" => day * HourShare(start.Hour) * 2.2,
+                    "week" => Weekday.Sum() * (1 + 0.12 * Math.Sin(start.DayOfYear / 7.0)),
+                    _ => day
+                } * factor;
+                // The current bucket is only partly over.
+                if (start == current) riders *= bucket == "hour" ? 0.6 : bucket == "day" ? Math.Clamp(local.TimeOfDay.TotalHours / 22, 0.1, 1) : 0.7;
+                var whole = (int)Math.Round(riders);
+                var instant = new DateTimeOffset(start, zone.GetUtcOffset(start));
+                return new(instant.ToUniversalTime(), whole, (int)Math.Round(whole * 1.3), whole * 27_500, TimeSpan.FromMinutes(whole * 62));
+            }
+            var buckets = Enumerable.Range(0, count).Select(i => Bucket(Step(current, i - count + 1), 1)).ToList();
+            var previous = Enumerable.Range(0, count).Select(i => Bucket(Step(current, i - 2 * count + 1), 0.88)).ToList();
+            return Task.FromResult(new VeloTime.Module.Statistics.Interface.Data.FacilityActivitySeriesDTO(facilityId, bucket, timeZone,
+                buckets, previous, 7, now.AddSeconds(-25), TimeSpan.FromMinutes(2), now));
+        }
+
+        public Task<VeloTime.Module.Statistics.Interface.Data.FacilityActivityHeatmapDTO> GetHeatmapAsync(Guid facilityId, int weeks,
+            string timeZone, CancellationToken cancellationToken = default)
+        {
+            var now = DateTimeOffset.UtcNow;
+            var cells = (from day in Enumerable.Range(1, 7)
+                         from hour in Enumerable.Range(6, 17)
+                         let average = Weekday[day - 1] * HourShare(hour) * 1.6
+                         where average > 0
+                         select new VeloTime.Module.Statistics.Interface.Data.FacilityActivityHeatmapCellDTO(day, hour, Math.Round(average, 1))).ToList();
+            return Task.FromResult(new VeloTime.Module.Statistics.Interface.Data.FacilityActivityHeatmapDTO(facilityId, timeZone, weeks,
+                now.Date.AddDays(-7 * weeks), now.Date, cells));
+        }
+    }
 
     public sealed class FakeAdminFacilityService : IAdminFacilityService
     {

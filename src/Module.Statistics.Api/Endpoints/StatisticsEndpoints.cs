@@ -24,6 +24,7 @@ internal static class StatisticsEndpoints
         statistics.MapAdminStatisticsEntryEndpoints();
         statistics.MapAdminRecomputeEndpoints();
         statistics.MapDernyTransponderEndpoints();
+        statistics.MapFacilityActivityEndpoints();
         statistics.MapAdminStorageEndpoints();
         statistics.MapStatisticsReferenceEndpoints();
     }
