@@ -124,6 +124,17 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
             return new Contracts.RiderItemTopResultsDTO(top.StatisticsItemId, top.RankBySpeed, top.Results.Select(Map).ToList());
         });
 
+    public Task<Contracts.RiderActivitySeriesDTO> GetActivityAsync(Guid? riderId, DateTimeOffset from, DateTimeOffset? to, string bucket,
+        string timeZone, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            var series = riderId is { } rider
+                ? await statistics.GetRiderActivityAsync(rider, from, to, bucket, timeZone, cancellationToken)
+                : await statistics.GetOwnActivityAsync(from, to, bucket, timeZone, cancellationToken);
+            return new Contracts.RiderActivitySeriesDTO(series.Bucket, series.TimeZone, series.Buckets.Select(b =>
+                new Contracts.RiderActivityBucketDTO(b.Start, b.End, b.Sessions, b.DistanceMetres, Duration(b.MovingTime), Duration(b.TimeOnTrack))).ToList());
+        });
+
     private static Contracts.RiderPersonalResultDTO Map(RiderPersonalResultDTO result) => new(
         result.EntryId, result.SessionId, result.FacilityId, result.TimeEnd, Duration(result.Duration), result.Speed, result.DistanceMetres,
         result.DernyPaced);

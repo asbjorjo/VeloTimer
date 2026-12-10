@@ -75,6 +75,20 @@ laps that only touch both count. Unknown item: 404; empty item ID or a bad limit
 Both read the rider's (item, facility) pairs from the trigger-kept `statistics_entry_total` rows and probe
 `ix_statistics_entry_rider_best` per pair (bests: LIMIT 1; top: LIMIT 300 per facility, merged in memory).
 
+## Activity
+
+`GET /api/statistics/me/activity?from&to&bucket=week&timeZone=UTC` (`GetOwnActivity`)
+
+The rider's riding per calendar bucket for the My riding overview ([rider-overview-plan.md](../docs/rider-overview-plan.md)),
+as `RiderActivitySeriesDTO(Bucket, TimeZone, Buckets)`. `bucket` is `day`, `week` (weeks start on Monday) or `month`;
+`timeZone` is an IANA id and the buckets follow its local calendar, daylight saving included (a local midnight in a
+gap moves to the first valid time after it). `to` defaults to now. The series has every bucket from the one holding
+`from` to the one holding the instant before `to`, empty ones included, oldest first; each
+`RiderActivityBucketDTO(Start, End, Sessions, DistanceMetres, MovingTime, TimeOnTrack)` gives its local bounds as UTC
+instants and the totals of the sessions whose first passing falls in it. Only listed sessions count (at least one
+valid result), at facilities in the caller's scope. An unknown bucket or zone, `from` not before `to`, or more than
+100 buckets: 400. The read walks `ix_riding_session_owner_time` over the range and buckets the rows in memory.
+
 ## Selected items
 
 `GET /api/statistics/me/session-items` (`GetOwnSessionItems`) returns the rider's saved selection as
@@ -98,6 +112,7 @@ selection is read only (no PUT).
 | `GET /riders/{riderId}/items/{statisticsItemId}/session-bests?limit=30` | `GetRiderItemSessionTrend` | `GetOwnItemSessionTrend` |
 | `GET /riders/{riderId}/personal-bests` | `GetRiderPersonalBests` | `GetOwnPersonalBests` |
 | `GET /riders/{riderId}/items/{statisticsItemId}/personal-bests?limit=10` | `GetRiderItemTopResults` | `GetOwnItemTopResults` |
+| `GET /riders/{riderId}/activity?from&to&bucket&timeZone` | `GetRiderActivity` | `GetOwnActivity` |
 | `GET /riders/{riderId}/riding-sessions?facilityId&from&to&offset=0&pageSize=20` | `ListRiderRidingSessions` | `ListOwnRidingSessions` |
 | `GET /riders/{riderId}/riding-sessions/{id}` | `GetRiderRidingSession` | `GetOwnRidingSession` |
 | `GET /riders/{riderId}/riding-sessions/{id}/entries?statisticsItemId` | `ListRiderRidingSessionEntries` | `ListOwnRidingSessionEntries` |

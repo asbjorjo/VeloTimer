@@ -106,6 +106,10 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddSingleton<IRiderLiveService, FakeRiderLiveService>();
         builder.Services.AddScoped<ITransponderManagementService, FakeTransponderManagementService>();
         builder.Services.AddScoped<ITransponderStatusService, FakeTransponderStatusService>();
+        // The My riding overview composes the fakes above; VELOTIMER_HARNESS_LIVE=1 puts the rider on track now.
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddSingleton(HarnessLiveStatistics(Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_LIVE") == "1"));
+        builder.Services.AddScoped<IRiderOverviewService, VeloTime.WebUI.Mud.Services.RiderOverviewService>();
         builder.Services.AddScoped<IAdminLookupService, FakeAdminLookupService>();
         builder.Services.AddScoped<ITransponderOwnerService, FakeTransponderOwnerService>();
         // MainLayout hosts the notification banner: no active notices in the harness.
@@ -458,6 +462,23 @@ public sealed class DisplaySettingsBrowserHostTests
     ];
 
     /// <summary>Account → Privacy: two coaches (one unnamed, one ending), an open invite, and the coached rider.</summary>
+    /// <summary>The Statistics client the overview reads the live session from: on track for 34 minutes, or not riding (204).</summary>
+    private static VeloTime.Module.Statistics.Client.IStatisticsClient HarnessLiveStatistics(bool riding) =>
+        PlatformServiceTests.TestProxy.Create<VeloTime.Module.Statistics.Client.IStatisticsClient>((method, _) =>
+        {
+            if (!riding || method.Name != nameof(VeloTime.Module.Statistics.Client.IStatisticsClient.GetOwnLiveSessionAsync))
+                throw new VeloTime.Module.Statistics.Client.ApiException("No Content", 204, "", new Dictionary<string, IEnumerable<string>>(), null);
+            var now = DateTimeOffset.UtcNow;
+            var lap = Guid.Parse("0000000c-0000-0000-0000-0000000000a1");
+            return new VeloTime.Module.Statistics.Client.RiderLiveSessionDTO
+            {
+                Session = new() { Id = Guid.NewGuid(), FacilityId = FacilityId, TimeStart = now.AddMinutes(-34), TimeEnd = now.AddSeconds(-12),
+                    DistanceMetres = 18_200, MovingTime = "00:31:00", TimeOnTrack = "00:34:00", Items = [], Sport = "TrackCycling" },
+                Samples = [new() { CoursePointStartId = lap, CoursePointEndId = lap, TimeEnd = now.AddSeconds(-12), Duration = "00:00:18.94" }],
+                Entries = [],
+            };
+        });
+
     private static readonly Guid SecondFacilityId = Guid.Parse("0000000f-0000-0000-0000-000000000002");
 
     /// <summary>The Overview's agents and loops: an online X2 with a loop flagging weak reads and an idle P3.</summary>
@@ -993,6 +1014,28 @@ public sealed class DisplaySettingsBrowserHostTests
 
         public Task<Stats.RiderItemTopResultsDTO> GetTopResultsAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
             Task.FromResult(new Stats.RiderItemTopResultsDTO(statisticsItemId, Bests.Single(b => b.Id == statisticsItemId).BySpeed, Top(statisticsItemId, limit)));
+
+        /// <summary>Weeks or months over the sample sessions, plus some invented riding so the overview chart has bars.</summary>
+        public Task<Stats.RiderActivitySeriesDTO> GetActivityAsync(Guid? riderId, DateTimeOffset from, DateTimeOffset? to, string bucket, string timeZone,
+            CancellationToken cancellationToken = default)
+        {
+            var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
+            var end = to ?? DateTimeOffset.UtcNow;
+            var local = TimeZoneInfo.ConvertTime(from, zone).Date;
+            local = bucket == "month" ? new DateTime(local.Year, local.Month, 1) : bucket == "week" ? local.AddDays(-(((int)local.DayOfWeek + 6) % 7)) : local;
+            var buckets = new List<Stats.RiderActivityBucketDTO>();
+            for (var i = 0; ; i++)
+            {
+                var start = new DateTimeOffset(local, zone.GetUtcOffset(local));
+                if (start >= end) break;
+                local = bucket == "month" ? local.AddMonths(1) : bucket == "week" ? local.AddDays(7) : local.AddDays(1);
+                var sessions = (i * 7 + 3) % 5 + 1;
+                var metres = sessions * (bucket == "month" ? 120_000 : 28_000) + (i * 3_700 % 11_000);
+                buckets.Add(new(start, new DateTimeOffset(local, zone.GetUtcOffset(local)), sessions, metres,
+                    TimeSpan.FromMinutes(metres / 700), TimeSpan.FromMinutes(metres / 600)));
+            }
+            return Task.FromResult(new Stats.RiderActivitySeriesDTO(bucket, timeZone, buckets));
+        }
 
         public Task<Stats.RiderProfileDTO?> GetRiderProfileAsync(Guid riderId, CancellationToken cancellationToken = default) =>
             Task.FromResult(SquadRiders.Where(r => r.Id == riderId).Select(r => new Stats.RiderProfileDTO(r.Id, r.Name, false)).FirstOrDefault());
