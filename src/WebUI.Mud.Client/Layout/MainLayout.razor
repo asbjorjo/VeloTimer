@@ -35,7 +35,7 @@
         <nav class="d-none d-md-flex gap-1" aria-label="@L["MainNavigation"]">
             <MudButton Href="./" Class="@AreaClass(AppArea.Results)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.Results)">@L["AreaResults"]</MudButton>
             <AuthorizeView>
-                <MudButton Href="me" Class="@AreaClass(AppArea.MyRiding)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.MyRiding)">@L[Site.Key("AreaMyRiding")]</MudButton>
+                <MudButton Href="@RiderRoutes.Overview" Class="@AreaClass(AppArea.MyRiding)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.MyRiding)">@L[Site.Key("AreaMyRiding")]</MudButton>
             </AuthorizeView>
             @if (_canAdminister)
             {

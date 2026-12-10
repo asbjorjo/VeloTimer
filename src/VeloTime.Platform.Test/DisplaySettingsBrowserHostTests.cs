@@ -299,6 +299,7 @@ public sealed class DisplaySettingsBrowserHostTests
                 Http.Ok(antiforgery.GetAndStoreTokens(context).RequestToken));
         }
 
+        VeloTime.WebUI.Mud.Endpoints.LegacyRiderRouteEndpoints.MapLegacyRiderRouteEndpoints(app);
         app.MapGet("/__test/ready", () => Http.Json(new { ready = true, deadlineUtc = deadline, webAssemblyHosted = false, renderMode = "InteractiveServer(prerender:false)" }));
         app.MapGet("/__test/evidence", () => Http.Json(store.Evidence()));
         app.MapGet("/__test/time-zones", () => Http.Json(new
@@ -361,14 +362,14 @@ public sealed class DisplaySettingsBrowserHostTests
             {
                 // A coach (VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE=coach) holds no admin permission: probe My sessions instead.
                 var adminProbe = AccessRoles.Find(Environment.GetEnvironmentVariable("VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE")) is { ObjectType: AccessObjectTypes.Rider }
-                    ? "/sessions" : "/admin/displays";
-                foreach (var route in new[] { "/__test/ready", "/profile", "/registrationDates.js", "/_framework/blazor.web.js", "/display/sample", "/_content/VeloTime.Ui.Tokens/display.js", adminProbe })
+                    ? "/me/sessions" : "/admin/displays";
+                foreach (var route in new[] { "/__test/ready", "/me/account", "/registrationDates.js", "/_framework/blazor.web.js", "/display/sample", "/_content/VeloTime.Ui.Tokens/display.js", adminProbe })
                 {
                     using var response = await client.GetAsync(address + route);
                     Assert.True(response.IsSuccessStatusCode, $"{route} returned {(int)response.StatusCode}.");
                 }
             }
-            var ready = $"VELOTIMER_DISPLAY_SETTINGS_BROWSER_READY {address}/profile (deadline {deadline:O})";
+            var ready = $"VELOTIMER_DISPLAY_SETTINGS_BROWSER_READY {address}/me/account (deadline {deadline:O})";
             Console.WriteLine(ready);
             Console.Error.WriteLine(ready);
             await Task.WhenAny(shutdown.Task, Task.Delay(deadline - DateTimeOffset.UtcNow));
@@ -762,7 +763,7 @@ public sealed class DisplaySettingsBrowserHostTests
         public Task<string> GetUsernameAsync(CancellationToken ct = default) => Task.FromResult("harness.rider");
         public Task<IEnumerable<LinkedAccountView>> GetLinkedAccountsAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IEnumerable<LinkedAccountView>>([new() { DisplayName = "Harness Strava", ProviderName = "strava", IsConnected = true, IsSocial = true }]);
-        public Task<string> GetLinkAccountAsync(string RedirectUri, string Provider, CancellationToken cancellation = default) => Task.FromResult("/profile");
+        public Task<string> GetLinkAccountAsync(string RedirectUri, string Provider, CancellationToken cancellation = default) => Task.FromResult("/me/account");
         public Task DeleteLinkedAccountAsync(string Provider, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 

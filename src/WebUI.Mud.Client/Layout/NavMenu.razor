@@ -27,6 +27,8 @@
     @{ var access = FacilityAccess.For(signedIn.User); }
     @if (access.Satisfies(AdministrationPolicies.FacilityOverview))
     {
+        @* In the phone drawer the admin Overview follows My riding's Overview; the heading tells them apart. *@
+        @if (ShowAll) { <div class="vt-rail-heading">@L["AreaAdmin"]</div> }
         <MudNavLink Href="admin" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.SpaceDashboard">@L["AdminOverviewTitle"]</MudNavLink>
     }
     @if (FacilityPolicies.Any(access.Satisfies))
