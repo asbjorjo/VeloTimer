@@ -1,3 +1,4 @@
+@using VeloTime.Module.Access.Interface
 @using VeloTime.WebUI.Mud.Client
 @using VeloTime.WebUI.Mud.Client.Theme
 @inject ThemeState ThemeState
@@ -14,61 +15,67 @@
         <MudNavLink Href="hall-of-fame" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.WorkspacePremium">@L["HallOfFame"]</MudNavLink>
         <AuthorizeView>
             <div class="vt-rail-heading">@L[Site.Key("AreaMyRiding")]</div>
-            <MudNavLink Href="live" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Timer">@L["LiveTitle"]</MudNavLink>
-            <MudNavLink Href="sessions" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.DirectionsBike">@L["MySessions"]</MudNavLink>
-            <MudNavLink Href="personal-bests" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.EmojiEvents">@L["PersonalBestsTitle"]</MudNavLink>
-            <MudNavLink Href="transponders" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Sensors">@L["MyTransponders"]</MudNavLink>
-            <MudNavLink Href="profile" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AccountCircle">@L["AccountTitle"]</MudNavLink>
+            <MudNavLink Href="@RiderRoutes.Overview" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">@L["MeOverview"]</MudNavLink>
+            <MudNavLink Href="@RiderRoutes.Sessions" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.DirectionsBike">@L["MySessions"]</MudNavLink>
+            <MudNavLink Href="@RiderRoutes.PersonalBests" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.EmojiEvents">@L["PersonalBestsTitle"]</MudNavLink>
+            <MudNavLink Href="@RiderRoutes.Live" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Timer">@L["LiveTitle"]</MudNavLink>
+            @if (CoachedRiders.Ids(context.User).Count > 0)
+            {
+                <MudNavLink Href="@RiderRoutes.Coaching" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Groups">@L["CoachingTitle"]</MudNavLink>
+            }
         </AuthorizeView>
     }
     <AuthorizeView Context="signedIn"><Authorized>
-    @* Phase 2 entry gates: a facility grant opens its pages; the platform-only pages need a platform grant. *@
+    @* docs/facility-admin-overview-plan.md "Menu changes": the Overview carries the facility pages as cards; the rail keeps
+       the pages facility admins work in and the platform-wide pages. *@
     @{ var access = FacilityAccess.For(signedIn.User); }
-    @if (TimingPolicies.Any(access.Satisfies))
+    @if (access.Satisfies(AdministrationPolicies.FacilityOverview))
     {
-        <div class="vt-rail-heading">@L["AdminTimingGroup"]</div>
+        @* In the phone drawer the admin Overview follows My riding's Overview; the heading tells them apart. *@
+        @if (ShowAll) { <div class="vt-rail-heading">@L["AreaAdmin"]</div> }
+        <MudNavLink Href="admin" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.SpaceDashboard">@L["AdminOverviewTitle"]</MudNavLink>
     }
-    <AuthorizeView Policy="@AdministrationPolicies.Installations" Context="installationsAccess">
-        <MudNavLink Href="admin/timing/installations" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Router">@L["Installations"]</MudNavLink>
-    </AuthorizeView>
-    <AuthorizeView Policy="@AdministrationPolicies.TimingView" Context="timingViewAccess">
-        <MudNavLink Href="admin/timing/loop-health" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.MonitorHeart">@L["LoopHealthTitle"]</MudNavLink>
-    </AuthorizeView>
-    <AuthorizeView Policy="@AdministrationPolicies.TranspondersSeen" Context="transpondersSeenAccess">
-        <MudNavLink Href="admin/timing/transponders-seen" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.SettingsInputAntenna">@L["TranspondersSeenTitle"]</MudNavLink>
-    </AuthorizeView>
-    <AuthorizeView Policy="@AdministrationPolicies.Timing" Context="timingAccess">
-        <MudNavLink Href="admin/timing/transponders" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Sensors">@L["Transponders"]</MudNavLink>
-    </AuthorizeView>
-    <AuthorizeView Policy="@AdministrationPolicies.Facilities" Context="facilitiesAccess">
-        <div class="vt-rail-heading">@L["AdminFacilitiesGroup"]</div>
-        <MudNavLink Href="admin/facilities" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Stadium">@L["Facilities"]</MudNavLink>
-    </AuthorizeView>
-    @if (StatisticsPolicies.Any(access.Satisfies))
+    @if (FacilityPolicies.Any(access.Satisfies))
     {
-        <div class="vt-rail-heading">@L["AdminStatisticsGroup"]</div>
+        <div class="vt-rail-heading">@L["AdminThisFacilityGroup"]</div>
     }
-    <AuthorizeView Policy="@AdministrationPolicies.EntriesModerate" Context="entriesAccess">
-        <MudNavLink Href="admin/statistics/entries" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.FactCheck">@L["StatisticsEntries"]</MudNavLink>
-    </AuthorizeView>
-    <AuthorizeView Policy="@AdministrationPolicies.Statistics" Context="statisticsAccess">
-        <MudNavLink Href="admin/statistics/items" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Straighten">@L["Items"]</MudNavLink>
-        <MudNavLink Href="admin/statistics/configurations" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Tune">@L["Configurations"]</MudNavLink>
-        <MudNavLink Href="admin/statistics/recompute" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Autorenew">@L["StatisticsRecompute"]</MudNavLink>
-        <MudNavLink Href="admin/statistics/storage" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Storage">@L["DatabaseStorage"]</MudNavLink>
-    </AuthorizeView>
-    <AuthorizeView Policy="@AdministrationPolicies.Displays" Context="displaysAccess">
-        <div class="vt-rail-heading">@L["AdminDisplaysGroup"]</div>
+    @if (access.Satisfies(AdministrationPolicies.Installations))
+    {
+        <MudNavLink Href="admin/timing/installations" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Router">@L["AdminTimingGroup"]</MudNavLink>
+    }
+    else if (access.Satisfies(AdministrationPolicies.TimingView))
+    {
+        <MudNavLink Href="admin/timing/loop-health" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Router">@L["AdminTimingGroup"]</MudNavLink>
+    }
+    @if (access.Satisfies(AdministrationPolicies.Displays))
+    {
         <MudNavLink Href="admin/displays" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Tv">@L["DisplaysTitle"]</MudNavLink>
-    </AuthorizeView>
-    <AuthorizeView Policy="Notifications.Admin" Context="notificationsAccess">
-        <div class="vt-rail-heading">@L["AdminCommunicationGroup"]</div>
+    }
+    @if (access.Satisfies(AdministrationPolicies.Notifications))
+    {
         <MudNavLink Href="admin/notifications" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Campaign">@L["Notifications"]</MudNavLink>
-    </AuthorizeView>
-    <AuthorizeView Policy="@AdministrationPolicies.Access" Context="accessAccess">
-        <div class="vt-rail-heading">@L["AdminAccessGroup"]</div>
+    }
+    @if (PlatformPermissions.Any(access.OnPlatform) || access.Satisfies(AdministrationPolicies.Statistics))
+    {
+        <div class="vt-rail-heading">@L["AdminPlatformGroup"]</div>
+    }
+    @if (access.OnPlatform(AccessPermissions.FacilityManage))
+    {
+        <MudNavLink Href="admin/facilities" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Stadium">@L["Facilities"]</MudNavLink>
+    }
+    @if (access.Satisfies(AdministrationPolicies.Timing))
+    {
+        <MudNavLink Href="admin/timing/transponders" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Sensors">@L["Transponders"]</MudNavLink>
+    }
+    @if (access.Satisfies(AdministrationPolicies.Statistics))
+    {
+        @* One link to the tabbed Statistics page (Items, Configurations, Recompute, Storage). *@
+        <MudNavLink Href="admin/statistics" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.QueryStats">@L["Statistics"]</MudNavLink>
+    }
+    @if (access.OnPlatform(AccessPermissions.AccessManage))
+    {
         <MudNavLink Href="admin/access" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AdminPanelSettings">@L["AccessTitle"]</MudNavLink>
-    </AuthorizeView>
+    }
     </Authorized></AuthorizeView>
     @if (ShowAll)
     {
@@ -87,6 +94,7 @@
             </div>
         </div>
         <AuthorizeView>
+            <MudNavLink Href="@RiderRoutes.Account" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Settings">@L["MeAccountSettings"]</MudNavLink>
             <form action="authentication/logout" method="post" class="vt-drawer-signout">
                 <AntiforgeryToken />
                 <input type="hidden" name="ReturnUrl" value="@NavigationManager.ToBaseRelativePath(NavigationManager.Uri)" />
@@ -99,9 +107,11 @@
 @code {
     [CascadingParameter] public global::VeloTime.WebUI.Mud.Client.Services.SiteSport Site { get; set; } = global::VeloTime.WebUI.Mud.Client.Services.SiteSport.Default;
 
-    private static readonly string[] TimingPolicies =
-        [AdministrationPolicies.Installations, AdministrationPolicies.TimingView, AdministrationPolicies.TranspondersSeen, AdministrationPolicies.Timing];
-    private static readonly string[] StatisticsPolicies = [AdministrationPolicies.EntriesModerate, AdministrationPolicies.Statistics];
+    private static readonly string[] FacilityPolicies =
+        [AdministrationPolicies.Installations, AdministrationPolicies.TimingView, AdministrationPolicies.Displays, AdministrationPolicies.Notifications];
+    private static readonly string[] PlatformPermissions =
+        [VeloTime.Module.Access.Interface.AccessPermissions.FacilityManage, VeloTime.Module.Access.Interface.AccessPermissions.TimingManage,
+         VeloTime.Module.Access.Interface.AccessPermissions.AccessManage];
 
     /// <summary>True in the small-screen drawer, which also carries the public and rider links.</summary>
     [Parameter] public bool ShowAll { get; set; }

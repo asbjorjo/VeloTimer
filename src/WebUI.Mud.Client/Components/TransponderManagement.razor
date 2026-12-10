@@ -107,7 +107,7 @@
                             <h2 class="vt-transponder-card-title">
                                 @if (transponder.CanViewStatus)
                                 {
-                                    <a href="@($"/transponders/{transponder.Id}")">@card.Label</a>
+                                    <a href="@StatusHref(transponder.Id)">@card.Label</a>
                                 }
                                 else
                                 {
@@ -133,7 +133,7 @@
                     <div class="vt-transponder-card-actions">
                         @if (transponder.CanViewStatus)
                         {
-                            <MudButton Href="@($"/transponders/{transponder.Id}")" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary">@L["ViewStatus"]</MudButton>
+                            <MudButton Href="@StatusHref(transponder.Id)" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary">@L["ViewStatus"]</MudButton>
                         }
                         <MudSpacer />
                         @if (ownership is not null)
@@ -177,7 +177,7 @@ else
                 <CellTemplate Context="cell">
                     @if (Administration || cell.Item.Row.Transponder.CanViewStatus)
                     {
-                        <MudLink Href="@($"/transponders/{cell.Item.Row.Transponder.Id}")">@cell.Item.Label</MudLink>
+                        <MudLink Href="@StatusHref(cell.Item.Row.Transponder.Id)">@cell.Item.Label</MudLink>
                     }
                     else
                     {
@@ -212,7 +212,7 @@ else
                              aria-label="@L["Actions"]" Disabled="_busy">
                         @if (cell.Item.Row.Transponder.CanViewStatus || Administration)
                         {
-                            <MudMenuItem Href="@($"/transponders/{cell.Item.Row.Transponder.Id}")" Icon="@Icons.Material.Filled.Sensors">@L["ViewStatus"]</MudMenuItem>
+                            <MudMenuItem Href="@StatusHref(cell.Item.Row.Transponder.Id)" Icon="@Icons.Material.Filled.Sensors">@L["ViewStatus"]</MudMenuItem>
                         }
                         <MudMenuItem Icon="@Icons.Material.Filled.Label" OnClick="() => EditTransponder(cell.Item.Row.Transponder)">@L["EditTransponderLabel"]</MudMenuItem>
                         @if (ownership is not null)
@@ -240,6 +240,8 @@ else
 @code {
     private IDisposable? _unsavedRegistration;
     [Parameter] public bool Administration { get; set; }
+    /// <summary>Admins open a transponder under the admin area, owners under their own (docs/rider-overview-plan.md "New routes").</summary>
+    private string StatusHref(Guid id) => "/" + (Administration ? RiderRoutes.AdminTransponder(id) : RiderRoutes.Transponder(id));
     private readonly CancellationTokenSource _lifetime = new();
     private MudDataGrid<GridTransponderRow>? _grid;
     private CancellationTokenSource? _request;

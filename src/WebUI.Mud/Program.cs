@@ -167,6 +167,8 @@ builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<WebUiCache>();
 builder.Services.AddScoped<IDisplayPreferenceService, DisplayPreferenceService>();
 builder.Services.AddScoped<IHomeFacilityService, HomeFacilityService>();
+builder.Services.AddScoped<IAdminFacilityService, AdminFacilityService>();
+builder.Services.AddScoped<AdminFacilityChoice>();
 builder.Services.AddScoped<ILanguagePreferenceService, LanguagePreferenceService>();
 builder.Services.AddScoped<DisplayPreferenceState>();
 builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
@@ -175,6 +177,7 @@ builder.Services.AddScoped<IAuthDebugService, AuthDebugService>();
 builder.Services.AddScoped<IFacilityService, FacilityService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<IRiderSessionService, RiderSessionService>();
+builder.Services.AddScoped<IRiderOverviewService, RiderOverviewService>();
 builder.Services.AddScoped<IRankingProfileService, RankingProfileService>();
 // The live stream stays open for hours: no resilience handler (its total timeout would end it) and no client timeout.
 // RemoveAllResilienceHandlers is experimental, but the only way to drop the default handler from one client.
@@ -197,6 +200,8 @@ builder.Services.AddScoped<IInfrastructureAdministrationService, InfrastructureA
 builder.Services.AddScoped<ILoopHealthAdministrationService, LoopHealthAdministrationService>();
 builder.Services.AddScoped<ITranspondersSeenService, TranspondersSeenService>();
 builder.Services.AddScoped<IDernyTransponderService, DernyTransponderService>();
+builder.Services.AddScoped<IFacilityActivityService, FacilityActivityService>();
+builder.Services.AddScoped<IFacilityOverviewService, FacilityOverviewService>();
 builder.Services.AddScoped<IAdminLookupService, AdminLookupService>();
 builder.Services.AddScoped<ITimingService, TimingService>();
 builder.AddWebUiNotifications();
@@ -251,5 +256,6 @@ app.MapDisplayAdministrationBffEndpoints();
 app.MapAccessBffEndpoints();
 app.MapLanguageSelectionEndpoints();
 app.MapCookieConsentEndpoints();
+app.MapLegacyRiderRouteEndpoints();
 
 app.Run();

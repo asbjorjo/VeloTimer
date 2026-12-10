@@ -27,6 +27,9 @@ public sealed class WebUiEndpointAuthorizationTests
         "GET /results", "POST /results",
         "GET /results/{FacilityId}/{ItemId}", "POST /results/{FacilityId}/{ItemId}",
         "GET /results/{FacilityId}/{ItemId}/{ConfigurationId}", "POST /results/{FacilityId}/{ItemId}/{ConfigurationId}",
+        // Old rider page paths answer 308 to their place under /me (docs/rider-overview-plan.md "Redirects").
+        "GET /sessions", "GET /sessions/{id:guid}", "GET /personal-bests", "GET /live", "GET /live/squad", "GET /transponders",
+        "GET /transponders/{id:guid}", "GET /profile",
         // Kubernetes readiness and liveness probes (ServiceDefaults MapDefaultEndpoints), any method.
         "* /alive", "* /health",
         // The Blazor circuit hub, needed by anonymous pages too.

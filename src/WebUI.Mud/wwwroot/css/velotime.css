@@ -387,6 +387,35 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 16px; }
 .vt-section.mb-0 { margin-bottom: 0; }
 
+/* Admin Overview (docs/facility-admin-overview-plan.md): a 12-column card grid that stacks on phones. */
+.vt-overview-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 20px; }
+.vt-overview-title h1 { font-family: var(--vt-font-display); font-weight: 700; margin: 0; overflow-wrap: anywhere; }
+.vt-overview-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; }
+.vt-overview-actions { display: flex; align-items: center; gap: 8px; }
+.vt-overview-picker { min-width: 240px; }
+.vt-overview-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+.vt-overview-grid > .vt-span-3 { grid-column: span 3; }
+.vt-overview-grid > .vt-span-4 { grid-column: span 4; }
+.vt-overview-grid > .vt-span-12 { grid-column: span 12; }
+.vt-card { padding: 16px 18px; background: var(--vt-surface); border: 1px solid var(--vt-line); border-radius: var(--vt-radius-card); min-width: 0; }
+.vt-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.vt-card-head h2 { font-family: var(--vt-font-display); font-size: 1.2rem; font-weight: 600; margin: 0; }
+.vt-overview-agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px 24px; }
+.vt-overview-agent { display: grid; gap: 4px; align-content: start; }
+.vt-overview-agent .vt-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vt-overview-loops { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center; margin-top: 6px; }
+.vt-small { font-size: 0.8rem; }
+.vt-overview-kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 0.875rem; }
+.vt-overview-kv dt { color: var(--vt-text-muted); }
+.vt-overview-kv dd { margin: 0; }
+.vt-overview-links { display: grid; margin-top: 10px; }
+.vt-overview-links a { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--vt-line); color: inherit; text-decoration: none; }
+.vt-overview-links a:hover { color: var(--vt-primary); }
+.vt-overview-links a > span:first-child { overflow-wrap: anywhere; }
+.vt-card-head + .vt-overview-links { margin-top: 0; }
+@media (max-width: 1279.98px) { .vt-overview-grid > .vt-span-3 { grid-column: span 6; } .vt-overview-grid > .vt-span-4 { grid-column: span 6; } }
+@media (max-width: 599.98px) { .vt-overview-grid > .vt-span-4 { grid-column: span 12; } .vt-overview-picker { min-width: 0; width: 100%; } .vt-overview-actions { width: 100%; } }
+
 /* Course layout diagram: segments around an oval, timing points filled. */
 .vt-track { margin: 0; }
 .vt-track svg { width: 100%; max-width: 520px; height: auto; display: block; }
@@ -532,3 +561,114 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-live-rider-head .vt-overline { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vt-live-rider .vt-stat-value { font-size: 2.75rem; }
 .vt-live-rider-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: .875rem; font-variant-numeric: tabular-nums; color: var(--vt-text-muted); }
+
+/* ComboChart: bars + right-axis line + dashed previous period (Components/Ui/ComboChart.razor). */
+.vt-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.vt-combo { --vt-combo-bar: var(--vt-primary); --vt-combo-line: var(--vt-secondary); position: relative; }
+.vt-combo-plot { position: relative; height: var(--vt-combo-height, 240px); padding: 8px 52px 24px 48px; }
+.vt-combo-area { position: relative; height: 100%; }
+.vt-combo-area svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.vt-combo-grid { stroke: var(--vt-line); stroke-width: 1; }
+.vt-combo-bar { fill: var(--vt-combo-bar); opacity: 0.85; }
+.vt-combo-bar.is-hover { opacity: 1; }
+.vt-combo-line { fill: none; stroke: var(--vt-combo-line); stroke-width: 2.5; stroke-linejoin: round; }
+.vt-combo-previous { fill: none; stroke: var(--vt-text-muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.vt-combo-axis { position: absolute; top: 8px; bottom: 24px; width: 44px; font-size: 0.75rem; color: var(--vt-text-muted); font-variant-numeric: tabular-nums; }
+.vt-combo-axis span { position: absolute; transform: translateY(-50%); white-space: nowrap; }
+.vt-combo-axis-left { left: 0; text-align: right; }
+.vt-combo-axis-left span { right: 4px; }
+.vt-combo-axis-right { right: 0; }
+.vt-combo-axis-right span { left: 4px; }
+.vt-combo-labels { position: absolute; left: 48px; right: 52px; bottom: 0; height: 20px; font-size: 0.75rem; color: var(--vt-text-muted); }
+.vt-combo-labels span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.vt-combo-hits { position: absolute; inset: 0; display: flex; }
+.vt-combo-hit { flex: 1 1 0; }
+.vt-combo-tip { position: absolute; top: 0; transform: translateX(8px); display: grid; gap: 2px; min-width: 150px; padding: 8px 10px; border: 1px solid var(--vt-line); border-radius: var(--vt-radius); background: var(--vt-surface); color: var(--vt-text); font-size: 0.8125rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); pointer-events: none; z-index: 1; }
+.vt-combo-tip.is-left { transform: translateX(calc(-100% - 8px)); }
+.vt-combo-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; margin-top: 4px; font-size: 0.8125rem; color: var(--vt-text-muted); }
+.vt-combo-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.vt-combo-swatch { display: inline-block; width: 14px; }
+.vt-combo-swatch.is-bar { height: 10px; border-radius: 2px; background: var(--vt-combo-bar); }
+.vt-combo-swatch.is-line { height: 3px; background: var(--vt-combo-line); }
+.vt-combo-swatch.is-previous { height: 0; border-top: 2px dashed var(--vt-text-muted); }
+@media (max-width: 599.98px) { .vt-combo-labels .is-minor { display: none; } .vt-combo-plot { padding-left: 40px; padding-right: 44px; } .vt-combo-labels { left: 40px; right: 44px; } .vt-combo-axis { width: 38px; } }
+
+/* Busy track heatmap: weekday rows x hour columns. */
+.vt-heatmap { display: grid; grid-template-columns: auto repeat(var(--vt-heatmap-hours), minmax(0, 1fr)); gap: 2px; font-size: 0.6875rem; color: var(--vt-text-muted); }
+.vt-heatmap-cell { height: 22px; border-radius: 3px; background: color-mix(in srgb, var(--vt-primary) calc(var(--vt-heat) * 100%), var(--vt-bg)); }
+.vt-heatmap-hour { text-align: center; font-variant-numeric: tabular-nums; }
+.vt-heatmap-day { padding-right: 6px; align-self: center; }
+.vt-heatmap-scale { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.75rem; color: var(--vt-text-muted); }
+.vt-heatmap-scale i { display: inline-block; width: 80px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--vt-bg), var(--vt-primary)); }
+.vt-overview-range { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* My riding overview (/me, docs/rider-overview-plan.md) */
+.vt-me-live { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px; padding: 12px 18px; border: 1px solid var(--vt-tone-live); border-radius: var(--vt-radius-card); background: color-mix(in srgb, var(--vt-tone-live) 8%, var(--vt-surface)); }
+.vt-me-live-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--vt-tone-live); box-shadow: 0 0 0 4px color-mix(in srgb, var(--vt-tone-live) 25%, transparent); }
+.vt-me-live-title { font-family: var(--vt-font-display, inherit); font-size: 1.125rem; }
+.vt-me-live-stats { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--vt-text-muted); }
+.vt-me-live-open { margin-left: auto; }
+.vt-me-setup { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding: 6px 8px 6px 16px; border: 1px dashed var(--vt-line); border-radius: var(--vt-radius-card); background: var(--vt-surface); color: var(--vt-text-muted); }
+.vt-me-setup-action { margin-left: auto; font-weight: 600; white-space: nowrap; }
+.vt-me-tiles { margin-bottom: 16px; }
+.vt-me-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+.vt-me-grid > .vt-section { margin-bottom: 0; min-width: 0; }
+.vt-me-wide { grid-column: span 7; }
+.vt-me-narrow { grid-column: span 5; }
+.vt-me-quarter { grid-column: span 3; }
+.vt-me-chart { grid-column: span 8; }
+.vt-me-side { grid-column: span 4; }
+.vt-me-when { margin-top: -8px; margin-bottom: 8px; }
+.vt-me-kpis { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 8px; }
+.vt-me-kpis > div { display: flex; flex-direction: column; }
+.vt-me-kpis strong { font-family: var(--vt-font-display, inherit); font-size: 1.375rem; font-variant-numeric: tabular-nums; }
+.vt-me-kpis span { color: var(--vt-text-muted); font-size: 0.75rem; }
+.vt-me-trace { display: block; width: 100%; height: 80px; color: var(--vt-track-blue); margin: 4px 0 8px; }
+.vt-me-rows { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.vt-me-rows th, .vt-me-rows td { padding: 7px 0; border-top: 1px solid var(--vt-line); vertical-align: top; }
+.vt-me-rows tr:first-child th, .vt-me-rows tr:first-child td { border-top: 0; }
+.vt-me-rows th { text-align: left; font-weight: 400; }
+.vt-me-rows td { text-align: right; font-variant-numeric: tabular-nums; }
+.vt-me-rows td .vt-muted { font-size: 0.75rem; margin-left: 6px; }
+.vt-me-rows td div.vt-muted { margin-left: 0; }
+.vt-me-links { list-style: none; margin: 0; padding: 0; }
+.vt-me-links a { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--vt-line); color: var(--vt-text); text-decoration: none; }
+.vt-me-links li:first-child a { border-top: 0; }
+.vt-me-links a:hover { color: var(--vt-primary); }
+.vt-badge-new { background: color-mix(in srgb, var(--vt-sprint-red) 14%, transparent); color: var(--vt-sprint-red); }
+.vt-activity-bars svg { display: block; overflow: visible; }
+.vt-activity-grid { stroke: var(--vt-line); }
+.vt-activity-axis { fill: var(--vt-text-muted); font-size: 10px; }
+.vt-activity-bar { fill: var(--vt-track-blue); opacity: 0.8; }
+.vt-activity-bar.current { opacity: 1; }
+.vt-card-failed { margin: 0; }
+@media (max-width: 959.98px) {
+  .vt-me-grid > .vt-section { grid-column: span 12; }
+  .vt-me-grid > .vt-me-quarter { grid-column: span 6; }
+}
+@media (max-width: 599.98px) {
+  .vt-me-grid > .vt-me-quarter { grid-column: span 12; }
+  .vt-me-live-open { margin-left: 0; }
+}
+.vt-overview-attention { list-style: none; margin: 0; padding: 0; display: grid; }
+.vt-overview-attention li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--vt-line); }
+.vt-overview-attention li:first-child { border-top: 0; }
+.vt-overview-attention a { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.vt-overview-attention a:hover { color: var(--vt-primary); }
+.vt-overview-calm { display: flex; align-items: center; gap: 8px; color: var(--vt-text-muted); }
+
+/* "← Overview · facility" back link above facility admin pages (docs/facility-admin-overview-plan.md phase 4). */
+.vt-back-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 0.875rem; font-weight: 600; color: var(--vt-primary); text-decoration: none; }
+.vt-back-link:hover { text-decoration: underline; }
+.vt-back-link + .vt-page-header { margin-top: 4px; }
+
+/* Tabs that are links (Statistics administration): one underline strip under the page header, scrolls on phones. */
+.vt-page-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--vt-line); margin: -8px 0 24px; scrollbar-width: none; }
+.vt-page-tab { padding: 10px 16px; font-weight: 600; font-size: 0.9375rem; white-space: nowrap; color: var(--vt-text-muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.vt-page-tab:hover { color: var(--vt-text); }
+.vt-page-tab.active { color: var(--vt-primary); border-bottom-color: var(--vt-primary); }
+
+/* Coaching page (docs/rider-overview-plan.md "Coaching area"): this week and last ride per coached rider. */
+.vt-coach-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 8px; }
+.vt-coach-facts dt { color: var(--vt-muted); }
+.vt-coach-facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }

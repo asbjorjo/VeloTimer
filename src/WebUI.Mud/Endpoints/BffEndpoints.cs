@@ -113,6 +113,7 @@ internal static class BffEndpoints
         api.MapLoopHealthEndpoints();
         api.MapTranspondersSeenEndpoints();
         api.MapDernyTransponderEndpoints();
+        api.MapFacilityActivityEndpoints();
         api.MapAdminLookupEndpoints();
 
         api.MapGet("/debug/auth/token", async (IAuthDebugService service, CancellationToken cancellationToken) =>
@@ -150,6 +151,17 @@ internal static class BffEndpoints
             request is null || request.FacilityId == Guid.Empty
                 ? Results.BadRequest()
                 : Results.Ok(new VeloTime.Module.Profiles.Interface.Data.HomeFacilityPreferenceDTO(
+                    await preferences.SaveAsync(request.FacilityId, cancellationToken))));
+
+        api.MapGet("/profile/preferences/admin-facility", async (IAdminFacilityService preferences, CancellationToken cancellationToken) =>
+            TypedResults.Ok(new VeloTime.Module.Profiles.Interface.Data.AdminFacilityPreferenceDTO(await preferences.GetAsync(cancellationToken))));
+        api.MapPut("/profile/preferences/admin-facility", async (
+            VeloTime.Module.Profiles.Interface.Data.UpdateAdminFacilityPreferenceRequest? request,
+            IAdminFacilityService preferences,
+            CancellationToken cancellationToken) =>
+            request is null || request.FacilityId == Guid.Empty
+                ? Results.BadRequest()
+                : Results.Ok(new VeloTime.Module.Profiles.Interface.Data.AdminFacilityPreferenceDTO(
                     await preferences.SaveAsync(request.FacilityId, cancellationToken))));
 
         api.MapGet("/profile/username", async (IProfileService service, CancellationToken cancellationToken) =>

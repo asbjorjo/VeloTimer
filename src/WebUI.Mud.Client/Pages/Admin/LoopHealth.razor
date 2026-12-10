@@ -3,16 +3,30 @@
 @attribute [Authorize(Policy = AdministrationPolicies.TimingView)]
 @using VeloTime.Module.Timing.Interface.Data
 @using VeloTime.WebUI.Mud.Client.ViewModel
+@using VeloTime.Module.Access.Interface
 @inject ILoopHealthAdministrationService Service
+@inject IFacilityService Facilities
+@inject AdminFacilityChoice Choice
 @implements IDisposable
 
 <PageTitle>@L["LoopHealthTitle"]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <OverviewBackLink FacilityId="_facilityId" FacilityName="@(_facilityId is null ? null : FacilityOptionName(_facilityId))" />
     <PageHeader Title="@L["LoopHealthTitle"]" Subtitle="@L["LoopHealthIntro"]">
         <Actions>
             <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_loading" aria-label="@L["Refresh"]" /></MudTooltip>
         </Actions>
     </PageHeader>
+    @if (_facilities.Count > 1)
+    {
+        <FilterBar>
+            <MudSelect T="Guid?" Value="_facilityId" ValueChanged="FacilityChanged" ToStringFunc="FacilityOptionName" Label="@L["Facility"]" Variant="Variant.Outlined"
+                       Margin="Margin.Dense" Class="vt-filter-field" Disabled="_loading" data-testid="loop-health-facility">
+                <MudSelectItem T="Guid?" Value="null">@L["All"]</MudSelectItem>
+                @foreach (var facility in _facilities) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
+            </MudSelect>
+        </FilterBar>
+    }
     @if (_error is not null) { <ErrorState Message="@_error" OnRetry="Load" Retrying="_loading" /> }
     @if (_loading && _overview is null) { <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="3" /> }
     else if (_overview is { } overview)
@@ -94,12 +108,40 @@
     private bool _loading = true;
     private string? _error;
 
-    protected override Task OnInitializedAsync() => Load();
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private Guid? _facilityId;
+
+    // MudSelect shows ToStringFunc(Value) as the selected text; without it a value set before its options load shows the raw id.
+    private string FacilityOptionName(Guid? id) => id is null ? L["All"] : _facilities.FirstOrDefault(facility => facility.Id == id)?.Name ?? "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var access = await FacilityAccess.ForAsync(AuthenticationState);
+        try
+        {
+            _facilities = access.Filter(await Facilities.GetFacilitiesAsync(_lifetime.Token), facility => facility.Id,
+                    AccessPermissions.TimingView, AccessPermissions.TimingManage)
+                .OrderBy(facility => facility.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+        catch (Exception) { _facilities = []; }
+        // Opens on the shared admin facility (docs/facility-admin-overview-plan.md "Shared facility choice"); "All" stays a choice.
+        _facilityId = await Choice.PickAsync(_facilities.Select(facility => facility.Id), cancellationToken: _lifetime.Token);
+        await Load();
+    }
+
+    private async Task FacilityChanged(Guid? facilityId)
+    {
+        _facilityId = facilityId;
+        if (facilityId is { } id) await Choice.RememberAsync(id, _lifetime.Token);
+        await Load();
+    }
 
     private async Task Load()
     {
         _loading = true; _error = null;
-        try { _overview = await Service.GetOverviewAsync(_lifetime.Token); }
+        try { _overview = await Service.GetOverviewAsync(_lifetime.Token, _facilityId); }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.Forbidden) { _error = L["NoPermission"]; }
         catch (Exception) { _error = L["LoopHealthLoadFailed"]; }

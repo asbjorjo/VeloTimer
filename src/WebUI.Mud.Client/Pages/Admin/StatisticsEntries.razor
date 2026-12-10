@@ -10,10 +10,12 @@
 @inject IFacilityService Facilities
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
+@inject AdminFacilityChoice Choice
 @implements IDisposable
 
 <PageTitle>@L["StatisticsEntries"]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <OverviewBackLink FacilityId="_request.FacilityId" FacilityName="@(_request.FacilityId is null ? null : FacilityOptionName(_request.FacilityId))" />
     <PageHeader Title="@L["StatisticsEntries"]" Subtitle="@L["StatisticsEntriesHelp"]">
         <Actions>
             <MudButton OnClick="Refresh" Disabled="Busy" StartIcon="@Icons.Material.Filled.Refresh">@L["Refresh"]</MudButton>
@@ -322,7 +324,7 @@
     private string _minSpeedBaseline = "", _maxSpeedBaseline = "", _speedDraftUnit = "";
     private string? _durationError, _speedError, _error, _referenceError;
     private bool _speedUnitInitialized;
-    private bool _loading, _saving, _referencesLoading;
+    private bool _loading = true, _saving, _referencesLoading; // true until the first page loads (after the shared facility is known)
     private int _loadVersion;
     private bool Busy => _loading || _saving || _referencesLoading;
 
@@ -340,7 +342,14 @@
     protected override async Task OnInitializedAsync()
     {
         _access = await FacilityAccess.ForAsync(AuthenticationState);
-        await Task.WhenAll(LoadReferences(), Load(_request));
+        await LoadReferences();
+        // Opens on the shared admin facility (docs/facility-admin-overview-plan.md "Shared facility choice"); "All facilities" stays a choice.
+        if (await Choice.PickAsync(FacilityOptions.Select(facility => facility.Id), cancellationToken: _lifetime.Token) is { } shared)
+        {
+            _facilityId = shared;
+            _request = _request with { FacilityId = shared };
+        }
+        await Load(_request);
     }
 
     protected override void OnParametersSet()
@@ -606,12 +615,13 @@
         catch (Exception) { }
     }
 
-    private Task ApplyFilters()
+    private async Task ApplyFilters()
     {
-        if (Busy) return Task.CompletedTask;
+        if (Busy) return;
+        if (_facilityId is { } facility) await Choice.RememberAsync(facility, _lifetime.Token);
         // Duration and speed sorts need an item (they only compare within one); clearing the item falls back to time.
         var keepSort = _itemId is not null || _request.Sort == AdminStatisticsEntriesSort.TimeEnd;
-        return Load(_request with
+        await Load(_request with
         {
             Sort = keepSort ? _request.Sort : AdminStatisticsEntriesSort.TimeEnd,
             Order = keepSort ? _request.Order : AdminStatisticsEntriesSortOrder.Descending,

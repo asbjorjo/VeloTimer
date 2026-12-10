@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -84,7 +83,7 @@ public sealed class CapabilityReporter : BackgroundService
         return new AgentCapabilitiesV1(
             ReportedAtUtc: time.GetUtcNow().UtcDateTime,
             AgentType: options.AgentType,
-            AgentVersion: options.AgentVersion ?? DefaultVersion(),
+            AgentVersion: options.AgentVersion ?? AgentVersion.Default(),
             ControlProtocolVersion: AgentControl.ProtocolVersion,
             Capabilities: capabilities);
     }
@@ -97,15 +96,5 @@ public sealed class CapabilityReporter : BackgroundService
         await bus.Publish(report, cancellationToken: cancellationToken);
         log.LogInformation("Enqueued capability report with {Count} capabilities: {Names}.",
             report.Capabilities.Count, string.Join(", ", report.Capabilities.Select(c => c.Name)));
-    }
-
-    private static string DefaultVersion()
-    {
-        var assembly = Assembly.GetEntryAssembly() ?? typeof(CapabilityReporter).Assembly;
-        var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-            ?? assembly.GetName().Version?.ToString() ?? "unknown";
-        // Drop SourceLink build metadata ("+<commit>") so the report stays readable.
-        var plus = version.IndexOf('+');
-        return plus > 0 ? version[..plus] : version;
     }
 }

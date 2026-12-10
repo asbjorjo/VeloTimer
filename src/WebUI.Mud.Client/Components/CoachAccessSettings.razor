@@ -1,5 +1,6 @@
 @* Account → Privacy (api/access-contract.md "Coach access (phase 3)"): the rider's coaches and coach invites, their coach
-   history (api/access-contract.md "Audit", loaded when opened), and the riders the user coaches. *@
+   history (api/access-contract.md "Audit", loaded when opened). The riders the user coaches show on the coaching page
+   (/coach, docs/rider-overview-plan.md "Coaching area"); each page picks its part with ShowCoaches / ShowCoaching. *@
 @using VeloTime.Module.Access.Interface
 @using VeloTime.Module.Access.Interface.Data
 @inherits PresentationComponentBase
@@ -11,6 +12,8 @@
 @inject IJSRuntime JS
 @implements IDisposable
 
+@if (ShowCoaches)
+{
 <PageSection Title="@L["CoachesTitle"]" Subtitle="@L["CoachesHelp"]" TestId="coaches">
     <Actions>
         <MudButton StartIcon="@Icons.Material.Filled.PersonAdd" Variant="Variant.Outlined" OnClick="BeginAdd"
@@ -123,7 +126,10 @@
         </div>
     </ChildContent>
 </PageSection>
+}
 
+@if (ShowCoaching)
+{
 <PageSection Title="@L[Site.Key("RidersICoachTitle")]" Subtitle="@L[Site.Key("RidersICoachHelp")]" TestId="riders-i-coach">
     @if (_coachingError is not null)
     {
@@ -148,7 +154,7 @@
                         <span class="vt-muted">@Period(grant)</span>
                     </div>
                     <div class="vt-coach-row-actions">
-                        <MudButton Variant="Variant.Outlined" Size="Size.Small" Href="@RiderSessionRoutes.ListPage(grant.ObjectId)">@L["CoachViewSessions"]</MudButton>
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" Href="@RiderRoutes.CoachRider(grant.ObjectId!.Value)">@L["CoachOpenOverview"]</MudButton>
                         <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" StartIcon="@Icons.Material.Filled.Logout"
                                    OnClick="() => Leave(grant, name)" Disabled="_busy" data-testid="coach-leave">@L["CoachLeave"]</MudButton>
                     </div>
@@ -157,8 +163,15 @@
         </ul>
     }
 </PageSection>
+}
 
 @code {
+    /// <summary>The rider's own coaches and invites (Account → Privacy).</summary>
+    [Parameter] public bool ShowCoaches { get; set; } = true;
+
+    /// <summary>The riders the user coaches, with Stop coaching (the coaching page).</summary>
+    [Parameter] public bool ShowCoaching { get; set; } = true;
+
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private readonly CancellationTokenSource _lifetime = new();

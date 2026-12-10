@@ -1,0 +1,139 @@
+@using System.Globalization
+@* Bars on the left axis, one line on a right axis and a dashed comparison line on the left axis, drawn as SVG in theme
+   colours (MudChart draws one type on one axis). The SVG stretches to the plot box; axis labels, hit areas and the
+   tooltip are HTML so text keeps its size on phones. A hidden table carries the data for screen readers. *@
+<div class="vt-combo @Class" data-chart="@Key" style="@($"--vt-combo-height: {Height}px")">
+    @if (Points.Count == 0)
+    {
+        <EmptyState Title="@(EmptyText ?? L["NoChartData"])" Icon="@Icons.Material.Outlined.BarChart" />
+    }
+    else
+    {
+        var barMax = NiceMax(Points.Max(point => Math.Max(point.Bar, point.Previous ?? 0)));
+        var lineMax = NiceMax(Points.Max(point => point.Line ?? 0));
+        var band = 1000.0 / Points.Count;
+        <div class="vt-combo-plot" aria-hidden="true">
+            <div class="vt-combo-axis vt-combo-axis-left">
+                @foreach (var tick in Ticks) { <span style="@Top(tick)">@BarFormat(barMax * tick)</span> }
+            </div>
+            <div class="vt-combo-axis vt-combo-axis-right">
+                @foreach (var tick in Ticks) { <span style="@Top(tick)">@LineFormat(lineMax * tick)</span> }
+            </div>
+            <div class="vt-combo-area">
+                <svg viewBox="0 0 1000 100" preserveAspectRatio="none" focusable="false">
+                    @foreach (var tick in Ticks)
+                    {
+                        <line class="vt-combo-grid" x1="0" x2="1000" y1="@Y(tick)" y2="@Y(tick)" vector-effect="non-scaling-stroke" />
+                    }
+                    @for (var i = 0; i < Points.Count; i++)
+                    {
+                        var height = Points[i].Bar / barMax * 100;
+                        if (height > 0)
+                        {
+                            <rect class="@($"vt-combo-bar{(i == _hover ? " is-hover" : "")}")" x="@Num(i * band + band * 0.18)" width="@Num(band * 0.64)"
+                                  y="@Num(100 - height)" height="@Num(height)" />
+                        }
+                    }
+                    @if (Points.Any(point => point.Previous.HasValue))
+                    {
+                        <polyline class="vt-combo-previous" points="@Polyline(point => point.Previous, barMax, band)" vector-effect="non-scaling-stroke" />
+                    }
+                    <polyline class="vt-combo-line" points="@Polyline(point => point.Line, lineMax, band)" vector-effect="non-scaling-stroke" />
+                </svg>
+                <div class="vt-combo-hits" @onmouseleave="() => _hover = null">
+                    @for (var i = 0; i < Points.Count; i++)
+                    {
+                        var index = i;
+                        <div class="vt-combo-hit" @onmouseenter="() => _hover = index" @onclick="() => _hover = index"></div>
+                    }
+                </div>
+                @if (_hover is { } hovered && hovered < Points.Count)
+                {
+                    var point = Points[hovered];
+                    var left = (hovered + 0.5) / Points.Count * 100;
+                    <div class="@($"vt-combo-tip{(left > 60 ? " is-left" : "")}")" style="@Invariant($"left: {left:0.##}%")" data-testid="combo-tooltip">
+                        <strong>@point.Title</strong>
+                        @foreach (var line in point.Details) { <span>@line</span> }
+                    </div>
+                }
+            </div>
+            <div class="vt-combo-labels">
+                @for (var i = 0; i < Points.Count; i++)
+                {
+                    if (i % LabelStep == 0)
+                    {
+                        <span class="@(i / LabelStep % 2 == 1 ? "is-minor" : null)" style="@Invariant($"left: {(i + 0.5) / Points.Count * 100:0.##}%")">@Points[i].Label</span>
+                    }
+                }
+            </div>
+        </div>
+        <div class="vt-combo-legend">
+            <span><i class="vt-combo-swatch is-bar"></i>@BarLabel</span>
+            <span><i class="vt-combo-swatch is-line"></i>@LineLabel</span>
+            @if (PreviousLabel is not null && Points.Any(point => point.Previous.HasValue))
+            {
+                <span><i class="vt-combo-swatch is-previous"></i>@PreviousLabel</span>
+            }
+        </div>
+        <table class="vt-visually-hidden">
+            <caption>@Caption</caption>
+            <thead><tr><th scope="col">@PeriodLabel</th><th scope="col">@BarLabel</th><th scope="col">@LineLabel</th>
+                @if (PreviousLabel is not null) { <th scope="col">@PreviousLabel</th> }</tr></thead>
+            <tbody>
+                @foreach (var point in Points)
+                {
+                    <tr><th scope="row">@point.Title</th><td>@BarFormat(point.Bar)</td><td>@(point.Line is { } line ? LineFormat(line) : "-")</td>
+                        @if (PreviousLabel is not null) { <td>@(point.Previous is { } previous ? BarFormat(previous) : "-")</td> }</tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    /// <summary>One x position: <see cref="Label"/> on the axis, <see cref="Title"/> and <see cref="Details"/> in the tooltip.</summary>
+    public sealed record Point(string Label, string Title, double Bar, double? Line, double? Previous, IReadOnlyList<string> Details);
+
+    [Parameter] public string? Key { get; set; }
+    [Parameter] public IReadOnlyList<Point> Points { get; set; } = [];
+    [Parameter] public string BarLabel { get; set; } = "";
+    [Parameter] public string LineLabel { get; set; } = "";
+    [Parameter] public string? PreviousLabel { get; set; }
+    [Parameter] public string PeriodLabel { get; set; } = "";
+    [Parameter] public string? Caption { get; set; }
+    [Parameter] public Func<double, string> BarFormat { get; set; } = value => value.ToString("N0", CultureInfo.CurrentCulture);
+    [Parameter] public Func<double, string> LineFormat { get; set; } = value => value.ToString("N0", CultureInfo.CurrentCulture);
+    [Parameter] public int Height { get; set; } = 240;
+    [Parameter] public string? EmptyText { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    private static readonly double[] Ticks = [0, 0.5, 1];
+    private int? _hover;
+
+    protected override void OnParametersSet()
+    {
+        if (_hover >= Points.Count) _hover = null;
+    }
+
+    /// <summary>Show about 8 axis labels, whatever the number of points.</summary>
+    private int LabelStep => Math.Max(1, (int)Math.Ceiling(Points.Count / 8.0));
+
+    /// <summary>The smallest of 1, 2, 2.5 or 5 times a power of ten at or above <paramref name="value"/>, so axis ticks read well.</summary>
+    public static double NiceMax(double value)
+    {
+        if (!double.IsFinite(value) || value <= 0) return 1;
+        var magnitude = Math.Pow(10, Math.Floor(Math.Log10(value)));
+        foreach (var factor in new[] { 1, 2, 2.5, 5, 10 })
+            if (factor * magnitude >= value) return factor * magnitude;
+        return 10 * magnitude;
+    }
+
+    private string Polyline(Func<Point, double?> value, double max, double band) =>
+        string.Join(" ", Points.Select((point, i) => (Value: value(point), i)).Where(p => p.Value.HasValue)
+            .Select(p => Invariant($"{p.i * band + band / 2:0.##},{100 - p.Value!.Value / max * 100:0.##}")));
+
+    private static string Y(double tick) => Num(100 - tick * 100);
+    private static string Top(double tick) => Invariant($"top: {(1 - tick) * 100:0.##}%");
+    private static string Num(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+    private static string Invariant(FormattableString value) => FormattableString.Invariant(value);
+}

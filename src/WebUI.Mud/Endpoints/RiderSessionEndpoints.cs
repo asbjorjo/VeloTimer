@@ -17,6 +17,13 @@ internal static class RiderSessionEndpoints
         var me = endpoints.MapGroup("/me").RequireAuthorization();
         MapReads(me);
         // The live stream (docs/live-rider-feed-plan.md phase 2): relays the Statistics API's events to the browser.
+        // The coaching page (docs/rider-overview-plan.md "Coaching area"): every coached rider with this week's distance.
+        me.MapGet("/coaching", async (HttpContext http, [FromServices] IRiderOverviewService overview, CancellationToken cancellationToken,
+            string timeZone = "UTC") =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await overview.GetCoachedRidersAsync(timeZone, cancellationToken));
+        });
         me.MapGet("/live", (HttpContext http, [FromServices] IRiderLiveService live, CancellationToken cancellationToken) =>
             RelayAsync(http, live.OpenAsync(null, cancellationToken), cancellationToken));
         // Ranking details (docs/ranking-groups-plan.md): the rider's own birth year and gender category.
@@ -152,6 +159,19 @@ internal static class RiderSessionEndpoints
             if (limit is < 1 or > RiderSessionRoutes.MaxTopResults)
                 return Results.Problem(statusCode: 400, detail: $"Use a limit of 1-{RiderSessionRoutes.MaxTopResults}.");
             return Results.Ok(await sessions.GetTopResultsAsync(Rider(http), statisticsItemId, limit, cancellationToken));
+        });
+        // The My riding overview (docs/rider-overview-plan.md): every card in one read, each card failing on its own.
+        group.MapGet("/overview", async (HttpContext http, [FromServices] IRiderOverviewService overview, CancellationToken cancellationToken,
+            string timeZone = "UTC") =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await overview.GetAsync(Rider(http), timeZone, cancellationToken));
+        });
+        group.MapGet("/activity", async (HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken,
+            DateTimeOffset from, DateTimeOffset? to = null, string bucket = RiderActivityBuckets.Week, string timeZone = "UTC") =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await sessions.GetActivityAsync(Rider(http), from, to, bucket, timeZone, cancellationToken));
         });
         group.MapGet("/session-items", async (HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
         {

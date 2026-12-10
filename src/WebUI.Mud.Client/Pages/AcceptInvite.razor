@@ -93,12 +93,12 @@
 
     /// <summary>
     /// A full load picks up the new permissions in the page's authentication state. A new coach goes straight to the
-    /// rider's sessions; the rider's name is not shown before accepting (only after, through the coach view).
+    /// rider's overview; the rider's name is not shown before accepting (only after, through the coach view).
     /// </summary>
     private void Continue() => Navigation.NavigateTo(ContinueUrl(_grant), forceLoad: true);
 
     public static string ContinueUrl(AccessGrantDTO? grant) =>
-        grant is { Role: AccessRoles.Coach, ObjectType: AccessObjectTypes.Rider, ObjectId: { } rider } ? "/" + RiderSessionRoutes.ListPage(rider) : "/";
+        grant is { Role: AccessRoles.Coach, ObjectType: AccessObjectTypes.Rider, ObjectId: { } rider } ? "/" + RiderRoutes.CoachRider(rider) : "/";
 
     public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
 }

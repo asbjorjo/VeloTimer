@@ -1,0 +1,37 @@
+@inject NavigationManager Navigation
+@implements IDisposable
+@* Statistics administration as one page with tabs (docs/facility-admin-overview-plan.md "Menu changes"). Each tab keeps its
+   own route, so old links and bookmarks open the matching tab; /admin/statistics opens Items. *@
+<nav class="vt-page-tabs" aria-label="@L["Statistics"]" data-testid="statistics-tabs">
+    @foreach (var (path, label) in Tabs)
+    {
+        var active = path == ActivePath;
+        <a href="@path" class="@(active ? "vt-page-tab active" : "vt-page-tab")" aria-current="@(active ? "page" : null)">@L[label]</a>
+    }
+</nav>
+
+@code {
+    private static readonly (string Path, string Label)[] Tabs =
+    [
+        ("admin/statistics/items", "Items"),
+        ("admin/statistics/configurations", "Configurations"),
+        ("admin/statistics/recompute", "StatisticsRecompute"),
+        ("admin/statistics/storage", "DatabaseStorage"),
+    ];
+
+    /// <summary>The tab whose route the address starts with; Items for /admin/statistics itself.</summary>
+    private string ActivePath
+    {
+        get
+        {
+            var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/');
+            return Tabs.Select(tab => tab.Path).FirstOrDefault(tab => path.StartsWith(tab, StringComparison.OrdinalIgnoreCase)) ?? Tabs[0].Path;
+        }
+    }
+
+    protected override void OnInitialized() => Navigation.LocationChanged += Changed;
+
+    private void Changed(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args) => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Navigation.LocationChanged -= Changed;
+}

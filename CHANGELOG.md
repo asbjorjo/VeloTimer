@@ -21,6 +21,120 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.6.0-alpha.12"></a>
+## [2.6.0-alpha.12](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.12) (2026-12-10)
+
+### Features
+
+* **agent:** send service.version with agent telemetry ([#403](https://www.github.com/asbjorjo/VeloTimer/issues/403)) ([31d4f9c](https://www.github.com/asbjorjo/VeloTimer/commit/31d4f9c49d0dd970e80261836289156aeec430f9))
+
+<a name="2.6.0-alpha.11"></a>
+## [2.6.0-alpha.11](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.11) (2026-12-10)
+
+### Features
+
+* **webui:** share the admin facility choice and tab the Statistics pages ([#402](https://www.github.com/asbjorjo/VeloTimer/issues/402)) ([88ca3e0](https://www.github.com/asbjorjo/VeloTimer/commit/88ca3e015b57e856691bd0987c408015de56d668))
+
+<a name="2.6.0-alpha.10"></a>
+## [2.6.0-alpha.10](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.10) (2026-12-10)
+
+### Features
+
+* **webui:** add the coaching area under /coach ([#401](https://www.github.com/asbjorjo/VeloTimer/issues/401)) ([9a3e6bd](https://www.github.com/asbjorjo/VeloTimer/commit/9a3e6bd17a41b16ed49b98c4c8b7feee4f96d3c0))
+
+<a name="2.6.0-alpha.9"></a>
+## [2.6.0-alpha.9](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.9) (2026-12-10)
+
+### Features
+
+* **webui:** move rider pages under /me with redirects from old paths ([#399](https://www.github.com/asbjorjo/VeloTimer/issues/399)) ([12d9d52](https://www.github.com/asbjorjo/VeloTimer/commit/12d9d52babd402fadbd8162352865e6b85ad670d))
+
+<a name="2.6.0-alpha.8"></a>
+## [2.6.0-alpha.8](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.8) (2026-12-10)
+
+### Features
+
+* **webui:** add Needs attention to the admin overview (phase 3) ([#400](https://www.github.com/asbjorjo/VeloTimer/issues/400)) ([ca4b9ef](https://www.github.com/asbjorjo/VeloTimer/commit/ca4b9efb5c7b29374c1b63cb432d20d23e19cac5))
+
+<a name="2.6.0-alpha.7"></a>
+## [2.6.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.7) (2026-12-10)
+
+### Features
+
+* **webui:** add activity chart and busy heatmap to the admin overview (phase 2) ([#398](https://www.github.com/asbjorjo/VeloTimer/issues/398)) ([0db9466](https://www.github.com/asbjorjo/VeloTimer/commit/0db94668cd8fbacd055bc85bb34fab7acc0a1d3e))
+
+<a name="2.6.0-alpha.6"></a>
+## [2.6.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.6) (2026-12-10)
+
+### Features
+
+* **webui:** add facility admin overview (phase 1) ([#396](https://www.github.com/asbjorjo/VeloTimer/issues/396)) ([4b64537](https://www.github.com/asbjorjo/VeloTimer/commit/4b64537a1d85e82434076787aaa42db0598fcb8f))
+* **webui:** add My riding overview at /me ([#397](https://www.github.com/asbjorjo/VeloTimer/issues/397)) ([ccba371](https://www.github.com/asbjorjo/VeloTimer/commit/ccba371876be9b94d17888ce280be47ee7ed212e))
+
+<a name="2.6.0-alpha.5"></a>
+## [2.6.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.5) (2026-12-09)
+
+### Bug Fixes
+
+* **statistics:** log background recompute progress at Information ([a0bac63](https://www.github.com/asbjorjo/VeloTimer/commit/a0bac63f24dfe9dc01de0fb8f262a932e289c7b6))
+* **statistics:** log background recompute progress at Information ([#391](https://www.github.com/asbjorjo/VeloTimer/issues/391)) ([7c59496](https://www.github.com/asbjorjo/VeloTimer/commit/7c5949637f8addd2d5b719a1f64ac40f4d0efa07))
+
+<a name="2.6.0-alpha.4"></a>
+## [2.6.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.4) (2026-12-09)
+
+### Bug Fixes
+
+* **statistics:** log background recompute progress at Information ([#392](https://www.github.com/asbjorjo/VeloTimer/issues/392)) ([3d07317](https://www.github.com/asbjorjo/VeloTimer/commit/3d073178fa42c669c179fbbd7d6d8d026e45f8f1))
+
+<a name="2.6.0-alpha.3"></a>
+## [2.6.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.3) (2026-12-09)
+
+### Bug Fixes
+
+* **ci:** add a workflow that rewrites existing release notes ([eee5b3f](https://www.github.com/asbjorjo/VeloTimer/commit/eee5b3fc71c1cc025539dd4554b60560b1bd8a06))
+* **ci:** write release notes from the release CHANGELOG sections ([#388](https://www.github.com/asbjorjo/VeloTimer/issues/388)) ([6fe9cde](https://www.github.com/asbjorjo/VeloTimer/commit/6fe9cde24c325c27606216148739d706c9c2f440))
+* **ci:** write release notes from the release's CHANGELOG sections ([c2dca28](https://www.github.com/asbjorjo/VeloTimer/commit/c2dca28c97b75788589e6daf6d97ffe90c6e407b))
+* **statistics:** skip recompute claims whose owner another worker holds ([46c0896](https://www.github.com/asbjorjo/VeloTimer/commit/46c0896ed62aaedc2cf90c55f757f4602e928b12))
+* **statistics:** skip recompute claims whose owner another worker holds ([#389](https://www.github.com/asbjorjo/VeloTimer/issues/389)) ([61554c3](https://www.github.com/asbjorjo/VeloTimer/commit/61554c3e51aa49af35e1ed007139d094a4348216))
+* **statistics:** skip recompute claims whose owner another worker holds ([#390](https://www.github.com/asbjorjo/VeloTimer/issues/390)) ([56e2d4b](https://www.github.com/asbjorjo/VeloTimer/commit/56e2d4b066d6c8675f5fb6290ebdeb19b722524a))
+
+<a name="2.6.0-alpha.2"></a>
+## [2.6.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.2) (2026-12-09)
+
+### Bug Fixes
+
+* **ci:** release a merge that lands while the previous release runs ([87dc9de](https://www.github.com/asbjorjo/VeloTimer/commit/87dc9defa83800df8d41f795a1baf8cdf51d34bc))
+* **ci:** release a merge that lands while the previous release runs ([#386](https://www.github.com/asbjorjo/VeloTimer/issues/386)) ([f5af967](https://www.github.com/asbjorjo/VeloTimer/commit/f5af967bb7a47487767afe63a561461e06f758b2))
+* **ci:** release a merge that lands while the previous release runs ([#387](https://www.github.com/asbjorjo/VeloTimer/issues/387)) ([cd5dfbc](https://www.github.com/asbjorjo/VeloTimer/commit/cd5dfbc91c1d6254c4919b92166f560ff9080af7))
+* **statistics:** skip transponders another recompute worker holds ([#383](https://www.github.com/asbjorjo/VeloTimer/issues/383)) ([ee5c80b](https://www.github.com/asbjorjo/VeloTimer/commit/ee5c80b0e61ecd47b814be6716f0c811b7c9e39f))
+
+<a name="2.6.0-alpha.1"></a>
+## [2.6.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.1) (2026-12-09)
+
+### Features
+
+* **charts:** set log levels for every VeloTime container from global values ([#384](https://www.github.com/asbjorjo/VeloTimer/issues/384)) ([4c1db2c](https://www.github.com/asbjorjo/VeloTimer/commit/4c1db2c5f10f50a1e10024be3e22743c09e6fb05))
+
+### Bug Fixes
+
+* **charts:** set log levels for every VeloTime container from global values ([692be43](https://www.github.com/asbjorjo/VeloTimer/commit/692be43422320ef8502620252b51c9db5eb81c3f))
+* **charts:** set log levels for every VeloTime container from global values ([#385](https://www.github.com/asbjorjo/VeloTimer/issues/385)) ([8c6ea2d](https://www.github.com/asbjorjo/VeloTimer/commit/8c6ea2dc1691761ca03f6d62219fd1d6c1cd9268))
+* **platform:** name every log category under the VeloTime prefix ([3fd8d4a](https://www.github.com/asbjorjo/VeloTimer/commit/3fd8d4aa2089fec5e7d9121e3a0a6cd4b1060c5e))
+* **statistics:** keep background recomputes off the live processor ([#378](https://www.github.com/asbjorjo/VeloTimer/issues/378)) ([fa57d58](https://www.github.com/asbjorjo/VeloTimer/commit/fa57d58332d0f4b00ca4e314a1899618b33ffc04))
+* **statistics:** keep background recomputes off the live processor ([#379](https://www.github.com/asbjorjo/VeloTimer/issues/379)) ([e2aa449](https://www.github.com/asbjorjo/VeloTimer/commit/e2aa449c0b19937e26166d9fe389999119a4cf62))
+* **statistics:** recompute long ranges in chunks to bound memory ([d686db6](https://www.github.com/asbjorjo/VeloTimer/commit/d686db69951485256596723097d9d1bed0253217))
+* **statistics:** recompute long ranges in chunks to bound memory ([#380](https://www.github.com/asbjorjo/VeloTimer/issues/380)) ([147c513](https://www.github.com/asbjorjo/VeloTimer/commit/147c5137509d2bf4e7c43ad3225d68473b2bffac))
+* **statistics:** recompute long ranges in chunks to bound memory ([#381](https://www.github.com/asbjorjo/VeloTimer/issues/381)) ([9cffa0b](https://www.github.com/asbjorjo/VeloTimer/commit/9cffa0bca468f004e68cf1c0a831dea08833d451))
+* **statistics:** skip transponders another recompute worker holds ([6f13430](https://www.github.com/asbjorjo/VeloTimer/commit/6f13430d483f998b85b085ed7ab22ba7df696859))
+* **statistics:** skip transponders another recompute worker holds ([#382](https://www.github.com/asbjorjo/VeloTimer/issues/382)) ([12ecf49](https://www.github.com/asbjorjo/VeloTimer/commit/12ecf49d4f50c05df0d0c9c80fda2de1d7b24791))
+
+<a name="2.6.0-alpha.0"></a>
+## [2.6.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.0) (2026-12-09)
+
+### Features
+
+* **statistics:** keep background recomputes off the live processor ([#378](https://www.github.com/asbjorjo/VeloTimer/issues/378)) ([f2632da](https://www.github.com/asbjorjo/VeloTimer/commit/f2632daf68fd8bf65ca1ae6a743738d8b99322eb))
+
 <a name="2.5.8"></a>
 ## [2.5.8](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.5.8) (2026-12-09)
 

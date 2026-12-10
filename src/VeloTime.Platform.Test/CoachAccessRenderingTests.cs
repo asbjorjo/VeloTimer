@@ -58,7 +58,7 @@ public sealed class CoachAccessRenderingTests
             .Select(call => call.Rider!.Value).Order());
         // The rider's own list still uses the /me reads.
         Assert.All(coach.Calls.Where(call => call.Method != nameof(IRiderSessionService.GetRiderProfileAsync)), call => Assert.Null(call.Rider));
-        Assert.Contains($"href=\"sessions/{SessionId:D}\"", html);
+        Assert.Contains($"href=\"me/sessions/{SessionId:D}\"", html);
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public sealed class CoachAccessRenderingTests
         Assert.Contains("Sessions of Kari Rider", html);
         Assert.Contains("coach-read-only", html);
         Assert.Contains("read-only", html);
-        Assert.Contains($"href=\"sessions/{SessionId:D}?rider={Coached:D}\"", html);
+        Assert.Contains($"href=\"coach/riders/{Coached:D}/sessions/{SessionId:D}\"", html);
         Assert.All(sessions.Calls, call => Assert.Equal(Coached, call.Rider));
         Assert.Contains(sessions.Calls, call => call.Method == nameof(IRiderSessionService.ListAsync));
     }
@@ -104,7 +104,7 @@ public sealed class CoachAccessRenderingTests
         Assert.Contains($"href=\"api/riders/{Coached:D}/sessions/{SessionId:D}/entries.csv\"", html);
         Assert.Contains($"href=\"api/riders/{Coached:D}/sessions/{SessionId:D}/activity.fit\"", html);
         Assert.Contains($"href=\"api/riders/{Coached:D}/sessions/{SessionId:D}/activity.tcx\"", html);
-        Assert.Contains($"href=\"sessions?rider={Coached:D}\"", html); // breadcrumb back to the rider's list
+        Assert.Contains($"href=\"coach/riders/{Coached:D}/sessions\"", html); // breadcrumb back to the rider's list
         Assert.All(sessions.Calls, call => Assert.Equal(Coached, call.Rider));
         Assert.DoesNotContain(sessions.Calls, call => call.Method == nameof(IRiderSessionService.SaveSelectedItemsAsync));
     }
@@ -127,10 +127,10 @@ public sealed class CoachAccessRenderingTests
     }
 
     [Fact]
-    public void AcceptedCoachInvite_ContinuesToTheRidersSessions()
+    public void AcceptedCoachInvite_ContinuesToTheRidersOverview()
     {
         AccessGrantDTO Grant(string role, string type, Guid? id) => new(Guid.NewGuid(), Guid.NewGuid(), role, type, id, Guid.NewGuid(), Start, null, null, null);
-        Assert.Equal($"/sessions?rider={Coached:D}", AcceptInvitePage.ContinueUrl(Grant(AccessRoles.Coach, AccessObjectTypes.Rider, Coached)));
+        Assert.Equal($"/coach/riders/{Coached:D}", AcceptInvitePage.ContinueUrl(Grant(AccessRoles.Coach, AccessObjectTypes.Rider, Coached)));
         Assert.Equal("/", AcceptInvitePage.ContinueUrl(Grant(AccessRoles.FacilityAdmin, AccessObjectTypes.Facility, FacilityId)));
         Assert.Equal("/", AcceptInvitePage.ContinueUrl(null));
     }
@@ -191,12 +191,12 @@ public sealed class CoachAccessRenderingTests
         Permissions = coached.Select(rider => new AccessPermissionEntry(AccessPermissions.RiderView, AccessObjectTypes.Rider, rider)).ToList()
     });
 
-    private static Dictionary<string, object?> Query(Guid rider) => new() { [nameof(ListPage.RiderQuery)] = rider.ToString("D") };
+    private static Dictionary<string, object?> Query(Guid rider) => new() { [nameof(ListPage.RiderId)] = rider };
 
     private static Dictionary<string, object?> Detail(Guid? rider = null) => new()
     {
         [nameof(DetailPage.Id)] = SessionId,
-        [nameof(DetailPage.RiderQuery)] = rider?.ToString("D")
+        [nameof(DetailPage.RiderId)] = rider
     };
 
     /// <summary>A fake session service: Kari Rider is coached and named, Unnamed has no profile, Stranger refuses (403).</summary>
@@ -243,6 +243,10 @@ public sealed class CoachAccessRenderingTests
 
         public Task<RiderItemTopResultsDTO> GetTopResultsAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
             Read(nameof(GetTopResultsAsync), riderId, new RiderItemTopResultsDTO(statisticsItemId, false, []));
+
+        public Task<RiderActivitySeriesDTO> GetActivityAsync(Guid? riderId, DateTimeOffset from, DateTimeOffset? to, string bucket, string timeZone,
+            CancellationToken cancellationToken = default) =>
+            Read(nameof(GetActivityAsync), riderId, new RiderActivitySeriesDTO(bucket, timeZone, []));
 
         public Task<RiderProfileDTO?> GetRiderProfileAsync(Guid riderId, CancellationToken cancellationToken = default)
         {
@@ -414,7 +418,7 @@ public sealed class CoachAccessRenderingTests
 
     private sealed class TestNavigation : NavigationManager
     {
-        public TestNavigation() => Initialize("http://localhost/", "http://localhost/sessions");
+        public TestNavigation() => Initialize("http://localhost/", "http://localhost/me/sessions");
         protected override void NavigateToCore(string uri, NavigationOptions options) { }
     }
 

@@ -7,12 +7,13 @@
 @implements IDisposable
 
 <PageTitle>@L["DatabaseStorage"]</PageTitle>
-<MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
-    <PageHeader Title="@L["DatabaseStorage"]" Subtitle="@L["DatabaseStorageHelp"]">
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <PageHeader Title="@L["Statistics"]" Subtitle="@L["DatabaseStorageHelp"]">
         <Actions>
             <MudButton OnClick="Refresh" Disabled="_loading" StartIcon="@Icons.Material.Filled.Refresh">@L["Refresh"]</MudButton>
         </Actions>
     </PageHeader>
+    <StatisticsTabs />
 
     @if (_error is not null) { <ErrorState Message="@_error" OnRetry="Refresh" Retrying="_loading" /> }
     <LoadState Loading="_loading" HasContent="@(_storage is not null)" Kind="LoadState.LoadKind.Tiles" Rows="3">

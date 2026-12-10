@@ -36,6 +36,11 @@ public interface IRiderSessionService
 
     /// <summary>The rider's best results for one item that do not overlap in time, best first.</summary>
     Task<RiderItemTopResultsDTO> GetTopResultsAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>The rider's sessions, distance and time per <c>day</c>, <c>week</c> or <c>month</c> in an IANA time zone
+    /// (docs/rider-overview-plan.md); <paramref name="to"/> null means now.</summary>
+    Task<RiderActivitySeriesDTO> GetActivityAsync(Guid? riderId, DateTimeOffset from, DateTimeOffset? to, string bucket, string timeZone,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>Shared routes and query building for the BFF and its browser client.</summary>
@@ -48,7 +53,7 @@ public static class RiderSessionRoutes
     public const int TopResults = 10;
     public const int MaxTopResults = 50;
 
-    /// <summary>The query parameter that carries a coached rider on the My riding pages.</summary>
+    /// <summary>The query parameter that carried a coached rider before the coaching area; old links redirect.</summary>
     public const string RiderQuery = "rider";
 
     /// <summary><c>api/me</c> for the signed-in rider, <c>api/riders/{riderId}</c> for a coached rider.</summary>
@@ -68,8 +73,8 @@ public static class RiderSessionRoutes
     public static string TopResultsUrl(Guid statisticsItemId, int limit, Guid? riderId = null) =>
         $"{Root(riderId)}/items/{statisticsItemId:D}/personal-bests?limit={limit}";
 
-    /// <summary>The personal bests page, for the signed-in rider or a coached rider.</summary>
-    public static string PersonalBestsPage(Guid? riderId) => riderId is { } rider ? $"personal-bests?{RiderQuery}={rider:D}" : "personal-bests";
+    /// <summary>The personal bests page, for the signed-in rider or, under <c>/coach/riders/{id}</c>, a coached rider.</summary>
+    public static string PersonalBestsPage(Guid? riderId) => riderId is { } rider ? $"{RiderRoutes.CoachRider(rider)}/personal-bests" : RiderRoutes.PersonalBests;
 
     /// <summary>The session's results as CSV, served by the BFF as a file download.</summary>
     public static string CsvUrl(Guid sessionId, Guid? riderId = null) => $"{SessionsUrl(riderId)}/{sessionId:D}/entries.csv";
@@ -78,6 +83,16 @@ public static class RiderSessionRoutes
     /// (docs/session-export-plan.md), served by the BFF as a file download.</summary>
     public static string ActivityUrl(Guid sessionId, string format, Guid? riderId = null) =>
         $"{SessionsUrl(riderId)}/{sessionId:D}/activity.{format}";
+
+    public static string ActivitySeriesUrl(Guid? riderId, DateTimeOffset from, DateTimeOffset? to, string bucket, string timeZone)
+    {
+        var query = new List<string> { $"from={Instant(from)}", $"bucket={Uri.EscapeDataString(bucket)}", $"timeZone={Uri.EscapeDataString(timeZone)}" };
+        if (to is { } end) query.Add($"to={Instant(end)}");
+        return $"{Root(riderId)}/activity?{string.Join('&', query)}";
+    }
+
+    private static string Instant(DateTimeOffset value) =>
+        Uri.EscapeDataString(value.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture));
 
     public static string ListUrl(Guid? facilityId, DateTimeOffset? from, DateTimeOffset? to, int offset, int pageSize, Guid? riderId = null)
     {
@@ -88,12 +103,12 @@ public static class RiderSessionRoutes
         return $"{SessionsUrl(riderId)}?{string.Join('&', query)}";
     }
 
-    /// <summary>The session list page, for the signed-in rider or a coached rider.</summary>
-    public static string ListPage(Guid? riderId) => riderId is { } rider ? $"sessions?{RiderQuery}={rider:D}" : "sessions";
+    /// <summary>The session list page, for the signed-in rider or, under <c>/coach/riders/{id}</c>, a coached rider.</summary>
+    public static string ListPage(Guid? riderId) => riderId is { } rider ? $"{RiderRoutes.CoachRider(rider)}/sessions" : RiderRoutes.Sessions;
 
-    /// <summary>A session detail page, keeping the coached rider in the URL.</summary>
+    /// <summary>A session detail page, keeping the coached rider in the path.</summary>
     public static string DetailPage(Guid sessionId, Guid? riderId) =>
-        riderId is { } rider ? $"sessions/{sessionId:D}?{RiderQuery}={rider:D}" : $"sessions/{sessionId:D}";
+        riderId is { } rider ? $"{RiderRoutes.CoachRider(rider)}/sessions/{sessionId:D}" : $"{RiderRoutes.Sessions}/{sessionId:D}";
 
     /// <summary>The rider id in a <c>?rider=</c> query value, or null for the signed-in rider.</summary>
     public static Guid? ParseRider(string? value) => Guid.TryParse(value, out var rider) && rider != Guid.Empty ? rider : null;

@@ -70,7 +70,7 @@
   <data name="MySessionsEmpty_Skating" xml:space="preserve"><value>No sessions yet. Skate with your transponder and your sessions show up here.</value></data>
   <data name="PersonalLapCount_Skating" xml:space="preserve"><value>Laps skated</value></data>
   <data name="RidersICoachTitle_Skating" xml:space="preserve"><value>Skaters I coach</value></data>
-  <data name="RidersICoachHelp_Skating" xml:space="preserve"><value>Skaters who invited you as their coach. Their sessions are under My sessions.</value></data>
+  <data name="RidersICoachHelp_Skating" xml:space="preserve"><value>Skaters who invited you as their coach, and since when. Stop coaching ends your access.</value></data>
   <data name="RidersICoachEmpty_Skating" xml:space="preserve"><value>You do not coach any skaters.</value></data>
   <data name="AboutVeloTimeSubtitle_Skating" xml:space="preserve"><value>Timing and statistics for speed skaters, coaches and ice rinks.</value></data>
   <data name="LiveSquadRiders_Skating" xml:space="preserve"><value>Skaters</value></data>
@@ -955,7 +955,6 @@
   <data name="CreateAccount" xml:space="preserve"><value>Create account</value></data>
   <data name="AdminTimingGroup" xml:space="preserve"><value>Timing</value></data>
   <data name="AdminFacilitiesGroup" xml:space="preserve"><value>Facilities</value></data>
-  <data name="AdminStatisticsGroup" xml:space="preserve"><value>Statistics</value></data>
   <data name="AdminCommunicationGroup" xml:space="preserve"><value>Communication</value></data>
   <data name="MainNavigation" xml:space="preserve"><value>Main navigation</value></data>
   <data name="SectionNavigation" xml:space="preserve"><value>Section navigation</value></data>
@@ -1631,7 +1630,7 @@
   <data name="CoachInviteRevoke" xml:space="preserve"><value>Withdraw</value></data>
   <data name="CoachInviteRevokedNotice" xml:space="preserve"><value>Invite withdrawn.</value></data>
   <data name="RidersICoachTitle" xml:space="preserve"><value>Riders I coach</value></data>
-  <data name="RidersICoachHelp" xml:space="preserve"><value>Riders who invited you as their coach. Their sessions are under My sessions.</value></data>
+  <data name="RidersICoachHelp" xml:space="preserve"><value>Riders who invited you as their coach, and since when. Stop coaching ends your access.</value></data>
   <data name="RidersICoachEmpty" xml:space="preserve"><value>You do not coach any riders.</value></data>
   <data name="CoachViewSessions" xml:space="preserve"><value>View sessions</value></data>
   <data name="CoachLeave" xml:space="preserve"><value>Stop coaching</value></data>
@@ -1920,4 +1919,140 @@
   <data name="RankingProfileSaveFailed" xml:space="preserve"><value>Your ranking details could not be saved. Try again.</value></data>
   <data name="RankingBirthYearInvalid" xml:space="preserve"><value>Enter a birth year from 1900 to this year, or leave it empty.</value></data>
   <data name="PrivacyStoredRanking" xml:space="preserve"><value>Your gender and birth year, if you add them, to place you in the gender and age group rankings. Others only see that you appear in a group, never your birth year.</value></data>
+  <data name="MeOverview" xml:space="preserve"><value>Overview</value></data>
+  <data name="MeGreeting" xml:space="preserve"><value>Hi, {0}</value></data>
+  <data name="MeHomeFacility" xml:space="preserve"><value>Home facility: {0}</value></data>
+  <data name="MeSubtitle" xml:space="preserve"><value>Your sessions, personal bests and progress</value></data>
+  <data name="MeAccountSettings" xml:space="preserve"><value>Account settings</value></data>
+  <data name="MeLoadFailed" xml:space="preserve"><value>Your overview could not be loaded.</value></data>
+  <data name="MeCardFailed" xml:space="preserve"><value>This could not be loaded right now.</value></data>
+  <data name="MeLiveNow" xml:space="preserve"><value>On track now at {0}</value></data>
+  <data name="MeLiveRiding" xml:space="preserve"><value>{0} on track</value></data>
+  <data name="MeLastLap" xml:space="preserve"><value>last lap {0}</value></data>
+  <data name="MeOpenLive" xml:space="preserve"><value>Open live</value></data>
+  <data name="MeSetupTransponder" xml:space="preserve"><value>Add your transponder to start recording sessions.</value></data>
+  <data name="MeSetupHomeFacility" xml:space="preserve"><value>Choose your home facility.</value></data>
+  <data name="MeSetupRanking" xml:space="preserve"><value>Add your birth year and gender to appear in age group rankings.</value></data>
+  <data name="MeSetupAction" xml:space="preserve"><value>Set up</value></data>
+  <data name="MeSetupDismiss" xml:space="preserve"><value>Hide this tip</value></data>
+  <data name="MeThisWeek" xml:space="preserve"><value>This week</value></data>
+  <data name="MeVsLastWeek" xml:space="preserve"><value>{0} vs last week</value></data>
+  <data name="MeSessionsThisWeek" xml:space="preserve"><value>Sessions this week</value></data>
+  <data name="MeMovingCaption" xml:space="preserve"><value>{0} moving</value></data>
+  <data name="MeThisMonth" xml:space="preserve"><value>This month</value></data>
+  <data name="MeMonthCaption" xml:space="preserve"><value>{0} sessions · {1}</value></data>
+  <data name="MeLapDistanceCaption" xml:space="preserve"><value>{0} in total</value></data>
+  <data name="MeLatestSession" xml:space="preserve"><value>Latest session</value></data>
+  <data name="MeOpenSession" xml:space="preserve"><value>Open session</value></data>
+  <data name="MeSpeedTrace" xml:space="preserve"><value>Speed through the session</value></data>
+  <data name="MePrevious" xml:space="preserve"><value>previous {0}</value></data>
+  <data name="MeNoSessions" xml:space="preserve"><value>No sessions yet</value></data>
+  <data name="MeNoSessionsHelp" xml:space="preserve"><value>Your sessions show up here after you have been on track with your transponder.</value></data>
+  <data name="MeSeeAll" xml:space="preserve"><value>All</value></data>
+  <data name="MeNewBest" xml:space="preserve"><value>New</value></data>
+  <data name="MeDistancePerWeek" xml:space="preserve"><value>Distance per week</value></data>
+  <data name="MeDistancePerMonth" xml:space="preserve"><value>Distance per month</value></data>
+  <data name="MeChartRange" xml:space="preserve"><value>Chart range</value></data>
+  <data name="MeWeeks12" xml:space="preserve"><value>12 weeks</value></data>
+  <data name="MeMonths12" xml:space="preserve"><value>12 months</value></data>
+  <data name="MeWeek" xml:space="preserve"><value>Week</value></data>
+  <data name="MeMonth" xml:space="preserve"><value>Month</value></data>
+  <data name="MeSessions" xml:space="preserve"><value>Sessions</value></data>
+  <data name="MeWeekOf" xml:space="preserve"><value>Week of {0}</value></data>
+  <data name="MeWeekShort" xml:space="preserve"><value>w{0}</value></data>
+  <data name="MeBucketSessions" xml:space="preserve"><value>{0} sessions</value></data>
+  <data name="MeRecentSessions" xml:space="preserve"><value>Recent sessions</value></data>
+  <data name="MeNoRecentSessions" xml:space="preserve"><value>No earlier sessions.</value></data>
+  <data name="MeManage" xml:space="preserve"><value>Manage</value></data>
+  <data name="MeTransponderOk" xml:space="preserve"><value>OK</value></data>
+  <data name="MeNoTransponders" xml:space="preserve"><value>No transponder yet.</value></data>
+  <data name="MeCoachUntil" xml:space="preserve"><value>until {0}</value></data>
+  <data name="MeCoachPendingInvites" xml:space="preserve"><value>Pending invites</value></data>
+  <data name="MeNoCoaches" xml:space="preserve"><value>No coaches.</value></data>
+  <data name="MeOnTrack" xml:space="preserve"><value>On track</value></data>
+  <data name="MeAccountDisplay" xml:space="preserve"><value>Display and language</value></data>
+  <data name="MeAccountPrivacy" xml:space="preserve"><value>Privacy and rankings</value></data>
+  <data name="MeAccountSecurity" xml:space="preserve"><value>Security and tokens</value></data>
+  <data name="AdminOverviewTitle" xml:space="preserve"><value>Overview</value></data>
+  <data name="AdminThisFacilityGroup" xml:space="preserve"><value>This facility</value></data>
+  <data name="AdminPlatformGroup" xml:space="preserve"><value>Platform</value></data>
+  <data name="StatisticsAdminSubtitle" xml:space="preserve"><value>Items and the configurations that time them</value></data>
+  <data name="OverviewSportSince" xml:space="preserve"><value>since {0}</value></data>
+  <data name="OverviewAgentsAndLoops" xml:space="preserve"><value>Agents and loops</value></data>
+  <data name="OverviewPassingsLastHourNote" xml:space="preserve"><value>Numbers are passings in the last hour.</value></data>
+  <data name="AgentHealthOnline" xml:space="preserve"><value>Online</value></data>
+  <data name="AgentHealthIdle" xml:space="preserve"><value>Idle</value></data>
+  <data name="AgentHealthOffline" xml:space="preserve"><value>Offline</value></data>
+  <data name="AgentHealthPending" xml:space="preserve"><value>Pending</value></data>
+  <data name="AgentHealthRevoked" xml:space="preserve"><value>Revoked</value></data>
+  <data name="OverviewCourseLayoutsAndSport" xml:space="preserve"><value>Course layouts and sport</value></data>
+  <data name="OverviewAll" xml:space="preserve"><value>All</value></data>
+  <data name="OverviewNoDisplays" xml:space="preserve"><value>No info screens yet.</value></data>
+  <data name="OverviewPages" xml:space="preserve"><value>{0} pages</value></data>
+  <data name="OverviewNoActiveNotices" xml:space="preserve"><value>No active notices.</value></data>
+  <data name="OverviewNoticeUntil" xml:space="preserve"><value>until {0}</value></data>
+  <data name="OverviewRidersAndResults" xml:space="preserve"><value>Riders and results</value></data>
+  <data name="OverviewPeople" xml:space="preserve"><value>People</value></data>
+  <data name="OverviewGrants" xml:space="preserve"><value>Access grants</value></data>
+  <data name="OverviewPendingInvites" xml:space="preserve"><value>Pending invites</value></data>
+  <data name="OverviewLoadFailed" xml:space="preserve"><value>Could not load your facilities.</value></data>
+  <data name="OverviewAllOk" xml:space="preserve"><value>All OK</value></data>
+  <data name="OverviewIssues" xml:space="preserve"><value>{0} issues</value></data>
+  <data name="OverviewTimingCaption" xml:space="preserve"><value>{0} of {1} agents online · {2} of {3} loops OK</value></data>
+  <data name="OverviewSeenAgo" xml:space="preserve"><value>seen {0} ago</value></data>
+  <data name="OverviewNeverSeen" xml:space="preserve"><value>never seen</value></data>
+  <data name="OverviewDays" xml:space="preserve"><value>{0} days</value></data>
+  <data name="OverviewOneIssue" xml:space="preserve"><value>1 issue</value></data>
+  <data name="OverviewOnePage" xml:space="preserve"><value>1 page</value></data>
+  <data name="OverviewActivity" xml:space="preserve"><value>Activity</value></data>
+  <data name="OverviewActivityRange" xml:space="preserve"><value>Activity range</value></data>
+  <data name="OverviewRange_24h" xml:space="preserve"><value>24 h</value></data>
+  <data name="OverviewRange_7d" xml:space="preserve"><value>7 days</value></data>
+  <data name="OverviewRange_30d" xml:space="preserve"><value>30 days</value></data>
+  <data name="OverviewRange_12m" xml:space="preserve"><value>12 months</value></data>
+  <data name="OverviewActivityLoadFailed" xml:space="preserve"><value>Could not load the activity.</value></data>
+  <data name="OverviewDistance" xml:space="preserve"><value>Distance</value></data>
+  <data name="OverviewPreviousPeriod" xml:space="preserve"><value>Previous period</value></data>
+  <data name="OverviewPeriod" xml:space="preserve"><value>Period</value></data>
+  <data name="OverviewSessions" xml:space="preserve"><value>Sessions</value></data>
+  <data name="OverviewRideTime" xml:space="preserve"><value>Ride time</value></data>
+  <data name="OverviewWeekOf" xml:space="preserve"><value>Week of {0}</value></data>
+  <data name="OverviewActivityNote" xml:space="preserve"><value>Every session at the facility counts, private riders and unowned transponders included. A session counts when it starts.</value></data>
+  <data name="OverviewBusyTitle" xml:space="preserve"><value>When the track is busy</value></data>
+  <data name="OverviewBusyEmpty" xml:space="preserve"><value>No sessions in the last 8 weeks</value></data>
+  <data name="OverviewBusyCell" xml:space="preserve"><value>{0} {1}:00, {2} on track on average</value></data>
+  <data name="OverviewBusyNote" xml:space="preserve"><value>Average on track per hour over the last {0} weeks</value></data>
+  <data name="OverviewSeenLastWeek" xml:space="preserve"><value>{0} in 7 days</value></data>
+  <data name="OverviewLastSession" xml:space="preserve"><value>Last passing {0} ago</value></data>
+  <data name="OverviewNoSessionsYet" xml:space="preserve"><value>No passings yet</value></data>
+  <data name="OverviewSameAsLastWeek" xml:space="preserve"><value>Same as last {0}</value></data>
+  <data name="OverviewVsLastWeek" xml:space="preserve"><value>{0} vs last {1}</value></data>
+  <data name="OverviewSessionsAndRideTime" xml:space="preserve"><value>{0} sessions · {1} riding</value></data>
+  <data name="OverviewHoursMinutes" xml:space="preserve"><value>{0} h {1} min</value></data>
+  <data name="OverviewNeedsAttention" xml:space="preserve"><value>Needs attention</value></data>
+  <data name="OverviewNothingNeedsAttention" xml:space="preserve"><value>Nothing needs attention</value></data>
+  <data name="OverviewSectionsFailed" xml:space="preserve"><value>Some parts of the overview could not be loaded; they show as -.</value></data>
+  <data name="AttentionSeverity_Error" xml:space="preserve"><value>Error</value></data>
+  <data name="AttentionSeverity_Warning" xml:space="preserve"><value>Warning</value></data>
+  <data name="AttentionSeverity_Info" xml:space="preserve"><value>Info</value></data>
+  <data name="Attention_AgentOffline" xml:space="preserve"><value>{0} is offline while riders are on track</value></data>
+  <data name="Attention_AgentIdle" xml:space="preserve"><value>{0} sends no passings while riders are on track</value></data>
+  <data name="Attention_LoopState" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="Attention_LoopNoPassings" xml:space="preserve"><value>{0}: no passings while the other loops have them</value></data>
+  <data name="Attention_EnrollmentPending" xml:space="preserve"><value>{0} has not enrolled yet</value></data>
+  <data name="Attention_EnrollmentExpiring" xml:space="preserve"><value>The enrollment code for {0} expires within a day</value></data>
+  <data name="Attention_LowBattery" xml:space="preserve"><value>{1} transponders read with a low battery in their last session</value></data>
+  <data name="Attention_DisplaysSubscriptionOff" xml:space="preserve"><value>{1} info screens, but the Info screens subscription is off</value></data>
+  <data name="Attention_Recompute" xml:space="preserve"><value>Statistics are being recomputed ({1} queued)</value></data>
+  <data name="CoachingTitle" xml:space="preserve"><value>Coaching</value></data>
+  <data name="CoachingSubtitle" xml:space="preserve"><value>The riders you coach, who is on track and how much they rode this week</value></data>
+  <data name="CoachingLoadFailed" xml:space="preserve"><value>The riders you coach could not be loaded.</value></data>
+  <data name="CoachingEmptyHelp" xml:space="preserve"><value>A rider makes you their coach by sending you an invite link from their account settings.</value></data>
+  <data name="CoachingLastRide" xml:space="preserve"><value>Last ride</value></data>
+  <data name="CoachOpenOverview" xml:space="preserve"><value>Open overview</value></data>
+  <data name="CoachRiderOverviewSubtitle" xml:space="preserve"><value>Rider you coach. You see what they see, and cannot change anything.</value></data>
+  <data name="CoachingSubtitle_Skating" xml:space="preserve"><value>The skaters you coach, who is on the ice and how far they skated this week</value></data>
+  <data name="CoachingLoadFailed_Skating" xml:space="preserve"><value>The skaters you coach could not be loaded.</value></data>
+  <data name="CoachingEmptyHelp_Skating" xml:space="preserve"><value>A skater makes you their coach by sending you an invite link from their account settings.</value></data>
+  <data name="CoachRiderOverviewSubtitle_Skating" xml:space="preserve"><value>Skater you coach. You see what they see, and cannot change anything.</value></data>
 </root>

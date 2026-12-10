@@ -35,7 +35,7 @@
         <nav class="d-none d-md-flex gap-1" aria-label="@L["MainNavigation"]">
             <MudButton Href="./" Class="@AreaClass(AppArea.Results)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.Results)">@L["AreaResults"]</MudButton>
             <AuthorizeView>
-                <MudButton Href="sessions" Class="@AreaClass(AppArea.MyRiding)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.MyRiding)">@L[Site.Key("AreaMyRiding")]</MudButton>
+                <MudButton Href="@RiderRoutes.Overview" Class="@AreaClass(AppArea.MyRiding)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.MyRiding)">@L[Site.Key("AreaMyRiding")]</MudButton>
             </AuthorizeView>
             @if (_canAdminister)
             {
@@ -72,11 +72,13 @@
                             <span class="vt-account-menu-name">@DisplayName(auth.User)</span>
                         </div>
                         <MudDivider />
-                        <MudMenuItem Href="profile" Icon="@Icons.Material.Filled.AccountCircle">@L["AccountTitle"]</MudMenuItem>
-                        <MudMenuItem Href="live" Icon="@Icons.Material.Filled.Timer">@L["LiveTitle"]</MudMenuItem>
-                        <MudMenuItem Href="sessions" Icon="@Icons.Material.Filled.DirectionsBike">@L["MySessions"]</MudMenuItem>
-                        <MudMenuItem Href="personal-bests" Icon="@Icons.Material.Filled.EmojiEvents">@L["PersonalBestsTitle"]</MudMenuItem>
-                        <MudMenuItem Href="transponders" Icon="@Icons.Material.Filled.Sensors">@L["MyTransponders"]</MudMenuItem>
+                        <MudMenuItem Href="@RiderRoutes.Overview" Icon="@Icons.Material.Filled.Dashboard">@L[Site.Key("AreaMyRiding")]</MudMenuItem>
+                        @if (_coaches)
+                        {
+                            <MudMenuItem Href="@RiderRoutes.Coaching" Icon="@Icons.Material.Filled.Groups">@L["CoachingTitle"]</MudMenuItem>
+                        }
+                        <MudMenuItem Href="@RiderRoutes.Transponders" Icon="@Icons.Material.Filled.Sensors">@L["MyTransponders"]</MudMenuItem>
+                        <MudMenuItem Href="@RiderRoutes.Account" Icon="@Icons.Material.Filled.Settings">@L["MeAccountSettings"]</MudMenuItem>
                         <MudDivider />
                         <form action="authentication/logout" method="post">
                             <AntiforgeryToken />
@@ -174,14 +176,16 @@
     ];
     private static readonly IReadOnlyList<SectionLink> MyRidingLinks =
     [
-        new("live", "LiveTitle", NavLinkMatch.Prefix),
-        new("sessions", "MySessions", NavLinkMatch.Prefix),
-        new("personal-bests", "PersonalBestsTitle", NavLinkMatch.Prefix),
-        new("transponders", "MyTransponders", NavLinkMatch.Prefix),
+        new(RiderRoutes.Overview, "MeOverview", NavLinkMatch.All),
+        new(RiderRoutes.Sessions, "MySessions", NavLinkMatch.Prefix),
+        new(RiderRoutes.PersonalBests, "PersonalBestsTitle", NavLinkMatch.Prefix),
+        new(RiderRoutes.Live, "LiveTitle", NavLinkMatch.Prefix),
     ];
+    private static readonly IReadOnlyList<SectionLink> CoachLinks = [.. MyRidingLinks, new(RiderRoutes.Coaching, "CoachingTitle", NavLinkMatch.Prefix)];
     private static readonly (string Policy, string Home)[] AdminHomes =
     [
-        // The first page the user may open: facility grants open the entry gates, platform grants everything.
+        // The first page the user may open: any facility grant opens the Overview, other platform grants their own pages.
+        (AdministrationPolicies.FacilityOverview, "admin"),
         (AdministrationPolicies.Installations, "admin/timing/installations"),
         (AdministrationPolicies.TimingView, "admin/timing/loop-health"),
         (AdministrationPolicies.TranspondersSeen, "admin/timing/transponders-seen"),
@@ -200,12 +204,14 @@
     private bool _drawerOpen;
     private AppArea _area;
     private bool _canAdminister;
+    /// <summary>The user coaches someone: My riding shows Coaching (docs/rider-overview-plan.md "Coaching area").</summary>
+    private bool _coaches;
     private string _adminHome = "admin/timing/installations";
 
     private IReadOnlyList<SectionLink> SectionLinks => _area switch
     {
         AppArea.Results => ResultsLinks,
-        AppArea.MyRiding => MyRidingLinks,
+        AppArea.MyRiding => _coaches ? CoachLinks : MyRidingLinks,
         _ => [],
     };
 
@@ -245,7 +251,9 @@
     private async Task UpdateAdministrationAccess(AuthenticationState state)
     {
         _canAdminister = false;
+        _coaches = false;
         if (state.User.Identity?.IsAuthenticated != true) return;
+        _coaches = CoachedRiders.Ids(state.User).Count > 0;
         foreach (var (policy, home) in AdminHomes)
         {
             if ((await Authorization.AuthorizeAsync(state.User, policy)).Succeeded)

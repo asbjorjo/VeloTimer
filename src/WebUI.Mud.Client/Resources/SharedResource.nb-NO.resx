@@ -70,7 +70,7 @@
   <data name="MySessionsEmpty_Skating" xml:space="preserve"><value>Ingen økter ennå. Gå på skøyter med transponderen din, så dukker øktene opp her.</value></data>
   <data name="PersonalLapCount_Skating" xml:space="preserve"><value>Runder gått</value></data>
   <data name="RidersICoachTitle_Skating" xml:space="preserve"><value>Skøyteløpere jeg er trener for</value></data>
-  <data name="RidersICoachHelp_Skating" xml:space="preserve"><value>Skøyteløpere som har invitert deg som trener. Øktene deres finner du under Mine økter.</value></data>
+  <data name="RidersICoachHelp_Skating" xml:space="preserve"><value>Skøyteløpere som har invitert deg som trener, og siden når. Slutt som trener avslutter tilgangen din.</value></data>
   <data name="RidersICoachEmpty_Skating" xml:space="preserve"><value>Du er ikke trener for noen skøyteløpere.</value></data>
   <data name="AboutVeloTimeSubtitle_Skating" xml:space="preserve"><value>Tidtaking og statistikk for skøyteløpere, trenere og isbaner.</value></data>
   <data name="LiveSquadRiders_Skating" xml:space="preserve"><value>Skøyteløpere</value></data>
@@ -955,7 +955,6 @@
   <data name="CreateAccount" xml:space="preserve"><value>Opprett konto</value></data>
   <data name="AdminTimingGroup" xml:space="preserve"><value>Tidtaking</value></data>
   <data name="AdminFacilitiesGroup" xml:space="preserve"><value>Anlegg</value></data>
-  <data name="AdminStatisticsGroup" xml:space="preserve"><value>Statistikk</value></data>
   <data name="AdminCommunicationGroup" xml:space="preserve"><value>Kommunikasjon</value></data>
   <data name="MainNavigation" xml:space="preserve"><value>Hovednavigasjon</value></data>
   <data name="SectionNavigation" xml:space="preserve"><value>Seksjonsnavigasjon</value></data>
@@ -1631,7 +1630,7 @@
   <data name="CoachInviteRevoke" xml:space="preserve"><value>Trekk tilbake</value></data>
   <data name="CoachInviteRevokedNotice" xml:space="preserve"><value>Invitasjonen er trukket tilbake.</value></data>
   <data name="RidersICoachTitle" xml:space="preserve"><value>Ryttere jeg er trener for</value></data>
-  <data name="RidersICoachHelp" xml:space="preserve"><value>Ryttere som har invitert deg som trener. Øktene deres finner du under Mine økter.</value></data>
+  <data name="RidersICoachHelp" xml:space="preserve"><value>Ryttere som har invitert deg som trener, og siden når. Slutt som trener avslutter tilgangen din.</value></data>
   <data name="RidersICoachEmpty" xml:space="preserve"><value>Du er ikke trener for noen ryttere.</value></data>
   <data name="CoachViewSessions" xml:space="preserve"><value>Se økter</value></data>
   <data name="CoachLeave" xml:space="preserve"><value>Slutt som trener</value></data>
@@ -1920,4 +1919,140 @@
   <data name="RankingProfileSaveFailed" xml:space="preserve"><value>Rangeringsopplysningene dine kunne ikke lagres. Prøv igjen.</value></data>
   <data name="RankingBirthYearInvalid" xml:space="preserve"><value>Skriv et fødselsår fra 1900 til i år, eller la feltet stå tomt.</value></data>
   <data name="PrivacyStoredRanking" xml:space="preserve"><value>Kjønn og fødselsår, hvis du legger dem inn, for å plassere deg i rangeringene etter kjønn og aldersklasse. Andre ser bare at du er med i en klasse, aldri fødselsåret ditt.</value></data>
+  <data name="MeOverview" xml:space="preserve"><value>Oversikt</value></data>
+  <data name="MeGreeting" xml:space="preserve"><value>Hei, {0}</value></data>
+  <data name="MeHomeFacility" xml:space="preserve"><value>Hjemmeanlegg: {0}</value></data>
+  <data name="MeSubtitle" xml:space="preserve"><value>Øktene dine, personlige rekorder og framgang</value></data>
+  <data name="MeAccountSettings" xml:space="preserve"><value>Kontoinnstillinger</value></data>
+  <data name="MeLoadFailed" xml:space="preserve"><value>Oversikten kunne ikke lastes.</value></data>
+  <data name="MeCardFailed" xml:space="preserve"><value>Dette kunne ikke lastes akkurat nå.</value></data>
+  <data name="MeLiveNow" xml:space="preserve"><value>På banen nå på {0}</value></data>
+  <data name="MeLiveRiding" xml:space="preserve"><value>{0} på banen</value></data>
+  <data name="MeLastLap" xml:space="preserve"><value>siste runde {0}</value></data>
+  <data name="MeOpenLive" xml:space="preserve"><value>Åpne live</value></data>
+  <data name="MeSetupTransponder" xml:space="preserve"><value>Legg til transponderen din for å registrere økter.</value></data>
+  <data name="MeSetupHomeFacility" xml:space="preserve"><value>Velg hjemmeanlegget ditt.</value></data>
+  <data name="MeSetupRanking" xml:space="preserve"><value>Legg inn fødselsår og kjønn for å vises i aldersklassene.</value></data>
+  <data name="MeSetupAction" xml:space="preserve"><value>Sett opp</value></data>
+  <data name="MeSetupDismiss" xml:space="preserve"><value>Skjul tipset</value></data>
+  <data name="MeThisWeek" xml:space="preserve"><value>Denne uka</value></data>
+  <data name="MeVsLastWeek" xml:space="preserve"><value>{0} mot forrige uke</value></data>
+  <data name="MeSessionsThisWeek" xml:space="preserve"><value>Økter denne uka</value></data>
+  <data name="MeMovingCaption" xml:space="preserve"><value>{0} i bevegelse</value></data>
+  <data name="MeThisMonth" xml:space="preserve"><value>Denne måneden</value></data>
+  <data name="MeMonthCaption" xml:space="preserve"><value>{0} økter · {1}</value></data>
+  <data name="MeLapDistanceCaption" xml:space="preserve"><value>{0} totalt</value></data>
+  <data name="MeLatestSession" xml:space="preserve"><value>Siste økt</value></data>
+  <data name="MeOpenSession" xml:space="preserve"><value>Åpne økta</value></data>
+  <data name="MeSpeedTrace" xml:space="preserve"><value>Fart gjennom økta</value></data>
+  <data name="MePrevious" xml:space="preserve"><value>forrige {0}</value></data>
+  <data name="MeNoSessions" xml:space="preserve"><value>Ingen økter ennå</value></data>
+  <data name="MeNoSessionsHelp" xml:space="preserve"><value>Øktene dine vises her etter at du har vært på banen med transponderen din.</value></data>
+  <data name="MeSeeAll" xml:space="preserve"><value>Alle</value></data>
+  <data name="MeNewBest" xml:space="preserve"><value>Ny</value></data>
+  <data name="MeDistancePerWeek" xml:space="preserve"><value>Distanse per uke</value></data>
+  <data name="MeDistancePerMonth" xml:space="preserve"><value>Distanse per måned</value></data>
+  <data name="MeChartRange" xml:space="preserve"><value>Periode i grafen</value></data>
+  <data name="MeWeeks12" xml:space="preserve"><value>12 uker</value></data>
+  <data name="MeMonths12" xml:space="preserve"><value>12 måneder</value></data>
+  <data name="MeWeek" xml:space="preserve"><value>Uke</value></data>
+  <data name="MeMonth" xml:space="preserve"><value>Måned</value></data>
+  <data name="MeSessions" xml:space="preserve"><value>Økter</value></data>
+  <data name="MeWeekOf" xml:space="preserve"><value>Uka fra {0}</value></data>
+  <data name="MeWeekShort" xml:space="preserve"><value>u{0}</value></data>
+  <data name="MeBucketSessions" xml:space="preserve"><value>{0} økter</value></data>
+  <data name="MeRecentSessions" xml:space="preserve"><value>Nylige økter</value></data>
+  <data name="MeNoRecentSessions" xml:space="preserve"><value>Ingen tidligere økter.</value></data>
+  <data name="MeManage" xml:space="preserve"><value>Administrer</value></data>
+  <data name="MeTransponderOk" xml:space="preserve"><value>OK</value></data>
+  <data name="MeNoTransponders" xml:space="preserve"><value>Ingen transponder ennå.</value></data>
+  <data name="MeCoachUntil" xml:space="preserve"><value>til {0}</value></data>
+  <data name="MeCoachPendingInvites" xml:space="preserve"><value>Ventende invitasjoner</value></data>
+  <data name="MeNoCoaches" xml:space="preserve"><value>Ingen trenere.</value></data>
+  <data name="MeOnTrack" xml:space="preserve"><value>På banen</value></data>
+  <data name="MeAccountDisplay" xml:space="preserve"><value>Visning og språk</value></data>
+  <data name="MeAccountPrivacy" xml:space="preserve"><value>Personvern og rangering</value></data>
+  <data name="MeAccountSecurity" xml:space="preserve"><value>Sikkerhet og tokener</value></data>
+  <data name="AdminOverviewTitle" xml:space="preserve"><value>Oversikt</value></data>
+  <data name="AdminThisFacilityGroup" xml:space="preserve"><value>Dette anlegget</value></data>
+  <data name="AdminPlatformGroup" xml:space="preserve"><value>Plattform</value></data>
+  <data name="StatisticsAdminSubtitle" xml:space="preserve"><value>Elementer og konfigurasjonene som tar tiden på dem</value></data>
+  <data name="OverviewSportSince" xml:space="preserve"><value>siden {0}</value></data>
+  <data name="OverviewAgentsAndLoops" xml:space="preserve"><value>Agenter og sløyfer</value></data>
+  <data name="OverviewPassingsLastHourNote" xml:space="preserve"><value>Tallene er passeringer siste time.</value></data>
+  <data name="AgentHealthOnline" xml:space="preserve"><value>Tilkoblet</value></data>
+  <data name="AgentHealthIdle" xml:space="preserve"><value>Stille</value></data>
+  <data name="AgentHealthOffline" xml:space="preserve"><value>Frakoblet</value></data>
+  <data name="AgentHealthPending" xml:space="preserve"><value>Venter</value></data>
+  <data name="AgentHealthRevoked" xml:space="preserve"><value>Tilbakekalt</value></data>
+  <data name="OverviewCourseLayoutsAndSport" xml:space="preserve"><value>Baneløp og idrett</value></data>
+  <data name="OverviewAll" xml:space="preserve"><value>Alle</value></data>
+  <data name="OverviewNoDisplays" xml:space="preserve"><value>Ingen infoskjermer ennå.</value></data>
+  <data name="OverviewPages" xml:space="preserve"><value>{0} sider</value></data>
+  <data name="OverviewNoActiveNotices" xml:space="preserve"><value>Ingen aktive varsler.</value></data>
+  <data name="OverviewNoticeUntil" xml:space="preserve"><value>til {0}</value></data>
+  <data name="OverviewRidersAndResults" xml:space="preserve"><value>Ryttere og resultater</value></data>
+  <data name="OverviewPeople" xml:space="preserve"><value>Personer</value></data>
+  <data name="OverviewGrants" xml:space="preserve"><value>Tilganger</value></data>
+  <data name="OverviewPendingInvites" xml:space="preserve"><value>Ventende invitasjoner</value></data>
+  <data name="OverviewLoadFailed" xml:space="preserve"><value>Kunne ikke laste anleggene dine.</value></data>
+  <data name="OverviewAllOk" xml:space="preserve"><value>Alt OK</value></data>
+  <data name="OverviewIssues" xml:space="preserve"><value>{0} avvik</value></data>
+  <data name="OverviewTimingCaption" xml:space="preserve"><value>{0} av {1} agenter tilkoblet · {2} av {3} sløyfer OK</value></data>
+  <data name="OverviewSeenAgo" xml:space="preserve"><value>sett for {0} siden</value></data>
+  <data name="OverviewNeverSeen" xml:space="preserve"><value>aldri sett</value></data>
+  <data name="OverviewDays" xml:space="preserve"><value>{0} dager</value></data>
+  <data name="OverviewOneIssue" xml:space="preserve"><value>1 avvik</value></data>
+  <data name="OverviewOnePage" xml:space="preserve"><value>1 side</value></data>
+  <data name="OverviewActivity" xml:space="preserve"><value>Aktivitet</value></data>
+  <data name="OverviewActivityRange" xml:space="preserve"><value>Periode for aktivitet</value></data>
+  <data name="OverviewRange_24h" xml:space="preserve"><value>24 t</value></data>
+  <data name="OverviewRange_7d" xml:space="preserve"><value>7 dager</value></data>
+  <data name="OverviewRange_30d" xml:space="preserve"><value>30 dager</value></data>
+  <data name="OverviewRange_12m" xml:space="preserve"><value>12 måneder</value></data>
+  <data name="OverviewActivityLoadFailed" xml:space="preserve"><value>Kunne ikke laste aktiviteten.</value></data>
+  <data name="OverviewDistance" xml:space="preserve"><value>Distanse</value></data>
+  <data name="OverviewPreviousPeriod" xml:space="preserve"><value>Forrige periode</value></data>
+  <data name="OverviewPeriod" xml:space="preserve"><value>Periode</value></data>
+  <data name="OverviewSessions" xml:space="preserve"><value>Økter</value></data>
+  <data name="OverviewRideTime" xml:space="preserve"><value>Tid på banen</value></data>
+  <data name="OverviewWeekOf" xml:space="preserve"><value>Uken fra {0}</value></data>
+  <data name="OverviewActivityNote" xml:space="preserve"><value>Alle økter på anlegget telles, også private utøvere og transpondere uten eier. En økt telles når den starter.</value></data>
+  <data name="OverviewBusyTitle" xml:space="preserve"><value>Når banen er full</value></data>
+  <data name="OverviewBusyEmpty" xml:space="preserve"><value>Ingen økter de siste 8 ukene</value></data>
+  <data name="OverviewBusyCell" xml:space="preserve"><value>{0} {1}:00, {2} på banen i snitt</value></data>
+  <data name="OverviewBusyNote" xml:space="preserve"><value>Snitt på banen per time de siste {0} ukene</value></data>
+  <data name="OverviewSeenLastWeek" xml:space="preserve"><value>{0} på 7 dager</value></data>
+  <data name="OverviewLastSession" xml:space="preserve"><value>Siste passering for {0} siden</value></data>
+  <data name="OverviewNoSessionsYet" xml:space="preserve"><value>Ingen passeringer ennå</value></data>
+  <data name="OverviewSameAsLastWeek" xml:space="preserve"><value>Som forrige {0}</value></data>
+  <data name="OverviewVsLastWeek" xml:space="preserve"><value>{0} mot forrige {1}</value></data>
+  <data name="OverviewSessionsAndRideTime" xml:space="preserve"><value>{0} økter · {1} på banen</value></data>
+  <data name="OverviewHoursMinutes" xml:space="preserve"><value>{0} t {1} min</value></data>
+  <data name="OverviewNeedsAttention" xml:space="preserve"><value>Trenger oppmerksomhet</value></data>
+  <data name="OverviewNothingNeedsAttention" xml:space="preserve"><value>Ingenting trenger oppmerksomhet</value></data>
+  <data name="OverviewSectionsFailed" xml:space="preserve"><value>Noen deler av oversikten kunne ikke lastes; de vises som -.</value></data>
+  <data name="AttentionSeverity_Error" xml:space="preserve"><value>Feil</value></data>
+  <data name="AttentionSeverity_Warning" xml:space="preserve"><value>Advarsel</value></data>
+  <data name="AttentionSeverity_Info" xml:space="preserve"><value>Info</value></data>
+  <data name="Attention_AgentOffline" xml:space="preserve"><value>{0} er frakoblet mens det er utøvere på banen</value></data>
+  <data name="Attention_AgentIdle" xml:space="preserve"><value>{0} sender ingen passeringer mens det er utøvere på banen</value></data>
+  <data name="Attention_LoopState" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="Attention_LoopNoPassings" xml:space="preserve"><value>{0}: ingen passeringer mens de andre sløyfene har det</value></data>
+  <data name="Attention_EnrollmentPending" xml:space="preserve"><value>{0} er ikke registrert ennå</value></data>
+  <data name="Attention_EnrollmentExpiring" xml:space="preserve"><value>Registreringskoden for {0} går ut innen et døgn</value></data>
+  <data name="Attention_LowBattery" xml:space="preserve"><value>{1} transpondere ble lest med lavt batteri i siste økt</value></data>
+  <data name="Attention_DisplaysSubscriptionOff" xml:space="preserve"><value>{1} infoskjermer, men abonnementet på infoskjermer er av</value></data>
+  <data name="Attention_Recompute" xml:space="preserve"><value>Statistikken beregnes på nytt ({1} i kø)</value></data>
+  <data name="CoachingTitle" xml:space="preserve"><value>Trening</value></data>
+  <data name="CoachingSubtitle" xml:space="preserve"><value>Rytterne du er trener for, hvem som er på banen og hvor mye de har syklet denne uka</value></data>
+  <data name="CoachingLoadFailed" xml:space="preserve"><value>Rytterne du er trener for kunne ikke lastes.</value></data>
+  <data name="CoachingEmptyHelp" xml:space="preserve"><value>En rytter gjør deg til trener ved å sende deg en invitasjonslenke fra kontoinnstillingene sine.</value></data>
+  <data name="CoachingLastRide" xml:space="preserve"><value>Siste tur</value></data>
+  <data name="CoachOpenOverview" xml:space="preserve"><value>Åpne oversikt</value></data>
+  <data name="CoachRiderOverviewSubtitle" xml:space="preserve"><value>Rytter du er trener for. Du ser det rytteren ser, og kan ikke endre noe.</value></data>
+  <data name="CoachingSubtitle_Skating" xml:space="preserve"><value>Skøyteløperne du er trener for, hvem som er på isen og hvor langt de har gått denne uka</value></data>
+  <data name="CoachingLoadFailed_Skating" xml:space="preserve"><value>Skøyteløperne du er trener for kunne ikke lastes.</value></data>
+  <data name="CoachingEmptyHelp_Skating" xml:space="preserve"><value>En skøyteløper gjør deg til trener ved å sende deg en invitasjonslenke fra kontoinnstillingene sine.</value></data>
+  <data name="CoachRiderOverviewSubtitle_Skating" xml:space="preserve"><value>Skøyteløper du er trener for. Du ser det skøyteløperen ser, og kan ikke endre noe.</value></data>
 </root>
