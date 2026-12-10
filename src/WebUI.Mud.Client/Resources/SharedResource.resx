@@ -1978,10 +1978,6 @@
   <data name="AdminThisFacilityGroup" xml:space="preserve"><value>This facility</value></data>
   <data name="AdminPlatformGroup" xml:space="preserve"><value>Platform</value></data>
   <data name="OverviewSportSince" xml:space="preserve"><value>since {0}</value></data>
-  <data name="OverviewAgentsOnline" xml:space="preserve"><value>Agents online</value></data>
-  <data name="OverviewLoopsOk" xml:space="preserve"><value>Loops OK</value></data>
-  <data name="OverviewTranspondersSeen" xml:space="preserve"><value>Transponders seen</value></data>
-  <data name="OverviewLastSevenDays" xml:space="preserve"><value>last 7 days</value></data>
   <data name="OverviewAgentsAndLoops" xml:space="preserve"><value>Agents and loops</value></data>
   <data name="OverviewPassingsLastHourNote" xml:space="preserve"><value>Numbers are passings in the last hour.</value></data>
   <data name="AgentHealthOnline" xml:space="preserve"><value>Online</value></data>
@@ -2008,4 +2004,29 @@
   <data name="OverviewDays" xml:space="preserve"><value>{0} days</value></data>
   <data name="OverviewOneIssue" xml:space="preserve"><value>1 issue</value></data>
   <data name="OverviewOnePage" xml:space="preserve"><value>1 page</value></data>
+  <data name="OverviewActivity" xml:space="preserve"><value>Activity</value></data>
+  <data name="OverviewActivityRange" xml:space="preserve"><value>Activity range</value></data>
+  <data name="OverviewRange_24h" xml:space="preserve"><value>24 h</value></data>
+  <data name="OverviewRange_7d" xml:space="preserve"><value>7 days</value></data>
+  <data name="OverviewRange_30d" xml:space="preserve"><value>30 days</value></data>
+  <data name="OverviewRange_12m" xml:space="preserve"><value>12 months</value></data>
+  <data name="OverviewActivityLoadFailed" xml:space="preserve"><value>Could not load the activity.</value></data>
+  <data name="OverviewDistance" xml:space="preserve"><value>Distance</value></data>
+  <data name="OverviewPreviousPeriod" xml:space="preserve"><value>Previous period</value></data>
+  <data name="OverviewPeriod" xml:space="preserve"><value>Period</value></data>
+  <data name="OverviewSessions" xml:space="preserve"><value>Sessions</value></data>
+  <data name="OverviewRideTime" xml:space="preserve"><value>Ride time</value></data>
+  <data name="OverviewWeekOf" xml:space="preserve"><value>Week of {0}</value></data>
+  <data name="OverviewActivityNote" xml:space="preserve"><value>Every session at the facility counts, private riders and unowned transponders included. A session counts when it starts.</value></data>
+  <data name="OverviewBusyTitle" xml:space="preserve"><value>When the track is busy</value></data>
+  <data name="OverviewBusyEmpty" xml:space="preserve"><value>No sessions in the last 8 weeks</value></data>
+  <data name="OverviewBusyCell" xml:space="preserve"><value>{0} {1}:00, {2} on track on average</value></data>
+  <data name="OverviewBusyNote" xml:space="preserve"><value>Average on track per hour over the last {0} weeks</value></data>
+  <data name="OverviewSeenLastWeek" xml:space="preserve"><value>{0} in 7 days</value></data>
+  <data name="OverviewLastSession" xml:space="preserve"><value>Last passing {0} ago</value></data>
+  <data name="OverviewNoSessionsYet" xml:space="preserve"><value>No passings yet</value></data>
+  <data name="OverviewSameAsLastWeek" xml:space="preserve"><value>Same as last {0}</value></data>
+  <data name="OverviewVsLastWeek" xml:space="preserve"><value>{0} vs last {1}</value></data>
+  <data name="OverviewSessionsAndRideTime" xml:space="preserve"><value>{0} sessions · {1} riding</value></data>
+  <data name="OverviewHoursMinutes" xml:space="preserve"><value>{0} h {1} min</value></data>
 </root>

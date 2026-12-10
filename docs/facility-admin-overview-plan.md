@@ -207,6 +207,20 @@ Additive change to `GET /admin/loop-health`:
 - The saved facility is `profiles.admin_facility_preference`, read and written through
   `/api/profiles/me/preferences/admin-facility` (BFF `/api/profile/preferences/admin-facility`).
 
+### Phase 2 as built
+
+- The series takes `bucket`, `count` and `timeZone` instead of `from`/`to`: Statistics returns the last `count` local
+  buckets ending with the current one and the `count` before them, so the previous period lines up bucket by bucket.
+  The WebUI passes the facility's zone. Ranges: 24 h = 24 hours, 7 and 30 days, 12 months = 52 weeks.
+- No cache: only facility admins read these, once per facility or range change. Contract:
+  [statistics-facility-activity-contract.md](../api/statistics-facility-activity-contract.md).
+- Tiles: On track now, Riders today (against the same weekday last week, from a 7-day series), Distance today, and
+  Timing, whose caption carries agents online and loops OK. The transponders-seen count moved into the Riders and
+  results card.
+- `ComboChart` (Components/Ui) draws bars, the line and the dashed previous period in SVG; labels, hover areas and the
+  tooltip are HTML so text keeps its size on phones; a hidden table carries the data for screen readers.
+- The busy heatmap is a CSS grid, 06-23 local widened to any hour with riders, coloured by share of the busiest hour.
+
 ### BFF: overview (phase 3)
 
 `GET /api/admin/facilities/{facilityId}/overview` composes the header and the counts: facility, current sport and

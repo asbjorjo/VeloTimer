@@ -5,6 +5,8 @@
 @using VeloTime.Module.Facilities.Interface
 @using VeloTime.Module.Facilities.Interface.Sports
 @using VeloTime.Module.Notifications.Interface.Data
+@using VeloTime.Module.Statistics.Interface.Data
+@using System.Globalization
 @using VeloTime.WebUI.Mud.Client.ViewModel
 @using FacilityData = VeloTime.Module.Facilities.Interface.Data
 @using Timing = VeloTime.Module.Timing.Interface.Data
@@ -16,6 +18,7 @@
 @inject IDernyTransponderService Dernies
 @inject IAccessAdministrationService AccessAdministration
 @inject IAdminFacilityService AdminFacility
+@inject IFacilityActivityService Activity
 @inject IHomeFacilityService HomeFacility
 @inject NavigationManager Navigation
 @implements IDisposable
@@ -76,19 +79,82 @@
         @if (Selected is { } current)
         {
             <div class="vt-overview-grid">
+                @if (_canActivity)
+                {
+                    <StatTile Class="vt-span-3" Label="@L["TodayOnTrack"]" Loading="_today is null && !_todayFailed" TestId="overview-tile-on-track"
+                              Value="@(_todayFailed ? "-" : _today?.ActiveNow.ToString(Display.NumberCulture))"
+                              Tone="@(_today?.ActiveNow > 0 ? StatusTone.Live : StatusTone.Neutral)" Caption="@OnTrackCaption" />
+                    <StatTile Class="vt-span-3" Label="@L["TodayParticipants", SportWords.Participants(L, current.CurrentSport)]" Loading="_today is null && !_todayFailed"
+                              TestId="overview-tile-riders" Value="@(_todayFailed ? "-" : TodayBucket?.Riders.ToString(Display.NumberCulture))"
+                              Tone="StatusTone.Info" Caption="@RidersCaption" />
+                    <StatTile Class="vt-span-3" Label="@L["TodayDistance"]" Loading="_today is null && !_todayFailed" TestId="overview-tile-distance"
+                              Value="@(_todayFailed ? "-" : TodayBucket is { } distance ? Display.DistanceParts(distance.DistanceMetres, "N0").Value : null)"
+                              Unit="@(TodayBucket is { } unit ? Display.DistanceParts(unit.DistanceMetres, "N0").Unit : null)" Caption="@DistanceCaption" />
+                }
                 @if (_canTiming)
                 {
                     <StatTile Class="vt-span-3" Label="@L["AdminTimingGroup"]" Loading="_timing is null && _timingError is null" TestId="overview-tile-timing"
                               Value="@TimingValue" Tone="@TimingTone" Caption="@TimingCaption" />
-                    <StatTile Class="vt-span-3" Label="@L["OverviewAgentsOnline"]" Loading="_timing is null && _timingError is null"
-                              Value="@(_timing is null ? null : $"{AgentsOnline} / {_timing.Installations.Count}")" />
-                    <StatTile Class="vt-span-3" Label="@L["OverviewLoopsOk"]" Loading="_timing is null && _timingError is null"
-                              Value="@(_timing is null ? null : $"{LoopsOk} / {LoopStates.Count}")" />
                 }
-                @if (_canTranspondersSeen)
+
+                @if (_canActivity)
                 {
-                    <StatTile Class="vt-span-3" Label="@L["OverviewTranspondersSeen"]" Loading="_transpondersSeen is null && !_transpondersSeenFailed"
-                              Value="@(_transpondersSeenFailed ? "-" : _transpondersSeen?.ToString(Display.NumberCulture))" Caption="@L["OverviewLastSevenDays"]" />
+                    <section class="vt-card vt-span-12" data-testid="overview-activity">
+                        <div class="vt-card-head">
+                            <h2>@L["OverviewActivity"]</h2>
+                            <div class="vt-overview-range" role="group" aria-label="@L["OverviewActivityRange"]">
+                                @foreach (var range in Ranges)
+                                {
+                                    <MudButton Size="Size.Small" Variant="@(range == _range ? Variant.Filled : Variant.Text)" Color="@(range == _range ? Color.Primary : Color.Default)"
+                                               OnClick="() => RangeChanged(range)" aria-pressed="@(range == _range ? "true" : "false")" data-testid="@($"overview-range-{range.Key}")">
+                                        @L[$"OverviewRange_{range.Key}"]
+                                    </MudButton>
+                                }
+                            </div>
+                        </div>
+                        @if (_seriesFailed) { <ErrorState Message="@L["OverviewActivityLoadFailed"]" OnRetry="LoadSeries" /> }
+                        else if (_series is null) { <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="1" /> }
+                        else
+                        {
+                            <ComboChart Key="facility-activity" Points="ChartPoints" Height="240"
+                                        BarLabel="@SportWords.Participants(L, current.CurrentSport)" LineLabel="@L["OverviewDistance"]"
+                                        PreviousLabel="@L["OverviewPreviousPeriod"]" PeriodLabel="@L["OverviewPeriod"]" Caption="@L["OverviewActivity"]"
+                                        BarFormat="@(value => value.ToString("N0", Display.NumberCulture))" LineFormat="@(value => value == 0 ? "0" : Display.Distance(value, "N0"))" />
+                            <div class="vt-muted vt-small">@L["OverviewActivityNote"]</div>
+                        }
+                    </section>
+                    <section class="vt-card vt-span-12" data-testid="overview-heatmap">
+                        <div class="vt-card-head"><h2>@L["OverviewBusyTitle"]</h2></div>
+                        @if (_heatmapFailed) { <ErrorState Message="@L["OverviewActivityLoadFailed"]" OnRetry="LoadHeatmap" /> }
+                        else if (_heatmap is null) { <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="1" /> }
+                        else if (_heatmap.Cells.Count == 0) { <EmptyState Title="@L["OverviewBusyEmpty"]" Icon="@Icons.Material.Outlined.CalendarViewWeek" /> }
+                        else
+                        {
+                            var (firstHour, lastHour) = HeatmapHours;
+                            var peak = _heatmap.Cells.Max(cell => cell.AverageRiders);
+                            var cells = _heatmap.Cells.ToDictionary(cell => (cell.DayOfWeek, cell.Hour), cell => cell.AverageRiders);
+                            <div class="vt-heatmap" style="@($"--vt-heatmap-hours: {lastHour - firstHour + 1}")" role="table" aria-label="@L["OverviewBusyTitle"]">
+                                <span role="columnheader"></span>
+                                @for (var hour = firstHour; hour <= lastHour; hour++)
+                                {
+                                    <span class="vt-heatmap-hour" role="columnheader">@(hour % 3 == 0 ? hour.ToString("00", CultureInfo.InvariantCulture) : "")</span>
+                                }
+                                @for (var day = 1; day <= 7; day++)
+                                {
+                                    <span class="vt-heatmap-day" role="rowheader">@DayName(day)</span>
+                                    @for (var hour = firstHour; hour <= lastHour; hour++)
+                                    {
+                                        var average = cells.GetValueOrDefault((day, hour));
+                                        var label = L["OverviewBusyCell", DayName(day), hour.ToString("00", CultureInfo.InvariantCulture), average.ToString("0.#", Display.NumberCulture)].Value;
+                                        <span class="vt-heatmap-cell" role="cell" title="@label" aria-label="@label"
+                                              style="@FormattableString.Invariant($"--vt-heat: {(peak > 0 ? average / peak : 0):0.###}")"></span>
+                                    }
+                                }
+                            </div>
+                            <div class="vt-heatmap-scale"><span>0</span><i></i><span>@peak.ToString("0.#", Display.NumberCulture)</span>
+                                <span>@L["OverviewBusyNote", _heatmap.Weeks]</span></div>
+                        }
+                    </section>
                 }
 
                 @if (_canTiming)
@@ -191,7 +257,7 @@
                     <section class="vt-card vt-span-4" data-testid="overview-riders">
                         <div class="vt-card-head"><h2>@L["OverviewRidersAndResults"]</h2></div>
                         <nav class="vt-overview-links">
-                            @if (_canTranspondersSeen) { <a href="admin/timing/transponders-seen"><span>@L["TranspondersSeenTitle"]</span><span>›</span></a> }
+                            @if (_canTranspondersSeen) { <a href="admin/timing/transponders-seen" data-testid="overview-transponders-seen"><span>@L["TranspondersSeenTitle"]</span><span class="vt-muted">@(_transpondersSeen is { } seen ? L["OverviewSeenLastWeek", seen.ToString(Display.NumberCulture)].Value : "") ›</span></a> }
                             @if (_canModerate) { <a href="admin/statistics/entries"><span>@L["StatisticsEntries"]</span><span>›</span></a> }
                             @if (_canTiming) { <a href="admin/timing/loop-health"><span>@L["LoopHealthTitle"]</span><span>›</span></a> }
                         </nav>
@@ -228,7 +294,7 @@
     private Guid? _facilityId;
     private string? _error;
 
-    private bool _canTiming, _canTranspondersSeen, _canManageFacility, _canDisplays, _canNotices, _canModerate, _canAccess;
+    private bool _canActivity, _canTiming, _canTranspondersSeen, _canManageFacility, _canDisplays, _canNotices, _canModerate, _canAccess;
     private Timing.LoopHealthOverview? _timing;
     private string? _timingError;
     private int? _transpondersSeen;
@@ -239,6 +305,13 @@
     private IReadOnlyList<VeloTime.Module.Displays.Interface.Data.DisplaySummaryDTO>? _displays;
     private IReadOnlyList<NotificationAdministrationDTO>? _notices;
     private int? _grants;
+    private FacilityActivitySeriesDTO? _today;
+    private bool _todayFailed;
+    private FacilityActivitySeriesDTO? _series;
+    private bool _seriesFailed;
+    private FacilityActivityHeatmapDTO? _heatmap;
+    private bool _heatmapFailed;
+    private ActivityRange _range = Ranges[2];
     private int? _invites;
 
     private FacilityData.FacilityDTO? Selected => _facilities.FirstOrDefault(facility => facility.Id == _facilityId);
@@ -291,6 +364,8 @@
         _cards?.Cancel();
         _cards = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         var token = _cards.Token;
+        _canActivity = access.OnFacility(AccessPermissions.TimingView, facility) || access.OnFacility(AccessPermissions.TimingManage, facility)
+            || access.OnFacility(AccessPermissions.FacilityManage, facility);
         _canTiming = access.OnFacility(AccessPermissions.TimingView, facility) || access.OnFacility(AccessPermissions.TimingManage, facility);
         _canTranspondersSeen = access.OnFacility(AccessPermissions.TranspondersView, facility);
         _canManageFacility = access.OnFacility(AccessPermissions.FacilityManage, facility);
@@ -299,11 +374,19 @@
         _canModerate = access.OnFacility(AccessPermissions.EntriesModerate, facility);
         _canAccess = access.OnFacility(AccessPermissions.AccessManage, facility);
         _timing = null; _timingError = null; _transpondersSeen = null; _transpondersSeenFailed = false; _visibility = null; _sportSince = null;
+        _today = null; _todayFailed = false; _series = null; _seriesFailed = false; _heatmap = null; _heatmapFailed = false;
         _dernies = null; _displays = null; _notices = null; _grants = null; _invites = null;
         StateHasChanged();
 
         await Task.WhenAll(
             Card(_canTiming, LoadTiming),
+            Card(_canActivity, async () =>
+            {
+                try { _today = await Activity.GetSeriesAsync(facility, FacilityActivityBuckets.Day, 7, ZoneId, token); }
+                catch (Exception) when (!token.IsCancellationRequested) { _todayFailed = true; }
+            }),
+            Card(_canActivity, LoadSeries),
+            Card(_canActivity, LoadHeatmap),
             Card(_canTranspondersSeen, async () =>
             {
                 try { _transpondersSeen = (await TranspondersSeen.ListAsync(facility, 7, token)).Count; }
@@ -358,6 +441,108 @@
         catch (OperationCanceledException) { throw; }
         catch (Exception) { _timingError = L["LoopHealthLoadFailed"]; }
     }
+
+    private async Task LoadSeries()
+    {
+        if (_facilityId is not { } facility) return;
+        var token = _cards?.Token ?? _lifetime.Token;
+        _seriesFailed = false;
+        try { _series = await Activity.GetSeriesAsync(facility, _range.Bucket, _range.Count, ZoneId, token); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) { _seriesFailed = true; }
+    }
+
+    private async Task LoadHeatmap()
+    {
+        if (_facilityId is not { } facility) return;
+        var token = _cards?.Token ?? _lifetime.Token;
+        _heatmapFailed = false;
+        try { _heatmap = await Activity.GetHeatmapAsync(facility, 8, ZoneId, token); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) { _heatmapFailed = true; }
+    }
+
+    private async Task RangeChanged(ActivityRange range)
+    {
+        if (range == _range) return;
+        _range = range;
+        _series = null;
+        try { await LoadSeries(); } catch (OperationCanceledException) { }
+    }
+
+    /// <summary>The chart's ranges: 24 hours by hour, 7 and 30 days by day, 12 months by week.</summary>
+    private sealed record ActivityRange(string Key, string Bucket, int Count);
+    private static readonly ActivityRange[] Ranges =
+    [
+        new("24h", FacilityActivityBuckets.Hour, 24), new("7d", FacilityActivityBuckets.Day, 7),
+        new("30d", FacilityActivityBuckets.Day, 30), new("12m", FacilityActivityBuckets.Week, 52)
+    ];
+
+    private string ZoneId => Selected?.TimeZone ?? FacilityTimeZone.Default;
+    private TimeZoneInfo Zone => IanaTimeZones.Find(Selected?.TimeZone) ?? TimeZoneInfo.Utc;
+    private DateTimeOffset Local(DateTimeOffset instant) => TimeZoneInfo.ConvertTime(instant, Zone);
+    private CultureInfo Culture => Display.DateTimeCulture;
+
+    private FacilityActivityBucketDTO? TodayBucket => _today?.Buckets.LastOrDefault();
+
+    private string? OnTrackCaption => _today is null ? null : _today.LastPassingAt is { } last
+        ? L["OverviewLastSession", Ago(_today.AsOfUtc - last)].Value : L["OverviewNoSessionsYet"].Value;
+
+    /// <summary>Today against the same weekday last week.</summary>
+    private string? RidersCaption
+    {
+        get
+        {
+            if (TodayBucket is not { } today || _today!.Previous.LastOrDefault() is not { } lastWeek) return null;
+            var change = today.Riders - lastWeek.Riders;
+            var day = Local(lastWeek.Start).ToString("dddd", Culture);
+            return change == 0 ? L["OverviewSameAsLastWeek", day].Value
+                : L["OverviewVsLastWeek", (change > 0 ? "+" : "") + change.ToString(Display.NumberCulture), day].Value;
+        }
+    }
+
+    private string? DistanceCaption => TodayBucket is { } today
+        ? L["OverviewSessionsAndRideTime", today.Sessions.ToString(Display.NumberCulture), RideTime(today.RideTime)].Value
+        : null;
+
+    private IReadOnlyList<ComboChart.Point> ChartPoints => _series is null ? [] : _series.Buckets.Select((bucket, i) =>
+    {
+        var previous = i < _series.Previous.Count ? _series.Previous[i] : null;
+        var details = new List<string>
+        {
+            $"{SportWords.Participants(L, Selected?.CurrentSport ?? default)}: {bucket.Riders.ToString(Display.NumberCulture)}",
+            $"{L["OverviewSessions"]}: {bucket.Sessions.ToString(Display.NumberCulture)}",
+            $"{L["OverviewDistance"]}: {Display.Distance(bucket.DistanceMetres, "N0")}",
+            $"{L["OverviewRideTime"]}: {RideTime(bucket.RideTime)}"
+        };
+        if (previous is not null) details.Add($"{L["OverviewPreviousPeriod"]}: {previous.Riders.ToString(Display.NumberCulture)}");
+        return new ComboChart.Point(BucketLabel(bucket.Start), BucketTitle(bucket.Start), bucket.Riders, bucket.DistanceMetres,
+            previous?.Riders, details);
+    }).ToList();
+
+    private string BucketLabel(DateTimeOffset start) => _series?.Bucket switch
+    {
+        FacilityActivityBuckets.Hour => Local(start).ToString("HH", Culture),
+        FacilityActivityBuckets.Day when _series.Buckets.Count <= 7 => Local(start).ToString("ddd", Culture),
+        _ => Local(start).ToString("d MMM", Culture)
+    };
+
+    private string BucketTitle(DateTimeOffset start) => _series?.Bucket switch
+    {
+        FacilityActivityBuckets.Hour => Local(start).ToString("ddd d MMM HH:mm", Culture),
+        FacilityActivityBuckets.Week => L["OverviewWeekOf", Local(start).ToString("d MMM yyyy", Culture)].Value,
+        _ => Local(start).ToString("dddd d MMM", Culture)
+    };
+
+    private string RideTime(TimeSpan time) =>
+        L["OverviewHoursMinutes", ((int)time.TotalHours).ToString(Display.NumberCulture), time.Minutes.ToString("00", Display.NumberCulture)].Value;
+
+    /// <summary>06-23 local, widened to any hour with riders.</summary>
+    private (int First, int Last) HeatmapHours => _heatmap is null || _heatmap.Cells.Count == 0 ? (6, 23)
+        : (Math.Min(6, _heatmap.Cells.Min(cell => cell.Hour)), Math.Max(23, _heatmap.Cells.Max(cell => cell.Hour)));
+
+    /// <summary>The short weekday name for an ISO weekday (1 = Monday).</summary>
+    private string DayName(int isoDay) => Culture.DateTimeFormat.AbbreviatedDayNames[isoDay % 7];
 
     private IReadOnlyList<LoopHealthState> LoopStates => _timing is null ? [] :
         _timing.Installations.SelectMany(installation => installation.Loops).Select(loop => LoopHealthView.State(loop, _timing.ObservedAt)).ToList();
