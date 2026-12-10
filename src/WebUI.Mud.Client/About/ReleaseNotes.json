@@ -9,11 +9,6 @@
       },
       "items": [
         {
-          "audience": "admins",
-          "en": "Info screens have shorter addresses, easier to type on a TV remote: /d/ and the screen name, with /b on the end for the basic screen. Screens already set up with the old /display/ addresses keep working and move to the new ones by themselves.",
-          "nb": "Infoskjermene har fått kortere adresser som er enklere å skrive med TV-fjernkontrollen: /d/ og navnet på skjermen, med /b på slutten for den enkle skjermen. Skjermer som allerede bruker de gamle /display/-adressene, virker fortsatt og går over til de nye av seg selv."
-        },
-        {
           "audience": "riders",
           "en": "Your ranking details now take your date of birth instead of only the year, under Account, Privacy. If you had set a birth year, it shows as 1 January of that year until you change it. Age groups still use the year you were born, and others never see your date of birth.",
           "nb": "Rangeringsopplysningene dine tar nå fødselsdatoen din i stedet for bare året, under Konto, Personvern. Hvis du hadde lagt inn fødselsår, vises det som 1. januar det året til du endrer det. Aldersklassene bruker fortsatt året du er født, og andre ser aldri fødselsdatoen din."
