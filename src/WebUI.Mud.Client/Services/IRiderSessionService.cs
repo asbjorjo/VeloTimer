@@ -74,7 +74,7 @@ public static class RiderSessionRoutes
         $"{Root(riderId)}/items/{statisticsItemId:D}/personal-bests?limit={limit}";
 
     /// <summary>The personal bests page, for the signed-in rider or a coached rider.</summary>
-    public static string PersonalBestsPage(Guid? riderId) => riderId is { } rider ? $"personal-bests?{RiderQuery}={rider:D}" : "personal-bests";
+    public static string PersonalBestsPage(Guid? riderId) => riderId is { } rider ? $"{RiderRoutes.PersonalBests}?{RiderQuery}={rider:D}" : RiderRoutes.PersonalBests;
 
     /// <summary>The session's results as CSV, served by the BFF as a file download.</summary>
     public static string CsvUrl(Guid sessionId, Guid? riderId = null) => $"{SessionsUrl(riderId)}/{sessionId:D}/entries.csv";
@@ -104,11 +104,11 @@ public static class RiderSessionRoutes
     }
 
     /// <summary>The session list page, for the signed-in rider or a coached rider.</summary>
-    public static string ListPage(Guid? riderId) => riderId is { } rider ? $"sessions?{RiderQuery}={rider:D}" : "sessions";
+    public static string ListPage(Guid? riderId) => riderId is { } rider ? $"{RiderRoutes.Sessions}?{RiderQuery}={rider:D}" : RiderRoutes.Sessions;
 
     /// <summary>A session detail page, keeping the coached rider in the URL.</summary>
     public static string DetailPage(Guid sessionId, Guid? riderId) =>
-        riderId is { } rider ? $"sessions/{sessionId:D}?{RiderQuery}={rider:D}" : $"sessions/{sessionId:D}";
+        riderId is { } rider ? $"{RiderRoutes.Sessions}/{sessionId:D}?{RiderQuery}={rider:D}" : $"{RiderRoutes.Sessions}/{sessionId:D}";
 
     /// <summary>The rider id in a <c>?rider=</c> query value, or null for the signed-in rider.</summary>
     public static Guid? ParseRider(string? value) => Guid.TryParse(value, out var rider) && rider != Guid.Empty ? rider : null;

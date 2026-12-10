@@ -44,7 +44,7 @@ public static class RiderLiveRoutes
         $"coach/live?riders={string.Join(',', riderIds.Select(r => r.ToString("D")))}";
 
     /// <summary>The Live page, for the signed-in rider or a coached rider.</summary>
-    public static string Page(Guid? riderId) => riderId is { } rider ? $"live?{RiderSessionRoutes.RiderQuery}={rider:D}" : "live";
+    public static string Page(Guid? riderId) => riderId is { } rider ? $"{RiderRoutes.Live}?{RiderSessionRoutes.RiderQuery}={rider:D}" : RiderRoutes.Live;
 
     /// <summary>The coach's squad page.</summary>
     public const string SquadPage = "live/squad";

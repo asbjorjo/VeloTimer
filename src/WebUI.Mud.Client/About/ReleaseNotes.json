@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-10",
+      "title": {
+        "en": "Your pages now live under My riding",
+        "nb": "Sidene dine ligger nå under Min sykling"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "Sessions, personal bests, live, transponders and account settings now sit together under My riding. The menu is shorter: Overview, Sessions, Personal bests and Live, with transponders and account settings in the account menu. Old bookmarks and shared links still work.",
+          "nb": "Økter, personlige rekorder, live, transpondere og kontoinnstillinger ligger nå samlet under Min sykling. Menyen er kortere: Oversikt, Økter, Personlige rekorder og Live, med transpondere og kontoinnstillinger i kontomenyen. Gamle bokmerker og delte lenker virker fortsatt."
+        }
+      ]
+    },
+    {
       "date": "2026-12-09",
       "title": {
         "en": "New overviews for riders and facility admins",

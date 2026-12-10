@@ -1,4 +1,4 @@
-@page "/personal-bests"
+@page "/me/personal-bests"
 @attribute [Authorize]
 @inherits PresentationComponentBase
 @using VeloTime.Module.Statistics.Interface.Data
@@ -23,7 +23,7 @@
     {
         <div data-testid="coach-forbidden">
             <EmptyState Title="@L["CoachNoAccess"]" Message="@L["CoachNoAccessHelp"]" Icon="@Icons.Material.Outlined.Lock">
-                <Action><MudButton Href="personal-bests" Variant="Variant.Outlined">@L["PersonalBestsTitle"]</MudButton></Action>
+                <Action><MudButton Href="@RiderRoutes.PersonalBests" Variant="Variant.Outlined">@L["PersonalBestsTitle"]</MudButton></Action>
             </EmptyState>
         </div>
     }

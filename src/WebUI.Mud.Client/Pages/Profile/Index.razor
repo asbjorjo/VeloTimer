@@ -1,4 +1,4 @@
-@page "/profile"
+@page "/me/account"
 @attribute [Authorize]
 @using Microsoft.AspNetCore.WebUtilities
 @using VeloTime.WebUI.Mud.Client.Theme
@@ -75,7 +75,7 @@
     private async Task TabChanged(int index)
     {
         _tab = index;
-        Navigation.NavigateTo(index == 0 ? "profile" : QueryHelpers.AddQueryString("profile", "tab", Tabs[index]), replace: true);
+        Navigation.NavigateTo(index == 0 ? RiderRoutes.Account : QueryHelpers.AddQueryString(RiderRoutes.Account, "tab", Tabs[index]), replace: true);
         if (Tabs[index] == "security" && !_linkedLoaded) await Load();
     }
 

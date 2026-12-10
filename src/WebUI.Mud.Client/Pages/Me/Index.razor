@@ -13,7 +13,7 @@
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
     <PageHeader Title="@Greeting" Subtitle="@Subtitle">
         <Actions>
-            <MudButton Href="profile" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Settings" Class="d-none d-sm-flex">@L["MeAccountSettings"]</MudButton>
+            <MudButton Href="@RiderRoutes.Account" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Settings" Class="d-none d-sm-flex">@L["MeAccountSettings"]</MudButton>
         </Actions>
     </PageHeader>
 
@@ -38,7 +38,7 @@
                     <span>@Display.Distance(live.DistanceMetres, "N1")</span>
                     @if (live.LastLap is { } lap) { <span>@L["MeLastLap", RiderSessionFormat.Result(lap)]</span> }
                 </span>
-                <MudButton Href="live" Variant="Variant.Filled" Color="Color.Error" Class="vt-me-live-open">@L["MeOpenLive"]</MudButton>
+                <MudButton Href="@RiderRoutes.Live" Variant="Variant.Filled" Color="Color.Error" Class="vt-me-live-open">@L["MeOpenLive"]</MudButton>
             </section>
         }
         @if (SetupPrompt(view) is { } prompt && !_dismissed.Contains(prompt.Key))
@@ -125,14 +125,14 @@
                     else
                     {
                         <EmptyState Title="@L["MeNoSessions"]" Message="@L["MeNoSessionsHelp"]" Icon="@Icons.Material.Outlined.DirectionsBike">
-                            <Action><MudButton Href="transponders" Variant="Variant.Outlined">@L["MyTransponders"]</MudButton></Action>
+                            <Action><MudButton Href="@RiderRoutes.Transponders" Variant="Variant.Outlined">@L["MyTransponders"]</MudButton></Action>
                         </EmptyState>
                     }
                 </ChildContent>
             </PageSection>
 
             <PageSection Title="@L["PersonalBestsTitle"]" Class="vt-me-narrow" TestId="me-bests">
-                <Actions><MudLink Href="personal-bests">@L["MeSeeAll"]</MudLink></Actions>
+                <Actions><MudLink Href="@RiderRoutes.PersonalBests">@L["MeSeeAll"]</MudLink></Actions>
                 <ChildContent>
                     @if (view.PersonalBests is { } pbs && pbs.Bests.Count > 0)
                     {
@@ -172,7 +172,7 @@
             </PageSection>
 
             <PageSection Title="@L["MeRecentSessions"]" Class="vt-me-side" TestId="me-recent">
-                <Actions><MudLink Href="sessions">@L["MeSeeAll"]</MudLink></Actions>
+                <Actions><MudLink Href="@RiderRoutes.Sessions">@L["MeSeeAll"]</MudLink></Actions>
                 <ChildContent>
                     @if (view.Recent is { Count: > 0 } recent)
                     {
@@ -192,14 +192,14 @@
             </PageSection>
 
             <PageSection Title="@L["MyTransponders"]" Class="vt-me-quarter" TestId="me-transponders">
-                <Actions><MudLink Href="transponders">@L["MeManage"]</MudLink></Actions>
+                <Actions><MudLink Href="@RiderRoutes.Transponders">@L["MeManage"]</MudLink></Actions>
                 <ChildContent>
                     @if (view.Transponders is { Count: > 0 } owned)
                     {
                         <ul class="vt-me-links">
                             @foreach (var transponder in owned)
                             {
-                                <li><a href="@($"transponders/{transponder.Id:D}")">
+                                <li><a href="@RiderRoutes.Transponder(transponder.Id)">
                                     <span>@transponder.Label</span>
                                     @if (transponder.LowBattery) { <StatusChip Tone="StatusTone.Warning" Text="@L["LowBattery"]" State="warning" /> }
                                     else if (transponder.HasWarning) { <StatusChip Tone="StatusTone.Warning" Text="@L[transponder.LowStrength ? "LowSignalStrength" : "LowHitCount"]" State="warning" /> }
@@ -214,21 +214,21 @@
             </PageSection>
 
             <PageSection Title="@L["CoachesTitle"]" Class="vt-me-quarter" TestId="me-coaches">
-                <Actions><MudLink Href="profile?tab=privacy">@L["AccountTabPrivacy"]</MudLink></Actions>
+                <Actions><MudLink Href="@RiderRoutes.AccountTab("privacy")">@L["AccountTabPrivacy"]</MudLink></Actions>
                 <ChildContent>
                     @if (view.Coaches is { } coaches)
                     {
                         <ul class="vt-me-links">
                             @foreach (var coach in coaches.Active.Take(4))
                             {
-                                <li><a href="profile?tab=privacy">
+                                <li><a href="@RiderRoutes.AccountTab("privacy")">
                                     <span>@(coach.Name ?? L["CoachUnknown"].Value)</span>
                                     <span class="vt-muted">@(coach.ExpiresAt is { } ends ? L["MeCoachUntil", Display.Local(ends).ToString("d", Display.DateTimeCulture)].Value : "") ›</span>
                                 </a></li>
                             }
                             @if (coaches.PendingInvites > 0)
                             {
-                                <li><a href="profile?tab=privacy"><span>@L["MeCoachPendingInvites"]</span><span class="vt-muted">@coaches.PendingInvites ›</span></a></li>
+                                <li><a href="@RiderRoutes.AccountTab("privacy")"><span>@L["MeCoachPendingInvites"]</span><span class="vt-muted">@coaches.PendingInvites ›</span></a></li>
                             }
                         </ul>
                         @if (coaches.Active.Count == 0 && coaches.PendingInvites == 0) { <p class="vt-muted">@L["MeNoCoaches"]</p> }
@@ -260,9 +260,9 @@
 
             <PageSection Title="@L["AccountTitle"]" Class="vt-me-quarter" TestId="me-account">
                 <ul class="vt-me-links">
-                    <li><a href="profile"><span>@L["MeAccountDisplay"]</span><span class="vt-muted">›</span></a></li>
-                    <li><a href="profile?tab=privacy"><span>@L["MeAccountPrivacy"]</span><span class="vt-muted">›</span></a></li>
-                    <li><a href="profile?tab=security"><span>@L["MeAccountSecurity"]</span><span class="vt-muted">›</span></a></li>
+                    <li><a href="@RiderRoutes.Account"><span>@L["MeAccountDisplay"]</span><span class="vt-muted">›</span></a></li>
+                    <li><a href="@RiderRoutes.AccountTab("privacy")"><span>@L["MeAccountPrivacy"]</span><span class="vt-muted">›</span></a></li>
+                    <li><a href="@RiderRoutes.AccountTab("security")"><span>@L["MeAccountSecurity"]</span><span class="vt-muted">›</span></a></li>
                 </ul>
             </PageSection>
         </div>
@@ -388,9 +388,9 @@
 
     private static Prompt? SetupPrompt(RiderOverviewView view) => view.Setup switch
     {
-        { HasTransponder: false } => new("MeSetupTransponder", "transponders"),
-        { HasHomeFacility: false } => new("MeSetupHomeFacility", "profile"),
-        { HasRankingDetails: false } => new("MeSetupRanking", "profile?tab=privacy"),
+        { HasTransponder: false } => new("MeSetupTransponder", RiderRoutes.Transponders),
+        { HasHomeFacility: false } => new("MeSetupHomeFacility", RiderRoutes.Account),
+        { HasRankingDetails: false } => new("MeSetupRanking", RiderRoutes.AccountTab("privacy")),
         _ => null,
     };
 
