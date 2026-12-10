@@ -22,9 +22,22 @@ def deployments(documents):
     return [document for document in documents if document["kind"] == "Deployment"]
 
 
+def jobs(documents):
+    return [document for document in documents if document["kind"] == "Job"]
+
+
 class LegacyAgentChartTests(unittest.TestCase):
     def test_agent_is_off_by_default(self):
         self.assertEqual([], deployments(render()))
+
+    def test_users_migration_is_off_by_default(self):
+        self.assertEqual([], jobs(render()))
+
+    def test_enabled_users_migration_runs_as_a_hook_job(self):
+        job, = jobs(render("velotime-users-migration.enabled=true"))
+        self.assertEqual("pre-install,pre-upgrade", job["metadata"]["annotations"]["helm.sh/hook"])
+        container, = job["spec"]["template"]["spec"]["containers"]
+        self.assertRegex(container["image"], r"/velotime-users-migration:")
 
     def test_enabled_agent_runs_one_velotimer_v1_process(self):
         documents = render("velotime-agent-legacy.enabled=true", "velotime-agent-legacy.cutoverUtc=2027-01-01T00:00:00Z")

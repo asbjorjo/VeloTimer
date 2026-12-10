@@ -1503,8 +1503,10 @@ rendered from `bootstrap.database` merged over `module-facilities-api.database`.
 `bootstrap.backoffLimit` and `bootstrap.activeDeadlineSeconds` default to `1` and
 `600`. A failed bootstrap Job fails the operation like a failed migration.
 
-The separate legacy users-migration release retains its existing behavior and
-does not gate an application upgrade. Do not run independent migration releases
+The separate legacy users-migration release (`velotime-migration` chart) does
+not gate an application upgrade. Its users-migration Job is opt-in: set
+`velotime-users-migration.enabled: true` for a run, as it runs again on every
+upgrade while enabled. Do not run independent migration releases
 concurrently and assume application hook weights will coordinate them.
 
 Old application pods remain active during pre-upgrade migrations. Use
