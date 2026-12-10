@@ -49,6 +49,14 @@ All notable changes to this project will be documented in this file. See [versio
 
 * **statistics:** store riders' date of birth instead of birth year ([#407](https://www.github.com/asbjorjo/VeloTimer/issues/407)) ([7ee8b36](https://www.github.com/asbjorjo/VeloTimer/commit/7ee8b3619cd20293649532f42660a0af4a80ceef))
 
+<a name="2.6.2"></a>
+## [2.6.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.2) (2026-12-10)
+
+### Bug Fixes
+
+* **displays:** shorten info screen addresses to /d/{slug} and /d/{slug}/b ([209f2c0](https://www.github.com/asbjorjo/VeloTimer/commit/209f2c0e2fccfeeb375b0fde407416ec394e7457))
+* **displays:** shorten info screen addresses to /d/{slug} and /d/{slug}/b ([#411](https://www.github.com/asbjorjo/VeloTimer/issues/411)) ([f3533b0](https://www.github.com/asbjorjo/VeloTimer/commit/f3533b05450a59a7b2c039c5b1fffe32e9981781))
+
 <a name="2.6.1"></a>
 ## [2.6.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.1) (2026-12-10)
 
