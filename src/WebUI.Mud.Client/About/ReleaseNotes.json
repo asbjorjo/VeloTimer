@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-10",
+      "title": {
+        "en": "Activity on the admin overview",
+        "nb": "Aktivitet i adminoversikten"
+      },
+      "items": [
+        {
+          "audience": "admins",
+          "en": "The admin overview now shows how busy your track is: riders on track now, riders and distance today, a chart of riders and distance over the last 24 hours, 7 or 30 days or 12 months compared with the period before, and a weekday-by-hour map of when the track is busiest. Every session counts, private riders and unowned transponders included, as numbers only.",
+          "nb": "Adminoversikten viser nå hvor travelt det er på banen: utøvere på banen nå, utøvere og distanse i dag, et diagram over utøvere og distanse de siste 24 timene, 7 eller 30 dagene eller 12 månedene sammenlignet med perioden før, og et kart over ukedag og time som viser når banen er mest full. Alle økter telles, også private utøvere og transpondere uten eier, bare som tall."
+        }
+      ]
+    },
+    {
       "date": "2026-12-09",
       "title": {
         "en": "Admin overview for facilities",
