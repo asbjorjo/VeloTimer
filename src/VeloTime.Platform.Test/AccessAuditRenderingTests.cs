@@ -258,6 +258,7 @@ public sealed class AccessAuditRenderingTests
         services.AddSingleton<IJSRuntime, NoJavaScript>();
         services.AddLocalization(options => options.ResourcesPath = "Resources");
         services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
+        services.AddTestAdminFacilityChoice();
         services.AddTransient<MudLocalizer, LocalizedMudLocalizer>();
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
@@ -286,6 +287,7 @@ public sealed class AccessAuditRenderingTests
             services.AddLogging();
             services.AddLocalization(options => options.ResourcesPath = "Resources");
             services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
+            services.AddTestAdminFacilityChoice();
             services.AddTransient<MudLocalizer, LocalizedMudLocalizer>();
             services.AddSingleton<IJSRuntime, NoJavaScript>();
             services.AddSingleton<NavigationManager, TestNavigation>();

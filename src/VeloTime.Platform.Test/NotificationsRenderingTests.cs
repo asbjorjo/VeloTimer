@@ -441,7 +441,7 @@ public sealed class NotificationsRenderingTests
         IDictionary<string, object?>? parameters = null) where T : IComponent
     {
         var services = new ServiceCollection();
-        services.AddLogging(); services.AddMudServices();
+        services.AddLogging(); services.AddMudServices(); services.AddTestAdminFacilityChoice();
         services.AddLocalization(o => o.ResourcesPath = "Resources");
         services.AddSingleton<INotificationsService>(service ?? new FakeNotices());
         services.AddSingleton(TimeProvider.System);

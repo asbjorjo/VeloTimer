@@ -269,6 +269,7 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
             services.AddLogging();
             services.AddLocalization(options => options.ResourcesPath = "Resources");
             services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
+            services.AddTestAdminFacilityChoice();
             services.AddSingleton<IJSRuntime, NoBrowser>();
             services.AddSingleton<NavigationManager, TestNavigation>();
             services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((_, _) => new[] { new FacilityView { Id = entry.FacilityId, Name = "Admin facility" } }));
