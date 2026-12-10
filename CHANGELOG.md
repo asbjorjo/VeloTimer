@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.6.4"></a>
+## [2.6.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.4) (2026-12-10)
+
+### Bug Fixes
+
+* **statistics:** let riders set their profile public or private ([b14c22e](https://www.github.com/asbjorjo/VeloTimer/commit/b14c22e585ace5d5ba2a68937bc2c464f26840cb))
+* **statistics:** let riders set their profile public or private ([#414](https://www.github.com/asbjorjo/VeloTimer/issues/414)) ([31c1b99](https://www.github.com/asbjorjo/VeloTimer/commit/31c1b996b269c4f29eec679f3a18285d1281431a))
+
 <a name="2.6.3"></a>
 ## [2.6.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.3) (2026-12-10)
 
