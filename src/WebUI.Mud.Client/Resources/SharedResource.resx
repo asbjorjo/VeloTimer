@@ -955,7 +955,6 @@
   <data name="CreateAccount" xml:space="preserve"><value>Create account</value></data>
   <data name="AdminTimingGroup" xml:space="preserve"><value>Timing</value></data>
   <data name="AdminFacilitiesGroup" xml:space="preserve"><value>Facilities</value></data>
-  <data name="AdminStatisticsGroup" xml:space="preserve"><value>Statistics</value></data>
   <data name="AdminCommunicationGroup" xml:space="preserve"><value>Communication</value></data>
   <data name="MainNavigation" xml:space="preserve"><value>Main navigation</value></data>
   <data name="SectionNavigation" xml:space="preserve"><value>Section navigation</value></data>
@@ -1977,6 +1976,7 @@
   <data name="AdminOverviewTitle" xml:space="preserve"><value>Overview</value></data>
   <data name="AdminThisFacilityGroup" xml:space="preserve"><value>This facility</value></data>
   <data name="AdminPlatformGroup" xml:space="preserve"><value>Platform</value></data>
+  <data name="StatisticsAdminSubtitle" xml:space="preserve"><value>Items and the configurations that time them</value></data>
   <data name="OverviewSportSince" xml:space="preserve"><value>since {0}</value></data>
   <data name="OverviewAgentsAndLoops" xml:space="preserve"><value>Agents and loops</value></data>
   <data name="OverviewPassingsLastHourNote" xml:space="preserve"><value>Numbers are passings in the last hour.</value></data>

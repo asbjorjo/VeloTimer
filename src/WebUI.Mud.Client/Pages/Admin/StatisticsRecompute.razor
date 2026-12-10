@@ -10,14 +10,15 @@
 @implements IDisposable
 
 <PageTitle>@L["StatisticsRecompute"]</PageTitle>
-<MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
-    <PageHeader Title="@L["StatisticsRecompute"]" Subtitle="@L["StatisticsRecomputeHelp"]">
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <PageHeader Title="@L["Statistics"]" Subtitle="@L["StatisticsRecomputeHelp"]">
         <Actions>
             <MudButton OnClick="Refresh" Disabled="_loading" StartIcon="@Icons.Material.Filled.Refresh">@L["Refresh"]</MudButton>
             <MudButton OnClick="OpenForm" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow"
                        data-testid="recompute-open">@L["StatisticsRecomputeStart"]</MudButton>
         </Actions>
     </PageHeader>
+    <StatisticsTabs />
 
     @if (_error is not null) { <ErrorState Message="@_error" OnRetry="Refresh" Retrying="_loading" /> }
     <section aria-label="@L["StatisticsRecomputeBacklog"]">

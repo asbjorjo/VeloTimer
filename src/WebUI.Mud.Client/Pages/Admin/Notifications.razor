@@ -13,11 +13,13 @@
 @inject TimeProvider Clock
 @inject ITransponderOwnerService Owners
 @inject IFacilityService Facilities
+@inject AdminFacilityChoice Choice
 @implements IDisposable
 
 <PageTitle>@L["Notifications"]</PageTitle>
 <NavigationLock ConfirmExternalNavigation="Dirty" OnBeforeInternalNavigation="ConfirmNavigation" />
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <OverviewBackLink FacilityId="FilteredFacility" FacilityName="@(FilteredFacility is { } shown ? ScopeLabel(shown) : null)" />
     <PageHeader Title="@L["Notifications"]" Subtitle="@L["NotificationsSubtitle"]">
         <Actions>
             <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_loading" aria-label="@L["Refresh"]" /></MudTooltip>
@@ -31,7 +33,7 @@
         <MudSelect T="NoticeFilter" @bind-Value="_filter" Label="@L["NotificationsShow"]" Variant="Variant.Outlined" Margin="Margin.Dense">
             @foreach (var filter in Enum.GetValues<NoticeFilter>()) { <MudSelectItem T="NoticeFilter" Value="filter">@FilterLabel(filter)</MudSelectItem> }
         </MudSelect>
-        <MudSelect T="string" @bind-Value="_facilityFilter" Label="@L["NotificationsFacility"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+        <MudSelect T="string" Value="_facilityFilter" ValueChanged="FacilityFilterChanged" Label="@L["NotificationsFacility"]" Variant="Variant.Outlined" Margin="Margin.Dense"
                    ToStringFunc="FacilityFilterLabel" data-testid="notification-facility-filter">
             <MudSelectItem T="string" Value="@AllScopes">@L["All"]</MudSelectItem>
             @if (_platform) { <MudSelectItem T="string" Value="@GlobalScope">@L["NotificationsFacilityGlobal"]</MudSelectItem> }
@@ -234,7 +236,23 @@
             && AccessRoles.Find(_draft.Role)?.ObjectType != AccessObjectTypes.Facility) _draft.Role = "";
         Revalidate();
     }
-    protected override async Task OnAfterRenderAsync(bool firstRender) { if (firstRender) { await Load(); StateHasChanged(); } }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await Load();
+        // Opens on the shared admin facility (docs/facility-admin-overview-plan.md "Shared facility choice"); "All" stays a choice.
+        if (await Choice.PickAsync(Manageable.Select(facility => facility.Id), cancellationToken: _lifetime.Token) is { } shared)
+            _facilityFilter = shared.ToString("D");
+        StateHasChanged();
+    }
+
+    private Guid? FilteredFacility => Guid.TryParse(_facilityFilter, out var id) ? id : null;
+
+    private async Task FacilityFilterChanged(string value)
+    {
+        _facilityFilter = value;
+        if (FilteredFacility is { } id) await Choice.RememberAsync(id, _lifetime.Token);
+    }
 
     private async Task Load()
     {

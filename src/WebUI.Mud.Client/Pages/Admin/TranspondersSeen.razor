@@ -8,12 +8,14 @@
 @inject IDernyTransponderService Dernies
 @inject IAdminLookupService Lookups
 @inject ISnackbar Snackbar
+@inject AdminFacilityChoice Choice
 @implements IDisposable
 @* Read-only: which transponders the facility's loops read recently and how well (api/timing-loop-health-contract.md
    "Transponders seen here"). Owners are a public profile name or "Private rider" (docs/access-control-plan.md decision 4). *@
 
 <PageTitle>@L["TranspondersSeenTitle"]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <OverviewBackLink FacilityId="_facilityId" FacilityName="@FacilityOptionName(_facilityId)" />
     <PageHeader Title="@L["TranspondersSeenTitle"]" Subtitle="@L["TranspondersSeenSubtitle"]">
         <Actions>
             <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="@(_loading || _facilityId is null)" aria-label="@L["Refresh"]" /></MudTooltip>
@@ -126,12 +128,18 @@
         _facilitiesLoaded = true;
         if (_facilities.Count > 0)
         {
-            _facilityId = _facilities[0].Id;
+            // The admin pages share one facility choice (docs/facility-admin-overview-plan.md "Shared facility choice").
+            _facilityId = await Choice.PickAsync(_facilities.Select(facility => facility.Id), cancellationToken: _lifetime.Token) ?? _facilities[0].Id;
             await Load();
         }
     }
 
-    private Task FacilityChanged(Guid? facilityId) { _facilityId = facilityId; return Load(); }
+    private async Task FacilityChanged(Guid? facilityId)
+    {
+        _facilityId = facilityId;
+        if (facilityId is { } id) await Choice.RememberAsync(id, _lifetime.Token);
+        await Load();
+    }
     private Task DaysChanged(int days) { _days = days; return Load(); }
 
     private async Task Load()

@@ -27,6 +27,11 @@
           "audience": "admins",
           "en": "A Needs attention list at the top of the admin overview shows what to fix: agents offline or silent while riders are on track, loops with weak reads, no clock sync or no passings, enrollment codes about to expire, transponders with a low battery, and info screens without a subscription. Each line links to the page that fixes it.",
           "nb": "En liste over det som trenger oppmerksomhet øverst i adminoversikten viser hva som bør fikses: agenter som er frakoblet eller stille mens det er utøvere på banen, sløyfer med svake avlesninger, uten tidssynkronisering eller uten passeringer, registreringskoder som snart går ut, transpondere med lavt batteri og infoskjermer uten abonnement. Hver linje lenker til siden der det fikses."
+        },
+        {
+          "audience": "admins",
+          "en": "Admin pages now remember the facility you work on. Pick a facility on the overview or any facility page, such as Timing, Info screens, Notices or Transponders seen here, and the other pages open on it too. Each of those pages has a link back to the overview. Statistics settings are one page with tabs for items, configurations, recompute and storage.",
+          "nb": "Adminsidene husker nå hvilket anlegg du jobber med. Velg et anlegg i oversikten eller på en anleggsside, som Tidtaking, Infoskjermer, Varsler eller Transpondere sett her, så åpner de andre sidene på det samme. Hver av disse sidene har en lenke tilbake til oversikten. Statistikkinnstillingene er én side med faner for elementer, konfigurasjoner, omberegning og lagring."
         }
       ]
     },

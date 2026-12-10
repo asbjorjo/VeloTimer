@@ -1,4 +1,5 @@
 @inherits PresentationComponentBase
+@page "/admin/statistics"
 @page "/admin/statistics/items"
 @page "/admin/statistics/configurations"
 @attribute [Authorize(Policy = AdministrationPolicies.Statistics)]
@@ -17,12 +18,13 @@
 <PageTitle>@L["StatisticsAdministrationTitle"]</PageTitle>
 <NavigationLock ConfirmExternalNavigation="Dirty" OnBeforeInternalNavigation="ConfirmNavigation" />
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
-<PageHeader Title="@(IsConfigurations ? L["Configurations"] : L["Items"])" Subtitle="@L["Statistics"]">
+<PageHeader Title="@L["Statistics"]" Subtitle="@L["StatisticsAdminSubtitle"]">
     <Actions>
         <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_busy" aria-label="@L["Refresh"]" /></MudTooltip>
         <MudButton OnClick="New" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Disabled="@(_loading || _editing)">@(IsConfigurations ? L["NewConfiguration"] : L["NewItem"])</MudButton>
     </Actions>
 </PageHeader>
+<StatisticsTabs />
 
 @if (_error is not null)
 {

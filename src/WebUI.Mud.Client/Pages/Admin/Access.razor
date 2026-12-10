@@ -9,10 +9,12 @@
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
+@inject AdminFacilityChoice Choice
 @implements IDisposable
 
 <PageTitle>@L["AccessTitle"]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <OverviewBackLink FacilityId="ScopeFacility" FacilityName="@(ScopeFacility is null ? null : ScopeName(_scopeKey))" />
     <PageHeader Title="@L["AccessTitle"]" Subtitle="@L["AccessSubtitle"]">
         <Actions>
             <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_loading" aria-label="@L["Refresh"]" /></MudTooltip>
@@ -188,7 +190,13 @@
         try { _facilities = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase).ToList(); }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
         catch (Exception) { _facilities = []; }
-        if (ScopeKeys.Count > 0 && !ScopeKeys.Contains(_scopeKey)) _scopeKey = ScopeKeys[0];
+        if (ScopeKeys.Count > 0 && !ScopeKeys.Contains(_scopeKey))
+        {
+            // Facility access managers open on the shared admin facility (docs/facility-admin-overview-plan.md "Shared facility
+            // choice"); platform access managers keep the whole platform first.
+            var facilities = ScopeKeys.Where(key => key != PlatformKey).Select(Guid.Parse);
+            _scopeKey = await Choice.PickAsync(facilities, cancellationToken: _lifetime.Token) is { } shared ? shared.ToString("D") : ScopeKeys[0];
+        }
         await Load();
     }
 
@@ -233,7 +241,14 @@
         finally { if (version == _auditVersion) _auditLoading = false; }
     }
 
-    private async Task ScopeChanged(string key) { _scopeKey = key; _created = null; _audit = []; await Load(); }
+    private async Task ScopeChanged(string key)
+    {
+        _scopeKey = key; _created = null; _audit = [];
+        if (ScopeFacility is { } facility) await Choice.RememberAsync(facility, _lifetime.Token);
+        await Load();
+    }
+
+    private Guid? ScopeFacility => _scopeKey != PlatformKey && Guid.TryParse(_scopeKey, out var id) ? id : null;
     private async Task RevokedChanged(bool value) { _includeRevoked = value; await Load(); }
 
     private string ScopeName(string? key) => key == PlatformKey ? L["AccessPlatform"]

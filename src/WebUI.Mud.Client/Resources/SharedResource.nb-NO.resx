@@ -955,7 +955,6 @@
   <data name="CreateAccount" xml:space="preserve"><value>Opprett konto</value></data>
   <data name="AdminTimingGroup" xml:space="preserve"><value>Tidtaking</value></data>
   <data name="AdminFacilitiesGroup" xml:space="preserve"><value>Anlegg</value></data>
-  <data name="AdminStatisticsGroup" xml:space="preserve"><value>Statistikk</value></data>
   <data name="AdminCommunicationGroup" xml:space="preserve"><value>Kommunikasjon</value></data>
   <data name="MainNavigation" xml:space="preserve"><value>Hovednavigasjon</value></data>
   <data name="SectionNavigation" xml:space="preserve"><value>Seksjonsnavigasjon</value></data>
@@ -1977,6 +1976,7 @@
   <data name="AdminOverviewTitle" xml:space="preserve"><value>Oversikt</value></data>
   <data name="AdminThisFacilityGroup" xml:space="preserve"><value>Dette anlegget</value></data>
   <data name="AdminPlatformGroup" xml:space="preserve"><value>Plattform</value></data>
+  <data name="StatisticsAdminSubtitle" xml:space="preserve"><value>Elementer og konfigurasjonene som tar tiden på dem</value></data>
   <data name="OverviewSportSince" xml:space="preserve"><value>siden {0}</value></data>
   <data name="OverviewAgentsAndLoops" xml:space="preserve"><value>Agenter og sløyfer</value></data>
   <data name="OverviewPassingsLastHourNote" xml:space="preserve"><value>Tallene er passeringer siste time.</value></data>

@@ -8,10 +8,12 @@
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
+@inject AdminFacilityChoice Choice
 @implements IDisposable
 
 <PageTitle>@L["TimingInstallationsTitle"]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <OverviewBackLink FacilityId="_facilityId" FacilityName="@(_facilityId is null ? null : FacilityOptionName(_facilityId))" />
     <PageHeader Title="@L["TimingInstallationsTitle"]">
         <Actions>
             <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_busy || _loading" aria-label="@L["Refresh"]" /></MudTooltip>
@@ -26,7 +28,7 @@
     <FilterBar Active="ActiveFilters" OnClearAll="ClearFilters">
         <MudTextField @bind-Value="_search" Placeholder="@L["SearchInstallations"]" Immediate="true" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
                       Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@L["SearchInstallations"]" />
-        <MudSelect T="Guid?" @bind-Value="_facilityId" ToStringFunc="FacilityOptionName" Label="@L["Facility"]" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense">
+        <MudSelect T="Guid?" Value="_facilityId" ValueChanged="FacilityChanged" ToStringFunc="FacilityOptionName" Label="@L["Facility"]" Clearable="true" data-testid="installations-facility" Variant="Variant.Outlined" Margin="Margin.Dense">
             @foreach (var facility in _facilityOptions) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
         </MudSelect>
     </FilterBar>
@@ -67,6 +69,13 @@
     {
         _access = await FacilityAccess.ForAsync(AuthenticationState);
         await Load();
+        // Opens on the shared admin facility (docs/facility-admin-overview-plan.md "Shared facility choice"); clearing shows all.
+        _facilityId = await Choice.PickAsync(_facilityOptions.Select(facility => facility.Id), cancellationToken: _lifetime.Token);
+    }
+    private async Task FacilityChanged(Guid? facilityId)
+    {
+        _facilityId = facilityId;
+        if (facilityId is { } id) await Choice.RememberAsync(id, _lifetime.Token);
     }
     private async Task Load()
     {
