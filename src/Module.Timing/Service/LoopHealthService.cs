@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 using VeloTime.Module.Timing.Interface.Data;
 using VeloTime.Module.Timing.Model;
@@ -9,8 +10,10 @@ namespace VeloTime.Module.Timing.Service;
 /// Admin loop health reads (docs/loop-health-plan.md §4). Status series come from the 5-minute rollup; passing series
 /// are computed at query time with <c>date_bin</c> over <c>timing.passing</c>, so they need PostgreSQL.
 /// </summary>
-public class LoopHealthService(TimingDbContext storage)
+public class LoopHealthService(TimingDbContext storage, IOptions<TimingOptions>? options = null)
 {
+    private readonly TimingOptions _options = options?.Value ?? new TimingOptions();
+
     public static readonly TimeSpan OverviewPassingWindow = TimeSpan.FromHours(1);
     public const int MaxBuckets = 2000;
     public static readonly TimeSpan MaxRange = TimeSpan.FromDays(400);
@@ -47,10 +50,23 @@ public class LoopHealthService(TimingDbContext storage)
             .OrderBy(i => i.Description).ThenBy(i => i.AgentId)
             .Select(i => new
             {
-                i.Id, i.AgentId, i.Description, i.LastSeen,
+                i.Id, i.AgentId, i.Description, i.LastSeen, i.Facility, i.AgentStatus, i.AgentVersion,
                 Points = i.TimingPoints.OrderBy(tp => tp.SystemId).Select(tp => new { tp.Id, tp.SystemId, tp.Description }).ToList()
             })
             .ToListAsync(cancellationToken);
+
+        var ids = installations.Select(i => i.Id).ToList();
+        var codes = await storage.Set<AgentCredential>().AsNoTracking()
+            .Where(c => ids.Contains(c.InstallationId) && c.Kind == AgentCredentialKind.Enrollment
+                && c.RevokedAt == null && c.UsedAt == null && c.ExpiresAt > nowUtc)
+            .GroupBy(c => c.InstallationId)
+            .Select(g => new { InstallationId = g.Key, ExpiresAt = g.Max(c => c.ExpiresAt) })
+            .ToDictionaryAsync(c => c.InstallationId, c => c.ExpiresAt, cancellationToken);
+        var tokens = await storage.Set<AgentCredential>().AsNoTracking()
+            .Where(c => ids.Contains(c.InstallationId) && c.Kind == AgentCredentialKind.Agent && c.RevokedAt == null && c.UsedAt != null)
+            .GroupBy(c => c.InstallationId)
+            .Select(g => new { InstallationId = g.Key, UsedAt = g.Max(c => c.UsedAt) })
+            .ToDictionaryAsync(c => c.InstallationId, c => c.UsedAt, cancellationToken);
 
         var passingSince = nowUtc - OverviewPassingWindow;
         var passingQuery = storage.Set<Passing>().AsNoTracking().Where(p => p.Time >= passingSince && p.Time <= nowUtc);
@@ -100,10 +116,24 @@ public class LoopHealthService(TimingDbContext storage)
                     latest?.TimeSynchronised, recent?.Count ?? 0, recent?.LowStrength ?? 0, recent?.LowHits ?? 0, recent?.LowBattery ?? 0,
                     noiseTrend));
             }
-            result.Add(new LoopHealthInstallation(installation.Id, installation.AgentId, installation.Description, Utc(installation.LastSeen), loops));
+            var tokenFetched = tokens.GetValueOrDefault(installation.Id);
+            result.Add(new LoopHealthInstallation(installation.Id, installation.AgentId, installation.Description, Utc(installation.LastSeen), loops,
+                installation.Facility, installation.AgentStatus.ToString(), installation.AgentVersion, Utc(tokenFetched),
+                Utc(codes.GetValueOrDefault(installation.Id)),
+                Health(installation.AgentStatus, installation.LastSeen, tokenFetched, nowUtc, _options)));
         }
         return new LoopHealthOverview(new DateTimeOffset(nowUtc, TimeSpan.Zero), (int)OverviewPassingWindow.TotalSeconds, result);
     }
+
+    /// <summary>The derived agent state (<see cref="AgentHealth"/>).</summary>
+    public static string Health(AgentStatus status, DateTime? lastSeen, DateTime? tokenFetched, DateTime nowUtc, TimingOptions options) => status switch
+    {
+        AgentStatus.Pending => AgentHealth.Pending,
+        AgentStatus.Revoked => AgentHealth.Revoked,
+        _ when lastSeen is { } seen && nowUtc - seen <= options.AgentOnlineWindow => AgentHealth.Online,
+        _ when tokenFetched is { } fetched && nowUtc - fetched <= options.AgentIdleWindow => AgentHealth.Idle,
+        _ => AgentHealth.Offline
+    };
 
     /// <returns>Null when the installation does not exist.</returns>
     public async Task<LoopHealthSeries?> GetSeriesAsync(Guid installationId, DateTime fromUtc, DateTime toUtc, string? bucket,

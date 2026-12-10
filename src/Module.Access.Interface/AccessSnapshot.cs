@@ -135,6 +135,7 @@ public static class AccessPolicies
     public const string TranspondersSeen = "Transponders.Seen";
     public const string EntriesModerate = "Statistics.Entries.Moderate";
     public const string FacilitySubscriptions = "Facilities.Subscriptions.Admin";
+    public const string FacilityOverview = "Facility.Overview";
 
     /// <summary>
     /// Anywhere policies are entry gates (a page or route group opens when the permission is held on any facility);
@@ -161,6 +162,9 @@ public static class AccessPolicies
         new(TranspondersSeen, AccessPolicyScope.Anywhere, [AccessPermissions.TranspondersView]),
         new(EntriesModerate, AccessPolicyScope.Anywhere, [AccessPermissions.EntriesModerate]),
         new(FacilitySubscriptions, AccessPolicyScope.Platform, [AccessPermissions.FacilitySubscriptionManage]),
+        // The admin Overview (docs/facility-admin-overview-plan.md) opens for any facility-shaped permission; each card
+        // checks its own permission on the chosen facility.
+        new(FacilityOverview, AccessPolicyScope.Anywhere, AccessPermissions.FacilityScoped),
     ];
 
     private static readonly Dictionary<string, AccessPolicyDefinition> ByName = All.ToDictionary(policy => policy.Name, StringComparer.Ordinal);

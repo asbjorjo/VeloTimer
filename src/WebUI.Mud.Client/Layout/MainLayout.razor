@@ -181,7 +181,8 @@
     ];
     private static readonly (string Policy, string Home)[] AdminHomes =
     [
-        // The first page the user may open: facility grants open the entry gates, platform grants everything.
+        // The first page the user may open: any facility grant opens the Overview, other platform grants their own pages.
+        (AdministrationPolicies.FacilityOverview, "admin"),
         (AdministrationPolicies.Installations, "admin/timing/installations"),
         (AdministrationPolicies.TimingView, "admin/timing/loop-health"),
         (AdministrationPolicies.TranspondersSeen, "admin/timing/transponders-seen"),

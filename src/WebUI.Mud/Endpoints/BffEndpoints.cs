@@ -152,6 +152,17 @@ internal static class BffEndpoints
                 : Results.Ok(new VeloTime.Module.Profiles.Interface.Data.HomeFacilityPreferenceDTO(
                     await preferences.SaveAsync(request.FacilityId, cancellationToken))));
 
+        api.MapGet("/profile/preferences/admin-facility", async (IAdminFacilityService preferences, CancellationToken cancellationToken) =>
+            TypedResults.Ok(new VeloTime.Module.Profiles.Interface.Data.AdminFacilityPreferenceDTO(await preferences.GetAsync(cancellationToken))));
+        api.MapPut("/profile/preferences/admin-facility", async (
+            VeloTime.Module.Profiles.Interface.Data.UpdateAdminFacilityPreferenceRequest? request,
+            IAdminFacilityService preferences,
+            CancellationToken cancellationToken) =>
+            request is null || request.FacilityId == Guid.Empty
+                ? Results.BadRequest()
+                : Results.Ok(new VeloTime.Module.Profiles.Interface.Data.AdminFacilityPreferenceDTO(
+                    await preferences.SaveAsync(request.FacilityId, cancellationToken))));
+
         api.MapGet("/profile/username", async (IProfileService service, CancellationToken cancellationToken) =>
             TypedResults.Ok(await service.GetUsernameAsync(cancellationToken)));
         api.MapGet("/profile/accounts", async (IProfileService service, CancellationToken cancellationToken) =>

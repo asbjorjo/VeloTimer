@@ -331,6 +331,10 @@ public sealed class LanguageSelectionEndpointTests
         public Task<HomeFacilityPreferenceDTO> GetHomeFacilityPreferenceAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HomeFacilityPreferenceDTO> UpdateHomeFacilityPreferenceAsync(UpdateHomeFacilityPreferenceRequest body) => throw new NotSupportedException();
         public Task<HomeFacilityPreferenceDTO> UpdateHomeFacilityPreferenceAsync(UpdateHomeFacilityPreferenceRequest body, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<AdminFacilityPreferenceDTO> UpdateAdminFacilityPreferenceAsync(UpdateAdminFacilityPreferenceRequest body, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<AdminFacilityPreferenceDTO> UpdateAdminFacilityPreferenceAsync(UpdateAdminFacilityPreferenceRequest body) => throw new NotSupportedException();
+        public Task<AdminFacilityPreferenceDTO> GetAdminFacilityPreferenceAsync() => throw new NotSupportedException();
+        public Task<AdminFacilityPreferenceDTO> GetAdminFacilityPreferenceAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<ICollection<TimeZoneOptionDTO>> GetSupportedTimeZonesAsync() => throw new NotSupportedException();
         public Task<ICollection<TimeZoneOptionDTO>> GetSupportedTimeZonesAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 

@@ -13,6 +13,7 @@ public static class StartupExtensions
         builder.Services.AddScoped<ILanguagePreferenceService, LanguagePreferenceService>();
         builder.Services.AddScoped<DisplayPreferenceService>();
         builder.Services.AddScoped<HomeFacilityPreferenceService>();
+        builder.Services.AddScoped<AdminFacilityPreferenceService>();
         return builder;
     }
 }
