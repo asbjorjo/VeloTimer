@@ -27,12 +27,12 @@ internal sealed record RankingFilter(string? Gender, AgeGroup? Age)
     internal static RankingFilter Of(HallOfFameRequest request) =>
         new(request.Gender, RankingGroups.FindAgeGroup(request.AgeGroup));
 
-    /// <summary>Public profiles in the ranking's gender with the birth year an age group needs.</summary>
+    /// <summary>Public profiles in the ranking's gender with the date of birth an age group needs.</summary>
     internal IQueryable<StatsProfile> Profiles(IQueryable<StatsProfile> profiles)
     {
         profiles = profiles.Where(profile => profile.IsPublic);
         if (Gender is { } gender) profiles = profiles.Where(profile => profile.Gender == gender);
-        if (Age is not null) profiles = profiles.Where(profile => profile.BirthYear != null);
+        if (Age is not null) profiles = profiles.Where(profile => profile.BirthDate != null);
         return profiles;
     }
 
@@ -47,9 +47,9 @@ internal sealed record RankingFilter(string? Gender, AgeGroup? Age)
         if (Age is not null)
         {
             var (min, max) = (MinAge, MaxAge);
-            entries = entries.Where(entry => entry.StatsProfile!.BirthYear != null &&
-                entry.TimeEnd.Year - entry.StatsProfile.BirthYear >= min &&
-                entry.TimeEnd.Year - entry.StatsProfile.BirthYear <= max);
+            entries = entries.Where(entry => entry.StatsProfile!.BirthDate != null &&
+                entry.TimeEnd.Year - entry.StatsProfile.BirthDate.Value.Year >= min &&
+                entry.TimeEnd.Year - entry.StatsProfile.BirthDate.Value.Year <= max);
         }
         return entries;
     }

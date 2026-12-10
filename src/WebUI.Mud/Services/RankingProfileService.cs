@@ -11,14 +11,20 @@ public sealed class RankingProfileService(IStatisticsClient statistics) : IRanki
         AdministrationClientCall.Execute(async () =>
         {
             var profile = await statistics.GetOwnRankingProfileAsync(cancellationToken);
-            return new Contracts.RankingProfileDTO(profile.BirthYear, profile.Gender);
+            return new Contracts.RankingProfileDTO(ToDate(profile.BirthDate), profile.Gender);
         });
 
     public Task<Contracts.RankingProfileDTO> SaveAsync(Contracts.RankingProfileDTO profile, CancellationToken cancellationToken = default) =>
         AdministrationClientCall.Execute(async () =>
         {
             var saved = await statistics.SaveOwnRankingProfileAsync(
-                new RankingProfileDTO { BirthYear = profile.BirthYear, Gender = profile.Gender }, cancellationToken);
-            return new Contracts.RankingProfileDTO(saved.BirthYear, saved.Gender);
+                new RankingProfileDTO { BirthDate = ToOffset(profile.BirthDate), Gender = profile.Gender }, cancellationToken);
+            return new Contracts.RankingProfileDTO(ToDate(saved.BirthDate), saved.Gender);
         });
+
+    // The generated client carries an OpenAPI "date" as a DateTimeOffset written as yyyy-MM-dd; only the date counts.
+    private static DateOnly? ToDate(DateTimeOffset? value) => value is { } date ? DateOnly.FromDateTime(date.DateTime) : null;
+
+    private static DateTimeOffset? ToOffset(DateOnly? value) =>
+        value is { } date ? new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : null;
 }

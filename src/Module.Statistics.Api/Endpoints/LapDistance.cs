@@ -106,7 +106,7 @@ internal static class LapDistance
             .InFacilities(storage, facilityId, facilities, hour => hour.FacilityKey);
         var rows = await (from hour in hours
                           join profile in profiles on hour.StatsProfileUserId equals profile.UserId
-                          where hour.HourStart.Year - profile.BirthYear >= min && hour.HourStart.Year - profile.BirthYear <= max
+                          where hour.HourStart.Year - profile.BirthDate!.Value.Year >= min && hour.HourStart.Year - profile.BirthDate.Value.Year <= max
                           group hour by hour.StatsProfileUserId into grouped
                           select new
                           {

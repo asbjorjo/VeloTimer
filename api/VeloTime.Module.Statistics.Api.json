@@ -2605,7 +2605,7 @@
         "tags": [
           "RiderSessions"
         ],
-        "summary": "Get the signed-in rider's birth year and gender category for rankings; both null when unset",
+        "summary": "Get the signed-in rider's date of birth and gender category for rankings; both null when unset",
         "operationId": "GetOwnRankingProfile",
         "responses": {
           "200": {
@@ -2635,7 +2635,7 @@
         "tags": [
           "RiderSessions"
         ],
-        "summary": "Replace the signed-in rider's birth year and gender category for rankings; null clears a value",
+        "summary": "Replace the signed-in rider's date of birth and gender category for rankings; null clears a value",
         "operationId": "SaveOwnRankingProfile",
         "requestBody": {
           "content": {
@@ -5625,17 +5625,17 @@
       },
       "RankingProfileDTO": {
         "required": [
-          "birthYear",
+          "birthDate",
           "gender"
         ],
         "type": "object",
         "properties": {
-          "birthYear": {
+          "birthDate": {
             "type": [
               "null",
-              "integer"
+              "string"
             ],
-            "format": "int32"
+            "format": "date"
           },
           "gender": {
             "type": [

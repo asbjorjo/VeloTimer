@@ -324,6 +324,9 @@ public class StatisticsDbContext : BaseDbContext
         {
             p.HasKey(k => k.UserId);
             p.Property(k => k.Gender).HasMaxLength(16);
+            // Expand step: birth_date replaced birth_year, which stays (unread, unwritten) while the previous release
+            // still selects it during a rollout. Drop it in the next release (contract step).
+            p.Property<int?>("LegacyBirthYear").HasColumnName("birth_year");
             if (Database.IsNpgsql())
             {
                 // The ranking categories of RankingGroups.Genders; NULL is unset.
