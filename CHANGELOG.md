@@ -21,6 +21,15 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.7.0-alpha.5"></a>
+## [2.7.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.5) (2026-12-10)
+
+### Bug Fixes
+
+* **charts:** keep replicas on separate nodes and leave failed nodes after 30 s ([#418](https://www.github.com/asbjorjo/VeloTimer/issues/418)) ([e98d16e](https://www.github.com/asbjorjo/VeloTimer/commit/e98d16e92ac5bdc16238bb5c58a50d761a16f052))
+* **webui:** stop hidden chart tables widening phone overviews ([b494482](https://www.github.com/asbjorjo/VeloTimer/commit/b494482fcb6fefd99949efb438d27834813795c0))
+* **webui:** stop hidden chart tables widening phone overviews ([#417](https://www.github.com/asbjorjo/VeloTimer/issues/417)) ([5451154](https://www.github.com/asbjorjo/VeloTimer/commit/5451154c0645708b1e5846446688f9568280caf7))
+
 <a name="2.7.0-alpha.4"></a>
 ## [2.7.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.4) (2026-12-10)
 
