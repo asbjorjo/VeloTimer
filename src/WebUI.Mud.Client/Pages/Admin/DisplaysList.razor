@@ -172,9 +172,9 @@
 
     private string FacilityName(Guid id) => _facilities.FirstOrDefault(f => f.Id == id)?.Name ?? L["DisplaysUnknownFacility"];
     private string FacilityFilterName(Guid? id) => id is { } value ? FacilityName(value) : L["All"];
-    private static string ScreenHref(DisplaySummaryDTO display) => $"/display/{Uri.EscapeDataString(display.Slug)}";
+    private static string ScreenHref(DisplaySummaryDTO display) => VeloTime.WebUI.Mud.Client.Components.Displays.DisplayScreenPaths.Screen(display.Slug);
     private static string BasicScreenHref(DisplaySummaryDTO display) => VeloTime.WebUI.Mud.Client.Components.Displays.DisplayBasicScreenAddress.PathFor(display.Slug);
-    private static string ScreenPath(string slug) => $"/display/{(string.IsNullOrWhiteSpace(slug) ? "…" : slug.Trim())}";
+    private static string ScreenPath(string slug) => $"/d/{(string.IsNullOrWhiteSpace(slug) ? "…" : slug.Trim())}";
 
     private IReadOnlyList<ActiveFilter> ActiveFilters
     {

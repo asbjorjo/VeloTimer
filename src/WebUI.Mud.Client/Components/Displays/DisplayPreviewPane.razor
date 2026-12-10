@@ -110,7 +110,7 @@
     private bool Portrait => Box.Height > Box.Width;
     private int PageCount => _content?.Pages?.Count ?? 0;
     private int PageNumber => PageCount == 0 ? 0 : ((_step % PageCount) + PageCount) % PageCount + 1;
-    private string? ScreenHref => ScreenEnabled && !string.IsNullOrEmpty(ScreenSlug) ? $"/display/{Uri.EscapeDataString(ScreenSlug)}" : null;
+    private string? ScreenHref => ScreenEnabled && !string.IsNullOrEmpty(ScreenSlug) ? DisplayScreenPaths.Screen(ScreenSlug) : null;
 
     /// <summary>
     /// WebAssembly loads resources for the admin's own language only, so Norwegian screen text in the preview falls

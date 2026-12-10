@@ -182,7 +182,7 @@ public sealed class DisplayAdministrationTests
             Assert.Contains("class=\"vt-display-preview\" style=\"--vt-display-aspect: 1920 / 1080\"", html);
             Assert.Contains("data-display-frame", html);
             Assert.Contains("Page 1 of 2", html);
-            Assert.Contains("href=\"/display/lobby\"", html);
+            Assert.Contains("href=\"/d/lobby\"", html);
 
             await test.Invoke("Step", 1);
             await test.Render();
@@ -228,7 +228,7 @@ public sealed class DisplayAdministrationTests
             await test.Render();
             Assert.Contains("data-display-frame", test.Html);
             Assert.Contains("The facility could not be checked right now", test.Html);
-            Assert.DoesNotContain("href=\"/display/", test.Html);
+            Assert.DoesNotContain("href=\"/d/", test.Html);
         });
     }
 
@@ -271,8 +271,8 @@ public sealed class DisplayAdministrationTests
             await test.Render();
             var html = WebUtility.HtmlDecode(test.Html);
             Assert.Contains("Basic screen (no JavaScript)", html);
-            Assert.Contains(">http://localhost/display/lobby/basic</code>", html);
-            Assert.Contains("href=\"/display/lobby/basic\"", html);
+            Assert.Contains(">http://localhost/d/lobby/b</code>", html);
+            Assert.Contains("href=\"/d/lobby/b\"", html);
             Assert.Contains("Open basic screen", html);
             Assert.Contains("aria-label=\"Copy basic screen address\"", html);
             Assert.Contains("For kiosk browsers that do not run JavaScript", html);
