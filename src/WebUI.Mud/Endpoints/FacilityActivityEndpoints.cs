@@ -27,5 +27,19 @@ internal static class FacilityActivityEndpoints
             http.Response.Headers.CacheControl = "no-store";
             return Results.Ok(await service.GetHeatmapAsync(facilityId, weeks, timeZone, cancellationToken));
         });
+        endpoints.MapGet("/admin/facilities/{facilityId:guid}/attention", async (Guid facilityId,
+                [FromServices] IFacilityActivityService service, HttpContext http, CancellationToken cancellationToken) =>
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                return Results.Ok(await service.GetAttentionAsync(facilityId, cancellationToken));
+            })
+            .RequireAuthorization(AccessPolicies.FacilityOverview);
+        endpoints.MapGet("/admin/facilities/{facilityId:guid}/overview", async (Guid facilityId,
+                [FromServices] IFacilityOverviewService service, HttpContext http, CancellationToken cancellationToken) =>
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                return Results.Ok(await service.GetAsync(facilityId, cancellationToken));
+            })
+            .RequireAuthorization(AccessPolicies.FacilityOverview);
     }
 }

@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.6.0-alpha.7"></a>
+## [2.6.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.7) (2026-12-10)
+
+### Features
+
+* **webui:** add activity chart and busy heatmap to the admin overview (phase 2) ([#398](https://www.github.com/asbjorjo/VeloTimer/issues/398)) ([0db9466](https://www.github.com/asbjorjo/VeloTimer/commit/0db94668cd8fbacd055bc85bb34fab7acc0a1d3e))
+
 <a name="2.6.0-alpha.6"></a>
 ## [2.6.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0-alpha.6) (2026-12-10)
 

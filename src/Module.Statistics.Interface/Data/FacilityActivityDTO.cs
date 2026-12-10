@@ -61,3 +61,18 @@ public sealed record FacilityActivityHeatmapDTO(
     DateTimeOffset From,
     DateTimeOffset To,
     IReadOnlyList<FacilityActivityHeatmapCellDTO> Cells);
+
+/// <summary>
+/// What Statistics knows that needs a facility admin's attention (docs/facility-admin-overview-plan.md, Needs
+/// attention). <see cref="LowBatteryTransponders"/>: transponders whose latest session at the facility, started within
+/// <see cref="Days"/> days, raised a low battery warning (docs/transponder-battery-warning.md); ids only.
+/// <see cref="RecomputeRequests"/>: facility-wide recompute requests still queued for the facility.
+/// <see cref="LastPassingAt"/>: the latest session end at the facility, so agent rules can tell an open track.
+/// </summary>
+public sealed record FacilityAttentionDTO(
+    Guid FacilityId,
+    int Days,
+    IReadOnlyList<Guid> LowBatteryTransponders,
+    int RecomputeRequests,
+    DateTimeOffset? LastPassingAt,
+    DateTimeOffset AsOfUtc);

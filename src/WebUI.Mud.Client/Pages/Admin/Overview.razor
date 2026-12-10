@@ -12,13 +12,9 @@
 @using Timing = VeloTime.Module.Timing.Interface.Data
 @inject IInfrastructureAdministrationService Infrastructure
 @inject ILoopHealthAdministrationService LoopHealth
-@inject IDisplaysAdministrationService Displays
-@inject INotificationsService Notices
-@inject ITranspondersSeenService TranspondersSeen
-@inject IDernyTransponderService Dernies
-@inject IAccessAdministrationService AccessAdministration
 @inject IAdminFacilityService AdminFacility
 @inject IFacilityActivityService Activity
+@inject IFacilityOverviewService OverviewService
 @inject IHomeFacilityService HomeFacility
 @inject NavigationManager Navigation
 @implements IDisposable
@@ -51,13 +47,12 @@
                             <StatusChip Tone="@(facility.LiveTiming ? StatusTone.Success : StatusTone.Warning)"
                                         Text="@($"{L["FacilityLiveTiming"]}: {L[facility.LiveTiming ? "FacilitySubscriptionOn" : "FacilitySubscriptionOff"]}")" />
                         </span>
-                        @if (_visibility is { } visibility)
+                        @foreach (var (on, key) in new[] { (_overview?.WebsiteOn, "FacilitySubscriptionWebsite"), (_overview?.DisplaysOn, "FacilitySubscriptionDisplays") })
                         {
-                            @foreach (var feature in FacilityFeatures.All)
+                            if (on is { } value)
                             {
-                                var on = visibility.IsVisible(facility.Id, feature, DateTimeOffset.UtcNow);
-                                <StatusChip Tone="@(on ? StatusTone.Success : StatusTone.Neutral)"
-                                            Text="@($"{L[feature == FacilityFeatures.Website ? "FacilitySubscriptionWebsite" : "FacilitySubscriptionDisplays"]}: {L[on ? "FacilitySubscriptionOn" : "FacilitySubscriptionOff"]}")" />
+                                <StatusChip Tone="@(value ? StatusTone.Success : StatusTone.Neutral)"
+                                            Text="@($"{L[key]}: {L[value ? "FacilitySubscriptionOn" : "FacilitySubscriptionOff"]}")" />
                             }
                         }
                     </div>
@@ -93,9 +88,36 @@
                 }
                 @if (_canTiming)
                 {
-                    <StatTile Class="vt-span-3" Label="@L["AdminTimingGroup"]" Loading="_timing is null && _timingError is null" TestId="overview-tile-timing"
+                    <StatTile Class="vt-span-3" Label="@L["AdminTimingGroup"]" Loading="(_overview is null && !_overviewFailed) || (_timing is null && _timingError is null)" TestId="overview-tile-timing"
                               Value="@TimingValue" Tone="@TimingTone" Caption="@TimingCaption" />
                 }
+
+                <section class="vt-card vt-span-12" data-testid="overview-attention">
+                    <div class="vt-card-head"><h2>@L["OverviewNeedsAttention"]</h2></div>
+                    @if (_overviewFailed) { <ErrorState Message="@L["OverviewLoadFailed"]" OnRetry="LoadOverview" /> }
+                    else if (_overview is null) { <MudSkeleton /> }
+                    else if (_overview.Attention.Count == 0)
+                    {
+                        <div class="vt-overview-calm"><MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" Color="Color.Success" /><span>@L["OverviewNothingNeedsAttention"]</span></div>
+                    }
+                    else
+                    {
+                        <ul class="vt-overview-attention">
+                            @foreach (var item in _overview.Attention)
+                            {
+                                <li data-testid="@($"attention-{item.Kind}")">
+                                    <StatusChip Tone="@AttentionTone(item.Severity)" State="@item.Severity.ToString()" Text="@L[$"AttentionSeverity_{item.Severity}"]" />
+                                    @if (item.Href is { } href) { <a href="@href">@AttentionText(item)</a> }
+                                    else { <span>@AttentionText(item)</span> }
+                                </li>
+                            }
+                        </ul>
+                    }
+                    @if (_overview?.FailedSections.Count > 0)
+                    {
+                        <div class="vt-muted vt-small">@L["OverviewSectionsFailed"]</div>
+                    }
+                </section>
 
                 @if (_canActivity)
                 {
@@ -299,7 +321,8 @@
     private string? _timingError;
     private int? _transpondersSeen;
     private bool _transpondersSeenFailed;
-    private FacilityData.FacilityVisibilitySnapshot? _visibility;
+    private FacilityOverviewView? _overview;
+    private bool _overviewFailed;
     private DateTimeOffset? _sportSince;
     private int? _dernies;
     private IReadOnlyList<VeloTime.Module.Displays.Interface.Data.DisplaySummaryDTO>? _displays;
@@ -373,9 +396,9 @@
         _canNotices = access.OnFacility(AccessPermissions.NotificationsManage, facility);
         _canModerate = access.OnFacility(AccessPermissions.EntriesModerate, facility);
         _canAccess = access.OnFacility(AccessPermissions.AccessManage, facility);
-        _timing = null; _timingError = null; _transpondersSeen = null; _transpondersSeenFailed = false; _visibility = null; _sportSince = null;
+        _timing = null; _timingError = null; _transpondersSeen = null; _transpondersSeenFailed = false; _sportSince = null;
         _today = null; _todayFailed = false; _series = null; _seriesFailed = false; _heatmap = null; _heatmapFailed = false;
-        _dernies = null; _displays = null; _notices = null; _grants = null; _invites = null;
+        _dernies = null; _displays = null; _notices = null; _grants = null; _invites = null; _overview = null; _overviewFailed = false;
         StateHasChanged();
 
         await Task.WhenAll(
@@ -387,35 +410,26 @@
             }),
             Card(_canActivity, LoadSeries),
             Card(_canActivity, LoadHeatmap),
-            Card(_canTranspondersSeen, async () =>
-            {
-                try { _transpondersSeen = (await TranspondersSeen.ListAsync(facility, 7, token)).Count; }
-                catch (Exception) when (!token.IsCancellationRequested) { _transpondersSeenFailed = true; }
-            }),
-            Card(_canManageFacility, async () =>
-            {
-                await Quiet(async () => _visibility = await Infrastructure.GetFacilityVisibilityAsync(token), token);
-                var now = DateTimeOffset.UtcNow;
-                // The assignment in force now; an open start (the seeded default) has no "since".
-                await Quiet(async () => _sportSince = (await Infrastructure.GetFacilitySportsAsync(facility, token))
-                    .Where(sport => (sport.ValidFromUtc is null || sport.ValidFromUtc <= now) && (sport.ValidToUtc is null || sport.ValidToUtc > now))
-                    .Select(sport => sport.ValidFromUtc).FirstOrDefault(), token);
-                await Quiet(async () => _dernies = (await Dernies.ListAsync(facility, token)).Count, token);
-            }),
-            Card(_canDisplays, () => Quiet(async () => _displays = (await Displays.ListAsync(facility, token))
-                .OrderBy(display => display.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), token, () => _displays = [])),
-            Card(_canNotices, () => Quiet(async () =>
-            {
-                var now = DateTimeOffset.UtcNow;
-                _notices = (await Notices.AdministrationAsync(token))
-                    .Where(notice => notice.FacilityId == facility && notice.StartsAtUtc <= now && (notice.EndsAtUtc is null || notice.EndsAtUtc > now))
-                    .OrderBy(notice => notice.EndsAtUtc ?? DateTimeOffset.MaxValue).ToList();
-            }, token, () => _notices = [])),
-            Card(_canAccess, async () =>
-            {
-                await Quiet(async () => _grants = (await AccessAdministration.ListGrantsAsync(AccessObjectTypes.Facility, facility, false, token)).Count, token);
-                await Quiet(async () => _invites = (await AccessAdministration.ListInvitesAsync(AccessObjectTypes.Facility, facility, token)).Count, token);
-            }));
+            Card(true, LoadOverview));
+    }
+
+    /// <summary>Header, counts and Needs attention in one BFF call; each section is null when not allowed or failed.</summary>
+    private async Task LoadOverview()
+    {
+        if (_facilityId is not { } facility) return;
+        var token = _cards?.Token ?? _lifetime.Token;
+        _overviewFailed = false;
+        try { _overview = await OverviewService.GetAsync(facility, token); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) { _overviewFailed = true; }
+        _sportSince = _overview?.SportSince;
+        _dernies = _overview?.DernyTransponders;
+        _transpondersSeen = _overview?.TranspondersSeen;
+        _transpondersSeenFailed = _overview?.TranspondersSeen is null;
+        _displays = _overview?.Displays ?? [];
+        _notices = _overview?.Notices ?? [];
+        _grants = _overview?.Grants;
+        _invites = _overview?.Invites;
     }
 
     private async Task Card(bool allowed, Func<Task> load)
@@ -424,13 +438,6 @@
         try { await load(); }
         catch (OperationCanceledException) { return; }
         await InvokeAsync(StateHasChanged);
-    }
-
-    /// <summary>Runs one read; a failure leaves the value unset (shown as "-") or calls <paramref name="failed"/>.</summary>
-    private static async Task Quiet(Func<Task> read, CancellationToken token, Action? failed = null)
-    {
-        try { await read(); }
-        catch (Exception) when (!token.IsCancellationRequested) { failed?.Invoke(); }
     }
 
     private async Task LoadTiming()
@@ -549,14 +556,25 @@
     private int LoopsOk => LoopStates.Count(state => state == LoopHealthState.Ok);
     private int AgentsOnline => _timing?.Installations.Count(installation => installation.Health == Timing.AgentHealth.Online) ?? 0;
 
-    /// <summary>Agents offline and loops not OK, the Timing tile's issue count.</summary>
-    private int Issues => _timing is null ? 0 :
-        _timing.Installations.Count(installation => installation.Health is Timing.AgentHealth.Offline or Timing.AgentHealth.Revoked)
-        + LoopStates.Count(state => state is not (LoopHealthState.Ok or LoopHealthState.NoStatus));
+    /// <summary>The Timing tile counts the Needs attention lines about agents and loops (the shared rules).</summary>
+    private IReadOnlyList<AttentionItem> TimingAttention => _overview?.Attention.Where(item => FacilityAttention.TimingKinds.Contains(item.Kind)).ToList() ?? [];
+    private int Issues => TimingAttention.Count(item => item.Severity != AttentionSeverity.Info);
 
-    private string? TimingValue => _timingError is not null ? "-" : _timing is null ? null
+    private string? TimingValue => _overviewFailed || _timingError is not null ? "-" : _overview is null || _timing is null ? null
         : Issues == 0 ? L["OverviewAllOk"].Value : Issues == 1 ? L["OverviewOneIssue"].Value : L["OverviewIssues", Issues].Value;
-    private StatusTone TimingTone => _timing is null ? StatusTone.Neutral : Issues == 0 ? StatusTone.Success : StatusTone.Warning;
+    private StatusTone TimingTone => _overview is null ? StatusTone.Neutral
+        : TimingAttention.Any(item => item.Severity == AttentionSeverity.Error) ? StatusTone.Error : Issues == 0 ? StatusTone.Success : StatusTone.Warning;
+
+    private string AttentionText(AttentionItem item) => item.Kind == FacilityAttention.LoopState
+        ? L["Attention_LoopState", item.Subject, L[$"LoopHealthState{item.State}"]].Value
+        : L[$"Attention_{item.Kind}", item.Subject, item.Count.ToString(Display.NumberCulture)].Value;
+
+    private static StatusTone AttentionTone(AttentionSeverity severity) => severity switch
+    {
+        AttentionSeverity.Error => StatusTone.Error,
+        AttentionSeverity.Warning => StatusTone.Warning,
+        _ => StatusTone.Info
+    };
     private string? TimingCaption => _timing is null ? null : L["OverviewTimingCaption", AgentsOnline, _timing.Installations.Count, LoopsOk, LoopStates.Count].Value;
 
     private string AgentLine(Timing.LoopHealthInstallation installation)

@@ -2029,4 +2029,19 @@
   <data name="OverviewVsLastWeek" xml:space="preserve"><value>{0} mot forrige {1}</value></data>
   <data name="OverviewSessionsAndRideTime" xml:space="preserve"><value>{0} økter · {1} på banen</value></data>
   <data name="OverviewHoursMinutes" xml:space="preserve"><value>{0} t {1} min</value></data>
+  <data name="OverviewNeedsAttention" xml:space="preserve"><value>Trenger oppmerksomhet</value></data>
+  <data name="OverviewNothingNeedsAttention" xml:space="preserve"><value>Ingenting trenger oppmerksomhet</value></data>
+  <data name="OverviewSectionsFailed" xml:space="preserve"><value>Noen deler av oversikten kunne ikke lastes; de vises som -.</value></data>
+  <data name="AttentionSeverity_Error" xml:space="preserve"><value>Feil</value></data>
+  <data name="AttentionSeverity_Warning" xml:space="preserve"><value>Advarsel</value></data>
+  <data name="AttentionSeverity_Info" xml:space="preserve"><value>Info</value></data>
+  <data name="Attention_AgentOffline" xml:space="preserve"><value>{0} er frakoblet mens det er utøvere på banen</value></data>
+  <data name="Attention_AgentIdle" xml:space="preserve"><value>{0} sender ingen passeringer mens det er utøvere på banen</value></data>
+  <data name="Attention_LoopState" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="Attention_LoopNoPassings" xml:space="preserve"><value>{0}: ingen passeringer mens de andre sløyfene har det</value></data>
+  <data name="Attention_EnrollmentPending" xml:space="preserve"><value>{0} er ikke registrert ennå</value></data>
+  <data name="Attention_EnrollmentExpiring" xml:space="preserve"><value>Registreringskoden for {0} går ut innen et døgn</value></data>
+  <data name="Attention_LowBattery" xml:space="preserve"><value>{1} transpondere ble lest med lavt batteri i siste økt</value></data>
+  <data name="Attention_DisplaysSubscriptionOff" xml:space="preserve"><value>{1} infoskjermer, men abonnementet på infoskjermer er av</value></data>
+  <data name="Attention_Recompute" xml:space="preserve"><value>Statistikken beregnes på nytt ({1} i kø)</value></data>
 </root>

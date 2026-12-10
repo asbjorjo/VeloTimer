@@ -200,6 +200,7 @@ builder.Services.AddScoped<ILoopHealthAdministrationService, LoopHealthAdministr
 builder.Services.AddScoped<ITranspondersSeenService, TranspondersSeenService>();
 builder.Services.AddScoped<IDernyTransponderService, DernyTransponderService>();
 builder.Services.AddScoped<IFacilityActivityService, FacilityActivityService>();
+builder.Services.AddScoped<IFacilityOverviewService, FacilityOverviewService>();
 builder.Services.AddScoped<IAdminLookupService, AdminLookupService>();
 builder.Services.AddScoped<ITimingService, TimingService>();
 builder.AddWebUiNotifications();

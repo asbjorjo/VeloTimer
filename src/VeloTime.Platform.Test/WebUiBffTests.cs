@@ -591,7 +591,7 @@ public sealed partial class WebUiBffTests
     private static async Task<WebApplication> CreateAppAsync(IStatisticsService? statistics = null, IStatisticsAdministrationService? administration = null, IInfrastructureAdministrationService? infrastructure = null, IAuthDebugService? authDebug = null,
         ITransponderManagementService? transponders = null, ITransponderOwnerService? owners = null,
         ITransponderStatusService? status = null, VeloTime.Module.Profiles.Client.IProfilesClient? profiles = null, IAdminLookupService? lookups = null,
-        VeloTime.Module.Statistics.Client.IStatisticsClient? statisticsClient = null)
+        VeloTime.Module.Statistics.Client.IStatisticsClient? statisticsClient = null, Action<IServiceCollection>? configure = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -601,6 +601,7 @@ public sealed partial class WebUiBffTests
         builder.Services.AddTransient<TestCookieEvents>();
         AddBffServices(builder.Services, statistics, administration, infrastructure, authDebug, transponders, owners, status, profiles, lookups);
         if (statisticsClient is not null) builder.Services.AddSingleton(statisticsClient);
+        configure?.Invoke(builder.Services);
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
