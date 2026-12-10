@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.7.0-alpha.0"></a>
+## [2.7.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.0) (2026-12-10)
+
+### Features
+
+* **statistics:** store riders' date of birth instead of birth year ([#407](https://www.github.com/asbjorjo/VeloTimer/issues/407)) ([7ee8b36](https://www.github.com/asbjorjo/VeloTimer/commit/7ee8b3619cd20293649532f42660a0af4a80ceef))
+
 <a name="2.6.0"></a>
 ## [2.6.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.0) (2026-12-10)
 
