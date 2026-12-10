@@ -29,7 +29,7 @@
         </MudTabPanel>
         <MudTabPanel Text="@L["AccountTabPrivacy"]" ID="@("privacy")">
             <RankingProfileSettings />
-            <CoachAccessSettings />
+            <CoachAccessSettings ShowCoaching="false" />
         </MudTabPanel>
         <MudTabPanel Text="@L["AccountTabSecurity"]" ID="@("security")">
             <PageSection Title="@L["ChangePassword"]" Subtitle="@L["SecurityPasswordHelp"]" TestId="security">

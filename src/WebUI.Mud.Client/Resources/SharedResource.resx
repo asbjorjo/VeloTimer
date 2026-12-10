@@ -70,7 +70,7 @@
   <data name="MySessionsEmpty_Skating" xml:space="preserve"><value>No sessions yet. Skate with your transponder and your sessions show up here.</value></data>
   <data name="PersonalLapCount_Skating" xml:space="preserve"><value>Laps skated</value></data>
   <data name="RidersICoachTitle_Skating" xml:space="preserve"><value>Skaters I coach</value></data>
-  <data name="RidersICoachHelp_Skating" xml:space="preserve"><value>Skaters who invited you as their coach. Their sessions are under My sessions.</value></data>
+  <data name="RidersICoachHelp_Skating" xml:space="preserve"><value>Skaters who invited you as their coach, and since when. Stop coaching ends your access.</value></data>
   <data name="RidersICoachEmpty_Skating" xml:space="preserve"><value>You do not coach any skaters.</value></data>
   <data name="AboutVeloTimeSubtitle_Skating" xml:space="preserve"><value>Timing and statistics for speed skaters, coaches and ice rinks.</value></data>
   <data name="LiveSquadRiders_Skating" xml:space="preserve"><value>Skaters</value></data>
@@ -1631,7 +1631,7 @@
   <data name="CoachInviteRevoke" xml:space="preserve"><value>Withdraw</value></data>
   <data name="CoachInviteRevokedNotice" xml:space="preserve"><value>Invite withdrawn.</value></data>
   <data name="RidersICoachTitle" xml:space="preserve"><value>Riders I coach</value></data>
-  <data name="RidersICoachHelp" xml:space="preserve"><value>Riders who invited you as their coach. Their sessions are under My sessions.</value></data>
+  <data name="RidersICoachHelp" xml:space="preserve"><value>Riders who invited you as their coach, and since when. Stop coaching ends your access.</value></data>
   <data name="RidersICoachEmpty" xml:space="preserve"><value>You do not coach any riders.</value></data>
   <data name="CoachViewSessions" xml:space="preserve"><value>View sessions</value></data>
   <data name="CoachLeave" xml:space="preserve"><value>Stop coaching</value></data>
@@ -2044,4 +2044,15 @@
   <data name="Attention_LowBattery" xml:space="preserve"><value>{1} transponders read with a low battery in their last session</value></data>
   <data name="Attention_DisplaysSubscriptionOff" xml:space="preserve"><value>{1} info screens, but the Info screens subscription is off</value></data>
   <data name="Attention_Recompute" xml:space="preserve"><value>Statistics are being recomputed ({1} queued)</value></data>
+  <data name="CoachingTitle" xml:space="preserve"><value>Coaching</value></data>
+  <data name="CoachingSubtitle" xml:space="preserve"><value>The riders you coach, who is on track and how much they rode this week</value></data>
+  <data name="CoachingLoadFailed" xml:space="preserve"><value>The riders you coach could not be loaded.</value></data>
+  <data name="CoachingEmptyHelp" xml:space="preserve"><value>A rider makes you their coach by sending you an invite link from their account settings.</value></data>
+  <data name="CoachingLastRide" xml:space="preserve"><value>Last ride</value></data>
+  <data name="CoachOpenOverview" xml:space="preserve"><value>Open overview</value></data>
+  <data name="CoachRiderOverviewSubtitle" xml:space="preserve"><value>Rider you coach. You see what they see, and cannot change anything.</value></data>
+  <data name="CoachingSubtitle_Skating" xml:space="preserve"><value>The skaters you coach, who is on the ice and how far they skated this week</value></data>
+  <data name="CoachingLoadFailed_Skating" xml:space="preserve"><value>The skaters you coach could not be loaded.</value></data>
+  <data name="CoachingEmptyHelp_Skating" xml:space="preserve"><value>A skater makes you their coach by sending you an invite link from their account settings.</value></data>
+  <data name="CoachRiderOverviewSubtitle_Skating" xml:space="preserve"><value>Skater you coach. You see what they see, and cannot change anything.</value></data>
 </root>

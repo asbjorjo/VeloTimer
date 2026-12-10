@@ -1,4 +1,5 @@
 @page "/me/personal-bests"
+@page "/coach/riders/{RiderId:guid}/personal-bests"
 @attribute [Authorize]
 @inherits PresentationComponentBase
 @using VeloTime.Module.Statistics.Interface.Data
@@ -110,7 +111,8 @@
 </MudContainer>
 
 @code {
-    [Parameter, SupplyParameterFromQuery(Name = RiderSessionRoutes.RiderQuery)] public string? RiderQuery { get; set; }
+    /// <summary>The coached rider under <c>/coach/riders/{RiderId}/...</c>, or null for the signed-in rider.</summary>
+    [Parameter] public Guid? RiderId { get; set; }
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private readonly CancellationTokenSource _lifetime = new();
@@ -128,10 +130,10 @@
 
     private string RiderName => _coached.FirstOrDefault(r => r.Id == _rider)?.Name ?? L["CoachRiderUnnamed"];
 
-    /// <summary>Loads on first render and again when <c>?rider=</c> changes (the coach switcher navigates).</summary>
+    /// <summary>Loads on first render and again when the rider in the path changes (the coach switcher navigates).</summary>
     protected override async Task OnParametersSetAsync()
     {
-        var rider = RiderSessionRoutes.ParseRider(RiderQuery);
+        var rider = RiderId;
         if (_loaded && rider == _rider) return;
         _rider = rider;
         if (!_loaded)

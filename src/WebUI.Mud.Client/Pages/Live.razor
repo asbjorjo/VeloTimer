@@ -1,4 +1,5 @@
 @page "/me/live"
+@page "/coach/riders/{RiderId:guid}/live"
 @attribute [Authorize]
 @inherits PresentationComponentBase
 @using System.Globalization
@@ -105,7 +106,8 @@
 </MudContainer>
 
 @code {
-    [Parameter, SupplyParameterFromQuery(Name = RiderSessionRoutes.RiderQuery)] public string? RiderQuery { get; set; }
+    /// <summary>The coached rider under <c>/coach/riders/{RiderId}/...</c>, or null for the signed-in rider.</summary>
+    [Parameter] public Guid? RiderId { get; set; }
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     public const string ModulePath = "./live.js";
@@ -150,10 +152,10 @@
         ? RiderSessionFormat.Span(TimeSpan.FromSeconds(Math.Max(0, Math.Floor((DateTimeOffset.UtcNow - last).TotalSeconds))))
         : "-";
 
-    /// <summary>Picks up <c>?rider=</c> (the coach switcher navigates) and restarts the stream when it changes.</summary>
+    /// <summary>Picks up the rider in the path (the coach switcher navigates) and restarts the stream when it changes.</summary>
     protected override async Task OnParametersSetAsync()
     {
-        var rider = RiderSessionRoutes.ParseRider(RiderQuery);
+        var rider = RiderId;
         var changed = rider != _rider;
         _rider = rider;
         if (!_coachLoaded || (rider is { } selected && _coached.All(r => r.Id != selected)))
