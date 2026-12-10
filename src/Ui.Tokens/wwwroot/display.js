@@ -1,4 +1,4 @@
-// Info screen driver for /display/{slug} (docs/info-screens-plan.md, "Screens, refresh and preview").
+// Info screen driver for /d/{slug} (docs/info-screens-plan.md, "Screens, refresh and preview").
 // No framework and no cookies: polls the current page's HTML fragment with an ETag and swaps it in only when it
 // changed, rotates pages on their durations, keeps the last content and shows "offline since" when the network
 // drops (retrying with backoff up to 60 s), reloads after an admin saves (new display version), when the display
@@ -11,7 +11,7 @@ export const MaximumBackoffMs = 60_000;
 export const NightlyReloadHour = 3;
 export const RequestTimeoutMs = 10_000;
 export const DefaultPageSeconds = 15;
-/** Header on every VeloTime /display/{slug} answer, including its 402, 404 and 503 pages. */
+/** Header on every VeloTime /d/{slug} answer, including its 402, 404 and 503 pages. */
 export const MarkerHeader = "X-VeloTime-Display";
 /** Problem code of a frame 404 for an unknown or disabled display (DisplayErrorCodes.NotFound). */
 export const NotFoundCode = "displays.not_found";
@@ -155,7 +155,7 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
         if (reloading) return;
         reloading = true;
         let answers = false;
-        try { answers = screenAnswers(await request(`/display/${encodeURIComponent(slug)}`)); } catch { answers = false; }
+        try { answers = screenAnswers(await request(`/d/${encodeURIComponent(slug)}`)); } catch { answers = false; }
         if (answers) { reloaded = true; reload(); return; }
         reloading = false;
         markOffline();

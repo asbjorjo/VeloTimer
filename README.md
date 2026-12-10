@@ -439,14 +439,14 @@ identical to `velotime-tokens.css`. The library is packed and published with the
 
 ### Info screens
 
-`/display/{slug}` renders a facility info screen as one static HTML document (no Blazor circuit, app shell,
+`/d/{slug}` renders a facility info screen as one static HTML document (no Blazor circuit, app shell,
 cookie banner or cookies), in the display's language and theme, with page 0 inline so it shows without script.
 `display.js` (in the design tokens library, served at `/_content/VeloTime.Ui.Tokens/display.js`) polls `GET /bff/displays/{slug}/frame?page={n}` every `refreshSeconds` with `If-None-Match`
 and swaps the frame only on 200, rotates pages on their durations, keeps the last content with an "offline since"
 marker during outages (retrying with backoff up to 60 s; while offline it rotates only through frames it has
 cached), and reloads after a save (`X-Display-Version`), when the frame answers VeloTime's own 404
 (`application/problem+json` with `code` `displays.not_found`) and once a night between 03:00 and 04:00 display
-time. Any other 404 counts as an outage. Before reloading it probes `GET /display/{slug}` and reloads only on a 200 or
+time. Any other 404 counts as an outage. Before reloading it probes `GET /d/{slug}` and reloads only on a 200 or
 a 404 carrying `X-VeloTime-Display: 1` (set on the screen document and its 404 and 503 pages); otherwise it keeps the
 last content, shows offline and tries again on a later poll, so a proxy error page never replaces the screen. The other anonymous BFF reads are `GET /bff/displays/{slug}/content`
 (the Displays content JSON and ETag passed through, 304 on a match) and `GET /bff/displays/assets/{id}` (asset bytes
@@ -458,18 +458,21 @@ Displays outage on first load is a 503 page that retries after 30 s. See
 `WebUI.Mud.Client/Components/Displays`; `node --test src/VeloTime.Platform.Test/DisplayScreen.test.mjs` (run in CI)
 covers the script's timing rules and its poll, rotation and reload loop.
 
-**Basic screens.** Kiosk browsers that do not run JavaScript use `/display/{slug}/basic`: the server renders one page
+**Basic screens.** Kiosk browsers that do not run JavaScript use `/d/{slug}/b`: the server renders one page
 as a complete document with no `<script>` and a `<meta http-equiv="refresh">` to the next page,
-`/display/{slug}/basic/{page}` (page 0 is `/display/{slug}/basic`; pages 0–19 as for frames, wrapping around the
+`/d/{slug}/b/{page}` (page 0 is `/d/{slug}/b`; pages 0–19 as for frames, wrapping around the
 page count, 400 outside that range). Each page shows for its own duration when the display has several pages, else the
 page reloads itself after `refreshSeconds`; every reload fetches fresh data. The clock shows the render time (HH:mm,
 it does not tick) and "Updated" the composition time. Headers, CSP, `no-cache`, the `X-VeloTime-Display` marker and
 the absence of cookies match the script screen; the 404 and 503 pages of a basic URL refresh back to
-`/display/{slug}/basic`. There is no offline marker: a failed reload shows whatever the browser shows, as v1 did. For
+`/d/{slug}/b`. There is no offline marker: a failed reload shows whatever the browser shows, as v1 did. For
 engines without container queries, every container-unit size in `velotime-display.css` (src/Ui.Tokens) is preceded by the same value in
 viewport units (the screen document's frame is the viewport), custom properties and `var()` declarations take
 container units only under `@supports (width: 1cqmin)`, and portrait screens stack columns with a
 `@media (max-aspect-ratio: 999/1000)` rule scoped to `.vt-display-screen`; the admin preview keeps container units.
+Screen addresses are short because TVs have clumsy on-screen keyboards. The earlier addresses `/display/{slug}`,
+`/display/{slug}/basic` and `/display/{slug}/basic/{page}` answer a 302 redirect (query string kept, not permanent so a rollback cannot strand a TV) to the
+short ones, so screens set up before the change keep working.
 The editor's General tab shows the basic address with a copy button and an "Open basic screen" link, and the list's
 row actions can open it.
 
@@ -493,10 +496,10 @@ BFF routes under `/api/admin/displays` (same paths and bodies as the API, antifo
 **Dev seeds.** Bootstrap (AppHost `seed`, or the `velotime` chart with `bootstrap.enabled`, which runs it as a hook after all
 schema migrations) adds three enabled Norwegian screens for Sola Arena in `Europe/Oslo` that recreate the v1 screens,
 each only when its slug is absent, so admin edits survive later runs:
-`/display/sola-laps` shows the 35 latest Lap results (time and speed);
-`/display/sola-records` rotates five pages every 12 s (all time, today, this month, season and previous season), each
+`/d/sola-laps` shows the 35 latest Lap results (time and speed);
+`/d/sola-records` rotates five pages every 12 s (all time, today, this month, season and previous season), each
 with the top 5 for Lap, 200m and 4000m and the top 3 lap totals ("Rundejeger"; v1's 3000m table does not fit the four
-panel slots); and `/display/sola-lap-challenge` shows the top 24 lap totals in two columns, like v1's Sola 300, over
+panel slots); and `/d/sola-lap-challenge` shows the top 24 lap totals in two columns, like v1's Sola 300, over
 a custom period for the Christmas window, 24–31 December in Oslo (from 24 December 00:00 to 1 January 00:00): this
 year's from July, last year's before July. The screen shows zeros until the window opens; an admin can change the
 period in the editor.

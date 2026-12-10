@@ -31,7 +31,7 @@ time format (default)**, `2026-11-30` (ISO 8601), `30.11.2026`, `30/11/2026` or
 `dd/MM/yyyy` or `MM/dd/yyyy`. `ClockFormat.WithDateFormat` sets the culture's short
 date pattern (quoting `/`), so "d", "g", "G", date pickers and chart date labels
 follow it; written dates with month names ("D") keep the culture's wording.
-Signed out, the clock and date format follow the culture. Info screens (`/display/{slug}`)
+Signed out, the clock and date format follow the culture. Info screens (`/d/{slug}`)
 are facility-wide and keep their own fixed 24-hour clock.
 
 Named zones are searchable by IANA ID and catalogue label. Failed saves retain

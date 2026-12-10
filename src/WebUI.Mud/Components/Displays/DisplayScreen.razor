@@ -6,7 +6,7 @@
 @* The whole info-screen document: no app shell, notification bell, cookie banner, Blazor or MudBlazor script.
    Rendered by DisplayScreenEndpoints with HtmlRenderer; page 0 is in the initial HTML, so it works without script.
    display.js reads the data-* attributes on #vt-display-screen to poll, rotate and reload.
-   Basic mode (/display/{slug}/basic, for kiosk browsers without JavaScript) renders the requested page with no script and a
+   Basic mode (/d/{slug}/b, for kiosk browsers without JavaScript) renders the requested page with no script and a
    meta refresh to the next page instead. *@
 <html lang="@Format.LanguageTag" class="vt-display-document vt-display-theme-@DisplayFormat.Code(Content.Theme)">
 <head>
