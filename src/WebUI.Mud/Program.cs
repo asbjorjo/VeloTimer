@@ -255,5 +255,6 @@ app.MapDisplayAdministrationBffEndpoints();
 app.MapAccessBffEndpoints();
 app.MapLanguageSelectionEndpoints();
 app.MapCookieConsentEndpoints();
+app.MapLegacyRiderRouteEndpoints();
 
 app.Run();

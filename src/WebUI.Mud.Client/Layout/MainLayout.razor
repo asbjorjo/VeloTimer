@@ -35,7 +35,7 @@
         <nav class="d-none d-md-flex gap-1" aria-label="@L["MainNavigation"]">
             <MudButton Href="./" Class="@AreaClass(AppArea.Results)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.Results)">@L["AreaResults"]</MudButton>
             <AuthorizeView>
-                <MudButton Href="me" Class="@AreaClass(AppArea.MyRiding)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.MyRiding)">@L[Site.Key("AreaMyRiding")]</MudButton>
+                <MudButton Href="@RiderRoutes.Overview" Class="@AreaClass(AppArea.MyRiding)" Color="Color.Inherit" aria-current="@AreaCurrent(AppArea.MyRiding)">@L[Site.Key("AreaMyRiding")]</MudButton>
             </AuthorizeView>
             @if (_canAdminister)
             {
@@ -72,12 +72,9 @@
                             <span class="vt-account-menu-name">@DisplayName(auth.User)</span>
                         </div>
                         <MudDivider />
-                        <MudMenuItem Href="profile" Icon="@Icons.Material.Filled.AccountCircle">@L["AccountTitle"]</MudMenuItem>
-                        <MudMenuItem Href="me" Icon="@Icons.Material.Filled.Dashboard">@L[Site.Key("AreaMyRiding")]</MudMenuItem>
-                        <MudMenuItem Href="live" Icon="@Icons.Material.Filled.Timer">@L["LiveTitle"]</MudMenuItem>
-                        <MudMenuItem Href="sessions" Icon="@Icons.Material.Filled.DirectionsBike">@L["MySessions"]</MudMenuItem>
-                        <MudMenuItem Href="personal-bests" Icon="@Icons.Material.Filled.EmojiEvents">@L["PersonalBestsTitle"]</MudMenuItem>
-                        <MudMenuItem Href="transponders" Icon="@Icons.Material.Filled.Sensors">@L["MyTransponders"]</MudMenuItem>
+                        <MudMenuItem Href="@RiderRoutes.Overview" Icon="@Icons.Material.Filled.Dashboard">@L[Site.Key("AreaMyRiding")]</MudMenuItem>
+                        <MudMenuItem Href="@RiderRoutes.Transponders" Icon="@Icons.Material.Filled.Sensors">@L["MyTransponders"]</MudMenuItem>
+                        <MudMenuItem Href="@RiderRoutes.Account" Icon="@Icons.Material.Filled.Settings">@L["MeAccountSettings"]</MudMenuItem>
                         <MudDivider />
                         <form action="authentication/logout" method="post">
                             <AntiforgeryToken />
@@ -175,11 +172,10 @@
     ];
     private static readonly IReadOnlyList<SectionLink> MyRidingLinks =
     [
-        new("me", "MeOverview", NavLinkMatch.All),
-        new("live", "LiveTitle", NavLinkMatch.Prefix),
-        new("sessions", "MySessions", NavLinkMatch.Prefix),
-        new("personal-bests", "PersonalBestsTitle", NavLinkMatch.Prefix),
-        new("transponders", "MyTransponders", NavLinkMatch.Prefix),
+        new(RiderRoutes.Overview, "MeOverview", NavLinkMatch.All),
+        new(RiderRoutes.Sessions, "MySessions", NavLinkMatch.Prefix),
+        new(RiderRoutes.PersonalBests, "PersonalBestsTitle", NavLinkMatch.Prefix),
+        new(RiderRoutes.Live, "LiveTitle", NavLinkMatch.Prefix),
     ];
     private static readonly (string Policy, string Home)[] AdminHomes =
     [

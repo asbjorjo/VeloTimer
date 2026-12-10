@@ -15,12 +15,10 @@
         <MudNavLink Href="hall-of-fame" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.WorkspacePremium">@L["HallOfFame"]</MudNavLink>
         <AuthorizeView>
             <div class="vt-rail-heading">@L[Site.Key("AreaMyRiding")]</div>
-            <MudNavLink Href="me" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">@L["MeOverview"]</MudNavLink>
-            <MudNavLink Href="live" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Timer">@L["LiveTitle"]</MudNavLink>
-            <MudNavLink Href="sessions" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.DirectionsBike">@L["MySessions"]</MudNavLink>
-            <MudNavLink Href="personal-bests" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.EmojiEvents">@L["PersonalBestsTitle"]</MudNavLink>
-            <MudNavLink Href="transponders" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Sensors">@L["MyTransponders"]</MudNavLink>
-            <MudNavLink Href="profile" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AccountCircle">@L["AccountTitle"]</MudNavLink>
+            <MudNavLink Href="@RiderRoutes.Overview" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">@L["MeOverview"]</MudNavLink>
+            <MudNavLink Href="@RiderRoutes.Sessions" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.DirectionsBike">@L["MySessions"]</MudNavLink>
+            <MudNavLink Href="@RiderRoutes.PersonalBests" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.EmojiEvents">@L["PersonalBestsTitle"]</MudNavLink>
+            <MudNavLink Href="@RiderRoutes.Live" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Timer">@L["LiveTitle"]</MudNavLink>
         </AuthorizeView>
     }
     <AuthorizeView Context="signedIn"><Authorized>
@@ -29,6 +27,8 @@
     @{ var access = FacilityAccess.For(signedIn.User); }
     @if (access.Satisfies(AdministrationPolicies.FacilityOverview))
     {
+        @* In the phone drawer the admin Overview follows My riding's Overview; the heading tells them apart. *@
+        @if (ShowAll) { <div class="vt-rail-heading">@L["AreaAdmin"]</div> }
         <MudNavLink Href="admin" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.SpaceDashboard">@L["AdminOverviewTitle"]</MudNavLink>
     }
     @if (FacilityPolicies.Any(access.Satisfies))
@@ -93,6 +93,7 @@
             </div>
         </div>
         <AuthorizeView>
+            <MudNavLink Href="@RiderRoutes.Account" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Settings">@L["MeAccountSettings"]</MudNavLink>
             <form action="authentication/logout" method="post" class="vt-drawer-signout">
                 <AntiforgeryToken />
                 <input type="hidden" name="ReturnUrl" value="@NavigationManager.ToBaseRelativePath(NavigationManager.Uri)" />

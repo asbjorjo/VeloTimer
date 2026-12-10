@@ -249,7 +249,8 @@ switch). The live banner refreshes on its own every 30 s.
    where they are. Localized strings in both resx files and a What's new item.
 2. **Move under /me** (WebUI): new routes for sessions, personal bests, live, transponders and account; admin
    transponder status route; server redirects and the old-link test; account menu and drawer trimmed;
-   `AppAreas` updated.
+   `AppAreas` updated. Until phase 3, a coach's view keeps `?rider=` on the `/me` routes and `/live/squad` stays put;
+   the account menu holds My riding, My transponders and Account settings.
 3. **Coaching area** (WebUI, BFF): `/coach`, `/coach/live`, `/coach/riders/{id}/...` with the rider overview;
    `?rider=` redirects; invite continue URL; "Riders I coach" off Account → Privacy.
 

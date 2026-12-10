@@ -1,4 +1,4 @@
-@page "/sessions/{Id:guid}"
+@page "/me/sessions/{Id:guid}"
 @attribute [Authorize]
 @inherits PresentationComponentBase
 @using VeloTime.Module.Statistics.Interface.Data
@@ -15,7 +15,7 @@
         <PageHeader Title="@L["SessionTitle"]" Breadcrumbs="@Crumbs(L["SessionTitle"])" />
         <div data-testid="coach-forbidden">
             <EmptyState Title="@L["CoachNoAccess"]" Message="@L["CoachNoAccessHelp"]" Icon="@Icons.Material.Outlined.Lock">
-                <Action><MudButton Href="sessions" Variant="Variant.Outlined">@L["MySessions"]</MudButton></Action>
+                <Action><MudButton Href="@RiderRoutes.Sessions" Variant="Variant.Outlined">@L["MySessions"]</MudButton></Action>
             </EmptyState>
         </div>
     }
