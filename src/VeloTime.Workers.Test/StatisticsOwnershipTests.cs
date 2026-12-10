@@ -1,3 +1,4 @@
+using VeloTime.Module.Statistics.Interface.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
@@ -50,7 +51,7 @@ public sealed class StatisticsOwnershipTests
     }
 
     [Fact]
-    public async Task OwnershipChange_EvictsHistoryThenMarksEveryChangedPeriodDirty()
+    public async Task OwnershipChange_EvictsHistoryThenQueuesOneJobOverEveryChangedPeriod()
     {
         await using var database = await Database.CreateAsync();
         var before = database.Owner(0, null);
@@ -66,10 +67,12 @@ public sealed class StatisticsOwnershipTests
             NullLogger<TransponderOwnershipChangedHandler>.Instance);
         await handler.OnHandle(new(Guid.NewGuid(), database.TransponderId, [new(before, after), new(null, later)]), CancellationToken.None);
 
-        var requests = await database.Storage.Set<RecomputeRequest>().OrderBy(r => r.FromUtc).ToListAsync();
-        Assert.All(requests, r => Assert.Equal(database.TransponderId, r.TransponderId));
-        Assert.Equal([(Start, (DateTime?)null), (Start, Start.AddSeconds(10)), (Start.AddSeconds(20), null)],
-            requests.Select(r => (r.FromUtc!.Value, r.ToUtc)).Order().ToList());
+        // The worker recomputes a transponder's pending ranges as one, so one request spans every changed period.
+        var request = await database.Storage.Set<RecomputeRequest>().SingleAsync();
+        Assert.Equal((database.TransponderId, Start, (DateTime?)null), (request.TransponderId!.Value, request.FromUtc!.Value, request.ToUtc));
+        var job = await database.Storage.Set<RecomputeJob>().SingleAsync();
+        Assert.Equal((job.Id, RecomputeJobTrigger.TransponderOwnership, (Guid?)database.TransponderId, (int?)1),
+            (request.CausationId!.Value, job.Trigger, job.TransponderId, job.TotalTransponders));
         var reread = await history.GetOwnershipAsync(database.TransponderId,
             (_, _) => Task.FromResult(new List<TransponderOwnershipDTO> { after }), CancellationToken.None);
         Assert.Equal([after], reread);

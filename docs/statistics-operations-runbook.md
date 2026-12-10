@@ -94,6 +94,16 @@ What happens next:
 - Live passings are always claimed before bulk work, so a large recompute does not delay live results.
 - A job is *Completed* when none of its requests remain. *Retrying* counts transponders whose recompute failed and is waiting for its backoff, and the last error is shown.
 
+### System recompute jobs
+
+Every recompute the system queues after a change is a job too, shown on the same page with its reason under *Requested*: statistics configuration changes, course layout changes, facility sport changes, installations moved between facilities, transponder ownership changes, derny transponders added or removed, derny periods that moved during a configuration recompute, invalidated or restored results, and migrations. `trigger` names the reason and `causationId` what changed (configuration, event, transponder or result). Live and replayed passings are not jobs: follow them with the backlog tiles and the replay history.
+
+A migration that changes how results are derived queues its full recompute as a job: copy the SQL from `StatisticsRecomputeScheduler.MigrationJobSql("<MigrationName>", "<optional condition>")` into the migration (do not call it from the migration, so an applied migration never changes).
+
+### Overlapping requests
+
+Pending requests for the same transponder are recomputed in one step: the worker takes every due request of a transponder in its lane and recomputes the union of their ranges.
+
 ## Database size
 
 **Admin → Statistics → Database storage** (`/admin/statistics/storage`, Statistics admins) shows the database size and every application table with its heap, TOAST, index total and planner row estimate, largest first; select a table for its indexes. It reads `pg_database_size`, `pg_total_relation_size`, `pg_relation_size` and `pg_indexes_size` from the catalog, through `GET /api/statistics/admin/storage`, and is never cached. Use it before and after a replay or a full recompute to measure growth per passing; one synthetic year was ~29 GB of Statistics data (review 2026-12-01).

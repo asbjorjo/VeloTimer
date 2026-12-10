@@ -109,7 +109,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         {
             StatisticsRecomputeScheduler.Transponder(db, configured, null, null, RecomputeReason.Configuration);
             // A range-wide request: only the background scope expands it.
-            StatisticsRecomputeScheduler.All(db, RecomputeReason.Manual);
+            StatisticsRecomputeScheduler.All(db, RecomputeReason.Manual, null);
             await db.SaveChangesAsync();
         }
         await RecordAsync(live, 0);

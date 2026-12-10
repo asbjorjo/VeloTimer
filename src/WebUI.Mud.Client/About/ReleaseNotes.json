@@ -9,6 +9,11 @@
       },
       "items": [
         {
+          "audience": "admins",
+          "en": "Recompute statistics now lists every recompute the system starts on its own, with the reason: a changed statistics configuration, course layout or facility sport, a moved installation, a new transponder owner, a derny marked or removed, an invalidated result or a database update.",
+          "nb": "Beregn statistikk på nytt viser nå alle nye beregninger systemet starter selv, med årsaken: endret statistikkonfigurasjon, baneoppsett eller idrett for anlegget, en flyttet installasjon, ny eier av en transponder, en derny lagt til eller fjernet, et underkjent resultat eller en databaseoppdatering."
+        },
+        {
           "audience": "riders",
           "en": "Your ranking details now take your date of birth instead of only the year, under Account, Privacy. If you had set a birth year, it shows as 1 January of that year until you change it. Age groups still use the year you were born, and others never see your date of birth.",
           "nb": "Rangeringsopplysningene dine tar nå fødselsdatoen din i stedet for bare året, under Konto, Personvern. Hvis du hadde lagt inn fødselsår, vises det som 1. januar det året til du endrer det. Aldersklassene bruker fortsatt året du er født, og andre ser aldri fødselsdatoen din."
