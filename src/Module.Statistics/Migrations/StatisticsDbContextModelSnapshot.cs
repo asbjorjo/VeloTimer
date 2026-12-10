@@ -222,10 +222,6 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("completed_at_utc");
 
-                    b.Property<int>("CoveredTransponders")
-                        .HasColumnType("integer")
-                        .HasColumnName("covered_transponders");
-
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");

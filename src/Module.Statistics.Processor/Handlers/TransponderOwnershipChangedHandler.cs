@@ -35,11 +35,9 @@ public sealed class TransponderOwnershipChangedHandler(
         // One job over the span of every changed period: the worker recomputes a transponder's pending ranges as one.
         var from = ranges.Min(range => range.OwnedFrom).UtcDateTime;
         var to = ranges.Any(range => range.OwnedTo is null) ? (DateTime?)null : ranges.Max(range => range.OwnedTo!.Value).UtcDateTime;
-        await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
-        await StatisticsRecomputeScheduler.TransponderJobAsync(storage, message.TransponderId, from, to, RecomputeReason.Configuration,
-            new RecomputeCause(RecomputeJobTrigger.TransponderOwnership, message.EventId), cancellationToken);
+        StatisticsRecomputeScheduler.TransponderJob(storage, message.TransponderId, from, to, RecomputeReason.Configuration,
+            new RecomputeCause(RecomputeJobTrigger.TransponderOwnership, message.EventId));
         await storage.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
         storage.ChangeTracker.Clear();
         signal.Notify();
         logger.LogInformation("Ownership event {EventId} marked {Count} period(s) of transponder {TransponderId} dirty",

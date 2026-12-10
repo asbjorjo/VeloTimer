@@ -278,18 +278,20 @@ public sealed class StatisticsRecomputeService(
             ? await FacilityTranspondersAsync(facts, facility, cancellationToken)
             : await facts.Select(f => f.TransponderId).Distinct().ToListAsync(cancellationToken);
         var created = time.GetUtcNow().UtcDateTime;
-        // Transponders whose pending request already covers the range are skipped (and that request stays locked until
-        // this transaction commits): the worker would only recompute the same sessions again.
-        var queued = await StatisticsRecomputeScheduler.QueueTranspondersAsync(storage, transponders, request.FromUtc, request.ToUtc,
-            request.Reason, request.CausationId, created, cancellationToken);
-        var covered = transponders.Count - queued;
+        foreach (var transponder in transponders.Order())
+            storage.Add(new RecomputeRequest
+            {
+                TransponderId = transponder, FromUtc = request.FromUtc, ToUtc = request.ToUtc, Reason = request.Reason,
+                CausationId = request.CausationId, CreatedAtUtc = created
+            });
+        await storage.SaveChangesAsync(cancellationToken);
         await storage.Set<RecomputeRequest>().Where(r => r.Id == request.Id).ExecuteDeleteAsync(cancellationToken);
         if (request.CausationId is { } job)
-            await StatisticsOperations.MarkJobExpandedAsync(storage, job, queued, covered, created, cancellationToken);
+            await StatisticsOperations.MarkJobExpandedAsync(storage, job, transponders.Count, created, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         storage.ChangeTracker.Clear();
-        logger.LogInformation("Split {Reason} recompute request {RequestId} into {Count} transponder requests; " +
-            "{Covered} transponder(s) already had pending work covering the range", request.Reason, request.Id, queued, covered);
+        logger.LogInformation("Split {Reason} recompute request {RequestId} into {Count} transponder requests",
+            request.Reason, request.Id, transponders.Count);
         return true;
     }
 

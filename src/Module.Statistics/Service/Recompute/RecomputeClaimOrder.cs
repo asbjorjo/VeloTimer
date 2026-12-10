@@ -16,14 +16,6 @@ public static class RecomputeClaimOrder
     /// <summary>Lowest priority (replayed passings).</summary>
     public const int Lowest = 2;
 
-    /// <summary>The claim_priority the database derives from <paramref name="reason"/> (<see cref="PrioritySql"/>).</summary>
-    public static int Priority(Model.RecomputeReason reason) => reason switch
-    {
-        Model.RecomputeReason.Passing => Live,
-        Model.RecomputeReason.Replay => Lowest,
-        _ => Live + 1
-    };
-
     /// <summary>The inclusive claim_priority range a worker with this scope claims.</summary>
     public static (int Min, int Max) Range(RecomputeClaimScope scope) => scope switch
     {

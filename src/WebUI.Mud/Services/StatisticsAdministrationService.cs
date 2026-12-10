@@ -414,7 +414,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             throw new InvalidDataException("The statistics recompute job is invalid.");
         return new(job.Id, job.FromUtc, job.ToUtc, job.TransponderId, job.InstallationId, job.FacilityId,
             (Contracts.RecomputeJobTrigger)job.Trigger, job.CausationId, job.Note, job.RequestedByUserId,
-            job.CreatedAtUtc, (Contracts.RecomputeJobStatus)job.Status, job.TotalTransponders, job.CoveredTransponders,
+            job.CreatedAtUtc, (Contracts.RecomputeJobStatus)job.Status, job.TotalTransponders,
             job.RemainingTransponders, job.FailingTransponders, job.LastError, job.CompletedAtUtc);
     }
 

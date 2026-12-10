@@ -19,12 +19,7 @@ public enum RecomputeJobStatus
     /// <summary>Some of the job's transponders are still waiting or retrying.</summary>
     Running = 1,
     /// <summary>Every transponder in the job has been recomputed.</summary>
-    Completed = 2,
-    /// <summary>
-    /// Every transponder in the job already had recompute work waiting that covers the job's range, so the job queued
-    /// nothing of its own; that earlier work picks up the change when it runs.
-    /// </summary>
-    AlreadyQueued = 3
+    Completed = 2
 }
 
 /// <summary>What started a recompute job: an administrator, or a change the system recomputes after.</summary>
@@ -54,9 +49,7 @@ public enum RecomputeJobTrigger
 
 /// <summary>
 /// A recompute job and its progress. Remaining counts transponders still waiting, including ones that are
-/// retrying after a failure (Failing). Total is null until the job's range has been split, and counts only the
-/// transponders the job queued itself: Covered counts transponders skipped because work already waiting for them
-/// covered the job's range. Trigger says what started the job; CausationId names what changed (a statistics
+/// retrying after a failure (Failing). Total is null until the job's range has been split. Trigger says what started the job; CausationId names what changed (a statistics
 /// configuration, an event, a derny transponder or a result) where there is one. Times are UTC.
 /// </summary>
 public sealed record RecomputeJobDTO(
@@ -73,7 +66,6 @@ public sealed record RecomputeJobDTO(
     DateTimeOffset CreatedAtUtc,
     RecomputeJobStatus Status,
     int? TotalTransponders,
-    int CoveredTransponders,
     int RemainingTransponders,
     int FailingTransponders,
     string? LastError,

@@ -807,9 +807,6 @@
   <data name="StatisticsRecomputeStatusCompleted" xml:space="preserve"><value>Fullført</value></data>
   <data name="StatisticsRecomputeTransponders" xml:space="preserve"><value>{0} av {1} transpondere</value></data>
   <data name="StatisticsRecomputeRetrying" xml:space="preserve"><value>{0} prøver igjen</value></data>
-  <data name="StatisticsRecomputeStatusAlreadyQueued" xml:space="preserve"><value>Allerede i kø</value></data>
-  <data name="StatisticsRecomputeCovered" xml:space="preserve"><value>{0} allerede i kø fra tidligere arbeid</value></data>
-  <data name="StatisticsRecomputeAllCovered" xml:space="preserve"><value>Arbeid som allerede står i kø dekker denne endringen</value></data>
   <data name="StatisticsRecomputeScopeFacility" xml:space="preserve"><value>Anlegg</value></data>
   <data name="StatisticsRecomputeTriggerAdmin" xml:space="preserve"><value>Startet av en administrator</value></data>
   <data name="StatisticsRecomputeTriggerStatisticsConfiguration" xml:space="preserve"><value>Statistikkonfigurasjon endret</value></data>
@@ -821,7 +818,6 @@
   <data name="StatisticsRecomputeTriggerDernyPeriods" xml:space="preserve"><value>Dernyperioder på banen endret</value></data>
   <data name="StatisticsRecomputeTriggerEntryDecision" xml:space="preserve"><value>Resultat underkjent eller gjenopprettet</value></data>
   <data name="StatisticsRecomputeTriggerMigration" xml:space="preserve"><value>Databaseoppdatering</value></data>
-  <data name="StatisticsRecomputeReason" xml:space="preserve"><value>Årsak</value></data>
   <data name="AgentCapabilities" xml:space="preserve"><value>Agentfunksjoner</value></data>
   <data name="RequestCapabilityReport" xml:space="preserve"><value>Be agenten om en ny rapport</value></data>
   <data name="NoCapabilityReport" xml:space="preserve"><value>Ingen rapport ennå. Agenten har ikke meldt hva den kan.</value></data>

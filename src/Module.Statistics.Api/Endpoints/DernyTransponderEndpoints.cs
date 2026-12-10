@@ -85,8 +85,8 @@ internal static class DernyTransponderEndpoints
                         FacilityId = facilityId, TransponderId = transponderId,
                         CreatedAtUtc = time.GetUtcNow().UtcDateTime, CreatedByUserId = actor
                     });
-                    await StatisticsRecomputeScheduler.TransponderJobAsync(storage, transponderId, null, null, RecomputeReason.Configuration,
-                        new RecomputeCause(RecomputeJobTrigger.DernyTransponder, transponderId, RequestedByUserId: actor), cancellationToken);
+                    StatisticsRecomputeScheduler.TransponderJob(storage, transponderId, null, null, RecomputeReason.Configuration,
+                        new RecomputeCause(RecomputeJobTrigger.DernyTransponder, transponderId, RequestedByUserId: actor));
                     await storage.SaveChangesAsync(cancellationToken);
                     await storage.Database.CommitTransactionAsync(cancellationToken);
                     storage.ChangeTracker.Clear();
@@ -108,8 +108,8 @@ internal static class DernyTransponderEndpoints
                     .Where(d => d.FacilityId == facilityId && d.TransponderId == transponderId)
                     .ExecuteDeleteAsync(cancellationToken);
                 if (removed == 0) return TypedResults.NotFound();
-                await StatisticsRecomputeScheduler.TransponderJobAsync(storage, transponderId, null, null, RecomputeReason.Configuration,
-                    new RecomputeCause(RecomputeJobTrigger.DernyTransponder, transponderId, RequestedByUserId: Actor(user)), cancellationToken);
+                StatisticsRecomputeScheduler.TransponderJob(storage, transponderId, null, null, RecomputeReason.Configuration,
+                    new RecomputeCause(RecomputeJobTrigger.DernyTransponder, transponderId, RequestedByUserId: Actor(user)));
                 await storage.SaveChangesAsync(cancellationToken);
                 await storage.Database.CommitTransactionAsync(cancellationToken);
                 storage.ChangeTracker.Clear();

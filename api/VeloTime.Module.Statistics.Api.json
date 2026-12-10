@@ -5738,7 +5738,6 @@
           "createdAtUtc",
           "status",
           "totalTransponders",
-          "coveredTransponders",
           "remainingTransponders",
           "failingTransponders",
           "lastError",
@@ -5820,10 +5819,6 @@
               "null",
               "integer"
             ],
-            "format": "int32"
-          },
-          "coveredTransponders": {
-            "type": "integer",
             "format": "int32"
           },
           "remainingTransponders": {

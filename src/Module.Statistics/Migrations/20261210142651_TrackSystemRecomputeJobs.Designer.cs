@@ -12,7 +12,7 @@ using VeloTime.Module.Statistics.Storage;
 namespace VeloTime.Module.Statistics.Migrations
 {
     [DbContext(typeof(StatisticsDbContext))]
-    [Migration("20261210133937_TrackSystemRecomputeJobs")]
+    [Migration("20261210142651_TrackSystemRecomputeJobs")]
     partial class TrackSystemRecomputeJobs
     {
         /// <inheritdoc />
@@ -224,10 +224,6 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.Property<DateTime?>("CompletedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("completed_at_utc");
-
-                    b.Property<int>("CoveredTransponders")
-                        .HasColumnType("integer")
-                        .HasColumnName("covered_transponders");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone")

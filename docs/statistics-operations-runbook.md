@@ -100,11 +100,9 @@ Every recompute the system queues after a change is a job too, shown on the same
 
 A migration that changes how results are derived queues its full recompute as a job: copy the SQL from `StatisticsRecomputeScheduler.MigrationJobSql("<MigrationName>", "<optional condition>")` into the migration (do not call it from the migration, so an applied migration never changes).
 
-### Covered transponders are not queued twice
+### Overlapping requests
 
-When a job's range is split (or a one-transponder job is queued), a transponder is skipped if it already has a pending request that covers the new range: not being recomputed right now (its row is not locked), not retrying after an error, bounds containing the new range (an open bound only by an open bound), and claimed no later in the same lane (a live passing only by a live passing; replay work never covers configuration work). A request already running is never used, because it may have read the state before the change. The covering request stays locked until the new job's transaction commits, so no worker starts it before the change is visible. The job counts these transponders as *already queued*; a job whose transponders were all covered shows *Already queued* and is done as soon as it is queued. Its change is picked up when the earlier work runs.
-
-Pending requests for the same transponder that do not cover each other are still recomputed in one step: the worker takes every due request of a transponder in its lane and recomputes the union of their ranges.
+Pending requests for the same transponder are recomputed in one step: the worker takes every due request of a transponder in its lane and recomputes the union of their ranges.
 
 ## Database size
 

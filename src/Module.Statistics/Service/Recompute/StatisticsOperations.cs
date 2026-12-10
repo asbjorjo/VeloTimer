@@ -27,8 +27,8 @@ public static class StatisticsOperations
 
     /// <summary>
     /// Adds an administrator's job and its <see cref="RecomputeReason.Manual"/> request to the caller's context; the
-    /// caller saves both in one transaction. A transponder job is one request, always queued (the administrator asked
-    /// for it); any other job is a range request the worker splits, skipping transponders already covered.
+    /// caller saves both in one transaction. A transponder job is one request; any other job is a range request the
+    /// worker splits.
     /// </summary>
     public static RecomputeJob CreateJob(StatisticsDbContext storage, Guid? transponderId, Guid? installationId,
         DateTime? fromUtc, DateTime? toUtc, string? note, Guid? requestedBy, DateTime now)
@@ -98,11 +98,10 @@ public static class StatisticsOperations
             pending.TryGetValue(job.Id, out var progress);
             var status = progress is { Range: > 0 } || job.TotalTransponders is null ? RecomputeJobStatus.Queued
                 : progress is { Remaining: > 0 } ? RecomputeJobStatus.Running
-                : job is { TotalTransponders: 0, CoveredTransponders: > 0 } ? RecomputeJobStatus.AlreadyQueued
                 : RecomputeJobStatus.Completed;
             return new RecomputeJobDTO(job.Id, Utc(job.FromUtc), Utc(job.ToUtc), job.TransponderId, job.InstallationId,
                 job.FacilityId, job.Trigger, job.CausationId, job.Note, job.RequestedByUserId, Utc(job.CreatedAtUtc)!.Value, status,
-                job.TotalTransponders, job.CoveredTransponders, progress?.Remaining ?? 0,
+                job.TotalTransponders, progress?.Remaining ?? 0,
                 progress?.Failing ?? 0, progress?.LastError, Utc(job.CompletedAtUtc));
         }).ToList();
     }
@@ -113,16 +112,15 @@ public static class StatisticsOperations
         snapshot.UnresolvedPassings, snapshot.ManualDecisionReviews, Utc(snapshot.OldestManualDecisionReviewAtUtc));
 
     /// <summary>
-    /// Records how many transponders a job's just-split range request queued and how many were already covered (in the
-    /// caller's transaction). A job that queued nothing is complete.
+    /// Records the transponder count of a job whose range request was just split (in the caller's transaction). A job
+    /// without transponders is complete.
     /// </summary>
-    public static Task MarkJobExpandedAsync(StatisticsDbContext storage, Guid jobId, int queued, int covered, DateTime now,
+    public static Task MarkJobExpandedAsync(StatisticsDbContext storage, Guid jobId, int transponders, DateTime now,
         CancellationToken cancellationToken) =>
         storage.Set<RecomputeJob>().Where(j => j.Id == jobId && j.TotalTransponders == null)
             .ExecuteUpdateAsync(set => set
-                .SetProperty(j => j.TotalTransponders, queued)
-                .SetProperty(j => j.CoveredTransponders, covered)
-                .SetProperty(j => j.CompletedAtUtc, j => queued == 0 ? now : j.CompletedAtUtc), cancellationToken);
+                .SetProperty(j => j.TotalTransponders, transponders)
+                .SetProperty(j => j.CompletedAtUtc, j => transponders == 0 ? now : j.CompletedAtUtc), cancellationToken);
 
     /// <summary>
     /// Stamps jobs whose last request the caller's transaction just removed. Best effort: two replicas finishing a

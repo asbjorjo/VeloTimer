@@ -334,9 +334,9 @@ internal static class AdminStatisticsEntryEndpoints
                 entry.ManualInvalidationNote = request.Note;
                 // Multi entries built on this one re-derive their contributor validity in the recompute worker.
                 if (wasValid != entry.IsValid && entry.StatisticsItemConfig is SimpleStatisticsItemConfig)
-                    await StatisticsRecomputeScheduler.TransponderJobAsync(storage, entry.TransponderId, entry.TimeStart, entry.TimeEnd,
+                    StatisticsRecomputeScheduler.TransponderJob(storage, entry.TransponderId, entry.TimeStart, entry.TimeEnd,
                         RecomputeReason.Manual, new RecomputeCause(RecomputeJobTrigger.EntryDecision, entry.Id,
-                            RequestedByUserId: actorId), cancellationToken);
+                            RequestedByUserId: actorId));
                 await storage.SaveChangesAsync(cancellationToken);
 
                 await storage.Database.CurrentTransaction!.CommitAsync(cancellationToken);

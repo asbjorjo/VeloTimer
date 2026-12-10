@@ -113,14 +113,6 @@
                                                    aria-label="@L["StatisticsRecomputeProgress"]" />
                                 <MudText Typo="Typo.caption">@L["StatisticsRecomputeTransponders", total - context.RemainingTransponders, total]</MudText>
                             }
-                            @if (context.Status == RecomputeJobStatus.AlreadyQueued)
-                            {
-                                <MudText Typo="Typo.caption" Class="d-block vt-muted">@L["StatisticsRecomputeAllCovered"]</MudText>
-                            }
-                            else if (context.CoveredTransponders > 0)
-                            {
-                                <MudText Typo="Typo.caption" Class="d-block vt-muted">@L["StatisticsRecomputeCovered", Count(context.CoveredTransponders)]</MudText>
-                            }
                             @if (context.FailingTransponders > 0)
                             {
                                 <MudText Typo="Typo.caption" Color="Color.Error" Class="d-block">@L["StatisticsRecomputeRetrying", context.FailingTransponders]</MudText>
@@ -324,7 +316,6 @@
     {
         RecomputeJobStatus.Running => StatusTone.Live,
         RecomputeJobStatus.Completed => StatusTone.Success,
-        RecomputeJobStatus.AlreadyQueued => StatusTone.Neutral,
         _ => StatusTone.Info
     };
 

@@ -6,8 +6,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace VeloTime.Module.Statistics.Migrations
 {
     /// <summary>
-    /// Recompute jobs for system-triggered recomputes: what started the job, what changed, the facility scope, and how
-    /// many transponders pending work already covered. Additive; nothing is recomputed.
+    /// Recompute jobs for system-triggered recomputes: what started the job, what changed, and the facility scope.
+    /// Additive; nothing is recomputed.
     /// </summary>
     public partial class TrackSystemRecomputeJobs : Migration
     {
@@ -20,14 +20,6 @@ namespace VeloTime.Module.Statistics.Migrations
                 table: "recompute_job",
                 type: "uuid",
                 nullable: true);
-
-            migrationBuilder.AddColumn<int>(
-                name: "covered_transponders",
-                schema: "statistics",
-                table: "recompute_job",
-                type: "integer",
-                nullable: false,
-                defaultValue: 0);
 
             migrationBuilder.AddColumn<Guid>(
                 name: "facility_id",
@@ -53,11 +45,6 @@ namespace VeloTime.Module.Statistics.Migrations
         {
             migrationBuilder.DropColumn(
                 name: "causation_id",
-                schema: "statistics",
-                table: "recompute_job");
-
-            migrationBuilder.DropColumn(
-                name: "covered_transponders",
                 schema: "statistics",
                 table: "recompute_job");
 

@@ -52,14 +52,14 @@ public sealed class DernyTransponderEndpointTests
             Assert.Empty((await removed.Content.ReadFromJsonAsync<DernyTranspondersDTO>())!.Transponders);
         }
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync(Url(PublicStatisticsTestHost.Facility, derny))).StatusCode);
-        // Unmarking is covered by the mark's request, still pending: tracked as a second job that queues nothing.
+        // Marking and unmarking are each tracked as a job.
         await host.MutateAsync(async storage =>
         {
-            Assert.Equal(1, await storage.Set<RecomputeRequest>().CountAsync());
+            Assert.Equal(2, await storage.Set<RecomputeRequest>().CountAsync());
             var jobs = await storage.Set<RecomputeJob>().OrderBy(job => job.CreatedAtUtc).ToListAsync();
             Assert.All(jobs, job => Assert.Equal((RecomputeJobTrigger.DernyTransponder, (Guid?)derny, (Guid?)derny),
                 (job.Trigger, job.TransponderId, job.CausationId)));
-            Assert.Equal([(1, 0), (0, 1)], jobs.Select(job => (job.TotalTransponders!.Value, job.CoveredTransponders)));
+            Assert.Equal([1, 1], jobs.Select(job => job.TotalTransponders!.Value));
         });
 
         // Another facility is not theirs.

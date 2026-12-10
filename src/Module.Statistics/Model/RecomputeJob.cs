@@ -22,15 +22,8 @@ public class RecomputeJob
     public string? Note { get; init; }
     public Guid? RequestedByUserId { get; init; }
     public DateTime CreatedAtUtc { get; init; }
-    /// <summary>
-    /// Transponders the job queued itself; known once its range request is split (immediately for one transponder).
-    /// </summary>
+    /// <summary>Transponders the job covers; known once its range request is split (immediately for one transponder).</summary>
     public int? TotalTransponders { get; set; }
-    /// <summary>
-    /// Transponders the job skipped because a pending request for them already covered its range
-    /// (<see cref="Service.Recompute.StatisticsRecomputeScheduler"/>).
-    /// </summary>
-    public int CoveredTransponders { get; set; }
     /// <summary>Set by the worker when the last of the job's requests commits. Best effort: progress is read from the requests.</summary>
     public DateTime? CompletedAtUtc { get; set; }
 }
