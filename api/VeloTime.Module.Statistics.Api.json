@@ -2682,6 +2682,78 @@
         ]
       }
     },
+    "/api/statistics/me/profile-visibility": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get whether the signed-in rider shows in public statistics; true when the rider has no profile yet",
+        "operationId": "GetOwnProfileVisibility",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileVisibilityDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Set whether the signed-in rider shows in public statistics",
+        "operationId": "SaveOwnProfileVisibility",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileVisibilityDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileVisibilityDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/statistics/me/personal-bests": {
       "get": {
         "tags": [
@@ -5247,6 +5319,17 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ProfileVisibilityDTO": {
+        "required": [
+          "isPublic"
+        ],
+        "type": "object",
+        "properties": {
+          "isPublic": {
+            "type": "boolean"
           }
         }
       },

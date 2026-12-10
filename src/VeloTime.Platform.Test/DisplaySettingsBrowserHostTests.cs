@@ -732,6 +732,13 @@ public sealed class DisplaySettingsBrowserHostTests
 
         public Task<Stats.RankingProfileDTO> SaveAsync(Stats.RankingProfileDTO profile, CancellationToken cancellationToken = default) =>
             Task.FromResult(_profile = profile);
+
+        private Stats.ProfileVisibilityDTO _visibility = new(true);
+
+        public Task<Stats.ProfileVisibilityDTO> GetVisibilityAsync(CancellationToken cancellationToken = default) => Task.FromResult(_visibility);
+
+        public Task<Stats.ProfileVisibilityDTO> SaveVisibilityAsync(Stats.ProfileVisibilityDTO visibility, CancellationToken cancellationToken = default) =>
+            Task.FromResult(_visibility = visibility);
     }
 
     public sealed class FakeHomeFacilityService : IHomeFacilityService

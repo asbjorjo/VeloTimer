@@ -4,7 +4,7 @@ using Contracts = VeloTime.Module.Statistics.Interface.Data;
 
 namespace VeloTime.WebUI.Mud.Services;
 
-/// <summary>The server transport: the Statistics API's <c>/me/ranking-profile</c> with the signed-in user's token.</summary>
+/// <summary>The server transport: the Statistics API's <c>/me/ranking-profile</c> and <c>/me/profile-visibility</c> with the signed-in user's token.</summary>
 public sealed class RankingProfileService(IStatisticsClient statistics) : IRankingProfileService
 {
     public Task<Contracts.RankingProfileDTO> GetAsync(CancellationToken cancellationToken = default) =>
@@ -21,6 +21,15 @@ public sealed class RankingProfileService(IStatisticsClient statistics) : IRanki
                 new RankingProfileDTO { BirthDate = ToOffset(profile.BirthDate), Gender = profile.Gender }, cancellationToken);
             return new Contracts.RankingProfileDTO(ToDate(saved.BirthDate), saved.Gender);
         });
+
+    public Task<Contracts.ProfileVisibilityDTO> GetVisibilityAsync(CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+            new Contracts.ProfileVisibilityDTO((await statistics.GetOwnProfileVisibilityAsync(cancellationToken)).IsPublic));
+
+    public Task<Contracts.ProfileVisibilityDTO> SaveVisibilityAsync(Contracts.ProfileVisibilityDTO visibility, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+            new Contracts.ProfileVisibilityDTO((await statistics.SaveOwnProfileVisibilityAsync(
+                new ProfileVisibilityDTO { IsPublic = visibility.IsPublic }, cancellationToken)).IsPublic));
 
     // The generated client carries an OpenAPI "date" as a DateTimeOffset written as yyyy-MM-dd; only the date counts.
     private static DateOnly? ToDate(DateTimeOffset? value) => value is { } date ? DateOnly.FromDateTime(date.DateTime) : null;

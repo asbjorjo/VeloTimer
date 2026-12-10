@@ -2067,4 +2067,11 @@
   <data name="CoachingLoadFailed_Skating" xml:space="preserve"><value>The skaters you coach could not be loaded.</value></data>
   <data name="CoachingEmptyHelp_Skating" xml:space="preserve"><value>A skater makes you their coach by sending you an invite link from their account settings.</value></data>
   <data name="CoachRiderOverviewSubtitle_Skating" xml:space="preserve"><value>Skater you coach. You see what they see, and cannot change anything.</value></data>
+  <data name="ProfileVisibility" xml:space="preserve"><value>Public statistics</value></data>
+  <data name="ProfileVisibilityHelp" xml:space="preserve"><value>Choose whether others see your name and results in leaderboards, the Hall of Fame, info screens and timing views. You and your coaches always see your own sessions.</value></data>
+  <data name="ProfileVisibilitySwitch" xml:space="preserve"><value>Show me in public statistics</value></data>
+  <data name="ProfileVisibilityPublic" xml:space="preserve"><value>Your name and results are public.</value></data>
+  <data name="ProfileVisibilityPrivate" xml:space="preserve"><value>You are hidden from public statistics. Where a name is needed, you show as “Private rider”.</value></data>
+  <data name="ProfileVisibilityLoadFailed" xml:space="preserve"><value>Your public statistics setting could not be loaded.</value></data>
+  <data name="ProfileVisibilitySaveFailed" xml:space="preserve"><value>Your public statistics setting could not be saved. Try again.</value></data>
 </root>
