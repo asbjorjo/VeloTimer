@@ -21,6 +21,19 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.7.0-alpha.3"></a>
+## [2.7.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.3) (2026-12-10)
+
+### Bug Fixes
+
+* **displays:** shorten info screen addresses to /d/{slug} and /d/{slug}/b ([209f2c0](https://www.github.com/asbjorjo/VeloTimer/commit/209f2c0e2fccfeeb375b0fde407416ec394e7457))
+* **displays:** shorten info screen addresses to /d/{slug} and /d/{slug}/b ([#411](https://www.github.com/asbjorjo/VeloTimer/issues/411)) ([f3533b0](https://www.github.com/asbjorjo/VeloTimer/commit/f3533b05450a59a7b2c039c5b1fffe32e9981781))
+* **statistics:** let riders set their profile public or private ([b14c22e](https://www.github.com/asbjorjo/VeloTimer/commit/b14c22e585ace5d5ba2a68937bc2c464f26840cb))
+* **statistics:** let riders set their profile public or private ([#413](https://www.github.com/asbjorjo/VeloTimer/issues/413)) ([f53a5a6](https://www.github.com/asbjorjo/VeloTimer/commit/f53a5a65acd0dbd3494d3fae92defa1ceceb0090))
+* **statistics:** let riders set their profile public or private ([#414](https://www.github.com/asbjorjo/VeloTimer/issues/414)) ([31c1b99](https://www.github.com/asbjorjo/VeloTimer/commit/31c1b996b269c4f29eec679f3a18285d1281431a))
+* **statistics:** track system recomputes as jobs ([539d700](https://www.github.com/asbjorjo/VeloTimer/commit/539d7002ee2f1652b853c923b372000581bd9f53))
+* **statistics:** track system recomputes as jobs ([#412](https://www.github.com/asbjorjo/VeloTimer/issues/412)) ([aef7168](https://www.github.com/asbjorjo/VeloTimer/commit/aef716815720c81a05b5d91f75566ef6d45496cd))
+
 <a name="2.7.0-alpha.2"></a>
 ## [2.7.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.2) (2026-12-10)
 
