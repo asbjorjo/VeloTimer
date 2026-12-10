@@ -100,6 +100,7 @@
                     <RowTemplate>
                         <MudTd>
                             <MudText Typo="Typo.body2">@Display.Timestamp(context.CreatedAtUtc)</MudText>
+                            <MudText Typo="Typo.caption" Class="d-block" data-testid="recompute-trigger">@L["StatisticsRecomputeTrigger" + context.Trigger]</MudText>
                             @if (context.RequestedByUserId is { } user) { <MudText Typo="Typo.caption" Class="vt-muted">@UserName(user)</MudText> }
                         </MudTd>
                         <MudTd>@Range(context)</MudTd>
@@ -111,6 +112,14 @@
                                 <MudProgressLinear Value="@(100.0 * (total - context.RemainingTransponders) / total)" Color="Color.Primary" Rounded="true" Class="mt-2"
                                                    aria-label="@L["StatisticsRecomputeProgress"]" />
                                 <MudText Typo="Typo.caption">@L["StatisticsRecomputeTransponders", total - context.RemainingTransponders, total]</MudText>
+                            }
+                            @if (context.Status == RecomputeJobStatus.AlreadyQueued)
+                            {
+                                <MudText Typo="Typo.caption" Class="d-block vt-muted">@L["StatisticsRecomputeAllCovered"]</MudText>
+                            }
+                            else if (context.CoveredTransponders > 0)
+                            {
+                                <MudText Typo="Typo.caption" Class="d-block vt-muted">@L["StatisticsRecomputeCovered", Count(context.CoveredTransponders)]</MudText>
                             }
                             @if (context.FailingTransponders > 0)
                             {
@@ -139,6 +148,7 @@
     private TransponderOption? _transponder;
     private Guid? _installationId;
     private IReadOnlyList<VeloTime.Module.Timing.Interface.Data.InstallationDTO>? _installations;
+    private IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilityDTO>? _facilities;
     // MudSelect shows ToStringFunc(Value) as the selected text; without it a value set before its options load shows the raw id.
     private string InstallationOptionName(Guid? id) => _installations?.FirstOrDefault(installation => installation.Id == id) is { } found ? InstallationName(found) : "";
     private readonly Dictionary<Guid, string> _transponderNames = [], _userNames = [];
@@ -181,6 +191,12 @@
     private async Task ResolveNamesAsync(RecomputeOverviewDTO overview)
     {
         if (_installations is null) await LoadInstallationsAsync();
+        if (_facilities is null && overview.Jobs.Any(job => job.FacilityId is not null))
+        {
+            try { _facilities = await Infrastructure.GetFacilitiesAsync(_lifetime.Token); }
+            catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { throw; }
+            catch (Exception) { }
+        }
         var transponders = overview.Jobs.Select(job => job.TransponderId).OfType<Guid>().Where(id => !_transponderNames.ContainsKey(id)).Distinct().Take(100).ToArray();
         var users = overview.Jobs.Select(job => job.RequestedByUserId).OfType<Guid>().Where(id => !_userNames.ContainsKey(id)).Distinct().Take(100).ToArray();
         try
@@ -298,6 +314,8 @@
             ? $"{L["StatisticsRecomputeScopeTransponder"].Value}: {_transponderNames.GetValueOrDefault(transponder, L["UnknownTransponder"].Value)}"
         : job.InstallationId is { } installation
             ? $"{L["StatisticsRecomputeScopeInstallation"].Value}: {(_installations?.FirstOrDefault(item => item.Id == installation) is { } found ? InstallationName(found) : L["UnknownInstallation"].Value)}"
+        : job.FacilityId is { } facility
+            ? $"{L["StatisticsRecomputeScopeFacility"].Value}: {_facilities?.FirstOrDefault(item => item.Id == facility)?.Name ?? L["UnknownFacility"].Value}"
         : L["StatisticsRecomputeScopeAll"].Value;
 
     private string Count(int value) => value.ToString("N0", Display.NumberCulture);
@@ -306,6 +324,7 @@
     {
         RecomputeJobStatus.Running => StatusTone.Live,
         RecomputeJobStatus.Completed => StatusTone.Success,
+        RecomputeJobStatus.AlreadyQueued => StatusTone.Neutral,
         _ => StatusTone.Info
     };
 
