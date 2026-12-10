@@ -294,7 +294,7 @@ public sealed class DisplayScreenTests
         await using var _ = app;
         var client = app.GetTestClient();
 
-        using var response = await client.GetAsync("/display/sample");
+        using var response = await client.GetAsync("/d/sample");
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -316,7 +316,7 @@ public sealed class DisplayScreenTests
         // Anonymous: the screen's reads never carry a token or the visitor's cookies.
         Assert.All(api.Requests, request => Assert.Null(request.Headers.Authorization));
 
-        using var dark = await client.GetAsync("/display/sample-dark");
+        using var dark = await client.GetAsync("/d/sample-dark");
         Assert.Contains("<html lang=\"nb-NO\" class=\"vt-display-document vt-display-theme-dark\">", await dark.Content.ReadAsStringAsync());
     }
 
@@ -335,7 +335,7 @@ public sealed class DisplayScreenTests
                 .Where(header => header.GetProperty("Name").GetString() == "Cache-Control")
                 .Select(header => header.GetProperty("Value").GetString()).SingleOrDefault());
 
-        foreach (var (path, count) in new[] { ("/display/sample", 4), ("/display/sample/basic", 3), ("/display/nope", 3) })
+        foreach (var (path, count) in new[] { ("/d/sample", 4), ("/d/sample/b", 3), ("/d/nope", 3) })
         {
             using var response = await client.GetAsync(path);
             var html = await response.Content.ReadAsStringAsync();
@@ -347,6 +347,27 @@ public sealed class DisplayScreenTests
         }
     }
 
+    [Theory]
+    [InlineData("/display/sample", "/d/sample")]
+    [InlineData("/display/sample/basic", "/d/sample/b")]
+    [InlineData("/display/sample/basic/0", "/d/sample/b")]
+    [InlineData("/display/sample/basic/3", "/d/sample/b/3")]
+    [InlineData("/display/rekorder/basic?x=1", "/d/rekorder/b?x=1")]
+    [InlineData("/display/200/basic", "/d/200/b")]
+    public async Task Screen_EarlierAddressesRedirectToTheShortOnes(string path, string target)
+    {
+        var (app, api) = await App();
+        await using var _ = app;
+        var client = app.GetTestClient();
+
+        using var response = await client.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+        Assert.Equal(target, response.Headers.Location?.OriginalString);
+        Assert.Equal("1", Assert.Single(response.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader)));
+        Assert.Empty(api.Requests);
+    }
+
     [Fact]
     public async Task Screen_UnknownSlugIsAPlainNotFoundPageAndAnOutageRetries()
     {
@@ -354,7 +375,7 @@ public sealed class DisplayScreenTests
         await using var _ = app;
         var client = app.GetTestClient();
 
-        using (var unknown = await client.GetAsync("/display/nope"))
+        using (var unknown = await client.GetAsync("/d/nope"))
         {
             var html = await unknown.Content.ReadAsStringAsync();
             Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
@@ -363,7 +384,7 @@ public sealed class DisplayScreenTests
             Assert.False(unknown.Headers.Contains("Set-Cookie"));
         }
         var calls = api.Requests.Count;
-        using (var request = new HttpRequestMessage(HttpMethod.Get, "/display/Not_A_Slug"))
+        using (var request = new HttpRequestMessage(HttpMethod.Get, "/d/Not_A_Slug"))
         {
             request.Headers.AcceptLanguage.ParseAdd("nb-NO");
             using var malformed = await client.SendAsync(request);
@@ -373,7 +394,7 @@ public sealed class DisplayScreenTests
         Assert.Equal(calls, api.Requests.Count);
 
         api.Override = _ => throw new HttpRequestException("down");
-        using var outage = await client.GetAsync("/display/sample");
+        using var outage = await client.GetAsync("/d/sample");
         var page = await outage.Content.ReadAsStringAsync();
         Assert.Equal(HttpStatusCode.ServiceUnavailable, outage.StatusCode);
         Assert.Contains("Screen unavailable", page);
@@ -396,7 +417,7 @@ public sealed class DisplayScreenTests
             Headers = { ETag = new("\"broken\"") }
         };
 
-        using (var screen = await client.GetAsync("/display/sample"))
+        using (var screen = await client.GetAsync("/d/sample"))
         {
             Assert.Equal(HttpStatusCode.ServiceUnavailable, screen.StatusCode);
             var html = await screen.Content.ReadAsStringAsync();
@@ -420,9 +441,9 @@ public sealed class DisplayScreenTests
         await using var _ = app;
         var client = app.GetTestClient();
 
-        using (var screen = await client.GetAsync("/display/sample"))
+        using (var screen = await client.GetAsync("/d/sample"))
             Assert.Equal("1", screen.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
-        using (var missing = await client.GetAsync("/display/nope"))
+        using (var missing = await client.GetAsync("/d/nope"))
         {
             Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
             Assert.Equal("1", missing.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
@@ -435,11 +456,11 @@ public sealed class DisplayScreenTests
         }
         api.Override = _ => throw new HttpRequestException("down");
         // A screen this WebUI never rendered (no last good content to stand in) gets the unavailable page.
-        using var outage = await client.GetAsync("/display/sample-dark");
+        using var outage = await client.GetAsync("/d/sample-dark");
         Assert.Equal(HttpStatusCode.ServiceUnavailable, outage.StatusCode);
         Assert.Equal("1", outage.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
         // One it rendered keeps showing that content, still marked as VeloTime's.
-        using var stale = await client.GetAsync("/display/sample");
+        using var stale = await client.GetAsync("/d/sample");
         Assert.Equal(HttpStatusCode.OK, stale.StatusCode);
         Assert.Equal("1", stale.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
     }
@@ -452,7 +473,7 @@ public sealed class DisplayScreenTests
         await using var _app = app;
         var client = app.GetTestClient();
 
-        using (var screen = await client.GetAsync("/display/sample"))
+        using (var screen = await client.GetAsync("/d/sample"))
         {
             var html = await screen.Content.ReadAsStringAsync();
             Assert.Equal(HttpStatusCode.PaymentRequired, screen.StatusCode);
@@ -536,7 +557,7 @@ public sealed class DisplayScreenTests
         var tag0 = page0.Headers.ETag!.ToString();
 
         // The screen document embeds the same tag, so its first poll answers 304.
-        var screen = await client.GetStringAsync("/display/sample");
+        var screen = await client.GetStringAsync("/d/sample");
         Assert.Contains($"data-frame-etag=\"{WebUtility.HtmlEncode(tag0)}\"", screen);
 
         using (var same = await Get(client, "/bff/displays/sample/frame?page=0", tag0))
@@ -621,7 +642,7 @@ public sealed class DisplayScreenTests
         await using var _ = app;
         var client = app.GetTestClient();
 
-        using var response = await client.GetAsync("/display/sample/basic");
+        using var response = await client.GetAsync("/d/sample/b");
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -638,7 +659,7 @@ public sealed class DisplayScreenTests
         Assert.DoesNotContain("style=", html);
         Assert.Contains("class=\"vt-display-screen vt-display-screen-basic\"", html);
         // Four pages of 12, 12, 12 and 8 seconds: each page shows for its own duration, then the next.
-        Assert.Contains("<meta http-equiv=\"refresh\" content=\"12;url=/display/sample/basic/1\" />", html);
+        Assert.Contains("<meta http-equiv=\"refresh\" content=\"12;url=/d/sample/b/1\" />", html);
         Assert.Contains("data-page=\"0\"", html);
         // The clock is the render time (18:35 UTC is 19:35 in Oslo), not the content's composition time.
         Assert.Contains("<time class=\"vt-display-clock\" data-display-clock>19:35</time>", html);
@@ -646,25 +667,25 @@ public sealed class DisplayScreenTests
         Assert.Matches("Updated <time data-display-updated>\\d{2}:\\d{2}:\\d{2}</time>", html);
         Assert.All(api.Requests, request => Assert.Null(request.Headers.Authorization));
 
-        var third = await client.GetStringAsync("/display/sample/basic/2");
+        var third = await client.GetStringAsync("/d/sample/b/2");
         Assert.Contains("data-page=\"2\"", third);
-        Assert.Contains("content=\"12;url=/display/sample/basic/3\"", third);
-        var last = await client.GetStringAsync("/display/sample/basic/3");
+        Assert.Contains("content=\"12;url=/d/sample/b/3\"", third);
+        var last = await client.GetStringAsync("/d/sample/b/3");
         Assert.Contains("data-page=\"3\"", last);
-        Assert.Contains("content=\"8;url=/display/sample/basic\"", last);
+        Assert.Contains("content=\"8;url=/d/sample/b\"", last);
         // Pages wrap around the page count, as frames do.
-        var wrapped = await client.GetStringAsync("/display/sample/basic/5");
+        var wrapped = await client.GetStringAsync("/d/sample/b/5");
         Assert.Contains("data-page=\"1\"", wrapped);
-        Assert.Contains("content=\"12;url=/display/sample/basic/2\"", wrapped);
+        Assert.Contains("content=\"12;url=/d/sample/b/2\"", wrapped);
         Assert.Contains("<h1 class=\"vt-display-title\">This season</h1>", wrapped);
 
         // The page range is the frame route's: 400 outside 0-19, and a non-number is not a basic-screen route.
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/display/sample/basic/-1")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/display/sample/basic/20")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/display/sample/basic/x")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/d/sample/b/-1")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/d/sample/b/20")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/d/sample/b/x")).StatusCode);
 
         // The script screen is unchanged.
-        Assert.Contains("<script type=\"module\" src=\"/_content/VeloTime.Ui.Tokens/display.js\"></script>", await client.GetStringAsync("/display/sample"));
+        Assert.Contains("<script type=\"module\" src=\"/_content/VeloTime.Ui.Tokens/display.js\"></script>", await client.GetStringAsync("/d/sample"));
     }
 
     [Fact]
@@ -681,11 +702,11 @@ public sealed class DisplayScreenTests
         await using var __ = app;
         var client = app.GetTestClient();
 
-        var single = await client.GetStringAsync("/display/single/basic");
-        Assert.Contains("<meta http-equiv=\"refresh\" content=\"25;url=/display/single/basic\" />", single);
-        Assert.Contains("content=\"25;url=/display/single/basic\"", await client.GetStringAsync("/display/single/basic/7"));
-        var empty = await client.GetStringAsync("/display/empty/basic");
-        Assert.Contains("content=\"15;url=/display/empty/basic\"", empty);
+        var single = await client.GetStringAsync("/d/single/b");
+        Assert.Contains("<meta http-equiv=\"refresh\" content=\"25;url=/d/single/b\" />", single);
+        Assert.Contains("content=\"25;url=/d/single/b\"", await client.GetStringAsync("/d/single/b/7"));
+        var empty = await client.GetStringAsync("/d/empty/b");
+        Assert.Contains("content=\"15;url=/d/empty/b\"", empty);
         Assert.Contains("Nothing to show yet", empty);
     }
 
@@ -696,29 +717,29 @@ public sealed class DisplayScreenTests
         await using var _ = app;
         var client = app.GetTestClient();
 
-        using (var unknown = await client.GetAsync("/display/nope/basic/2"))
+        using (var unknown = await client.GetAsync("/d/nope/b/2"))
         {
             var html = await unknown.Content.ReadAsStringAsync();
             Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
             Assert.Contains("Screen not found", html);
-            Assert.Contains($"content=\"{DisplayScreenEndpoints.NotFoundRetrySeconds};url=/display/nope/basic\"", html);
+            Assert.Contains($"content=\"{DisplayScreenEndpoints.NotFoundRetrySeconds};url=/d/nope/b\"", html);
             Assert.DoesNotContain("<script", html);
             Assert.False(unknown.Headers.Contains("Set-Cookie"));
             Assert.Equal("1", unknown.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
             Assert.Equal(DisplayScreenEndpoints.ScreenSecurityPolicy, unknown.Headers.GetValues("Content-Security-Policy").Single());
         }
         // The slug from the URL is encoded in the refresh target.
-        using (var malformed = await client.GetAsync("/display/a%22b%3Cc/basic"))
-            Assert.Contains("url=/display/a%22b%3Cc/basic\"", await malformed.Content.ReadAsStringAsync());
+        using (var malformed = await client.GetAsync("/d/a%22b%3Cc/b"))
+            Assert.Contains("url=/d/a%22b%3Cc/b\"", await malformed.Content.ReadAsStringAsync());
         // The script screen's 404 keeps reloading itself.
-        Assert.Contains($"content=\"{DisplayScreenEndpoints.NotFoundRetrySeconds}\"", await (await client.GetAsync("/display/nope")).Content.ReadAsStringAsync());
+        Assert.Contains($"content=\"{DisplayScreenEndpoints.NotFoundRetrySeconds}\"", await (await client.GetAsync("/d/nope")).Content.ReadAsStringAsync());
 
         api.Override = _ => throw new HttpRequestException("down");
-        using var outage = await client.GetAsync("/display/sample/basic/1");
+        using var outage = await client.GetAsync("/d/sample/b/1");
         var page = await outage.Content.ReadAsStringAsync();
         Assert.Equal(HttpStatusCode.ServiceUnavailable, outage.StatusCode);
         Assert.Contains("Screen unavailable", page);
-        Assert.Contains($"content=\"{DisplayScreenEndpoints.UnavailableRetrySeconds};url=/display/sample/basic\"", page);
+        Assert.Contains($"content=\"{DisplayScreenEndpoints.UnavailableRetrySeconds};url=/d/sample/b\"", page);
         Assert.Equal("1", outage.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
     }
 
@@ -729,7 +750,7 @@ public sealed class DisplayScreenTests
         await using var _ = app;
         var client = app.GetTestClient();
 
-        var fresh = await client.GetStringAsync("/display/sample/basic/1");
+        var fresh = await client.GetStringAsync("/d/sample/b/1");
         Assert.Contains("<h1 class=\"vt-display-title\">This season</h1>", fresh);
 
         // The Displays read times out (the reader's resilience timeout) or fails outright: the basic screen keeps
@@ -743,20 +764,20 @@ public sealed class DisplayScreenTests
         {
             api.Override = _ => throw failure();
             var calls = api.Requests.Count;
-            using var stale = await client.GetAsync("/display/sample/basic/1");
+            using var stale = await client.GetAsync("/d/sample/b/1");
             var html = await stale.Content.ReadAsStringAsync();
             Assert.Equal(HttpStatusCode.OK, stale.StatusCode);
             Assert.Contains("<h1 class=\"vt-display-title\">This season</h1>", html);
-            Assert.Contains("content=\"12;url=/display/sample/basic/2\"", html);
+            Assert.Contains("content=\"12;url=/d/sample/b/2\"", html);
             Assert.DoesNotContain("Screen unavailable", html);
             Assert.Equal(calls + 1, api.Requests.Count);
             // Every page of the stored content is served, and the script screen document falls back too.
-            Assert.Contains("data-page=\"2\"", await client.GetStringAsync("/display/sample/basic/2"));
-            Assert.Contains("data-slug=\"sample\"", await client.GetStringAsync("/display/sample"));
+            Assert.Contains("data-page=\"2\"", await client.GetStringAsync("/d/sample/b/2"));
+            Assert.Contains("data-slug=\"sample\"", await client.GetStringAsync("/d/sample"));
         }
 
         // A screen that never loaded has nothing to stand in: the self-refreshing unavailable page, never a crash.
-        using (var never = await client.GetAsync("/display/sample-dark/basic"))
+        using (var never = await client.GetAsync("/d/sample-dark/b"))
         {
             Assert.Equal(HttpStatusCode.ServiceUnavailable, never.StatusCode);
             Assert.Contains("Screen unavailable", await never.Content.ReadAsStringAsync());
@@ -764,13 +785,13 @@ public sealed class DisplayScreenTests
 
         // Displays answering again: fresh content; a slug Displays no longer knows (deleted or disabled) is forgotten.
         api.Override = null;
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/display/sample/basic")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/d/sample/b")).StatusCode);
         api.Override = request => request.RequestUri!.AbsolutePath.Contains("/content", StringComparison.Ordinal)
             ? new HttpResponseMessage(HttpStatusCode.NotFound)
             : null;
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/display/sample/basic")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/d/sample/b")).StatusCode);
         api.Override = _ => throw new HttpRequestException("down");
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync("/display/sample/basic")).StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync("/d/sample/b")).StatusCode);
     }
 
     [Fact]

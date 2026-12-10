@@ -2,7 +2,7 @@
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 @inject ISnackbar Snackbar
-@* The no-JavaScript ("basic") screen address of a saved display, /display/{slug}/basic, with copy and open actions,
+@* The no-JavaScript ("basic") screen address of a saved display, /d/{slug}/b, with copy and open actions,
    for kiosk browsers that do not run JavaScript. *@
 <div class="vt-display-basic-address" data-testid="display-basic-address">
     <div class="vt-display-basic-address-label">@L["DisplaysBasicScreen"]</div>
@@ -24,7 +24,7 @@
     [Parameter] public bool Enabled { get; set; }
 
     /// <summary>The basic screen path for a slug.</summary>
-    public static string PathFor(string slug) => $"/display/{Uri.EscapeDataString(slug)}/basic";
+    public static string PathFor(string slug) => DisplayScreenPaths.Basic(slug);
 
     private string Path => PathFor(Slug);
     private string Address => Navigation.ToAbsoluteUri(Path).ToString();

@@ -158,17 +158,17 @@ test("start: a foreign 404 on a frame is an outage, not a reload", async () => {
 
 test("start: displays.not_found reloads only after the screen document answers with the VeloTime marker", async () => {
     let probe = () => response(404, { headers: { "X-VeloTime-Display": "1" } });
-    const env = screen({ pages: [10], routes: url => url === "/display/sample" ? probe() : notFoundProblem() });
+    const env = screen({ pages: [10], routes: url => url === "/d/sample" ? probe() : notFoundProblem() });
     await env.advance(10_000);
     assert.equal(env.reloads.length, 1);
-    const probeRequest = env.requests.find(request => request.url === "/display/sample");
+    const probeRequest = env.requests.find(request => request.url === "/d/sample");
     assert.equal(probeRequest.init.credentials, "omit");
     assert.ok(probeRequest.init.signal, "the probe has a timeout");
 
     // Probe answers without the marker (a proxy's 404), with a 502, or not at all: keep the content, retry later.
     for (const failing of [() => response(404), () => response(502), () => { throw new TypeError("network"); }]) {
         probe = failing;
-        const kept = screen({ pages: [10], routes: url => url === "/display/sample" ? probe() : notFoundProblem() });
+        const kept = screen({ pages: [10], routes: url => url === "/d/sample" ? probe() : notFoundProblem() });
         await kept.advance(10_000);
         assert.deepEqual(kept.reloads, []);
         assert.equal(kept.page(), "0");
@@ -186,7 +186,7 @@ test("start: facility.subscription_inactive reloads onto the inactive page, whic
         headers: { "Content-Type": "application/problem+json" },
         body: JSON.stringify({ status: 402, code: "facility.subscription_inactive" })
     });
-    const env = screen({ pages: [10], routes: url => url === "/display/sample" ? response(402, { headers: { "X-VeloTime-Display": "1" } }) : inactive() });
+    const env = screen({ pages: [10], routes: url => url === "/d/sample" ? response(402, { headers: { "X-VeloTime-Display": "1" } }) : inactive() });
     await env.advance(10_000);
     assert.equal(env.reloads.length, 1);
 
@@ -195,14 +195,14 @@ test("start: facility.subscription_inactive reloads onto the inactive page, whic
     await other.advance(10_000);
     assert.deepEqual(other.reloads, []);
     assert.equal(other.handle.state().failures, 1);
-    const proxy = screen({ pages: [10], routes: url => url === "/display/sample" ? response(402) : inactive() });
+    const proxy = screen({ pages: [10], routes: url => url === "/d/sample" ? response(402) : inactive() });
     await proxy.advance(10_000);
     assert.deepEqual(proxy.reloads, []);
 });
 
 test("start: a new display version reloads once the screen document answers 200", async () => {
     let probeStatus = 503;
-    const env = screen({ pages: [10], routes: url => url === "/display/sample"
+    const env = screen({ pages: [10], routes: url => url === "/d/sample"
         ? response(probeStatus) : frameOk(0, { version: "4", etag: "\"t0b\"" }) });
     await env.advance(10_000);
     assert.deepEqual(env.reloads, [], "503 without the marker: no reload");
@@ -312,13 +312,13 @@ test("start: one request at a time when rotation meets a slow poll", async () =>
 
 test("start: the nightly reload also waits for the screen document", async () => {
     let probe = () => response(502);
-    const env = screen({ pages: [10], startAt: "2026-11-29T02:59:59Z", routes: url => url === "/display/sample" ? probe() : frameOk(0) });
+    const env = screen({ pages: [10], startAt: "2026-11-29T02:59:59Z", routes: url => url === "/d/sample" ? probe() : frameOk(0) });
     await env.set("2026-11-29T03:00:00Z");
     await env.tick();
     assert.deepEqual(env.reloads, []);
     assert.equal(env.offline.hidden, false);
     await env.tick();
-    assert.equal(env.requests.filter(request => request.url === "/display/sample").length, 1, "no probe per second while offline");
+    assert.equal(env.requests.filter(request => request.url === "/d/sample").length, 1, "no probe per second while offline");
     probe = () => response(200);
     await env.advance(10_000); // a good poll clears offline; the next tick reloads
     await env.tick();

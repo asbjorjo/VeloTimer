@@ -72,7 +72,7 @@
                                 <MudTextField T="string" @bind-Value="_draft.Name" @bind-Value:after="Changed" Immediate="true" Label="@L["Name"]" Variant="Variant.Outlined" Disabled="_saving"
                                               MaxLength="DisplayLimits.MaximumNameLength" Counter="DisplayLimits.MaximumNameLength" Error="@Has("name")" ErrorText="@Err("name")" />
                                 <MudTextField T="string" @bind-Value="_draft.Slug" @bind-Value:after="Changed" Immediate="true" Label="@L["DisplaysSlug"]" Variant="Variant.Outlined" Disabled="_saving"
-                                              MaxLength="DisplayLimits.MaximumSlugLength" HelperText="@L["DisplaysSlugHelp", $"/display/{_draft.Slug}"]" Error="@Has("slug")" ErrorText="@Err("slug")" />
+                                              MaxLength="DisplayLimits.MaximumSlugLength" HelperText="@L["DisplaysSlugHelp", $"/d/{_draft.Slug}"]" Error="@Has("slug")" ErrorText="@Err("slug")" />
                                 <MudSelect T="Guid" @bind-Value="_draft.FacilityId" @bind-Value:after="FacilityChanged" Label="@L["Facility"]" Variant="Variant.Outlined" Disabled="_saving"
                                            ToStringFunc="FacilityName" Error="@Has("facilityId")" ErrorText="@Err("facilityId")">
                                     @foreach (var facility in FacilityChoices) { <MudSelectItem T="Guid" Value="facility.Id">@facility.Name</MudSelectItem> }
@@ -490,7 +490,7 @@
     /// <summary>Unsaved draft changes, or a panel drawer with edits not applied yet.</summary>
     private bool Dirty => Changes || _panel is not null;
     private DisplayDraftDTO? PreviewDraft => _previewDraft;
-    private string? Subtitle => _saved is null ? null : $"/display/{_saved.Display.Slug}";
+    private string? Subtitle => _saved is null ? null : $"/d/{_saved.Display.Slug}";
 
     protected override void OnInitialized() => _dirtyRegistration = Unsaved.Register(() => Dirty);
 

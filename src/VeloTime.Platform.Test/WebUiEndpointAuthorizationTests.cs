@@ -59,6 +59,8 @@ public sealed class WebUiEndpointAuthorizationTests
         "PUT /api/notifications/{id:guid}/hide",
         "DELETE /api/notifications/{id:guid}/hide",
         // Info screens run unattended without a sign-in.
+        "GET /d/{slug}", "GET /d/{slug}/b", "GET /d/{slug}/b/{page:int}",
+        // Earlier screen addresses: redirects to the short ones.
         "GET /display/{slug}", "GET /display/{slug}/basic", "GET /display/{slug}/basic/{page:int}",
         "GET /bff/displays/assets/{id:guid}", "GET /bff/displays/{slug}/content", "GET /bff/displays/{slug}/frame",
     ];

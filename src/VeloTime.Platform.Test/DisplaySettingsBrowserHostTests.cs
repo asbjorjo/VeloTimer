@@ -261,7 +261,7 @@ public sealed class DisplaySettingsBrowserHostTests
         // Coach access (phase 3): My sessions for the user and one coached rider, and Account → Privacy coaches.
         builder.Services.AddSingleton(HarnessCoachAccess());
 
-        // Info screens over a fake Displays API: /display/sample (light, English), /display/sample-dark (dark, Norwegian).
+        // Info screens over a fake Displays API: /d/sample (light, English), /d/sample-dark (dark, Norwegian).
         var displayStart = DateTimeOffset.UtcNow;
         var displays = new DisplaySamples.FakeDisplaysApi(slug => slug switch
         {
@@ -370,7 +370,7 @@ public sealed class DisplaySettingsBrowserHostTests
                 // A coach (VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE=coach) holds no admin permission: probe My sessions instead.
                 var adminProbe = AccessRoles.Find(Environment.GetEnvironmentVariable("VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE")) is { ObjectType: AccessObjectTypes.Rider }
                     ? "/me/sessions" : "/admin/displays";
-                foreach (var route in new[] { "/__test/ready", "/me/account", "/registrationDates.js", "/_framework/blazor.web.js", "/display/sample", "/_content/VeloTime.Ui.Tokens/display.js", adminProbe })
+                foreach (var route in new[] { "/__test/ready", "/me/account", "/registrationDates.js", "/_framework/blazor.web.js", "/d/sample", "/_content/VeloTime.Ui.Tokens/display.js", adminProbe })
                 {
                     using var response = await client.GetAsync(address + route);
                     Assert.True(response.IsSuccessStatusCode, $"{route} returned {(int)response.StatusCode}.");

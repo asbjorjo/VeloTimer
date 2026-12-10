@@ -10,6 +10,11 @@
       "items": [
         {
           "audience": "admins",
+          "en": "Info screens have shorter addresses, easier to type on a TV remote: /d/ and the screen name, with /b on the end for the basic screen. Screens already set up with the old /display/ addresses keep working and move to the new ones by themselves.",
+          "nb": "Infoskjermene har fått kortere adresser som er enklere å skrive med TV-fjernkontrollen: /d/ og navnet på skjermen, med /b på slutten for den enkle skjermen. Skjermer som allerede bruker de gamle /display/-adressene, virker fortsatt og går over til de nye av seg selv."
+        },
+        {
+          "audience": "admins",
           "en": "Recompute statistics now lists every recompute the system starts on its own, with the reason: a changed statistics configuration, course layout or facility sport, a moved installation, a new transponder owner, a derny marked or removed, an invalidated result or a database update.",
           "nb": "Beregn statistikk på nytt viser nå alle nye beregninger systemet starter selv, med årsaken: endret statistikkonfigurasjon, baneoppsett eller idrett for anlegget, en flyttet installasjon, ny eier av en transponder, en derny lagt til eller fjernet, et underkjent resultat eller en databaseoppdatering."
         },

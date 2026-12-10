@@ -21,17 +21,21 @@ namespace VeloTime.WebUI.Mud.Endpoints;
 /// </summary>
 internal static class DisplayScreenEndpoints
 {
-    internal const string ScreenRoute = "/display/{slug}";
+    internal const string ScreenRoute = "/d/{slug}";
     /// <summary>The no-JavaScript screen (page 0) and its following pages, chained by meta refresh.</summary>
-    internal const string BasicScreenRoute = "/display/{slug}/basic";
-    internal const string BasicScreenPageRoute = "/display/{slug}/basic/{page:int}";
+    internal const string BasicScreenRoute = "/d/{slug}/b";
+    internal const string BasicScreenPageRoute = "/d/{slug}/b/{page:int}";
+    /// <summary>The earlier, longer screen addresses: redirects to the short ones, so set-up TVs keep working.</summary>
+    internal const string LegacyScreenRoute = "/display/{slug}";
+    internal const string LegacyBasicScreenRoute = "/display/{slug}/basic";
+    internal const string LegacyBasicScreenPageRoute = "/display/{slug}/basic/{page:int}";
     internal const string ContentRoute = "/bff/displays/{slug}/content";
     internal const string FrameRoute = "/bff/displays/{slug}/frame";
     internal const string AssetRoute = "/bff/displays/assets/{id:guid}";
     /// <summary>Response header on a 200 frame: the display version, so the screen reloads after a save.</summary>
     internal const string VersionHeader = "X-Display-Version";
     /// <summary>
-    /// Marks every <c>/display/{slug}</c> answer (screen, 404 and 503 pages) as VeloTime's, so display.js reloads
+    /// Marks every <c>/d/{slug}</c> answer (screen, 404 and 503 pages) as VeloTime's, so display.js reloads
     /// only when the reload lands on a page that can carry on, never on a proxy or ingress error page.
     /// </summary>
     internal const string MarkerHeader = "X-VeloTime-Display";
@@ -57,10 +61,26 @@ internal static class DisplayScreenEndpoints
         endpoints.MapGet(BasicScreenRoute, BasicScreen).AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
         endpoints.MapGet(BasicScreenPageRoute, BasicScreenPage).AllowAnonymous().ExcludeFromDescription()
             .WithMetadata(SkipAccessClaimsMetadata.Instance);
+        endpoints.MapGet(LegacyScreenRoute, (string slug, HttpContext http) => Moved(http, DisplayScreenPaths.Screen(slug)))
+            .AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
+        endpoints.MapGet(LegacyBasicScreenRoute, (string slug, HttpContext http) => Moved(http, DisplayScreenPaths.Basic(slug)))
+            .AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
+        endpoints.MapGet(LegacyBasicScreenPageRoute, (string slug, int page, HttpContext http) => Moved(http, DisplayScreenPaths.Basic(slug, Math.Max(0, page))))
+            .AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
         var bff = endpoints.MapGroup("/bff/displays").AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
         bff.MapGet("/{slug}/content", Content);
         bff.MapGet("/{slug}/frame", Frame);
         bff.MapGet("/assets/{id:guid}", Asset);
+    }
+
+    /// <summary>
+    /// A redirect (302) to the short address, keeping the query string; relative, so it works behind any host. Not
+    /// permanent: TVs cache a 301, and a rollback to a release without the short routes would strand them.
+    /// </summary>
+    private static IResult Moved(HttpContext http, string path)
+    {
+        http.Response.Headers[MarkerHeader] = "1";
+        return Results.Redirect(path + http.Request.QueryString);
     }
 
     private static Task<IResult> Screen(string slug, HttpContext http, DisplayContentReader reader, CancellationToken ct) =>
@@ -151,11 +171,9 @@ internal static class DisplayScreenEndpoints
         return new(index, Math.Max(1, seconds), BasicUrl(content.Slug, next), now);
     }
 
-    /// <summary>A short relative path (old kiosk browsers), the slug percent-encoded: <c>/display/{slug}/basic</c> for
-    /// page 0, else <c>/display/{slug}/basic/{page}</c>.</summary>
-    internal static string BasicUrl(string slug, int page) =>
-        $"/display/{Uri.EscapeDataString(slug)}/basic" +
-        (page > 0 ? "/" + page.ToString(System.Globalization.CultureInfo.InvariantCulture) : "");
+    /// <summary>A short relative path (old kiosk browsers), the slug percent-encoded: <c>/d/{slug}/b</c> for
+    /// page 0, else <c>/d/{slug}/b/{page}</c>.</summary>
+    internal static string BasicUrl(string slug, int page) => DisplayScreenPaths.Basic(slug, page);
 
     private static async Task<IResult> Content(string slug, HttpContext http, DisplayContentReader reader, CancellationToken ct)
     {
