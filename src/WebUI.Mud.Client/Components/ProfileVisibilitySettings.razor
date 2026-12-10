@@ -1,0 +1,79 @@
+@using VeloTime.Module.Statistics.Interface.Data
+@inherits PresentationComponentBase
+@inject IRankingProfileService Ranking
+@inject ILogger<ProfileVisibilitySettings> Logger
+@implements IDisposable
+
+@* Account → Privacy: the rider's own public/private switch (StatsProfile.IsPublic in Statistics). Public riders show by
+   name in leaderboards, the Hall of Fame, info screens and timing views; private riders are left out of them or shown
+   as "Private rider". The rider and their coaches always see the rider's own data. Saves on toggle. *@
+<PageSection Title="@L["ProfileVisibility"]" Subtitle="@L["ProfileVisibilityHelp"]" TestId="profile-visibility">
+    @if (_loadError)
+    {
+        <ErrorState Message="@L["ProfileVisibilityLoadFailed"]" OnRetry="LoadAsync" Retrying="_busy" />
+    }
+    else
+    {
+        <MudSwitch T="bool" Value="_isPublic" ValueChanged="SaveAsync" Disabled="@(_busy || !_loaded)" Color="Color.Primary"
+                   Label="@L["ProfileVisibilitySwitch"]" data-testid="profile-visibility-switch" />
+        @if (_loaded)
+        {
+            <MudText Typo="Typo.body2" Class="vt-muted mt-1">@L[_isPublic ? "ProfileVisibilityPublic" : "ProfileVisibilityPrivate"]</MudText>
+        }
+        @if (_saveFailed)
+        {
+            <MudText Typo="Typo.body2" Class="mud-error-text mt-2" role="alert">@L["ProfileVisibilitySaveFailed"]</MudText>
+        }
+    }
+</PageSection>
+
+@code {
+    private readonly CancellationTokenSource _lifetime = new();
+    private bool _isPublic = true;
+    private bool _busy;
+    private bool _loaded;
+    private bool _loadError;
+    private bool _saveFailed;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _busy = true; _loadError = false;
+        try
+        {
+            _isPublic = (await Ranking.GetVisibilityAsync(_lifetime.Token)).IsPublic;
+            _loaded = true;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            Logger.LogWarning(exception, "Profile visibility could not be loaded.");
+            _loadError = true;
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task SaveAsync(bool isPublic)
+    {
+        _saveFailed = false;
+        _busy = true;
+        try
+        {
+            _isPublic = (await Ranking.SaveVisibilityAsync(new ProfileVisibilityDTO(isPublic), _lifetime.Token)).IsPublic;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            Logger.LogWarning(exception, "Profile visibility could not be saved.");
+            _saveFailed = true;
+        }
+        finally { _busy = false; }
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}
