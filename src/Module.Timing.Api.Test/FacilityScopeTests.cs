@@ -165,6 +165,12 @@ public sealed class FacilityScopeTests(TimingApiFactory factory) : IClassFixture
 
         var overview = await viewer.GetFromJsonAsync<LoopHealthOverview>("/api/timing/admin/loop-health");
         Assert.Equal([atA], overview!.Installations.Select(i => i.InstallationId));
+        Assert.Equal(FacilityA, overview.Installations[0].FacilityId);
+        // facilityId narrows to one facility; one the caller may not view lists nothing.
+        var onlyA = await viewer.GetFromJsonAsync<LoopHealthOverview>($"/api/timing/admin/loop-health?facilityId={FacilityA}");
+        Assert.Equal([atA], onlyA!.Installations.Select(i => i.InstallationId));
+        var onlyB = await viewer.GetFromJsonAsync<LoopHealthOverview>($"/api/timing/admin/loop-health?facilityId={FacilityB}");
+        Assert.Empty(onlyB!.Installations);
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync($"/api/timing/admin/installations/{atB}/loop-health")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync($"/api/timing/admin/installations/{atB}/loop-health/transponders")).StatusCode);
         // The object check passes at A; the bad bucket is the handler's 400, so no PostgreSQL is needed here.

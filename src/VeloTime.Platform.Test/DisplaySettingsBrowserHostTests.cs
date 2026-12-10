@@ -179,7 +179,11 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<IInfrastructureAdministrationService>((method, _) => method.Name switch
         {
             nameof(IInfrastructureAdministrationService.GetFacilitiesAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilityDTO>)
-                [new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = FacilityId, Name = "Harness Arena", LiveTiming = !LiveTimingOff }],
+            [
+                new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = FacilityId, Name = "Harness Arena", LiveTiming = !LiveTimingOff, Layouts = [Guid.NewGuid(), Guid.NewGuid()] },
+                new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = SecondFacilityId, Name = "Harness Ice Hall",
+                    CurrentSport = VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating }
+            ],
             nameof(IInfrastructureAdministrationService.GetFacilityVisibilityAsync) => new VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot
             {
                 Facilities = [new() { FacilityId = FacilityId, Website = true }]
@@ -276,6 +280,9 @@ public sealed class DisplaySettingsBrowserHostTests
         var displayAdmin = new FakeDisplaysAdministration();
         displays.ExtraAssets = displayAdmin.AssetBytes;
         builder.Services.AddSingleton<IDisplaysAdministrationService>(displayAdmin);
+        // Admin Overview (/admin): agents and loops at the harness facility, and the facility saved on the account.
+        builder.Services.AddSingleton(HarnessLoopHealth());
+        builder.Services.AddSingleton<IAdminFacilityService, FakeAdminFacilityService>();
 
         await using var app = builder.Build();
         var shutdown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -470,6 +477,35 @@ public sealed class DisplaySettingsBrowserHostTests
                 Entries = [],
             };
         });
+
+    private static readonly Guid SecondFacilityId = Guid.Parse("0000000f-0000-0000-0000-000000000002");
+
+    /// <summary>The Overview's agents and loops: an online X2 with a loop flagging weak reads and an idle P3.</summary>
+    private static ILoopHealthAdministrationService HarnessLoopHealth() =>
+        PlatformServiceTests.TestProxy.Create<ILoopHealthAdministrationService>((method, args) =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            IReadOnlyList<double?> trend = [12, 13, 12, 14, 13, 12, 13, 12, 14, 13, 12, 13];
+            LoopHealthCurrent Loop(string id, string name, int passings, int weak = 0, bool synced = true) =>
+                new(Guid.NewGuid(), id, name, now.AddSeconds(-20), 12.5, synced, passings, weak, 0, 0, trend);
+            var installations = new List<LoopHealthInstallation>
+            {
+                new(Guid.NewGuid(), "sola-x2", "X2 decoder", now.AddSeconds(-4),
+                    [Loop("1", "Finish", 412), Loop("2", "200m", 398), Loop("3", "Pursuit A", 205), Loop("4", "Green", 187, weak: 52)],
+                    FacilityId, "Active", "2.4.1", now.AddMinutes(-20), null, AgentHealth.Online),
+                new(Guid.NewGuid(), "sola-p3", "P3 back straight", now.AddMinutes(-42),
+                    [Loop("1", "Pursuit B", 0), Loop("2", "Sprint 100m", 0)],
+                    FacilityId, "Active", "2.4.1", now.AddMinutes(-12), null, AgentHealth.Idle),
+            };
+            return new LoopHealthOverview(now, 3600, args.Length > 1 && args[1] is Guid facility && facility != FacilityId ? [] : installations);
+        });
+
+    public sealed class FakeAdminFacilityService : IAdminFacilityService
+    {
+        public Guid? Current { get; private set; }
+        public Task<Guid?> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(Current);
+        public Task<Guid?> SaveAsync(Guid? facilityId, CancellationToken cancellationToken = default) => Task.FromResult(Current = facilityId);
+    }
 
     private static IAccessAdministrationService HarnessCoachAccess()
     {

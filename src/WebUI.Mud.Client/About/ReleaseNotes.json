@@ -4,14 +4,19 @@
     {
       "date": "2026-12-09",
       "title": {
-        "en": "Your own overview under My riding",
-        "nb": "Din egen oversikt under Min sykling"
+        "en": "New overviews for riders and facility admins",
+        "nb": "Nye oversikter for syklister og anleggsadministratorer"
       },
       "items": [
         {
           "audience": "riders",
           "en": "My riding now opens on an overview: whether you are on track right now, your distance this week and this month, your latest session with its personal bests, your best times with the newest marked, distance per week or month, and your transponders, coaches and account settings in one place.",
           "nb": "Min sykling åpner nå med en oversikt: om du er på banen akkurat nå, distansen din denne uka og denne måneden, siste økt med personlige rekorder, de beste tidene dine med de nyeste merket, distanse per uke eller måned, og transpondere, trenere og kontoinnstillinger samlet på ett sted."
+        },
+        {
+          "audience": "admins",
+          "en": "Admin now opens on an overview of your facility: its sport, agents and loops, info screens, notices and people, with links to the pages behind them. The admin menu is shorter: Timing, Info screens and Notifications stay, the rest is on the overview. If you manage more than one facility, pick it at the top; your choice is remembered on every device.",
+          "nb": "Admin åpner nå med en oversikt over anlegget ditt: idrett, agenter og sløyfer, infoskjermer, varsler og personer, med lenker til sidene bak. Adminmenyen er kortere: Tidtaking, Infoskjermer og Varsler blir værende, resten ligger på oversikten. Har du flere anlegg, velger du anlegg øverst, og valget huskes på alle enhetene dine."
         }
       ]
     },

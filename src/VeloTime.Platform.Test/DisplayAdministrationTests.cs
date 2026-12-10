@@ -79,7 +79,7 @@ public sealed class DisplayAdministrationTests
         Assert.Equal("/admin/displays", Assert.Single(typeof(DisplaysList).GetCustomAttributes<RouteAttribute>()).Template);
         Assert.Equal("/admin/displays/{DisplayId:guid}", Assert.Single(typeof(DisplayEditor).GetCustomAttributes<RouteAttribute>()).Template);
         var nav = File.ReadAllText(Path.Combine(Repository(), "src", "WebUI.Mud.Client", "Layout", "NavMenu.razor"));
-        Assert.Contains("<AuthorizeView Policy=\"@AdministrationPolicies.Displays\"", nav);
+        Assert.Contains("access.Satisfies(AdministrationPolicies.Displays)", nav);
         Assert.Contains("Href=\"admin/displays\"", nav);
     }
 

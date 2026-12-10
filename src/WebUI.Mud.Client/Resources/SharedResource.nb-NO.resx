@@ -1974,4 +1974,38 @@
   <data name="MeAccountDisplay" xml:space="preserve"><value>Visning og språk</value></data>
   <data name="MeAccountPrivacy" xml:space="preserve"><value>Personvern og rangering</value></data>
   <data name="MeAccountSecurity" xml:space="preserve"><value>Sikkerhet og tokener</value></data>
+  <data name="AdminOverviewTitle" xml:space="preserve"><value>Oversikt</value></data>
+  <data name="AdminThisFacilityGroup" xml:space="preserve"><value>Dette anlegget</value></data>
+  <data name="AdminPlatformGroup" xml:space="preserve"><value>Plattform</value></data>
+  <data name="OverviewSportSince" xml:space="preserve"><value>siden {0}</value></data>
+  <data name="OverviewAgentsOnline" xml:space="preserve"><value>Agenter tilkoblet</value></data>
+  <data name="OverviewLoopsOk" xml:space="preserve"><value>Sløyfer OK</value></data>
+  <data name="OverviewTranspondersSeen" xml:space="preserve"><value>Transpondere sett</value></data>
+  <data name="OverviewLastSevenDays" xml:space="preserve"><value>siste 7 dager</value></data>
+  <data name="OverviewAgentsAndLoops" xml:space="preserve"><value>Agenter og sløyfer</value></data>
+  <data name="OverviewPassingsLastHourNote" xml:space="preserve"><value>Tallene er passeringer siste time.</value></data>
+  <data name="AgentHealthOnline" xml:space="preserve"><value>Tilkoblet</value></data>
+  <data name="AgentHealthIdle" xml:space="preserve"><value>Stille</value></data>
+  <data name="AgentHealthOffline" xml:space="preserve"><value>Frakoblet</value></data>
+  <data name="AgentHealthPending" xml:space="preserve"><value>Venter</value></data>
+  <data name="AgentHealthRevoked" xml:space="preserve"><value>Tilbakekalt</value></data>
+  <data name="OverviewCourseLayoutsAndSport" xml:space="preserve"><value>Baneløp og idrett</value></data>
+  <data name="OverviewAll" xml:space="preserve"><value>Alle</value></data>
+  <data name="OverviewNoDisplays" xml:space="preserve"><value>Ingen infoskjermer ennå.</value></data>
+  <data name="OverviewPages" xml:space="preserve"><value>{0} sider</value></data>
+  <data name="OverviewNoActiveNotices" xml:space="preserve"><value>Ingen aktive varsler.</value></data>
+  <data name="OverviewNoticeUntil" xml:space="preserve"><value>til {0}</value></data>
+  <data name="OverviewRidersAndResults" xml:space="preserve"><value>Ryttere og resultater</value></data>
+  <data name="OverviewPeople" xml:space="preserve"><value>Personer</value></data>
+  <data name="OverviewGrants" xml:space="preserve"><value>Tilganger</value></data>
+  <data name="OverviewPendingInvites" xml:space="preserve"><value>Ventende invitasjoner</value></data>
+  <data name="OverviewLoadFailed" xml:space="preserve"><value>Kunne ikke laste anleggene dine.</value></data>
+  <data name="OverviewAllOk" xml:space="preserve"><value>Alt OK</value></data>
+  <data name="OverviewIssues" xml:space="preserve"><value>{0} avvik</value></data>
+  <data name="OverviewTimingCaption" xml:space="preserve"><value>{0} av {1} agenter tilkoblet · {2} av {3} sløyfer OK</value></data>
+  <data name="OverviewSeenAgo" xml:space="preserve"><value>sett for {0} siden</value></data>
+  <data name="OverviewNeverSeen" xml:space="preserve"><value>aldri sett</value></data>
+  <data name="OverviewDays" xml:space="preserve"><value>{0} dager</value></data>
+  <data name="OverviewOneIssue" xml:space="preserve"><value>1 avvik</value></data>
+  <data name="OverviewOnePage" xml:space="preserve"><value>1 side</value></data>
 </root>

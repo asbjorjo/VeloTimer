@@ -2040,8 +2040,18 @@
         "tags": [
           "LoopHealth"
         ],
-        "summary": "Current state of every loop: latest status sample and the last hour's passings",
+        "summary": "Current state of every loop and agent: latest status sample, the last hour's passings and the derived agent health; facilityId narrows to one facility",
         "operationId": "GetLoopHealthOverview",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -3016,7 +3026,13 @@
           "agentId",
           "description",
           "lastSeen",
-          "loops"
+          "loops",
+          "facilityId",
+          "agentStatus",
+          "agentVersion",
+          "agentTokenFetchedAt",
+          "enrollmentCodeExpiresAt",
+          "health"
         ],
         "type": "object",
         "properties": {
@@ -3042,6 +3058,36 @@
             "items": {
               "$ref": "#/components/schemas/LoopHealthCurrent"
             }
+          },
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agentStatus": {
+            "type": "string"
+          },
+          "agentVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "agentTokenFetchedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "enrollmentCodeExpiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "health": {
+            "type": "string"
           }
         }
       },

@@ -13,6 +13,7 @@ builder.Services.AddTransient<MudLocalizer, LocalizedMudLocalizer>();
 builder.Services.AddScoped<UnsavedChangesTracker>();
 builder.Services.AddScoped<IDisplayPreferenceService, DisplayPreferenceHttpService>();
 builder.Services.AddScoped<IHomeFacilityService, HomeFacilityHttpService>();
+builder.Services.AddScoped<IAdminFacilityService, AdminFacilityHttpService>();
 builder.Services.AddScoped<DisplayPreferenceState>();
 builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
 builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Privacy.CookieConsentState>();

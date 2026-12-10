@@ -20,7 +20,7 @@ internal static class LoopHealthEndpoints
         var admin = endpoints.MapGroup("/admin").RequireAuthorization(AccessPolicies.TimingView)
             .WithTags(["LoopHealth"]);
         admin.MapGet("/loop-health", GetOverview).WithName("GetLoopHealthOverview")
-            .WithSummary("Current state of every loop: latest status sample and the last hour's passings");
+            .WithSummary("Current state of every loop and agent: latest status sample, the last hour's passings and the derived agent health; facilityId narrows to one facility");
         admin.MapGet("/installations/{id:guid}/loop-health", GetSeries).WithName("GetLoopHealthSeries")
             .WithSummary("Loop status and passing signal series for an installation; range defaults to the last 24 hours")
             .RequireInstallationView();
@@ -30,11 +30,14 @@ internal static class LoopHealthEndpoints
     }
 
     private static async Task<Ok<LoopHealthOverview>> GetOverview([FromServices] LoopHealthService service, TimeProvider clock,
-        HttpContext http, IAccessSnapshotResolver access, CancellationToken cancellationToken)
+        HttpContext http, IAccessSnapshotResolver access, CancellationToken cancellationToken, Guid? facilityId = null)
     {
         http.Response.Headers.CacheControl = "no-store";
-        var facilities = TimingAccess.FacilitiesWithAny(await access.GetAsync(http.User, cancellationToken), TimingAccess.ViewPermissions);
-        return TypedResults.Ok(await service.GetOverviewAsync(clock.GetUtcNow().UtcDateTime, cancellationToken, facilities?.ToList()));
+        var facilities = TimingAccess.FacilitiesWithAny(await access.GetAsync(http.User, cancellationToken), TimingAccess.ViewPermissions)?.ToList();
+        // A facility the caller may not view narrows to nothing, the same as a facility without installations.
+        if (facilityId is { } only && only != Guid.Empty)
+            facilities = facilities is null || facilities.Contains(only) ? [only] : [];
+        return TypedResults.Ok(await service.GetOverviewAsync(clock.GetUtcNow().UtcDateTime, cancellationToken, facilities));
     }
 
     private static async Task<Results<Ok<LoopHealthSeries>, NotFound, ProblemHttpResult>> GetSeries(Guid id,

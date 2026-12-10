@@ -387,6 +387,35 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 16px; }
 .vt-section.mb-0 { margin-bottom: 0; }
 
+/* Admin Overview (docs/facility-admin-overview-plan.md): a 12-column card grid that stacks on phones. */
+.vt-overview-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 20px; }
+.vt-overview-title h1 { font-family: var(--vt-font-display); font-weight: 700; margin: 0; overflow-wrap: anywhere; }
+.vt-overview-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; }
+.vt-overview-actions { display: flex; align-items: center; gap: 8px; }
+.vt-overview-picker { min-width: 240px; }
+.vt-overview-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+.vt-overview-grid > .vt-span-3 { grid-column: span 3; }
+.vt-overview-grid > .vt-span-4 { grid-column: span 4; }
+.vt-overview-grid > .vt-span-12 { grid-column: span 12; }
+.vt-card { padding: 16px 18px; background: var(--vt-surface); border: 1px solid var(--vt-line); border-radius: var(--vt-radius-card); min-width: 0; }
+.vt-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.vt-card-head h2 { font-family: var(--vt-font-display); font-size: 1.2rem; font-weight: 600; margin: 0; }
+.vt-overview-agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px 24px; }
+.vt-overview-agent { display: grid; gap: 4px; align-content: start; }
+.vt-overview-agent .vt-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vt-overview-loops { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center; margin-top: 6px; }
+.vt-small { font-size: 0.8rem; }
+.vt-overview-kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 0.875rem; }
+.vt-overview-kv dt { color: var(--vt-text-muted); }
+.vt-overview-kv dd { margin: 0; }
+.vt-overview-links { display: grid; margin-top: 10px; }
+.vt-overview-links a { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--vt-line); color: inherit; text-decoration: none; }
+.vt-overview-links a:hover { color: var(--vt-primary); }
+.vt-overview-links a > span:first-child { overflow-wrap: anywhere; }
+.vt-card-head + .vt-overview-links { margin-top: 0; }
+@media (max-width: 1279.98px) { .vt-overview-grid > .vt-span-3 { grid-column: span 6; } .vt-overview-grid > .vt-span-4 { grid-column: span 6; } }
+@media (max-width: 599.98px) { .vt-overview-grid > .vt-span-4 { grid-column: span 12; } .vt-overview-picker { min-width: 0; width: 100%; } .vt-overview-actions { width: 100%; } }
+
 /* Course layout diagram: segments around an oval, timing points filled. */
 .vt-track { margin: 0; }
 .vt-track svg { width: 100%; max-width: 520px; height: auto; display: block; }

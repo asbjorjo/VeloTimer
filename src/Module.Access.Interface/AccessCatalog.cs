@@ -45,6 +45,12 @@ public static class AccessPermissions
         StatisticsDefinitionsManage, StatisticsRecompute, NotificationsManage, RiderView, TimingOwnershipRead, FacilitySubscriptionManage,
         NotificationsSend
     ];
+
+    /// <summary>The permissions the facility roles grant on a facility; any of them opens the admin Overview.</summary>
+    public static readonly string[] FacilityScoped =
+    [
+        FacilityManage, DisplaysManage, TimingView, TimingManage, TranspondersView, EntriesModerate, AccessManage, NotificationsManage
+    ];
 }
 
 /// <summary>A role in the fixed catalogue: the one scope type it attaches to and the permissions it grants there.</summary>
