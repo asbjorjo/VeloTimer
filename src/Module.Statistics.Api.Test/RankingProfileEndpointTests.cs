@@ -100,6 +100,34 @@ public sealed class RankingProfileEndpointTests(StatisticsApiFactory factory) : 
         Assert.Equal(HttpStatusCode.Forbidden, (await service.PutAsJsonAsync(Path, new RankingProfileDTO(new DateOnly(1980, 1, 1), null))).StatusCode);
     }
 
+    [Fact]
+    public async Task Visibility_DefaultsToPublicAndOnlyTheRiderChangesIt()
+    {
+        const string visibility = "/api/statistics/me/profile-visibility";
+        var rider = Guid.NewGuid();
+        using var client = Client(rider);
+        using (var read = await client.GetAsync(visibility))
+        {
+            Assert.Equal("no-store", read.Headers.CacheControl?.ToString());
+            Assert.Equal(new ProfileVisibilityDTO(true), await read.Content.ReadFromJsonAsync<ProfileVisibilityDTO>());
+        }
+
+        // Going private before the first lap creates the profile private.
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(visibility, new ProfileVisibilityDTO(false))).StatusCode);
+        Assert.Equal(new ProfileVisibilityDTO(false), await client.GetFromJsonAsync<ProfileVisibilityDTO>(visibility));
+        using var other = Client(Guid.NewGuid());
+        Assert.Equal(new ProfileVisibilityDTO(true), await other.GetFromJsonAsync<ProfileVisibilityDTO>(visibility));
+
+        // Ranking details keep the visibility; turning public again keeps the ranking details.
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(Path, new RankingProfileDTO(new DateOnly(1985, 1, 2), RankingGroups.Male))).StatusCode);
+        Assert.Equal(new ProfileVisibilityDTO(false), await client.GetFromJsonAsync<ProfileVisibilityDTO>(visibility));
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(visibility, new ProfileVisibilityDTO(true))).StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var profile = await scope.ServiceProvider.GetRequiredService<StatisticsDbContext>()
+            .Set<StatsProfile>().AsNoTracking().SingleAsync(profile => profile.UserId == rider);
+        Assert.Equal((true, new DateOnly(1985, 1, 2), RankingGroups.Male), (profile.IsPublic, profile.BirthDate!.Value, profile.Gender));
+    }
+
     private HttpClient Client(Guid subject)
     {
         var client = factory.CreateClient();

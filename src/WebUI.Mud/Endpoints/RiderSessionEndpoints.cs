@@ -39,6 +39,14 @@ internal static class RiderSessionEndpoints
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["profile"] = ["Enter a valid date of birth and gender category, or leave them empty."] });
             return Results.Ok(await ranking.SaveAsync(request, cancellationToken));
         });
+        // The rider's own public/private switch for public statistics.
+        me.MapGet("/profile-visibility", async (HttpContext http, [FromServices] IRankingProfileService ranking, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await ranking.GetVisibilityAsync(cancellationToken));
+        });
+        me.MapPut("/profile-visibility", async (ProfileVisibilityDTO request, [FromServices] IRankingProfileService ranking, CancellationToken cancellationToken) =>
+            Results.Ok(await ranking.SaveVisibilityAsync(request, cancellationToken)));
         me.MapPut("/session-items", async (RiderSessionItemsDTO request, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
             Results.Ok(new RiderSessionItemsDTO(await sessions.SaveSelectedItemsAsync(request.StatisticsItemIds ?? [], cancellationToken))));
 

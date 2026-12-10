@@ -12,6 +12,13 @@ namespace VeloTime.Module.Statistics.Interface.Data;
 /// <param name="Gender">A <see cref="RankingGroups.Genders"/> value, or null when unset.</param>
 public sealed record RankingProfileDTO(DateOnly? BirthDate, string? Gender);
 
+/// <summary>Whether the signed-in rider's name and results show in public statistics.</summary>
+/// <param name="IsPublic">
+/// True when public leaderboards, Hall of Fame, info screens and timing views show the rider by name; false hides the
+/// rider from them ("Private rider" where a name is needed). The rider and their coaches still see everything.
+/// </param>
+public sealed record ProfileVisibilityDTO(bool IsPublic);
+
 /// <summary>An age group: riders whose race age (the year of the ride minus their birth year) is within [Min, Max].</summary>
 /// <param name="Slug">The group's query value, such as <c>junior</c> or <c>40-49</c>.</param>
 /// <param name="MinAge">The youngest race age in the group.</param>

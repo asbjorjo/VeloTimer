@@ -2067,4 +2067,11 @@
   <data name="CoachingLoadFailed_Skating" xml:space="preserve"><value>Skøyteløperne du er trener for kunne ikke lastes.</value></data>
   <data name="CoachingEmptyHelp_Skating" xml:space="preserve"><value>En skøyteløper gjør deg til trener ved å sende deg en invitasjonslenke fra kontoinnstillingene sine.</value></data>
   <data name="CoachRiderOverviewSubtitle_Skating" xml:space="preserve"><value>Skøyteløper du er trener for. Du ser det skøyteløperen ser, og kan ikke endre noe.</value></data>
+  <data name="ProfileVisibility" xml:space="preserve"><value>Offentlig statistikk</value></data>
+  <data name="ProfileVisibilityHelp" xml:space="preserve"><value>Velg om andre ser navnet og resultatene dine i resultatlister, æresgalleriet, infoskjermer og tidtakingsvisninger. Du og trenerne dine ser alltid dine egne økter.</value></data>
+  <data name="ProfileVisibilitySwitch" xml:space="preserve"><value>Vis meg i offentlig statistikk</value></data>
+  <data name="ProfileVisibilityPublic" xml:space="preserve"><value>Navnet og resultatene dine er offentlige.</value></data>
+  <data name="ProfileVisibilityPrivate" xml:space="preserve"><value>Du er skjult i offentlig statistikk. Der et navn trengs, vises du som «Privat rytter».</value></data>
+  <data name="ProfileVisibilityLoadFailed" xml:space="preserve"><value>Innstillingen for offentlig statistikk kunne ikke lastes.</value></data>
+  <data name="ProfileVisibilitySaveFailed" xml:space="preserve"><value>Innstillingen for offentlig statistikk kunne ikke lagres. Prøv igjen.</value></data>
 </root>
