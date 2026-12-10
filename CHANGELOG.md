@@ -49,6 +49,14 @@ All notable changes to this project will be documented in this file. See [versio
 
 * **statistics:** store riders' date of birth instead of birth year ([#407](https://www.github.com/asbjorjo/VeloTimer/issues/407)) ([7ee8b36](https://www.github.com/asbjorjo/VeloTimer/commit/7ee8b3619cd20293649532f42660a0af4a80ceef))
 
+<a name="2.6.3"></a>
+## [2.6.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.3) (2026-12-10)
+
+### Bug Fixes
+
+* **statistics:** track system recomputes as jobs ([539d700](https://www.github.com/asbjorjo/VeloTimer/commit/539d7002ee2f1652b853c923b372000581bd9f53))
+* **statistics:** track system recomputes as jobs ([#412](https://www.github.com/asbjorjo/VeloTimer/issues/412)) ([aef7168](https://www.github.com/asbjorjo/VeloTimer/commit/aef716815720c81a05b5d91f75566ef6d45496cd))
+
 <a name="2.6.2"></a>
 ## [2.6.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.2) (2026-12-10)
 
