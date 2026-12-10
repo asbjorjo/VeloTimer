@@ -23,11 +23,11 @@ public sealed class RankingProfileEndpointTests(StatisticsApiFactory factory) : 
         using var client = Client(rider);
         Assert.Equal(new RankingProfileDTO(null, null), await client.GetFromJsonAsync<RankingProfileDTO>(Path));
 
-        using var saved = await client.PutAsJsonAsync(Path, new RankingProfileDTO(1980, RankingGroups.Female));
+        using var saved = await client.PutAsJsonAsync(Path, new RankingProfileDTO(new DateOnly(1980, 5, 17), RankingGroups.Female));
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         using var read = await client.GetAsync(Path);
         Assert.Equal("no-store", read.Headers.CacheControl?.ToString());
-        Assert.Equal(new RankingProfileDTO(1980, RankingGroups.Female), await read.Content.ReadFromJsonAsync<RankingProfileDTO>());
+        Assert.Equal(new RankingProfileDTO(new DateOnly(1980, 5, 17), RankingGroups.Female), await read.Content.ReadFromJsonAsync<RankingProfileDTO>());
 
         // A new profile gets what the processor gives a new owner: public, placeholder name.
         await using (var scope = factory.Services.CreateAsyncScope())
@@ -35,7 +35,7 @@ public sealed class RankingProfileEndpointTests(StatisticsApiFactory factory) : 
             var profile = await scope.ServiceProvider.GetRequiredService<StatisticsDbContext>()
                 .Set<StatsProfile>().AsNoTracking().SingleAsync(profile => profile.UserId == rider);
             Assert.True(profile.IsPublic);
-            Assert.Equal((1980, RankingGroups.Female), (profile.BirthYear!.Value, profile.Gender));
+            Assert.Equal((new DateOnly(1980, 5, 17), RankingGroups.Female), (profile.BirthDate!.Value, profile.Gender));
         }
 
         using var other = Client(Guid.NewGuid());
@@ -57,12 +57,12 @@ public sealed class RankingProfileEndpointTests(StatisticsApiFactory factory) : 
             await storage.SaveChangesAsync();
         }
         using var client = Client(rider);
-        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(Path, new RankingProfileDTO(1990, RankingGroups.Male))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(Path, new RankingProfileDTO(new DateOnly(1990, 12, 31), RankingGroups.Male))).StatusCode);
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var profile = await scope.ServiceProvider.GetRequiredService<StatisticsDbContext>()
                 .Set<StatsProfile>().AsNoTracking().SingleAsync(profile => profile.UserId == rider);
-            Assert.Equal(("Kept", false, 1990, RankingGroups.Male), (profile.ProfileName, profile.IsPublic, profile.BirthYear!.Value, profile.Gender));
+            Assert.Equal(("Kept", false, new DateOnly(1990, 12, 31), RankingGroups.Male), (profile.ProfileName, profile.IsPublic, profile.BirthDate!.Value, profile.Gender));
         }
     }
 
@@ -78,15 +78,16 @@ public sealed class RankingProfileEndpointTests(StatisticsApiFactory factory) : 
     }
 
     [Theory]
-    [InlineData(1899, null)]
-    [InlineData(3000, null)]
+    [InlineData("1899-12-31", null)]
+    [InlineData("3000-01-01", null)]
     [InlineData(null, "Other")]
     [InlineData(null, "female")]
     [InlineData(null, "")]
-    public async Task Save_RejectsInvalidValues(int? birthYear, string? gender)
+    public async Task Save_RejectsInvalidValues(string? birthDate, string? gender)
     {
         using var client = Client(Guid.NewGuid());
-        using var response = await client.PutAsJsonAsync(Path, new RankingProfileDTO(birthYear, gender));
+        using var response = await client.PutAsJsonAsync(Path,
+            new RankingProfileDTO(birthDate is null ? null : DateOnly.Parse(birthDate, System.Globalization.CultureInfo.InvariantCulture), gender));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
@@ -96,7 +97,7 @@ public sealed class RankingProfileEndpointTests(StatisticsApiFactory factory) : 
         // The test handler signs in a non-UUID subject without the header, like a service account.
         using var service = factory.CreateClient();
         Assert.Equal(HttpStatusCode.Forbidden, (await service.GetAsync(Path)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await service.PutAsJsonAsync(Path, new RankingProfileDTO(1980, null))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await service.PutAsJsonAsync(Path, new RankingProfileDTO(new DateOnly(1980, 1, 1), null))).StatusCode);
     }
 
     private HttpClient Client(Guid subject)

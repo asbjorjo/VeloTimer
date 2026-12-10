@@ -26,7 +26,7 @@ internal static class RiderSessionEndpoints
         });
         me.MapGet("/live", (HttpContext http, [FromServices] IRiderLiveService live, CancellationToken cancellationToken) =>
             RelayAsync(http, live.OpenAsync(null, cancellationToken), cancellationToken));
-        // Ranking details (docs/ranking-groups-plan.md): the rider's own birth year and gender category.
+        // Ranking details (docs/ranking-groups-plan.md): the rider's own date of birth and gender category.
         me.MapGet("/ranking-profile", async (HttpContext http, [FromServices] IRankingProfileService ranking, CancellationToken cancellationToken) =>
         {
             http.Response.Headers.CacheControl = "no-store";
@@ -34,9 +34,9 @@ internal static class RiderSessionEndpoints
         });
         me.MapPut("/ranking-profile", async (RankingProfileDTO request, [FromServices] IRankingProfileService ranking, CancellationToken cancellationToken) =>
         {
-            if (!RankingGroups.IsBirthYear(request.BirthYear, DateTime.UtcNow.Year) ||
+            if (!RankingGroups.IsBirthDate(request.BirthDate, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1)) ||
                 request.Gender is not null && !RankingGroups.IsGender(request.Gender))
-                return Results.ValidationProblem(new Dictionary<string, string[]> { ["profile"] = ["Enter a valid birth year and gender category, or leave them empty."] });
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["profile"] = ["Enter a valid date of birth and gender category, or leave them empty."] });
             return Results.Ok(await ranking.SaveAsync(request, cancellationToken));
         });
         me.MapPut("/session-items", async (RiderSessionItemsDTO request, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>

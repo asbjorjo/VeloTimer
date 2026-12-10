@@ -182,8 +182,13 @@ public sealed class HallOfFameTests
         }
     }
 
+    // Late-December birthdays: race age counts the calendar year, not whether the birthday has passed.
     private static StatsProfile Grouped(string name, string? gender, int? birthYear, bool isPublic = true) =>
-        new() { UserId = Guid.NewGuid(), ProfileName = name, IsPublic = isPublic, Gender = gender, BirthYear = birthYear };
+        new()
+        {
+            UserId = Guid.NewGuid(), ProfileName = name, IsPublic = isPublic, Gender = gender,
+            BirthDate = birthYear is { } year ? new DateOnly(year, 12, 31) : null,
+        };
 
     private static StatisticsEntry InYear(StatisticsEntry entry, int year)
     {

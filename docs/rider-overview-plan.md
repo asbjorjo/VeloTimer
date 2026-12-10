@@ -137,7 +137,7 @@ One line, only when something is missing, first match wins:
 
 1. No transponder → "Add your transponder to start recording sessions" → `/me/transponders`.
 2. No home facility → "Choose your home facility" → Account → Display.
-3. No ranking details → "Add your birth year and gender to appear in age group rankings" → Account → Privacy.
+3. No ranking details → "Add your date of birth and gender to appear in age group rankings" → Account → Privacy.
 
 Dismissable per item (saved in the browser; it comes back on another device, which is fine for a hint).
 

@@ -1032,9 +1032,9 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
-                    b.Property<int?>("BirthYear")
-                        .HasColumnType("integer")
-                        .HasColumnName("birth_year");
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date")
+                        .HasColumnName("birth_date");
 
                     b.Property<string>("Gender")
                         .HasMaxLength(16)
@@ -1044,6 +1044,10 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.Property<bool>("IsPublic")
                         .HasColumnType("boolean")
                         .HasColumnName("is_public");
+
+                    b.Property<int?>("LegacyBirthYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("birth_year");
 
                     b.Property<string>("ProfileName")
                         .IsRequired()

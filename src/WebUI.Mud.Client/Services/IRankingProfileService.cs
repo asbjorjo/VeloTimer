@@ -4,7 +4,7 @@ using VeloTime.Module.Statistics.Interface.Data;
 namespace VeloTime.WebUI.Mud.Client.Services;
 
 /// <summary>
-/// The signed-in rider's own birth year and gender category for gendered and age-grouped rankings
+/// The signed-in rider's own date of birth and gender category for gendered and age-grouped rankings
 /// (docs/ranking-groups-plan.md). Only the rider reads or writes them.
 /// </summary>
 public interface IRankingProfileService
