@@ -49,14 +49,34 @@ spec:
         {{- end }}
     spec:
       terminationGracePeriodSeconds: {{ dig "terminationGracePeriodSeconds" (ternary 30 60 $http) $rollout }}
-      # Spread replicas over nodes so a node drain or failure leaves one running. ScheduleAnyway: never blocks scheduling.
+      # Spread replicas over nodes so a node drain or failure leaves one running. With more than one fixed replica the
+      # spread is a hard rule (DoNotSchedule): two replicas on one node would both go when that node freezes. A single
+      # replica (its surge pod during a rollout included) and KEDA-scaled replay lanes keep ScheduleAnyway, so they
+      # never wait for a free node. Tainted nodes the pod can't use (the replay group) don't count as spread domains.
+      # rollout.spreadWhenUnsatisfiable overrides the choice.
+      {{- $hardSpread := and (not .Values.externallyScaled) (gt (int (.Values.replicaCount | default 1)) 1) }}
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: ScheduleAnyway
+          whenUnsatisfiable: {{ dig "spreadWhenUnsatisfiable" (ternary "DoNotSchedule" "ScheduleAnyway" $hardSpread) $rollout }}
+          nodeTaintsPolicy: Honor
           labelSelector:
             matchLabels:
               {{- include "velotime.selectorLabels" . | nindent 14 }}
+      {{- $nodeFailure := dig "nodeFailureTolerationSeconds" 30 (.Values.global | default dict) | int }}
+      {{- if gt $nodeFailure 0 }}
+      # Leave a node that stopped reporting (NotReady or unreachable) after global.nodeFailureTolerationSeconds instead
+      # of the default 300 s, so the replacement pod starts on a healthy node sooner. 0 keeps the Kubernetes default.
+      tolerations:
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: {{ $nodeFailure }}
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: {{ $nodeFailure }}
+      {{- end }}
       dnsConfig:
         searches:
           - "{{ .Release.Namespace }}.svc.cluster.local"
