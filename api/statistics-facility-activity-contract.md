@@ -48,6 +48,20 @@ the same number of times. Each cell is `FacilityActivityHeatmapCellDTO(DayOfWeek
 (1 = Monday) and local hour: the riders on track in that hour (a session counts in every local hour it overlaps, each
 rider once per hour), summed over the window and divided by `weeks`. Only cells with riders are listed.
 
+## Attention
+
+`GET /api/statistics/admin/facilities/{facilityId}/attention?days=14` (`GetFacilityAttention`; `days` 1-30, same
+access) feeds the Overview's Needs attention list. Returns `FacilityAttentionDTO(FacilityId, Days,
+LowBatteryTransponders, RecomputeRequests, LastPassingAt, AsOfUtc)`:
+
+- `LowBatteryTransponders`: transponder ids (no owners) whose latest session at the facility, ending within `days`,
+  raised a low battery warning ([transponder battery warning](../docs/transponder-battery-warning.md)). A later good
+  session clears it.
+- `RecomputeRequests`: facility-wide recompute requests still queued for the facility (configuration changes);
+  per-transponder requests are not counted.
+- `LastPassingAt`: the latest session end at the facility, or null; the Overview uses it to tell whether riders were
+  on track in the last hour.
+
 ## Implementation
 
 On PostgreSQL both reads are one SQL statement each over `ix_riding_session_facility_time` (`facility_id`,

@@ -284,6 +284,7 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddSingleton(HarnessLoopHealth());
         builder.Services.AddSingleton<IAdminFacilityService, FakeAdminFacilityService>();
         builder.Services.AddSingleton<IFacilityActivityService, FakeFacilityActivityService>();
+        builder.Services.AddScoped<IFacilityOverviewService, HarnessFacilityOverviewService>();
 
         await using var app = builder.Build();
         var shutdown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -545,6 +546,13 @@ public sealed class DisplaySettingsBrowserHostTests
                 buckets, previous, 7, now.AddSeconds(-25), TimeSpan.FromMinutes(2), now));
         }
 
+        /// <summary>Two transponders with a low battery, riders on track a minute ago, nothing queued.</summary>
+        public Task<VeloTime.Module.Statistics.Interface.Data.FacilityAttentionDTO> GetAttentionAsync(Guid facilityId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new VeloTime.Module.Statistics.Interface.Data.FacilityAttentionDTO(facilityId, 14,
+                [Guid.Parse("0000000b-0000-0000-0000-000000000001"), Guid.Parse("0000000b-0000-0000-0000-000000000002")], 0,
+                DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow));
+
         public Task<VeloTime.Module.Statistics.Interface.Data.FacilityActivityHeatmapDTO> GetHeatmapAsync(Guid facilityId, int weeks,
             string timeZone, CancellationToken cancellationToken = default)
         {
@@ -556,6 +564,30 @@ public sealed class DisplaySettingsBrowserHostTests
                          select new VeloTime.Module.Statistics.Interface.Data.FacilityActivityHeatmapCellDTO(day, hour, Math.Round(average, 1))).ToList();
             return Task.FromResult(new VeloTime.Module.Statistics.Interface.Data.FacilityActivityHeatmapDTO(facilityId, timeZone, weeks,
                 now.Date.AddDays(-7 * weeks), now.Date, cells));
+        }
+    }
+
+    /// <summary>
+    /// The Overview's composite read over the harness fakes, without the BFF's permission checks (the harness user holds
+    /// everything): the same sections and the same Needs attention rules as FacilityOverviewService.
+    /// </summary>
+    public sealed class HarnessFacilityOverviewService(IServiceProvider services) : IFacilityOverviewService
+    {
+        public async Task<FacilityOverviewView> GetAsync(Guid facilityId, CancellationToken cancellationToken = default)
+        {
+            var now = DateTimeOffset.UtcNow;
+            async Task<T?> Try<T>(Func<Task<T>> read) where T : class { try { return await read(); } catch (Exception) { return null; } }
+            var infrastructure = services.GetRequiredService<IInfrastructureAdministrationService>();
+            var visibility = await Try(() => infrastructure.GetFacilityVisibilityAsync(cancellationToken));
+            var displays = await Try(() => services.GetRequiredService<IDisplaysAdministrationService>().ListAsync(facilityId, cancellationToken));
+            var seen = await Try(() => services.GetRequiredService<ITranspondersSeenService>().ListAsync(facilityId, 7, cancellationToken));
+            var dernies = await Try(() => services.GetRequiredService<IDernyTransponderService>().ListAsync(facilityId, cancellationToken));
+            var timing = await Try(() => services.GetRequiredService<ILoopHealthAdministrationService>().GetOverviewAsync(cancellationToken, facilityId));
+            var attention = await services.GetRequiredService<IFacilityActivityService>().GetAttentionAsync(facilityId, cancellationToken);
+            var displaysOn = visibility?.IsVisible(facilityId, VeloTime.Module.Facilities.Interface.FacilityFeatures.Displays, now);
+            return new FacilityOverviewView(facilityId, now, now.AddDays(-40).Date, visibility?.IsVisible(facilityId, VeloTime.Module.Facilities.Interface.FacilityFeatures.Website, now),
+                displaysOn, dernies?.Count, seen?.Count, displays?.OrderBy(display => display.Name).ToList(), [], 2, 1,
+                FacilityAttention.Evaluate(timing, attention, displays?.Count, displaysOn, now), []);
         }
     }
 

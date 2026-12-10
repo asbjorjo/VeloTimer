@@ -2029,4 +2029,19 @@
   <data name="OverviewVsLastWeek" xml:space="preserve"><value>{0} vs last {1}</value></data>
   <data name="OverviewSessionsAndRideTime" xml:space="preserve"><value>{0} sessions · {1} riding</value></data>
   <data name="OverviewHoursMinutes" xml:space="preserve"><value>{0} h {1} min</value></data>
+  <data name="OverviewNeedsAttention" xml:space="preserve"><value>Needs attention</value></data>
+  <data name="OverviewNothingNeedsAttention" xml:space="preserve"><value>Nothing needs attention</value></data>
+  <data name="OverviewSectionsFailed" xml:space="preserve"><value>Some parts of the overview could not be loaded; they show as -.</value></data>
+  <data name="AttentionSeverity_Error" xml:space="preserve"><value>Error</value></data>
+  <data name="AttentionSeverity_Warning" xml:space="preserve"><value>Warning</value></data>
+  <data name="AttentionSeverity_Info" xml:space="preserve"><value>Info</value></data>
+  <data name="Attention_AgentOffline" xml:space="preserve"><value>{0} is offline while riders are on track</value></data>
+  <data name="Attention_AgentIdle" xml:space="preserve"><value>{0} sends no passings while riders are on track</value></data>
+  <data name="Attention_LoopState" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="Attention_LoopNoPassings" xml:space="preserve"><value>{0}: no passings while the other loops have them</value></data>
+  <data name="Attention_EnrollmentPending" xml:space="preserve"><value>{0} has not enrolled yet</value></data>
+  <data name="Attention_EnrollmentExpiring" xml:space="preserve"><value>The enrollment code for {0} expires within a day</value></data>
+  <data name="Attention_LowBattery" xml:space="preserve"><value>{1} transponders read with a low battery in their last session</value></data>
+  <data name="Attention_DisplaysSubscriptionOff" xml:space="preserve"><value>{1} info screens, but the Info screens subscription is off</value></data>
+  <data name="Attention_Recompute" xml:space="preserve"><value>Statistics are being recomputed ({1} queued)</value></data>
 </root>

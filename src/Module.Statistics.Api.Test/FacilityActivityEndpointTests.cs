@@ -88,6 +88,52 @@ public sealed class FacilityActivityEndpointTests
             heatmap.Cells.Select(cell => (cell.DayOfWeek, cell.Hour, cell.AverageRiders)).ToArray());
     }
 
+    [PublicStatisticsPostgreSqlFact]
+    public Task AttentionOnPostgreSql() => Attention(postgres: true);
+
+    [Fact]
+    public Task AttentionInMemory() => Attention(postgres: false);
+
+    private static async Task Attention(bool postgres)
+    {
+        await using var host = await Host(postgres);
+        var (cleared, flagged, old, other) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await host.MutateAsync(async storage =>
+        {
+            // Warned, then a good session later: cleared.
+            var warnedThenGood = Session(null, cleared, Now.AddDays(-3), Now.AddDays(-3).AddHours(1), 1_000, TimeSpan.FromMinutes(50));
+            var good = Session(null, cleared, Now.AddDays(-1), Now.AddDays(-1).AddHours(1), 1_000, TimeSpan.FromMinutes(50));
+            // Warned in its latest session: flagged.
+            var earlier = Session(null, flagged, Now.AddDays(-5), Now.AddDays(-5).AddHours(1), 1_000, TimeSpan.FromMinutes(50));
+            var latest = Session(null, flagged, Now.AddDays(-2), Now.AddDays(-2).AddHours(1), 1_000, TimeSpan.FromMinutes(50));
+            // Warned too long ago, and warned at another facility.
+            var stale = Session(null, old, Now.AddDays(-20), Now.AddDays(-20).AddHours(1), 1_000, TimeSpan.FromMinutes(50));
+            var elsewhere = Session(null, other, Now.AddDays(-1), Now.AddDays(-1).AddHours(1), 1_000, TimeSpan.FromMinutes(50), PublicStatisticsTestHost.OtherFacility);
+            storage.AddRange(warnedThenGood, good, earlier, latest, stale, elsewhere);
+            storage.AddRange(Warning(warnedThenGood), Warning(latest), Warning(stale), Warning(elsewhere));
+            storage.AddRange(
+                new RecomputeRequest { FacilityId = Facility, Reason = RecomputeReason.Configuration },
+                new RecomputeRequest { FacilityId = Facility, FromUtc = Now.AddDays(-1).UtcDateTime, Reason = RecomputeReason.Configuration },
+                new RecomputeRequest { FacilityId = PublicStatisticsTestHost.OtherFacility, Reason = RecomputeReason.Configuration });
+            await storage.SaveChangesAsync();
+        });
+        using var client = Client(host, AccessPermissions.FacilityManage, Facility);
+
+        var attention = (await client.GetFromJsonAsync<FacilityAttentionDTO>($"/api/statistics/admin/facilities/{Facility:D}/attention"))!;
+        Assert.Equal([flagged], attention.LowBatteryTransponders);
+        Assert.Equal((14, 2, Now), (attention.Days, attention.RecomputeRequests, attention.AsOfUtc));
+        Assert.Equal(Now.AddDays(-1).AddHours(1), attention.LastPassingAt);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/statistics/admin/facilities/{Facility:D}/attention?days=31")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/statistics/admin/facilities/{PublicStatisticsTestHost.OtherFacility:D}/attention")).StatusCode);
+    }
+
+    private static TransponderBatteryWarning Warning(RidingSession session) => new()
+    {
+        Id = Guid.NewGuid(), SessionId = session.Id, TransponderId = session.TransponderId, UserId = Guid.NewGuid(),
+        FacilityId = session.FacilityId, SessionStartUtc = session.TimeStart, SessionEndUtc = session.TimeEnd,
+        Passings = 10, PoorPassings = 8, LowBatteryPassings = 8, DetectedAtUtc = session.TimeEnd
+    };
+
     [Fact]
     public async Task OnlyTimingOrFacilityPermissionsOnTheFacilityReadActivity()
     {

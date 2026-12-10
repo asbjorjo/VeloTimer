@@ -699,6 +699,68 @@
         ]
       }
     },
+    "/api/statistics/admin/facilities/{facilityId}/attention": {
+      "get": {
+        "tags": [
+          "FacilityActivity"
+        ],
+        "summary": "Transponders with a low battery warning in their latest session at a facility, and recomputes queued for it",
+        "operationId": "GetFacilityAttention",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 14
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacilityAttentionDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/statistics/admin/storage": {
       "get": {
         "tags": [
@@ -4933,6 +4995,49 @@
           }
         }
       },
+      "FacilityAttentionDTO": {
+        "required": [
+          "facilityId",
+          "days",
+          "lowBatteryTransponders",
+          "recomputeRequests",
+          "lastPassingAt",
+          "asOfUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lowBatteryTransponders": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "recomputeRequests": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastPassingAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "asOfUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "HallOfFameCategoriesDTO": {
         "required": [
           "sport",
@@ -7164,6 +7269,9 @@
       "name": "RiderLive"
     },
     {
+      "name": "FacilityActivity"
+    },
+    {
       "name": "StatisticsStorage"
     },
     {
@@ -7177,9 +7285,6 @@
     },
     {
       "name": "DernyTransponders"
-    },
-    {
-      "name": "FacilityActivity"
     }
   ]
 }

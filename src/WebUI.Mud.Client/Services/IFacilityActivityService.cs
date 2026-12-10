@@ -14,6 +14,9 @@ public interface IFacilityActivityService
 
     Task<FacilityActivityHeatmapDTO> GetHeatmapAsync(Guid facilityId, int weeks, string timeZone,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Low battery transponders, queued recomputes and the last passing, for Needs attention.</summary>
+    Task<FacilityAttentionDTO> GetAttentionAsync(Guid facilityId, CancellationToken cancellationToken = default);
 }
 
 public sealed class FacilityActivityHttpService(HttpClient httpClient) : IFacilityActivityService
@@ -31,6 +34,10 @@ public sealed class FacilityActivityHttpService(HttpClient httpClient) : IFacili
         await client.SendAsync<FacilityActivityHeatmapDTO>(HttpMethod.Get,
             $"{Path(facilityId)}/heatmap?weeks={weeks}&timeZone={Uri.EscapeDataString(timeZone)}", null, cancellationToken)
         ?? throw new InvalidDataException("The facility activity heatmap response is missing.");
+
+    public async Task<FacilityAttentionDTO> GetAttentionAsync(Guid facilityId, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<FacilityAttentionDTO>(HttpMethod.Get, $"api/admin/facilities/{facilityId}/attention", null, cancellationToken)
+        ?? throw new InvalidDataException("The facility attention response is missing.");
 
     private static string Path(Guid facilityId) => $"api/admin/facilities/{facilityId}/activity";
 }

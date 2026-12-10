@@ -47,6 +47,53 @@ internal static class FacilityActivityEndpoints
             .Produces(StatusCodes.Status403Forbidden);
     }
 
+    internal static void MapFacilityAttentionEndpoints(this IEndpointRouteBuilder endpoints) =>
+        endpoints.MapGet("/admin/facilities/{facilityId:guid}/attention", GetAttention)
+            .RequireAuthorization(AccessPolicies.FacilityOverview)
+            .WithTags(["FacilityActivity"])
+            .WithName("GetFacilityAttention")
+            .WithSummary("Transponders with a low battery warning in their latest session at a facility, and recomputes queued for it")
+            .Produces<FacilityAttentionDTO>(StatusCodes.Status200OK)
+            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+
+    internal const int MaximumAttentionDays = 30;
+
+    private static async Task<Results<Ok<FacilityAttentionDTO>, ValidationProblem, ForbidHttpResult>> GetAttention(
+        Guid facilityId, HttpContext http, ClaimsPrincipal user, IAccessSnapshotResolver access, StatisticsDbContext storage,
+        CancellationToken cancellationToken, int days = 14)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        if (!await MayReadAsync(user, access, facilityId, cancellationToken)) return TypedResults.Forbid();
+        if (days < 1 || days > MaximumAttentionDays)
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["days"] = [$"Use 1 to {MaximumAttentionDays} days."] });
+        var now = (http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+        var since = (now - TimeSpan.FromDays(days)).UtcDateTime;
+
+        // A warning matters while it is the transponder's latest session here: a good session after it clears it.
+        var warnings = await storage.Set<TransponderBatteryWarning>().AsNoTracking()
+            .Where(warning => warning.FacilityId == facilityId && warning.SessionStartUtc >= since)
+            .Select(warning => new { warning.TransponderId, warning.SessionId })
+            .ToListAsync(cancellationToken);
+        var flagged = warnings.Select(warning => warning.TransponderId).Distinct().ToList();
+        var latest = flagged.Count == 0 ? [] : await storage.Set<RidingSession>().AsNoTracking()
+            .Where(session => session.FacilityId == facilityId && flagged.Contains(session.TransponderId) && session.TimeEnd >= since)
+            .GroupBy(session => session.TransponderId)
+            .Select(group => group.OrderByDescending(session => session.TimeStart).Select(session => session.Id).First())
+            .ToListAsync(cancellationToken);
+        var warned = warnings.Select(warning => warning.SessionId).ToHashSet();
+        var low = warnings.Where(warning => latest.Contains(warning.SessionId) && warned.Contains(warning.SessionId))
+            .Select(warning => warning.TransponderId).Distinct().Order().ToList();
+
+        var recomputes = await storage.Set<RecomputeRequest>().AsNoTracking()
+            .CountAsync(request => request.FacilityId == facilityId, cancellationToken);
+        var lastPassing = await storage.Set<RidingSession>().AsNoTracking().Where(session => session.FacilityId == facilityId)
+            .MaxAsync(session => (DateTime?)session.TimeEnd, cancellationToken);
+        return TypedResults.Ok(new FacilityAttentionDTO(facilityId, days, low, recomputes,
+            lastPassing is { } last ? new DateTimeOffset(DateTime.SpecifyKind(last, DateTimeKind.Utc)) : null, now));
+    }
+
     private static async Task<bool> MayReadAsync(ClaimsPrincipal user, IAccessSnapshotResolver access, Guid facilityId,
         CancellationToken cancellationToken) =>
         (await access.GetAsync(user, cancellationToken)).HasAnyOf(AccessScope.Facility(facilityId), ReadPermissions);
