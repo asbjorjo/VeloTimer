@@ -55,7 +55,7 @@ public sealed class RiderOverviewService(
         RiderOverviewSetup? setup = null;
         if (own && !failed.Contains(RiderOverviewSections.Setup) && await owned is { } ownedList)
             setup = new RiderOverviewSetup(ownedList.Count > 0, homeId is not null,
-                (await rankingDetails) is { BirthYear: not null, Gender: not null });
+                (await rankingDetails) is { BirthDate: not null, Gender: not null });
         var listed = await list;
         return new RiderOverviewView(
             await live, await totals, await latest,

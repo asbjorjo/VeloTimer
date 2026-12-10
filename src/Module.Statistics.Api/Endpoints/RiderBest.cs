@@ -31,7 +31,7 @@ internal static class RiderBest
         // A residual filter on the same probe: it walks past a rider's derny-paced times to their first unpaced one.
         if (excludeDernyPaced) entries = entries.Where(entry => !entry.DernyPaced);
 
-        // The ranking's riders (public, in its gender, with a birth year for an age group) and their birth years, so
+        // The ranking's riders (public, in its gender, with a date of birth for an age group) and their birth years, so
         // an age group bounds each probe by race age as a residual filter without a join inside the probe.
         ranking ??= RankingFilter.Open;
         var ranked = ranking.Profiles(storage.Set<StatsProfile>().AsNoTracking());
@@ -44,7 +44,7 @@ internal static class RiderBest
                 .InFacilities(storage, facilityId, facilities, total => total.FacilityKey);
             pairs = from total in totals
                     join profile in ranked on total.StatsProfileUserId equals profile.UserId
-                    select new RiderPair { UserId = total.StatsProfileUserId, FacilityKey = total.FacilityKey, BirthYear = profile.BirthYear };
+                    select new RiderPair { UserId = total.StatsProfileUserId, FacilityKey = total.FacilityKey, BirthYear = profile.BirthDate == null ? null : profile.BirthDate.Value.Year };
         }
         else
         {
@@ -53,7 +53,7 @@ internal static class RiderBest
             var riders = scoped.Select(entry => new { UserId = entry.StatsProfileUserId!.Value, entry.FacilityKey }).Distinct();
             pairs = from rider in riders
                     join profile in ranked on rider.UserId equals profile.UserId
-                    select new RiderPair { UserId = rider.UserId, FacilityKey = rider.FacilityKey, BirthYear = profile.BirthYear };
+                    select new RiderPair { UserId = rider.UserId, FacilityKey = rider.FacilityKey, BirthYear = profile.BirthDate == null ? null : profile.BirthDate.Value.Year };
         }
         var bestIds = aged
             ? pairs.Select(pair => entries

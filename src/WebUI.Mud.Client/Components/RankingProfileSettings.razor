@@ -1,9 +1,10 @@
 @using VeloTime.Module.Statistics.Interface.Data
+@inherits PresentationComponentBase
 @inject IRankingProfileService Ranking
 @inject ILogger<RankingProfileSettings> Logger
 @implements IDisposable
 
-@* Birth year and gender category for gendered and age-grouped rankings (docs/ranking-groups-plan.md). *@
+@* Date of birth and gender category for gendered and age-grouped rankings (docs/ranking-groups-plan.md). *@
 <PageSection Title="@L["RankingProfile"]" Subtitle="@L["RankingProfileHelp"]" TestId="ranking-profile">
     @if (_loadError)
     {
@@ -12,9 +13,11 @@
     else
     {
         <div class="d-flex flex-wrap gap-4 align-start">
-            <MudNumericField T="int?" @bind-Value="_birthYear" InputId="ranking-birth-year" Label="@L["RankingBirthYear"]"
-                             HelperText="@AgeGroupHint" Min="RankingGroups.MinBirthYear" Max="_currentYear" HideSpinButtons="true"
-                             Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Disabled="@(_busy || !_loaded)" Class="vt-max-360" />
+            <MudDatePicker @bind-Date="_birthDate" InputId="ranking-birth-date" Label="@L["RankingBirthDate"]" HelperText="@AgeGroupHint"
+                           OpenTo="OpenTo.Year" Editable="true" Culture="Display.DateTimeCulture"
+                           DateFormat="@Display.DateTimeCulture.DateTimeFormat.ShortDatePattern"
+                           MinDate="RankingGroups.MinBirthDate.ToDateTime(TimeOnly.MinValue)" MaxDate="DateTime.Today"
+                           Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Disabled="@(_busy || !_loaded)" Class="vt-max-360" />
             <MudSelect T="string" InputId="ranking-gender" @bind-Value="_gender" Label="@L["RankingGender"]"
                        Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(_busy || !_loaded)" Class="vt-max-360">
                 <MudSelectItem T="string" Value="@string.Empty">@L["RankingGenderUnset"]</MudSelectItem>
@@ -37,9 +40,8 @@
 
 @code {
     private readonly CancellationTokenSource _lifetime = new();
-    private readonly int _currentYear = DateTime.UtcNow.Year;
     private RankingProfileDTO _saved = new(null, null);
-    private int? _birthYear;
+    private DateTime? _birthDate;
     private string _gender = "";
     private bool _busy;
     private bool _loaded;
@@ -47,13 +49,16 @@
     private bool _saveFailed;
     private string? _status;
 
-    private bool Changed => _birthYear != _saved.BirthYear || (_gender == "" ? null : _gender) != _saved.Gender;
+    private DateOnly? BirthDate => _birthDate is { } date ? DateOnly.FromDateTime(date) : null;
 
-    private bool ValidYear => _birthYear is null || RankingGroups.IsBirthYear(_birthYear, _currentYear);
+    private bool Changed => BirthDate != _saved.BirthDate || (_gender == "" ? null : _gender) != _saved.Gender;
 
-    /// <summary>The age group the rider rides in this year, so they can check the year they typed.</summary>
-    private string? AgeGroupHint => _birthYear is { } year && ValidYear &&
-        RankingGroups.AgeGroupOf(RankingGroups.RaceAge(year, _currentYear)) is { } group
+    // A day's grace past today matches the server, which checks against UTC.
+    private bool ValidDate => RankingGroups.IsBirthDate(BirthDate, DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+
+    /// <summary>The age group the rider rides in this year (UCI race age: this year minus the birth year).</summary>
+    private string? AgeGroupHint => BirthDate is { } date && ValidDate &&
+        RankingGroups.AgeGroupOf(RankingGroups.RaceAge(date.Year, DateTime.Today.Year)) is { } group
             ? L["RankingAgeGroupThisYear", AgeGroupLabels.Label(L, group)].Value
             : null;
 
@@ -65,7 +70,7 @@
         try
         {
             _saved = await Ranking.GetAsync(_lifetime.Token);
-            (_birthYear, _gender) = (_saved.BirthYear, _saved.Gender ?? "");
+            (_birthDate, _gender) = (ToDateTime(_saved.BirthDate), _saved.Gender ?? "");
             _loaded = true;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
@@ -80,17 +85,17 @@
     private async Task SaveAsync()
     {
         _status = null; _saveFailed = false;
-        if (!ValidYear)
+        if (!ValidDate)
         {
             _saveFailed = true;
-            _status = "RankingBirthYearInvalid";
+            _status = "RankingBirthDateInvalid";
             return;
         }
         _busy = true;
         try
         {
-            _saved = await Ranking.SaveAsync(new RankingProfileDTO(_birthYear, _gender == "" ? null : _gender), _lifetime.Token);
-            (_birthYear, _gender) = (_saved.BirthYear, _saved.Gender ?? "");
+            _saved = await Ranking.SaveAsync(new RankingProfileDTO(BirthDate, _gender == "" ? null : _gender), _lifetime.Token);
+            (_birthDate, _gender) = (ToDateTime(_saved.BirthDate), _saved.Gender ?? "");
             _status = "RankingProfileSaved";
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
@@ -102,6 +107,8 @@
         }
         finally { _busy = false; }
     }
+
+    private static DateTime? ToDateTime(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
 
     public void Dispose()
     {

@@ -22,9 +22,9 @@ contracts described below.
 - `gender`: optional, `Female` or `Male` (case-sensitive). Keeps only public profiles with that ranking category
   ([ranking groups plan](../docs/ranking-groups-plan.md)).
 - `ageGroup`: optional slug from `RankingGroups.AgeGroups`: `u17`, `junior`, `u23`, `senior`, `30-39`, `40-49`,
-  `50-59`, `60-69`, `70+`. Keeps only public profiles with a birth year, and only entries whose UTC end year minus
-  the birth year (race age) is in the group, for times and lap totals alike. Neither filter changes the response
-  shape, and no response carries a birth year or gender. `GET /hall-of-fame/categories` rejects both.
+  `50-59`, `60-69`, `70+`. Keeps only public profiles with a date of birth, and only entries whose UTC end year minus
+  the year of birth (race age) is in the group, for times and lap totals alike. Neither filter changes the response
+  shape, and no response carries a date of birth or gender. `GET /hall-of-fame/categories` rejects both.
 - Unsupported, malformed, empty, or duplicate query parameters return 400. A well-formed slug no item carries
   returns `IsAvailable=false`.
 - Only `IsValid` entries with a currently linked public StatsProfile contribute.

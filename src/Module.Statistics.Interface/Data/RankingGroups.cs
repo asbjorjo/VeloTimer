@@ -1,13 +1,16 @@
 namespace VeloTime.Module.Statistics.Interface.Data;
 
 /// <summary>
-/// A rider's own ranking details: the birth year and the category (gender) used to place them in gendered and
+/// A rider's own ranking details: the date of birth and the category (gender) used to place them in gendered and
 /// age-grouped rankings (docs/ranking-groups-plan.md). Both are optional and only the rider reads them; public
 /// rankings reveal only that a rider falls in the selected group.
 /// </summary>
-/// <param name="BirthYear">The rider's birth year, or null when unset.</param>
+/// <param name="BirthDate">
+/// The rider's date of birth, or null when unset. Age groups use only its year: the UCI race age is the year of the
+/// ride minus the birth year.
+/// </param>
 /// <param name="Gender">A <see cref="RankingGroups.Genders"/> value, or null when unset.</param>
-public sealed record RankingProfileDTO(int? BirthYear, string? Gender);
+public sealed record RankingProfileDTO(DateOnly? BirthDate, string? Gender);
 
 /// <summary>An age group: riders whose race age (the year of the ride minus their birth year) is within [Min, Max].</summary>
 /// <param name="Slug">The group's query value, such as <c>junior</c> or <c>40-49</c>.</param>
@@ -24,8 +27,8 @@ public static class RankingGroups
     /// <summary>The gender categories, in page order.</summary>
     public static IReadOnlyList<string> Genders { get; } = Array.AsReadOnly(new[] { Female, Male });
 
-    /// <summary>The earliest accepted birth year.</summary>
-    public const int MinBirthYear = 1900;
+    /// <summary>The earliest accepted date of birth.</summary>
+    public static DateOnly MinBirthDate { get; } = new(1900, 1, 1);
 
     /// <summary>
     /// UCI-style groups by race age with ten-year masters bands (owner decision 2026-12-08): under 17, junior 17-18,
@@ -53,7 +56,7 @@ public static class RankingGroups
     public static AgeGroup? AgeGroupOf(int raceAge) =>
         AgeGroups.FirstOrDefault(group => raceAge >= group.MinAge && (group.MaxAge is not { } max || raceAge <= max));
 
-    /// <summary>Whether a birth year is accepted in <paramref name="currentYear"/>: from 1900 to the current year.</summary>
-    public static bool IsBirthYear(int? value, int currentYear) =>
-        value is null || value >= MinBirthYear && value <= currentYear;
+    /// <summary>Whether a date of birth is accepted on <paramref name="today"/>: from 1 January 1900 to today.</summary>
+    public static bool IsBirthDate(DateOnly? value, DateOnly today) =>
+        value is null || value >= MinBirthDate && value <= today;
 }

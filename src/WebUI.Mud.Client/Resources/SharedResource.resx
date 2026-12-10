@@ -1907,18 +1907,18 @@
   <data name="AgeGroupSenior" xml:space="preserve"><value>Senior (23–29)</value></data>
   <data name="AgeGroupMasters" xml:space="preserve"><value>Masters {0}–{1}</value></data>
   <data name="AgeGroupOver" xml:space="preserve"><value>Masters {0}+</value></data>
-  <data name="RankingGroupNote" xml:space="preserve"><value>Only riders who have set their gender and birth year appear here, and each time counts at the rider's age in the year it was ridden.</value></data>
+  <data name="RankingGroupNote" xml:space="preserve"><value>Only riders who have set their gender and date of birth appear here, and each time counts at the rider's age in the year it was ridden.</value></data>
   <data name="RankingGroupNoteSignIn" xml:space="preserve"><value>Sign in and add yours under Account, Privacy.</value></data>
   <data name="RankingGroupNoteSettings" xml:space="preserve"><value>Add or change yours.</value></data>
   <data name="RankingProfile" xml:space="preserve"><value>Rankings by gender and age</value></data>
-  <data name="RankingProfileHelp" xml:space="preserve"><value>Optional. Used only to place you in the gender and age group rankings in the Hall of Fame, and only while your statistics are public. Others never see your birth year.</value></data>
-  <data name="RankingBirthYear" xml:space="preserve"><value>Birth year</value></data>
+  <data name="RankingProfileHelp" xml:space="preserve"><value>Optional. Used only to place you in the gender and age group rankings in the Hall of Fame, and only while your statistics are public. Others never see your date of birth.</value></data>
+  <data name="RankingBirthDate" xml:space="preserve"><value>Date of birth</value></data>
   <data name="RankingAgeGroupThisYear" xml:space="preserve"><value>This year you ride in {0}.</value></data>
   <data name="RankingProfileLoadFailed" xml:space="preserve"><value>Your ranking details could not be loaded.</value></data>
   <data name="RankingProfileSaved" xml:space="preserve"><value>Ranking details saved.</value></data>
   <data name="RankingProfileSaveFailed" xml:space="preserve"><value>Your ranking details could not be saved. Try again.</value></data>
-  <data name="RankingBirthYearInvalid" xml:space="preserve"><value>Enter a birth year from 1900 to this year, or leave it empty.</value></data>
-  <data name="PrivacyStoredRanking" xml:space="preserve"><value>Your gender and birth year, if you add them, to place you in the gender and age group rankings. Others only see that you appear in a group, never your birth year.</value></data>
+  <data name="RankingBirthDateInvalid" xml:space="preserve"><value>Enter a date of birth from 1 January 1900 to today, or leave it empty.</value></data>
+  <data name="PrivacyStoredRanking" xml:space="preserve"><value>Your gender and date of birth, if you add them, to place you in the gender and age group rankings. Others only see that you appear in a group, never your date of birth.</value></data>
   <data name="MeOverview" xml:space="preserve"><value>Overview</value></data>
   <data name="MeGreeting" xml:space="preserve"><value>Hi, {0}</value></data>
   <data name="MeHomeFacility" xml:space="preserve"><value>Home facility: {0}</value></data>
@@ -1932,7 +1932,7 @@
   <data name="MeOpenLive" xml:space="preserve"><value>Open live</value></data>
   <data name="MeSetupTransponder" xml:space="preserve"><value>Add your transponder to start recording sessions.</value></data>
   <data name="MeSetupHomeFacility" xml:space="preserve"><value>Choose your home facility.</value></data>
-  <data name="MeSetupRanking" xml:space="preserve"><value>Add your birth year and gender to appear in age group rankings.</value></data>
+  <data name="MeSetupRanking" xml:space="preserve"><value>Add your date of birth and gender to appear in age group rankings.</value></data>
   <data name="MeSetupAction" xml:space="preserve"><value>Set up</value></data>
   <data name="MeSetupDismiss" xml:space="preserve"><value>Hide this tip</value></data>
   <data name="MeThisWeek" xml:space="preserve"><value>This week</value></data>
