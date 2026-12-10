@@ -191,6 +191,28 @@ public sealed class FacilityScopedAdministrationTests
     }
 
     [Fact]
+    public async Task TranspondersSeenPage_OpensOnTheSharedAdminFacilityWithABackLink()
+    {
+        // docs/facility-admin-overview-plan.md "Shared facility choice": the Overview's facility is every facility page's default.
+        var calls = new List<Guid>();
+        var service = PlatformServiceTests.TestProxy.Create<ITranspondersSeenService>((_, args) =>
+        {
+            calls.Add((Guid)args[0]!);
+            return (IReadOnlyList<TransponderSeenView>)[];
+        });
+        var user = TestAccessRendering.FacilityUser((AccessPermissions.TranspondersView, FacilityA), (AccessPermissions.TranspondersView, FacilityB));
+
+        var html = WebUtility.HtmlDecode(await Render<TranspondersSeenPage>(user, services => services.AddSingleton(service)
+            .AddTestAdminFacilityChoice(saved: FacilityB)
+            .AddSingleton(PlatformServiceTests.TestProxy.Create<IDernyTransponderService>((method, _) => throw new NotSupportedException(method.Name)))
+            .AddSingleton(PlatformServiceTests.TestProxy.Create<IAdminLookupService>((method, _) => throw new NotSupportedException(method.Name)))));
+
+        Assert.Equal([FacilityB], calls);
+        Assert.Contains($"href=\"admin?facility={FacilityB:D}\"", html);
+        Assert.Contains("Overview · Bravo track", html);
+    }
+
+    [Fact]
     public async Task TranspondersSeenPage_LetsFacilityAdminsMarkTheDerny()
     {
         var derny = Guid.NewGuid();
@@ -393,6 +415,7 @@ public sealed class FacilityScopedAdministrationTests
         services.AddLogging();
         services.AddLocalization(options => options.ResourcesPath = "Resources");
         services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
+        services.AddTestAdminFacilityChoice();
         services.AddTransient<MudLocalizer, LocalizedMudLocalizer>();
         services.AddSingleton<IJSRuntime, NoJavaScript>();
         services.AddSingleton<NavigationManager, TestNavigation>();

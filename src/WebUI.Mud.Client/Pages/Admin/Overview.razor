@@ -12,10 +12,9 @@
 @using Timing = VeloTime.Module.Timing.Interface.Data
 @inject IInfrastructureAdministrationService Infrastructure
 @inject ILoopHealthAdministrationService LoopHealth
-@inject IAdminFacilityService AdminFacility
+@inject AdminFacilityChoice Choice
 @inject IFacilityActivityService Activity
 @inject IFacilityOverviewService OverviewService
-@inject IHomeFacilityService HomeFacility
 @inject NavigationManager Navigation
 @implements IDisposable
 @* The facility admin landing page (docs/facility-admin-overview-plan.md). One facility at a time; each card loads on its
@@ -361,14 +360,12 @@
         await LoadCards();
     }
 
-    /// <summary>The URL's facility, else the one saved on the account, else the home facility, else the first.</summary>
+    /// <summary>The URL's facility, else the shared admin choice (saved on the account, then the home facility), else the first.</summary>
     private async Task<Guid> PickFacilityAsync()
     {
-        bool Listed(Guid? id) => id is { } value && _facilities.Any(facility => facility.Id == value);
-        if (Listed(FacilityQuery)) return FacilityQuery!.Value;
-        try { if (await AdminFacility.GetAsync(_lifetime.Token) is { } saved && Listed(saved)) return saved; } catch (Exception) when (!_lifetime.IsCancellationRequested) { }
-        try { if (await HomeFacility.GetAsync(_lifetime.Token) is { } home && Listed(home)) return home; } catch (Exception) when (!_lifetime.IsCancellationRequested) { }
-        return _facilities[0].Id;
+        var id = await Choice.PickAsync(_facilities.Select(facility => facility.Id), FacilityQuery, _lifetime.Token) ?? _facilities[0].Id;
+        await Choice.RememberAsync(id, _lifetime.Token);
+        return id;
     }
 
     private async Task FacilityChanged(Guid? facilityId)
@@ -376,8 +373,7 @@
         if (facilityId is not { } id || id == _facilityId) return;
         _facilityId = id;
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("facility", id.ToString()), replace: true);
-        // Saving is best effort: the URL already carries the choice.
-        try { await AdminFacility.SaveAsync(id, _lifetime.Token); } catch (Exception) when (!_lifetime.IsCancellationRequested) { }
+        await Choice.RememberAsync(id, _lifetime.Token);
         await LoadCards();
     }
 

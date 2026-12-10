@@ -240,6 +240,20 @@ Additive change to `GET /admin/loop-health`:
 - New Statistics read `GET /api/statistics/admin/facilities/{facilityId}/attention` for the battery, recompute and
   last-passing inputs ([contract](../api/statistics-facility-activity-contract.md#attention)).
 
+### Phase 4 as built
+
+- Option A of the phase 4 mockups (owner, 2026-12-10): each facility page keeps its own Facility picker. The pickers
+  read and write one shared choice, `AdminFacilityChoice` (scoped service in `WebUI.Mud.Client/Services`): the URL's
+  facility (Overview only), else the choice made in this session, else the one saved on the account
+  (`admin_facility_preference`), else the home facility. A specific facility picked on any of these pages becomes the
+  shared choice and is saved; "All" is a view, not a choice, and saves nothing.
+- Pages that open on the shared choice: Overview, Timing (installations), Loop health (new Facility picker, the Timing
+  overview's `facilityId` filter), Transponders seen here, Info screens, Notices, Results moderation, and Access for
+  facility access managers (platform access managers keep "Whole platform" first).
+- Those pages show "← Overview · facility" (`Components/OverviewBackLink.razor`) to users who can open the Overview.
+- Statistics is one rail link under Platform to `/admin/statistics`; `Components/StatisticsTabs.razor` shows the tabs
+  Items, Configurations, Recompute and Storage on each of the four pages, whose routes stay as they were.
+
 ### BFF: overview (phase 3)
 
 `GET /api/admin/facilities/{facilityId}/overview` composes the header and the counts: facility, current sport and

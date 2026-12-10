@@ -51,7 +51,7 @@
     {
         <MudNavLink Href="admin/notifications" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Campaign">@L["Notifications"]</MudNavLink>
     }
-    @if (PlatformPermissions.Any(access.OnPlatform))
+    @if (PlatformPermissions.Any(access.OnPlatform) || access.Satisfies(AdministrationPolicies.Statistics))
     {
         <div class="vt-rail-heading">@L["AdminPlatformGroup"]</div>
     }
@@ -63,17 +63,14 @@
     {
         <MudNavLink Href="admin/timing/transponders" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Sensors">@L["Transponders"]</MudNavLink>
     }
+    @if (access.Satisfies(AdministrationPolicies.Statistics))
+    {
+        @* One link to the tabbed Statistics page (Items, Configurations, Recompute, Storage). *@
+        <MudNavLink Href="admin/statistics" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.QueryStats">@L["Statistics"]</MudNavLink>
+    }
     @if (access.OnPlatform(AccessPermissions.AccessManage))
     {
         <MudNavLink Href="admin/access" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AdminPanelSettings">@L["AccessTitle"]</MudNavLink>
-    }
-    @if (access.Satisfies(AdministrationPolicies.Statistics))
-    {
-        <div class="vt-rail-heading">@L["AdminStatisticsGroup"]</div>
-        <MudNavLink Href="admin/statistics/items" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Straighten">@L["Items"]</MudNavLink>
-        <MudNavLink Href="admin/statistics/configurations" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Tune">@L["Configurations"]</MudNavLink>
-        <MudNavLink Href="admin/statistics/recompute" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Autorenew">@L["StatisticsRecompute"]</MudNavLink>
-        <MudNavLink Href="admin/statistics/storage" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Storage">@L["DatabaseStorage"]</MudNavLink>
     }
     </Authorized></AuthorizeView>
     @if (ShowAll)

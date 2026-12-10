@@ -138,6 +138,7 @@ public sealed class StatisticsManualInvalidationPageTests
             services.AddLogging();
             services.AddLocalization(options => options.ResourcesPath = "Resources");
             services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
+            services.AddTestAdminFacilityChoice();
             services.AddSingleton<IJSRuntime, NoBrowser>();
             services.AddSingleton<NavigationManager, TestNavigation>();
             services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((_, _) => Array.Empty<FacilityView>()));

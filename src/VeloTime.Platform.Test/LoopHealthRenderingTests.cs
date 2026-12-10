@@ -163,6 +163,13 @@ public sealed class LoopHealthRenderingTests
         services.AddSingleton<IJSRuntime, NoJavaScript>();
         services.AddSingleton<NavigationManager, TestNavigation>();
         services.AddSingleton<UnsavedChangesTracker>();
+        services.AddTestAdminFacilityChoice();
+        // The Loop health page offers a facility picker over the facilities the user may view timing at.
+        services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((method, _) => method.Name switch
+        {
+            nameof(IFacilityService.GetFacilitiesAsync) => (IEnumerable<FacilityView>)[],
+            _ => throw new NotSupportedException(method.Name)
+        }));
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<ILoopHealthAdministrationService>((method, arguments) => method.Name switch
         {
             nameof(ILoopHealthAdministrationService.GetOverviewAsync) => Overview(),
