@@ -1,3 +1,4 @@
+using VeloTime.Module.Statistics.Interface.Data;
 using SlimMessageBus;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service;
@@ -28,7 +29,8 @@ public sealed class InstallationFacilityChangedHandler(
             throw new ArgumentException("InstallationFacilityChangedV1 requires nonempty event and installation IDs.", nameof(message));
 
         await configuration.EvictAsync([message.InstallationId], []);
-        StatisticsRecomputeScheduler.Installation(storage, message.InstallationId, RecomputeReason.Configuration, message.EventId,
+        StatisticsRecomputeScheduler.Installation(storage, message.InstallationId, RecomputeReason.Configuration,
+            new RecomputeCause(RecomputeJobTrigger.InstallationFacility, message.EventId),
             Utc(message.FromUtc), Utc(message.ToUtc));
         await storage.SaveChangesAsync(cancellationToken);
         storage.ChangeTracker.Clear();

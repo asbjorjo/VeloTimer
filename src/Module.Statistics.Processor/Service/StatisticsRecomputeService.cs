@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 using VeloTime.Module.Facilities.Interface.Sports;
+using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service.Live;
 using VeloTime.Module.Statistics.Service.Recompute;
@@ -135,8 +136,9 @@ public sealed class StatisticsRecomputeService(
             var hints = await RecomputeAsync(transponder, from, to, cancellationToken, reason);
             var ids = requests.Select(r => r.Id).ToArray();
             await storage.Set<RecomputeRequest>().Where(r => ids.Contains(r.Id)).ExecuteDeleteAsync(cancellationToken);
+            // Live and replayed passings are never jobs (their causation is the passing).
             await StatisticsOperations.MarkJobsCompletedAsync(storage, requests
-                .Where(r => r.Reason == RecomputeReason.Manual && r.CausationId is not null)
+                .Where(r => r.Reason is not (RecomputeReason.Passing or RecomputeReason.Replay) && r.CausationId is not null)
                 .Select(r => r.CausationId!.Value).Distinct().ToList(), time.GetUtcNow().UtcDateTime, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             // After the commit, so a stream that re-reads on the hint sees the new rows.
@@ -284,7 +286,7 @@ public sealed class StatisticsRecomputeService(
             });
         await storage.SaveChangesAsync(cancellationToken);
         await storage.Set<RecomputeRequest>().Where(r => r.Id == request.Id).ExecuteDeleteAsync(cancellationToken);
-        if (request is { Reason: RecomputeReason.Manual, CausationId: { } job })
+        if (request.CausationId is { } job)
             await StatisticsOperations.MarkJobExpandedAsync(storage, job, transponders.Count, created, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         storage.ChangeTracker.Clear();
@@ -559,8 +561,11 @@ public sealed class StatisticsRecomputeService(
         storage.AddRange(entryPlan.Inserts);
         storage.AddRange(reviews);
         storage.AddRange(presencePlan.Inserts);
+        // Tracked as a job unless a live or replayed passing moved the period: those follow every derny lap.
+        var dernyCause = dernyReason is RecomputeReason.Passing or RecomputeReason.Replay ? null
+            : new RecomputeCause(RecomputeJobTrigger.DernyPeriods, transponderId);
         foreach (var span in presencePlan.Changed)
-            StatisticsRecomputeScheduler.Facility(storage, span.FacilityId, dernyReason, from: span.From, to: span.To);
+            StatisticsRecomputeScheduler.Facility(storage, span.FacilityId, dernyReason, dernyCause, span.From, span.To);
         await ApplyUnresolvedAsync(transponderId, rowStart, clusterEnd, loaded, unresolvedFacts, now, cancellationToken);
         var warning = batteryWarnings is null ? null
             : await batteryWarnings.DetectAsync(transponderId, sessions.Zip(sessionFacts), now, cancellationToken);

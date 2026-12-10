@@ -46,7 +46,8 @@ public static class StatisticsConfigVersioning
     {
         var version = Initial(item, config, validFrom, now);
         storage.Add(version);
-        StatisticsRecomputeScheduler.All(storage, RecomputeReason.Definition, config.Id, version.ValidFromUtc);
+        StatisticsRecomputeScheduler.All(storage, RecomputeReason.Definition,
+            new RecomputeCause(RecomputeJobTrigger.StatisticsConfiguration, config.Id), version.ValidFromUtc);
         return version;
     }
 
@@ -92,7 +93,8 @@ public static class StatisticsConfigVersioning
             }
         }
         if (!changed) return false;
-        StatisticsRecomputeScheduler.All(storage, RecomputeReason.Definition, after.StatisticsItemConfigId, from);
+        StatisticsRecomputeScheduler.All(storage, RecomputeReason.Definition,
+            new RecomputeCause(RecomputeJobTrigger.StatisticsConfiguration, after.StatisticsItemConfigId), from);
         return true;
     }
 

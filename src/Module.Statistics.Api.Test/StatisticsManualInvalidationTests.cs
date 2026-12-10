@@ -121,6 +121,13 @@ public sealed partial class StatisticsManualInvalidationTests
         AssertPersisted(restored, Assert.Single((await Page(client)).Items));
         AssertMeasurements(original, restored);
         Assert.Equal(2, await Requests(host, entry.TransponderId));
+        await using (var scope = host.App.Services.CreateAsyncScope())
+        {
+            var jobs = await scope.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<RecomputeJob>()
+                .Where(job => job.CausationId == entry.Id).OrderBy(job => job.CreatedAtUtc).ToListAsync();
+            Assert.Equal([RecomputeJobTrigger.EntryDecision, RecomputeJobTrigger.EntryDecision], jobs.Select(job => job.Trigger));
+            Assert.Equal([(1, Actor), (1, otherActor)], jobs.Select(job => (job.TotalTransponders!.Value, job.RequestedByUserId!.Value)));
+        }
         Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(Url(entry.Id), new StatisticsEntryManualInvalidationRequest(false, "Must not overwrite audit"))).StatusCode);
         AssertPersisted(restored, Assert.Single((await Page(client)).Items));
     }
