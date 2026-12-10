@@ -18,10 +18,13 @@ public sealed partial class RiderRoutesTests
 
     [Theory]
     [InlineData("/sessions", null, "/me/sessions")]
-    [InlineData("/sessions/", "?rider=" + Id, "/me/sessions?rider=" + Id)]
-    [InlineData("/sessions/" + Id, "?rider=" + Id, "/me/sessions/" + Id + "?rider=" + Id)]
+    [InlineData("/sessions/", "?rider=" + Id, "/coach/riders/" + Id + "/sessions")]
+    [InlineData("/sessions/" + Id, "?rider=" + Id + "&x=1", "/coach/riders/" + Id + "/sessions/" + Id + "?x=1")]
+    [InlineData("/personal-bests", "?rider=" + Id, "/coach/riders/" + Id + "/personal-bests")]
+    [InlineData("/live/squad", "?riders=a,b", "/coach/live?riders=a%2Cb")]
     [InlineData("/personal-bests", "", "/me/personal-bests")]
-    [InlineData("/live", "?rider=" + Id, "/me/live?rider=" + Id)]
+    [InlineData("/live", "?rider=" + Id, "/coach/riders/" + Id + "/live")]
+    [InlineData("/live", "?rider=not-a-guid", "/me/live?rider=not-a-guid")]
     [InlineData("/transponders", null, "/me/transponders")]
     [InlineData("/transponders/" + Id, null, "/me/transponders/" + Id)]
     [InlineData("/profile", "?tab=linked", "/me/account?tab=linked")]
@@ -29,14 +32,15 @@ public sealed partial class RiderRoutesTests
         Assert.Equal(expected, LegacyRiderRoutes.Resolve(path, query));
 
     [Theory]
-    [InlineData("/live/squad")]
     [InlineData("/sessions/not-a-guid")]
+    [InlineData("/coach/live")]
     [InlineData("/me/sessions")]
     [InlineData("/")]
     public void Resolve_LeavesOtherPathsAlone(string path) => Assert.Null(LegacyRiderRoutes.Resolve(path));
 
     [Theory]
-    [InlineData("/sessions?rider=" + Id, "/me/sessions?rider=" + Id)]
+    [InlineData("/sessions?rider=" + Id, "/coach/riders/" + Id + "/sessions")]
+    [InlineData("/live/squad", "/coach/live")]
     [InlineData("/sessions/" + Id, "/me/sessions/" + Id)]
     [InlineData("/personal-bests", "/me/personal-bests")]
     [InlineData("/live", "/me/live")]
@@ -54,12 +58,12 @@ public sealed partial class RiderRoutesTests
     }
 
     [Fact]
-    public async Task Server_DoesNotRedirectSquadLive()
+    public async Task Server_DoesNotRedirectTheNewRoutes()
     {
         await using var app = await CreateApp();
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync("/live/squad");
+        using var response = await client.GetAsync("/coach/live");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -68,7 +72,8 @@ public sealed partial class RiderRoutesTests
     [InlineData("me", AppArea.MyRiding)]
     [InlineData("me/sessions/" + Id, AppArea.MyRiding)]
     [InlineData("me/account?tab=privacy", AppArea.MyRiding)]
-    [InlineData("live/squad", AppArea.MyRiding)]
+    [InlineData("coach", AppArea.MyRiding)]
+    [InlineData("coach/riders/" + Id + "/sessions", AppArea.MyRiding)]
     [InlineData("admin/timing/transponders/" + Id, AppArea.Admin)]
     [InlineData("invite/abc", AppArea.Other)]
     public void AppAreas_TreatMeAsMyRiding(string path, AppArea area) => Assert.Equal(area, AppAreas.FromPath(path));
@@ -98,7 +103,8 @@ public sealed partial class RiderRoutesTests
         Assert.Matches(OldLink(), "@page \"/personal-bests\"");
         Assert.Matches(OldLink(), "see [your sessions](/sessions)");
         Assert.DoesNotMatch(OldLink(), "<MudButton Href=\"@RiderRoutes.Sessions\">");
-        Assert.DoesNotMatch(OldLink(), "@page \"/live/squad\"");
+        Assert.Matches(OldLink(), "@page \"/live/squad\"");
+        Assert.DoesNotMatch(OldLink(), "@page \"/coach/live\"");
         Assert.DoesNotMatch(OldLink(), "TestId=\"personal-bests\"");
     }
 
@@ -125,6 +131,6 @@ public sealed partial class RiderRoutesTests
     }
 
     /// <summary>A link, navigation, page directive or markdown link that still points at a moved rider page.</summary>
-    [GeneratedRegex("""(?:[Hh]ref="@?\(?\$?"?|NavigateTo\(\s*\$?"|@page\s+"|\]\()/?(?:sessions|personal-bests|transponders|profile|live)(?![\w-])(?!/squad)""")]
+    [GeneratedRegex("""(?:[Hh]ref="@?\(?\$?"?|NavigateTo\(\s*\$?"|@page\s+"|\]\()/?(?:sessions|personal-bests|transponders|profile|live)(?![\w-])""")]
     private static partial Regex OldLink();
 }

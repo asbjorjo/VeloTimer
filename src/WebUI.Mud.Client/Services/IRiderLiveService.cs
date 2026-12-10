@@ -44,10 +44,10 @@ public static class RiderLiveRoutes
         $"coach/live?riders={string.Join(',', riderIds.Select(r => r.ToString("D")))}";
 
     /// <summary>The Live page, for the signed-in rider or a coached rider.</summary>
-    public static string Page(Guid? riderId) => riderId is { } rider ? $"{RiderRoutes.Live}?{RiderSessionRoutes.RiderQuery}={rider:D}" : RiderRoutes.Live;
+    public static string Page(Guid? riderId) => riderId is { } rider ? $"{RiderRoutes.CoachRider(rider)}/live" : RiderRoutes.Live;
 
     /// <summary>The coach's squad page.</summary>
-    public const string SquadPage = "live/squad";
+    public const string SquadPage = RiderRoutes.CoachLive;
 }
 
 /// <summary>Opens a Server-Sent Events request and reads its events; shared by the server and browser services.</summary>

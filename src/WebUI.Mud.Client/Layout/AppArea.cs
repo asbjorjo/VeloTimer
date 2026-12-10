@@ -10,7 +10,7 @@ public static class AppAreas
         var path = relativePath.Split('?', '#')[0].Trim('/').ToLowerInvariant();
         if (path.Length == 0 || path == "results" || path.StartsWith("results/") || path == "hall-of-fame")
             return AppArea.Results;
-        if (path == "me" || path.StartsWith("me/") || path.StartsWith("live/"))
+        if (path == "me" || path.StartsWith("me/") || path == "coach" || path.StartsWith("coach/"))
             return AppArea.MyRiding;
         if (path == "admin" || path.StartsWith("admin/") || path.StartsWith("debug/"))
             return AppArea.Admin;

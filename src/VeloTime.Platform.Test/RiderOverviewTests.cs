@@ -123,8 +123,44 @@ public sealed class RiderOverviewTests
         Assert.Contains("Latest session", html);
     }
 
+    [Fact]
+    public async Task Coaching_ListsEveryCoachedRiderWithThisWeeksDistance()
+    {
+        var buckets = new List<(string Bucket, string Zone)>();
+        var coached = Guid.Parse("9c000000-0000-4000-8000-0000000000c1");
+        var user = TestAccessRendering.User(new VeloTime.Module.Access.Interface.AccessSnapshotDTO
+        {
+            Permissions = [new(VeloTime.Module.Access.Interface.AccessPermissions.RiderView, VeloTime.Module.Access.Interface.AccessObjectTypes.Rider, coached)]
+        });
+        var service = Service(sessions: Sessions(buckets), user: user);
+
+        var riders = await service.GetCoachedRidersAsync("UTC");
+
+        var rider = Assert.Single(riders);
+        Assert.Equal(coached, rider.Id);
+        Assert.Equal("Kari Rider", rider.Name);
+        Assert.Equal(86_000, rider.WeekDistanceMetres);
+        Assert.Contains(("week", "Europe/Oslo"), buckets); // the coach's home facility's week
+    }
+
+    [Fact]
+    public async Task Page_ForACoachedRiderShowsTheirNameAndLeavesTheOwnCardsOut()
+    {
+        var rider = Guid.Parse("9c000000-0000-4000-8000-0000000000c1");
+        var view = new RiderOverviewView(null, null, null, [], null, null, null, null, null, null, []);
+
+        var html = await Render(view, rider);
+
+        Assert.Contains("Kari Rider", html);
+        Assert.Contains($"href=\"coach/riders/{rider:D}/sessions\"", html);
+        Assert.Contains("href=\"coach\"", html); // back to Coaching
+        Assert.DoesNotContain("data-testid=\"me-transponders\"", html);
+        Assert.DoesNotContain("data-testid=\"me-account\"", html);
+        Assert.DoesNotContain("data-testid=\"me-coaches\"", html);
+    }
+
     private static RiderOverviewService Service(IRiderSessionService? sessions = null, Wire.IStatisticsClient? statistics = null,
-        ITransponderManagementService? transponders = null)
+        ITransponderManagementService? transponders = null, ClaimsPrincipal? user = null)
     {
         statistics ??= PlatformServiceTests.TestProxy.Create<Wire.IStatisticsClient>((method, _) => method.Name switch
         {
@@ -165,7 +201,7 @@ public sealed class RiderOverviewTests
         var home = PlatformServiceTests.TestProxy.Create<IHomeFacilityService>((method, _) => (Guid?)FacilityId);
         var ranking = PlatformServiceTests.TestProxy.Create<IRankingProfileService>((method, _) => new RankingProfileDTO(null, null));
         return new RiderOverviewService(statistics, sessions ?? Sessions([]), transponders, status, access, home, ranking, Facilities(),
-            new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity()) } },
+            new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = user ?? new ClaimsPrincipal(new ClaimsIdentity()) } },
             NullLogger<RiderOverviewService>.Instance, new FixedTime(Now));
     }
 
@@ -190,6 +226,8 @@ public sealed class RiderOverviewTests
                 case nameof(IRiderSessionService.GetPersonalBestsAsync):
                     return new RiderPersonalBestsDTO([new(Lap, "Flying 200 m", 200, false, 40,
                         new(Guid.NewGuid(), SessionId, FacilityId, Now.AddDays(-1), TimeSpan.FromSeconds(11.84), 16.9, 200))], 48_120, 12_030_000);
+                case nameof(IRiderSessionService.GetRiderProfileAsync):
+                    return new RiderProfileDTO((Guid)args[0]!, "Kari Rider", false);
                 case nameof(IRiderSessionService.GetSamplesAsync):
                     return new RiderSessionSamplesDTO([new(Now, Now.AddSeconds(18), TimeSpan.FromSeconds(18), 250, 13.9, 250),
                         new(Now.AddSeconds(18), Now.AddSeconds(36), TimeSpan.FromSeconds(18), 250, 14.2, 250)], false);
@@ -209,7 +247,7 @@ public sealed class RiderOverviewTests
             }
         });
 
-    private static async Task<string> Render(RiderOverviewView view)
+    private static async Task<string> Render(RiderOverviewView view, Guid? riderId = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -224,7 +262,8 @@ public sealed class RiderOverviewTests
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
-            (await renderer.RenderComponentAsync<CascadingValue<EffectiveDisplaySettings>>(DisplayTestRendering.Parameters<MePage>())).ToHtmlString());
+            (await renderer.RenderComponentAsync<CascadingValue<EffectiveDisplaySettings>>(DisplayTestRendering.Parameters<MePage>(
+                ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(MePage.RiderId)] = riderId })))).ToHtmlString());
     }
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider

@@ -13,6 +13,14 @@ public static class RiderRoutes
     public const string Transponders = "me/transponders";
     public const string Account = "me/account";
 
+    public const string Coaching = "coach";
+    public const string CoachLive = "coach/live";
+
+    /// <summary>A coached rider's overview, or the signed-in rider's own when <paramref name="riderId"/> is null.</summary>
+    public static string OverviewPage(Guid? riderId) => riderId is { } rider ? CoachRider(rider) : Overview;
+
+    public static string CoachRider(Guid riderId) => $"{Coaching}/riders/{riderId:D}";
+
     public static string Transponder(Guid id) => $"{Transponders}/{id:D}";
 
     public static string AdminTransponder(Guid id) => $"admin/timing/transponders/{id:D}";
@@ -30,26 +38,33 @@ public static class LegacyRiderRoutes
 {
     /// <summary>The old route templates the server answers with a redirect.</summary>
     public static readonly IReadOnlyList<string> Templates =
-        ["/sessions", "/sessions/{id:guid}", "/personal-bests", "/live", "/transponders", "/transponders/{id:guid}", "/profile"];
+        ["/sessions", "/sessions/{id:guid}", "/personal-bests", "/live", "/live/squad", "/transponders", "/transponders/{id:guid}", "/profile"];
 
     /// <summary>
-    /// The new location for an old path, with the query string kept, or null when the path did not move.
-    /// <c>/live/squad</c> stays where it is until the coaching area (phase 3).
+    /// The new location for an old path, with the query string kept, or null when the path did not move. A coach's
+    /// <c>?rider=</c> on sessions, personal bests or live becomes the <c>/coach/riders/{id}/...</c> path.
     /// </summary>
     public static string? Resolve(string path, string? query = null)
     {
+        var parameters = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(query);
+        var rider = parameters.TryGetValue(RiderSessionRoutes.RiderQuery, out var value) ? RiderSessionRoutes.ParseRider(value.ToString()) : null;
         var segments = path.Trim('/').Split('/');
         string? target = segments switch
         {
-            ["sessions"] => RiderRoutes.Sessions,
-            ["sessions", var id] when Guid.TryParse(id, out var session) => $"{RiderRoutes.Sessions}/{session:D}",
-            ["personal-bests"] => RiderRoutes.PersonalBests,
-            ["live"] => RiderRoutes.Live,
+            ["sessions"] => RiderSessionRoutes.ListPage(rider),
+            ["sessions", var id] when Guid.TryParse(id, out var session) => RiderSessionRoutes.DetailPage(session, rider),
+            ["personal-bests"] => RiderSessionRoutes.PersonalBestsPage(rider),
+            ["live"] => RiderLiveRoutes.Page(rider),
+            ["live", "squad"] => RiderRoutes.CoachLive,
             ["transponders"] => RiderRoutes.Transponders,
             ["transponders", var id] when Guid.TryParse(id, out var transponder) => RiderRoutes.Transponder(transponder),
             ["profile"] => RiderRoutes.Account,
             _ => null,
         };
-        return target is null ? null : "/" + target + (string.IsNullOrEmpty(query) || query == "?" ? "" : query.StartsWith('?') ? query : "?" + query);
+        if (target is null) return null;
+        if (rider is not null) parameters.Remove(RiderSessionRoutes.RiderQuery);
+        var rest = parameters.SelectMany(pair => pair.Value.Select(item => $"{Uri.EscapeDataString(pair.Key)}={Uri.EscapeDataString(item ?? "")}"));
+        var remaining = string.Join('&', rest);
+        return "/" + target + (remaining.Length == 0 ? "" : "?" + remaining);
     }
 }

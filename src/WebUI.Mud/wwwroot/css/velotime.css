@@ -656,3 +656,8 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-overview-attention a { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 .vt-overview-attention a:hover { color: var(--vt-primary); }
 .vt-overview-calm { display: flex; align-items: center; gap: 8px; color: var(--vt-text-muted); }
+
+/* Coaching page (docs/rider-overview-plan.md "Coaching area"): this week and last ride per coached rider. */
+.vt-coach-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 8px; }
+.vt-coach-facts dt { color: var(--vt-muted); }
+.vt-coach-facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }

@@ -1,0 +1,95 @@
+@page "/coach"
+@attribute [Authorize]
+@inherits PresentationComponentBase
+@inject IRiderOverviewService Overview
+@implements IDisposable
+@* The coaching area (docs/rider-overview-plan.md "Coaching area"): the riders the user coaches, on track first, with
+   this week's distance and their latest ride; each opens the rider's overview under /coach/riders/{id}. The list
+   below them (CoachAccessSettings) keeps when each coaching started and Stop coaching. *@
+
+<PageTitle>@L["CoachingTitle"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
+    <PageHeader Title="@L["CoachingTitle"]" Subtitle="@L[Site.Key("CoachingSubtitle")]">
+        <Actions>
+            @if (_riders is { Count: > 0 } squad)
+            {
+                <MudButton Href="@SquadHref(squad)" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Groups" data-testid="coach-squad-live">@L["LiveSquadTitle"]</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    @if (_error)
+    {
+        <ErrorState Message="@L[Site.Key("CoachingLoadFailed")]" OnRetry="LoadAsync" />
+    }
+    else if (_riders is null || !Display.IsReady)
+    {
+        <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="2" />
+    }
+    else if (_riders.Count == 0)
+    {
+        <EmptyState Title="@L[Site.Key("RidersICoachEmpty")]" Message="@L[Site.Key("CoachingEmptyHelp")]" Icon="@Icons.Material.Outlined.DirectionsBike" />
+    }
+    else
+    {
+        <div class="vt-me-grid" data-testid="coach-riders">
+            @foreach (var rider in _riders)
+            {
+                <PageSection Title="@(rider.Name ?? L["CoachRiderUnnamed"].Value)" Class="vt-me-quarter" TestId="coach-rider">
+                    <Actions>
+                        @if (rider.OnTrack) { <StatusChip Tone="StatusTone.Live" Text="@L["MeOnTrack"]" State="live" /> }
+                    </Actions>
+                    <ChildContent>
+                        <dl class="vt-coach-facts">
+                            <dt>@L["MeThisWeek"]</dt>
+                            <dd>@(rider.WeekDistanceMetres is { } week ? Display.Distance(week, "N1") : "-")</dd>
+                            <dt>@L["CoachingLastRide"]</dt>
+                            <dd>@(rider.LastRide is { } last ? LastRide(last) : L["MeNoSessions"].Value)</dd>
+                        </dl>
+                        <ul class="vt-me-links">
+                            <li><a href="@RiderRoutes.CoachRider(rider.Id)"><span>@L["MeOverview"]</span><span class="vt-muted">›</span></a></li>
+                            <li><a href="@RiderSessionRoutes.ListPage(rider.Id)"><span>@L["MySessions"]</span><span class="vt-muted">›</span></a></li>
+                            <li><a href="@RiderLiveRoutes.Page(rider.Id)"><span>@L["LiveTitle"]</span><span class="vt-muted">›</span></a></li>
+                        </ul>
+                    </ChildContent>
+                </PageSection>
+            }
+        </div>
+    }
+
+    <div class="mt-6">
+        <CoachAccessSettings ShowCoaches="false" />
+    </div>
+</MudContainer>
+
+@code {
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<RiderOverviewCoachedRider>? _riders;
+    private bool _error, _started;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_started || !Display.IsReady) return;
+        _started = true;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = false;
+        try { _riders = await Overview.GetCoachedRidersAsync(Zone, _lifetime.Token); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException) { _error = true; }
+    }
+
+    private static string SquadHref(IEnumerable<RiderOverviewCoachedRider> riders) =>
+        $"{RiderLiveRoutes.SquadPage}?riders={string.Join(',', riders.Take(RiderLiveRoutes.MaxSquadRiders).Select(r => r.Id.ToString("D")))}";
+
+    private string LastRide(DateTimeOffset instant) =>
+        TimeZoneInfo.ConvertTime(instant, Display.Zone ?? TimeZoneInfo.Utc).ToString("ddd d MMM", Display.DateTimeCulture);
+
+    private string Zone => Display.Zone is { } zone && zone.HasIanaId ? zone.Id
+        : Display.Zone is { } windows && TimeZoneInfo.TryConvertWindowsIdToIanaId(windows.Id, out var iana) ? iana : "UTC";
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

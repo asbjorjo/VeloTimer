@@ -253,6 +253,9 @@ switch). The live banner refreshes on its own every 30 s.
    the account menu holds My riding, My transponders and Account settings.
 3. **Coaching area** (WebUI, BFF): `/coach`, `/coach/live`, `/coach/riders/{id}/...` with the rider overview;
    `?rider=` redirects; invite continue URL; "Riders I coach" off Account → Privacy.
+   Built as: the coach routes are second `@page` routes on the same page components (`RiderId` from the path); the
+   server redirects old `?rider=` paths and `/live/squad`; the coaching page reads `GET /api/me/coaching` (coached
+   riders with this week's distance) and keeps Stop coaching (`CoachAccessSettings ShowCoaches="false"`).
 
 Each phase is one PR into develop with screenshots (desktop light and dark, phone in Norwegian). Phases 1 and 2 can
 also ship as one PR if preferred; phase 3 depends on 2.
