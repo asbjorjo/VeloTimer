@@ -11,6 +11,9 @@ global:
   # Default: Warning, Microsoft.Hosting.Lifetime: Warning (appsettings.json sets it to Information) and VeloTime: Information.
   logging:
     logLevel: {}
+  # Seconds a VeloTime pod stays on a node that stopped reporting (NotReady or unreachable) before Kubernetes evicts
+  # it and starts a replacement elsewhere. The Kubernetes default is 300. 0 keeps that default.
+  nodeFailureTolerationSeconds: 30
 valkey:
   replicaCount: 1
   fullnameOverride: cache-service
