@@ -27,7 +27,9 @@ for gendered and age grouped rankings."
    `api/me/ranking-profile`). No other route returns them, coaches and admins included. Public boards reveal only
    that a public rider is in the selected group; private profiles stay out of every board as before. The privacy
    page lists the data, and the Account → Privacy section explains its use. No consent or cookie change: nothing new
-   is stored in the browser.
+   is stored in the browser. The rider sets public or private themselves on Account → Privacy ("Public statistics",
+   `GET`/`PUT /api/statistics/me/profile-visibility`, BFF `api/me/profile-visibility`); going private before the
+   first lap creates the profile private.
 7. **Scope.** The Hall of Fame gets Gender and Age group filters (`gender`, `ageGroup` query parameters on the API,
    BFF and page URL). Info screen leaderboards and the Results page keep open rankings for now; adding the same
    filter there reuses `RankingFilter` and `RiderBest.PerRiderAsync(..., ranking:)`.

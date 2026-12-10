@@ -49,6 +49,14 @@ All notable changes to this project will be documented in this file. See [versio
 
 * **statistics:** store riders' date of birth instead of birth year ([#407](https://www.github.com/asbjorjo/VeloTimer/issues/407)) ([7ee8b36](https://www.github.com/asbjorjo/VeloTimer/commit/7ee8b3619cd20293649532f42660a0af4a80ceef))
 
+<a name="2.6.4"></a>
+## [2.6.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.4) (2026-12-10)
+
+### Bug Fixes
+
+* **statistics:** let riders set their profile public or private ([b14c22e](https://www.github.com/asbjorjo/VeloTimer/commit/b14c22e585ace5d5ba2a68937bc2c464f26840cb))
+* **statistics:** let riders set their profile public or private ([#414](https://www.github.com/asbjorjo/VeloTimer/issues/414)) ([31c1b99](https://www.github.com/asbjorjo/VeloTimer/commit/31c1b996b269c4f29eec679f3a18285d1281431a))
+
 <a name="2.6.3"></a>
 ## [2.6.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.3) (2026-12-10)
 

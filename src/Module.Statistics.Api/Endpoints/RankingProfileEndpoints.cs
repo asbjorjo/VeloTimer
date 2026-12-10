@@ -12,7 +12,8 @@ namespace VeloTime.Module.Statistics.Api.Endpoints;
 
 /// <summary>
 /// The signed-in rider's ranking details (docs/ranking-groups-plan.md): date of birth and gender category for gendered
-/// and age-grouped rankings. Only the rider reads or writes them; no other route returns them.
+/// and age-grouped rankings. Only the rider reads or writes them; no other route returns them. Also the rider's own
+/// public/private switch for public statistics.
 /// </summary>
 internal static class RankingProfileEndpoints
 {
@@ -30,6 +31,44 @@ internal static class RankingProfileEndpoints
             .ProducesValidationProblem()
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
+        me.MapGet("/profile-visibility", GetVisibility).WithName("GetOwnProfileVisibility")
+            .WithSummary("Get whether the signed-in rider shows in public statistics; true when the rider has no profile yet")
+            .Produces<ProfileVisibilityDTO>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+        me.MapPut("/profile-visibility", SaveVisibility).WithName("SaveOwnProfileVisibility")
+            .WithSummary("Set whether the signed-in rider shows in public statistics")
+            .Produces<ProfileVisibilityDTO>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+    }
+
+    private static async Task<Results<Ok<ProfileVisibilityDTO>, ForbidHttpResult>> GetVisibility(ClaimsPrincipal user,
+        HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
+    {
+        if (AdministrationAuthorization.UserId(user) is not { } rider) return TypedResults.Forbid();
+        http.Response.Headers.CacheControl = "no-store";
+        var isPublic = await storage.Set<StatsProfile>().AsNoTracking()
+            .Where(profile => profile.UserId == rider)
+            .Select(profile => (bool?)profile.IsPublic)
+            .SingleOrDefaultAsync(cancellationToken);
+        // A rider without results yet has no profile; the processor creates it public.
+        return TypedResults.Ok(new ProfileVisibilityDTO(isPublic ?? true));
+    }
+
+    private static async Task<Results<Ok<ProfileVisibilityDTO>, ForbidHttpResult>> SaveVisibility(
+        ProfileVisibilityDTO request, ClaimsPrincipal user, StatisticsDbContext storage,
+        StatsProfileCreationService profiles, HybridCache cache, ICacheInvalidationOperations invalidation,
+        ILoggerFactory loggerFactory, CancellationToken cancellationToken)
+    {
+        if (AdministrationAuthorization.UserId(user) is not { } rider) return TypedResults.Forbid();
+        // Create the profile with the requested visibility when the rider has none yet, so a rider can go private
+        // before their first lap.
+        await profiles.EnsureAsync(rider, $"Rider {rider:D}", request.IsPublic, cancellationToken);
+        await storage.Set<StatsProfile>().Where(profile => profile.UserId == rider)
+            .ExecuteUpdateAsync(set => set.SetProperty(profile => profile.IsPublic, request.IsPublic), cancellationToken);
+        await StatsProfileEndpoints.EvictPublicLeaderboardsAsync(cache, invalidation, loggerFactory);
+        return TypedResults.Ok(new ProfileVisibilityDTO(request.IsPublic));
     }
 
     private static async Task<Results<Ok<RankingProfileDTO>, ForbidHttpResult>> Get(ClaimsPrincipal user, HttpContext http,
