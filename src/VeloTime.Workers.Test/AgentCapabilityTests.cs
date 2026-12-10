@@ -3,6 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using OpenTelemetry;
+using OpenTelemetry.Trace;
 using VeloTime.Agent;
 using VeloTime.Agent.Capabilities;
 using VeloTime.Agent.Handler;
@@ -66,6 +68,44 @@ public sealed class AgentCapabilityTests
     private static IEnumerable<object?> Values(System.Collections.IDictionary dictionary)
     {
         foreach (System.Collections.DictionaryEntry entry in dictionary) yield return entry.Value;
+    }
+
+    private static object? ServiceVersion(IServiceProvider provider) =>
+        provider.GetRequiredService<TracerProvider>().GetResource().Attributes
+            .SingleOrDefault(attribute => attribute.Key == "service.version").Value;
+
+    [Fact]
+    public async Task Agent_SendsTheReportedVersionAsServiceVersion()
+    {
+        var builder = AgentBuilder();
+        builder.ConfigureAgent(agentType: "Test");
+        await using var provider = builder.Services.BuildServiceProvider();
+
+        var report = await provider.GetRequiredService<CapabilityReporter>().BuildReportAsync(CancellationToken.None);
+        Assert.Equal(report.AgentVersion, ServiceVersion(provider));
+    }
+
+    [Fact]
+    public async Task Agent_ServiceVersionFollowsConfiguredAgentVersion()
+    {
+        var builder = AgentBuilder();
+        builder.Configuration["Agent:AgentVersion"] = "4.2.0-test";
+        builder.ConfigureAgent(agentType: "Test");
+        await using var provider = builder.Services.BuildServiceProvider();
+
+        Assert.Equal("4.2.0-test", ServiceVersion(provider));
+    }
+
+    [Fact]
+    public async Task Agent_KeepsServiceVersionFromResourceAttributes()
+    {
+        var builder = AgentBuilder();
+        builder.Configuration["OTEL_RESOURCE_ATTRIBUTES"] = "deployment.environment.name=production, service.version=9.9.9";
+        builder.Configuration["Agent:AgentVersion"] = "4.2.0-test";
+        builder.ConfigureAgent(agentType: "Test");
+        await using var provider = builder.Services.BuildServiceProvider();
+
+        Assert.Equal("9.9.9", ServiceVersion(provider));
     }
 
     [Fact]

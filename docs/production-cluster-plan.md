@@ -385,7 +385,8 @@ Answered in the open questions doc (https://claude.ai/artifact/CPaQB87ZbStVc8FaJ
    phase.
 8. **Database maintenance window:** any weekday at 00:00 (midnight) Oslo time.
 9. **Telemetry:** not answered; the plan follows the recommendation (same destination as development, kept apart by
-   `deployment.environment`) unless the owner says otherwise.
+   `deployment.environment.name`, the current OpenTelemetry semantic convention attribute) unless the owner says
+   otherwise.
 
 ## Open questions as asked
 

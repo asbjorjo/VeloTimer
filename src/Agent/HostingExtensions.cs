@@ -5,7 +5,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using OpenTelemetry;
 using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using SlimMessageBus;
 using SlimMessageBus.Host;
@@ -29,6 +31,13 @@ namespace VeloTime.Agent;
 
 public static class StartupExtensions
 {
+    internal const string ServiceVersionAttribute = "service.version";
+
+    private static bool ResourceAttributesSetServiceVersion(IConfiguration configuration) =>
+        (configuration["OTEL_RESOURCE_ATTRIBUTES"] ?? string.Empty)
+            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Any(pair => pair.StartsWith(ServiceVersionAttribute + "=", StringComparison.Ordinal));
+
     private static IHostEnvironment? _env;
 
     /// <summary>
@@ -62,6 +71,15 @@ public static class StartupExtensions
         });
 
         var agentSettings = configuration.GetSection(AgentOptions.Section).Get<AgentOptions>() ?? new AgentOptions();
+        // Services get service.version from the OpenTelemetry Operator (image tag); agents run outside the cluster, so
+        // they send their own: Agent:AgentVersion, else the entry assembly's version. OTEL_RESOURCE_ATTRIBUTES still wins.
+        if (!ResourceAttributesSetServiceVersion(configuration))
+        {
+            var serviceVersion = string.IsNullOrWhiteSpace(agentSettings.AgentVersion) ? AgentVersion.Default() : agentSettings.AgentVersion;
+            services.AddOpenTelemetry().ConfigureResource(resource =>
+                resource.AddAttributes([new KeyValuePair<string, object>(ServiceVersionAttribute, serviceVersion)]));
+        }
+
         var configuredAgentId = configuration.GetValue("VELOTIME_AGENT", string.Empty) ?? string.Empty;
         AgentIdentity? identity = null;
         string agentId;
