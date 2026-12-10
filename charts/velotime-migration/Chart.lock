@@ -8,5 +8,5 @@ dependencies:
 - name: velotime-library
   repository: file://../velotime-library
   version: 0.2.2
-digest: sha256:5e9ffb93723a10f2336b24375df415db2f7f9621bdc2ebcf7120ae59cf419708
-generated: "2026-12-09T15:36:47.82645861Z"
+digest: sha256:40e57c465c005d0e40d8cf3fa8105ef737bc90b1d94067edb506f2f0b3943175
+generated: "2026-12-10T20:21:17.392319238Z"

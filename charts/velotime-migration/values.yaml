@@ -5,7 +5,10 @@ global:
   oidcAuthority: ""
   imagePullSecrets:
     - name: ghcr
+# The one-off import of legacy VeloTimer riders (Users.Migration) runs as a pre-install/pre-upgrade hook on every
+# release while enabled. It is opt-in: enable it for a run, then turn it off again.
 velotime-users-migration:
+  enabled: false
   existingSecret: velotime-users-migration
 velotime-agent-legacy:
   enabled: false
