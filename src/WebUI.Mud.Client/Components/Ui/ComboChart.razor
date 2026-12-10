@@ -75,18 +75,21 @@
                 <span><i class="vt-combo-swatch is-previous"></i>@PreviousLabel</span>
             }
         </div>
-        <table class="vt-visually-hidden">
-            <caption>@Caption</caption>
-            <thead><tr><th scope="col">@PeriodLabel</th><th scope="col">@BarLabel</th><th scope="col">@LineLabel</th>
-                @if (PreviousLabel is not null) { <th scope="col">@PreviousLabel</th> }</tr></thead>
-            <tbody>
-                @foreach (var point in Points)
-                {
-                    <tr><th scope="row">@point.Title</th><td>@BarFormat(point.Bar)</td><td>@(point.Line is { } line ? LineFormat(line) : "-")</td>
-                        @if (PreviousLabel is not null) { <td>@(point.Previous is { } previous ? BarFormat(previous) : "-")</td> }</tr>
-                }
-            </tbody>
-        </table>
+        @* A table ignores width and overflow, so the hidden wrapper clips it; a hidden table alone widened phone pages. *@
+        <div class="vt-visually-hidden">
+            <table>
+                <caption>@Caption</caption>
+                <thead><tr><th scope="col">@PeriodLabel</th><th scope="col">@BarLabel</th><th scope="col">@LineLabel</th>
+                    @if (PreviousLabel is not null) { <th scope="col">@PreviousLabel</th> }</tr></thead>
+                <tbody>
+                    @foreach (var point in Points)
+                    {
+                        <tr><th scope="row">@point.Title</th><td>@BarFormat(point.Bar)</td><td>@(point.Line is { } line ? LineFormat(line) : "-")</td>
+                            @if (PreviousLabel is not null) { <td>@(point.Previous is { } previous ? BarFormat(previous) : "-")</td> }</tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     }
 </div>
 
