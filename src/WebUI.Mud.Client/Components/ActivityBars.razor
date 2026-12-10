@@ -29,16 +29,19 @@
         }
         @SvgText(Width - Right, Top - 2, "end", Display.DistanceParts(20_000).Unit)
     </svg>
-    <table class="mud-sr-only">
-        <caption>@Label</caption>
-        <thead><tr><th scope="col">@L[Monthly ? "MeMonth" : "MeWeek"]</th><th scope="col">@L["Distance"]</th><th scope="col">@L["MeSessions"]</th><th scope="col">@L["SessionMovingTime"]</th></tr></thead>
-        <tbody>
-            @foreach (var bucket in Series.Buckets)
-            {
-                <tr><th scope="row">@BucketLabel(bucket)</th><td>@Display.Distance(bucket.DistanceMetres, "N1")</td><td>@bucket.Sessions</td><td>@RiderSessionFormat.Span(bucket.MovingTime)</td></tr>
-            }
-        </tbody>
-    </table>
+    @* A table ignores width and overflow, so the hidden wrapper clips it; a hidden table alone widened phone pages. *@
+    <div class="vt-visually-hidden">
+        <table>
+            <caption>@Label</caption>
+            <thead><tr><th scope="col">@L[Monthly ? "MeMonth" : "MeWeek"]</th><th scope="col">@L["Distance"]</th><th scope="col">@L["MeSessions"]</th><th scope="col">@L["SessionMovingTime"]</th></tr></thead>
+            <tbody>
+                @foreach (var bucket in Series.Buckets)
+                {
+                    <tr><th scope="row">@BucketLabel(bucket)</th><td>@Display.Distance(bucket.DistanceMetres, "N1")</td><td>@bucket.Sessions</td><td>@RiderSessionFormat.Span(bucket.MovingTime)</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
 </div>
 
 @code {
