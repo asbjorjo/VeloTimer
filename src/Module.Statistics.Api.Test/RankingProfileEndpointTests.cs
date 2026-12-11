@@ -145,6 +145,80 @@ public sealed class RankingProfileEndpointTests(StatisticsApiFactory factory) : 
         Assert.Equal((true, new DateOnly(1985, 1, 2), RankingGroups.Male), (profile.IsPublic, profile.BirthDate!.Value, profile.Gender));
     }
 
+    [Fact]
+    public async Task Name_StartsAsThePlaceholderAndOnlyTheRiderChangesIt()
+    {
+        const string name = "/api/statistics/me/profile-name";
+        var rider = Guid.NewGuid();
+        using var client = Client(rider);
+        using (var read = await client.GetAsync(name))
+        {
+            Assert.Equal("no-store", read.Headers.CacheControl?.ToString());
+            Assert.Equal(new ProfileNameDTO(ProfileNames.Placeholder(rider), IsDefault: true), await read.Content.ReadFromJsonAsync<ProfileNameDTO>());
+        }
+
+        // Naming before the first lap creates the profile public with that name; whitespace is tidied.
+        using (var saved = await client.PutAsJsonAsync(name, new ProfileNameDTO("  Ada \t Lovelace ")))
+        {
+            Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+            Assert.Equal(new ProfileNameDTO("Ada Lovelace"), await saved.Content.ReadFromJsonAsync<ProfileNameDTO>());
+        }
+        Assert.Equal(new ProfileNameDTO("Ada Lovelace"), await client.GetFromJsonAsync<ProfileNameDTO>(name));
+        using var other = Client(Guid.NewGuid());
+        Assert.True((await other.GetFromJsonAsync<ProfileNameDTO>(name))!.IsDefault);
+
+        // Renaming keeps the visibility and ranking details.
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/statistics/me/profile-visibility", new ProfileVisibilityDTO(false))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(Path, new RankingProfileDTO(new DateOnly(1985, 1, 2), RankingGroups.Female))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(name, new ProfileNameDTO("Ada"))).StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var profile = await scope.ServiceProvider.GetRequiredService<StatisticsDbContext>()
+            .Set<StatsProfile>().AsNoTracking().SingleAsync(profile => profile.UserId == rider);
+        Assert.Equal(("Ada", false, RankingGroups.Female), (profile.ProfileName, profile.IsPublic, profile.Gender));
+    }
+
+    [Fact]
+    public async Task Name_RenamesAnExistingProfileAndShowsInPublicNames()
+    {
+        var rider = Guid.NewGuid();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            storage.Add(new StatsProfile { UserId = rider, ProfileName = ProfileNames.Placeholder(rider) });
+            await storage.SaveChangesAsync();
+        }
+        using var client = Client(rider);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/statistics/me/profile-name", new ProfileNameDTO("Grace Hopper"))).StatusCode);
+        using var names = await client.PostAsJsonAsync("/api/statistics/profiles/public-names", new ResolvePublicProfileNamesRequest([rider]));
+        Assert.Equal(HttpStatusCode.OK, names.StatusCode);
+        Assert.Equal([new PublicProfileNameDTO(rider, "Grace Hopper")], await names.Content.ReadFromJsonAsync<List<PublicProfileNameDTO>>());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("A")]
+    [InlineData("12345678901234567890123456789012345678901")]
+    [InlineData("Bad\u0007name")]
+    [InlineData("Zero\u200Bwidth")]
+    [InlineData("Rider 6f9619ff-8b86-d011-b42d-00cf4fc964ff")]
+    public async Task Name_RejectsInvalidValues(string value)
+    {
+        var rider = Guid.NewGuid();
+        using var client = Client(rider);
+        using var response = await client.PutAsJsonAsync("/api/statistics/me/profile-name", new ProfileNameDTO(value));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True((await client.GetFromJsonAsync<ProfileNameDTO>("/api/statistics/me/profile-name"))!.IsDefault);
+    }
+
+    [Fact]
+    public async Task Name_RequiresARiderSubject()
+    {
+        using var service = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Forbidden, (await service.GetAsync("/api/statistics/me/profile-name")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await service.PutAsJsonAsync("/api/statistics/me/profile-name", new ProfileNameDTO("Service"))).StatusCode);
+    }
+
     private HttpClient Client(Guid subject)
     {
         var client = factory.CreateClient();

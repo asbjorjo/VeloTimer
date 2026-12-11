@@ -4,9 +4,11 @@
 @inject ILogger<ProfileVisibilitySettings> Logger
 @implements IDisposable
 
-@* Account → Privacy: the rider's own public/private switch (StatsProfile.IsPublic in Statistics). Public riders show by
-   name in leaderboards, the Hall of Fame, info screens and timing views; private riders are left out of them or shown
-   as "Private rider". The rider and their coaches always see the rider's own data. Saves on toggle. *@
+@* Account → Privacy: the rider's own statistics display name (StatsProfile.ProfileName, saved with its button) and
+   public/private switch (StatsProfile.IsPublic in Statistics, saved on toggle). Public riders show by name in
+   leaderboards, the Hall of Fame, info screens and timing views; private riders are left out of them or shown as
+   "Private rider". The rider and their coaches always see the rider's own data. A rider who never chose a name has the
+   processor's "Rider {id}" placeholder; the field then starts with the account's name, not yet saved. *@
 <PageSection Title="@L["ProfileVisibility"]" Subtitle="@L["ProfileVisibilityHelp"]" TestId="profile-visibility">
     @if (_loadError)
     {
@@ -14,6 +16,20 @@
     }
     else
     {
+        <div class="d-flex flex-wrap gap-3 align-start mb-1">
+            <MudTextField T="string" @bind-Value="_name" Label="@L["ProfileName"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          MaxLength="ProfileNames.MaxLength" Immediate="true"
+                          HelperText="@NameHelp" Error="@NameInvalid" ErrorText="@NameHelp"
+                          OnBlur="@(() => _nameTouched = true)" Disabled="@(_busy || !_loaded)" Class="vt-max-360"
+                          InputId="profile-name" data-testid="profile-name" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveNameAsync" Class="mt-2"
+                       Disabled="@(_busy || !_loaded || !NameChanged || !ProfileNames.IsValid(_name))"
+                       data-testid="profile-name-save">@L["Save"]</MudButton>
+        </div>
+        @if (_nameStatus is not null)
+        {
+            <MudText Typo="Typo.body2" Class="@(_nameSaveFailed ? "mud-error-text mb-2" : "vt-muted mb-2")" role="status">@L[_nameStatus]</MudText>
+        }
         <MudSwitch T="bool" Value="_isPublic" ValueChanged="SaveAsync" Disabled="@(_busy || !_loaded)" Color="Color.Primary"
                    Label="@L["ProfileVisibilitySwitch"]" data-testid="profile-visibility-switch" />
         @if (_loaded)
@@ -28,7 +44,24 @@
 </PageSection>
 
 @code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
     private readonly CancellationTokenSource _lifetime = new();
+    private string _name = string.Empty;
+    private string _savedName = string.Empty;
+    private bool _nameIsDefault;
+    private bool _nameTouched;
+    private bool _nameSaveFailed;
+    private string? _nameStatus;
+
+    private bool NameInvalid => _nameTouched && !ProfileNames.IsValid(_name);
+
+    // One text for both: the hint, or the rule while the typed name breaks it.
+    private string NameHelp => NameInvalid ? L["ProfileNameInvalid", ProfileNames.MinLength, ProfileNames.MaxLength]
+        : _nameIsDefault ? L["ProfileNameNotSet"] : L["ProfileNameHelp"];
+
+    // A placeholder name is never kept, so the suggested account name can be saved unchanged.
+    private bool NameChanged => _nameIsDefault || ProfileNames.Normalize(_name) != _savedName;
     private bool _isPublic = true;
     private bool _busy;
     private bool _loaded;
@@ -42,7 +75,12 @@
         _busy = true; _loadError = false;
         try
         {
-            _isPublic = (await Ranking.GetVisibilityAsync(_lifetime.Token)).IsPublic;
+            var visibility = Ranking.GetVisibilityAsync(_lifetime.Token);
+            var name = await Ranking.GetNameAsync(_lifetime.Token);
+            _isPublic = (await visibility).IsPublic;
+            _savedName = name.Name;
+            _nameIsDefault = name.IsDefault;
+            _name = name.IsDefault ? await AccountNameAsync() : name.Name;
             _loaded = true;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
@@ -67,6 +105,39 @@
         {
             Logger.LogWarning(exception, "Profile visibility could not be saved.");
             _saveFailed = true;
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task<string> AccountNameAsync()
+    {
+        if (AuthenticationState is null) return string.Empty;
+        var user = (await AuthenticationState).User;
+        var name = ProfileNames.Normalize(user.FindFirst("name")?.Value
+            ?? string.Join(' ', new[] { user.FindFirst("given_name")?.Value, user.FindFirst("family_name")?.Value }.Where(part => !string.IsNullOrWhiteSpace(part))));
+        return name.Length > ProfileNames.MaxLength ? name[..ProfileNames.MaxLength].TrimEnd() : name;
+    }
+
+    private async Task SaveNameAsync()
+    {
+        _nameTouched = true;
+        if (!ProfileNames.IsValid(_name)) return;
+        _nameStatus = null;
+        _nameSaveFailed = false;
+        _busy = true;
+        try
+        {
+            var saved = await Ranking.SaveNameAsync(new ProfileNameDTO(ProfileNames.Normalize(_name)), _lifetime.Token);
+            _name = _savedName = saved.Name;
+            _nameIsDefault = saved.IsDefault;
+            _nameStatus = "ProfileNameSaved";
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            Logger.LogWarning(exception, "Profile name could not be saved.");
+            _nameSaveFailed = true;
+            _nameStatus = exception is HttpRequestException { StatusCode: System.Net.HttpStatusCode.BadRequest } ? "ProfileNameRejected" : "ProfileNameSaveFailed";
         }
         finally { _busy = false; }
     }

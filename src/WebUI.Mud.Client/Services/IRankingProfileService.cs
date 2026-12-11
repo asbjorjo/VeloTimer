@@ -17,6 +17,12 @@ public interface IRankingProfileService
     Task<ProfileVisibilityDTO> GetVisibilityAsync(CancellationToken cancellationToken = default);
 
     Task<ProfileVisibilityDTO> SaveVisibilityAsync(ProfileVisibilityDTO visibility, CancellationToken cancellationToken = default);
+
+    /// <summary>The name public statistics show for the rider; <see cref="ProfileNameDTO.IsDefault"/> until the rider picks one.</summary>
+    Task<ProfileNameDTO> GetNameAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Saves the rider's statistics display name; a rejected name throws <see cref="HttpRequestException"/> with status 400.</summary>
+    Task<ProfileNameDTO> SaveNameAsync(ProfileNameDTO name, CancellationToken cancellationToken = default);
 }
 
 /// <summary>The BFF route shared by the BFF and its browser client.</summary>
@@ -24,6 +30,7 @@ public static class RankingProfileRoutes
 {
     public const string Path = "api/me/ranking-profile";
     public const string VisibilityPath = "api/me/profile-visibility";
+    public const string NamePath = "api/me/profile-name";
 }
 
 /// <summary>The browser transport over the BFF.</summary>
@@ -49,5 +56,16 @@ public sealed class RankingProfileHttpService(HttpClient httpClient) : IRankingP
         using var response = await httpClient.PutAsJsonAsync(RankingProfileRoutes.VisibilityPath, visibility, cancellationToken);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<ProfileVisibilityDTO>(cancellationToken) ?? visibility;
+    }
+
+    public async Task<ProfileNameDTO> GetNameAsync(CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<ProfileNameDTO>(RankingProfileRoutes.NamePath, cancellationToken)
+        ?? throw new System.Text.Json.JsonException("The profile name response was empty.");
+
+    public async Task<ProfileNameDTO> SaveNameAsync(ProfileNameDTO name, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PutAsJsonAsync(RankingProfileRoutes.NamePath, name, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<ProfileNameDTO>(cancellationToken) ?? name;
     }
 }
