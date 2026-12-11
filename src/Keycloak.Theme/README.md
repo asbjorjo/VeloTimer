@@ -11,9 +11,12 @@ light and dark mode from the browser, and English or Norwegian (bokmål).
   Keeping the templates means a Keycloak upgrade brings its page changes with it.
 - `velotime-tokens.css` and the fonts come from `src/Ui.Tokens` when the project builds (`resources/vt/`), so the
   sign-in pages follow WebUI colour changes. `KeycloakThemeTests` checks that the stylesheet only uses tokens that exist.
-- `resources/js/velotime.js` links the VeloTime brand to the app's home page, as in the WebUI. The home is the origin
-  of the WebUI client's (`velotime.webui`) `redirect_uri`, so riders on skati.me go back to skati.me; it is kept for the
-  tab in sessionStorage because later pages (registration, password reset) lose the query. Other clients get no link.
+- `resources/js/velotime.js` links the VeloTime brand to the app's home page, as in the WebUI, when the WebUI client
+  (`velotime.webui`) starts sign-in. Home is the origin of its `redirect_uri`; or, since the WebUI sends its request by
+  PAR (the URL has only `client_id` and `request_uri`), the referring page's origin, which needs the realm's
+  Referrer-Policy header at `strict-origin-when-cross-origin` (Keycloak's default `no-referrer` drops it); or else the
+  Keycloak host without `auth.` (auth.veloti.me → veloti.me). It is kept for the tab in sessionStorage because later
+  pages (registration, password reset) lose the query. Other clients get no link.
 - Strava sign-in (Keycloak's generic OAuth 2.0 provider, which has no logo) shows the unmodified Strava mark in Strava
   orange `#FC5200` (Strava API brand guidelines) in place of Keycloak's generic icon.
 - Norwegian is the locale `nb`, because the WebUI sends `ui_locales=nb-NO` and browsers send `nb-NO`/`nb`, which
