@@ -89,6 +89,32 @@ html.login-pf.pf-v5-theme-dark {
     white-space: nowrap;
 }
 
+/* js/velotime.js wraps the name in a link home; the link covers the mark too, as the WebUI brand does. */
+#kc-header-wrapper {
+    position: relative;
+}
+
+#kc-header-wrapper .vt-home-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+#kc-header-wrapper .vt-home-link::after {
+    content: "";
+    position: absolute;
+    inset: -8px -6px;
+}
+
+#kc-header-wrapper .vt-home-link:focus-visible {
+    outline: none;
+}
+
+#kc-header-wrapper:has(.vt-home-link:focus-visible) {
+    outline: 2px solid var(--vt-on-appbar);
+    outline-offset: 6px;
+    border-radius: 4px;
+}
+
 #kc-header-wrapper::before {
     content: "";
     flex: none;
@@ -233,6 +259,21 @@ a:hover {
     accent-color: var(--vt-primary);
 }
 
+/* Strava has no logo in Keycloak's generic OAuth 2.0 provider: show the Strava mark (unmodified, Strava orange
+   #FC5200 from the Strava API brand guidelines) in place of the generic icon. */
+#social-strava img,
+#social-strava picture {
+    display: none;
+}
+
+#social-strava::before {
+    content: "";
+    flex: none;
+    width: 24px;
+    height: 24px;
+    background: url("../img/strava.svg") no-repeat center / contain;
+}
+
 /* "or" divider and the footer band. */
 .kc-login-divider,
 .pf-v5-c-login__main-footer-band {
@@ -262,7 +303,7 @@ a:hover {
     --pf-v5-c-form-control--Color: var(--vt-on-appbar);
     background: transparent;
     color: var(--vt-on-appbar);
-    min-width: 9.5rem;
+    width: 11rem;
 }
 
 .pf-v5-c-login__main-header-utilities .pf-v5-c-form-control::before {
@@ -298,7 +339,7 @@ a:hover {
     }
 
     .pf-v5-c-login__main-header-utilities .pf-v5-c-form-control {
-        min-width: 0;
+        width: 9.5rem;
     }
 
     .pf-v5-c-login__container {

@@ -30,6 +30,7 @@ public sealed partial class KeycloakThemeTests
         Assert.Equal("keycloak.v2", properties["parent"]);
         Assert.Equal("en,nb", properties["locales"]);
         Assert.Contains("vt/velotime-tokens.css", properties["styles"].Split(' '));
+        Assert.Equal("js/velotime.js", properties["scripts"]);
     }
 
     [Fact]
