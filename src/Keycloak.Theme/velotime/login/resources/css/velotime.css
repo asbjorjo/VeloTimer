@@ -1,0 +1,312 @@
+/* VeloTime look for Keycloak's login v2 (PatternFly 5) pages.
+   Colours, fonts and shape come from the VeloTime design tokens (vt/velotime-tokens.css, src/Ui.Tokens), so the
+   sign-in pages follow the WebUI in light and dark mode. Keycloak switches dark mode with the pf-v5-theme-dark class
+   from prefers-color-scheme; the tokens follow the same media query. */
+
+html.login-pf,
+html.login-pf.pf-v5-theme-dark {
+    --pf-v5-global--FontFamily--text: var(--vt-font-body);
+    --pf-v5-global--FontFamily--heading: var(--vt-font-display);
+    --pf-v5-global--FontFamily--redhatfont--text: var(--vt-font-body);
+    --pf-v5-global--FontFamily--redhatfont--heading: var(--vt-font-display);
+
+    --pf-v5-global--primary-color--100: var(--vt-primary);
+    --pf-v5-global--primary-color--200: color-mix(in srgb, var(--vt-primary) 82%, #000);
+    --pf-v5-global--link--Color: var(--vt-primary);
+    --pf-v5-global--link--Color--hover: color-mix(in srgb, var(--vt-primary) 82%, var(--vt-text));
+    --pf-v5-global--active-color--100: var(--vt-primary);
+    --pf-v5-global--danger-color--100: var(--vt-error);
+    --pf-v5-global--danger-color--200: var(--vt-error);
+    --pf-v5-global--success-color--100: var(--vt-success);
+    --pf-v5-global--warning-color--100: var(--vt-warning);
+    --pf-v5-global--info-color--100: var(--vt-info);
+
+    --pf-v5-global--BackgroundColor--100: var(--vt-surface);
+    --pf-v5-global--BackgroundColor--200: var(--vt-bg);
+    --pf-v5-global--Color--100: var(--vt-text);
+    --pf-v5-global--Color--200: var(--vt-text-muted);
+    --pf-v5-global--BorderColor--100: var(--vt-line);
+    --pf-v5-global--BorderColor--200: var(--vt-line);
+    --pf-v5-global--BorderColor--300: var(--vt-line);
+    --pf-v5-global--BorderRadius--sm: var(--vt-radius);
+
+    --vt-login-mark-url: url("../img/brand-mark.svg");
+    color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+    html.login-pf { color-scheme: dark; }
+}
+
+.login-pf body {
+    background: var(--vt-bg);
+    color: var(--vt-text);
+    font-family: var(--vt-font-body);
+    min-height: 100%;
+}
+
+/* App bar: the same dark bar, brand and track stripe as the WebUI. */
+.pf-v5-c-login {
+    padding-top: calc(var(--vt-appbar-height) + 4px);
+    align-items: flex-start;
+}
+
+.pf-v5-c-login__container {
+    grid-template-columns: minmax(0, 30rem);
+    grid-template-areas: "main";
+    padding-block: 48px;
+}
+
+#kc-header.pf-v5-c-login__header {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 10;
+    height: var(--vt-appbar-height);
+    margin: 0;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    background: var(--vt-appbar);
+    color: var(--vt-on-appbar);
+    border-bottom: 4px solid transparent;
+    border-image: var(--vt-stripe) 1;
+}
+
+#kc-header-wrapper {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    color: var(--vt-on-appbar) !important;
+    font-family: var(--vt-font-display);
+    font-weight: 700;
+    font-size: 1.5rem;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    text-transform: none;
+    text-align: left;
+    white-space: nowrap;
+}
+
+#kc-header-wrapper::before {
+    content: "";
+    flex: none;
+    width: 34px;
+    height: 22px;
+    background: var(--vt-login-mark-url) no-repeat center / contain;
+}
+
+/* The card. */
+.pf-v5-c-login__main {
+    background: var(--vt-surface);
+    border: 1px solid var(--vt-line);
+    border-radius: var(--vt-radius-card);
+    box-shadow: 0 1px 2px rgb(17 24 39 / 0.04), 0 8px 24px rgb(17 24 39 / 0.06);
+    overflow: hidden;
+}
+
+.pf-v5-c-login__main-header {
+    border-top: none;
+    padding-top: 32px;
+    row-gap: 8px;
+}
+
+.pf-v5-c-login__main-header .pf-v5-c-title {
+    font-family: var(--vt-font-display);
+    font-weight: 700;
+    font-size: 2rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    color: var(--vt-text);
+}
+
+.pf-v5-c-form__label-text {
+    font-weight: 600;
+}
+
+/* Inputs: outlined fields with rounded corners, as in the WebUI (MudBlazor outlined). PatternFly draws the box with
+   ::before and a bottom rule with ::after; keep one box in both schemes and mark focus with the primary colour. */
+.pf-v5-c-form-control {
+    --pf-v5-c-form-control--BackgroundColor: var(--vt-surface);
+    --pf-v5-c-form-control--Color: var(--vt-text);
+    border-radius: var(--vt-radius);
+    background: var(--vt-surface);
+}
+
+.pf-v5-c-form-control::before {
+    border: 1px solid var(--vt-line) !important;
+    border-radius: var(--vt-radius);
+}
+
+.pf-v5-c-form-control::after {
+    border: none !important;
+}
+
+.pf-v5-c-form-control:hover::before {
+    border-color: var(--vt-text-muted) !important;
+}
+
+.pf-v5-c-form-control:focus-within::before {
+    border: 2px solid var(--vt-primary) !important;
+}
+
+.pf-v5-c-form-control.pf-m-error::before,
+.pf-v5-c-form-control:has([aria-invalid="true"])::before {
+    border-color: var(--vt-error) !important;
+}
+
+.pf-v5-c-form-control > input,
+.pf-v5-c-form-control > select {
+    outline: none;
+}
+
+/* Password field and its show/hide button read as one field. */
+.pf-v5-c-input-group > .pf-v5-c-input-group__item.pf-m-fill .pf-v5-c-form-control,
+.pf-v5-c-input-group > .pf-v5-c-input-group__item.pf-m-fill .pf-v5-c-form-control::before {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+}
+
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control {
+    --pf-v5-c-button--m-control--BackgroundColor: var(--vt-surface);
+    --pf-v5-c-button--m-control--Color: var(--vt-icon);
+    --pf-v5-c-button--m-control--hover--Color: var(--vt-text);
+    --pf-v5-c-button--m-control--after--BorderColor: var(--vt-line);
+    --pf-v5-c-button--m-control--hover--after--BorderColor: var(--vt-text-muted);
+    --pf-v5-c-button--m-control--after--BorderBottomColor: var(--vt-line);
+    background: var(--vt-surface);
+    border-radius: 0 var(--vt-radius) var(--vt-radius) 0;
+}
+
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control::after {
+    border: 1px solid var(--vt-line) !important;
+    border-radius: 0 var(--vt-radius) var(--vt-radius) 0;
+}
+
+/* Buttons. */
+.pf-v5-c-button {
+    --pf-v5-c-button--BorderRadius: var(--vt-radius);
+    font-weight: 600;
+}
+
+.pf-v5-c-button.pf-m-primary {
+    --pf-v5-c-button--m-primary--BackgroundColor: var(--vt-primary);
+    --pf-v5-c-button--m-primary--Color: var(--vt-on-primary);
+    --pf-v5-c-button--m-primary--hover--BackgroundColor: color-mix(in srgb, var(--vt-primary) 86%, #000);
+    --pf-v5-c-button--m-primary--focus--BackgroundColor: color-mix(in srgb, var(--vt-primary) 86%, #000);
+    --pf-v5-c-button--m-primary--active--BackgroundColor: color-mix(in srgb, var(--vt-primary) 78%, #000);
+    padding-block: 10px;
+}
+
+.pf-v5-c-button.pf-m-secondary {
+    --pf-v5-c-button--m-secondary--Color: var(--vt-primary);
+    --pf-v5-c-button--m-secondary--after--BorderColor: var(--vt-primary);
+    --pf-v5-c-button--m-secondary--hover--Color: var(--vt-primary);
+    --pf-v5-c-button--m-secondary--hover--after--BorderColor: var(--vt-primary);
+}
+
+.pf-v5-c-button.pf-m-tertiary {
+    --pf-v5-c-button--m-tertiary--Color: var(--vt-text);
+    --pf-v5-c-button--m-tertiary--BackgroundColor: var(--vt-surface);
+    --pf-v5-c-button--m-tertiary--after--BorderColor: var(--vt-line);
+    --pf-v5-c-button--m-tertiary--hover--Color: var(--vt-text);
+    --pf-v5-c-button--m-tertiary--hover--BackgroundColor: var(--vt-row-hover);
+    --pf-v5-c-button--m-tertiary--hover--after--BorderColor: var(--vt-line);
+    font-weight: 500;
+}
+
+.pf-v5-c-button.pf-m-link {
+    --pf-v5-c-button--m-link--Color: var(--vt-primary);
+    --pf-v5-c-button--m-link--hover--Color: var(--vt-primary);
+}
+
+a {
+    color: var(--vt-primary);
+}
+
+a:hover {
+    color: var(--vt-primary);
+}
+
+.pf-v5-c-check__input {
+    accent-color: var(--vt-primary);
+}
+
+/* "or" divider and the footer band. */
+.kc-login-divider,
+.pf-v5-c-login__main-footer-band {
+    color: var(--vt-text-muted);
+    border-color: var(--vt-line);
+}
+
+.pf-v5-c-login__main-footer-band {
+    border-top-color: var(--vt-line);
+}
+
+/* Alerts keep PatternFly's layout with VeloTime status colours. */
+.pf-v5-c-alert {
+    border-radius: var(--vt-radius);
+}
+
+/* Language picker: in the app bar, where the card has no room for it beside long titles. */
+.pf-v5-c-login__main-header-utilities {
+    position: fixed;
+    top: 12px;
+    right: 24px;
+    z-index: 11;
+}
+
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control {
+    --pf-v5-c-form-control--BackgroundColor: transparent;
+    --pf-v5-c-form-control--Color: var(--vt-on-appbar);
+    background: transparent;
+    color: var(--vt-on-appbar);
+    min-width: 9.5rem;
+}
+
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control::before {
+    border-color: rgb(255 255 255 / 0.28) !important;
+}
+
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control:hover::before {
+    border-color: rgb(255 255 255 / 0.6) !important;
+}
+
+#login-select-toggle {
+    font-family: var(--vt-font-body);
+    color: var(--vt-on-appbar);
+    background: transparent;
+}
+
+#login-select-toggle option {
+    color: var(--vt-text);
+    background: var(--vt-surface);
+}
+
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control__toggle-icon {
+    color: var(--vt-on-appbar);
+}
+
+@media (max-width: 599px) {
+    #kc-header.pf-v5-c-login__header {
+        padding: 0 16px;
+    }
+
+    .pf-v5-c-login__main-header-utilities {
+        right: 16px;
+    }
+
+    .pf-v5-c-login__main-header-utilities .pf-v5-c-form-control {
+        min-width: 0;
+    }
+
+    .pf-v5-c-login__container {
+        padding-block: 16px;
+        padding-inline: 12px;
+    }
+
+    .pf-v5-c-login__main-header .pf-v5-c-title {
+        font-size: 1.625rem;
+    }
+}

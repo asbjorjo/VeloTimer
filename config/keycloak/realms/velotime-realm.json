@@ -1,7 +1,14 @@
 {
   "realm": "velotime",
   "enabled": true,
-  "displayName": "VeloTime Realm",
+  "displayName": "VeloTime",
+  "loginTheme": "velotime",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "en",
+    "nb"
+  ],
+  "defaultLocale": "en",
   "attributes": {
     "CreateDefaultClientScopes": "true"
   },

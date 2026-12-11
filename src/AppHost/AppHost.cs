@@ -79,6 +79,8 @@ keycloak
 if (builder.Environment.IsDevelopment())
 {
     keycloak.WithRealmImport("../../config/keycloak/realms");
+    // The VeloTime sign-in theme, assembled by building src/Keycloak.Theme (deployed Keycloak runs the velotime-keycloak image).
+    keycloak.WithBindMount("../Keycloak.Theme/bin/themes/velotime", "/opt/keycloak/themes/velotime", isReadOnly: true);
     cache.WithRedisInsight();
     postgres.WithDbGate();
 }
