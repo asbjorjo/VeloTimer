@@ -1397,6 +1397,13 @@ The `VeloTime` prefix only covers loggers whose category starts with `VeloTime.`
 `VeloTime.*` namespace, and named categories created as `CreateLogger("VeloTime.<Area>.<Name>")`. Name new
 string categories that way, or production drops their information logs.
 
+Agents run outside the cluster, so `ConfigureAgent()` sets their defaults in code: `Microsoft`, `System`, `Azure`,
+`Npgsql`, `SlimMessageBus` and `Polly` log at Warning (EF Core would otherwise log every command, and agents save
+on every passing), `Microsoft.Hosting.Lifetime` and `VeloTime` keep the configured default. These rules go before
+the agent's own configuration, so `Logging:LogLevel:<category>` in its `appsettings.json` or a
+`Logging__LogLevel__<category>` env var still wins, for example `Logging__LogLevel__Microsoft.EntityFrameworkCore=Information`
+to see SQL again. See [AgentLogDefaults.cs](src/Agent/Logging/AgentLogDefaults.cs).
+
 ## Helm schema migrations
 
 Install or upgrade the **application `velotime` chart** to run Facilities,
