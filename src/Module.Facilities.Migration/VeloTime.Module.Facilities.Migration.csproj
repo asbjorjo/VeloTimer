@@ -9,7 +9,7 @@
     <DockerfileContext>..\..</DockerfileContext>
     <EnableSdkContainerDebugging>True</EnableSdkContainerDebugging>
     <IsPublishable>True</IsPublishable>
-	<Version>2.7.0</Version>
+	<Version>2.8.0-alpha.0</Version>
 	<InvariantGlobalization>true</InvariantGlobalization>
 	<EnableSdkContainerSupport>True</EnableSdkContainerSupport>
 	<ContainerRepository>asbjorjo/velotime-module-facilities-migration</ContainerRepository>
