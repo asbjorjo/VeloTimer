@@ -185,6 +185,8 @@ public sealed class DisplayScreenTests
         Assert.Contains(">100 m<", shared);
         Assert.Contains(">6.100<", shared);
         Assert.Contains(">6.400<", shared);
+        // Configured after the time, the intermediate times still come before it: they are passed first.
+        Assert.True(shared.IndexOf("vt-display-cell-split", StringComparison.Ordinal) < shared.IndexOf("vt-display-cell-time", StringComparison.Ordinal));
 
         // Different distances: the generic header, each time with its distance; a row without one shows a dash.
         var mixed = WebUtility.HtmlDecode(await RenderFrame(With(Row("Ada", (100, 6.1), (150, 9)), Row("Bea", (100, 6.4)), Row("Cy"))));
