@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.7.0-alpha.8"></a>
+## [2.7.0-alpha.8](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.8) (2026-12-11)
+
+### Bug Fixes
+
+* **platform:** link the sign-in brand home when the WebUI uses PAR ([#421](https://www.github.com/asbjorjo/VeloTimer/issues/421)) ([9b0db47](https://www.github.com/asbjorjo/VeloTimer/commit/9b0db47911320fc23569c05c1d65428ead4c5ee9))
+
 <a name="2.7.0-alpha.7"></a>
 ## [2.7.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.7) (2026-12-11)
 
