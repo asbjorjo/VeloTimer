@@ -47,6 +47,7 @@ public sealed record DisplayThresholdDTO(DisplayThresholdDirection Direction, do
 /// kind: true hides the panel's title bar (title and period) on the screen; false is stored as null.
 /// ExcludeDernyPaced (latest results and leaderboards): true leaves out times ridden while a derny was on track, so a
 /// leaderboard ranks each rider's best unpaced time; false is stored as null.
+/// HideBestOfDay (latest results): true stops marking the day's best time; false is stored as null.
 /// </summary>
 public sealed record DisplayPanelSettingsDTO(
     Guid? ItemId = null,
@@ -61,7 +62,8 @@ public sealed record DisplayPanelSettingsDTO(
     int? HighlightSeconds = null,
     DisplayThresholdDTO? Threshold = null,
     bool? HideTitle = null,
-    bool? ExcludeDernyPaced = null);
+    bool? ExcludeDernyPaced = null,
+    bool? HideBestOfDay = null);
 
 /// <summary>Slot is zero-based and below the page layout's slot count.</summary>
 public sealed record DisplayPanelDTO(

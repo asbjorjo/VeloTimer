@@ -22,7 +22,7 @@ else
             {
                 <div class="vt-display-row@(row.Rank is >= 1 and <= 3 ? $" vt-display-podium-{row.Rank}" : "")" role="row">
                     <span class="vt-display-cell vt-display-cell-rank" role="cell">@row.Rank</span>
-                    <span class="vt-display-cell vt-display-cell-name" role="cell">@row.ProfileName</span>
+                    <DisplayRiderName Name="@row.ProfileName" Format="Format" IsBirthday="row.IsBirthday" />
                     @foreach (var column in Columns)
                     {
                         <span class="vt-display-cell vt-display-cell-@DisplayFormat.Code(column)" role="cell">@Value(row, column)</span>

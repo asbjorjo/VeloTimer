@@ -96,7 +96,7 @@ fields get the defaults below. Normalising a normalised draft changes nothing.
 
 | Kind | Settings |
 | --- | --- |
-| `latestResults` | `itemId` required; `rows` 5–40 (default 20); `columns` non-empty, distinct (default `time`, `speed`); `highlightSeconds` 1–3600 or null (0 means off); `threshold` optional; `excludeDernyPaced` optional |
+| `latestResults` | `itemId` required; `rows` 5–40 (default 20); `columns` non-empty, distinct (default `time`, `speed`); `highlightSeconds` 1–3600 or null (0 means off); `threshold` optional; `excludeDernyPaced` optional; `hideBestOfDay` optional |
 | `leaderboard` | `itemId` and `period` required; `rows` 3–25 (default 10); `columns` as above without `split`; `threshold` optional; `excludeDernyPaced` optional |
 | `lapTotals` | `period` required; `measure` (default `laps`); `rows` 3–48 (default 24); `columnCount` 1–3 (default 1) |
 | `activity` | `period` required |
@@ -108,6 +108,8 @@ is stored as null.
 
 `excludeDernyPaced`: `true` hides times ridden while a derny was on track (a leaderboard then ranks each rider's
 best unpaced time); `false` and other kinds store null. It is passed to Statistics as `excludeDernyPaced=true`.
+
+`hideBestOfDay` (latest results): `true` stops marking the day's best time; `false` and other kinds store null.
 
 `threshold` (`DisplayThresholdDTO(direction, seconds)`) shows only results with a time `better` (strictly shorter)
 or `worse` (strictly longer) than `seconds`, e.g. 200 m results better than 12 s. `seconds` is rounded to
@@ -174,9 +176,9 @@ second. The UI converts to km/h or pace and to local time, and localizes period 
 | `DisplayContentPageDTO` | `id`, `order` (zero-based rotation position), `title?` (replaces the header title), `durationSeconds`, `layout`, `panels` (by slot) |
 | `DisplayContentPanelDTO` | `id`, `slot`, `kind`, `title?`, `settings` (the normalised `DisplayPanelSettingsDTO`, so `columns`, `rows`, `measure`, `columnCount`, `highlightSeconds` are available to the renderer), `status`, `reason?`, `period?`, `itemName?`, and one data field: `latestResults?`, `leaderboard?`, `lapTotals?`, `activity?`, `text?`, `image?` |
 | `DisplayResolvedPeriodDTO` | `kind`, `fromUtc?` (inclusive), `toUtc?` (exclusive), `days?` (lastNDays), `seasonStartYear?`, `seasonEndYear?` (season and previousSeason) |
-| `DisplayLatestResultsDTO` | `rows`: `DisplayLatestResultRowDTO(entryId, profileName, duration, speedMetresPerSecond, distanceMetres?, timeEndUtc, splitDurations, isNew)`, newest first |
-| `DisplayLeaderboardDTO` | `rows`: `DisplayLeaderboardRowDTO(rank, entryId, profileName, duration, speedMetresPerSecond, timeEndUtc)`, competition ranks (1, 1, 3) |
-| `DisplayLapTotalsDTO` | `isAvailable`, `measure`, `rows`: `DisplayLapTotalsRowDTO(rank, profileName, lapCount, distanceMetres)` ranked by `measure` |
+| `DisplayLatestResultsDTO` | `rows`: `DisplayLatestResultRowDTO(entryId, profileName, duration, speedMetresPerSecond, distanceMetres?, timeEndUtc, splitDurations, isNew, isBirthday, isBestOfDay)`, newest first |
+| `DisplayLeaderboardDTO` | `rows`: `DisplayLeaderboardRowDTO(rank, entryId, profileName, duration, speedMetresPerSecond, timeEndUtc, isBirthday)`, competition ranks (1, 1, 3) |
+| `DisplayLapTotalsDTO` | `isAvailable`, `measure`, `rows`: `DisplayLapTotalsRowDTO(rank, profileName, lapCount, distanceMetres, isBirthday)` ranked by `measure` |
 | `DisplayActivityDTO` | `activeNow`, `sessions`, `riders`, `distanceMetres`, `activeWindow` (TimeSpan; "on track now" means a passing within it) |
 | `DisplayTextDTO` | `text` (bold `**`, italic `*`, line breaks; rendered by the UI) |
 | `DisplayImageDTO` | `assetId` (served by `GET /api/displays/assets/{id}`), `fit` |
@@ -186,7 +188,13 @@ Panel data by kind, all for the display's facility and only public riders, from 
 
 - `latestResults`: `GET latest?itemId&limit=rows`. `isNew` is true when `timeEndUtc` is within `highlightSeconds`
   before `generatedAtUtc` (never when `highlightSeconds` is null); it is computed per request, not cached.
-  `splitDurations` is empty for Simple items.
+  `splitDurations` is empty for Simple items. `isBestOfDay` comes from Statistics (the fastest public time of the item
+  at the facility today in the display's time zone) and is cleared per request when `hideBestOfDay` is set.
+- Birthday and best-of-day flags (issue #406): every Statistics read passes `timeZone` = the display's zone, and
+  `isBirthday` on latest, leaderboard and lap totals rows comes from Statistics' `IsBirthday`. The screen shows a cake
+  after the rider's name and a "Best today" badge (with a gold row marker) on the day's best time. Panel data is cached
+  for at most 10 seconds, so the flags follow local midnight without a date in the cache key; a last good panel served
+  during a Statistics outage keeps the flags it had.
 - `leaderboard`: `GET leaderboard?itemId&from&to&limit=rows` over the resolved period.
 - `lapTotals`: `GET lap-totals?from&to&limit=rows&measure`. No lap item for the facility's layout: `notConfigured`/`noDefaultLapItem`
   with `lapTotals.isAvailable = false` and no rows.

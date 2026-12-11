@@ -188,6 +188,8 @@ public sealed class DisplayPanelDraft
     public bool HideTitle { get; set; }
     /// <summary>Latest results and leaderboards: leave out times ridden while a derny was on track.</summary>
     public bool ExcludeDernyPaced { get; set; }
+    /// <summary>Latest results: mark the day's best time (stored inverted as hideBestOfDay).</summary>
+    public bool ShowBestOfDay { get; set; } = true;
     /// <summary>Null: no threshold (all results are shown).</summary>
     public DisplayThresholdDirection? ThresholdDirection { get; set; }
     public double? ThresholdSeconds { get; set; }
@@ -234,7 +236,8 @@ public sealed class DisplayPanelDraft
             AssetId = settings.AssetId, Fit = settings.Fit ?? DisplayImageFit.Fit, HighlightSeconds = settings.HighlightSeconds,
             ThresholdDirection = settings.Threshold?.Direction, ThresholdSeconds = settings.Threshold?.Seconds,
             HideTitle = settings.HideTitle == true,
-            ExcludeDernyPaced = settings.ExcludeDernyPaced == true
+            ExcludeDernyPaced = settings.ExcludeDernyPaced == true,
+            ShowBestOfDay = settings.HideBestOfDay != true
         };
         if (settings.Columns is { } columns) draft.Columns = [.. columns];
         if (settings.Period is { } period)
@@ -266,7 +269,7 @@ public sealed class DisplayPanelDraft
         var settings = Kind switch
         {
             DisplayPanelKind.LatestResults => new DisplayPanelSettingsDTO(ItemId: ItemId, Rows: Rows, Columns: Columns.ToArray(),
-                HighlightSeconds: HighlightSeconds, Threshold: Threshold),
+                HighlightSeconds: HighlightSeconds, Threshold: Threshold, HideBestOfDay: ShowBestOfDay ? null : true),
             DisplayPanelKind.Leaderboard => new DisplayPanelSettingsDTO(ItemId: ItemId, Period: Period(zone), Rows: Rows,
                 Columns: Columns.Where(column => column != DisplayResultColumn.Split).ToArray(), Threshold: Threshold),
             DisplayPanelKind.LapTotals => new DisplayPanelSettingsDTO(Period: Period(zone), Rows: Rows, Measure: Measure, ColumnCount: ColumnCount),

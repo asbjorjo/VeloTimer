@@ -4,10 +4,25 @@
     {
       "date": "2026-12-11",
       "title": {
-        "en": "Sign-in pages in VeloTime colours",
-        "nb": "Innloggingssidene i VeloTime-farger"
+        "en": "Birthdays and the day's best on info screens, and new sign-in pages",
+        "nb": "Bursdager og dagens beste på infoskjermer, og nye innloggingssider"
       },
       "items": [
+        {
+          "audience": "riders",
+          "en": "If you have added your date of birth, info screens show a cake next to your name on your birthday. They never show the date or your age. You can turn it off under Account, Privacy.",
+          "nb": "Har du lagt inn fødselsdatoen din, viser infoskjermene en kake ved navnet ditt på bursdagen din. De viser aldri datoen eller alderen din. Du kan slå det av under Konto, Personvern."
+        },
+        {
+          "audience": "everyone",
+          "en": "Latest results on info screens now mark the fastest time of the day with a \"Best today\" badge.",
+          "nb": "Siste resultater på infoskjermer merker nå dagens raskeste tid med «Dagens beste»."
+        },
+        {
+          "audience": "admins",
+          "en": "Turn off the \"Best today\" badge per latest results panel in the info screen editor.",
+          "nb": "Du kan slå av «Dagens beste» for hvert panel med siste resultater i infoskjermredigereren."
+        },
         {
           "audience": "everyone",
           "en": "Signing in, creating an account and resetting your password now look like the rest of VeloTime, in light and dark mode, and in Norwegian when you use VeloTime in Norwegian.",

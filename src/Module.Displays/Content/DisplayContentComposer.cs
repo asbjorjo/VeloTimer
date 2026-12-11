@@ -188,7 +188,7 @@ public sealed class DisplayContentComposer(
             ? DisplayContentCache.PreviewPanel(display.FacilityId, panel.Kind, settings, period)
             : DisplayContentCache.Panel(display.Id, display.Version, id, period);
         var data = await CachedAsync(key, lifetime,
-            token => LoadPanelAsync(display.FacilityId, panel.Kind, settings, period, items, token), ct);
+            token => LoadPanelAsync(display.FacilityId, display.TimeZone, panel.Kind, settings, period, items, token), ct);
 
         result = result with { Status = data.Status, Reason = data.Reason, ItemName = data.ItemName, LapTotals = data.LapTotals };
         if (data.Status != DisplayPanelStatus.Ok) return result;
@@ -198,7 +198,8 @@ public sealed class DisplayContentComposer(
             {
                 LatestResults = new DisplayLatestResultsDTO((data.Latest ?? []).Select(row => row with
                 {
-                    IsNew = settings.HighlightSeconds is int seconds && seconds > 0 && row.TimeEndUtc > now - TimeSpan.FromSeconds(seconds)
+                    IsNew = settings.HighlightSeconds is int seconds && seconds > 0 && row.TimeEndUtc > now - TimeSpan.FromSeconds(seconds),
+                    IsBestOfDay = row.IsBestOfDay && settings.HideBestOfDay != true
                 }).ToArray())
             },
             DisplayPanelKind.Leaderboard => result with { Leaderboard = data.Leaderboard },
@@ -220,7 +221,12 @@ public sealed class DisplayContentComposer(
         public bool Failed => Status == DisplayPanelStatus.Unavailable;
     }
 
-    private async Task<PanelData> LoadPanelAsync(Guid facilityId, DisplayPanelKind kind, DisplayPanelSettingsDTO settings,
+    /// <summary>
+    /// Loads a panel from Statistics. The display's time zone decides "today" for the birthday and best-of-day flags
+    /// (issue #406); the panel cache lives at most <see cref="DisplayContentCache.MaximumPanelLifetime"/>, so the flags
+    /// follow local midnight without a date in the cache key.
+    /// </summary>
+    private async Task<PanelData> LoadPanelAsync(Guid facilityId, string timeZone, DisplayPanelKind kind, DisplayPanelSettingsDTO settings,
         DisplayResolvedPeriodDTO? period, Lazy<Task<Dictionary<Guid, string>?>> items, CancellationToken ct)
     {
         string? itemName = null;
@@ -244,27 +250,28 @@ public sealed class DisplayContentComposer(
                 case DisplayPanelKind.LatestResults:
                 {
                     var response = await statistics.GetPublicFacilityLatestEntriesAsync(facility, settings.ItemId!.Value.ToString("D"), limit,
-                        ThresholdBelow(settings.Threshold), ThresholdAbove(settings.Threshold), ExcludeDernyPaced(settings), token);
+                        ThresholdBelow(settings.Threshold), ThresholdAbove(settings.Threshold), ExcludeDernyPaced(settings), timeZone, token);
                     return new PanelData(DisplayPanelStatus.Ok, ItemName: itemName, Latest: response.Entries.Select(e =>
                         new DisplayLatestResultRowDTO(e.Id, e.ProfileName, Duration(e.Duration), e.SpeedMetresPerSecond,
-                            e.DistanceMetres, e.TimeEnd.ToUniversalTime(), e.SplitDurations.Select(Duration).ToArray(), false)).ToArray());
+                            e.DistanceMetres, e.TimeEnd.ToUniversalTime(), e.SplitDurations.Select(Duration).ToArray(), false,
+                            e.IsBirthday, e.IsBestOfDay)).ToArray());
                 }
                 case DisplayPanelKind.Leaderboard:
                 {
                     var response = await statistics.GetPublicFacilityLeaderboardAsync(facility, settings.ItemId!.Value.ToString("D"),
                         Bound(period?.FromUtc), Bound(period?.ToUtc), limit,
-                        ThresholdBelow(settings.Threshold), ThresholdAbove(settings.Threshold), ExcludeDernyPaced(settings), token);
+                        ThresholdBelow(settings.Threshold), ThresholdAbove(settings.Threshold), ExcludeDernyPaced(settings), timeZone, token);
                     return new PanelData(DisplayPanelStatus.Ok, ItemName: itemName, Leaderboard: new DisplayLeaderboardDTO(response.Rows.Select(r =>
                         new DisplayLeaderboardRowDTO(r.Rank, r.EntryId, r.ProfileName, Duration(r.Duration), r.SpeedMetresPerSecond,
-                            r.TimeEnd.ToUniversalTime())).ToArray()));
+                            r.TimeEnd.ToUniversalTime(), r.IsBirthday)).ToArray()));
                 }
                 case DisplayPanelKind.LapTotals:
                 {
                     var measure = settings.Measure ?? DisplayLapMeasure.Laps;
                     var response = await statistics.GetPublicFacilityLapTotalsAsync(facility, Bound(period?.FromUtc), Bound(period?.ToUtc),
-                        limit, measure == DisplayLapMeasure.Distance ? "distance" : "laps", token);
+                        limit, measure == DisplayLapMeasure.Distance ? "distance" : "laps", timeZone, token);
                     var totals = new DisplayLapTotalsDTO(response.IsAvailable, measure, response.Rows.Select(r =>
-                        new DisplayLapTotalsRowDTO(r.Rank, r.ProfileName, r.LapCount, r.TotalDistanceMetres)).ToArray());
+                        new DisplayLapTotalsRowDTO(r.Rank, r.ProfileName, r.LapCount, r.TotalDistanceMetres, r.IsBirthday)).ToArray());
                     return response.IsAvailable
                         ? new PanelData(DisplayPanelStatus.Ok, LapTotals: totals)
                         : new PanelData(DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.NoDefaultLapItem, LapTotals: totals);
