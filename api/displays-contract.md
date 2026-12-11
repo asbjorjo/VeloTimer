@@ -191,7 +191,7 @@ Panel data by kind, all for the display's facility and only public riders, from 
   `splitDurations` is empty for Simple items. `intermediates` are a Simple item's intermediate times (time from the
   start at each configured intermediate course point), empty for Multi items. The `split` column shows the Multi
   splits or the intermediate times; when every row's intermediates are at the same distances, the column header
-  names those distances.
+  names those distances. Intermediate times always render before the `time` column, wherever `split` is configured.
   `isBestOfDay` comes from Statistics (the fastest public time of the item
   at the facility today in the display's time zone) and is cleared per request when `hideBestOfDay` is set.
 - Birthday and best-of-day flags (issue #406): every Statistics read passes `timeZone` = the display's zone, and

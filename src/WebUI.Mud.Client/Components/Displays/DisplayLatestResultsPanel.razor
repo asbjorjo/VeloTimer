@@ -48,6 +48,12 @@ else
         var hasSplits = Data.Rows.Any(row => row.SplitDurations is { Count: > 0 } || row.Intermediates is { Count: > 0 });
         Columns = (Settings.Columns ?? [DisplayResultColumn.Time, DisplayResultColumn.Speed])
             .Where(column => Enum.IsDefined(column) && (column != DisplayResultColumn.Split || hasSplits)).Distinct().ToArray();
+        var hasIntermediates = Data.Rows.Any(row => row.Intermediates is { Count: > 0 })
+            && !Data.Rows.Any(row => row.SplitDurations is { Count: > 0 });
+        if (hasIntermediates)
+        {
+            Columns = IntermediatesBeforeTime(Columns);
+        }
         IntermediateHeader = SharedIntermediateDistances();
     }
 
@@ -56,6 +62,21 @@ else
 
     /// <summary>The intermediate distances ("100 m"), when every row with a split shows intermediate times at the same
     /// known distances; otherwise null and the generic split header.</summary>
+    // Intermediate times are passed before the finish, so they read left to right before the final time.
+    private static IReadOnlyList<DisplayResultColumn> IntermediatesBeforeTime(IReadOnlyList<DisplayResultColumn> columns)
+    {
+        var time = columns.ToList().IndexOf(DisplayResultColumn.Time);
+        var split = columns.ToList().IndexOf(DisplayResultColumn.Split);
+        if (time < 0 || split < 0 || split < time)
+        {
+            return columns;
+        }
+
+        var ordered = columns.Where(column => column != DisplayResultColumn.Split).ToList();
+        ordered.Insert(time, DisplayResultColumn.Split);
+        return ordered;
+    }
+
     private string? SharedIntermediateDistances()
     {
         var rows = Data.Rows.Where(row => row.SplitDurations is { Count: > 0 } || row.Intermediates is { Count: > 0 }).ToList();
