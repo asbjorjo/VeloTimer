@@ -20,7 +20,7 @@ internal static class BestStatisticsResultsEndpoints
     }
 
     private static async Task<Results<Ok<IReadOnlyList<BestStatisticsResultDTO>>, ProblemHttpResult>> GetBestResults(
-        StatisticsDbContext storage, FacilityGate gate, FacilitySports sports, HybridCache cache, IConfiguration configuration,
+        StatisticsDbContext storage, FacilityGate gate, OfficialStartGate official, FacilitySports sports, HybridCache cache, IConfiguration configuration,
         CancellationToken cancellationToken, Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, string? sport = null)
     {
         if (!SportFilter.TryParse(sport, out var selected)) return SportFilter.UnknownSport();
@@ -39,6 +39,8 @@ internal static class BestStatisticsResultsEndpoints
             catch (FacilityLapsUnavailableException) { return LapDistance.LapsUnavailable(); }
         }
         entries = entries.Visible(visible);
+        var starts = await official.StartsAsync(storage, cancellationToken);
+        entries = starts.Official(entries);
         if (from.HasValue)
         {
             var start = from.Value.UtcDateTime;
@@ -54,7 +56,7 @@ internal static class BestStatisticsResultsEndpoints
         // per window and facility scope, not one per viewer. The key carries the visibility, like lap totals.
         var winners = from is { } windowStart && to is null
             ? (await PublicLeaderboardCache.GetOrComputeLiveAsync(cache, configuration,
-                $"best-results:{(facilityId is { } facility ? facility.ToString("N") : $"all:{visible.Fingerprint}")}:{windowStart.UtcTicks}",
+                $"best-results:{(facilityId is { } facility ? facility.ToString("N") : $"all:{visible.Fingerprint}")}:{windowStart.UtcTicks}{starts.Fingerprint}",
                 async token => BestResultsSnapshot.From(await WinnersAsync(entries, token)), cancellationToken)).ToDtos()
             : await WinnersAsync(entries, cancellationToken);
 
