@@ -1,7 +1,23 @@
 {
   "realm": "velotime",
   "enabled": true,
-  "displayName": "VeloTime Realm",
+  "displayName": "VeloTime",
+  "loginTheme": "velotime",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "en",
+    "nb"
+  ],
+  "defaultLocale": "en",
+  "browserSecurityHeaders": {
+    "contentSecurityPolicyReportOnly": "",
+    "xContentTypeOptions": "nosniff",
+    "referrerPolicy": "strict-origin-when-cross-origin",
+    "xRobotsTag": "none",
+    "xFrameOptions": "SAMEORIGIN",
+    "contentSecurityPolicy": "frame-src 'self'; frame-ancestors 'self'; object-src 'none';",
+    "strictTransportSecurity": "max-age=31536000; includeSubDomains"
+  },
   "attributes": {
     "CreateDefaultClientScopes": "true"
   },

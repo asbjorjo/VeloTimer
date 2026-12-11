@@ -1469,6 +1469,10 @@
   <data name="DisplaysColumnSplit" xml:space="preserve"><value>Mellomtid</value></data>
   <data name="DisplaysColumnClockTime" xml:space="preserve"><value>Klokkeslett</value></data>
   <data name="DisplaysHighlightSeconds" xml:space="preserve"><value>Fremhev nye resultater (sekunder)</value></data>
+  <data name="DisplaysShowBestOfDay" xml:space="preserve"><value>Marker dagens beste tid</value></data>
+  <data name="DisplaysShowBestOfDayHelp" xml:space="preserve"><value>Dagens raskeste tid på dette anlegget får en gullstjerne og gull bak tiden. Utøvere får også en kake på bursdagen sin, med mindre de har slått det av.</value></data>
+  <data name="ScreenBestOfDay" xml:space="preserve"><value>Dagens beste</value></data>
+  <data name="ScreenBirthday" xml:space="preserve"><value>Har bursdag i dag</value></data>
   <data name="DisplaysHighlightHelp" xml:space="preserve"><value>Resultater nyere enn dette fremheves. Tomt eller 0: av.</value></data>
   <data name="DisplaysThreshold" xml:space="preserve"><value>Resultatgrense</value></data>
   <data name="DisplaysThresholdOff" xml:space="preserve"><value>Vis alle resultater</value></data>
@@ -1902,6 +1906,10 @@
   <data name="DisplaysExcludeDernyPacedLeaderboardHelp" xml:space="preserve"><value>Rangerer hver rytters beste tid kjørt uten derny på banen.</value></data>
   <data name="FacilityLiveTiming" xml:space="preserve"><value>Direkte tider</value></data>
   <data name="FacilityLiveTimingHelp" xml:space="preserve"><value>Ryttere og trenerne deres kan følge rundetider direkte på Direkte-siden. Slå av for å stoppe direktetider fra dette anlegget, for eksempel under et løp. Rundene registreres fortsatt og vises i økter og resultater.</value></data>
+  <data name="FacilityOpeningDate" xml:space="preserve"><value>Åpningsdato</value></data>
+  <data name="FacilityOpeningDateHelp" xml:space="preserve"><value>Valgfri. Tider kjørt før denne datoen (midnatt lokal tid på anlegget) vises fortsatt på rytternes egne sider og adminsidene, men ikke i Æresgalleriet, resultater, I dag eller på infoskjermer.</value></data>
+  <data name="FacilityOpensOn" xml:space="preserve"><value>Åpner {0}</value></data>
+  <data name="FacilityOpenedOn" xml:space="preserve"><value>Åpnet {0}</value></data>
   <data name="LiveTimingOff" xml:space="preserve"><value>Direkte tider er slått av på {0}</value></data>
   <data name="LiveTimingOffThisFacility" xml:space="preserve"><value>dette anlegget</value></data>
   <data name="LiveTimingOffHelp" xml:space="preserve"><value>Anlegget har slått av direktetider for nå. Rundene dine registreres fortsatt og vises i Mine økter.</value></data>
@@ -1923,14 +1931,16 @@
   <data name="RankingGroupNoteSignIn" xml:space="preserve"><value>Logg inn og legg til dine under Konto, Personvern.</value></data>
   <data name="RankingGroupNoteSettings" xml:space="preserve"><value>Legg til eller endre dine.</value></data>
   <data name="RankingProfile" xml:space="preserve"><value>Rangering etter kjønn og alder</value></data>
-  <data name="RankingProfileHelp" xml:space="preserve"><value>Valgfritt. Brukes bare til å plassere deg i rangeringene etter kjønn og aldersklasse i Hall of Fame, og bare mens statistikken din er offentlig. Andre ser aldri fødselsdatoen din.</value></data>
+  <data name="RankingProfileHelp" xml:space="preserve"><value>Valgfritt. Brukes til å plassere deg i rangeringene etter kjønn og aldersklasse i Hall of Fame og til bursdagsmerket nedenfor, og bare mens statistikken din er offentlig. Andre ser aldri fødselsdatoen din.</value></data>
+  <data name="RankingShowBirthday" xml:space="preserve"><value>Vis bursdagsmerke på infoskjermer</value></data>
+  <data name="RankingShowBirthdayHelp" xml:space="preserve"><value>På bursdagen din viser infoskjermene en kake ved navnet ditt. De viser aldri datoen eller alderen din.</value></data>
   <data name="RankingBirthDate" xml:space="preserve"><value>Fødselsdato</value></data>
   <data name="RankingAgeGroupThisYear" xml:space="preserve"><value>I år sykler du i {0}.</value></data>
   <data name="RankingProfileLoadFailed" xml:space="preserve"><value>Rangeringsopplysningene dine kunne ikke lastes.</value></data>
   <data name="RankingProfileSaved" xml:space="preserve"><value>Rangeringsopplysningene er lagret.</value></data>
   <data name="RankingProfileSaveFailed" xml:space="preserve"><value>Rangeringsopplysningene dine kunne ikke lagres. Prøv igjen.</value></data>
   <data name="RankingBirthDateInvalid" xml:space="preserve"><value>Skriv en fødselsdato fra 1. januar 1900 til i dag, eller la feltet stå tomt.</value></data>
-  <data name="PrivacyStoredRanking" xml:space="preserve"><value>Kjønn og fødselsdato, hvis du legger dem inn, for å plassere deg i rangeringene etter kjønn og aldersklasse. Andre ser bare at du er med i en klasse, aldri fødselsdatoen din.</value></data>
+  <data name="PrivacyStoredRanking" xml:space="preserve"><value>Kjønn og fødselsdato, hvis du legger dem inn, for å plassere deg i rangeringene etter kjønn og aldersklasse. Andre ser bare at du er med i en klasse, aldri fødselsdatoen din. På bursdagen din viser infoskjermene en kake ved navnet ditt, med mindre du slår det av.</value></data>
   <data name="MeOverview" xml:space="preserve"><value>Oversikt</value></data>
   <data name="MeGreeting" xml:space="preserve"><value>Hei, {0}</value></data>
   <data name="MeHomeFacility" xml:space="preserve"><value>Hjemmeanlegg: {0}</value></data>
@@ -2074,4 +2084,7 @@
   <data name="ProfileVisibilityPrivate" xml:space="preserve"><value>Du er skjult i offentlig statistikk. Der et navn trengs, vises du som «Privat rytter».</value></data>
   <data name="ProfileVisibilityLoadFailed" xml:space="preserve"><value>Innstillingen for offentlig statistikk kunne ikke lastes.</value></data>
   <data name="ProfileVisibilitySaveFailed" xml:space="preserve"><value>Innstillingen for offentlig statistikk kunne ikke lagres. Prøv igjen.</value></data>
+  <data name="IntermediateTimes" xml:space="preserve"><value>Mellomtider</value></data>
+  <data name="IntermediateTimesHelp" xml:space="preserve"><value>Vis tiden fra start ved disse punktene i hvert resultat, for eksempel 100 m-streken på en 200 m. Gjelder bare visning: endringer gjelder alle resultater med en gang og beregner ingenting på nytt.</value></data>
+  <data name="IntermediateTimesSummary" xml:space="preserve"><value>Mellomtider: {0}</value></data>
 </root>

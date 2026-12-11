@@ -18,8 +18,8 @@ internal static class RiderBest
 {
     /// <summary>The best entry of every (public rider, facility) pair in scope; callers keep each rider's best.</summary>
     internal static IQueryable<StatisticsEntry> PerRiderAndFacility(StatisticsDbContext storage, Guid itemId,
-        Guid? facilityId, FacilityScope facilities, DateTime? from = null, DateTime? to = null, TimeSpan? below = null,
-        bool excludeDernyPaced = false, RankingFilter? ranking = null)
+        Guid? facilityId, FacilityScope facilities, OfficialStarts official, DateTime? from = null, DateTime? to = null,
+        TimeSpan? below = null, bool excludeDernyPaced = false, RankingFilter? ranking = null)
     {
         // Keys as scalar subqueries, so the probe compares the index columns directly.
         var itemKey = storage.Set<StatisticsItem>().Where(item => item.Id == itemId).Select(item => item.Key);
@@ -30,6 +30,8 @@ internal static class RiderBest
         if (below is { } fasterThan) entries = entries.Where(entry => entry.Duration < fasterThan);
         // A residual filter on the same probe: it walks past a rider's derny-paced times to their first unpaced one.
         if (excludeDernyPaced) entries = entries.Where(entry => !entry.DernyPaced);
+        // Public boards: a residual filter that walks past times ridden before a facility's opening.
+        entries = official.Official(entries);
 
         // The ranking's riders (public, in its gender, with a date of birth for an age group) and their birth years, so
         // an age group bounds each probe by race age as a residual filter without a join inside the probe.
@@ -91,10 +93,10 @@ internal static class RiderBest
     /// slower entry.
     /// </summary>
     internal static async Task<List<Best>> PerRiderAsync(StatisticsDbContext storage, Guid itemId, Guid? facilityId,
-        FacilityScope facilities, int limit, CancellationToken cancellationToken, DateTime? from = null, DateTime? to = null,
+        FacilityScope facilities, OfficialStarts official, int limit, CancellationToken cancellationToken, DateTime? from = null, DateTime? to = null,
         TimeSpan? below = null, TimeSpan? above = null, bool excludeDernyPaced = false, RankingFilter? ranking = null)
     {
-        var candidates = await PerRiderAndFacility(storage, itemId, facilityId, facilities, from, to, below, excludeDernyPaced, ranking)
+        var candidates = await PerRiderAndFacility(storage, itemId, facilityId, facilities, official, from, to, below, excludeDernyPaced, ranking)
             .Select(entry => new Best(entry.Id, entry.StatsProfileUserId!.Value, entry.StatsProfile!.ProfileName,
                 entry.Duration, entry.Speed, entry.TimeEnd, entry.Facility.Id))
             .ToListAsync(cancellationToken);

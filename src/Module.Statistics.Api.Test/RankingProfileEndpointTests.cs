@@ -67,6 +67,23 @@ public sealed class RankingProfileEndpointTests(StatisticsApiFactory factory) : 
     }
 
     [Fact]
+    public async Task ShowBirthday_IsOnByDefaultAndTheRiderCanTurnItOff()
+    {
+        var rider = Guid.NewGuid();
+        using var client = Client(rider);
+        Assert.True((await client.GetFromJsonAsync<RankingProfileDTO>(Path))!.ShowBirthday);
+        // An older client that does not send the switch keeps the default.
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(Path, new { birthDate = "1990-06-16", gender = (string?)null })).StatusCode);
+        Assert.Equal(new RankingProfileDTO(new DateOnly(1990, 6, 16), null, true), await client.GetFromJsonAsync<RankingProfileDTO>(Path));
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(Path, new RankingProfileDTO(new DateOnly(1990, 6, 16), null, false))).StatusCode);
+        Assert.Equal(new RankingProfileDTO(new DateOnly(1990, 6, 16), null, false), await client.GetFromJsonAsync<RankingProfileDTO>(Path));
+        await using var scope = factory.Services.CreateAsyncScope();
+        Assert.False((await scope.ServiceProvider.GetRequiredService<StatisticsDbContext>()
+            .Set<StatsProfile>().AsNoTracking().SingleAsync(profile => profile.UserId == rider)).ShowBirthday);
+    }
+
+    [Fact]
     public async Task PostgreSql_RejectsAnUnknownGenderInTheDatabase()
     {
         await using var scope = factory.Services.CreateAsyncScope();

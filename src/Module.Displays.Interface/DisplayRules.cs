@@ -227,7 +227,11 @@ public static partial class DisplayRules
         if (kind == DisplayPanelKind.LatestResults)
         {
             if (settings.HighlightSeconds is { } highlight) Range(e, path + ".highlightSeconds", highlight, 0, DisplayLimits.MaximumHighlightSeconds);
-            normalised = normalised with { HighlightSeconds = settings.HighlightSeconds is 0 ? null : settings.HighlightSeconds };
+            normalised = normalised with
+            {
+                HighlightSeconds = settings.HighlightSeconds is 0 ? null : settings.HighlightSeconds,
+                HideBestOfDay = settings.HideBestOfDay == true ? true : null
+            };
         }
         if (kind == DisplayPanelKind.LapTotals)
         {

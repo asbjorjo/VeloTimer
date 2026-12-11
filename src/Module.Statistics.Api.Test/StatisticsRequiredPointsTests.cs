@@ -270,6 +270,36 @@ public sealed class StatisticsRequiredPointsTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Root, request)).StatusCode);
     }
 
+    [Fact]
+    public async Task IntermediatePoints_RoundTripArePreservedClearedAndNeverVersioned()
+    {
+        var mid = Guid.NewGuid();
+        SaveStatisticsConfigurationRequest Plain() => Request() with { RequiredCoursePoints = null };
+        var config = await Create(Plain() with { IntermediateCoursePointIds = [mid, points[^1]] });
+        Assert.Equal(new[] { mid, points[^1] }, config.IntermediateCoursePointIds);
+        var listed = Assert.Single((await client.GetFromJsonAsync<List<StatisticsConfigurationDTO>>(Root))!);
+        Assert.Equal(new[] { mid, points[^1] }, listed.IntermediateCoursePointIds);
+        var versionsBefore = (await client.GetFromJsonAsync<List<StatisticsConfigurationVersionDTO>>($"{Root}/{config.Id}/versions"))!;
+
+        // Omitted preserves; a new list replaces without a new version (display only); an empty list clears.
+        var preserved = await client.PutAsJsonAsync($"{Root}/{config.Id}", Plain());
+        Assert.Equal(new[] { mid, points[^1] }, (await preserved.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!.IntermediateCoursePointIds);
+        var replaced = await client.PutAsJsonAsync($"{Root}/{config.Id}", Plain() with { IntermediateCoursePointIds = [points[2]] });
+        Assert.Equal(HttpStatusCode.OK, replaced.StatusCode);
+        Assert.Equal(new[] { points[2] }, (await replaced.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!.IntermediateCoursePointIds);
+        var versionsAfter = (await client.GetFromJsonAsync<List<StatisticsConfigurationVersionDTO>>($"{Root}/{config.Id}/versions"))!;
+        Assert.Equal(versionsBefore.Select(version => version.Id), versionsAfter.Select(version => version.Id));
+        var cleared = await client.PutAsJsonAsync($"{Root}/{config.Id}", Plain() with { IntermediateCoursePointIds = [] });
+        Assert.Empty((await cleared.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!.IntermediateCoursePointIds!);
+
+        // Duplicates, empty IDs, points at another facility and Multi configurations are rejected.
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"{Root}/{config.Id}", Plain() with { IntermediateCoursePointIds = [mid, mid] })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"{Root}/{config.Id}", Plain() with { IntermediateCoursePointIds = [Guid.Empty] })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Root,
+            new SaveStatisticsConfigurationRequest(itemId, StatisticsConfigurationType.Multi, null, null, config.Id, 2)
+            { IntermediateCoursePointIds = [mid] })).StatusCode);
+    }
+
     private sealed class LayoutReferences : ICourseLayoutReferences
     {
         public Guid Id { get; set; } = Guid.NewGuid();

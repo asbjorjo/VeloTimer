@@ -21,6 +21,115 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.7.0-alpha.12"></a>
+## [2.7.0-alpha.12](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.12) (2026-12-11)
+
+### Bug Fixes
+
+* **displays:** show intermediate times before the final time ([#427](https://www.github.com/asbjorjo/VeloTimer/issues/427)) ([3cc2d5c](https://www.github.com/asbjorjo/VeloTimer/commit/3cc2d5ce0e6d81e57a5f05d66f7abc693fbdf238))
+
+<a name="2.7.0-alpha.11"></a>
+## [2.7.0-alpha.11](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.11) (2026-12-11)
+
+### Features
+
+* **displays:** birthday cakes and the day's best on info screens ([#425](https://www.github.com/asbjorjo/VeloTimer/issues/425)) ([692529e](https://www.github.com/asbjorjo/VeloTimer/commit/692529e0409f369177de528777fcd591c7c8ea75))
+
+<a name="2.7.0-alpha.10"></a>
+## [2.7.0-alpha.10](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.10) (2026-12-11)
+
+### Features
+
+* **facilities:** add facility opening date for official statistics ([#423](https://www.github.com/asbjorjo/VeloTimer/issues/423)) ([956fd03](https://www.github.com/asbjorjo/VeloTimer/commit/956fd031c2d3d7881787b74439570a7de258fdab))
+* **statistics:** show intermediate times for statistics items ([#424](https://www.github.com/asbjorjo/VeloTimer/issues/424)) ([94527a8](https://www.github.com/asbjorjo/VeloTimer/commit/94527a85f12a9c4c570da0cd72592a20970c849d))
+
+<a name="2.7.0-alpha.9"></a>
+## [2.7.0-alpha.9](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.9) (2026-12-11)
+
+### Bug Fixes
+
+* **agent:** quiet third-party logging by default ([#422](https://www.github.com/asbjorjo/VeloTimer/issues/422)) ([7c953fc](https://www.github.com/asbjorjo/VeloTimer/commit/7c953fc13210f465126c93705f38ca641ba76452))
+
+<a name="2.7.0-alpha.8"></a>
+## [2.7.0-alpha.8](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.8) (2026-12-11)
+
+### Bug Fixes
+
+* **platform:** link the sign-in brand home when the WebUI uses PAR ([#421](https://www.github.com/asbjorjo/VeloTimer/issues/421)) ([9b0db47](https://www.github.com/asbjorjo/VeloTimer/commit/9b0db47911320fc23569c05c1d65428ead4c5ee9))
+
+<a name="2.7.0-alpha.7"></a>
+## [2.7.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.7) (2026-12-11)
+
+### Features
+
+* **platform:** link the sign-in brand home and show the Strava logo ([#420](https://www.github.com/asbjorjo/VeloTimer/issues/420)) ([8365549](https://www.github.com/asbjorjo/VeloTimer/commit/83655496f98d1de6a35dd4e2b3b7f80d7066ff86))
+
+<a name="2.7.0-alpha.6"></a>
+## [2.7.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.6) (2026-12-11)
+
+### Features
+
+* **platform:** style the Keycloak sign-in pages as VeloTime ([#419](https://www.github.com/asbjorjo/VeloTimer/issues/419)) ([4363bbc](https://www.github.com/asbjorjo/VeloTimer/commit/4363bbc55479fcfe184a39a2823b9ef9ac5da992))
+
+<a name="2.7.0-alpha.5"></a>
+## [2.7.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.5) (2026-12-10)
+
+### Bug Fixes
+
+* **charts:** keep replicas on separate nodes and leave failed nodes after 30 s ([#418](https://www.github.com/asbjorjo/VeloTimer/issues/418)) ([e98d16e](https://www.github.com/asbjorjo/VeloTimer/commit/e98d16e92ac5bdc16238bb5c58a50d761a16f052))
+* **webui:** stop hidden chart tables widening phone overviews ([b494482](https://www.github.com/asbjorjo/VeloTimer/commit/b494482fcb6fefd99949efb438d27834813795c0))
+* **webui:** stop hidden chart tables widening phone overviews ([#417](https://www.github.com/asbjorjo/VeloTimer/issues/417)) ([5451154](https://www.github.com/asbjorjo/VeloTimer/commit/5451154c0645708b1e5846446688f9568280caf7))
+
+<a name="2.7.0-alpha.4"></a>
+## [2.7.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.4) (2026-12-10)
+
+### Bug Fixes
+
+* **charts:** make the legacy users migration job opt-in ([559e27e](https://www.github.com/asbjorjo/VeloTimer/commit/559e27ea411b0b69ec060a952c6999deeb937422))
+* **charts:** make the legacy users migration job opt-in ([#415](https://www.github.com/asbjorjo/VeloTimer/issues/415)) ([dcc22ef](https://www.github.com/asbjorjo/VeloTimer/commit/dcc22efda4f42a067b59bd48d31ed352be047745))
+* **webui:** stop hidden chart tables widening phone overviews ([#416](https://www.github.com/asbjorjo/VeloTimer/issues/416)) ([be54adc](https://www.github.com/asbjorjo/VeloTimer/commit/be54adca14c6eaac541989c4b328b2dd40bfa74c))
+
+<a name="2.7.0-alpha.3"></a>
+## [2.7.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.3) (2026-12-10)
+
+### Bug Fixes
+
+* **displays:** shorten info screen addresses to /d/{slug} and /d/{slug}/b ([209f2c0](https://www.github.com/asbjorjo/VeloTimer/commit/209f2c0e2fccfeeb375b0fde407416ec394e7457))
+* **displays:** shorten info screen addresses to /d/{slug} and /d/{slug}/b ([#411](https://www.github.com/asbjorjo/VeloTimer/issues/411)) ([f3533b0](https://www.github.com/asbjorjo/VeloTimer/commit/f3533b05450a59a7b2c039c5b1fffe32e9981781))
+* **statistics:** let riders set their profile public or private ([b14c22e](https://www.github.com/asbjorjo/VeloTimer/commit/b14c22e585ace5d5ba2a68937bc2c464f26840cb))
+* **statistics:** let riders set their profile public or private ([#413](https://www.github.com/asbjorjo/VeloTimer/issues/413)) ([f53a5a6](https://www.github.com/asbjorjo/VeloTimer/commit/f53a5a65acd0dbd3494d3fae92defa1ceceb0090))
+* **statistics:** let riders set their profile public or private ([#414](https://www.github.com/asbjorjo/VeloTimer/issues/414)) ([31c1b99](https://www.github.com/asbjorjo/VeloTimer/commit/31c1b996b269c4f29eec679f3a18285d1281431a))
+* **statistics:** track system recomputes as jobs ([539d700](https://www.github.com/asbjorjo/VeloTimer/commit/539d7002ee2f1652b853c923b372000581bd9f53))
+* **statistics:** track system recomputes as jobs ([#412](https://www.github.com/asbjorjo/VeloTimer/issues/412)) ([aef7168](https://www.github.com/asbjorjo/VeloTimer/commit/aef716815720c81a05b5d91f75566ef6d45496cd))
+
+<a name="2.7.0-alpha.2"></a>
+## [2.7.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.2) (2026-12-10)
+
+### Features
+
+* **displays:** shorten info screen addresses to /d/{slug} and /d/{slug}/b ([#410](https://www.github.com/asbjorjo/VeloTimer/issues/410)) ([7bf1fa7](https://www.github.com/asbjorjo/VeloTimer/commit/7bf1fa75ebeaee7bf43e4e0ea1f09f526bba5cde))
+
+<a name="2.7.0-alpha.1"></a>
+## [2.7.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.1) (2026-12-10)
+
+### Features
+
+* **statistics:** track system recomputes as jobs ([#409](https://www.github.com/asbjorjo/VeloTimer/issues/409)) ([0350dd4](https://www.github.com/asbjorjo/VeloTimer/commit/0350dd49a8fbd7a83e9879fd6f777ce64ab2faa1))
+
+### Bug Fixes
+
+* **deps:** bump Microsoft.Bcl.Cryptography to 10.0.16 and Mvc.Core to 2.3.15 ([af49a1a](https://www.github.com/asbjorjo/VeloTimer/commit/af49a1abb1f3ab96503dce0e0d21715d6ad0fd9a))
+* **deps:** pin Microsoft.Extensions.Validation to 10.0.16 ([adbaa86](https://www.github.com/asbjorjo/VeloTimer/commit/adbaa86f0eb798c31bbcbbacde21ce08e62e6885))
+* **statistics:** store riders' date of birth instead of birth year ([ed6573a](https://www.github.com/asbjorjo/VeloTimer/commit/ed6573abcec73b7928928ad564719ae7c07bf7af))
+* **statistics:** store riders' date of birth instead of birth year ([#408](https://www.github.com/asbjorjo/VeloTimer/issues/408)) ([253d298](https://www.github.com/asbjorjo/VeloTimer/commit/253d298f419adfa6029f4a10c6bc6cd534fde246))
+
+<a name="2.7.0-alpha.0"></a>
+## [2.7.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.0) (2026-12-10)
+
+### Features
+
+* **statistics:** store riders' date of birth instead of birth year ([#407](https://www.github.com/asbjorjo/VeloTimer/issues/407)) ([7ee8b36](https://www.github.com/asbjorjo/VeloTimer/commit/7ee8b3619cd20293649532f42660a0af4a80ceef))
+
 <a name="2.6.6"></a>
 ## [2.6.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.6.6) (2026-12-10)
 

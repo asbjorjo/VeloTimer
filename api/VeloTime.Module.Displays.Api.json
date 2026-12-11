@@ -1675,6 +1675,28 @@
         ],
         "type": "string"
       },
+      "DisplayIntermediateTimeDTO": {
+        "required": [
+          "distanceMetres",
+          "elapsed"
+        ],
+        "type": "object",
+        "properties": {
+          "distanceMetres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "elapsed": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          }
+        }
+      },
       "DisplayLanguage": {
         "enum": [
           "en",
@@ -1746,6 +1768,10 @@
               "string"
             ],
             "format": "double"
+          },
+          "isBirthday": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -1803,6 +1829,20 @@
           },
           "isNew": {
             "type": "boolean"
+          },
+          "isBirthday": {
+            "type": "boolean",
+            "default": false
+          },
+          "isBestOfDay": {
+            "type": "boolean",
+            "default": false
+          },
+          "intermediates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayIntermediateTimeDTO"
+            }
           }
         }
       },
@@ -1875,6 +1915,10 @@
           "timeEndUtc": {
             "type": "string",
             "format": "date-time"
+          },
+          "isBirthday": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -2121,6 +2165,12 @@
             ]
           },
           "excludeDernyPaced": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "hideBestOfDay": {
             "type": [
               "null",
               "boolean"

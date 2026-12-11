@@ -57,6 +57,42 @@ public sealed class DisplaySettingsBrowserHostTests
             "Timing outage", "Lap times on this screen are delayed."),
     ];
 
+    /// <summary>One page: newest flying 200 m results with the 100 m intermediate time, beside today's 200 m leaderboard.</summary>
+    private static VeloTime.Module.Displays.Interface.Data.DisplayContentDTO IntermediatesSample(DateTimeOffset now)
+    {
+        string[] names = ["Kari Nordmann", "Ola Nordmann", "Ingrid Haugen", "Magnus Berg", "Sofie Johansen", "Henrik Larsen",
+            "Emma Solberg", "Jonas Andersen", "Nora Kristiansen", "Elias Pedersen", "Sara Nilsen", "Oskar Hansen"];
+        var content = DisplaySamples.Content(now, slug: "sample-intermediates");
+        var rows = names.Select((name, i) =>
+        {
+            var seconds = 11.2 + (i * 7 % 11) * 0.137;
+            return new VeloTime.Module.Displays.Interface.Data.DisplayLatestResultRowDTO(Guid.NewGuid(), name, TimeSpan.FromSeconds(Math.Round(seconds, 3)),
+                200 / seconds, 200, now.AddSeconds(-6 - i * 41), [], i < 2)
+            {
+                Intermediates = [new(100, TimeSpan.FromSeconds(Math.Round(seconds * 0.515, 3)))]
+            };
+        }).ToArray();
+        var first = content.Pages[0];
+        var latest = first.Panels[0];
+        var columns = new[] { VeloTime.Module.Displays.Interface.DisplayResultColumn.Split, VeloTime.Module.Displays.Interface.DisplayResultColumn.Time,
+            VeloTime.Module.Displays.Interface.DisplayResultColumn.Speed, VeloTime.Module.Displays.Interface.DisplayResultColumn.ClockTime };
+        return content with
+        {
+            Pages =
+            [
+                first with
+                {
+                    Panels =
+                    [
+                        latest with { Title = "200 m flying", ItemName = "200m", Settings = latest.Settings with { Rows = 12, Columns = columns },
+                            LatestResults = new(rows) },
+                        first.Panels[1]
+                    ]
+                }
+            ]
+        };
+    }
+
     private static VeloTime.Module.Displays.Interface.Data.DisplayContentDTO DarkLogoSample(string slug)
     {
         var content = DisplaySamples.Content(DateTimeOffset.UtcNow, VeloTime.Module.Displays.Interface.DisplayTheme.Dark, slug: slug);
@@ -180,9 +216,10 @@ public sealed class DisplaySettingsBrowserHostTests
         {
             nameof(IInfrastructureAdministrationService.GetFacilitiesAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilityDTO>)
             [
-                new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = FacilityId, Name = "Harness Arena", LiveTiming = !LiveTimingOff, Layouts = [Guid.NewGuid(), Guid.NewGuid()] },
+                new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = FacilityId, Name = "Harness Arena", LiveTiming = !LiveTimingOff,
+                    OpeningDate = new DateOnly(2025, 9, 1), Layouts = [Guid.NewGuid(), Guid.NewGuid()] },
                 new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = SecondFacilityId, Name = "Harness Ice Hall",
-                    CurrentSport = VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating }
+                    OpeningDate = new DateOnly(2027, 1, 15), CurrentSport = VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating }
             ],
             nameof(IInfrastructureAdministrationService.GetFacilityVisibilityAsync) => new VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot
             {
@@ -274,6 +311,8 @@ public sealed class DisplaySettingsBrowserHostTests
             "sample-notices" => DisplaySamples.Content(displayStart, slug: "sample-notices") with { Notices = HarnessDisplayNotices },
             "sample-notices-no-footer" => DisplaySamples.Content(displayStart, slug: "sample-notices-no-footer") is var bare
                 ? bare with { Footer = bare.Footer with { Enabled = false }, Notices = HarnessDisplayNotices } : null,
+            // Latest 200 m results with the 100 m intermediate time in the split column.
+            "sample-intermediates" => IntermediatesSample(displayStart),
             _ => null
         });
         builder.Services.AddHttpClient(VeloTime.WebUI.Mud.Displays.DisplayContentReader.ClientName,
@@ -977,11 +1016,20 @@ public sealed class DisplaySettingsBrowserHostTests
                     var paced = i >= 25 && i < 33;
                     entries.Add(new(Guid.NewGuid(), item.Id, end - duration, end, duration, samples[i].Speed, item.Metres, valid,
                         valid ? null : glitch ? Stats.StatisticsEntryInvalidReason.BelowMinimumDuration
-                            : Stats.StatisticsEntryInvalidReason.RequiredCoursePointsNotSatisfied, paced));
+                            : Stats.StatisticsEntryInvalidReason.RequiredCoursePointsNotSatisfied, paced)
+                    { Intermediates = HarnessIntermediates(item.Metres, duration) });
                 }
             }
             return entries;
         }
+
+        /// <summary>Intermediate times as configured at the harness track: 100 m of a 200 m, every lap of a kilometre.
+        /// A standing start is slower over the first part.</summary>
+        internal static IReadOnlyList<Stats.StatisticsIntermediateTimeDTO> HarnessIntermediates(double metres, TimeSpan duration) =>
+            (metres switch { 200 => [100], 1000 => [250, 500, 750], _ => Array.Empty<double>() })
+            .Select(at => new Stats.StatisticsIntermediateTimeDTO(Guid.Empty, at,
+                TimeSpan.FromSeconds(Math.Round(duration.TotalSeconds * (at / metres) * (metres == 1000 ? 1 + (750 - at) / 3000 : 1.03), 3))))
+            .ToList();
 
         private Stats.RiderSessionSummaryDTO Summary()
         {
@@ -1049,7 +1097,8 @@ public sealed class DisplaySettingsBrowserHostTests
                 var seconds = best.Seconds * (1 + rank * 0.0041 + (rank % 3) * 0.0007);
                 var end = _start.AddDays(-(rank * 11 + (int)(best.Seconds % 7))).AddMinutes(rank * 37 % 120);
                 return new Stats.RiderPersonalResultDTO(Guid.NewGuid(), rank == 0 ? SampleSessionId : Guid.NewGuid(), FacilityId, end,
-                    TimeSpan.FromSeconds(Math.Round(seconds, 3)), metres / seconds, metres);
+                    TimeSpan.FromSeconds(Math.Round(seconds, 3)), metres / seconds, metres)
+                { Intermediates = HarnessIntermediates(metres, TimeSpan.FromSeconds(seconds)) };
             }).ToList();
         }
 
@@ -1245,7 +1294,8 @@ public sealed class DisplaySettingsBrowserHostTests
         [
             new(LapConfig, LapItem, Stats.StatisticsConfigurationType.Simple, Finish, Finish, null, null, TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(25))
             {
-                RequiredCoursePoints = new(LayoutId, [Hundred, PursuitA]) { Match = Stats.StatisticsRequiredPointsMatch.Any }
+                RequiredCoursePoints = new(LayoutId, [Hundred, PursuitA]) { Match = Stats.StatisticsRequiredPointsMatch.Any },
+                IntermediateCoursePointIds = [Hundred]
             },
             new(KiloConfig, KiloItem, Stats.StatisticsConfigurationType.Multi, null, null, LapConfig, 4, null, null) { SetBestOnly = false },
         ];

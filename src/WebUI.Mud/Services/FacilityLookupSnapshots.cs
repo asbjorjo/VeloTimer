@@ -15,6 +15,8 @@ internal sealed record FacilityLookupSnapshot
     public Guid[] LayoutIds { get; init; } = [];
     /// <summary>Inverted so snapshots cached before the switch existed read as live timing on.</summary>
     public bool LiveTimingOff { get; init; }
+    /// <summary>The facility's official opening as a local date; null when it has none.</summary>
+    public DateOnly? OpeningDate { get; init; }
     /// <summary>The facility's current sport (a Facilities <c>SportType</c> name); older snapshots read as track cycling.</summary>
     public string Sport { get; init; } = nameof(VeloTime.Module.Facilities.Interface.Sports.SportType.TrackCycling);
     public FacilityLookupSnapshot() { }
@@ -84,7 +86,8 @@ internal static class FacilityLookupSnapshots
             throw new InvalidDataException("The facility response is invalid.");
         return new(facility.Id, facility.Name, facility.TimeZone, facility.Layouts.ToArray(), !facility.LiveTiming)
         {
-            Sport = facility.CurrentSport.ToString()
+            Sport = facility.CurrentSport.ToString(),
+            OpeningDate = facility.OpeningDate is { } opening ? DateOnly.FromDateTime(opening.Date) : null
         };
     }
 
@@ -120,7 +123,7 @@ internal static class FacilityLookupSnapshots
     }
 
     public static FacilitiesContract.FacilityDTO ToContract(FacilityLookupSnapshot facility) =>
-        new() { Id = facility.Id, Name = facility.Name, TimeZone = facility.TimeZone, LiveTiming = !facility.LiveTimingOff, Layouts = facility.LayoutIds.ToList(),
+        new() { Id = facility.Id, Name = facility.Name, TimeZone = facility.TimeZone, LiveTiming = !facility.LiveTimingOff, OpeningDate = facility.OpeningDate, Layouts = facility.LayoutIds.ToList(),
             CurrentSport = Enum.TryParse<VeloTime.Module.Facilities.Interface.Sports.SportType>(facility.Sport, out var sport) ? sport
                 : VeloTime.Module.Facilities.Interface.Sports.SportProfiles.DefaultSport };
 

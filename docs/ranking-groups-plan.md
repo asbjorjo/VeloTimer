@@ -30,6 +30,10 @@ for gendered and age grouped rankings."
    is stored in the browser. The rider sets public or private themselves on Account → Privacy ("Public statistics",
    `GET`/`PUT /api/statistics/me/profile-visibility`, BFF `api/me/profile-visibility`); going private before the
    first lap creates the profile private.
+   Birthday flag (issue #406, added 2026-12-11): on a public rider's birthday info screens show a cake next to the
+   name, never the date or the age. `ShowBirthday` on the ranking profile (Account → Privacy switch) is on by default
+   (owner decision: riders opt in by entering a date of birth); see
+   [statistics-public-contract.md](../api/statistics-public-contract.md#facility-info-screen-reads).
 7. **Scope.** The Hall of Fame gets Gender and Age group filters (`gender`, `ageGroup` query parameters on the API,
    BFF and page URL). Info screen leaderboards and the Results page keep open rankings for now; adding the same
    filter there reuses `RankingFilter` and `RiderBest.PerRiderAsync(..., ranking:)`.

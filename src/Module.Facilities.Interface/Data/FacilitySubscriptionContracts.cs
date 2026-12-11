@@ -54,6 +54,12 @@ public sealed class FacilityVisibilityEntry
     /// platform admins. Not a paid feature, so it is listed even without Website.
     /// </summary>
     public bool LiveTimingOff { get; set; }
+    /// <summary>
+    /// When official statistics start: the facility's opening date at local midnight, as UTC on a whole hour (see
+    /// <see cref="FacilityOpening.OfficialFromUtc"/>). Public and official views leave out times that end before it;
+    /// the rider's own views keep them. Null: no opening date. Listed even without Website.
+    /// </summary>
+    public DateTimeOffset? OfficialFromUtc { get; set; }
 }
 
 /// <summary>
@@ -76,6 +82,11 @@ public sealed class FacilityVisibilitySnapshot
     /// <summary>The facilities whose live timing a facility admin switched off.</summary>
     public IReadOnlyList<Guid> LiveTimingOffFacilities() =>
         Facilities.Where(entry => entry.LiveTimingOff).Select(entry => entry.FacilityId).Distinct().ToList();
+
+    /// <summary>The official start of every facility with an opening date.</summary>
+    public IReadOnlyDictionary<Guid, DateTimeOffset> OfficialStarts() =>
+        Facilities.Where(entry => entry.OfficialFromUtc is not null).GroupBy(entry => entry.FacilityId)
+            .ToDictionary(group => group.Key, group => group.Max(entry => entry.OfficialFromUtc!.Value));
 }
 
 public static class FacilityVisibilityEntryExtensions

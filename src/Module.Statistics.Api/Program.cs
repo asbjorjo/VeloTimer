@@ -28,6 +28,7 @@ builder.Services.AddSingleton<StatisticsKeyCache>();
 builder.Services.AddFacilitiesClient();
 builder.Services.AddFacilityVisibility();
 builder.Services.AddScoped<FacilityGate>();
+builder.Services.AddScoped<OfficialStartGate>();
 // Each facility's lap comes from its active layout (docs/multi-sport-plan.md, phase 1): course histories are read through
 // the configuration cache the recompute shares and evicts on change events.
 builder.Services.AddScoped<IStatisticsConfigurationSource, FacilityCourseConfigurationSource>();

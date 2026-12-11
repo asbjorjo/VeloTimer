@@ -11,15 +11,15 @@ public sealed class RankingProfileService(IStatisticsClient statistics) : IRanki
         AdministrationClientCall.Execute(async () =>
         {
             var profile = await statistics.GetOwnRankingProfileAsync(cancellationToken);
-            return new Contracts.RankingProfileDTO(ToDate(profile.BirthDate), profile.Gender);
+            return new Contracts.RankingProfileDTO(ToDate(profile.BirthDate), profile.Gender, profile.ShowBirthday);
         });
 
     public Task<Contracts.RankingProfileDTO> SaveAsync(Contracts.RankingProfileDTO profile, CancellationToken cancellationToken = default) =>
         AdministrationClientCall.Execute(async () =>
         {
             var saved = await statistics.SaveOwnRankingProfileAsync(
-                new RankingProfileDTO { BirthDate = ToOffset(profile.BirthDate), Gender = profile.Gender }, cancellationToken);
-            return new Contracts.RankingProfileDTO(ToDate(saved.BirthDate), saved.Gender);
+                new RankingProfileDTO { BirthDate = ToOffset(profile.BirthDate), Gender = profile.Gender, ShowBirthday = profile.ShowBirthday }, cancellationToken);
+            return new Contracts.RankingProfileDTO(ToDate(saved.BirthDate), saved.Gender, saved.ShowBirthday);
         });
 
     public Task<Contracts.ProfileVisibilityDTO> GetVisibilityAsync(CancellationToken cancellationToken = default) =>

@@ -2,12 +2,71 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-11",
+      "title": {
+        "en": "Birthdays and the day's best on info screens, intermediate times, opening dates and new sign-in pages",
+        "nb": "Bursdager og dagens beste på infoskjermer, mellomtider, åpningsdatoer og nye innloggingssider"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "If you have added your date of birth, info screens show a cake next to your name on your birthday. They never show the date or your age. You can turn it off under Account, Privacy.",
+          "nb": "Har du lagt inn fødselsdatoen din, viser infoskjermene en kake ved navnet ditt på bursdagen din. De viser aldri datoen eller alderen din. Du kan slå det av under Konto, Personvern."
+        },
+        {
+          "audience": "everyone",
+          "en": "Latest results on info screens now mark the fastest time of the day with a gold star.",
+          "nb": "Siste resultater på infoskjermer merker nå dagens raskeste tid med en gullstjerne."
+        },
+        {
+          "audience": "admins",
+          "en": "Turn off the day's best mark per latest results panel in the info screen editor.",
+          "nb": "Du kan slå av merket for dagens beste for hvert panel med siste resultater i infoskjermredigereren."
+        },
+        {
+          "audience": "admins",
+          "en": "Facilities can have an opening date, under Admin, Facilities, Edit facility. Times ridden before it, such as training and test days, still show in riders' own sessions and personal bests, for their coaches and in admin pages, but stay out of the Hall of Fame, results, Today and info screens.",
+          "nb": "Anlegg kan få en åpningsdato under Admin, Anlegg, Rediger anlegg. Tider kjørt før den, for eksempel trening og testdager, vises fortsatt i rytternes egne økter og personlige rekorder, for trenerne deres og på adminsidene, men holdes utenfor æresgalleriet, resultater, I dag og infoskjermer."
+        },
+        {
+          "audience": "everyone",
+          "en": "Signing in, creating an account and resetting your password now look like the rest of VeloTime, in light and dark mode, and in Norwegian when you use VeloTime in Norwegian.",
+          "nb": "Innlogging, ny konto og nytt passord ser nå ut som resten av VeloTime, i lys og mørk modus, og på norsk når du bruker VeloTime på norsk."
+        },
+        {
+          "audience": "riders",
+          "en": "Results that have intermediate times now show them on your session pages and personal bests, for example your time at 100 m in a flying 200 m.",
+          "nb": "Resultater med mellomtider viser dem nå på øktsidene og personlige rekorder, for eksempel tiden din ved 100 m på en flygende 200 m."
+        },
+        {
+          "audience": "admins",
+          "en": "Choose intermediate points for a statistics configuration under Admin, Statistics, Configurations. Info screens with the Split column show the times on latest results.",
+          "nb": "Velg mellompunkter for en statistikkonfigurasjon under Admin, Statistikk, Konfigurasjoner. Infoskjermer med kolonnen Mellomtid viser tidene i siste resultater."
+        }
+      ]
+    },
+    {
       "date": "2026-12-10",
       "title": {
         "en": "Coaching and your pages under My riding, and a fuller admin overview",
         "nb": "Trening og sidene dine under Min sykling, og en fyldigere adminoversikt"
       },
       "items": [
+        {
+          "audience": "riders",
+          "en": "You can now choose whether your name and results are public, under Account, Privacy, Public statistics. Turn it off to stay out of leaderboards, the Hall of Fame and info screens; you and your coaches still see all your sessions.",
+          "nb": "Nå kan du selv velge om navnet og resultatene dine er offentlige, under Konto, Personvern, Offentlig statistikk. Slå det av for å holde deg utenfor resultatlister, æresgalleriet og infoskjermer; du og trenerne dine ser fortsatt alle øktene dine."
+        },
+        {
+          "audience": "admins",
+          "en": "Info screens have shorter addresses, easier to type on a TV remote: /d/ and the screen name, with /b on the end for the basic screen. Screens already set up with the old /display/ addresses keep working and move to the new ones by themselves.",
+          "nb": "Infoskjermene har fått kortere adresser som er enklere å skrive med TV-fjernkontrollen: /d/ og navnet på skjermen, med /b på slutten for den enkle skjermen. Skjermer som allerede bruker de gamle /display/-adressene, virker fortsatt og går over til de nye av seg selv."
+        },
+        {
+          "audience": "admins",
+          "en": "Recompute statistics now lists every recompute the system starts on its own, with the reason: a changed statistics configuration, course layout or facility sport, a moved installation, a new transponder owner, a derny marked or removed, an invalidated result or a database update.",
+          "nb": "Beregn statistikk på nytt viser nå alle nye beregninger systemet starter selv, med årsaken: endret statistikkonfigurasjon, baneoppsett eller idrett for anlegget, en flyttet installasjon, ny eier av en transponder, en derny lagt til eller fjernet, et underkjent resultat eller en databaseoppdatering."
+        },
         {
           "audience": "riders",
           "en": "Your ranking details now take your date of birth instead of only the year, under Account, Privacy. If you had set a birth year, it shows as 1 January of that year until you change it. Age groups still use the year you were born, and others never see your date of birth.",

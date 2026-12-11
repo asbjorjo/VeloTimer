@@ -1068,6 +1068,10 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("text")
                         .HasColumnName("profile_name");
 
+                    b.Property<bool>("ShowBirthday")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_birthday");
+
                     b.HasKey("UserId")
                         .HasName("pk_stats_profile");
 
@@ -1265,6 +1269,13 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.Property<Guid>("CoursePointStart")
                         .HasColumnType("uuid")
                         .HasColumnName("course_point_start");
+
+                    b.PrimitiveCollection<Guid[]>("IntermediateCoursePointIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasDefaultValue(new Guid[0])
+                        .HasColumnName("intermediate_course_point_ids");
 
                     b.Property<Guid?>("RequiredCourseLayoutId")
                         .HasColumnType("uuid")

@@ -64,10 +64,16 @@ public sealed class FakeDependencies : HttpMessageHandler
     public FacilitiesClient.IFacilitiesClient FacilitiesClient() =>
         new FacilitiesClient.FacilitiesClient(new HttpClient(this, disposeHandler: false) { BaseAddress = new("http://facilities.test/") });
 
-    public static object Entry(Guid id, string name, TimeSpan duration, DateTimeOffset end, params TimeSpan[] splits) => new
+    public static object Entry(Guid id, string name, TimeSpan duration, DateTimeOffset end, params TimeSpan[] splits) =>
+        Entry(id, name, duration, end, splits, []);
+
+    /// <summary>An entry with intermediate times, each (distance in metres, elapsed).</summary>
+    public static object Entry(Guid id, string name, TimeSpan duration, DateTimeOffset end, TimeSpan[] splits,
+        (double? Distance, TimeSpan Elapsed)[] intermediates) => new
     {
         id, profileName = name, duration = duration.ToString("c"), speedMetresPerSecond = 200 / duration.TotalSeconds,
-        distanceMetres = 200.0, timeEnd = end, splitDurations = splits.Select(s => s.ToString("c")).ToArray()
+        distanceMetres = 200.0, timeEnd = end, splitDurations = splits.Select(s => s.ToString("c")).ToArray(),
+        intermediates = intermediates.Select(i => new { coursePointId = Guid.NewGuid(), distanceMetres = i.Distance, elapsed = i.Elapsed.ToString("c") }).ToArray()
     };
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

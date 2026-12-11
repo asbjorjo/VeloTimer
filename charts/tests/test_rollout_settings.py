@@ -26,7 +26,37 @@ class RolloutSettingsTests(unittest.TestCase):
                 spread = spec["template"]["spec"]["topologySpreadConstraints"][0]
                 self.assertEqual("kubernetes.io/hostname", spread["topologyKey"])
                 self.assertEqual("ScheduleAnyway", spread["whenUnsatisfiable"])
+                self.assertEqual("Honor", spread["nodeTaintsPolicy"])
                 self.assertEqual(spec["selector"]["matchLabels"], spread["labelSelector"]["matchLabels"])
+
+    def test_more_than_one_replica_never_shares_a_node(self):
+        # One frozen node must not take every replica of a service (frozen node routing, 2026-12-10).
+        documents = render("webui.replicaCount=2", "module-timing-processor.replicaCount=2",
+                           "module-access-api.replicaCount=2",
+                           "module-access-api.rollout.spreadWhenUnsatisfiable=ScheduleAnyway")
+        for name, expected in (("webui", "DoNotSchedule"), ("module-timing-processor", "DoNotSchedule"),
+                               ("module-timing-api", "ScheduleAnyway"), ("module-access-api", "ScheduleAnyway")):
+            with self.subTest(deployment=name):
+                spread = self.deployment(documents, name)["spec"]["template"]["spec"]["topologySpreadConstraints"][0]
+                self.assertEqual(expected, spread["whenUnsatisfiable"])
+        # KEDA scales replay lanes past the nodes of the tainted replay group, so they never wait for a free node.
+        documents = render("module-timing-processor.replay.autoscaling.enabled=true",
+                           "module-timing-processor.replay.replicaCount=3", release="velotime")
+        spread = self.deployment(documents, "module-timing-processor-replay")["spec"]["template"]["spec"][
+            "topologySpreadConstraints"][0]
+        self.assertEqual("ScheduleAnyway", spread["whenUnsatisfiable"])
+
+    def test_pods_leave_a_failed_node_after_thirty_seconds(self):
+        expected = [
+            {"key": "node.kubernetes.io/not-ready", "operator": "Exists", "effect": "NoExecute", "tolerationSeconds": 30},
+            {"key": "node.kubernetes.io/unreachable", "operator": "Exists", "effect": "NoExecute",
+             "tolerationSeconds": 30},
+        ]
+        for name in self.HTTP_SERVICES + self.PROCESSORS:
+            with self.subTest(deployment=name):
+                self.assertEqual(expected, self.deployment(self.documents, name)["spec"]["template"]["spec"]["tolerations"])
+        documents = render("global.nodeFailureTolerationSeconds=0")
+        self.assertNotIn("tolerations", self.deployment(documents, "webui")["spec"]["template"]["spec"])
 
     def test_every_deployment_restarts_when_its_secrets_or_config_maps_change(self):
         # Every VeloTime Deployment; the bundled Valkey (cache-service, off in the clusters) is a third-party chart.

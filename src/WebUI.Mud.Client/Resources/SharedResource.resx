@@ -1469,6 +1469,10 @@
   <data name="DisplaysColumnSplit" xml:space="preserve"><value>Split</value></data>
   <data name="DisplaysColumnClockTime" xml:space="preserve"><value>Clock time</value></data>
   <data name="DisplaysHighlightSeconds" xml:space="preserve"><value>Highlight new results (seconds)</value></data>
+  <data name="DisplaysShowBestOfDay" xml:space="preserve"><value>Mark the day's best time</value></data>
+  <data name="DisplaysShowBestOfDayHelp" xml:space="preserve"><value>The fastest time of the day at this facility gets a gold star and a gold time. Riders also get a cake on their birthday unless they turned it off.</value></data>
+  <data name="ScreenBestOfDay" xml:space="preserve"><value>Best today</value></data>
+  <data name="ScreenBirthday" xml:space="preserve"><value>Birthday today</value></data>
   <data name="DisplaysHighlightHelp" xml:space="preserve"><value>Results newer than this are highlighted. Empty or 0: off.</value></data>
   <data name="DisplaysThreshold" xml:space="preserve"><value>Result threshold</value></data>
   <data name="DisplaysThresholdOff" xml:space="preserve"><value>Show all results</value></data>
@@ -1902,6 +1906,10 @@
   <data name="DisplaysExcludeDernyPacedLeaderboardHelp" xml:space="preserve"><value>Ranks each rider's best time ridden without a derny on track.</value></data>
   <data name="FacilityLiveTiming" xml:space="preserve"><value>Live timing</value></data>
   <data name="FacilityLiveTimingHelp" xml:space="preserve"><value>Riders and their coaches can follow lap times live on the Live page. Switch it off to stop live times from this facility, for example during a race. Laps are still recorded and show up in sessions and results.</value></data>
+  <data name="FacilityOpeningDate" xml:space="preserve"><value>Opening date</value></data>
+  <data name="FacilityOpeningDateHelp" xml:space="preserve"><value>Optional. Times ridden before this date (local midnight at the facility) still show in riders' own pages and admin pages, but not in Hall of Fame, results, Today or info screens.</value></data>
+  <data name="FacilityOpensOn" xml:space="preserve"><value>Opens {0}</value></data>
+  <data name="FacilityOpenedOn" xml:space="preserve"><value>Opened {0}</value></data>
   <data name="LiveTimingOff" xml:space="preserve"><value>Live timing is switched off at {0}</value></data>
   <data name="LiveTimingOffThisFacility" xml:space="preserve"><value>this facility</value></data>
   <data name="LiveTimingOffHelp" xml:space="preserve"><value>The facility has switched off live times for now. Your laps are still recorded and show up in My sessions.</value></data>
@@ -1923,14 +1931,16 @@
   <data name="RankingGroupNoteSignIn" xml:space="preserve"><value>Sign in and add yours under Account, Privacy.</value></data>
   <data name="RankingGroupNoteSettings" xml:space="preserve"><value>Add or change yours.</value></data>
   <data name="RankingProfile" xml:space="preserve"><value>Rankings by gender and age</value></data>
-  <data name="RankingProfileHelp" xml:space="preserve"><value>Optional. Used only to place you in the gender and age group rankings in the Hall of Fame, and only while your statistics are public. Others never see your date of birth.</value></data>
+  <data name="RankingProfileHelp" xml:space="preserve"><value>Optional. Used to place you in the gender and age group rankings in the Hall of Fame and for the birthday flag below, and only while your statistics are public. Others never see your date of birth.</value></data>
+  <data name="RankingShowBirthday" xml:space="preserve"><value>Show a birthday flag on info screens</value></data>
+  <data name="RankingShowBirthdayHelp" xml:space="preserve"><value>On your birthday, info screens show a cake next to your name. They never show the date or your age.</value></data>
   <data name="RankingBirthDate" xml:space="preserve"><value>Date of birth</value></data>
   <data name="RankingAgeGroupThisYear" xml:space="preserve"><value>This year you ride in {0}.</value></data>
   <data name="RankingProfileLoadFailed" xml:space="preserve"><value>Your ranking details could not be loaded.</value></data>
   <data name="RankingProfileSaved" xml:space="preserve"><value>Ranking details saved.</value></data>
   <data name="RankingProfileSaveFailed" xml:space="preserve"><value>Your ranking details could not be saved. Try again.</value></data>
   <data name="RankingBirthDateInvalid" xml:space="preserve"><value>Enter a date of birth from 1 January 1900 to today, or leave it empty.</value></data>
-  <data name="PrivacyStoredRanking" xml:space="preserve"><value>Your gender and date of birth, if you add them, to place you in the gender and age group rankings. Others only see that you appear in a group, never your date of birth.</value></data>
+  <data name="PrivacyStoredRanking" xml:space="preserve"><value>Your gender and date of birth, if you add them, to place you in the gender and age group rankings. Others only see that you appear in a group, never your date of birth. On your birthday info screens show a cake next to your name unless you turn it off.</value></data>
   <data name="MeOverview" xml:space="preserve"><value>Overview</value></data>
   <data name="MeGreeting" xml:space="preserve"><value>Hi, {0}</value></data>
   <data name="MeHomeFacility" xml:space="preserve"><value>Home facility: {0}</value></data>
@@ -2074,4 +2084,7 @@
   <data name="ProfileVisibilityPrivate" xml:space="preserve"><value>You are hidden from public statistics. Where a name is needed, you show as “Private rider”.</value></data>
   <data name="ProfileVisibilityLoadFailed" xml:space="preserve"><value>Your public statistics setting could not be loaded.</value></data>
   <data name="ProfileVisibilitySaveFailed" xml:space="preserve"><value>Your public statistics setting could not be saved. Try again.</value></data>
+  <data name="IntermediateTimes" xml:space="preserve"><value>Intermediate times</value></data>
+  <data name="IntermediateTimesHelp" xml:space="preserve"><value>Show the time from the start at these points inside each result, for example the 100 m line of a 200 m. Display only: changes apply to every result at once and recalculate nothing.</value></data>
+  <data name="IntermediateTimesSummary" xml:space="preserve"><value>Intermediate times: {0}</value></data>
 </root>

@@ -106,7 +106,7 @@ public class StatisticsService(
         {
             var response = request.FacilityId is { } facility
                 ? await statistics.GetPublicFacilityLapTotalsAsync(facility.ToString("D"), Value("from"), Value("to"),
-                    Value("limit"), Value("measure"), cancellationToken)
+                    Value("limit"), Value("measure"), Value("timeZone"), cancellationToken)
                 : await statistics.GetPublicLapTotalsAsync(Value("from"), Value("to"), Value("limit"), Value("measure"),
                     Value("sport"), cancellationToken);
             if (response.Rows.Count > request.Limit)

@@ -42,7 +42,12 @@ public sealed record RiderPersonalResultDTO(
     TimeSpan Duration,
     double Speed,
     double? DistanceMetres,
-    bool DernyPaced = false);
+    bool DernyPaced = false)
+{
+    /// <summary>Intermediate times inside the result, in passing order (see <see cref="StatisticsIntermediateTimeDTO"/>).
+    /// Empty when the configuration has no intermediate course points or the result passed none of them.</summary>
+    public IReadOnlyList<StatisticsIntermediateTimeDTO> Intermediates { get; init; } = [];
+}
 
 /// <summary>A rider's best results for one statistics item, best first. Results never overlap in time, so one effort
 /// that several sliding windows measure counts once.</summary>

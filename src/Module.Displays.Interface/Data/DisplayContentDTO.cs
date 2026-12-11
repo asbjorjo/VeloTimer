@@ -84,10 +84,15 @@ public sealed record DisplayResolvedPeriodDTO(
     int? SeasonStartYear = null,
     int? SeasonEndYear = null);
 
-/// <summary>Newest first. IsNew is true when the entry ended within the panel's highlightSeconds of GeneratedAtUtc.</summary>
+/// <summary>
+/// Newest first. IsNew is true when the entry ended within the panel's highlightSeconds of GeneratedAtUtc. IsBirthday is
+/// true on the rider's birthday in the display's time zone when the rider shows a birthday flag (issue #406).
+/// IsBestOfDay is true when the entry is the fastest public time of the item at the facility today in the display's time
+/// zone (ties all count), unless the panel's hideBestOfDay is set.
+/// </summary>
 public sealed record DisplayLatestResultsDTO(IReadOnlyList<DisplayLatestResultRowDTO> Rows);
 
-/// <summary>SplitDurations are in completion order; empty for Simple items (no split column).</summary>
+/// <summary>SplitDurations are a Multi item's splits in completion order; empty for Simple items.</summary>
 public sealed record DisplayLatestResultRowDTO(
     Guid EntryId,
     string ProfileName,
@@ -96,9 +101,19 @@ public sealed record DisplayLatestResultRowDTO(
     double? DistanceMetres,
     DateTimeOffset TimeEndUtc,
     IReadOnlyList<TimeSpan> SplitDurations,
-    bool IsNew);
+    bool IsNew,
+    bool IsBirthday = false,
+    bool IsBestOfDay = false)
+{
+    /// <summary>A Simple item's intermediate times in passing order (the 100 m of a 200 m); empty for Multi items and
+    /// items without intermediate points.</summary>
+    public IReadOnlyList<DisplayIntermediateTimeDTO> Intermediates { get; init; } = [];
+}
 
-/// <summary>Best entry per rider in the period; Rank is a competition rank (1, 1, 3).</summary>
+/// <summary>Time from a result's start to an intermediate point, and the distance ridden to it in metres when known.</summary>
+public sealed record DisplayIntermediateTimeDTO(double? DistanceMetres, TimeSpan Elapsed);
+
+/// <summary>Best entry per rider in the period; Rank is a competition rank (1, 1, 3). IsBirthday as on latest results.</summary>
 public sealed record DisplayLeaderboardDTO(IReadOnlyList<DisplayLeaderboardRowDTO> Rows);
 
 public sealed record DisplayLeaderboardRowDTO(
@@ -107,7 +122,8 @@ public sealed record DisplayLeaderboardRowDTO(
     string ProfileName,
     TimeSpan Duration,
     double SpeedMetresPerSecond,
-    DateTimeOffset TimeEndUtc);
+    DateTimeOffset TimeEndUtc,
+    bool IsBirthday = false);
 
 /// <summary>
 /// Lap count and distance per rider for the facility's default lap item, ranked by Measure. IsAvailable is false
@@ -115,7 +131,8 @@ public sealed record DisplayLeaderboardRowDTO(
 /// </summary>
 public sealed record DisplayLapTotalsDTO(bool IsAvailable, DisplayLapMeasure Measure, IReadOnlyList<DisplayLapTotalsRowDTO> Rows);
 
-public sealed record DisplayLapTotalsRowDTO(int Rank, string ProfileName, long LapCount, double DistanceMetres);
+/// <summary>IsBirthday as on latest results.</summary>
+public sealed record DisplayLapTotalsRowDTO(int Rank, string ProfileName, long LapCount, double DistanceMetres, bool IsBirthday = false);
 
 /// <summary>
 /// Public riding activity at the facility in the period: ActiveNow counts riders whose session in the period had a

@@ -166,7 +166,8 @@ already guarantees.
 | `strategy.rollingUpdate` | `maxUnavailable: 0`, `maxSurge: 1` | `maxUnavailable: 0`, `maxSurge: 1` |
 | `minReadySeconds` | 5 | 0 |
 | PodDisruptionBudget | `maxUnavailable: 1`, rendered only when replicas > 1 | none (a PDB on 1 replica blocks node drains) |
-| `topologySpreadConstraints` | `kubernetes.io/hostname`, `maxSkew: 1`, `ScheduleAnyway` | same |
+| `topologySpreadConstraints` | `kubernetes.io/hostname`, `maxSkew: 1`, `nodeTaintsPolicy: Honor`; `DoNotSchedule` with more than one fixed replica, otherwise `ScheduleAnyway` (`rollout.spreadWhenUnsatisfiable` overrides) | same; KEDA-scaled replay lanes stay `ScheduleAnyway` |
+| Node failure tolerations | `not-ready` and `unreachable` for `global.nodeFailureTolerationSeconds` (30; Kubernetes default 300) | same |
 | `preStop` | `sleep 5` (needs `sleep` in the image, or the Kubernetes 1.30+ `sleep` action) | none |
 | `terminationGracePeriodSeconds` | 30; WebUI and Statistics API 60 so SSE streams and circuits close cleanly | 60 so in-flight messages complete and the session lock is released |
 

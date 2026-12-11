@@ -120,6 +120,18 @@ value is a 400): `true` leaves out entries ridden while a derny was on track (la
 leaderboard ranks each profile's best unpaced time, a residual filter on the same probe). The cached all-time
 leaderboard keys on it.
 
+All three facility reads take an optional `timeZone` (an IANA id such as `Europe/Oslo`; anything else is a 400) that
+turns on request-time highlights for "today" in that zone (issue #406); without it every flag is false. Info screens
+send the display's time zone.
+
+- `IsBirthday` on every row: today is the rider's birthday (29 February counts on 28 February in other years), the
+  profile is public, has a date of birth and its owner has not turned off `ShowBirthday` (on by default, see
+  `RankingProfileDTO`). It is read after any cache from at most one profile per row, so cached boards flag the right
+  riders and no birth date leaves the service.
+- `IsBestOfDay` on `latest` rows: the entry ended today and no valid public entry of the item at the facility that
+  ended today is faster (ties all count). It honours `excludeDernyPaced` and ignores the duration thresholds. One
+  `MIN(duration)` over today's slice of the `(facility, item, time)` index, asked only when a row is from today.
+
 - `GET latest?itemId&limit&durationBelow&durationAbove` (operation `GetPublicFacilityLatestEntries`, default limit
   15) returns `PublicLatestEntriesDTO(Entries)`, newest first across all the item's configurations at the facility
   (`TimeEnd` descending, then entry UUID descending). Thresholds filter the entries before the limit, so a page
@@ -128,7 +140,13 @@ leaderboard keys on it.
   `SplitDurations`. Splits are the contributing parent-configuration entries' durations of a Multi entry in
   completion order, read with the same contributor window as Multi validity (same transponder and facility, inside
   the Multi span). They are empty for Simple entries, and empty for a Multi entry whose window no longer holds
-  exactly `Repetitions` valid contributors, rather than showing partial splits.
+  exactly `Repetitions` valid contributors, rather than showing partial splits. `Intermediates` lists a Simple
+  entry's intermediate times (`StatisticsIntermediateTimeDTO(CoursePointId, DistanceMetres?, Elapsed)`): each
+  passing of one of its configuration's `IntermediateCoursePointIds` strictly between the entry's start and finish,
+  in passing order, with the time and distance from the start. They are read from the entry's samples (same
+  transponder and facility), so they follow the configuration's current points with no recompute. The distance is
+  null when the samples from the start do not join end to start. Empty for Multi entries and configurations without
+  intermediate points. Rider session results and personal bests carry the same `Intermediates`.
 - `GET leaderboard?itemId&from&to&limit&durationBelow&durationAbove` (operation `GetPublicFacilityLeaderboard`,
   default limit 10) returns
   `PublicLeaderboardDTO(Rows)` with each public profile's best entry in the window: shortest `Duration`, then
@@ -297,6 +315,8 @@ Invalid query/selection produces 400 ValidationProblem/ProblemDetails. Genuine F
 lookup failures produce explicit upstream errors (502 for failed/malformed dependency
 responses, 503 for an identified temporary outage), never empty successful discovery.
 Results and BFF responses are no-store and must observe current visibility on every request.
+Every anonymous route leaves out times that end before their facility's opening date; see
+[facility-subscription-contract.md](facility-subscription-contract.md#opening-date).
 
 ## Discovery, configuration labels, and defaults
 

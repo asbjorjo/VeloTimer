@@ -30,7 +30,7 @@
     </FilterBar>
     <AdminTable T="FacilityDTO" Items="@_facilities.Where(facility => facility.Name.Contains(_search, StringComparison.OrdinalIgnoreCase))" Loading="_loading"
                 OnRowClick="Open" EmptyTitle="@L["NoFacilities"]" EmptyIcon="@Icons.Material.Outlined.Stadium">
-        <HeaderContent><MudTh>@L["Name"]</MudTh><MudTh>@L["FacilityTimeZone"]</MudTh><MudTh>@L["CourseLayouts"]</MudTh><MudTh>@L["FacilitySubscription"]</MudTh><MudTh>@L["FacilityLiveTiming"]</MudTh></HeaderContent>
+        <HeaderContent><MudTh>@L["Name"]</MudTh><MudTh>@L["FacilityTimeZone"]</MudTh><MudTh>@L["CourseLayouts"]</MudTh><MudTh>@L["FacilitySubscription"]</MudTh><MudTh>@L["FacilityLiveTiming"]</MudTh><MudTh>@L["FacilityOpeningDate"]</MudTh></HeaderContent>
         <RowTemplate>
             <MudTd DataLabel="@L["Name"]"><MudLink Href="@($"/admin/facilities/{context.Id}/layouts")" Typo="Typo.body2" Class="font-weight-medium">@context.Name</MudLink></MudTd>
             <MudTd DataLabel="@L["FacilityTimeZone"]">@context.TimeZone</MudTd>
@@ -47,6 +47,15 @@
                 <span data-testid="@($"facility-live-timing-{(context.LiveTiming ? "on" : "off")}")">
                     <StatusChip Tone="@(context.LiveTiming ? StatusTone.Success : StatusTone.Warning)" Text="@L[context.LiveTiming ? "FacilitySubscriptionOn" : "FacilitySubscriptionOff"]" />
                 </span>
+            </MudTd>
+            <MudTd DataLabel="@L["FacilityOpeningDate"]" data-testid="facility-opening-date">
+                @if (context.OpeningDate is { } opening)
+                {
+                    var opened = opening <= FacilityToday(context);
+                    <StatusChip Tone="@(opened ? StatusTone.Neutral : StatusTone.Info)"
+                                Text="@(L[opened ? "FacilityOpenedOn" : "FacilityOpensOn", opening.ToString("d", System.Globalization.CultureInfo.CurrentCulture)])" />
+                }
+                else { <span class="mud-text-secondary">-</span> }
             </MudTd>
         </RowTemplate>
         <RowActions>
@@ -68,6 +77,10 @@
                     <MudAutocomplete T="string" @bind-Value="_timeZone" SearchFunc="IanaTimeZones.Search" CoerceValue="true" MaxItems="30" Class="mt-4"
                                      Label="@L["FacilityTimeZone"]" HelperText="@L["FacilityTimeZoneHelp"]" Required="true" RequiredError="@L["RequiredError"]"
                                      Validation="@(new Func<string?, string?>(ValidateZone))" Disabled="_busy" Variant="Variant.Outlined" data-testid="facility-time-zone" />
+                    <MudDatePicker @bind-Date="_opening" Label="@L["FacilityOpeningDate"]" HelperText="@L["FacilityOpeningDateHelp"]"
+                                   Clearable="true" Editable="true" Variant="Variant.Outlined" Disabled="_busy" Class="mt-4"
+                                   MinDate="@FacilityOpening.Earliest.ToDateTime(TimeOnly.MinValue)" MaxDate="@FacilityOpening.Latest.ToDateTime(TimeOnly.MinValue)"
+                                   data-testid="facility-opening-date-picker" />
                     <MudSwitch T="bool" @bind-Value="_liveTiming" Color="Color.Primary" Disabled="_busy" Class="mt-6"
                                Label="@L["FacilityLiveTiming"]" data-testid="facility-live-timing" />
                     <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">@L["FacilityLiveTimingHelp"]</MudText>
@@ -100,10 +113,11 @@
     private string _name = "", _search = "";
     private string? _timeZone = FacilityTimeZone.Default;
     private bool _liveTiming = true;
+    private DateTime? _opening;
     private string? _error;
     private IDisposable? _unsavedRegistration;
     private string _formStart = "";
-    private string FormState => FormSnapshot.Of(_name, _timeZone, _liveTiming);
+    private string FormState => FormSnapshot.Of(_name, _timeZone, _liveTiming, _opening);
     private bool Dirty => _editing && FormState != _formStart;
     protected override async Task OnInitializedAsync()
     {
@@ -134,13 +148,19 @@
     }
     private void OpenSubscription(FacilityDTO facility) { _editing = false; _subscriptionFacility = facility; }
     private void Open(TableRowClickEventArgs<FacilityDTO> args) { if (args.Item is { } item) Navigation.NavigateTo($"/admin/facilities/{item.Id}/layouts"); }
-    private void Edit(FacilityDTO? facility) { _id = facility?.Id; _name = facility?.Name ?? ""; _timeZone = facility?.TimeZone ?? FacilityTimeZone.Default; _liveTiming = facility?.LiveTiming ?? true; _formStart = FormState; _editing = true; _error = null; }
+    private void Edit(FacilityDTO? facility) { _id = facility?.Id; _name = facility?.Name ?? ""; _timeZone = facility?.TimeZone ?? FacilityTimeZone.Default; _liveTiming = facility?.LiveTiming ?? true;
+        _opening = facility?.OpeningDate?.ToDateTime(TimeOnly.MinValue); _formStart = FormState; _editing = true; _error = null; }
     private async Task Save()
     {
         await _form!.ValidateAsync();
         if (!_form.IsValid || _busy) return;
-        await Mutate(async () => { await Service.SaveFacilityAsync(_id, new(_name, _timeZone!.Trim(), _liveTiming), _lifetime.Token); _editing = false; });
+        await Mutate(async () => { await Service.SaveFacilityAsync(_id, new(_name, _timeZone!.Trim(), _liveTiming,
+            _opening is { } opening ? DateOnly.FromDateTime(opening) : null), _lifetime.Token); _editing = false; });
     }
+    /// <summary>Today at the facility, so a facility shows as opened from local midnight of its opening date.</summary>
+    private static DateOnly FacilityToday(FacilityDTO facility) =>
+        DateOnly.FromDateTime(TimeZoneInfo.TryFindSystemTimeZoneById(facility.TimeZone, out var zone)
+            ? TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).DateTime : DateTime.UtcNow);
     private string? ValidateZone(string? zone) => string.IsNullOrWhiteSpace(zone) || FacilityTimeZone.IsValid(zone.Trim()) ? null : L["FacilityTimeZoneInvalid"];
     private async Task Delete(FacilityDTO facility)
     {

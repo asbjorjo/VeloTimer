@@ -79,6 +79,23 @@ effect, or all of them for platform admins with `websiteOff: true` on those with
 "Disabled"; all of them if the snapshot cannot be read, since Statistics enforces the rule on the data).
 Facility admin pages keep listing every facility they manage, and the facility page shows a banner while Website is off.
 
+## Opening date
+
+A facility can have an optional opening date (`FacilityDTO.OpeningDate`, `SaveFacilityRequest.OpeningDate`: a local
+date at the facility; null or left out means always open, so an update without it clears it). Training and test days
+before it count for the rider but are not official. The snapshot carries `OfficialFromUtc` for every facility with an
+opening date, listed even without Website: local midnight of the date in the facility's time zone, rounded up to a
+whole UTC hour so the hourly statistics rollups split exactly at it (only half-hour offset zones move). Changing the
+date, or the time zone of a facility that has one, evicts the snapshot.
+
+Statistics applies it at query time (no recompute, so a change shows on the next read): every anonymous read
+(`/public/*`, `/hall-of-fame`, `/best-results`, `/activity`, and through them Today, Results and info screens) leaves out
+entries and riding sessions that end before the official start, for every caller including platform admins (owner
+decision 2026-12-11). The rider's own reads (`/me/*`), coach reads (`/riders/{id}/*`), live streams and admin reads keep
+them. All-time lap totals subtract the rollup hours before the opening from the running totals. Cached boards carry a
+fingerprint of the official starts in their key. `FacilityOpeningDateTests` calls every anonymous route and fails when
+a new one is added without joining it.
+
 ## Info screens (phase 3)
 
 Displays shows a screen's content only while Info screens (and so Website) is in effect at its facility:

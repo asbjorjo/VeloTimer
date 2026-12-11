@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-	<Version>2.6.6</Version>
+	<Version>2.7.0-alpha.12</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -29,7 +29,6 @@
   <ItemGroup>
     <!-- Pins the transitive Microsoft.AspNetCore.Http 2.3.x dependency to a patched version (GHSA-6527-9fp8-r4x6). -->
     <PackageReference Include="Microsoft.AspNetCore.WebUtilities" />
-    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Microsoft.Extensions.Http" />
     <ProjectReference Include="..\Module.Access.Interface\VeloTime.Module.Access.Interface.csproj" />
   </ItemGroup>
