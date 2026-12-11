@@ -120,6 +120,18 @@ value is a 400): `true` leaves out entries ridden while a derny was on track (la
 leaderboard ranks each profile's best unpaced time, a residual filter on the same probe). The cached all-time
 leaderboard keys on it.
 
+All three facility reads take an optional `timeZone` (an IANA id such as `Europe/Oslo`; anything else is a 400) that
+turns on request-time highlights for "today" in that zone (issue #406); without it every flag is false. Info screens
+send the display's time zone.
+
+- `IsBirthday` on every row: today is the rider's birthday (29 February counts on 28 February in other years), the
+  profile is public, has a date of birth and its owner has not turned off `ShowBirthday` (on by default, see
+  `RankingProfileDTO`). It is read after any cache from at most one profile per row, so cached boards flag the right
+  riders and no birth date leaves the service.
+- `IsBestOfDay` on `latest` rows: the entry ended today and no valid public entry of the item at the facility that
+  ended today is faster (ties all count). It honours `excludeDernyPaced` and ignores the duration thresholds. One
+  `MIN(duration)` over today's slice of the `(facility, item, time)` index, asked only when a row is from today.
+
 - `GET latest?itemId&limit&durationBelow&durationAbove` (operation `GetPublicFacilityLatestEntries`, default limit
   15) returns `PublicLatestEntriesDTO(Entries)`, newest first across all the item's configurations at the facility
   (`TimeEnd` descending, then entry UUID descending). Thresholds filter the entries before the limit, so a page

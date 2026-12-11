@@ -1068,6 +1068,10 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("text")
                         .HasColumnName("profile_name");
 
+                    b.Property<bool>("ShowBirthday")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_birthday");
+
                     b.HasKey("UserId")
                         .HasName("pk_stats_profile");
 

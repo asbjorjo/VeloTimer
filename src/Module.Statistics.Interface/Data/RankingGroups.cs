@@ -10,7 +10,12 @@ namespace VeloTime.Module.Statistics.Interface.Data;
 /// ride minus the birth year.
 /// </param>
 /// <param name="Gender">A <see cref="RankingGroups.Genders"/> value, or null when unset.</param>
-public sealed record RankingProfileDTO(DateOnly? BirthDate, string? Gender);
+/// <param name="ShowBirthday">
+/// Whether public info screens show a birthday flag next to the rider's name on their birthday (issue #406). On by
+/// default; only the flag is public, never the date or the age, and private riders and riders without a date of birth
+/// are never flagged.
+/// </param>
+public sealed record RankingProfileDTO(DateOnly? BirthDate, string? Gender, bool ShowBirthday = true);
 
 /// <summary>Whether the signed-in rider's name and results show in public statistics.</summary>
 /// <param name="IsPublic">

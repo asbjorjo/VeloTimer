@@ -21,12 +21,12 @@ internal static class RankingProfileEndpoints
     {
         var me = endpoints.MapGroup("/me").RequireAuthorization().WithTags(["RiderSessions"]);
         me.MapGet("/ranking-profile", Get).WithName("GetOwnRankingProfile")
-            .WithSummary("Get the signed-in rider's date of birth and gender category for rankings; both null when unset")
+            .WithSummary("Get the signed-in rider's date of birth and gender category for rankings (both null when unset) and the birthday flag switch")
             .Produces<RankingProfileDTO>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
         me.MapPut("/ranking-profile", Save).WithName("SaveOwnRankingProfile")
-            .WithSummary("Replace the signed-in rider's date of birth and gender category for rankings; null clears a value")
+            .WithSummary("Replace the signed-in rider's date of birth, gender category and birthday flag switch; null clears a value")
             .Produces<RankingProfileDTO>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .Produces(StatusCodes.Status401Unauthorized)
@@ -78,7 +78,7 @@ internal static class RankingProfileEndpoints
         http.Response.Headers.CacheControl = "no-store";
         var profile = await storage.Set<StatsProfile>().AsNoTracking()
             .Where(profile => profile.UserId == rider)
-            .Select(profile => new RankingProfileDTO(profile.BirthDate, profile.Gender))
+            .Select(profile => new RankingProfileDTO(profile.BirthDate, profile.Gender, profile.ShowBirthday))
             .SingleOrDefaultAsync(cancellationToken);
         return TypedResults.Ok(profile ?? new RankingProfileDTO(null, null));
     }
@@ -104,8 +104,9 @@ internal static class RankingProfileEndpoints
         await storage.Set<StatsProfile>().Where(profile => profile.UserId == rider)
             .ExecuteUpdateAsync(set => set
                 .SetProperty(profile => profile.BirthDate, request.BirthDate)
-                .SetProperty(profile => profile.Gender, request.Gender), cancellationToken);
+                .SetProperty(profile => profile.Gender, request.Gender)
+                .SetProperty(profile => profile.ShowBirthday, request.ShowBirthday), cancellationToken);
         await StatsProfileEndpoints.EvictPublicLeaderboardsAsync(cache, invalidation, loggerFactory);
-        return TypedResults.Ok(new RankingProfileDTO(request.BirthDate, request.Gender));
+        return TypedResults.Ok(new RankingProfileDTO(request.BirthDate, request.Gender, request.ShowBirthday));
     }
 }
