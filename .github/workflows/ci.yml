@@ -301,6 +301,13 @@ jobs:
           dotnet test src/VeloTime.Platform.Test/VeloTime.Platform.Test.csproj --logger "trx"
           --filter "FullyQualifiedName~NotificationsPublishedAssetTests"
 
+      # The publish workflow pushes the Keycloak image with the solution; build it here to a local archive so a broken
+      # base image tag or theme project fails the PR instead of the release.
+      - name: Keycloak theme image
+        run: >-
+          dotnet publish src/Keycloak.Theme/VeloTime.Keycloak.Theme.csproj --configuration Release
+          /t:PublishContainer -p ContainerArchiveOutputPath="$RUNNER_TEMP/velotime-keycloak.tar"
+
       - name: Upload test results
         if: success() || failure()
         uses: actions/upload-artifact@v4
