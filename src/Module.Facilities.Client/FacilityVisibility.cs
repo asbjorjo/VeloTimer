@@ -58,6 +58,7 @@ public sealed class FacilityVisibility(IFacilitiesClient facilities, HybridCache
             WebsiteUntilUtc = entry.WebsiteUntilUtc,
             DisplaysUntilUtc = entry.DisplaysUntilUtc,
             LiveTimingOff = entry.LiveTimingOff,
+            OfficialFromUtc = entry.OfficialFromUtc,
         }).ToList(),
     };
 }
