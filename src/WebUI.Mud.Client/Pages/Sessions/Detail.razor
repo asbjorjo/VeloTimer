@@ -304,7 +304,17 @@
                                 <td class="numeric primary">@RiderSessionFormat.Result(entry.Duration)@(isBest ? $" ({L["SessionBest"]})" : "")@if (entry.DernyPaced) { <DernyBadge /> }</td>
                                 @if (withIntermediates)
                                 {
-                                    <td class="numeric">@RiderSessionFormat.Intermediates(Display, entry.Intermediates)</td>
+                                    <td class="numeric wrap vt-intermediates">
+                                        @if (entry.Intermediates is { Count: > 0 } times)
+                                        {
+                                            @* One unbreakable span per point, so a narrow column wraps between them. *@
+                                            @foreach (var (time, index) in times.Select((time, index) => (time, index)))
+                                            {
+                                                <span>@RiderSessionFormat.Intermediates(Display, [time])@(index < times.Count - 1 ? " ·" : "")</span>@(" ")
+                                            }
+                                        }
+                                        else { @("-") }
+                                    </td>
                                 }
                                 <td class="numeric">@RiderSessionFormat.Speed(Display, entry.Speed)</td>
                                 <td>
