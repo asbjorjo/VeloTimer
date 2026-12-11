@@ -5443,6 +5443,12 @@
               "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
               "type": "string"
             }
+          },
+          "intermediates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatisticsIntermediateTimeDTO"
+            }
           }
         }
       },
@@ -6369,6 +6375,12 @@
           "dernyPaced": {
             "type": "boolean",
             "default": false
+          },
+          "intermediates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatisticsIntermediateTimeDTO"
+            }
           }
         }
       },
@@ -6518,6 +6530,12 @@
           "dernyPaced": {
             "type": "boolean",
             "default": false
+          },
+          "intermediates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatisticsIntermediateTimeDTO"
+            }
           }
         }
       },
@@ -6876,6 +6894,16 @@
               "boolean"
             ]
           },
+          "intermediateCoursePointIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "validFromUtc": {
             "type": [
               "null",
@@ -7047,6 +7075,16 @@
               "null",
               "boolean"
             ]
+          },
+          "intermediateCoursePointIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -7208,6 +7246,31 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "StatisticsIntermediateTimeDTO": {
+        "required": [
+          "coursePointId",
+          "distanceMetres",
+          "elapsed"
+        ],
+        "type": "object",
+        "properties": {
+          "coursePointId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "distanceMetres": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "elapsed": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
           }
         }
       },

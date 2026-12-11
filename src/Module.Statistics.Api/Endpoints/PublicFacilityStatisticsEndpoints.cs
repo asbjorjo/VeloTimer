@@ -64,9 +64,11 @@ internal static class PublicFacilityStatisticsEndpoints
             })
             .ToListAsync(cancellationToken);
         var splits = await MultiSplits(storage, rows.Where(row => row.IsMulti).Select(row => row.Id).ToArray(), cancellationToken);
+        var intermediates = await IntermediateTimes.ForEntriesAsync(storage,
+            rows.Where(row => !row.IsMulti).Select(row => row.Id).ToArray(), cancellationToken);
         return TypedResults.Ok(new PublicLatestEntriesDTO(rows.Select(row => new PublicLatestEntryDTO(
             row.Id, row.ProfileName, row.Duration, FiniteSpeed(row.Speed), row.DistanceMetres, Utc(row.TimeEnd),
-            splits.GetValueOrDefault(row.Id, []))).ToList()));
+            splits.GetValueOrDefault(row.Id, [])) { Intermediates = intermediates.GetValueOrDefault(row.Id, []) }).ToList()));
     }
 
     private static async Task<Results<Ok<PublicLeaderboardDTO>, ValidationProblem, ProblemHttpResult>> GetLeaderboard(
