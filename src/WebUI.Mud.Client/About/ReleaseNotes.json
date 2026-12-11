@@ -4,6 +4,25 @@
     {
       "date": "2026-12-11",
       "title": {
+        "en": "Intermediate times, like the 100 m of a 200 m",
+        "nb": "Mellomtider, som 100 m på en 200 m"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "Results that have intermediate times now show them on your session pages and personal bests, for example your time at 100 m in a flying 200 m.",
+          "nb": "Resultater med mellomtider viser dem nå på øktsidene og personlige rekorder, for eksempel tiden din ved 100 m på en flygende 200 m."
+        },
+        {
+          "audience": "admins",
+          "en": "Choose intermediate points for a statistics configuration under Admin, Statistics, Configurations. Info screens with the Split column show the times on latest results.",
+          "nb": "Velg mellompunkter for en statistikkonfigurasjon under Admin, Statistikk, Konfigurasjoner. Infoskjermer med kolonnen Mellomtid viser tidene i siste resultater."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-11",
+      "title": {
         "en": "Sign-in pages in VeloTime colours",
         "nb": "Innloggingssidene i VeloTime-farger"
       },

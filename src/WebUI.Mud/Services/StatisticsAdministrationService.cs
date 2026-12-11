@@ -295,6 +295,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             StatisticsItemId = request.StatisticsItemId, Type = (int)request.Type, CoursePointStart = request.CoursePointStart,
             CoursePointEnd = request.CoursePointEnd, ParentConfigId = request.ParentConfigId, Repetitions = request.Repetitions,
             SetBestOnly = request.SetBestOnly,
+            IntermediateCoursePointIds = request.IntermediateCoursePointIds?.ToArray(),
             MinDuration = StatisticsDurationTransport.Format(request.MinDuration),
             MaxDuration = StatisticsDurationTransport.Format(request.MaxDuration),
             RequiredCoursePoints = request.RequiredCoursePoints is { } requirements ? new StatisticsRequiredCoursePoints
@@ -361,7 +362,9 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         {
             RequiredCoursePoints = StatisticsRequiredPointsTransport.Map(config),
             SetBestOnly = (Contracts.StatisticsConfigurationType)config.Type == Contracts.StatisticsConfigurationType.Multi
-                ? config.SetBestOnly ?? false : null
+                ? config.SetBestOnly ?? false : null,
+            IntermediateCoursePointIds = (Contracts.StatisticsConfigurationType)config.Type == Contracts.StatisticsConfigurationType.Simple
+                ? config.IntermediateCoursePointIds?.ToArray() ?? [] : null
         };
     }
 

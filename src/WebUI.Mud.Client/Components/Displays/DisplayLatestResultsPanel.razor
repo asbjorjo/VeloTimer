@@ -1,8 +1,10 @@
 @namespace VeloTime.WebUI.Mud.Client.Components.Displays
 @using VeloTime.Module.Displays.Interface
 @using VeloTime.Module.Displays.Interface.Data
-@* Newest results first: rider, then the configured columns in order. The split column is left out when no row has
-   splits (Simple items). Rows newer than the panel's highlight window are marked. Rows that do not fit are cut. *@
+@* Newest results first: rider, then the configured columns in order. The split column shows a Multi item's splits or
+   a Simple item's intermediate times (time from the start), and is left out when no row has either. When every row's
+   intermediate times are at the same distances, the header names them ("100 m"). Rows newer than the panel's
+   highlight window are marked. Rows that do not fit are cut. *@
 @if (Data.Rows.Count == 0)
 {
     <p class="vt-display-panel-status" role="status">@Format["ScreenNoResults"]</p>
@@ -38,23 +40,48 @@ else
     [Parameter, EditorRequired] public DisplayFormat Format { get; set; } = default!;
 
     private IReadOnlyList<DisplayResultColumn> Columns = [];
+    private string? IntermediateHeader;
 
     protected override void OnParametersSet()
     {
-        var hasSplits = Data.Rows.Any(row => row.SplitDurations is { Count: > 0 });
+        var hasSplits = Data.Rows.Any(row => row.SplitDurations is { Count: > 0 } || row.Intermediates is { Count: > 0 });
         Columns = (Settings.Columns ?? [DisplayResultColumn.Time, DisplayResultColumn.Speed])
             .Where(column => Enum.IsDefined(column) && (column != DisplayResultColumn.Split || hasSplits)).Distinct().ToArray();
+        IntermediateHeader = SharedIntermediateDistances();
     }
 
-    private string Header(DisplayResultColumn column) => DisplayColumns.Header(Format, column);
+    /// <summary>The intermediate distances ("100 m"), when every row with a split shows intermediate times at the same
+    /// known distances; otherwise null and the generic split header.</summary>
+    private string? SharedIntermediateDistances()
+    {
+        var rows = Data.Rows.Where(row => row.SplitDurations is { Count: > 0 } || row.Intermediates is { Count: > 0 }).ToList();
+        if (rows.Count == 0 || rows.Any(row => row.SplitDurations is { Count: > 0 } || row.Intermediates is not { Count: > 0 }))
+            return null;
+        var distances = rows[0].Intermediates.Select(i => i.DistanceMetres).ToList();
+        if (distances.Any(distance => distance is null)) return null;
+        return rows.All(row => row.Intermediates.Select(i => i.DistanceMetres).SequenceEqual(distances))
+            ? string.Join(" · ", distances.Select(distance => Format.Distance(distance!.Value)))
+            : null;
+    }
+
+    private string Header(DisplayResultColumn column) =>
+        column == DisplayResultColumn.Split && IntermediateHeader is { } distances ? distances : DisplayColumns.Header(Format, column);
 
     private string Value(DisplayLatestResultRowDTO row, DisplayResultColumn column) => column switch
     {
         DisplayResultColumn.Time => Format.Duration(row.Duration),
         DisplayResultColumn.Speed => Format.Speed(row.SpeedMetresPerSecond),
         DisplayResultColumn.Split => row.SplitDurations is { Count: > 0 } splits
-            ? string.Join(" · ", splits.Select(Format.Duration)) : "–",
+            ? string.Join(" · ", splits.Select(Format.Duration))
+            : row.Intermediates is { Count: > 0 } intermediates
+                ? string.Join(" · ", intermediates.Select(Intermediate)) : "–",
         DisplayResultColumn.ClockTime => Format.ClockWithSeconds(row.TimeEndUtc),
         _ => ""
     };
+
+    // Under a header naming the distances, only the times; otherwise each time with its distance when known.
+    private string Intermediate(DisplayIntermediateTimeDTO intermediate) =>
+        IntermediateHeader is null && intermediate.DistanceMetres is { } metres
+            ? $"{Format.Distance(metres)} {Format.Duration(intermediate.Elapsed)}"
+            : Format.Duration(intermediate.Elapsed);
 }

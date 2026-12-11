@@ -16,5 +16,6 @@ public sealed record StatisticsConfigurationView
     public Guid? CourseLayoutId { get; init; }
     public string? StartName { get; init; }
     public string? EndName { get; init; }
+    /// <summary>Names of the required and intermediate course points that are still known.</summary>
     public IReadOnlyDictionary<Guid, string> RequiredPointNames { get; init; } = new Dictionary<Guid, string>();
 }

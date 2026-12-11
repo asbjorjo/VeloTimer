@@ -27,7 +27,7 @@ internal static class StatisticsConfigurationViews
                 CourseLayoutId = layoutId,
                 StartName = start?.PointName,
                 EndName = end?.PointName,
-                RequiredPointNames = (config.RequiredCoursePoints?.CoursePointIds ?? [])
+                RequiredPointNames = (config.RequiredCoursePoints?.CoursePointIds ?? []).Concat(config.IntermediateCoursePointIds ?? [])
                     .Where(points.ContainsKey).Distinct().ToDictionary(id => id, id => points[id].PointName)
             };
         }).ToArray();
