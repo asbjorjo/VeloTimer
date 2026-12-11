@@ -216,6 +216,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Module.Statistics.Interface
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VeloTime.Module.Export.Test", "src\VeloTime.Module.Export.Test\VeloTime.Module.Export.Test.csproj", "{CD32462A-70AE-492E-B31D-CAE71D4DCEF3}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Keycloak.Theme", "Keycloak.Theme", "{9CB32F24-AD07-CB9A-B458-32C09B9E5DFF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VeloTime.Keycloak.Theme", "src\Keycloak.Theme\VeloTime.Keycloak.Theme.csproj", "{FBD5F02D-7F44-42FC-A1D0-682230E58353}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -1006,6 +1010,18 @@ Global
 		{CD32462A-70AE-492E-B31D-CAE71D4DCEF3}.Release|x64.Build.0 = Release|Any CPU
 		{CD32462A-70AE-492E-B31D-CAE71D4DCEF3}.Release|x86.ActiveCfg = Release|Any CPU
 		{CD32462A-70AE-492E-B31D-CAE71D4DCEF3}.Release|x86.Build.0 = Release|Any CPU
+		{FBD5F02D-7F44-42FC-A1D0-682230E58353}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FBD5F02D-7F44-42FC-A1D0-682230E58353}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FBD5F02D-7F44-42FC-A1D0-682230E58353}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{FBD5F02D-7F44-42FC-A1D0-682230E58353}.Debug|x64.Build.0 = Debug|Any CPU
+		{FBD5F02D-7F44-42FC-A1D0-682230E58353}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{FBD5F02D-7F44-42FC-A1D0-682230E58353}.Debug|x86.Build.0 = Debug|Any CPU
+		{FBD5F02D-7F44-42FC-A1D0-682230E58353}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FBD5F02D-7F44-42FC-A1D0-682230E58353}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FBD5F02D-7F44-42FC-A1D0-682230E58353}.Release|x64.ActiveCfg = Release|Any CPU
+		{FBD5F02D-7F44-42FC-A1D0-682230E58353}.Release|x64.Build.0 = Release|Any CPU
+		{FBD5F02D-7F44-42FC-A1D0-682230E58353}.Release|x86.ActiveCfg = Release|Any CPU
+		{FBD5F02D-7F44-42FC-A1D0-682230E58353}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -1083,6 +1099,7 @@ Global
 		{594566A0-BE37-48F9-9520-6712B3382350} = {DAFBED72-B950-7783-72BF-E8DC5EC53226}
 		{DCC90617-0601-AB6E-6CB1-4AFFA5334C5E} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{CD32462A-70AE-492E-B31D-CAE71D4DCEF3} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{FBD5F02D-7F44-42FC-A1D0-682230E58353} = {9CB32F24-AD07-CB9A-B458-32C09B9E5DFF}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {BB12ABCA-C2DD-4F7E-B1A4-9D04882ADD6A}

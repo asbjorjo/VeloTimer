@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-11",
+      "title": {
+        "en": "Sign-in pages in VeloTime colours",
+        "nb": "Innloggingssidene i VeloTime-farger"
+      },
+      "items": [
+        {
+          "audience": "everyone",
+          "en": "Signing in, creating an account and resetting your password now look like the rest of VeloTime, in light and dark mode, and in Norwegian when you use VeloTime in Norwegian.",
+          "nb": "Innlogging, ny konto og nytt passord ser nå ut som resten av VeloTime, i lys og mørk modus, og på norsk når du bruker VeloTime på norsk."
+        }
+      ]
+    },
+    {
       "date": "2026-12-10",
       "title": {
         "en": "Coaching and your pages under My riding, and a fuller admin overview",

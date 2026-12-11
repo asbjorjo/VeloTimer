@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- VeloTime Keycloak theme (sign-in, registration and password pages) and the Keycloak image that carries it.
+       The theme lives in velotime/; the design tokens and fonts come from src/Ui.Tokens at build time.
+       `dotnet publish /t:PublishContainer` builds the image without Docker: the Keycloak base image with the theme in
+       /opt/keycloak/themes/velotime and Keycloak's own entrypoint. See README.md. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Version>2.7.0-alpha.5</Version>
+    <KeycloakVersion>26.8.1</KeycloakVersion>
+    <IsPackable>false</IsPackable>
+    <IsPublishable>true</IsPublishable>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
+    <DebugType>none</DebugType>
+    <EnableSdkContainerSupport>true</EnableSdkContainerSupport>
+    <ContainerRepository>asbjorjo/velotime-keycloak</ContainerRepository>
+    <ContainerBaseImage>quay.io/keycloak/keycloak:$(KeycloakVersion)</ContainerBaseImage>
+    <ContainerRuntimeIdentifier>linux-x64</ContainerRuntimeIdentifier>
+    <ContainerImageTag>$(Version)</ContainerImageTag>
+    <!-- Keep the Keycloak image's user, working directory and entrypoint (kc.sh). -->
+    <ContainerUser>1000</ContainerUser>
+    <ContainerWorkingDirectory>/opt/keycloak</ContainerWorkingDirectory>
+    <ContainerAppCommandInstruction>None</ContainerAppCommandInstruction>
+    <!-- Where `dotnet build` assembles the theme for the local AppHost's Keycloak container (bind mount). -->
+    <KeycloakThemeDevDirectory>$(MSBuildProjectDirectory)/bin/themes/</KeycloakThemeDevDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ContainerLabel Include="org.opencontainers.image.description" Value="Keycloak $(KeycloakVersion) with the VeloTime theme" />
+    <ContainerEnvironmentVariable Include="VELOTIME_KEYCLOAK_THEME_VERSION" Value="$(Version)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <KeycloakTheme Include="velotime/**/*" ThemePath="velotime/%(RecursiveDir)%(Filename)%(Extension)" />
+    <KeycloakTheme Include="../Ui.Tokens/wwwroot/velotime-tokens.css" ThemePath="velotime/login/resources/vt/velotime-tokens.css" />
+    <KeycloakTheme Include="../Ui.Tokens/wwwroot/fonts/*.woff2;../Ui.Tokens/wwwroot/fonts/*.txt" ThemePath="velotime/login/resources/vt/fonts/%(Filename)%(Extension)" />
+    <Content Include="@(KeycloakTheme)" Link="themes/%(ThemePath)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="README.md" />
+  </ItemGroup>
+
+  <Target Name="CopyKeycloakThemeForDevelopment" AfterTargets="Build">
+    <Copy SourceFiles="@(KeycloakTheme)" DestinationFiles="@(KeycloakTheme->'$(KeycloakThemeDevDirectory)%(ThemePath)')" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

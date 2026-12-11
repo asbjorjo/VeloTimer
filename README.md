@@ -437,6 +437,10 @@ MudBlazor. WebUI's `velotime.css` styles pages and the Components/Ui set with it
 (never `--mud-palette-*`), and `VeloTimeTheme` builds the MudBlazor palette from `VeloTimePalette`, which a test keeps
 identical to `velotime-tokens.css`. The library is packed and published with the other packages on each release.
 
+The Keycloak sign-in pages use the same tokens through the `velotime` login theme in
+[src/Keycloak.Theme](src/Keycloak.Theme/README.md). Each release also pushes `ghcr.io/asbjorjo/velotime-keycloak`,
+the Keycloak image with that theme; velotime-infra pins its tag in the Keycloak CR and selects the theme on the realm.
+
 ### Info screens
 
 `/d/{slug}` renders a facility info screen as one static HTML document (no Blazor circuit, app shell,
