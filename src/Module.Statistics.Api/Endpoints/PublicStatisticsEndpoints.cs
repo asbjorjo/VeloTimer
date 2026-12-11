@@ -46,7 +46,7 @@ internal static class PublicStatisticsEndpoints
     // Parsing uses raw single-valued query strings so malformed/duplicate values produce 400.
     private static async Task<Results<Ok<PublicStatisticsResultsPageDTO>, ValidationProblem, ProblemHttpResult>> GetResults(
         HttpContext http, StatisticsDbContext storage, StatisticsKeyCache keys, PublicStatisticsDiscovery discovery, FacilityGate gate,
-        ILoggerFactory loggerFactory, CancellationToken cancellationToken,
+        OfficialStartGate official, ILoggerFactory loggerFactory, CancellationToken cancellationToken,
         string? facilityId = null, string? itemId = null, string? configurationId = null,
         string? name = null, string? minTime = null, string? maxTime = null,
         string? minSpeed = null, string? maxSpeed = null, string? cursor = null, string? direction = null)
@@ -74,12 +74,14 @@ internal static class PublicStatisticsEndpoints
         }
 
         if (!await gate.AllowsAsync(request!.FacilityId, cancellationToken)) return FacilityInactive.Problem();
-        return TypedResults.Ok(await QueryPage(storage, keys, request, configurations, cancellationToken));
+        return TypedResults.Ok(await QueryPage(storage, keys, request, configurations,
+            await official.StartsAsync(storage, cancellationToken), cancellationToken));
     }
 
     /// <param name="configurations">The available configurations to read: the selected one, or all of the item's at the facility.</param>
     internal static async Task<PublicStatisticsResultsPageDTO> QueryPage(StatisticsDbContext storage, StatisticsKeyCache keys,
-        GetPublicStatisticsResultsRequest request, IReadOnlyCollection<Guid> configurations, CancellationToken cancellationToken)
+        GetPublicStatisticsResultsRequest request, IReadOnlyCollection<Guid> configurations, OfficialStarts starts,
+        CancellationToken cancellationToken)
     {
         // Constant facility and item keys, so the (facility, item, time) index is read in order; the configuration
         // keys are checked against the index's included column.
@@ -92,6 +94,7 @@ internal static class PublicStatisticsEndpoints
             .Where(entry => entry.IsValid && entry.StatsProfile != null && entry.StatsProfile.IsPublic &&
                 entry.FacilityKey == facilityKey && entry.StatisticsItemKey == itemKey &&
                 configKeys.Contains(entry.StatisticsItemConfigKey));
+        filtered = starts.Official(filtered);
         if (request.Name is not null)
         {
             var pattern = "%" + request.Name.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";

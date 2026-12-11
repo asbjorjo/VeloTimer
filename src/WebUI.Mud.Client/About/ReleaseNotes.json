@@ -4,8 +4,8 @@
     {
       "date": "2026-12-11",
       "title": {
-        "en": "Birthdays and the day's best on info screens, new sign-in pages and intermediate times",
-        "nb": "Bursdager og dagens beste på infoskjermer, nye innloggingssider og mellomtider"
+        "en": "Birthdays and the day's best on info screens, intermediate times, opening dates and new sign-in pages",
+        "nb": "Bursdager og dagens beste på infoskjermer, mellomtider, åpningsdatoer og nye innloggingssider"
       },
       "items": [
         {
@@ -22,6 +22,11 @@
           "audience": "admins",
           "en": "Turn off the day's best mark per latest results panel in the info screen editor.",
           "nb": "Du kan slå av merket for dagens beste for hvert panel med siste resultater i infoskjermredigereren."
+        },
+        {
+          "audience": "admins",
+          "en": "Facilities can have an opening date, under Admin, Facilities, Edit facility. Times ridden before it, such as training and test days, still show in riders' own sessions and personal bests, for their coaches and in admin pages, but stay out of the Hall of Fame, results, Today and info screens.",
+          "nb": "Anlegg kan få en åpningsdato under Admin, Anlegg, Rediger anlegg. Tider kjørt før den, for eksempel trening og testdager, vises fortsatt i rytternes egne økter og personlige rekorder, for trenerne deres og på adminsidene, men holdes utenfor æresgalleriet, resultater, I dag og infoskjermer."
         },
         {
           "audience": "everyone",

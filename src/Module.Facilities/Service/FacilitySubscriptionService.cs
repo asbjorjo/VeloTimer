@@ -129,11 +129,15 @@ public sealed class FacilitySubscriptionService(FacilityDbContext storage, Hybri
             .Where(row => row.Active && (row.ValidUntilUtc == null || row.ValidUntilUtc > now)).ToListAsync(cancellationToken);
         var liveTimingOff = (await storage.Set<Facility>().AsNoTracking().Where(facility => !facility.LiveTiming)
             .Select(facility => facility.Id).ToListAsync(cancellationToken)).ToHashSet();
-        // Facilities with live timing switched off are listed even without Website.
+        // Official starts of facilities with an opening date, so public statistics leave out earlier times.
+        var openings = (await storage.Set<Facility>().AsNoTracking().Where(facility => facility.OpeningDate != null)
+                .Select(facility => new { facility.Id, facility.OpeningDate, facility.TimeZone }).ToListAsync(cancellationToken))
+            .ToDictionary(facility => facility.Id, facility => FacilityOpening.OfficialFromUtc(facility.OpeningDate!.Value, facility.TimeZone));
+        // Facilities with live timing switched off or an opening date are listed even without Website.
         var groups = rows.GroupBy(row => row.FacilityId).ToDictionary(group => group.Key, group => group.ToList());
         return new FacilityVisibilitySnapshot
         {
-            Facilities = groups.Keys.Union(liveTimingOff).Select(facilityId =>
+            Facilities = groups.Keys.Union(liveTimingOff).Union(openings.Keys).Select(facilityId =>
             {
                 var group = groups.GetValueOrDefault(facilityId, []);
                 var website = group.SingleOrDefault(row => row.Feature == FacilityFeatures.Website);
@@ -146,8 +150,9 @@ public sealed class FacilitySubscriptionService(FacilityDbContext storage, Hybri
                     Displays = displays is not null,
                     DisplaysUntilUtc = displays?.ValidUntilUtc,
                     LiveTimingOff = liveTimingOff.Contains(facilityId),
+                    OfficialFromUtc = openings.TryGetValue(facilityId, out var officialFrom) ? officialFrom : null,
                 };
-            }).Where(entry => entry.Website || entry.LiveTimingOff).OrderBy(entry => entry.FacilityId).ToList(),
+            }).Where(entry => entry.Website || entry.LiveTimingOff || entry.OfficialFromUtc is not null).OrderBy(entry => entry.FacilityId).ToList(),
         };
     }
 

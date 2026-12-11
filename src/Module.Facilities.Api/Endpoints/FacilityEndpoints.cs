@@ -79,6 +79,7 @@ internal static class FacilityEndpoints
                             Name = f.Name,
                             TimeZone = f.TimeZone,
                             LiveTiming = f.LiveTiming,
+                            OpeningDate = f.OpeningDate,
                             Layouts = f.Layouts.Select(l => l.Id).ToList()
                         }).ToListAsync(cancellationToken);
         await WithCurrentSportAsync(storage, clock, facilities, cancellationToken);
@@ -104,13 +105,14 @@ internal static class FacilityEndpoints
         if (!await FacilityAccess.ManagesAsync(user, access, null, cancellationToken))
             return FacilityAccess.Forbidden("Creating a facility needs facility.manage on the platform.");
         if (Invalid(request) is { } problem) return problem;
-        var facility = new Facility { Id = Guid.NewGuid(), Name = request.Name.Trim(), TimeZone = request.TimeZone.Trim(), LiveTiming = request.LiveTiming ?? true };
+        var facility = new Facility { Id = Guid.NewGuid(), Name = request.Name.Trim(), TimeZone = request.TimeZone.Trim(), LiveTiming = request.LiveTiming ?? true,
+            OpeningDate = request.OpeningDate };
         storage.Add(facility);
         // A new facility starts as track cycling for all time; admins date other sports with the sport endpoint.
         var sport = FacilitySportService.Initial(facility.Id);
         storage.Add(sport);
         await storage.SaveChangesAsync(cancellationToken);
-        if (!facility.LiveTiming) await FacilityVisibilityCache.EvictAsync(cache, logger);
+        if (!facility.LiveTiming || facility.OpeningDate is not null) await FacilityVisibilityCache.EvictAsync(cache, logger);
         return TypedResults.Created($"/api/facilities/facility/{facility.Id}", ToDto(facility, sport.Sport));
     }
 
@@ -125,14 +127,18 @@ internal static class FacilityEndpoints
         if (facility is null) return TypedResults.NotFound();
         if (Invalid(request) is { } problem) return problem;
         facility.Name = request.Name.Trim();
+        // The official start follows the opening date and the zone it is read in.
+        var openingChanged = facility.OpeningDate != request.OpeningDate ||
+            request.OpeningDate is not null && facility.TimeZone != request.TimeZone.Trim();
         facility.TimeZone = request.TimeZone.Trim();
+        facility.OpeningDate = request.OpeningDate;
         var liveTiming = request.LiveTiming ?? facility.LiveTiming;
         var liveTimingChanged = facility.LiveTiming != liveTiming;
         facility.LiveTiming = liveTiming;
         await storage.SaveChangesAsync(cancellationToken);
         await FacilitiesOutputCache.InvalidateRelationshipsWithOperationsAsync(cache, output, logger, invalidation);
-        // Live streams read the switch from the visibility snapshot.
-        if (liveTimingChanged) await FacilityVisibilityCache.EvictAsync(cache, logger);
+        // Live streams read the switch, and public statistics the official start, from the visibility snapshot.
+        if (liveTimingChanged || openingChanged) await FacilityVisibilityCache.EvictAsync(cache, logger);
         return TypedResults.Ok(await ToDtoAsync(storage, clock, facility, cancellationToken));
     }
 
@@ -142,6 +148,7 @@ internal static class FacilityEndpoints
         Name = facility.Name,
         TimeZone = facility.TimeZone,
         LiveTiming = facility.LiveTiming,
+        OpeningDate = facility.OpeningDate,
         CurrentSport = currentSport,
         Layouts = facility.Layouts.Select(layout => layout.Id).ToList()
     };
@@ -162,6 +169,7 @@ internal static class FacilityEndpoints
         string.IsNullOrWhiteSpace(request.Name) ? TypedResults.Problem(detail: "Facility name is required.", statusCode: 400)
         : string.IsNullOrWhiteSpace(request.TimeZone) ? TypedResults.Problem(detail: "Facility time zone is required.", statusCode: 400)
         : !FacilityTimeZone.IsValid(request.TimeZone.Trim()) ? TypedResults.Problem(detail: "Facility time zone must be an IANA time zone id, for example Europe/Oslo.", statusCode: 400)
+        : !FacilityOpening.IsValid(request.OpeningDate) ? TypedResults.Problem(detail: "Facility opening date must be between 2000-01-01 and 2100-12-31.", statusCode: 400)
         : null;
 
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteFacility(Guid id, FacilityDbContext storage, IAdministrationReferences references,

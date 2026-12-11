@@ -82,8 +82,8 @@ internal static class HallOfFameEndpoints
 
     private static async Task<Results<Ok<HallOfFameDTO>, ValidationProblem, ProblemHttpResult>> Get(
         HttpContext http, StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
-        ILoggerFactory loggerFactory, FacilityGate gate, FacilityLaps laps, FacilitySports sports, CancellationToken cancellationToken,
-        string? category = null, string? facilityId = null, string? sport = null, string? gender = null, string? ageGroup = null)
+        ILoggerFactory loggerFactory, FacilityGate gate, OfficialStartGate official, FacilityLaps laps, FacilitySports sports,
+        CancellationToken cancellationToken, string? category = null, string? facilityId = null, string? sport = null, string? gender = null, string? ageGroup = null)
     {
         http.Response.Headers.CacheControl = "no-store";
         var duplicates = http.Request.Query.Where(pair => pair.Value.Count != 1)
@@ -114,9 +114,11 @@ internal static class HallOfFameEndpoints
                 facilities = FacilityScope.Of(await sports.OfSportAsync(selected, visible.Visible, DateTime.UtcNow, cancellationToken));
                 scope = $"all:{facilities.Fingerprint}";
             }
+            // Times ridden before a facility's opening never rank (owner decision 2026-12-11: for every caller).
+            var starts = await official.StartsAsync(storage, cancellationToken);
             snapshot = await PublicLeaderboardCache.GetOrComputeAsync(cache, configuration,
-                $"hall-of-fame:{selected}:{request.Category}:{scope}{RankingFilter.Of(request).CacheKey}",
-                token => ComputeAsync(storage, laps, request, selected, facilities, logger, token), cancellationToken);
+                $"hall-of-fame:{selected}:{request.Category}:{scope}{RankingFilter.Of(request).CacheKey}{starts.Fingerprint}",
+                token => ComputeAsync(storage, laps, request, selected, facilities, starts, logger, token), cancellationToken);
         }
         catch (FacilityLapsUnavailableException exception)
         {
@@ -132,7 +134,8 @@ internal static class HallOfFameEndpoints
     }
 
     private static async Task<HallOfFameSnapshot> ComputeAsync(StatisticsDbContext storage, FacilityLaps laps,
-        HallOfFameRequest request, SportType sport, FacilityScope facilities, ILogger logger, CancellationToken cancellationToken)
+        HallOfFameRequest request, SportType sport, FacilityScope facilities, OfficialStarts official, ILogger logger,
+        CancellationToken cancellationToken)
     {
         // The lap categories take each facility's lap from its layout; the others rank the item carrying the slug.
         StatisticsItem item;
@@ -156,10 +159,10 @@ internal static class HallOfFameEndpoints
             entry.StatisticsItem.Id == itemId && entry.IsValid));
         if (request.FacilityId.HasValue)
             entries = entries.Where(entry => entry.Facility.Id == request.FacilityId.Value);
-        entries = entries.Visible(facilities);
+        entries = official.Official(entries.Visible(facilities));
 
         if (request.Category == HallOfFameQuery.LapsCategory)
-            return await ComputeLapsAsync(storage, entries, item, request.FacilityId, facilities, ranking, logger, cancellationToken);
+            return await ComputeLapsAsync(storage, entries, item, request.FacilityId, facilities, official, ranking, logger, cancellationToken);
 
         // Correlated LIMIT 1 probes, never a window over every entry of the item (what GroupBy(...).First() or
         // SelectMany(...Take(1)) over the entries translate to), which reads and sorts the item's whole history on every
@@ -169,7 +172,7 @@ internal static class HallOfFameEndpoints
         List<HallOfFameTimeRow> times;
         if (request.Category == HallOfFameQuery.LapCategory && !request.FacilityId.HasValue)
         {
-            var probe = await SpeedProbeAsync(storage, item.Key, facilities, ranking, cancellationToken);
+            var probe = await SpeedProbeAsync(storage, item.Key, facilities, official, ranking, cancellationToken);
             if (probe is null) return new HallOfFameSnapshot { IsAvailable = true, Times = [] };
             times = await storage.Set<StatisticsEntry>().AsNoTracking().Where(entry => probe.Contains(entry.Id))
                 .OrderByDescending(entry => entry.Speed).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
@@ -185,7 +188,7 @@ internal static class HallOfFameEndpoints
         }
         else
         {
-            times = (await RiderBest.PerRiderAsync(storage, itemId, request.FacilityId, facilities, HallOfFameQuery.Limit,
+            times = (await RiderBest.PerRiderAsync(storage, itemId, request.FacilityId, facilities, official, HallOfFameQuery.Limit,
                     cancellationToken, excludeDernyPaced: true, ranking: ranking))
                 .Select(best => new HallOfFameTimeRow
                 {
@@ -206,12 +209,13 @@ internal static class HallOfFameEndpoints
     /// of laps). Returns null when no facility is visible.
     /// </summary>
     private static async Task<IQueryable<Guid?>?> SpeedProbeAsync(StatisticsDbContext storage, int itemKey,
-        FacilityScope facilities, RankingFilter ranking, CancellationToken cancellationToken)
+        FacilityScope facilities, OfficialStarts official, RankingFilter ranking, CancellationToken cancellationToken)
     {
-        // Hall of Fame times never include derny-paced entries (lap totals still count them).
-        var entries = storage.Set<StatisticsEntry>().AsNoTracking().Where(entry =>
+        // Hall of Fame times never include derny-paced entries (lap totals still count them) nor times ridden before a
+        // facility's opening (a residual filter on the probe, like the facility keys below).
+        var entries = official.Official(storage.Set<StatisticsEntry>().AsNoTracking().Where(entry =>
             entry.StatisticsItemKey == itemKey && entry.IsValid && !entry.DernyPaced &&
-            entry.Speed > 0 && entry.Speed <= double.MaxValue);
+            entry.Speed > 0 && entry.Speed <= double.MaxValue));
         if (facilities.Visible is { } visible)
         {
             var ids = visible.ToList();
@@ -247,9 +251,9 @@ internal static class HallOfFameEndpoints
     /// </summary>
     private static async Task<HallOfFameSnapshot> ComputeLapsAsync(StatisticsDbContext storage,
         IQueryable<StatisticsEntry> entries, StatisticsItem item, Guid? facilityId, FacilityScope facilities,
-        RankingFilter ranking, ILogger logger, CancellationToken cancellationToken)
+        OfficialStarts official, RankingFilter ranking, ILogger logger, CancellationToken cancellationToken)
     {
-        var totals = await LapDistance.AllTimePerProfileAsync(storage, entries, item, facilityId, facilities, cancellationToken, ranking);
+        var totals = await LapDistance.AllTimePerProfileAsync(storage, entries, item, facilityId, facilities, official, cancellationToken, ranking);
         if (totals.Any(row => row.Uncountable != 0))
         {
             logger.LogWarning("Lap entries have missing or invalid distance snapshots.");

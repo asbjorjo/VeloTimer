@@ -216,9 +216,10 @@ public sealed class DisplaySettingsBrowserHostTests
         {
             nameof(IInfrastructureAdministrationService.GetFacilitiesAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilityDTO>)
             [
-                new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = FacilityId, Name = "Harness Arena", LiveTiming = !LiveTimingOff, Layouts = [Guid.NewGuid(), Guid.NewGuid()] },
+                new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = FacilityId, Name = "Harness Arena", LiveTiming = !LiveTimingOff,
+                    OpeningDate = new DateOnly(2025, 9, 1), Layouts = [Guid.NewGuid(), Guid.NewGuid()] },
                 new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = SecondFacilityId, Name = "Harness Ice Hall",
-                    CurrentSport = VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating }
+                    OpeningDate = new DateOnly(2027, 1, 15), CurrentSport = VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating }
             ],
             nameof(IInfrastructureAdministrationService.GetFacilityVisibilityAsync) => new VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot
             {
