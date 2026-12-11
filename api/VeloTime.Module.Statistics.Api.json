@@ -1029,6 +1029,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1129,6 +1136,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1204,6 +1218,13 @@
           },
           {
             "name": "measure",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
             "in": "query",
             "schema": {
               "type": "string"
@@ -2605,7 +2626,7 @@
         "tags": [
           "RiderSessions"
         ],
-        "summary": "Get the signed-in rider's date of birth and gender category for rankings; both null when unset",
+        "summary": "Get the signed-in rider's date of birth and gender category for rankings (both null when unset) and the birthday flag switch",
         "operationId": "GetOwnRankingProfile",
         "responses": {
           "200": {
@@ -2635,7 +2656,7 @@
         "tags": [
           "RiderSessions"
         ],
-        "summary": "Replace the signed-in rider's date of birth and gender category for rankings; null clears a value",
+        "summary": "Replace the signed-in rider's date of birth, gender category and birthday flag switch; null clears a value",
         "operationId": "SaveOwnRankingProfile",
         "requestBody": {
           "content": {
@@ -5382,6 +5403,10 @@
           "totalDistanceMetres": {
             "type": "number",
             "format": "double"
+          },
+          "isBirthday": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -5444,6 +5469,14 @@
               "type": "string"
             }
           },
+          "isBirthday": {
+            "type": "boolean",
+            "default": false
+          },
+          "isBestOfDay": {
+            "type": "boolean",
+            "default": false
+          },
           "intermediates": {
             "type": "array",
             "items": {
@@ -5499,6 +5532,10 @@
           "timeEnd": {
             "type": "string",
             "format": "date-time"
+          },
+          "isBirthday": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -5731,6 +5768,10 @@
               "null",
               "string"
             ]
+          },
+          "showBirthday": {
+            "type": "boolean",
+            "default": true
           }
         }
       },

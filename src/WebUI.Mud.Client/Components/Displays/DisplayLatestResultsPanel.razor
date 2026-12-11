@@ -4,7 +4,7 @@
 @* Newest results first: rider, then the configured columns in order. The split column shows a Multi item's splits or
    a Simple item's intermediate times (time from the start), and is left out when no row has either. When every row's
    intermediate times are at the same distances, the header names them ("100 m"). Rows newer than the panel's
-   highlight window are marked. Rows that do not fit are cut. *@
+   highlight window are marked, and so is the day's best time. Rows that do not fit are cut. *@
 @if (Data.Rows.Count == 0)
 {
     <p class="vt-display-panel-status" role="status">@Format["ScreenNoResults"]</p>
@@ -22,8 +22,9 @@ else
         <div class="vt-display-rows" role="rowgroup">
             @foreach (var row in Data.Rows)
             {
-                <div class="vt-display-row@(row.IsNew ? " vt-display-row-new" : "")" role="row" data-new="@(row.IsNew ? "true" : null)">
-                    <span class="vt-display-cell vt-display-cell-name" role="cell">@row.ProfileName</span>
+                <div class="@RowClass(row)" role="row"
+                     data-new="@(row.IsNew ? "true" : null)" data-best="@(row.IsBestOfDay ? "true" : null)">
+                    <DisplayRiderName Name="@row.ProfileName" Format="Format" IsBirthday="row.IsBirthday" IsBestOfDay="row.IsBestOfDay" />
                     @foreach (var column in Columns)
                     {
                         <span class="vt-display-cell vt-display-cell-@DisplayFormat.Code(column)" role="cell">@Value(row, column)</span>
@@ -49,6 +50,9 @@ else
             .Where(column => Enum.IsDefined(column) && (column != DisplayResultColumn.Split || hasSplits)).Distinct().ToArray();
         IntermediateHeader = SharedIntermediateDistances();
     }
+
+    private static string RowClass(DisplayLatestResultRowDTO row) =>
+        "vt-display-row" + (row.IsNew ? " vt-display-row-new" : "") + (row.IsBestOfDay ? " vt-display-row-best" : "");
 
     /// <summary>The intermediate distances ("100 m"), when every row with a split shows intermediate times at the same
     /// known distances; otherwise null and the generic split header.</summary>

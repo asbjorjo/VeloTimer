@@ -4,10 +4,25 @@
     {
       "date": "2026-12-11",
       "title": {
-        "en": "Sign-in pages in VeloTime colours, and intermediate times",
-        "nb": "Innloggingssidene i VeloTime-farger, og mellomtider"
+        "en": "Birthdays and the day's best on info screens, intermediate times, opening dates and new sign-in pages",
+        "nb": "Bursdager og dagens beste på infoskjermer, mellomtider, åpningsdatoer og nye innloggingssider"
       },
       "items": [
+        {
+          "audience": "riders",
+          "en": "If you have added your date of birth, info screens show a cake next to your name on your birthday. They never show the date or your age. You can turn it off under Account, Privacy.",
+          "nb": "Har du lagt inn fødselsdatoen din, viser infoskjermene en kake ved navnet ditt på bursdagen din. De viser aldri datoen eller alderen din. Du kan slå det av under Konto, Personvern."
+        },
+        {
+          "audience": "everyone",
+          "en": "Latest results on info screens now mark the fastest time of the day with a gold star.",
+          "nb": "Siste resultater på infoskjermer merker nå dagens raskeste tid med en gullstjerne."
+        },
+        {
+          "audience": "admins",
+          "en": "Turn off the day's best mark per latest results panel in the info screen editor.",
+          "nb": "Du kan slå av merket for dagens beste for hvert panel med siste resultater i infoskjermredigereren."
+        },
         {
           "audience": "admins",
           "en": "Facilities can have an opening date, under Admin, Facilities, Edit facility. Times ridden before it, such as training and test days, still show in riders' own sessions and personal bests, for their coaches and in admin pages, but stay out of the Hall of Fame, results, Today and info screens.",

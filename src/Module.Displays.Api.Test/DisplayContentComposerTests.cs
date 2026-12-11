@@ -85,6 +85,30 @@ public sealed class DisplayContentComposerTests
     }
 
     [Fact]
+    public async Task BirthdayAndBestOfDayFlagsFollowStatisticsInTheDisplaysZone()
+    {
+        fake.Latest.Add(new
+        {
+            id = Guid.Parse("0e100000-0000-4000-8000-000000000003"), profileName = "Cake", duration = "00:00:11", speedMetresPerSecond = 18.2,
+            distanceMetres = 200.0, timeEnd = Now.AddMinutes(-1), splitDurations = Array.Empty<string>(), isBirthday = true, isBestOfDay = true
+        });
+        var shown = Saved(Normalised(Draft(Page(DisplayPageLayout.TwoColumns,
+            Panel(0, DisplayPanelKind.LatestResults, new(ItemId: FakeDependencies.Item200)),
+            Panel(1, DisplayPanelKind.LatestResults, new(ItemId: FakeDependencies.Item200, HideBestOfDay: true))))));
+        Assert.Null(shown.Pages[0].Panels[0].Settings.HideBestOfDay);
+        Assert.True(shown.Pages[0].Panels[1].Settings.HideBestOfDay);
+
+        var content = await Composer().ComposeAsync(shown);
+
+        Assert.All(fake.Calls("latest"), call => Assert.Equal("Europe/Oslo", HttpUtility.ParseQueryString(call.Query)["timeZone"]));
+        var marked = Assert.Single(content.Pages[0].Panels[0].LatestResults!.Rows);
+        Assert.Equal((true, true), (marked.IsBirthday, marked.IsBestOfDay));
+        // The panel switch hides only the day's best; the birthday stays.
+        var hidden = Assert.Single(content.Pages[0].Panels[1].LatestResults!.Rows);
+        Assert.Equal((true, false), (hidden.IsBirthday, hidden.IsBestOfDay));
+    }
+
+    [Fact]
     public async Task CarriesTheFacilitySport()
     {
         SeedLatest();

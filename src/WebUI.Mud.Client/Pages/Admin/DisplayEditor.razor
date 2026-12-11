@@ -420,6 +420,8 @@
                         {
                             <MudNumericField T="int?" @bind-Value="panel.HighlightSeconds" Label="@L["DisplaysHighlightSeconds"]" Variant="Variant.Outlined" Min="0" Max="DisplayLimits.MaximumHighlightSeconds"
                                              HelperText="@L["DisplaysHighlightHelp"]" Error="@PanelHas("settings.highlightSeconds")" ErrorText="@PanelErr("settings.highlightSeconds")" />
+                            <MudSwitch T="bool" @bind-Value="panel.ShowBestOfDay" Color="Color.Primary" Label="@L["DisplaysShowBestOfDay"]" data-testid="display-show-best-of-day" />
+                            <MudText Typo="Typo.caption" Class="vt-muted">@L["DisplaysShowBestOfDayHelp"]</MudText>
                         }
                         @if (panel.Kind == DisplayPanelKind.LapTotals)
                         {

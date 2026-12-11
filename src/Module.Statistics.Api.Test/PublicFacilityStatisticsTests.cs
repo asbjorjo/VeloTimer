@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 
@@ -654,6 +655,109 @@ public sealed class PublicFacilityStatisticsTests
     }
 
     // ---- helpers ----
+
+    // ---- birthday and best-of-day flags (issue #406) ----
+
+    [Fact]
+    public async Task Highlights_FlagBirthdaysAndTheDaysBestInTheRequestedZone() => await AssertHighlights(false);
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task PostgreSql_Highlights_FlagBirthdaysAndTheDaysBestInTheRequestedZone() => await AssertHighlights(true);
+
+    private static async Task AssertHighlights(bool postgres)
+    {
+        // 22:30 UTC on 15 June is 00:30 on 16 June in Oslo (CEST): "today" there is [15 June 22:00Z, 16 June 22:00Z).
+        var now = new DateTime(2026, 6, 15, 22, 30, 0, DateTimeKind.Utc);
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres, services =>
+        {
+            foreach (var clock in services.Where(service => service.ServiceType == typeof(TimeProvider)).ToArray())
+                services.Remove(clock);
+            services.AddSingleton<TimeProvider>(new FixedClock(now));
+        });
+        var config = Config("200m");
+        var lap = Config("Lap");
+        var birthday = Profile("Birthday");
+        birthday.BirthDate = new DateOnly(1990, 6, 16);
+        var optedOut = Profile("Opted out");
+        optedOut.BirthDate = new DateOnly(1985, 6, 16);
+        optedOut.ShowBirthday = false;
+        var utcBirthday = Profile("UTC birthday");
+        utcBirthday.BirthDate = new DateOnly(1992, 6, 15);
+        var leapling = Profile("Leapling");
+        leapling.BirthDate = new DateOnly(2000, 2, 29);
+        Guid yesterdayFast = Guid.NewGuid(), todayBest = Guid.NewGuid(), todaySlow = Guid.NewGuid(), pacedFaster = Guid.NewGuid(),
+            todayTie = Guid.NewGuid();
+        var entries = new[]
+        {
+            // Faster, but ridden at 23:50 on 15 June in Oslo: yesterday there.
+            Entry(config, utcBirthday, 10, now.AddMinutes(-40), id: yesterdayFast),
+            Entry(config, birthday, 12, now.AddMinutes(-25), id: todayBest),
+            Entry(config, optedOut, 14, now.AddMinutes(-20), id: todaySlow),
+            Entry(config, leapling, 11, now.AddMinutes(-15), id: pacedFaster),
+            Entry(config, optedOut, 12, now.AddMinutes(-10), id: todayTie),
+            Entry(lap, birthday, 20, now.AddMinutes(-5), distance: 250),
+            Entry(lap, optedOut, 20, now.AddMinutes(-4), distance: 250),
+        };
+        entries[3].DernyPaced = true;
+        await host.SeedAsync(entries.Cast<object>().ToArray());
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        const string oslo = "&timeZone=Europe%2FOslo";
+
+        // Without a zone nothing is flagged.
+        var plain = (await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, ""))).Entries;
+        Assert.All(plain, entry => Assert.False(entry.IsBirthday || entry.IsBestOfDay));
+
+        var latest = (await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, oslo))).Entries.ToDictionary(e => e.Id);
+        // Only the rider whose birthday it is in Oslo and who shows the flag; the UTC-date birthday is yesterday there.
+        Assert.True(latest[todayBest].IsBirthday);
+        Assert.False(latest[todaySlow].IsBirthday);
+        Assert.False(latest[yesterdayFast].IsBirthday);
+        Assert.False(latest[pacedFaster].IsBirthday);
+        // The paced 11 s is today's best; yesterday's 10 s does not count.
+        Assert.Equal([pacedFaster], latest.Values.Where(e => e.IsBestOfDay).Select(e => e.Id));
+        // Without derny-paced times the 12 s pair ties for the day's best.
+        var unpaced = (await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, oslo + "&excludeDernyPaced=true"))).Entries;
+        Assert.Equal(new[] { todayBest, todayTie }.Order(), unpaced.Where(e => e.IsBestOfDay).Select(e => e.Id).Order());
+        // A threshold hides rows but does not change which time is the day's best.
+        var slower = (await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, oslo + "&durationAbove=11.5"))).Entries;
+        Assert.DoesNotContain(slower, e => e.IsBestOfDay);
+
+        var board = (await Get<PublicLeaderboardDTO>(client, Leaderboard(config.StatisticsItemId, oslo))).Rows;
+        Assert.Equal(["Birthday"], board.Where(row => row.IsBirthday).Select(row => row.ProfileName));
+        var totals = (await Get<PublicLapTotalsDTO>(client, LapTotals(oslo.TrimStart('&')))).Rows;
+        Assert.Equal(["Birthday"], totals.Where(row => row.IsBirthday).Select(row => row.ProfileName));
+
+        // The rider's switch applies to cached boards at once; a private rider is never flagged.
+        await host.MutateAsync(async storage =>
+            (await storage.Set<StatsProfile>().SingleAsync(profile => profile.UserId == birthday.UserId)).ShowBirthday = false);
+        Assert.DoesNotContain((await Get<PublicLeaderboardDTO>(client, Leaderboard(config.StatisticsItemId, oslo))).Rows, row => row.IsBirthday);
+
+        Assert.Equal(HttpStatusCode.BadRequest, await Status(client, Latest(config.StatisticsItemId, "&timeZone=Mars%2FOlympus")));
+        Assert.Equal(HttpStatusCode.BadRequest, await Status(client, Leaderboard(config.StatisticsItemId, "&timeZone=")));
+    }
+
+    [Fact]
+    public async Task Highlights_LeaplingsCelebrateOn28FebruaryInOtherYears()
+    {
+        var now = new DateTime(2027, 2, 28, 12, 0, 0, DateTimeKind.Utc);
+        await using var host = await PublicStatisticsTestHost.CreateAsync(false, services =>
+        {
+            foreach (var clock in services.Where(service => service.ServiceType == typeof(TimeProvider)).ToArray())
+                services.Remove(clock);
+            services.AddSingleton<TimeProvider>(new FixedClock(now));
+        });
+        var config = Config("200m");
+        var leapling = Profile("Leapling");
+        leapling.BirthDate = new DateOnly(2000, 2, 29);
+        await host.SeedAsync(Entry(config, leapling, 12, now.AddMinutes(-1)));
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        Assert.True((await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, "&timeZone=UTC"))).Entries.Single().IsBirthday);
+    }
+
+    private sealed class FixedClock(DateTime utc) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(utc);
+    }
 
     private static string Latest(Guid item, string query) =>
         PublicFacilityStatisticsQuery.LatestPath(Facility) + "?itemId=" + item.ToString("D") + query;

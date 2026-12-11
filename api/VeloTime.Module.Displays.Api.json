@@ -1768,6 +1768,10 @@
               "string"
             ],
             "format": "double"
+          },
+          "isBirthday": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -1825,6 +1829,14 @@
           },
           "isNew": {
             "type": "boolean"
+          },
+          "isBirthday": {
+            "type": "boolean",
+            "default": false
+          },
+          "isBestOfDay": {
+            "type": "boolean",
+            "default": false
           },
           "intermediates": {
             "type": "array",
@@ -1903,6 +1915,10 @@
           "timeEndUtc": {
             "type": "string",
             "format": "date-time"
+          },
+          "isBirthday": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -2149,6 +2165,12 @@
             ]
           },
           "excludeDernyPaced": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "hideBestOfDay": {
             "type": [
               "null",
               "boolean"
