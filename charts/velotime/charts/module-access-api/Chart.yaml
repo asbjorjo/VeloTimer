@@ -6,5 +6,5 @@ version: 0.1.0
 appVersion: "2.1.0-alpha.94"
 dependencies:
   - name: velotime-library
-    version: 0.2.2
+    version: 0.2.3
     repository: "file://../../../velotime-library"
