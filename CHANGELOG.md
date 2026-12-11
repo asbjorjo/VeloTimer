@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.7.0-alpha.7"></a>
+## [2.7.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.7) (2026-12-11)
+
+### Features
+
+* **platform:** link the sign-in brand home and show the Strava logo ([#420](https://www.github.com/asbjorjo/VeloTimer/issues/420)) ([8365549](https://www.github.com/asbjorjo/VeloTimer/commit/83655496f98d1de6a35dd4e2b3b7f80d7066ff86))
+
 <a name="2.7.0-alpha.6"></a>
 ## [2.7.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.6) (2026-12-11)
 
