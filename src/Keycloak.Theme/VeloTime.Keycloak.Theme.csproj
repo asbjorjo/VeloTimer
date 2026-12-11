@@ -6,7 +6,7 @@
        /opt/keycloak/themes/velotime and Keycloak's own entrypoint. See README.md. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Version>2.7.0-alpha.5</Version>
+    <Version>2.7.0-alpha.6</Version>
     <KeycloakVersion>26.8.1</KeycloakVersion>
     <IsPackable>false</IsPackable>
     <IsPublishable>true</IsPublishable>
@@ -41,7 +41,7 @@
   </ItemGroup>
 
   <Target Name="CopyKeycloakThemeForDevelopment" AfterTargets="Build">
-    <Copy SourceFiles="@(KeycloakTheme)" DestinationFiles="@(KeycloakTheme->'$(KeycloakThemeDevDirectory)%(ThemePath)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(KeycloakTheme)" DestinationFiles="@(KeycloakTheme-&gt;'$(KeycloakThemeDevDirectory)%(ThemePath)')" SkipUnchangedFiles="true" />
   </Target>
 
 </Project>

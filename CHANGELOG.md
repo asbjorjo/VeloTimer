@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.7.0-alpha.6"></a>
+## [2.7.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.6) (2026-12-11)
+
+### Features
+
+* **platform:** style the Keycloak sign-in pages as VeloTime ([#419](https://www.github.com/asbjorjo/VeloTimer/issues/419)) ([4363bbc](https://www.github.com/asbjorjo/VeloTimer/commit/4363bbc55479fcfe184a39a2823b9ef9ac5da992))
+
 <a name="2.7.0-alpha.5"></a>
 ## [2.7.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.0-alpha.5) (2026-12-10)
 
