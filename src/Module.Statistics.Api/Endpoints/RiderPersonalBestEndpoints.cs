@@ -164,6 +164,9 @@ internal static class RiderPersonalBestEndpoints
             .OrderBy(best => best.RankBySpeed ? 0 : 1).ThenBy(best => best.ItemDistanceMetres)
             .ThenBy(best => best.Name, StringComparer.Ordinal).ThenBy(best => best.StatisticsItemId)
             .ToList();
+        var intermediates = await IntermediateTimes.ForEntriesAsync(storage, bests.Select(best => best.Best.EntryId).ToArray(), cancellationToken);
+        bests = bests.Select(best => intermediates.TryGetValue(best.Best.EntryId, out var times)
+            ? best with { Best = best.Best with { Intermediates = times } } : best).ToList();
         return new RiderPersonalBestsDTO(bests, lapCount, lapDistance);
     }
 
@@ -192,7 +195,10 @@ internal static class RiderPersonalBestEndpoints
             candidates.AddRange((await Results(storage.Set<StatisticsEntry>().AsNoTracking().Where(entry => ids.Contains(entry.Id)))
                 .ToListAsync(cancellationToken)).Select(row => row.Result));
         }
-        return TypedResults.Ok(new RiderItemTopResultsDTO(statisticsItemId, bySpeed, Distinct(Ranked(candidates, bySpeed), limit)));
+        var top = Distinct(Ranked(candidates, bySpeed), limit);
+        var intermediates = await IntermediateTimes.ForEntriesAsync(storage, top.Select(result => result.EntryId).ToArray(), cancellationToken);
+        return TypedResults.Ok(new RiderItemTopResultsDTO(statisticsItemId, bySpeed, top.Select(result =>
+            intermediates.TryGetValue(result.EntryId, out var times) ? result with { Intermediates = times } : result).ToList()));
     }
 
     /// <summary>Best first: shortest time for fixed distances, fastest for course-layout items whose length varies.</summary>

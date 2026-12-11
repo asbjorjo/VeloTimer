@@ -2080,4 +2080,7 @@
   <data name="ProfileVisibilityPrivate" xml:space="preserve"><value>Du er skjult i offentlig statistikk. Der et navn trengs, vises du som «Privat rytter».</value></data>
   <data name="ProfileVisibilityLoadFailed" xml:space="preserve"><value>Innstillingen for offentlig statistikk kunne ikke lastes.</value></data>
   <data name="ProfileVisibilitySaveFailed" xml:space="preserve"><value>Innstillingen for offentlig statistikk kunne ikke lagres. Prøv igjen.</value></data>
+  <data name="IntermediateTimes" xml:space="preserve"><value>Mellomtider</value></data>
+  <data name="IntermediateTimesHelp" xml:space="preserve"><value>Vis tiden fra start ved disse punktene i hvert resultat, for eksempel 100 m-streken på en 200 m. Gjelder bare visning: endringer gjelder alle resultater med en gang og beregner ingenting på nytt.</value></data>
+  <data name="IntermediateTimesSummary" xml:space="preserve"><value>Mellomtider: {0}</value></data>
 </root>

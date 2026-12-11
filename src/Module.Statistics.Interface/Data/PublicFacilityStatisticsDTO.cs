@@ -19,7 +19,12 @@ public sealed record PublicLatestEntryDTO(
     DateTimeOffset TimeEnd,
     IReadOnlyList<TimeSpan> SplitDurations,
     bool IsBirthday = false,
-    bool IsBestOfDay = false);
+    bool IsBestOfDay = false)
+{
+    /// <summary>Intermediate times inside the result, in passing order (see <see cref="StatisticsIntermediateTimeDTO"/>).
+    /// Empty when the configuration has no intermediate course points or the result passed none of them.</summary>
+    public IReadOnlyList<StatisticsIntermediateTimeDTO> Intermediates { get; init; } = [];
+}
 
 /// <summary>Newest entries first (TimeEnd, then entry ID, both descending).</summary>
 public sealed record PublicLatestEntriesDTO(IReadOnlyList<PublicLatestEntryDTO> Entries);

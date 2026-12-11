@@ -174,11 +174,13 @@ public class StatisticsDbContext : BaseDbContext
                 .OnDelete(DeleteBehavior.ClientNoAction);
             e.HasIndex(s => new { s.StatisticsItemId, s.CoursePointStart, s.CoursePointEnd });
             e.Property(s => s.RequiredCoursePointIds).IsRequired();
+            e.Property(s => s.IntermediateCoursePointIds).IsRequired();
             // Existing Simple rows read All, the behaviour before the match existed.
             e.Property(s => s.RequiredCoursePointsMatch).HasDefaultValue(StatisticsRequiredPointsMatch.All);
             if (Database.IsNpgsql())
             {
                 e.Property(s => s.RequiredCoursePointIds).HasDefaultValue(Array.Empty<Guid>());
+                e.Property(s => s.IntermediateCoursePointIds).HasDefaultValue(Array.Empty<Guid>());
             }
 
         });

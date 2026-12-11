@@ -1675,6 +1675,28 @@
         ],
         "type": "string"
       },
+      "DisplayIntermediateTimeDTO": {
+        "required": [
+          "distanceMetres",
+          "elapsed"
+        ],
+        "type": "object",
+        "properties": {
+          "distanceMetres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "elapsed": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          }
+        }
+      },
       "DisplayLanguage": {
         "enum": [
           "en",
@@ -1815,6 +1837,12 @@
           "isBestOfDay": {
             "type": "boolean",
             "default": false
+          },
+          "intermediates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayIntermediateTimeDTO"
+            }
           }
         }
       },

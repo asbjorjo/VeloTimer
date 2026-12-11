@@ -80,7 +80,12 @@ public sealed record RiderSessionEntryDTO(
     double? DistanceMetres,
     bool IsValid,
     StatisticsEntryInvalidReason? InvalidReason,
-    bool DernyPaced = false);
+    bool DernyPaced = false)
+{
+    /// <summary>Intermediate times inside the result, in passing order (see <see cref="StatisticsIntermediateTimeDTO"/>).
+    /// Empty when the configuration has no intermediate course points or the result passed none of them.</summary>
+    public IReadOnlyList<StatisticsIntermediateTimeDTO> Intermediates { get; init; } = [];
+}
 
 /// <summary>The session's samples in time order; Truncated means the session had more than the limit.</summary>
 public sealed record RiderSessionSamplesDTO(IReadOnlyList<RiderSessionSampleDTO> Samples, bool Truncated);

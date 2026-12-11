@@ -25,6 +25,7 @@ internal sealed class StatisticsConfigurationSnapshot
     public Guid? RequiredCourseLayoutId { get; set; }
     public Guid[]? RequiredCoursePointIds { get; set; }
     public Contracts.StatisticsRequiredPointsMatch RequiredCoursePointsMatch { get; set; }
+    public Guid[]? IntermediateCoursePointIds { get; set; }
 
     public static StatisticsConfigurationSnapshot From(Contracts.StatisticsConfigurationDTO config) => new()
     {
@@ -35,7 +36,8 @@ internal sealed class StatisticsConfigurationSnapshot
         HasRequiredCoursePoints = config.RequiredCoursePoints is not null,
         RequiredCourseLayoutId = config.RequiredCoursePoints?.CourseLayoutId,
         RequiredCoursePointIds = config.RequiredCoursePoints?.CoursePointIds?.ToArray(),
-        RequiredCoursePointsMatch = config.RequiredCoursePoints?.Match ?? Contracts.StatisticsRequiredPointsMatch.All
+        RequiredCoursePointsMatch = config.RequiredCoursePoints?.Match ?? Contracts.StatisticsRequiredPointsMatch.All,
+        IntermediateCoursePointIds = config.IntermediateCoursePointIds?.ToArray()
     };
 
     public Contracts.StatisticsConfigurationDTO ToContract()
@@ -48,7 +50,8 @@ internal sealed class StatisticsConfigurationSnapshot
             RequiredCoursePoints = HasRequiredCoursePoints
                 ? new(RequiredCourseLayoutId, RequiredCoursePointIds!.ToArray()) { Match = RequiredCoursePointsMatch }
                 : null,
-            SetBestOnly = SetBestOnly
+            SetBestOnly = SetBestOnly,
+            IntermediateCoursePointIds = IntermediateCoursePointIds?.ToArray()
         };
     }
 }

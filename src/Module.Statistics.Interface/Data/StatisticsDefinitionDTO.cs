@@ -103,6 +103,12 @@ public sealed record StatisticsConfigurationDTO(
     /// window of the parent's entries.
     /// </summary>
     public bool? SetBestOnly { get; init; }
+
+    /// <summary>
+    /// Simple only (null for Multi): course points whose passings inside a result show as intermediate times, such as
+    /// the 100 m line of a 200 m. Empty when none are configured. Display only: never versioned or recomputed.
+    /// </summary>
+    public IReadOnlyList<Guid>? IntermediateCoursePointIds { get; init; }
 }
 
 
@@ -132,6 +138,14 @@ public sealed record SaveStatisticsConfigurationRequest(
     /// requests must omit it or set it to null.
     /// </summary>
     public bool? SetBestOnly { get; init; }
+
+    /// <summary>
+    /// Simple only: course points (unique, at the endpoints' facility) whose passings inside a result show as
+    /// intermediate times. On create, omitted or null means none; on update it preserves the current points and an
+    /// empty array clears them. Display only: a change applies to every result at once and recomputes nothing. Multi
+    /// requests must omit it or set it to null.
+    /// </summary>
+    public IReadOnlyList<Guid>? IntermediateCoursePointIds { get; init; }
 
     /// <summary>POST only: UTC instant from which the new configuration counts results. Omitted means all recorded history.</summary>
     public DateTime? ValidFromUtc { get; init; }

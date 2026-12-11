@@ -1270,6 +1270,13 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("course_point_start");
 
+                    b.PrimitiveCollection<Guid[]>("IntermediateCoursePointIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasDefaultValue(new Guid[0])
+                        .HasColumnName("intermediate_course_point_ids");
+
                     b.Property<Guid?>("RequiredCourseLayoutId")
                         .HasColumnType("uuid")
                         .HasColumnName("required_course_layout_id");

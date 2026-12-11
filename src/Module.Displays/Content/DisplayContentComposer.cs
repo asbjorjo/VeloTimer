@@ -254,7 +254,10 @@ public sealed class DisplayContentComposer(
                     return new PanelData(DisplayPanelStatus.Ok, ItemName: itemName, Latest: response.Entries.Select(e =>
                         new DisplayLatestResultRowDTO(e.Id, e.ProfileName, Duration(e.Duration), e.SpeedMetresPerSecond,
                             e.DistanceMetres, e.TimeEnd.ToUniversalTime(), e.SplitDurations.Select(Duration).ToArray(), false,
-                            e.IsBirthday, e.IsBestOfDay)).ToArray());
+                            e.IsBirthday, e.IsBestOfDay)
+                        {
+                            Intermediates = (e.Intermediates ?? []).Select(i => new DisplayIntermediateTimeDTO(i.DistanceMetres, Duration(i.Elapsed))).ToArray()
+                        }).ToArray());
                 }
                 case DisplayPanelKind.Leaderboard:
                 {

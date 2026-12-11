@@ -118,6 +118,14 @@
                         <StatisticsRequiredPointsEditor Draft="_requiredPoints" LayoutId="_layoutId" Path="IntermediatePath"
                                                         PointLabel="RequiredPointName" Loading="_referencesLoading"
                                                         ReferenceError="@_referenceError" Disabled="_busy" />
+                        <MudSelect T="Guid" MultiSelection="true" @bind-SelectedValues="_intermediates" ToStringFunc="RequiredPointName"
+                                   Label="@L["IntermediateTimes"]" HelperText="@L["IntermediateTimesHelp"]" Class="mt-4" Clearable="true"
+                                   Disabled="@(_busy || _referencesLoading || !_layoutId.HasValue || _referenceError is not null)"
+                                   data-testid="statistics-intermediate-points">
+                            @foreach (var point in _points) { <MudSelectItem T="Guid" Value="@point.Id">@PointLabel(point)</MudSelectItem> }
+                            @foreach (var missing in _intermediates.Where(id => !_points.Any(point => point.Id == id)))
+                            { <MudSelectItem T="Guid" Value="@missing">@RequiredPointName(missing)</MudSelectItem> }
+                        </MudSelect>
                         @if (_referenceError is not null && _facilityId.HasValue)
                         {
                             <MudButton OnClick="ReloadReferences" Disabled="@(_busy || _referencesLoading)">@L["Retry"]</MudButton>
@@ -212,6 +220,10 @@ else
                         <MudText Typo="Typo.body2">@L[context.RequiredCoursePoints.Match == StatisticsRequiredPointsMatch.Any && required.Count > 1
                             ? "RequiredPointsSummaryAny" : "RequiredPointsSummary", string.Join(", ", required.Select(RequiredPointName))]</MudText>
                     }
+                    @if (context.IntermediateCoursePointIds is { Count: > 0 } intermediates)
+                    {
+                        <MudText Typo="Typo.body2">@L["IntermediateTimesSummary", string.Join(", ", intermediates.Select(RequiredPointName))]</MudText>
+                    }
                 </MudTd>
             </RowTemplate>
             <RowActions>
@@ -270,6 +282,8 @@ else
         : _distanceMode == StatisticsDistanceMode.Fixed && FixedDistanceValid && float.IsFinite((float)FixedDistance) ? FixedDistance : 0;
     private int _repetitions = 2;
     private bool _setBestOnly;
+    /// <summary>Course points shown as intermediate times; display only, so they never need an effective date.</summary>
+    private IReadOnlyCollection<Guid> _intermediates = [];
     // Effective date (#151): edits apply from now (or all history on create) unless an explicit, non-future instant is chosen.
     private enum EffectiveMode { Now, AllHistory, Date }
     private EffectiveMode _effectiveMode;
@@ -293,7 +307,7 @@ else
     private string FormState => FormSnapshot.Of(_name, _description, _hallOfFameCategory, _sport, _distanceMode, _requireNewFixedDistance, _newFixedDistance,
         _distanceDraft?.Value, _thresholds?.Minimum, _thresholds?.Maximum, _thresholds?.LowerValid, _thresholds?.UpperValid,
         _itemId, _type, _parentId, _repetitions, _setBestOnly, _facilityId, _layoutId, _startId, _endId, _requiredPoints.Selected, _requiredPoints.Match,
-        _effectiveMode, _effectiveDraft.Wall, _effectiveDraft.Offset);
+        string.Join(",", _intermediates.Order()), _effectiveMode, _effectiveDraft.Wall, _effectiveDraft.Offset);
     private bool Dirty => _editing && FormState != _formStart;
     private bool IsConfigurations => Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("admin/statistics/configurations", StringComparison.OrdinalIgnoreCase);
 
@@ -365,6 +379,7 @@ else
         _thresholds = new(null, null, ThresholdDistance, Display);
         _repetitions = 2;
         _setBestOnly = false;
+        _intermediates = [];
         _effectiveDraft = new();
         _layouts = [];
         _points = [];
@@ -406,6 +421,7 @@ else
         _startId = _originalStartId = config.CoursePointStart;
         _endId = _originalEndId = config.CoursePointEnd;
         _requiredPoints = new(config.RequiredCoursePoints);
+        _intermediates = config.IntermediateCoursePointIds?.ToArray() ?? [];
         _layoutId = config.RequiredCoursePoints?.CourseLayoutId;
         _formStart = FormState;
         if (_type != StatisticsConfigurationType.Simple) return;
@@ -518,6 +534,14 @@ else
         _type = type;
         _startId = _endId = _parentId = null;
         _requiredPoints = new();
+        _intermediates = [];
+    }
+
+    /// <summary>The chosen intermediate points in layout order (unknown points last), so the list reads along the course.</summary>
+    private Guid[] IntermediatesInCourseOrder()
+    {
+        var order = _points.Select((point, index) => (point.Id, index)).ToDictionary(pair => pair.Id, pair => pair.index);
+        return _intermediates.Distinct().OrderBy(id => order.GetValueOrDefault(id, int.MaxValue)).ToArray();
     }
 
     private async Task Save()
@@ -571,6 +595,7 @@ else
                     {
                         RequiredCoursePoints = _type == StatisticsConfigurationType.Simple ? _requiredPoints.Replacement(_layoutId) : null,
                         SetBestOnly = _type == StatisticsConfigurationType.Multi ? _setBestOnly : null,
+                        IntermediateCoursePointIds = _type == StatisticsConfigurationType.Simple ? IntermediatesInCourseOrder() : null,
                         ValidFromUtc = _id.HasValue ? null : effectiveFrom,
                         EffectiveFromUtc = _id.HasValue ? effectiveFrom : null,
                         ApplyToAllHistory = _id.HasValue && _effectiveMode == EffectiveMode.AllHistory ? true : null

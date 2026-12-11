@@ -65,6 +65,8 @@ internal static class PublicFacilityStatisticsEndpoints
             })
             .ToListAsync(cancellationToken);
         var splits = await MultiSplits(storage, rows.Where(row => row.IsMulti).Select(row => row.Id).ToArray(), cancellationToken);
+        var intermediates = await IntermediateTimes.ForEntriesAsync(storage,
+            rows.Where(row => !row.IsMulti).Select(row => row.Id).ToArray(), cancellationToken);
         var today = PublicHighlights.Today(request.TimeZone, clock);
         var birthdays = await PublicHighlights.BirthdaysAsync(storage, rows.Select(row => row.UserId), today, cancellationToken);
         // The day's best counts every valid public entry of the item at the facility today (the derny filter applies,
@@ -76,8 +78,10 @@ internal static class PublicFacilityStatisticsEndpoints
         return TypedResults.Ok(new PublicLatestEntriesDTO(rows.Select(row => new PublicLatestEntryDTO(
             row.Id, row.ProfileName, row.Duration, FiniteSpeed(row.Speed), row.DistanceMetres, Utc(row.TimeEnd),
             splits.GetValueOrDefault(row.Id, []), birthdays.Contains(row.UserId),
-            dayBest is { } best && row.Duration <= best && today is { } shown && row.TimeEnd >= shown.StartUtc && row.TimeEnd < shown.EndUtc))
-            .ToList()));
+            dayBest is { } best && row.Duration <= best && today is { } shown && row.TimeEnd >= shown.StartUtc && row.TimeEnd < shown.EndUtc)
+        {
+            Intermediates = intermediates.GetValueOrDefault(row.Id, [])
+        }).ToList()));
     }
 
     private static async Task<Results<Ok<PublicLeaderboardDTO>, ValidationProblem, ProblemHttpResult>> GetLeaderboard(
