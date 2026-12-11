@@ -101,6 +101,49 @@ public sealed class FacilitySubscriptionTests(FacilitiesApiFactory factory) : IC
     }
 
     [TimingAssociationPostgresFact]
+    public async Task FacilityAdmin_SetsOpeningDate_AndTheSnapshotCarriesItsOfficialStart()
+    {
+        using var platform = PlatformAdmin();
+        var facility = await CreateFacility(platform, "New velodrome");
+        Assert.Null(facility.OpeningDate);
+
+        using var admin = FacilityAdmin(facility.Id);
+        var opening = new DateOnly(2027, 3, 1);
+        var saved = await admin.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}",
+            new SaveFacilityRequest("New velodrome", "Europe/Oslo", OpeningDate: opening));
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Equal(opening, (await saved.Content.ReadFromJsonAsync<FacilityDTO>())!.OpeningDate);
+        Assert.Equal(opening, (await platform.GetFromJsonAsync<FacilityDTO>($"/api/facilities/facility/{facility.Id}"))!.OpeningDate);
+
+        // Listed without Website: local midnight in Oslo (UTC+1 in March) is 23:00 UTC the day before.
+        var entry = Assert.Single((await Visibility()).Facilities, entry => entry.FacilityId == facility.Id);
+        Assert.Equal(new DateTimeOffset(2027, 2, 28, 23, 0, 0, TimeSpan.Zero), entry.OfficialFromUtc);
+        Assert.False(entry.Website);
+
+        // The start follows the time zone; a save without a date clears it.
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}",
+            new SaveFacilityRequest("New velodrome", "America/New_York", OpeningDate: opening))).StatusCode);
+        Assert.Equal(new DateTimeOffset(2027, 3, 1, 5, 0, 0, TimeSpan.Zero),
+            Assert.Single((await Visibility()).Facilities, entry => entry.FacilityId == facility.Id).OfficialFromUtc);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}",
+            new SaveFacilityRequest("New velodrome", "Europe/Oslo", OpeningDate: new DateOnly(1999, 12, 31)))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/facilities/facility/{facility.Id}",
+            new { name = "New velodrome", timeZone = "Europe/Oslo" })).StatusCode);
+        Assert.DoesNotContain((await Visibility()).Facilities, entry => entry.FacilityId == facility.Id);
+    }
+
+    [Theory]
+    [InlineData("Europe/Oslo", 2027, 1, 1, "2026-12-31T23:00:00Z")]
+    [InlineData("UTC", 2027, 1, 1, "2027-01-01T00:00:00Z")]
+    // A half-hour zone rounds up to the next whole UTC hour, so the hourly rollups split exactly.
+    [InlineData("Asia/Kolkata", 2027, 1, 1, "2026-12-31T19:00:00Z")]
+    // Midnight skipped by daylight saving (Santiago, 2026-09-06) moves to the first valid time, 01:00 local.
+    [InlineData("America/Santiago", 2026, 9, 6, "2026-09-06T04:00:00Z")]
+    public void OfficialStart_IsLocalMidnightOnAWholeUtcHour(string zone, int year, int month, int day, string expected) =>
+        Assert.Equal(DateTimeOffset.Parse(expected, System.Globalization.CultureInfo.InvariantCulture),
+            VeloTime.Module.Facilities.Interface.FacilityOpening.OfficialFromUtc(new DateOnly(year, month, day), zone));
+
+    [TimingAssociationPostgresFact]
     public async Task FacilityList_WithFeature_ListsOnlyFacilitiesWithItInEffect_Anonymously()
     {
         using var admin = PlatformAdmin();
