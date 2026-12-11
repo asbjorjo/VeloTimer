@@ -1,6 +1,6 @@
 @namespace VeloTime.WebUI.Mud.Client.Components.Displays
-@* The rider name cell: the name (cut with an ellipsis) and, after it, a cake on the rider's birthday and a "Best today"
-   badge for the day's best time (issue #406). The badges never shrink, so a long name gives way first. *@
+@* The rider name cell: the name (cut with an ellipsis) and, after it, a cake on the rider's birthday and a gold star for
+   the day's best time (issue #406). The marks are one character wide and never shrink, so narrow columns keep the name. *@
 <span class="vt-display-cell vt-display-cell-name" role="cell">
     <span class="vt-display-name-text">@Name</span>
     @if (IsBirthday)
@@ -9,7 +9,7 @@
     }
     @if (IsBestOfDay)
     {
-        <span class="vt-display-flag vt-display-flag-best">@Format["ScreenBestOfDay"]</span>
+        <span class="vt-display-flag vt-display-flag-best" role="img" aria-label="@Format["ScreenBestOfDay"]" title="@Format["ScreenBestOfDay"]">★</span>
     }
 </span>
 

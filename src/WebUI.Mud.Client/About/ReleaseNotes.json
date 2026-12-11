@@ -15,13 +15,13 @@
         },
         {
           "audience": "everyone",
-          "en": "Latest results on info screens now mark the fastest time of the day with a \"Best today\" badge.",
-          "nb": "Siste resultater på infoskjermer merker nå dagens raskeste tid med «Dagens beste»."
+          "en": "Latest results on info screens now mark the fastest time of the day with a gold star.",
+          "nb": "Siste resultater på infoskjermer merker nå dagens raskeste tid med en gullstjerne."
         },
         {
           "audience": "admins",
-          "en": "Turn off the \"Best today\" badge per latest results panel in the info screen editor.",
-          "nb": "Du kan slå av «Dagens beste» for hvert panel med siste resultater i infoskjermredigereren."
+          "en": "Turn off the day's best mark per latest results panel in the info screen editor.",
+          "nb": "Du kan slå av merket for dagens beste for hvert panel med siste resultater i infoskjermredigereren."
         },
         {
           "audience": "everyone",

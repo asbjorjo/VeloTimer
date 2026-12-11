@@ -42,13 +42,14 @@ internal static class DisplaySamples
         DisplayResolvedPeriodDTO Today() => new(DisplayPeriodKind.Today, midnight, midnight.AddDays(1));
         var latest = new DisplayLatestResultsDTO(Enumerable.Range(0, 24).Select(i => new DisplayLatestResultRowDTO(
             Entry(1, i), Names[i % Names.Length], TimeSpan.FromMilliseconds(17_200 + i * 7 % 13 * 100), 250 / (17.2 + (i * 7 % 13) / 10.0),
-            250, now.AddSeconds(-4 - i * 37), [TimeSpan.FromMilliseconds(8_400 + i % 5 * 100), TimeSpan.FromMilliseconds(8_800 + i % 3 * 100)], i < 2))
+            250, now.AddSeconds(-4 - i * 37), [TimeSpan.FromMilliseconds(8_400 + i % 5 * 100), TimeSpan.FromMilliseconds(8_800 + i % 3 * 100)], i < 2,
+            IsBirthday: i == 2, IsBestOfDay: i == 0))
             .ToArray());
         var leaderboard = new DisplayLeaderboardDTO(Enumerable.Range(0, 10).Select(i => new DisplayLeaderboardRowDTO(
             i == 2 ? 2 : i + 1, Entry(2, i), Names[(i + 5) % Names.Length], TimeSpan.FromMilliseconds(11_410 + i * 230),
-            200 / (11.41 + i * 0.23), now.AddMinutes(-20 - i * 9))).ToArray());
+            200 / (11.41 + i * 0.23), now.AddMinutes(-20 - i * 9), IsBirthday: (i + 5) % Names.Length == 6)).ToArray());
         var laps = new DisplayLapTotalsDTO(true, DisplayLapMeasure.Laps, Enumerable.Range(0, 24).Select(i => new DisplayLapTotalsRowDTO(
-            i + 1, Names[i], 412 - i * 13, (412 - i * 13) * 250.0)).ToArray());
+            i + 1, Names[i], 412 - i * 13, (412 - i * 13) * 250.0, IsBirthday: i == 2)).ToArray());
         var columns = new[] { DisplayResultColumn.Time, DisplayResultColumn.Speed, DisplayResultColumn.Split, DisplayResultColumn.ClockTime };
         return new(DisplayId, version, slug, "Sola Arena lobby", theme, language, 10, "Europe/Oslo",
             new(Guid.Parse("000000f1-0000-0000-0000-000000000001"), "Sola Arena"),

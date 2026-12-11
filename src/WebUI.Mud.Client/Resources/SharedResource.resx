@@ -1470,7 +1470,7 @@
   <data name="DisplaysColumnClockTime" xml:space="preserve"><value>Clock time</value></data>
   <data name="DisplaysHighlightSeconds" xml:space="preserve"><value>Highlight new results (seconds)</value></data>
   <data name="DisplaysShowBestOfDay" xml:space="preserve"><value>Mark the day's best time</value></data>
-  <data name="DisplaysShowBestOfDayHelp" xml:space="preserve"><value>The fastest time of the day at this facility gets a "Best today" badge. Riders also get a cake on their birthday unless they turned it off.</value></data>
+  <data name="DisplaysShowBestOfDayHelp" xml:space="preserve"><value>The fastest time of the day at this facility gets a gold star and a gold time. Riders also get a cake on their birthday unless they turned it off.</value></data>
   <data name="ScreenBestOfDay" xml:space="preserve"><value>Best today</value></data>
   <data name="ScreenBirthday" xml:space="preserve"><value>Birthday today</value></data>
   <data name="DisplaysHighlightHelp" xml:space="preserve"><value>Results newer than this are highlighted. Empty or 0: off.</value></data>

@@ -1470,7 +1470,7 @@
   <data name="DisplaysColumnClockTime" xml:space="preserve"><value>Klokkeslett</value></data>
   <data name="DisplaysHighlightSeconds" xml:space="preserve"><value>Fremhev nye resultater (sekunder)</value></data>
   <data name="DisplaysShowBestOfDay" xml:space="preserve"><value>Marker dagens beste tid</value></data>
-  <data name="DisplaysShowBestOfDayHelp" xml:space="preserve"><value>Dagens raskeste tid på dette anlegget får merket «Dagens beste». Utøvere får også en kake på bursdagen sin, med mindre de har slått det av.</value></data>
+  <data name="DisplaysShowBestOfDayHelp" xml:space="preserve"><value>Dagens raskeste tid på dette anlegget får en gullstjerne og gull bak tiden. Utøvere får også en kake på bursdagen sin, med mindre de har slått det av.</value></data>
   <data name="ScreenBestOfDay" xml:space="preserve"><value>Dagens beste</value></data>
   <data name="ScreenBirthday" xml:space="preserve"><value>Har bursdag i dag</value></data>
   <data name="DisplaysHighlightHelp" xml:space="preserve"><value>Resultater nyere enn dette fremheves. Tomt eller 0: av.</value></data>

@@ -192,7 +192,7 @@ Panel data by kind, all for the display's facility and only public riders, from 
   at the facility today in the display's time zone) and is cleared per request when `hideBestOfDay` is set.
 - Birthday and best-of-day flags (issue #406): every Statistics read passes `timeZone` = the display's zone, and
   `isBirthday` on latest, leaderboard and lap totals rows comes from Statistics' `IsBirthday`. The screen shows a cake
-  after the rider's name and a "Best today" badge (with a gold row marker) on the day's best time. Panel data is cached
+  after the rider's name, and a gold star after the name, a gold time and a gold row marker on the day's best time. Panel data is cached
   for at most 10 seconds, so the flags follow local midnight without a date in the cache key; a last good panel served
   during a Statistics outage keeps the flags it had.
 - `leaderboard`: `GET leaderboard?itemId&from&to&limit=rows` over the resolved period.
