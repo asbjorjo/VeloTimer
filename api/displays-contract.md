@@ -174,7 +174,7 @@ second. The UI converts to km/h or pace and to local time, and localizes period 
 | `DisplayContentPageDTO` | `id`, `order` (zero-based rotation position), `title?` (replaces the header title), `durationSeconds`, `layout`, `panels` (by slot) |
 | `DisplayContentPanelDTO` | `id`, `slot`, `kind`, `title?`, `settings` (the normalised `DisplayPanelSettingsDTO`, so `columns`, `rows`, `measure`, `columnCount`, `highlightSeconds` are available to the renderer), `status`, `reason?`, `period?`, `itemName?`, and one data field: `latestResults?`, `leaderboard?`, `lapTotals?`, `activity?`, `text?`, `image?` |
 | `DisplayResolvedPeriodDTO` | `kind`, `fromUtc?` (inclusive), `toUtc?` (exclusive), `days?` (lastNDays), `seasonStartYear?`, `seasonEndYear?` (season and previousSeason) |
-| `DisplayLatestResultsDTO` | `rows`: `DisplayLatestResultRowDTO(entryId, profileName, duration, speedMetresPerSecond, distanceMetres?, timeEndUtc, splitDurations, isNew)`, newest first |
+| `DisplayLatestResultsDTO` | `rows`: `DisplayLatestResultRowDTO(entryId, profileName, duration, speedMetresPerSecond, distanceMetres?, timeEndUtc, splitDurations, isNew)` with `intermediates` (`DisplayIntermediateTimeDTO(distanceMetres?, elapsed)`), newest first |
 | `DisplayLeaderboardDTO` | `rows`: `DisplayLeaderboardRowDTO(rank, entryId, profileName, duration, speedMetresPerSecond, timeEndUtc)`, competition ranks (1, 1, 3) |
 | `DisplayLapTotalsDTO` | `isAvailable`, `measure`, `rows`: `DisplayLapTotalsRowDTO(rank, profileName, lapCount, distanceMetres)` ranked by `measure` |
 | `DisplayActivityDTO` | `activeNow`, `sessions`, `riders`, `distanceMetres`, `activeWindow` (TimeSpan; "on track now" means a passing within it) |
@@ -186,7 +186,10 @@ Panel data by kind, all for the display's facility and only public riders, from 
 
 - `latestResults`: `GET latest?itemId&limit=rows`. `isNew` is true when `timeEndUtc` is within `highlightSeconds`
   before `generatedAtUtc` (never when `highlightSeconds` is null); it is computed per request, not cached.
-  `splitDurations` is empty for Simple items.
+  `splitDurations` is empty for Simple items. `intermediates` are a Simple item's intermediate times (time from the
+  start at each configured intermediate course point), empty for Multi items. The `split` column shows the Multi
+  splits or the intermediate times; when every row's intermediates are at the same distances, the column header
+  names those distances.
 - `leaderboard`: `GET leaderboard?itemId&from&to&limit=rows` over the resolved period.
 - `lapTotals`: `GET lap-totals?from&to&limit=rows&measure`. No lap item for the facility's layout: `notConfigured`/`noDefaultLapItem`
   with `lapTotals.isAvailable = false` and no rows.

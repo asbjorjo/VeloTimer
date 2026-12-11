@@ -247,7 +247,10 @@ public sealed class DisplayContentComposer(
                         ThresholdBelow(settings.Threshold), ThresholdAbove(settings.Threshold), ExcludeDernyPaced(settings), token);
                     return new PanelData(DisplayPanelStatus.Ok, ItemName: itemName, Latest: response.Entries.Select(e =>
                         new DisplayLatestResultRowDTO(e.Id, e.ProfileName, Duration(e.Duration), e.SpeedMetresPerSecond,
-                            e.DistanceMetres, e.TimeEnd.ToUniversalTime(), e.SplitDurations.Select(Duration).ToArray(), false)).ToArray());
+                            e.DistanceMetres, e.TimeEnd.ToUniversalTime(), e.SplitDurations.Select(Duration).ToArray(), false)
+                        {
+                            Intermediates = (e.Intermediates ?? []).Select(i => new DisplayIntermediateTimeDTO(i.DistanceMetres, Duration(i.Elapsed))).ToArray()
+                        }).ToArray());
                 }
                 case DisplayPanelKind.Leaderboard:
                 {

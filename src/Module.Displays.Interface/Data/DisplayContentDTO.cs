@@ -87,7 +87,7 @@ public sealed record DisplayResolvedPeriodDTO(
 /// <summary>Newest first. IsNew is true when the entry ended within the panel's highlightSeconds of GeneratedAtUtc.</summary>
 public sealed record DisplayLatestResultsDTO(IReadOnlyList<DisplayLatestResultRowDTO> Rows);
 
-/// <summary>SplitDurations are in completion order; empty for Simple items (no split column).</summary>
+/// <summary>SplitDurations are a Multi item's splits in completion order; empty for Simple items.</summary>
 public sealed record DisplayLatestResultRowDTO(
     Guid EntryId,
     string ProfileName,
@@ -96,7 +96,15 @@ public sealed record DisplayLatestResultRowDTO(
     double? DistanceMetres,
     DateTimeOffset TimeEndUtc,
     IReadOnlyList<TimeSpan> SplitDurations,
-    bool IsNew);
+    bool IsNew)
+{
+    /// <summary>A Simple item's intermediate times in passing order (the 100 m of a 200 m); empty for Multi items and
+    /// items without intermediate points.</summary>
+    public IReadOnlyList<DisplayIntermediateTimeDTO> Intermediates { get; init; } = [];
+}
+
+/// <summary>Time from a result's start to an intermediate point, and the distance ridden to it in metres when known.</summary>
+public sealed record DisplayIntermediateTimeDTO(double? DistanceMetres, TimeSpan Elapsed);
 
 /// <summary>Best entry per rider in the period; Rank is a competition rank (1, 1, 3).</summary>
 public sealed record DisplayLeaderboardDTO(IReadOnlyList<DisplayLeaderboardRowDTO> Rows);

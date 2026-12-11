@@ -128,7 +128,13 @@ leaderboard keys on it.
   `SplitDurations`. Splits are the contributing parent-configuration entries' durations of a Multi entry in
   completion order, read with the same contributor window as Multi validity (same transponder and facility, inside
   the Multi span). They are empty for Simple entries, and empty for a Multi entry whose window no longer holds
-  exactly `Repetitions` valid contributors, rather than showing partial splits.
+  exactly `Repetitions` valid contributors, rather than showing partial splits. `Intermediates` lists a Simple
+  entry's intermediate times (`StatisticsIntermediateTimeDTO(CoursePointId, DistanceMetres?, Elapsed)`): each
+  passing of one of its configuration's `IntermediateCoursePointIds` strictly between the entry's start and finish,
+  in passing order, with the time and distance from the start. They are read from the entry's samples (same
+  transponder and facility), so they follow the configuration's current points with no recompute. The distance is
+  null when the samples from the start do not join end to start. Empty for Multi entries and configurations without
+  intermediate points. Rider session results and personal bests carry the same `Intermediates`.
 - `GET leaderboard?itemId&from&to&limit&durationBelow&durationAbove` (operation `GetPublicFacilityLeaderboard`,
   default limit 10) returns
   `PublicLeaderboardDTO(Rows)` with each public profile's best entry in the window: shortest `Duration`, then
