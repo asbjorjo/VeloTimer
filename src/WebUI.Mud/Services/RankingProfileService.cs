@@ -31,6 +31,20 @@ public sealed class RankingProfileService(IStatisticsClient statistics) : IRanki
             new Contracts.ProfileVisibilityDTO((await statistics.SaveOwnProfileVisibilityAsync(
                 new ProfileVisibilityDTO { IsPublic = visibility.IsPublic }, cancellationToken)).IsPublic));
 
+    public Task<Contracts.ProfileNameDTO> GetNameAsync(CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            var name = await statistics.GetOwnProfileNameAsync(cancellationToken);
+            return new Contracts.ProfileNameDTO(name.Name, name.IsDefault);
+        });
+
+    public Task<Contracts.ProfileNameDTO> SaveNameAsync(Contracts.ProfileNameDTO name, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            var saved = await statistics.SaveOwnProfileNameAsync(new ProfileNameDTO { Name = name.Name }, cancellationToken);
+            return new Contracts.ProfileNameDTO(saved.Name, saved.IsDefault);
+        });
+
     // The generated client carries an OpenAPI "date" as a DateTimeOffset written as yyyy-MM-dd; only the date counts.
     private static DateOnly? ToDate(DateTimeOffset? value) => value is { } date ? DateOnly.FromDateTime(date.DateTime) : null;
 

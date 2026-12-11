@@ -2078,12 +2078,19 @@
   <data name="CoachingEmptyHelp_Skating" xml:space="preserve"><value>En skøyteløper gjør deg til trener ved å sende deg en invitasjonslenke fra kontoinnstillingene sine.</value></data>
   <data name="CoachRiderOverviewSubtitle_Skating" xml:space="preserve"><value>Skøyteløper du er trener for. Du ser det skøyteløperen ser, og kan ikke endre noe.</value></data>
   <data name="ProfileVisibility" xml:space="preserve"><value>Offentlig statistikk</value></data>
-  <data name="ProfileVisibilityHelp" xml:space="preserve"><value>Velg om andre ser navnet og resultatene dine i resultatlister, æresgalleriet, infoskjermer og tidtakingsvisninger. Du og trenerne dine ser alltid dine egne økter.</value></data>
+  <data name="ProfileVisibilityHelp" xml:space="preserve"><value>Velg navnet andre ser, og om de ser navnet og resultatene dine i resultatlister, æresgalleriet, infoskjermer og tidtakingsvisninger. Du og trenerne dine ser alltid dine egne økter.</value></data>
   <data name="ProfileVisibilitySwitch" xml:space="preserve"><value>Vis meg i offentlig statistikk</value></data>
   <data name="ProfileVisibilityPublic" xml:space="preserve"><value>Navnet og resultatene dine er offentlige.</value></data>
   <data name="ProfileVisibilityPrivate" xml:space="preserve"><value>Du er skjult i offentlig statistikk. Der et navn trengs, vises du som «Privat rytter».</value></data>
-  <data name="ProfileVisibilityLoadFailed" xml:space="preserve"><value>Innstillingen for offentlig statistikk kunne ikke lastes.</value></data>
+  <data name="ProfileVisibilityLoadFailed" xml:space="preserve"><value>Innstillingene for offentlig statistikk kunne ikke lastes.</value></data>
   <data name="ProfileVisibilitySaveFailed" xml:space="preserve"><value>Innstillingen for offentlig statistikk kunne ikke lagres. Prøv igjen.</value></data>
+  <data name="ProfileName" xml:space="preserve"><value>Navn i statistikken</value></data>
+  <data name="ProfileNameHelp" xml:space="preserve"><value>Vises sammen med resultatene dine når statistikken din er offentlig.</value></data>
+  <data name="ProfileNameNotSet" xml:space="preserve"><value>Ikke lagret ennå. Andre ser en ID i stedet for navnet ditt til du lagrer et navn.</value></data>
+  <data name="ProfileNameInvalid" xml:space="preserve"><value>Skriv inn {0} til {1} tegn.</value></data>
+  <data name="ProfileNameSaved" xml:space="preserve"><value>Navnet er lagret. Resultatlister og infoskjermer viser det snart.</value></data>
+  <data name="ProfileNameRejected" xml:space="preserve"><value>Det navnet kan ikke brukes. Prøv et annet navn.</value></data>
+  <data name="ProfileNameSaveFailed" xml:space="preserve"><value>Navnet ditt kunne ikke lagres. Prøv igjen.</value></data>
   <data name="IntermediateTimes" xml:space="preserve"><value>Mellomtider</value></data>
   <data name="IntermediateTimesHelp" xml:space="preserve"><value>Vis tiden fra start ved disse punktene i hvert resultat, for eksempel 100 m-streken på en 200 m. Gjelder bare visning: endringer gjelder alle resultater med en gang og beregner ingenting på nytt.</value></data>
   <data name="IntermediateTimesSummary" xml:space="preserve"><value>Mellomtider: {0}</value></data>

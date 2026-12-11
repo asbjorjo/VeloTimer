@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Storage;
 using VeloTime.Module.Timing.Interface.Data;
@@ -84,7 +85,7 @@ public sealed class StatisticsOwnershipService(StatisticsDbContext storage, ITra
             if (matches.Count > 1) throw new InvalidOperationException($"Conflicting owners for statistics entry {entry.Id}.");
             Guid? ownerId = matches.Count == 0 ? null : matches[0];
             if (ownerId.HasValue && await storage.Set<StatsProfile>().FindAsync([ownerId.Value], cancellationToken) is null)
-                storage.Add(new StatsProfile { UserId = ownerId.Value, ProfileName = $"Rider {ownerId.Value:D}", IsPublic = true });
+                storage.Add(new StatsProfile { UserId = ownerId.Value, ProfileName = ProfileNames.Placeholder(ownerId.Value), IsPublic = true });
             if (entry.StatsProfileUserId == ownerId) continue;
             entry.StatsProfileUserId = ownerId;
             updated++;

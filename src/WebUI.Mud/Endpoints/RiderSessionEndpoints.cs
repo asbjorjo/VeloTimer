@@ -47,6 +47,18 @@ internal static class RiderSessionEndpoints
         });
         me.MapPut("/profile-visibility", async (ProfileVisibilityDTO request, [FromServices] IRankingProfileService ranking, CancellationToken cancellationToken) =>
             Results.Ok(await ranking.SaveVisibilityAsync(request, cancellationToken)));
+        // The rider's own statistics display name, checked here too so a bad name never reaches the Statistics API.
+        me.MapGet("/profile-name", async (HttpContext http, [FromServices] IRankingProfileService ranking, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await ranking.GetNameAsync(cancellationToken));
+        });
+        me.MapPut("/profile-name", async (ProfileNameDTO request, [FromServices] IRankingProfileService ranking, CancellationToken cancellationToken) =>
+        {
+            if (!ProfileNames.IsValid(request?.Name))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["name"] = [$"Enter a name of {ProfileNames.MinLength} to {ProfileNames.MaxLength} characters."] });
+            return Results.Ok(await ranking.SaveNameAsync(request! with { Name = ProfileNames.Normalize(request.Name) }, cancellationToken));
+        });
         me.MapPut("/session-items", async (RiderSessionItemsDTO request, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
             Results.Ok(new RiderSessionItemsDTO(await sessions.SaveSelectedItemsAsync(request.StatisticsItemIds ?? [], cancellationToken))));
 

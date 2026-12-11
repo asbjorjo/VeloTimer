@@ -778,6 +778,13 @@ public sealed class DisplaySettingsBrowserHostTests
 
         public Task<Stats.ProfileVisibilityDTO> SaveVisibilityAsync(Stats.ProfileVisibilityDTO visibility, CancellationToken cancellationToken = default) =>
             Task.FromResult(_visibility = visibility);
+
+        private Stats.ProfileNameDTO _name = new("Rider 00000000-0000-0000-0000-000000000001", IsDefault: true);
+
+        public Task<Stats.ProfileNameDTO> GetNameAsync(CancellationToken cancellationToken = default) => Task.FromResult(_name);
+
+        public Task<Stats.ProfileNameDTO> SaveNameAsync(Stats.ProfileNameDTO name, CancellationToken cancellationToken = default) =>
+            Task.FromResult(_name = new Stats.ProfileNameDTO(Stats.ProfileNames.Normalize(name.Name)));
     }
 
     public sealed class FakeHomeFacilityService : IHomeFacilityService
