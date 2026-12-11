@@ -22,6 +22,7 @@ using VeloTime.Agent.Handler;
 using VeloTime.Agent.Interface;
 using VeloTime.Agent.Interface.Messages.Control;
 using VeloTime.Agent.Interface.Messages.Events;
+using VeloTime.Agent.Logging;
 using VeloTime.Agent.Messaging;
 using VeloTime.Agent.Replay;
 using VeloTime.Agent.Service;
@@ -59,6 +60,7 @@ public static class StartupExtensions
         _env = builder.Environment;
 
         builder.AddServiceDefaults();
+        services.AddAgentLogDefaults();
 
         services.ConfigureOpenTelemetryTracerProvider(tracer =>
         {

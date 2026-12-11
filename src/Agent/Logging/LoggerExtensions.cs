@@ -16,6 +16,6 @@ internal static partial class LoggerExtensions
 
     public static void LogSendingEvents(this ILogger logger, string eventName, int count)
     {
-        logger.LogInformation("Sending {Count} events of type {EventName}.", count, eventName);
+        logger.LogDebug("Sending {Count} events of type {EventName}.", count, eventName);
     }
 }
