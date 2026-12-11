@@ -29,7 +29,11 @@ for gendered and age grouped rankings."
    page lists the data, and the Account → Privacy section explains its use. No consent or cookie change: nothing new
    is stored in the browser. The rider sets public or private themselves on Account → Privacy ("Public statistics",
    `GET`/`PUT /api/statistics/me/profile-visibility`, BFF `api/me/profile-visibility`); going private before the
-   first lap creates the profile private.
+   first lap creates the profile private. The same section edits the rider's statistics display name (added
+   2026-12-11; `GET`/`PUT /api/statistics/me/profile-name`, BFF `api/me/profile-name`, rules in
+   `ProfileNames`: trimmed, whitespace collapsed, 2 to 40 characters, no control or format characters, never a
+   `Rider {uuid}` placeholder). `isDefault` marks the processor's placeholder; the page then suggests the account
+   name, unsaved. Naming before the first lap creates the profile public with that name.
    Birthday flag (issue #406, added 2026-12-11): on a public rider's birthday info screens show a cake next to the
    name, never the date or the age. `ShowBirthday` on the ranking profile (Account → Privacy switch) is on by default
    (owner decision: riders opt in by entering a date of birth); see
@@ -53,5 +57,3 @@ for gendered and age grouped rankings."
 ## Follow-ups (not planned yet)
 
 - Same filters on info screen leaderboard panels and the public Results page.
-- A self-service profile name and visibility editor; today names come from the v1 import or the processor's
-  placeholder.

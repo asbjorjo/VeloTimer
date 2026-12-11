@@ -10,6 +10,11 @@
       "items": [
         {
           "audience": "riders",
+          "en": "Choose the name others see next to your results in leaderboards, the Hall of Fame and on info screens, under Account, Privacy. Riders who never picked one showed as an ID until now.",
+          "nb": "Velg navnet andre ser ved resultatene dine i resultatlister, æresgalleriet og på infoskjermer, under Konto, Personvern. Ryttere som aldri valgte et navn, har til nå vist som en ID."
+        },
+        {
+          "audience": "riders",
           "en": "If you have added your date of birth, info screens show a cake next to your name on your birthday. They never show the date or your age. You can turn it off under Account, Privacy.",
           "nb": "Har du lagt inn fødselsdatoen din, viser infoskjermene en kake ved navnet ditt på bursdagen din. De viser aldri datoen eller alderen din. Du kan slå det av under Konto, Personvern."
         },
