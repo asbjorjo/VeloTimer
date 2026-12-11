@@ -2074,4 +2074,7 @@
   <data name="ProfileVisibilityPrivate" xml:space="preserve"><value>You are hidden from public statistics. Where a name is needed, you show as “Private rider”.</value></data>
   <data name="ProfileVisibilityLoadFailed" xml:space="preserve"><value>Your public statistics setting could not be loaded.</value></data>
   <data name="ProfileVisibilitySaveFailed" xml:space="preserve"><value>Your public statistics setting could not be saved. Try again.</value></data>
+  <data name="IntermediateTimes" xml:space="preserve"><value>Intermediate times</value></data>
+  <data name="IntermediateTimesHelp" xml:space="preserve"><value>Show the time from the start at these points inside each result, for example the 100 m line of a 200 m. Display only: changes apply to every result at once and recalculate nothing.</value></data>
+  <data name="IntermediateTimesSummary" xml:space="preserve"><value>Intermediate times: {0}</value></data>
 </root>

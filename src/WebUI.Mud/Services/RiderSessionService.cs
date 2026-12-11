@@ -53,7 +53,7 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
                 : await statistics.ListOwnRidingSessionEntriesAsync(id, statisticsItemId, cancellationToken)).Select(entry =>
                 new Contracts.RiderSessionEntryDTO(entry.Id, entry.StatisticsItemId, entry.TimeStart, entry.TimeEnd, Duration(entry.Duration),
                     entry.Speed, entry.DistanceMetres, entry.IsValid, (Contracts.StatisticsEntryInvalidReason?)entry.InvalidReason,
-                    entry.DernyPaced)).ToList());
+                    entry.DernyPaced) { Intermediates = Map(entry.Intermediates) }).ToList());
 
     public Task<Contracts.RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
         AdministrationClientCall.Execute(async () =>
@@ -137,7 +137,12 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
 
     private static Contracts.RiderPersonalResultDTO Map(RiderPersonalResultDTO result) => new(
         result.EntryId, result.SessionId, result.FacilityId, result.TimeEnd, Duration(result.Duration), result.Speed, result.DistanceMetres,
-        result.DernyPaced);
+        result.DernyPaced) { Intermediates = Map(result.Intermediates) };
+
+    // Older Statistics servers omit intermediates.
+    private static IReadOnlyList<Contracts.StatisticsIntermediateTimeDTO> Map(ICollection<StatisticsIntermediateTimeDTO>? intermediates) =>
+        intermediates is null ? [] : intermediates.Select(intermediate => new Contracts.StatisticsIntermediateTimeDTO(
+            intermediate.CoursePointId, intermediate.DistanceMetres, Duration(intermediate.Elapsed))).ToList();
 
     private static Contracts.RiderSessionSummaryDTO Map(RiderSessionSummaryDTO session) => new(
         session.Id, session.FacilityId, session.TimeStart, session.TimeEnd, Duration(session.TimeOnTrack), Duration(session.MovingTime),

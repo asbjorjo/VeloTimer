@@ -50,7 +50,7 @@ public sealed class DisplayContentComposerTests
         fake.Latest.Add(FakeDependencies.Entry(Guid.Parse("0e100000-0000-4000-8000-000000000001"), "Ada", TimeSpan.FromSeconds(11.4),
             Now.AddSeconds(-30), TimeSpan.FromSeconds(5.6), TimeSpan.FromSeconds(5.8)));
         fake.Latest.Add(FakeDependencies.Entry(Guid.Parse("0e100000-0000-4000-8000-000000000002"), "Bea", TimeSpan.FromSeconds(12),
-            Now.AddMinutes(-5)));
+            Now.AddMinutes(-5), [], [(100, TimeSpan.FromSeconds(6.1))]));
     }
 
     [Fact]
@@ -119,6 +119,8 @@ public sealed class DisplayContentComposerTests
         Assert.Equal([true, false], rows.Select(r => r.IsNew));
         Assert.Equal([TimeSpan.FromSeconds(5.6), TimeSpan.FromSeconds(5.8)], rows[0].SplitDurations);
         Assert.Empty(rows[1].SplitDurations);
+        Assert.Empty(rows[0].Intermediates);
+        Assert.Equal([new DisplayIntermediateTimeDTO(100, TimeSpan.FromSeconds(6.1))], rows[1].Intermediates);
         Assert.Equal(TimeSpan.FromSeconds(11.4), rows[0].Duration);
         Assert.Equal(200 / 11.4, rows[0].SpeedMetresPerSecond, 6);
         Assert.Equal(Now.AddSeconds(-30), rows[0].TimeEndUtc);

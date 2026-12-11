@@ -64,7 +64,7 @@
                                 @if (row.DernyPaced) { <DernyBadge /> }
                                 @if (FacilityHeader is not null && row.Facility is not null) { <span class="facility-inline">@row.Facility</span> }
                             </th>
-                            <td class="numeric primary">@row.Primary</td>
+                            <td class="numeric primary">@row.Primary@if (row.PrimaryNote is { } note) { <span class="vt-result-note">@note</span> }</td>
                             @if (SecondaryHeader is not null) { <td class="numeric">@row.Secondary</td> }
                             @if (FacilityHeader is not null) { <td class="facility" title="@row.Facility">@row.Facility</td> }
                             @if (DateHeader is not null)

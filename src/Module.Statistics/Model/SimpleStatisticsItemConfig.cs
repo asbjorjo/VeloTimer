@@ -30,6 +30,11 @@ public class SimpleStatisticsItemConfig : StatisticsItemConfig
     /// <summary>Whether an attempt must pass every required point in order (All) or at least one (Any).
     /// All when no points are required.</summary>
     public StatisticsRequiredPointsMatch RequiredCoursePointsMatch { get; set; }
+
+    /// <summary>Course points whose passings inside a result show as intermediate times (the 100 m split of a 200 m),
+    /// in display order. Display only: not versioned and never part of derivation, so a change needs no recompute and
+    /// applies to every result, past ones included.</summary>
+    public Guid[] IntermediateCoursePointIds { get; set; } = [];
 }
 
 public class  MultiStatisticsItemConfig : StatisticsItemConfig

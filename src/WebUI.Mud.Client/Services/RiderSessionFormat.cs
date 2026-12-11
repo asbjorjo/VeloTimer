@@ -19,6 +19,13 @@ public static class RiderSessionFormat
 
     public static string Distance(EffectiveDisplaySettings display, double metres) => display.Distance(metres, "N0");
 
+    /// <summary>Intermediate times, each with its distance from the start when known: "100 m 6.123 · 150 m 9.010".</summary>
+    public static string Intermediates(EffectiveDisplaySettings display, IReadOnlyList<StatisticsIntermediateTimeDTO>? intermediates) =>
+        intermediates is not { Count: > 0 } ? "-" : string.Join(" · ", intermediates.Select(intermediate =>
+            intermediate.DistanceMetres is { } metres
+                ? $"{Distance(display, metres)} {Result(intermediate.Elapsed)}"
+                : Result(intermediate.Elapsed)));
+
     public static string Day(EffectiveDisplaySettings display, DateTimeOffset instant) =>
         display.Local(instant).ToString("D", display.DateTimeCulture);
 

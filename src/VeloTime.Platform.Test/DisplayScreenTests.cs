@@ -161,6 +161,42 @@ public sealed class DisplayScreenTests
     }
 
     [Fact]
+    public async Task Frame_LatestResultsShowIntermediateTimesUnderTheirDistance()
+    {
+        DisplayLatestResultRowDTO Row(string name, params (double? Distance, double Seconds)[] intermediates) =>
+            new(Guid.NewGuid(), name, TimeSpan.FromSeconds(12), 16.7, 200, Now, [], false)
+            {
+                Intermediates = intermediates.Select(i => new DisplayIntermediateTimeDTO(i.Distance, TimeSpan.FromSeconds(i.Seconds))).ToArray()
+            };
+        DisplayContentDTO With(params DisplayLatestResultRowDTO[] rows) => DisplaySamples.Content(Now) with
+        {
+            Pages =
+            [
+                new(Guid.NewGuid(), 0, null, 10, DisplayPageLayout.Single,
+                [
+                    new(Guid.NewGuid(), 0, DisplayPanelKind.LatestResults, null,
+                        new(Columns: [DisplayResultColumn.Time, DisplayResultColumn.Split]), DisplayPanelStatus.Ok, LatestResults: new(rows))
+                ])
+            ]
+        };
+
+        // Every row at the same distance: the header names it and the cells hold only the times.
+        var shared = WebUtility.HtmlDecode(await RenderFrame(With(Row("Ada", (100, 6.1)), Row("Bea", (100, 6.4)))));
+        Assert.Contains(">100 m<", shared);
+        Assert.Contains(">6.100<", shared);
+        Assert.Contains(">6.400<", shared);
+
+        // Different distances: the generic header, each time with its distance; a row without one shows a dash.
+        var mixed = WebUtility.HtmlDecode(await RenderFrame(With(Row("Ada", (100, 6.1), (150, 9)), Row("Bea", (100, 6.4)), Row("Cy"))));
+        Assert.Contains(">Split<", mixed);
+        Assert.Contains("100 m 6.100 · 150 m 9.000", mixed);
+        Assert.Contains(">–<", mixed);
+
+        // No row with intermediate times or splits: no split column at all.
+        Assert.DoesNotContain("vt-display-cell-split", await RenderFrame(With(Row("Ada"))));
+    }
+
+    [Fact]
     public async Task Frame_PanelsWithoutDataShowAMutedMessageNeverAnException()
     {
         var html = await RenderFrame(DisplaySamples.Content(Now), page: 3);

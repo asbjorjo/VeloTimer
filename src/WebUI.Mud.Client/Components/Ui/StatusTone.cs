@@ -19,7 +19,11 @@ public sealed record ResultsTableRow(
     string? Href = null,
     string? DateTitle = null,
     string? Time = null,
-    bool DernyPaced = false);
+    bool DernyPaced = false)
+{
+    /// <summary>A small line under the primary value, such as intermediate times.</summary>
+    public string? PrimaryNote { get; init; }
+}
 
 /// <summary>An active filter shown as a removable chip in a <see cref="FilterBar"/>.</summary>
 public sealed record ActiveFilter(string Label, Func<Task> Remove);

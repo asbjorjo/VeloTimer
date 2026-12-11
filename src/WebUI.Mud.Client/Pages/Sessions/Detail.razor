@@ -279,11 +279,16 @@
                             Options="@RiderSessionChartView.Options(span, itemTimes.Data.Count <= 40, Display.DateTimeCulture)" />
             }
             <div class="table-scroll mt-4" tabindex="0" role="region" aria-label="@L["SessionEntries"]">
+                @{ var withIntermediates = entries.Any(e => e.StatisticsItemId == _entriesItem && e.Intermediates is { Count: > 0 }); }
                 <table class="vt-results-table vt-session-table" data-table="entries">
                     <thead>
                         <tr>
                             <th scope="col">@L["Time"]</th>
                             <th scope="col" class="numeric">@L["Duration"]</th>
+                            @if (withIntermediates)
+                            {
+                                <th scope="col" class="numeric">@L["IntermediateTimes"]</th>
+                            }
                             <th scope="col" class="numeric">@L["SpeedInUnit", Display.SpeedUnit]</th>
                             <th scope="col">@L["SessionValidity"]</th>
                         </tr>
@@ -297,6 +302,20 @@
                             <tr class="result-row @(isBest ? "highlight" : null)">
                                 <td>@RiderSessionFormat.Clock(Display, entry.TimeEnd)</td>
                                 <td class="numeric primary">@RiderSessionFormat.Result(entry.Duration)@(isBest ? $" ({L["SessionBest"]})" : "")@if (entry.DernyPaced) { <DernyBadge /> }</td>
+                                @if (withIntermediates)
+                                {
+                                    <td class="numeric wrap vt-intermediates">
+                                        @if (entry.Intermediates is { Count: > 0 } times)
+                                        {
+                                            @* One unbreakable span per point, so a narrow column wraps between them. *@
+                                            @foreach (var (time, index) in times.Select((time, index) => (time, index)))
+                                            {
+                                                <span>@RiderSessionFormat.Intermediates(Display, [time])@(index < times.Count - 1 ? " ·" : "")</span>@(" ")
+                                            }
+                                        }
+                                        else { @("-") }
+                                    </td>
+                                }
                                 <td class="numeric">@RiderSessionFormat.Speed(Display, entry.Speed)</td>
                                 <td>
                                     @if (entry.IsValid)
@@ -313,7 +332,7 @@
                         }
                         @if (!any)
                         {
-                            <tr class="placeholder-row"><td colspan="4" class="vt-muted">@L["SessionSetNoEntries"]</td></tr>
+                            <tr class="placeholder-row"><td colspan="@(withIntermediates ? 5 : 4)" class="vt-muted">@L["SessionSetNoEntries"]</td></tr>
                         }
                     </tbody>
                 </table>

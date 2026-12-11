@@ -4,14 +4,24 @@
     {
       "date": "2026-12-11",
       "title": {
-        "en": "Sign-in pages in VeloTime colours",
-        "nb": "Innloggingssidene i VeloTime-farger"
+        "en": "Sign-in pages in VeloTime colours, and intermediate times",
+        "nb": "Innloggingssidene i VeloTime-farger, og mellomtider"
       },
       "items": [
         {
           "audience": "everyone",
           "en": "Signing in, creating an account and resetting your password now look like the rest of VeloTime, in light and dark mode, and in Norwegian when you use VeloTime in Norwegian.",
           "nb": "Innlogging, ny konto og nytt passord ser nå ut som resten av VeloTime, i lys og mørk modus, og på norsk når du bruker VeloTime på norsk."
+        },
+        {
+          "audience": "riders",
+          "en": "Results that have intermediate times now show them on your session pages and personal bests, for example your time at 100 m in a flying 200 m.",
+          "nb": "Resultater med mellomtider viser dem nå på øktsidene og personlige rekorder, for eksempel tiden din ved 100 m på en flygende 200 m."
+        },
+        {
+          "audience": "admins",
+          "en": "Choose intermediate points for a statistics configuration under Admin, Statistics, Configurations. Info screens with the Split column show the times on latest results.",
+          "nb": "Velg mellompunkter for en statistikkonfigurasjon under Admin, Statistikk, Konfigurasjoner. Infoskjermer med kolonnen Mellomtid viser tidene i siste resultater."
         }
       ]
     },

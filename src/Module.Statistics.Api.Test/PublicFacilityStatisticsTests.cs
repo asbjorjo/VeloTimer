@@ -139,6 +139,56 @@ public sealed class PublicFacilityStatisticsTests
             entry => Assert.Empty(entry.SplitDurations));
     }
 
+    [Fact]
+    public async Task Latest_SimpleEntriesExposeIntermediateTimes() => await AssertIntermediates(false);
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task PostgreSql_Latest_SimpleEntriesExposeIntermediateTimes() => await AssertIntermediates(true);
+
+    private static async Task AssertIntermediates(bool postgres)
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres);
+        var mid = Guid.NewGuid();
+        var config = Config("200m");
+        config.IntermediateCoursePointIds = [mid];
+        var rider = Profile("Rider");
+        var transponder = Guid.NewGuid();
+        var withSplit = Entry(config, rider, 12, T0.AddSeconds(12), transponder: transponder);
+        // A later attempt of the same rider whose passing at the 100 m line was missed: no intermediate time.
+        var missed = Entry(config, rider, 13, T0.AddSeconds(60), transponder: transponder);
+        await host.SeedAsync(config, withSplit, missed);
+        await host.MutateAsync(async storage =>
+        {
+            var facilityKey = await storage.Set<StatisticsEntry>().Where(entry => entry.Id == withSplit.Id)
+                .Select(entry => entry.FacilityKey).SingleAsync();
+            Sample Sample(Guid from, Guid to, double start, double end, double distance, Guid? other = null) => new()
+            {
+                Id = Guid.NewGuid(), StartPassingId = Guid.NewGuid(), EndPassingId = Guid.NewGuid(),
+                TransponderId = other ?? transponder, FacilityKey = facilityKey, CoursePointStartId = from, CoursePointEndId = to,
+                TimeStart = T0.AddSeconds(start), TimeEnd = T0.AddSeconds(end), Duration = TimeSpan.FromSeconds(end - start),
+                Distance = distance, Speed = distance / (end - start)
+            };
+            storage.AddRange(
+                // Before the start, and another rider passing the 100 m line inside the attempt: neither counts.
+                Sample(PublicStatisticsTestHost.End, mid, -20, 0, 100),
+                Sample(PublicStatisticsTestHost.Start, mid, 0, 6.2, 100, Guid.NewGuid()),
+                Sample(PublicStatisticsTestHost.Start, mid, 0, 6.2, 100),
+                Sample(mid, PublicStatisticsTestHost.End, 6.2, 12, 100),
+                Sample(PublicStatisticsTestHost.Start, PublicStatisticsTestHost.End, 47, 60, 200));
+            await storage.SaveChangesAsync();
+        });
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+
+        var entries = (await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, ""))).Entries;
+        Assert.Equal(new[] { missed.Id, withSplit.Id }, entries.Select(entry => entry.Id));
+        Assert.Empty(entries[0].Intermediates);
+        var split = Assert.Single(entries[1].Intermediates);
+        Assert.Equal(mid, split.CoursePointId);
+        Assert.Equal(100, split.DistanceMetres);
+        Assert.Equal(TimeSpan.FromSeconds(6.2), split.Elapsed);
+        Assert.Empty(entries[1].SplitDurations);
+    }
+
     // ---- leaderboard ----
 
     [Fact]

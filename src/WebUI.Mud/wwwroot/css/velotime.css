@@ -158,6 +158,7 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-results-table tbody th a:hover { color: var(--vt-primary); text-decoration: underline; }
 .vt-results-table .numeric { text-align: right; }
 .vt-results-table td.primary { font-family: var(--vt-font-display); font-weight: 700; font-size: 1.0625rem; }
+.vt-results-table td.primary .vt-result-note { display: block; font-family: var(--vt-font-body); font-weight: 400; font-size: 0.75rem; color: var(--vt-text-muted); white-space: normal; }
 .vt-results-table tr:last-child > * { border-bottom: none; }
 .vt-results-table .placeholder-row td { border-bottom-color: transparent; }
 .vt-results-table .result-row:hover { background: var(--vt-hover); }
@@ -200,6 +201,7 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-session-table thead th { white-space: normal; vertical-align: bottom; overflow-wrap: normal; hyphens: auto; }
 .vt-session-table td.wrap { white-space: normal; min-width: 9rem; }
 .vt-session-table td.set-bests { min-width: 16rem; }
+.vt-session-table td.vt-intermediates span { white-space: nowrap; }
 /* Below desktop width, tighten cells and let values break between number and unit so most tables fit without scrolling. */
 @media (max-width: 959.98px) {
     .vt-session-table th, .vt-session-table td { padding: 8px 10px; }
