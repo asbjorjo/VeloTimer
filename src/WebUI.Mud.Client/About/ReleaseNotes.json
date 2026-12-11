@@ -9,6 +9,11 @@
       },
       "items": [
         {
+          "audience": "admins",
+          "en": "Facilities can have an opening date, under Admin, Facilities, Edit facility. Times ridden before it, such as training and test days, still show in riders' own sessions and personal bests, for their coaches and in admin pages, but stay out of the Hall of Fame, results, Today and info screens.",
+          "nb": "Anlegg kan få en åpningsdato under Admin, Anlegg, Rediger anlegg. Tider kjørt før den, for eksempel trening og testdager, vises fortsatt i rytternes egne økter og personlige rekorder, for trenerne deres og på adminsidene, men holdes utenfor æresgalleriet, resultater, I dag og infoskjermer."
+        },
+        {
           "audience": "everyone",
           "en": "Signing in, creating an account and resetting your password now look like the rest of VeloTime, in light and dark mode, and in Norwegian when you use VeloTime in Norwegian.",
           "nb": "Innlogging, ny konto og nytt passord ser nå ut som resten av VeloTime, i lys og mørk modus, og på norsk når du bruker VeloTime på norsk."

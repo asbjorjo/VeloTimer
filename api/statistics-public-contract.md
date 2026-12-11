@@ -303,6 +303,8 @@ Invalid query/selection produces 400 ValidationProblem/ProblemDetails. Genuine F
 lookup failures produce explicit upstream errors (502 for failed/malformed dependency
 responses, 503 for an identified temporary outage), never empty successful discovery.
 Results and BFF responses are no-store and must observe current visibility on every request.
+Every anonymous route leaves out times that end before their facility's opening date; see
+[facility-subscription-contract.md](facility-subscription-contract.md#opening-date).
 
 ## Discovery, configuration labels, and defaults
 

@@ -22,7 +22,7 @@ internal static class ActivityEndpoints
     }
 
     private static async Task<Results<Ok<ActivitySummaryDTO>, ProblemHttpResult>> GetActivity(
-        HttpContext http, StatisticsDbContext storage, FacilityGate gate, HybridCache cache, IConfiguration configuration,
+        HttpContext http, StatisticsDbContext storage, FacilityGate gate, OfficialStartGate official, HybridCache cache, IConfiguration configuration,
         CancellationToken cancellationToken,
         DateTimeOffset from, DateTimeOffset? to = null, Guid? facilityId = null, string? sport = null)
     {
@@ -47,6 +47,9 @@ internal static class ActivityEndpoints
         else if (selected is { } only)
             sessions = sessions.Where(session => session.SportType == only);
         sessions = sessions.Visible(visible);
+        // Sessions that ended before their facility's opening are unofficial (training and testing).
+        var starts = await official.StartsAsync(storage, cancellationToken);
+        sessions = starts.Official(sessions);
 
         if (to is not null) return TypedResults.Ok(await SummarizeAsync(sessions, activeSince, now, cancellationToken));
 
@@ -55,7 +58,7 @@ internal static class ActivityEndpoints
         // well inside the two-minute active window. The key carries the visibility, like lap totals.
         var scope = facilityId is { } facility ? facility.ToString("N") : $"all:{visible.Fingerprint}:{selected}";
         var snapshot = await PublicLeaderboardCache.GetOrComputeLiveAsync(cache, configuration,
-            $"activity:{scope}:{from.UtcTicks}",
+            $"activity:{scope}:{from.UtcTicks}{starts.Fingerprint}",
             async token => ActivitySnapshot.From(await SummarizeAsync(sessions, activeSince, now, token)), cancellationToken);
         return TypedResults.Ok(snapshot.ToDto());
     }
