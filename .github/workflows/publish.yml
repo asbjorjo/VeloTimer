@@ -116,7 +116,9 @@ jobs:
           fi
           base="$GITHUB_SHA"
           for attempt in 1 2 3; do
-            git fetch --quiet --tags origin "$PUBLISH_REF"
+            # --force: Development Release moves the rolling `alpha` tag meanwhile, and a plain
+            # fetch refuses to clobber the checkout's copy of it (silently, with --quiet).
+            git fetch --quiet --force --tags origin "$PUBLISH_REF"
             head=$(git rev-parse FETCH_HEAD)
             if [[ "$head" != "$base" ]]; then
               if ! only_bot_commits_since "$base"; then
