@@ -147,6 +147,8 @@ public sealed class PassingOutboxTests : IAsyncLifetime
         var failedCalls = sender.SendCalls;
         sender.Available = true;
         await WaitUntil(async () => await Scalar("SELECT count(*)::int FROM timing.smb_outbox WHERE delivery_complete") == 40);
+        // The sent counter is recorded after the batch is marked delivered, so wait for it too.
+        await WaitUntil(() => Task.FromResult(Interlocked.Read(ref sent) >= 40));
 
         Assert.Equal(registered.Select(r => r.Passing.Id.ToString()), sender.TransportMessages.Select(m => m.MessageId));
         Assert.True(sender.SendCalls - failedCalls <= 2, $"Expected one batched send, saw {sender.SendCalls - failedCalls}.");
