@@ -94,7 +94,7 @@
             @if (_access.OnPlatform(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage))
             {
                 <MudTabPanel Text="@L["AgentConfiguration"]" ID="@("configuration")">
-                    <PageSection><AgentConfigurationPanel InstallationId="_installation.Id" Disabled="_busy" /></PageSection>
+                    <PageSection><AgentConfigurationPanel InstallationId="_installation.Id" AgentType="@_installation.AgentType" Disabled="_busy" /></PageSection>
                 </MudTabPanel>
             }
             <MudTabPanel Text="@L["AgentCapabilities"]" ID="@("capabilities")">

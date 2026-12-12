@@ -212,7 +212,7 @@ public sealed class AgentConfigurationPanelTests
             cutoverUtc = (string?)null,
             startupRetry = "",
             hosts = new[] { "line\nbreak" },
-            source = new { rate = 1.50 }
+            source = new { }
         });
         var form = AgentConfigurationForm.From(Schema(), saved);
         Assert.False(form.IsDirty);
@@ -222,7 +222,8 @@ public sealed class AgentConfigurationPanelTests
         Assert.Equal(JsonValueKind.Null, legacy.GetProperty("cutoverUtc").ValueKind);
         Assert.Equal("", legacy.GetProperty("startupRetry").GetString());
         Assert.Equal(["line\nbreak"], legacy.GetProperty("hosts").EnumerateArray().Select(e => e.GetString()));
-        Assert.Equal("1.5", legacy.GetProperty("source").GetProperty("rate").GetRawText());
+        // A group the saved version had stays, even with every setting in it at its default.
+        Assert.Equal(JsonValueKind.Object, legacy.GetProperty("source").ValueKind);
 
         form.Fields.Single(f => f.Path == "legacy.pageSize").Value = "2000";
         Assert.True(form.IsDirty);
@@ -271,6 +272,8 @@ public sealed class AgentConfigurationPanelTests
         Assert.Equal(["legacy.connectionString", "legacy.hosts", "legacy.pageSize", "legacy.trackSlug"], changes.Select(c => c.Path));
         Assert.Equal(new AgentSettingChange("legacy.pageSize", null, "2000"), changes[2]);
         Assert.Equal(new AgentSettingChange("legacy.hosts", "[\"a\"]", null), changes[1]);
+        Assert.Equal(new AgentSettingChange("legacy.connectionString", null, "••• (set)"), changes[0]);
+        Assert.Equal(new AgentSettingChange("legacy.trackSlug", "\"sola-arena\"", "\"arena\""), changes[3]);
         Assert.Equal(2, AgentConfigurationForm.Diff(null, older).Count);
     }
 

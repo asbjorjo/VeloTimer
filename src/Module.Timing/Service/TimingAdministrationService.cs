@@ -58,9 +58,6 @@ public sealed class TimingAdministrationService(TimingDbContext storage, IAdmini
         installation.AgentId = request.AgentId.Trim();
         installation.TimingSystem = system;
         installation.Description = request.Description?.Trim() ?? "";
-        // An expected agent type picks the settings schema before the agent reports; the agent's own report wins.
-        if (request.AgentType is not null && installation.CapabilitiesReportedAt is null)
-            installation.AgentType = string.IsNullOrWhiteSpace(request.AgentType) ? null : request.AgentType.Trim();
         if (installation.Facility != facilityId || request.FacilityValidFromUtc is not null)
         {
             // A facility change is dated, so recorded passings keep the facility they were made at.
@@ -71,6 +68,18 @@ public sealed class TimingAdministrationService(TimingDbContext storage, IAdmini
         }
         var newIdentity = TimingInstallationCacheIdentity.Capture(installation);
         await storage.SaveChangesAsync(cancellationToken);
+        if (request.AgentType is not null)
+        {
+            // An expected agent type picks the settings schema before the agent reports; the agent's own report wins.
+            // The condition is checked in the database, so a report committed after this installation was read keeps its type.
+            var expected = string.IsNullOrWhiteSpace(request.AgentType) ? null : request.AgentType.Trim();
+            var installationId = installation.Id;
+            await storage.Set<Installation>().Where(i => i.Id == installationId && i.CapabilitiesReportedAt == null)
+                .ExecuteUpdateAsync(set => set.SetProperty(i => i.AgentType, expected), cancellationToken);
+            var entry = storage.Entry(installation).Property(i => i.AgentType);
+            entry.CurrentValue = entry.OriginalValue = await storage.Set<Installation>().Where(i => i.Id == installationId)
+                .Select(i => i.AgentType).SingleAsync(cancellationToken);
+        }
         await transaction.CommitAsync(cancellationToken);
         await TimingCacheInvalidation.InvalidateAsync(cache, _logger,
             (oldIdentity?.Keys ?? []).Concat(newIdentity.Keys),

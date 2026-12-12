@@ -101,6 +101,11 @@ public sealed class AgentConfigurationForm
     public void Load(AgentConfigurationVersionDTO? version, bool keepSecrets)
     {
         var values = version?.Values ?? [];
+        loadedGroups.Clear();
+        foreach (var (section, sectionValue) in values)
+            if (sectionValue.ValueKind == JsonValueKind.Object)
+                foreach (var property in sectionValue.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.Object))
+                    loadedGroups.Add((section, property.Name));
         foreach (var field in Fields)
         {
             field.Errors.Clear();
@@ -121,6 +126,10 @@ public sealed class AgentConfigurationForm
     }
 
     private string baseline = "";
+
+    /// <summary>Groups always sent, even with every setting at its default: required ones and those the loaded version had.</summary>
+    private readonly HashSet<(string Section, string Group)> requiredGroups = [];
+    private readonly HashSet<(string Section, string Group)> loadedGroups = [];
 
     /// <summary>Whether anything was edited since the form was opened (restoring an old version counts as an edit).</summary>
     public bool IsDirty => Snapshot() != baseline;
@@ -161,6 +170,11 @@ public sealed class AgentConfigurationForm
             else target[field.Key] = node;
         }
         if (Fields.Any(f => f.Errors.Count > 0)) return null;
+        foreach (var (section, group) in requiredGroups.Concat(loadedGroups))
+        {
+            var target = sections.TryGetValue(section, out var existing) ? existing : sections[section] = [];
+            if (target[group] is null) target[group] = new JsonObject();
+        }
         return new SaveAgentConfigurationRequest
         {
             ExpectedVersion = expectedVersion,
@@ -198,11 +212,15 @@ public sealed class AgentConfigurationForm
             .Where(path => old.GetValueOrDefault(path) != now.GetValueOrDefault(path))
             .Select(path => new AgentSettingChange(path, old.GetValueOrDefault(path), now.GetValueOrDefault(path))).ToList();
         foreach (var path in after.ChangedSecretKeys)
-            changes.Add(after.SecretKeys.Contains(path) ? new(path, "•••", "••• (changed)") : new(path, "•••", null));
+        {
+            var wasSet = before?.SecretKeys.Contains(path) == true;
+            var isSet = after.SecretKeys.Contains(path);
+            changes.Add(new(path, wasSet ? "•••" : null, isSet ? (wasSet ? "••• (changed)" : "••• (set)") : null));
+        }
         return changes.OrderBy(change => change.Path, StringComparer.Ordinal).ToList();
     }
 
-    /// <summary>Every value of a version as <c>section.key</c> or <c>section.group.key</c> to its JSON text.</summary>
+    /// <summary>Every value of a version as <c>section.key</c> or <c>section.group.key</c> to its JSON (strings quoted, so <c>"null"</c> differs from null).</summary>
     public static Dictionary<string, string> Flatten(Dictionary<string, JsonElement> values)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -217,7 +235,7 @@ public sealed class AgentConfigurationForm
             foreach (var property in value.EnumerateObject()) Flatten(result, $"{path}.{property.Name}", property.Value);
             return;
         }
-        result[path] = value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText();
+        result[path] = value.GetRawText();
     }
 
     private void AddFields(string section, string? group, JsonElement schema)
@@ -231,7 +249,11 @@ public sealed class AgentConfigurationForm
             if (type == "object")
             {
                 // One level of groups (the dialect refuses deeper nesting).
-                if (group is null) AddFields(section, property.Name, property.Value);
+                if (group is null)
+                {
+                    if (required.Contains(property.Name)) requiredGroups.Add((section, property.Name));
+                    AddFields(section, property.Name, property.Value);
+                }
                 continue;
             }
             var kind = KindOf(property.Value, type);

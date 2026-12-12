@@ -99,6 +99,9 @@
 
 @code {
     [Parameter, EditorRequired] public Guid InstallationId { get; set; }
+    /// <summary>The installation's agent type; a change (an expected type saved on the form) picks another schema, so the tab reloads.</summary>
+    [Parameter] public string? AgentType { get; set; }
+    private string? _loadedAgentType;
     [Parameter] public bool Disabled { get; set; }
     private readonly CancellationTokenSource _lifetime = new();
     private AgentConfigurationDTO? _configuration;
@@ -108,7 +111,15 @@
 
     public sealed record SettingRow(string Path, string Value, bool Secret);
 
-    protected override Task OnParametersSetAsync() => _configuration?.InstallationId == InstallationId ? Task.CompletedTask : Load();
+    protected override Task OnParametersSetAsync()
+    {
+        if (_configuration?.InstallationId == InstallationId && _loadedAgentType == AgentType) return Task.CompletedTask;
+        // An open draft is kept; the editor's own guards decide when it may be dropped.
+        if (_configuration?.InstallationId == InstallationId && _form?.IsDirty == true) return Task.CompletedTask;
+        _loadedAgentType = AgentType;
+        _form = null;
+        return Load();
+    }
 
     private async Task Load()
     {
@@ -150,6 +161,9 @@
         var result = await dialog.Result;
         if (result is { Canceled: false, Data: AgentConfigurationVersionDTO restore } && _configuration?.Schema is { } schema)
         {
+            if (_form?.IsDirty == true && await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["AgentConfigurationDiscard"],
+                    yesText: L["Discard"], cancelText: L["KeepEditingAction"]) != true)
+                return;
             // Restore = edit a copy of the old values (current secrets kept) and save them as a new version.
             _form ??= AgentConfigurationForm.From(schema, _configuration.Current);
             _form.Load(restore, keepSecrets: true);
