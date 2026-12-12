@@ -379,6 +379,30 @@
         }
       }
     },
+    "/api/timing/admin/agent-types": {
+      "get": {
+        "tags": [
+          "Agent configuration"
+        ],
+        "summary": "Agent types that have reported their settings, by name",
+        "operationId": "ListAgentTypes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/timing/admin/installations": {
       "get": {
         "tags": [
@@ -3173,6 +3197,12 @@
           "description": {
             "type": "string"
           },
+          "agentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "capabilities": {
             "oneOf": [
               {
@@ -4383,6 +4413,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "agentType": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -5156,10 +5192,10 @@
       "name": "Timing"
     },
     {
-      "name": "LoopHealth"
+      "name": "Agent configuration"
     },
     {
-      "name": "Agent configuration"
+      "name": "LoopHealth"
     },
     {
       "name": "RejectedPassings"

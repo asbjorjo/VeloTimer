@@ -23,6 +23,7 @@ public sealed class TimingAdministrationService(TimingDbContext storage, IAdmini
         if (!Enum.TryParse<TimingSystem>(request.TimingSystem, out var system) || !Enum.IsDefined(system)) throw new ArgumentException("Select a supported timing system.");
         if (await storage.Set<Installation>().AnyAsync(installation => installation.Id != id && installation.AgentId == request.AgentId.Trim(), cancellationToken))
             throw new AdministrationConflictException("An installation already uses this agent ID.");
+        if (request.AgentType is { Length: > 64 }) throw new ArgumentException("The agent type can have at most 64 characters.");
         if (request.FacilityId is { } facilityId && (facilityId == Guid.Empty || await references.GetAsync("facilities", "facilities", facilityId, cancellationToken) is null))
             throw new ArgumentException("Select an existing facility, or leave the installation unassigned.");
         return system;
@@ -57,6 +58,9 @@ public sealed class TimingAdministrationService(TimingDbContext storage, IAdmini
         installation.AgentId = request.AgentId.Trim();
         installation.TimingSystem = system;
         installation.Description = request.Description?.Trim() ?? "";
+        // An expected agent type picks the settings schema before the agent reports; the agent's own report wins.
+        if (request.AgentType is not null && installation.CapabilitiesReportedAt is null)
+            installation.AgentType = string.IsNullOrWhiteSpace(request.AgentType) ? null : request.AgentType.Trim();
         if (installation.Facility != facilityId || request.FacilityValidFromUtc is not null)
         {
             // A facility change is dated, so recorded passings keep the facility they were made at.

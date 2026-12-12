@@ -15,6 +15,11 @@ public class InstallationDTO
     public List<TimingPointDTO> TimingPoints { get; init; } = new();
     public required TimingSystemDTO TimingSystem { get; set; }
     public string Description { get; set; } = string.Empty;
+    /// <summary>
+    /// The agent type: from the agent's latest capability report, or the one an administrator expects before it
+    /// reports. Null when neither is known.
+    /// </summary>
+    public string? AgentType { get; set; }
     /// <summary>The agent's latest capability report; null when the agent has never sent one.</summary>
     public AgentCapabilitiesDTO? Capabilities { get; set; }
 }

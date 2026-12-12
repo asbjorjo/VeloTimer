@@ -228,16 +228,44 @@ public sealed class AgentConfigurationEndpointTests(TimingApiFactory factory) : 
 
         // A second agent of the type, never started, borrows the first one's schema.
         Assert.Equal(HttpStatusCode.NoContent, (await ReportSchemaAsync(agent, secret, Report("X2"))).StatusCode);
-        var other = await CreateInstallationAsync(admin, "schema-agent-2");
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var storage = scope.ServiceProvider.GetRequiredService<TimingDbContext>();
-            await storage.Set<Installation>().Where(i => i.Id == other.Id).ExecuteUpdateAsync(set => set.SetProperty(i => i.AgentType, "X2"));
-        }
+        var other = await CreateInstallationAsync(admin, "schema-agent-2", agentType: "X2");
+        Assert.Equal("X2", other.AgentType);
+        Assert.Contains("X2", (await admin.GetFromJsonAsync<List<string>>("/api/timing/admin/agent-types"))!);
         var borrowed = await GetAdminAsync(admin, other.Id);
         Assert.NotNull(borrowed.Schema);
         Assert.False(borrowed.Schema!.ReportedByThisAgent);
         Assert.Equal("X2", borrowed.Schema.AgentType);
+    }
+
+    [Fact]
+    public async Task ExpectedAgentType_IsKeptOrClearedUntilTheAgentReports()
+    {
+        using var admin = factory.CreateClient();
+        var installation = await CreateInstallationAsync(admin, "expected-type", agentType: " Legacy ");
+        Assert.Equal("Legacy", installation.AgentType);
+        var path = $"/api/timing/admin/installations/{installation.Id}";
+
+        // Null keeps it (clients that don't know the field), empty clears it.
+        Assert.Equal("Legacy", (await UpdateAsync(admin, path, new SaveInstallationRequest(null, "expected-type", "MyLaps_X2", "Kept"))).AgentType);
+        Assert.Null((await UpdateAsync(admin, path, new SaveInstallationRequest(null, "expected-type", "MyLaps_X2", "Cleared", AgentType: ""))).AgentType);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(path,
+            new SaveInstallationRequest(null, "expected-type", "MyLaps_X2", "Long", AgentType: new string('x', 65)))).StatusCode);
+
+        // Once the agent reported its capabilities, its own type wins.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<TimingDbContext>();
+            await storage.Set<Installation>().Where(i => i.Id == installation.Id).ExecuteUpdateAsync(set => set
+                .SetProperty(i => i.AgentType, "P3").SetProperty(i => i.CapabilitiesReportedAt, DateTime.UtcNow));
+        }
+        Assert.Equal("P3", (await UpdateAsync(admin, path, new SaveInstallationRequest(null, "expected-type", "MyLaps_X2", "Ignored", AgentType: "Legacy"))).AgentType);
+    }
+
+    private static async Task<InstallationDTO> UpdateAsync(HttpClient admin, string path, SaveInstallationRequest request)
+    {
+        var response = await admin.PutAsJsonAsync(path, request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<InstallationDTO>())!;
     }
 
     [Fact]
@@ -472,10 +500,10 @@ public sealed class AgentConfigurationEndpointTests(TimingApiFactory factory) : 
         return client;
     }
 
-    private static async Task<InstallationDTO> CreateInstallationAsync(HttpClient admin, string agentId)
+    private static async Task<InstallationDTO> CreateInstallationAsync(HttpClient admin, string agentId, string? agentType = null)
     {
         var created = await admin.PostAsJsonAsync("/api/timing/admin/installations",
-            new SaveInstallationRequest(null, agentId, "MyLaps_X2", "Configuration test"));
+            new SaveInstallationRequest(null, agentId, "MyLaps_X2", "Configuration test", AgentType: agentType));
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         return (await created.Content.ReadFromJsonAsync<InstallationDTO>())!;
     }
