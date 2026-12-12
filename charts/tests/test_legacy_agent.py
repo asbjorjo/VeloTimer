@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+import re
 import subprocess
 import unittest
 
@@ -55,6 +56,15 @@ class LegacyAgentChartTests(unittest.TestCase):
         self.assertEqual("sola-arena", env["Legacy__TrackSlug"])
         self.assertEqual("2027-01-01T00:00:00Z", env["Legacy__CutoverUtc"])
         self.assertEqual([{"secretRef": {"name": "velotime-agent-legacy"}}], container["envFrom"])
+
+    def test_agent_image_follows_the_agent_release_not_the_platform(self):
+        # The agents ship on their own release train (agent/README.md); the agent release
+        # workflow keeps this tag equal to <AgentVersion>.
+        props = (ROOT / "agent/Directory.Build.props").read_text()
+        agent_version = re.search(r"<AgentVersion>([^<]+)</AgentVersion>", props).group(1)
+        deployment, = deployments(render("velotime-agent-legacy.enabled=true", "global.image.tag=9.9.9"))
+        container, = deployment["spec"]["template"]["spec"]["containers"]
+        self.assertTrue(container["image"].endswith(f"/velotime-agent-legacy:{agent_version}"), container["image"])
 
     def test_cutover_is_omitted_when_unset(self):
         deployment, = deployments(render("velotime-agent-legacy.enabled=true"))

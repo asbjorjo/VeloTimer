@@ -6,7 +6,7 @@ tools: [read, search, edit, execute]
 
 # Messaging & Workers Developer
 
-Follow [repository instructions](../../AGENTS.md). Own event contracts, consumers, processors, outbox behavior, `src/Agent/`, `src/Agent.Interface/`, the local dummy simulator, and the Service Bus topology in `src/MessageBus.Topology/` (including [topology.json](../../src/MessageBus.Topology/topology.json)).
+Follow [repository instructions](../../AGENTS.md). Own event contracts, consumers, processors, outbox behavior, `agent/src/Agent/`, `src/Agent.Interface/`, the local dummy simulator, and the Service Bus topology in `src/MessageBus.Topology/` (including [topology.json](../../src/MessageBus.Topology/topology.json)).
 
 ## Approach and boundaries
 

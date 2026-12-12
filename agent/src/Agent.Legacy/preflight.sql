@@ -1,6 +1,6 @@
 -- Preflight checks for the legacy statistics migration (docs/legacy-statistics-migration-plan.md §5).
 -- Run read-only against the VeloTimer v1 database (the Users.Migration "velotimerdb" connection), for example:
---   psql "$VELOTIMERDB" -f src/Agent.Legacy/preflight.sql
+--   psql "$VELOTIMERDB" -f agent/src/Agent.Legacy/preflight.sql
 \set ON_ERROR_STOP on
 SET default_transaction_read_only = on;
 SET TIME ZONE 'UTC';

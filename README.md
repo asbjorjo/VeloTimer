@@ -351,6 +351,14 @@ the Release Notes workflow rewrites existing releases the same way), and merges 
 the released version. A manual run can set `release_as` to force a version;
 versionize refuses one below the current version or one whose tag exists.
 
+The agent projects under [agent/](agent/README.md) (the `VeloTime.Agent` library, `Agent.Legacy`
+and `Agent.Dummy`) are not part of this release: Publish packs and publishes the solution with
+`-p:VeloTimeRelease=platform`, which leaves them out. They have their own version
+(`<AgentVersion>` in `agent/Directory.Build.props`), CHANGELOG and `agent-v*` tags, released by the
+[Agent Release workflow](.github/workflows/agent-release.yml). Development Release calls it after
+the platform publish, so a push to `develop` with `feat`/`fix` commits touching `agent/` publishes an
+agent alpha; see [agent/README.md](agent/README.md) for stable agent releases.
+
 Promotion PRs into `master` use **Create a merge commit**, never squash: `master`
 then holds `develop`'s commits, so `develop` is not shown hundreds of commits
 ahead, and `git log --first-parent master` lists one merge per release. The
@@ -980,8 +988,8 @@ change so newly issued tokens contain the claims.
 ### Agent Messaging and Outage Recovery
 
 Concrete hardware agents live outside this solution and use
-[ConfigureAgent()](src/Agent/HostingExtensions.cs) and
-[MessagingService](src/Agent/Service/MessagingService.cs). `Agent.Dummy` is only a
+[ConfigureAgent()](agent/src/Agent/HostingExtensions.cs) and
+[MessagingService](agent/src/Agent/Service/MessagingService.cs). `Agent.Dummy` is only a
 local simulator. Keep `VELOTIME_AGENT` set: outbound events retain the `AgentId`
 and `MessageName` headers, existing topics, and session correlation (agent ID for
 configuration/status, transponder type and ID for passings).
@@ -1402,7 +1410,7 @@ Agents run outside the cluster, so `ConfigureAgent()` sets their defaults in cod
 on every passing), `Microsoft.Hosting.Lifetime` and `VeloTime` keep the configured default. These rules go before
 the agent's own configuration, so `Logging:LogLevel:<category>` in its `appsettings.json` or a
 `Logging__LogLevel__<category>` env var still wins, for example `Logging__LogLevel__Microsoft.EntityFrameworkCore=Information`
-to see SQL again. See [AgentLogDefaults.cs](src/Agent/Logging/AgentLogDefaults.cs).
+to see SQL again. See [AgentLogDefaults.cs](agent/src/Agent/Logging/AgentLogDefaults.cs).
 
 ## Helm schema migrations
 

@@ -190,7 +190,7 @@ jobs:
 
       - name: Build Package
         if: steps.claim.outputs.claimed == 'true'
-        run: dotnet pack --output nupkgs --configuration Release
+        run: dotnet pack --output nupkgs --configuration Release -p:VeloTimeRelease=platform
 
       - name: Push to Nuget
         if: steps.claim.outputs.claimed == 'true'
@@ -201,7 +201,7 @@ jobs:
         if: steps.claim.outputs.claimed == 'true'
         run: |
           for attempt in 1 2 3; do
-            if dotnet publish VeloTimer.sln --configuration Release /t:PublishContainer -p ContainerRegistry=ghcr.io; then exit 0; fi
+            if dotnet publish VeloTimer.sln --configuration Release /t:PublishContainer -p ContainerRegistry=ghcr.io -p:VeloTimeRelease=platform; then exit 0; fi
             echo "::warning ::Pushing images failed (attempt $attempt); retrying in 30 s."
             sleep 30
           done

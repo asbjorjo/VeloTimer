@@ -1,6 +1,6 @@
 # Plan: migrate legacy (v1) statistics by replaying v1 passings
 
-Status: approved 2026-11-28. Phase 2 (`src/Agent.Legacy`) implemented; see [Running the migration](#running-the-migration).
+Status: approved 2026-11-28. Phase 2 (`agent/src/Agent.Legacy`) implemented; see [Running the migration](#running-the-migration).
 Replaces the earlier `docs/passing-migration-plan.md` (2026-11-01, deleted with this plan), which predates the replay-safe statistics pipeline and the
 replay control plane and solved problems that no longer exist (sample boundaries, maintenance windows, non-idempotent
 statistics).
@@ -36,7 +36,7 @@ dated thresholds), so v2 results will differ. That is intended: one set of rules
 
 ### 1. The legacy agent
 
-New project `src/Agent.Legacy` (`VeloTime.Agent.Legacy`), in this solution because it reads a database we own and
+New project `agent/src/Agent.Legacy` (`VeloTime.Agent.Legacy`), in this solution because it reads a database we own and
 is used once. It calls `ConfigureAgent("VeloTimerV1")` and adds:
 
 - **`LegacyPassingSource : IPassingReplaySource`.** Reads v1 with a minimal no-tracking EF model (or Dapper),
@@ -174,7 +174,7 @@ Per replay request, from the replay history panel: `Read` = selected v1 rows, an
 
 | Phase | Content | Depends on |
 |---|---|---|
-| 0 | **Done 2026-11-29.** Run preflight queries (§5, [`src/Agent.Legacy/preflight.sql`](../src/Agent.Legacy/preflight.sql)) and share the numbers. | Access to v1 database (the `Users.Migration` connection) |
+| 0 | **Done 2026-11-29.** Run preflight queries (§5, [`agent/src/Agent.Legacy/preflight.sql`](../agent/src/Agent.Legacy/preflight.sql)) and share the numbers. | Access to v1 database (the `Users.Migration` connection) |
 | 1 | Passing replay Phase 3: `Source` mode in the shared agent library, with resume checkpoints. | Done (passing replay Phase 3) |
 | 2 | **Done.** `Agent.Legacy` project: source, mapping, ID derivation, layout event, config, Aspire resource, Helm opt-in job, tests (mapping, ID stability, keyset paging, cutover cap, skipped systems). Make outbox batch size configurable if Phase 0 numbers call for it. | 1 |
 | 3 | Dev run: configure v2 (§2), replay one month, measure throughput and recompute lag, reconcile. Tune. | 2 |
@@ -185,7 +185,7 @@ Per replay request, from the replay history panel: `Read` = selected v1 rows, an
 
 What Phase 2 built, and how to use it:
 
-- **Agent.** `src/Agent.Legacy` (`ConfigureAgent("VeloTimerV1")`). `LegacyStartupWorker` reads the track, sends its
+- **Agent.** `agent/src/Agent.Legacy` (`ConfigureAgent("VeloTimerV1")`). `LegacyStartupWorker` reads the track, sends its
   loops as the installation layout (timing point ID = v1 loop number, name = loop description) and only then
   advertises the `Source` replay (no `MaxRange`, oldest = first v1 passing). It retries every
   `Legacy:StartupRetry` while v1 is unreachable. `LegacyPassingSource` keyset pages `velotimer.passing` by
@@ -202,7 +202,7 @@ What Phase 2 built, and how to use it:
   AppHost runs it in static mode with `ConnectionStrings:MessageBus`. `VELOTIME_AGENT=velotimer-v1`, which an
   enrolled agent checks against its enrolled ID.
 - **Local:** AppHost resource `agent-legacy`, started by hand.
-- **Standalone:** [deploy/agent-legacy](../deploy/agent-legacy/README.md) runs the agent with Docker Compose and its own agent store database, outside the cluster.
+- **Standalone:** [agent/deploy/agent-legacy](../agent/deploy/agent-legacy/README.md) runs the agent with Docker Compose and its own agent store database, outside the cluster.
 - **Cluster:** `velotime-migration` chart, `velotime-agent-legacy.enabled=true` (off by default), with the
   connection strings in secret `velotime-agent-legacy` and an optional `velotime-agent-legacy.cutoverUtc`. The
   `velotimer-v1` control subscription must exist on `velotime-agent-control` if the runtime bus connection
