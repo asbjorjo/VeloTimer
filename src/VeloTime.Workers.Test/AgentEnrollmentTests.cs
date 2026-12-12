@@ -178,7 +178,7 @@ public sealed class AgentEnrollmentTests
         var control = Assert.IsType<ServiceBusMessageBus>(composite.GetChildBus("agent-control"));
         Assert.Empty(control.Settings.Producers);
         Assert.Equal(
-            [typeof(PauseAgentCommand), typeof(ReplayPassingsCommandV1), typeof(ReportCapabilitiesCommandV1), typeof(ResumeAgentCommand)],
+            [typeof(ConfigurationChangedV1), typeof(PauseAgentCommand), typeof(ReplayPassingsCommandV1), typeof(ReportCapabilitiesCommandV1), typeof(ResumeAgentCommand)],
             control.Settings.Consumers.Select(c => c.MessageType).OrderBy(t => t.Name));
         Assert.All(control.Settings.Consumers, c =>
         {

@@ -23,6 +23,34 @@ namespace VeloTime.Agent.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("VeloTime.Agent.Configuration.AgentConfigurationCacheEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("payload");
+
+                    b.Property<DateTime>("SavedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("saved_at_utc");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_configuration");
+
+                    b.ToTable("configuration", "agent", t =>
+                        {
+                            t.HasCheckConstraint("ck_configuration_single_row", "id = 1");
+                        });
+                });
+
             modelBuilder.Entity("VeloTime.Agent.Enrollment.AgentIdentity", b =>
                 {
                     b.Property<int>("Id")

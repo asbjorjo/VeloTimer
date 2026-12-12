@@ -11,6 +11,9 @@ internal sealed class DummyOptions
     public const string Section = "Dummy";
 
     /// <summary><c>Cycling</c> (default) or <c>Skating</c>: which <see cref="DummyProfile"/> the dummy sends.</summary>
+    [System.ComponentModel.DataAnnotations.Display(Name = "Profile", Description = "Cycling sends a velodrome, Skating a 400 m ice oval.")]
+    [System.ComponentModel.DataAnnotations.AllowedValues(nameof(DummyProfile.Cycling), nameof(DummyProfile.Skating))]
+    [VeloTime.Agent.Configuration.RestartRequired]
     public string Profile { get; set; } = nameof(DummyProfile.Cycling);
 }
 
