@@ -2113,4 +2113,41 @@
   <data name="AgentConfigurationRejected" xml:space="preserve"><value>Rejected</value></data>
   <data name="AgentConfigurationRestartPending" xml:space="preserve"><value>Restarting</value></data>
   <data name="AgentConfigurationWaiting" xml:space="preserve"><value>Waiting for configuration</value></data>
+  <data name="AgentConfigurationDiscard" xml:space="preserve"><value>Your configuration edits, including any new secret values, have not been saved.</value></data>
+  <data name="AgentConfigurationOlderNotShown" xml:space="preserve"><value>Older versions are not shown, so this version's changes can't be listed.</value></data>
+  <data name="AgentConfigurationHistoryHelp" xml:space="preserve"><value>Saved versions, newest first, with what each changed. Restore loads an older version into the editor; save it to make it the new version. Secret settings keep their current values.</value></data>
+  <data name="AgentConfigurationRestore" xml:space="preserve"><value>Restore</value></data>
+  <data name="AgentConfigurationNoChanges" xml:space="preserve"><value>No settings changed.</value></data>
+  <data name="AgentConfigurationBefore" xml:space="preserve"><value>Before</value></data>
+  <data name="AgentConfigurationAfter" xml:space="preserve"><value>After</value></data>
+  <data name="AgentConfigurationDefault" xml:space="preserve"><value>Agent default</value></data>
+  <data name="AgentConfigurationAdvanced" xml:space="preserve"><value>Advanced: agent library</value></data>
+  <data name="AgentConfigurationComment" xml:space="preserve"><value>Comment (optional)</value></data>
+  <data name="AgentConfigurationSave" xml:space="preserve"><value>Save new version</value></data>
+  <data name="AgentConfigurationSecretIsSet" xml:space="preserve"><value>Set</value></data>
+  <data name="AgentConfigurationSecretNotSet" xml:space="preserve"><value>Not set</value></data>
+  <data name="AgentConfigurationSecretReplace" xml:space="preserve"><value>Replace</value></data>
+  <data name="AgentConfigurationSecretSetValue" xml:space="preserve"><value>Set value</value></data>
+  <data name="AgentConfigurationSecretClear" xml:space="preserve"><value>Clear</value></data>
+  <data name="AgentConfigurationSecretKeep" xml:space="preserve"><value>Keep current</value></data>
+  <data name="AgentConfigurationSecretNewValue" xml:space="preserve"><value>New value</value></data>
+  <data name="AgentConfigurationSecretWillClear" xml:space="preserve"><value>The value is removed when you save.</value></data>
+  <data name="AgentConfigurationOn" xml:space="preserve"><value>On</value></data>
+  <data name="AgentConfigurationOff" xml:space="preserve"><value>Off</value></data>
+  <data name="AgentConfigurationDefaultIs" xml:space="preserve"><value>Default: {0}</value></data>
+  <data name="AgentConfigurationOnePerLine" xml:space="preserve"><value>One item per line</value></data>
+  <data name="AgentConfigurationRequired" xml:space="preserve"><value>Required</value></data>
+  <data name="AgentConfigurationRestartNote" xml:space="preserve"><value>The agent restarts to apply a change</value></data>
+  <data name="AgentConfigurationOverriddenNote" xml:space="preserve"><value>Set locally on the agent, so this value is not used</value></data>
+  <data name="AgentConfigurationLocalTime" xml:space="preserve"><value>UTC; {0} in your time</value></data>
+  <data name="AgentConfigurationUtc" xml:space="preserve"><value>UTC, for example 2026-12-31T23:00:00Z</value></data>
+  <data name="AgentConfigurationSaveFailed" xml:space="preserve"><value>The configuration could not be saved.</value></data>
+  <data name="AgentConfigurationEdit" xml:space="preserve"><value>Edit</value></data>
+  <data name="AgentConfigurationWaitingForAgent" xml:space="preserve"><value>Version {0} is saved and waiting for the agent to pick it up.</value></data>
+  <data name="AgentConfigurationWaitingForPoll" xml:space="preserve"><value>Version {0} is saved. This agent is not told about changes, so it picks the version up when it next checks (within 5 minutes).</value></data>
+  <data name="AgentConfigurationSaved" xml:space="preserve"><value>Version {0} saved.</value></data>
+  <data name="AgentConfigurationRestoredComment" xml:space="preserve"><value>Restored version {0}</value></data>
+  <data name="AgentTypeExpected" xml:space="preserve"><value>Agent type</value></data>
+  <data name="AgentTypeExpectedHelp" xml:space="preserve"><value>The agent type that will run here, so its settings can be set before it first starts.</value></data>
+  <data name="AgentTypeReported" xml:space="preserve"><value>Reported by the agent.</value></data>
 </root>

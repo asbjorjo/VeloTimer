@@ -88,6 +88,13 @@ internal static class TimingAdministrationEndpoints
             .WithName("ListAgentConfigurationVersions").WithSummary("Saved configuration versions, newest first")
             .Produces<List<AgentConfigurationVersionDTO>>().Produces(StatusCodes.Status404NotFound);
 
+        // Agent types with reported settings, offered when an installation is registered before its agent first starts.
+        endpoints.MapGet("/admin/agent-types", async (AgentConfigurationService configurations, CancellationToken cancellationToken) =>
+                Results.Ok(await configurations.ListAgentTypesAsync(cancellationToken)))
+            .RequireAuthorization(AccessPolicies.Installations)
+            .WithName("ListAgentTypes").WithTags(["Agent configuration"])
+            .WithSummary("Agent types that have reported their settings, by name").Produces<List<string>>();
+
         // The admin pages' installation list, limited to facilities where the caller may view or manage timing.
         endpoints.MapGet("/admin/installations", ListManagedInstallations)
             .RequireAuthorization(AccessPolicies.TimingView)

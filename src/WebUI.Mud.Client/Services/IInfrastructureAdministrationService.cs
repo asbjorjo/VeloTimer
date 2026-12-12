@@ -42,6 +42,15 @@ public interface IInfrastructureAdministrationService
     Task RefreshInstallationCapabilitiesAsync(Guid id, CancellationToken cancellationToken = default);
     /// <summary>The installation's remote agent configuration and the agent's status (platform admins only; secrets are never included).</summary>
     Task<Timing.AgentConfigurationDTO> GetAgentConfigurationAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Saves the next configuration version. A version that does not fit the schema throws an HttpRequestException with
+    /// status 422 whose message holds one problem per line; a newer saved version throws 409.
+    /// </summary>
+    Task<Timing.AgentConfigurationVersionDTO> SaveAgentConfigurationAsync(Guid id, Timing.SaveAgentConfigurationRequest request, CancellationToken cancellationToken = default);
+    /// <summary>Saved configuration versions, newest first (secret values are never included).</summary>
+    Task<IReadOnlyList<Timing.AgentConfigurationVersionDTO>> GetAgentConfigurationVersionsAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>Agent types that have reported settings, offered when an installation is registered.</summary>
+    Task<IReadOnlyList<string>> GetAgentTypesAsync(CancellationToken cancellationToken = default);
     /// <summary>The installation's passing replays, newest first.</summary>
     Task<IReadOnlyList<Timing.PassingReplayRequestDTO>> GetPassingReplaysAsync(Guid installationId, CancellationToken cancellationToken = default);
     /// <summary>Asks the installation's agent to send passings again. A refused request throws an HttpRequestException whose message is the reason code.</summary>

@@ -18,6 +18,7 @@ public static class InstallationMapper
             TimingPoints = [.. installation.TimingPoints.Select(tp => tp.ToDto())],
             TimingSystem = installation.TimingSystem.ToDto(),
             Description = installation.Description,
+            AgentType = installation.AgentType,
             Capabilities = installation.ToCapabilitiesDto()
         };
     }

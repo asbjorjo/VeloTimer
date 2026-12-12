@@ -65,6 +65,12 @@ public sealed class InfrastructureAdministrationHttpService(HttpClient httpClien
         client.SendAsync<object>(HttpMethod.Post, $"api/admin/timing/installations/{id}/capabilities/refresh", null, cancellationToken);
     public async Task<Timing.AgentConfigurationDTO> GetAgentConfigurationAsync(Guid id, CancellationToken cancellationToken = default) =>
         await client.SendAsync<Timing.AgentConfigurationDTO>(HttpMethod.Get, $"api/admin/timing/installations/{id}/configuration", null, cancellationToken) ?? throw new HttpRequestException("Missing agent configuration response.");
+    public async Task<Timing.AgentConfigurationVersionDTO> SaveAgentConfigurationAsync(Guid id, Timing.SaveAgentConfigurationRequest request, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Timing.AgentConfigurationVersionDTO>(HttpMethod.Put, $"api/admin/timing/installations/{id}/configuration", request, cancellationToken) ?? throw new HttpRequestException("Missing agent configuration version response.");
+    public async Task<IReadOnlyList<Timing.AgentConfigurationVersionDTO>> GetAgentConfigurationVersionsAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<List<Timing.AgentConfigurationVersionDTO>>(HttpMethod.Get, $"api/admin/timing/installations/{id}/configuration/versions", null, cancellationToken) ?? [];
+    public async Task<IReadOnlyList<string>> GetAgentTypesAsync(CancellationToken cancellationToken = default) =>
+        await client.SendAsync<List<string>>(HttpMethod.Get, "api/admin/timing/agent-types", null, cancellationToken) ?? [];
     public async Task<IReadOnlyList<Timing.PassingReplayRequestDTO>> GetPassingReplaysAsync(Guid installationId, CancellationToken cancellationToken = default) =>
         await client.SendAsync<List<Timing.PassingReplayRequestDTO>>(HttpMethod.Get, $"api/admin/timing/installations/{installationId}/passing-replays", null, cancellationToken) ?? [];
     public async Task<Timing.PassingReplayRequestDTO> RequestPassingReplayAsync(Guid installationId, Timing.CreatePassingReplayRequest request, CancellationToken cancellationToken = default) =>

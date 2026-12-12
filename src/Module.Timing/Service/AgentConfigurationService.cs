@@ -221,6 +221,11 @@ public sealed class AgentConfigurationService(TimingDbContext storage, AgentSecr
         };
     }
 
+    /// <summary>The agent types that reported settings, by name, so an installation can expect one before its agent reports.</summary>
+    public Task<List<string>> ListAgentTypesAsync(CancellationToken cancellationToken) =>
+        storage.Set<AgentConfigurationSchema>().AsNoTracking().Select(s => s.AgentType).Distinct().OrderBy(t => t)
+            .ToListAsync(cancellationToken);
+
     /// <summary>Saved versions, newest first.</summary>
     public async Task<List<AgentConfigurationVersionDTO>> ListVersionsAsync(Guid installationId, int limit, CancellationToken cancellationToken)
     {

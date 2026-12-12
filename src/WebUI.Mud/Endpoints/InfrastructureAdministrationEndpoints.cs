@@ -57,6 +57,12 @@ internal static class InfrastructureAdministrationEndpoints
         // Remote agent configuration: platform administrators only (docs/agent-remote-configuration-plan.md, section 7).
         installations.MapGet("/{id:guid}/configuration", async (Guid id, IInfrastructureAdministrationService service, CancellationToken cancellationToken) => Results.Ok(await service.GetAgentConfigurationAsync(id, cancellationToken)))
             .RequireAuthorization(AccessPolicies.Timing);
+        installations.MapPut("/{id:guid}/configuration", async (Guid id, Timing.SaveAgentConfigurationRequest request, IInfrastructureAdministrationService service, CancellationToken cancellationToken) => Results.Ok(await service.SaveAgentConfigurationAsync(id, request, cancellationToken)))
+            .RequireAuthorization(AccessPolicies.Timing);
+        installations.MapGet("/{id:guid}/configuration/versions", async (Guid id, IInfrastructureAdministrationService service, CancellationToken cancellationToken) => Results.Ok(await service.GetAgentConfigurationVersionsAsync(id, cancellationToken)))
+            .RequireAuthorization(AccessPolicies.Timing);
+        endpoints.MapGet("/admin/timing/agent-types", async (IInfrastructureAdministrationService service, CancellationToken cancellationToken) => Results.Ok(await service.GetAgentTypesAsync(cancellationToken)))
+            .RequireAuthorization(AccessPolicies.Installations);
         installations.MapGet("/{id:guid}/passing-replays", async (Guid id, IInfrastructureAdministrationService service, CancellationToken cancellationToken) => Results.Ok(await service.GetPassingReplaysAsync(id, cancellationToken)));
         installations.MapPost("/{id:guid}/passing-replays", async (Guid id, Timing.CreatePassingReplayRequest request, IInfrastructureAdministrationService service, CancellationToken cancellationToken) => Results.Ok(await service.RequestPassingReplayAsync(id, request, cancellationToken)));
         installations.MapPost("/{installationId:guid}/points", async (Guid installationId, Timing.SaveTimingPointRequest request, IInfrastructureAdministrationService service, CancellationToken cancellationToken) => Results.Ok(await service.SaveTimingPointAsync(installationId, null, request, cancellationToken)));

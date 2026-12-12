@@ -1,0 +1,103 @@
+@using VeloTime.Module.Timing.Interface.Data
+@inject IInfrastructureAdministrationService Service
+@implements IDisposable
+
+@* Saved agent configuration versions with what each changed (docs/agent-remote-configuration-plan.md, section 7).
+   Restore closes the dialog with the version, and the editor loads its values for a new save. *@
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mb-4 mud-text-secondary">@L["AgentConfigurationHistoryHelp"]</MudText>
+        @if (_loading)
+        {
+            <LoadState Loading="true" Rows="3" />
+        }
+        else if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error">@_error</MudAlert>
+        }
+        else if (_versions.Count == 0)
+        {
+            <MudText>@L["AgentConfigurationNoVersion"]</MudText>
+        }
+        else
+        {
+            <MudStack Spacing="3">
+                @for (var index = 0; index < _versions.Count; index++)
+                {
+                    var version = _versions[index];
+                    // The oldest listed version is compared only when it is the first; its predecessor is not loaded.
+                    var comparable = index + 1 < _versions.Count || version.Version == 1;
+                    var changes = comparable ? AgentConfigurationForm.Diff(index + 1 < _versions.Count ? _versions[index + 1] : null, version) : [];
+                    <MudPaper Outlined="true" Class="pa-3" data-testid="agent-configuration-history-version">
+                        <div class="d-flex flex-wrap align-center gap-2 mb-2">
+                            <MudText Typo="Typo.subtitle2">@L["AgentConfigurationVersion", version.Version, Settings.Timestamp(version.CreatedAtUtc)]</MudText>
+                            @if (index == 0)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Text">@L["ConfigurationVersionCurrent"]</MudChip>
+                            }
+                            <MudSpacer />
+                            @if (index > 0)
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Restore"
+                                           OnClick="() => Dialog.Close(DialogResult.Ok(version))">@L["AgentConfigurationRestore"]</MudButton>
+                            }
+                        </div>
+                        @if (!string.IsNullOrEmpty(version.Comment))
+                        {
+                            <MudText Typo="Typo.body2" Class="mb-2 vt-wrap">@version.Comment</MudText>
+                        }
+                        @if (!comparable)
+                        {
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="agent-configuration-history-no-diff">@L["AgentConfigurationOlderNotShown"]</MudText>
+                        }
+                        else if (changes.Count == 0)
+                        {
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@L["AgentConfigurationNoChanges"]</MudText>
+                        }
+                        else
+                        {
+                            <MudSimpleTable Dense="true" Elevation="0">
+                                <thead><tr><th>@L["AgentConfigurationSetting"]</th><th>@L["AgentConfigurationBefore"]</th><th>@L["AgentConfigurationAfter"]</th></tr></thead>
+                                <tbody>
+                                    @foreach (var change in changes)
+                                    {
+                                        <tr>
+                                            <td><code>@change.Path</code></td>
+                                            <td class="vt-wrap">@(change.Before ?? L["AgentConfigurationDefault"].Value)</td>
+                                            <td class="vt-wrap">@(change.After ?? L["AgentConfigurationDefault"].Value)</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </MudSimpleTable>
+                        }
+                    </MudPaper>
+                }
+            </MudStack>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Close()">@L["Close"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter, EditorRequired] public Guid InstallationId { get; set; }
+    /// <summary>Dialogs render outside the layout's display-settings cascade, so the panel passes its settings.</summary>
+    [Parameter, EditorRequired] public EffectiveDisplaySettings Settings { get; set; } = EffectiveDisplaySettings.Unresolved;
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<AgentConfigurationVersionDTO> _versions = [];
+    private bool _loading = true;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { _versions = (await Service.GetAgentConfigurationVersionsAsync(InstallationId, _lifetime.Token)).OrderByDescending(v => v.Version).ToList(); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = L["AgentConfigurationLoadFailed"]; }
+        finally { _loading = false; }
+    }
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

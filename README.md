@@ -1192,6 +1192,11 @@ after `ConfigureAgent`; enrolled agents fetch their configuration at start-up (t
 service manager that restarts it (compose `restart: unless-stopped`, systemd `Restart=on-failure`, Kubernetes).
 Environment variables and the command line still win over remote values and are reported as local overrides.
 
+In Admin, platform administrators edit the settings on the installation's **Configuration** tab (form rendered from
+the agent's schema, secrets write-only, **History** with per-setting changes and **Restore**). To set up an installation
+before its agent first starts, give it the expected **Agent type** on the installation form; the settings of that type
+(reported by any agent of it) can then be saved, and the agent finds them on its first start.
+
 ### Transponder Ownership Events
 
 The Timing API queues [TransponderOwnershipChanged](src/Module.Timing.Interface/Messages/TransponderOwnershipChanged.cs)

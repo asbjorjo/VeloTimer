@@ -2,10 +2,12 @@
 @using System.Text.Json
 @using VeloTime.Module.Timing.Interface.Data
 @inject IInfrastructureAdministrationService Service
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
 @implements IDisposable
 
-@* Remote agent configuration (docs/agent-remote-configuration-plan.md): the settings the agent reported, the saved
-   version and what the agent did with it. Read-only for now; secret values are never shown. *@
+@* Remote agent configuration (docs/agent-remote-configuration-plan.md, section 7): the settings the agent reported,
+   the saved version, what the agent did with it, the editor and the history. Secret values are never shown. *@
 <section aria-labelledby="agent-configuration-heading" data-testid="agent-configuration">
     <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-2">
         <MudText Typo="Typo.h6" HtmlTag="h2" id="agent-configuration-heading">@L["AgentConfiguration"]</MudText>
@@ -14,7 +16,17 @@
             <StatusChip Tone="Tone(status.State)" Text="@StateText(status)" State="@status.State.ToLowerInvariant()" />
         }
         <MudSpacer />
-        <MudButton StartIcon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="@(Disabled || _loading)">@L["Refresh"]</MudButton>
+        @if (_configuration?.Schema is not null && _form is null)
+        {
+            <MudButton StartIcon="@Icons.Material.Filled.Edit" Variant="Variant.Outlined" OnClick="Edit" Disabled="@(Disabled || _loading)"
+                       data-testid="agent-configuration-edit">@L["AgentConfigurationEdit"]</MudButton>
+        }
+        @if (_configuration?.Current is not null)
+        {
+            <MudButton StartIcon="@Icons.Material.Filled.History" OnClick="ShowHistory" Disabled="@(Disabled || _loading)"
+                       data-testid="agent-configuration-history">@L["ConfigurationHistory"]</MudButton>
+        }
+        <MudButton StartIcon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="@(Disabled || _loading || _form is not null)">@L["Refresh"]</MudButton>
     </MudStack>
     @if (_error is not null) { <MudAlert Severity="Severity.Error" role="alert" Class="mb-2">@_error</MudAlert> }
     @if (_configuration is { } configuration)
@@ -41,6 +53,12 @@
                 <ul>@foreach (var problem in configuration.Problems) { <li><code>@problem</code></li> }</ul>
             </MudAlert>
         }
+        @if (configuration.Current is { } saved && (configuration.Status is null || configuration.Status.Version < saved.Version))
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2" data-testid="agent-configuration-pending">
+                @(configuration.AgentNotifiedOnSave ? L["AgentConfigurationWaitingForAgent", saved.Version] : L["AgentConfigurationWaitingForPoll", saved.Version])
+            </MudAlert>
+        }
         @if (configuration.Status is { } reported)
         {
             <MudText Typo="Typo.body2" Class="mb-2" data-testid="agent-configuration-status">@L["AgentConfigurationReported", reported.Version, Stamp(reported.ReportedAtUtc)]</MudText>
@@ -53,7 +71,12 @@
                 <MudText Typo="Typo.body2" Class="mb-2">@L["AgentConfigurationLocalOverrides", string.Join(", ", reported.LocalOverrides)]</MudText>
             }
         }
-        @if (configuration.Current is not { } current)
+        @if (_form is { } form && configuration.Schema is not null)
+        {
+            <AgentConfigurationEditor InstallationId="InstallationId" Form="form" ExpectedVersion="@(configuration.Current?.Version ?? 0)"
+                                      LocalOverrides="@(configuration.Status?.LocalOverrides ?? [])" OnSaved="Saved" OnCancel="() => _form = null" />
+        }
+        else if (configuration.Current is not { } current)
         {
             <MudText data-testid="agent-configuration-no-version">@L["AgentConfigurationNoVersion"]</MudText>
         }
@@ -76,15 +99,27 @@
 
 @code {
     [Parameter, EditorRequired] public Guid InstallationId { get; set; }
+    /// <summary>The installation's agent type; a change (an expected type saved on the form) picks another schema, so the tab reloads.</summary>
+    [Parameter] public string? AgentType { get; set; }
+    private string? _loadedAgentType;
     [Parameter] public bool Disabled { get; set; }
     private readonly CancellationTokenSource _lifetime = new();
     private AgentConfigurationDTO? _configuration;
+    private AgentConfigurationForm? _form;
     private bool _loading;
     private string? _error;
 
     public sealed record SettingRow(string Path, string Value, bool Secret);
 
-    protected override Task OnParametersSetAsync() => _configuration?.InstallationId == InstallationId ? Task.CompletedTask : Load();
+    protected override Task OnParametersSetAsync()
+    {
+        if (_configuration?.InstallationId == InstallationId && _loadedAgentType == AgentType) return Task.CompletedTask;
+        // An open draft is kept; the editor's own guards decide when it may be dropped.
+        if (_configuration?.InstallationId == InstallationId && _form?.IsDirty == true) return Task.CompletedTask;
+        _loadedAgentType = AgentType;
+        _form = null;
+        return Load();
+    }
 
     private async Task Load()
     {
@@ -101,6 +136,39 @@
         finally
         {
             _loading = false;
+        }
+    }
+
+    private void Edit()
+    {
+        if (_configuration?.Schema is { } schema) _form = AgentConfigurationForm.From(schema, _configuration.Current);
+    }
+
+    private async Task Saved(AgentConfigurationVersionDTO version)
+    {
+        _form = null;
+        Snackbar.Add(L["AgentConfigurationSaved", version.Version], Severity.Success);
+        await Load();
+    }
+
+    private async Task ShowHistory()
+    {
+        var dialog = await Dialogs.ShowAsync<AgentConfigurationHistoryDialog>(L["ConfigurationHistory"], new DialogParameters<AgentConfigurationHistoryDialog>
+        {
+            { d => d.InstallationId, InstallationId },
+            { d => d.Settings, Display }
+        }, new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Medium, CloseButton = true, CloseOnEscapeKey = true });
+        var result = await dialog.Result;
+        if (result is { Canceled: false, Data: AgentConfigurationVersionDTO restore } && _configuration?.Schema is { } schema)
+        {
+            if (_form?.IsDirty == true && await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["AgentConfigurationDiscard"],
+                    yesText: L["Discard"], cancelText: L["KeepEditingAction"]) != true)
+                return;
+            // Restore = edit a copy of the old values (current secrets kept) and save them as a new version.
+            _form ??= AgentConfigurationForm.From(schema, _configuration.Current);
+            _form.Load(restore, keepSecrets: true);
+            _form.Comment = L["AgentConfigurationRestoredComment", restore.Version];
+            StateHasChanged();
         }
     }
 
