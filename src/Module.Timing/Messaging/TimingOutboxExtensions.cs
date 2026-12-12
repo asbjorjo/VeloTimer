@@ -73,6 +73,15 @@ public static class TimingOutboxExtensions
                 var remaining = message.ExpiresAtUtc - DateTime.UtcNow;
                 transportMessage.TimeToLive = remaining > TimeSpan.FromSeconds(1) ? remaining : TimeSpan.FromSeconds(1);
             }));
+        // Only a hint: the agent fetches the configuration itself (docs/agent-remote-configuration-plan.md, section 4).
+        mbb.Produce<ConfigurationChangedV1>(producer => producer
+            .DefaultTopic(AgentControl.Topic)
+            .WithModifier((message, transportMessage) =>
+            {
+                transportMessage.ApplicationProperties[AgentControl.AgentIdHeader] = message.AgentId;
+                transportMessage.MessageId = message.RequestId.ToString();
+                transportMessage.TimeToLive = AgentCommandTimeToLive;
+            }));
         mbb.UseOutbox();
         mbb.AddOutboxUsingDbContext<TimingDbContext>(options =>
         {

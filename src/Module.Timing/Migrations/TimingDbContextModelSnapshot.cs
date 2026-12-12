@@ -23,6 +23,179 @@ namespace VeloTime.Module.Timing.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("VeloTime.Module.Timing.Model.AgentConfigurationSchema", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AgentType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("agent_type");
+
+                    b.Property<string>("AgentVersion")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("agent_version");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("content_hash");
+
+                    b.Property<DateTime>("ReportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reported_at");
+
+                    b.Property<string>("SectionsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("sections_json");
+
+                    b.HasKey("Id")
+                        .HasName("pk_agent_configuration_schema");
+
+                    b.HasIndex("AgentType", "ContentHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_agent_configuration_schema_agent_type_content_hash");
+
+                    b.HasIndex("AgentType", "ReportedAt")
+                        .HasDatabaseName("ix_agent_configuration_schema_agent_type_reported_at");
+
+                    b.ToTable("agent_configuration_schema", "timing");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Timing.Model.AgentConfigurationSecret", b =>
+                {
+                    b.Property<Guid>("InstallationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("installation_id");
+
+                    b.Property<string>("Path")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("path");
+
+                    b.Property<string>("Ciphertext")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("ciphertext");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.HasKey("InstallationId", "Path")
+                        .HasName("pk_agent_configuration_secret");
+
+                    b.ToTable("agent_configuration_secret", "timing");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Timing.Model.AgentConfigurationStatus", b =>
+                {
+                    b.Property<Guid>("InstallationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("installation_id");
+
+                    b.Property<string>("Errors")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("errors");
+
+                    b.Property<string>("LocalOverrides")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("local_overrides");
+
+                    b.Property<DateTime>("ReportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reported_at");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("state");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("InstallationId")
+                        .HasName("pk_agent_configuration_status");
+
+                    b.ToTable("agent_configuration_status", "timing");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Timing.Model.AgentConfigurationVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ChangedSecretKeys")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("changed_secret_keys");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid>("InstallationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("installation_id");
+
+                    b.Property<Guid?>("SchemaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("schema_id");
+
+                    b.Property<string>("SecretKeys")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("secret_keys");
+
+                    b.Property<string>("ValuesJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("values_json");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_agent_configuration_version");
+
+                    b.HasIndex("SchemaId")
+                        .HasDatabaseName("ix_agent_configuration_version_schema_id");
+
+                    b.HasIndex("InstallationId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ix_agent_configuration_version_installation_id_version");
+
+                    b.ToTable("agent_configuration_version", "timing");
+                });
+
             modelBuilder.Entity("VeloTime.Module.Timing.Model.AgentCredential", b =>
                 {
                     b.Property<Guid>("Id")
@@ -110,6 +283,10 @@ namespace VeloTime.Module.Timing.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("capabilities_reported_at");
 
+                    b.Property<Guid?>("ConfigurationSchemaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("configuration_schema_id");
+
                     b.Property<int?>("ControlProtocolVersion")
                         .HasColumnType("integer")
                         .HasColumnName("control_protocol_version");
@@ -137,6 +314,9 @@ namespace VeloTime.Module.Timing.Migrations
                     b.HasIndex("AgentId")
                         .IsUnique()
                         .HasDatabaseName("ix_installation_agent_id");
+
+                    b.HasIndex("ConfigurationSchemaId")
+                        .HasDatabaseName("ix_installation_configuration_schema_id");
 
                     b.ToTable("installation", "timing");
                 });
@@ -805,6 +985,42 @@ namespace VeloTime.Module.Timing.Migrations
                     b.HasDiscriminator().HasValue(1);
                 });
 
+            modelBuilder.Entity("VeloTime.Module.Timing.Model.AgentConfigurationSecret", b =>
+                {
+                    b.HasOne("VeloTime.Module.Timing.Model.Installation", null)
+                        .WithMany()
+                        .HasForeignKey("InstallationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_agent_configuration_secret_installation_installation_id");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Timing.Model.AgentConfigurationStatus", b =>
+                {
+                    b.HasOne("VeloTime.Module.Timing.Model.Installation", null)
+                        .WithOne()
+                        .HasForeignKey("VeloTime.Module.Timing.Model.AgentConfigurationStatus", "InstallationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_agent_configuration_status_installation_installation_id");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Timing.Model.AgentConfigurationVersion", b =>
+                {
+                    b.HasOne("VeloTime.Module.Timing.Model.Installation", null)
+                        .WithMany()
+                        .HasForeignKey("InstallationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_agent_configuration_version_installation_installation_id");
+
+                    b.HasOne("VeloTime.Module.Timing.Model.AgentConfigurationSchema", null)
+                        .WithMany()
+                        .HasForeignKey("SchemaId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_agent_configuration_version_agent_configuration_schema_sche");
+                });
+
             modelBuilder.Entity("VeloTime.Module.Timing.Model.AgentCredential", b =>
                 {
                     b.HasOne("VeloTime.Module.Timing.Model.Installation", null)
@@ -813,6 +1029,15 @@ namespace VeloTime.Module.Timing.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_agent_credential_installation_installation_id");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Timing.Model.Installation", b =>
+                {
+                    b.HasOne("VeloTime.Module.Timing.Model.AgentConfigurationSchema", null)
+                        .WithMany()
+                        .HasForeignKey("ConfigurationSchemaId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_installation_agent_configuration_schema_configuration_schem");
                 });
 
             modelBuilder.Entity("VeloTime.Module.Timing.Model.InstallationFacilityAssignment", b =>

@@ -19,6 +19,10 @@ public sealed class EndpointAuthorizationTests
         // credentials, checked by the handlers, and both routes are rate limited.
         "POST /api/timing/agents/enroll",
         "POST /api/timing/agents/token",
+        // Remote configuration: the agent secret is the credential (docs/agent-remote-configuration-plan.md).
+        "PUT /api/timing/agents/configuration/schema",
+        "GET /api/timing/agents/configuration",
+        "POST /api/timing/agents/configuration/status",
     ];
 
     [Fact]
