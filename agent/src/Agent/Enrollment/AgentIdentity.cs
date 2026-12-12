@@ -24,4 +24,9 @@ public class AgentIdentity
     public required string ControlTopic { get; set; }
     public required string ControlSubscription { get; set; }
     public DateTime EnrolledAtUtc { get; set; }
+    /// <summary>
+    /// The API root the agent enrolled with, from its enrollment code (or <c>Agent:ApiUrl</c>), so later starts need
+    /// neither (docs/agent-remote-configuration-plan.md, section 1). Null for agents enrolled before it was stored.
+    /// </summary>
+    public string? ApiUrl { get; set; }
 }
