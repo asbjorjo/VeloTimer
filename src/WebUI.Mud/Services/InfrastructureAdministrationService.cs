@@ -359,6 +359,11 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
         return ToDto(await timing.ReactivateAgentAsync(id, cancellationToken));
     });
     public Task RefreshInstallationCapabilitiesAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken); await ExecuteNoContent(() => timing.RefreshInstallationCapabilitiesAsync(id, cancellationToken)); return true; });
+    public Task<Timing.AgentConfigurationDTO> GetAgentConfigurationAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Timing, cancellationToken);
+        return ToDto(await timing.GetAgentConfigurationForAdminAsync(id, cancellationToken));
+    });
     public Task<IReadOnlyList<Timing.PassingReplayRequestDTO>> GetPassingReplaysAsync(Guid installationId, CancellationToken cancellationToken = default) => Execute<IReadOnlyList<Timing.PassingReplayRequestDTO>>(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
@@ -427,6 +432,34 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
             Recorded = replay.Recorded, Duplicate = replay.Duplicate, Conflict = replay.Conflict, Rejected = replay.Rejected
         };
     }
+    private static Timing.AgentConfigurationDTO ToDto(VeloTime.Module.Timing.Client.AgentConfigurationDTO configuration) => new()
+    {
+        InstallationId = configuration.InstallationId,
+        Schema = configuration.Schema is not { } schema ? null : new()
+        {
+            Id = schema.Id, AgentType = schema.AgentType ?? "", AgentVersion = schema.AgentVersion ?? "",
+            ReportedAtUtc = schema.ReportedAtUtc.UtcDateTime, ReportedByThisAgent = schema.ReportedByThisAgent, Sections = JsonSections(schema.Sections)
+        },
+        Current = configuration.Current is not { } current ? null : new()
+        {
+            Version = current.Version, Values = JsonSections(current.Values), SecretKeys = (current.SecretKeys ?? []).ToList(),
+            ChangedSecretKeys = (current.ChangedSecretKeys ?? []).ToList(), CreatedAtUtc = current.CreatedAtUtc.UtcDateTime,
+            CreatedByUserId = current.CreatedByUserId, Comment = current.Comment
+        },
+        Status = configuration.Status is not { } status ? null : new()
+        {
+            Version = status.Version, State = status.State ?? "", Errors = (status.Errors ?? []).ToList(),
+            LocalOverrides = (status.LocalOverrides ?? []).ToList(), ReportedAtUtc = status.ReportedAtUtc.UtcDateTime
+        },
+        Problems = (configuration.Problems ?? []).ToList(),
+        SecretStorageConfigured = configuration.SecretStorageConfigured,
+        AgentNotifiedOnSave = configuration.AgentNotifiedOnSave
+    };
+
+    /// <summary>The generated client reads free-form JSON objects with Newtonsoft; the shared DTOs carry them as JSON elements.</summary>
+    private static Dictionary<string, JsonElement> JsonSections(object? sections) =>
+        sections is null ? [] : JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(Newtonsoft.Json.JsonConvert.SerializeObject(sections)) ?? [];
+
     private static Timing.AgentCapabilitiesDTO? ToDto(VeloTime.Module.Timing.Client.AgentCapabilitiesDTO? report) => report is null ? null : new()
     {
         ReportedAtUtc = report.ReportedAtUtc.UtcDateTime, AgentType = report.AgentType ?? "", AgentVersion = report.AgentVersion ?? "",

@@ -63,6 +63,8 @@ public sealed class InfrastructureAdministrationHttpService(HttpClient httpClien
         await client.SendAsync<Timing.EnrollmentCodeDTO>(HttpMethod.Post, $"api/admin/timing/installations/{id}/reactivate", null, cancellationToken) ?? throw new HttpRequestException("Missing enrollment code response.");
     public Task RefreshInstallationCapabilitiesAsync(Guid id, CancellationToken cancellationToken = default) =>
         client.SendAsync<object>(HttpMethod.Post, $"api/admin/timing/installations/{id}/capabilities/refresh", null, cancellationToken);
+    public async Task<Timing.AgentConfigurationDTO> GetAgentConfigurationAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Timing.AgentConfigurationDTO>(HttpMethod.Get, $"api/admin/timing/installations/{id}/configuration", null, cancellationToken) ?? throw new HttpRequestException("Missing agent configuration response.");
     public async Task<IReadOnlyList<Timing.PassingReplayRequestDTO>> GetPassingReplaysAsync(Guid installationId, CancellationToken cancellationToken = default) =>
         await client.SendAsync<List<Timing.PassingReplayRequestDTO>>(HttpMethod.Get, $"api/admin/timing/installations/{installationId}/passing-replays", null, cancellationToken) ?? [];
     public async Task<Timing.PassingReplayRequestDTO> RequestPassingReplayAsync(Guid installationId, Timing.CreatePassingReplayRequest request, CancellationToken cancellationToken = default) =>

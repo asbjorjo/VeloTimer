@@ -2094,4 +2094,23 @@
   <data name="IntermediateTimes" xml:space="preserve"><value>Intermediate times</value></data>
   <data name="IntermediateTimesHelp" xml:space="preserve"><value>Show the time from the start at these points inside each result, for example the 100 m line of a 200 m. Display only: changes apply to every result at once and recalculate nothing.</value></data>
   <data name="IntermediateTimesSummary" xml:space="preserve"><value>Intermediate times: {0}</value></data>
+  <data name="AgentConfiguration" xml:space="preserve"><value>Configuration</value></data>
+  <data name="AgentConfigurationNoSchema" xml:space="preserve"><value>The agent has not reported its settings yet. Start it once, enrolled, to load them.</value></data>
+  <data name="AgentConfigurationSchemaReported" xml:space="preserve"><value>settings reported {0}</value></data>
+  <data name="AgentConfigurationSchemaBorrowed" xml:space="preserve"><value>settings from another agent of this type, reported {0}</value></data>
+  <data name="AgentConfigurationNoSecretStorage" xml:space="preserve"><value>Secret settings cannot be stored until the Timing API has its configuration key.</value></data>
+  <data name="AgentConfigurationNeedsAttention" xml:space="preserve"><value>The saved configuration no longer fits the agent's settings:</value></data>
+  <data name="AgentConfigurationReported" xml:space="preserve"><value>The agent reported on version {0} {1}.</value></data>
+  <data name="AgentConfigurationLocalOverrides" xml:space="preserve"><value>Set locally on the agent, so the values here are not used: {0}</value></data>
+  <data name="AgentConfigurationNoVersion" xml:space="preserve"><value>No configuration saved yet; the agent runs with its defaults.</value></data>
+  <data name="AgentConfigurationVersion" xml:space="preserve"><value>Version {0}, saved {1}</value></data>
+  <data name="AgentConfigurationSetting" xml:space="preserve"><value>Setting</value></data>
+  <data name="AgentConfigurationValue" xml:space="preserve"><value>Value</value></data>
+  <data name="AgentConfigurationSecretSet" xml:space="preserve"><value>Set (hidden)</value></data>
+  <data name="AgentConfigurationDefaultsOnly" xml:space="preserve"><value>Every setting uses the agent's default.</value></data>
+  <data name="AgentConfigurationLoadFailed" xml:space="preserve"><value>The configuration could not be loaded.</value></data>
+  <data name="AgentConfigurationApplied" xml:space="preserve"><value>Applied</value></data>
+  <data name="AgentConfigurationRejected" xml:space="preserve"><value>Rejected</value></data>
+  <data name="AgentConfigurationRestartPending" xml:space="preserve"><value>Restarting</value></data>
+  <data name="AgentConfigurationWaiting" xml:space="preserve"><value>Waiting for configuration</value></data>
 </root>

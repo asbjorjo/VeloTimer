@@ -40,6 +40,8 @@ public interface IInfrastructureAdministrationService
     Task<Timing.EnrollmentCodeDTO> ReactivateAgentAsync(Guid id, CancellationToken cancellationToken = default);
     /// <summary>Asks the installation's agent for a fresh capability report; it arrives asynchronously.</summary>
     Task RefreshInstallationCapabilitiesAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>The installation's remote agent configuration and the agent's status (platform admins only; secrets are never included).</summary>
+    Task<Timing.AgentConfigurationDTO> GetAgentConfigurationAsync(Guid id, CancellationToken cancellationToken = default);
     /// <summary>The installation's passing replays, newest first.</summary>
     Task<IReadOnlyList<Timing.PassingReplayRequestDTO>> GetPassingReplaysAsync(Guid installationId, CancellationToken cancellationToken = default);
     /// <summary>Asks the installation's agent to send passings again. A refused request throws an HttpRequestException whose message is the reason code.</summary>
