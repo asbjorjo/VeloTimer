@@ -1489,6 +1489,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "inCluster",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -1567,6 +1575,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "inCluster",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           }
         ],
@@ -3077,6 +3093,12 @@
           "expiresAtUtc": {
             "type": "string",
             "format": "date-time"
+          },
+          "apiUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

@@ -152,7 +152,8 @@ internal static class AgentEndpoints
     private static async Task<Results<Ok<AgentEnrollmentDTO>, ProblemHttpResult>> Enroll(AgentEnrollRequest request,
         AgentRegistrationService registrations, AgentTokenIssuer tokens, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.EnrollmentCode) || request.EnrollmentCode.Length > 64)
+        // A VT1 code carries the API address (up to a few hundred characters); a bare secret is 26.
+        if (string.IsNullOrWhiteSpace(request.EnrollmentCode) || request.EnrollmentCode.Length > 512)
             return Refused("The enrollment code is not valid.");
         var enrollment = await registrations.EnrollAsync(request.EnrollmentCode, cancellationToken);
         if (enrollment is null)

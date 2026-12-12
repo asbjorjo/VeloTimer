@@ -122,6 +122,19 @@ public sealed class AgentEnrollmentEndpointTests(TimingApiFactory factory) : ICl
             (await other.PostAsJsonAsync("/api/timing/agents/enroll", new AgentEnrollRequest { EnrollmentCode = "VT-AAAAA-AAAAA-AAAAA-AAAAA" })).StatusCode);
     }
 
+    [Fact]
+    public async Task WithoutAnEnrollmentAddressCodesAreBareAndInClusterCodesAreRefused()
+    {
+        using var admin = factory.CreateClient();
+        var installation = await CreateInstallationAsync(admin, "bare-code-agent");
+
+        var code = await IssueCodeAsync(admin, installation.Id);
+        Assert.Matches("^VT-[A-Z2-7]{5}(-[A-Z2-7]{5}){3}$", code.Code);
+        Assert.Null(code.ApiUrl);
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await admin.PostAsync($"/api/timing/admin/installations/{installation.Id}/enrollment-code?inCluster=true", null)).StatusCode);
+    }
+
     /// <summary>An unauthenticated client behind the gateway, which appends the client address to X-Forwarded-For.</summary>
     private HttpClient AgentClient(string address)
     {
