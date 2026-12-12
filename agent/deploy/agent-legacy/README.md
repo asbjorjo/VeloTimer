@@ -13,7 +13,8 @@ agent does and how to start a replay is in
    Let a running replay finish, or cancel it, before you stop it: replay progress and unsent outbox messages
    live in the agent store, and the new store starts empty.
 2. `cp .env.example .env` and fill in `ENROLLMENT_CODE` and `AGENT_DB_PASSWORD`. Pick an `AGENT_TAG`: an agent
-   release (an `agent-v*` tag, see [the agent release train](../../README.md)) with remote configuration. Issue the
+   release (an `agent-v*` tag, see [the agent release train](../../README.md)) newer than `2.9.0-alpha.1`, the
+   first with only the agent ID and code local; compose refuses to start without a tag. Issue the
    code in **Admin > Timing installations > velotimer-v1 > Agent access** (not "In-cluster agent": the code carries
    the public API address). It works once and for 48 hours, and using it replaces the cluster agent's credential, so
    the cluster agent needs a new code when it comes back.

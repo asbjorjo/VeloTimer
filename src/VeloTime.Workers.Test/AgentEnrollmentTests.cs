@@ -248,6 +248,8 @@ public sealed class AgentEnrollmentTests
     [InlineData("http://api.veloti.me/", false)]
     [InlineData("http://localhost:5100/", true)]
     [InlineData("http://module-timing-api/", true)]
+    [InlineData("http://[2606:4700:4700::1111]/", false)]
+    [InlineData("http://[::1]:5100/", true)]
     [InlineData("https://api.veloti.me/", true)]
     public void CodeAddressesMustBeHttpsOutsideLocalhostAndTheCluster(string address, bool accepted)
     {

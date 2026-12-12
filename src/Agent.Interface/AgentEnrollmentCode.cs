@@ -49,5 +49,6 @@ public static class AgentEnrollmentCode
     /// </summary>
     public static bool IsSafeAddress(Uri apiRoot) =>
         apiRoot.Scheme == Uri.UriSchemeHttps
-        || (apiRoot.Scheme == Uri.UriSchemeHttp && (apiRoot.IsLoopback || !apiRoot.Host.Contains('.')));
+        || (apiRoot.Scheme == Uri.UriSchemeHttp
+            && (apiRoot.IsLoopback || (apiRoot.HostNameType == UriHostNameType.Dns && !apiRoot.Host.Contains('.'))));
 }

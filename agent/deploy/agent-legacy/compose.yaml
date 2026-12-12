@@ -25,7 +25,7 @@ services:
       retries: 12
 
   agent-legacy:
-    image: ghcr.io/asbjorjo/velotime-agent-legacy:${AGENT_TAG:-2.1.0-alpha.88}
+    image: ghcr.io/asbjorjo/velotime-agent-legacy:${AGENT_TAG:?set AGENT_TAG in .env to an agent release with remote configuration}
     restart: unless-stopped
     depends_on:
       agent-db:
