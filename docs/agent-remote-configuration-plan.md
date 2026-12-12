@@ -1,0 +1,303 @@
+# Plan: remote configuration for timing agents
+
+Status: proposed 2026-12-12, waiting for the owner's answers to the [open questions](#open-questions).
+
+## Goal
+
+A timing agent on a venue PC (X2, P3), in the cluster (`velotimer-v1` legacy) or on a developer machine (dummy)
+should need **only its agent ID and an onboarding key** in local configuration. Everything else, the library's own
+settings and the settings specific to the decoder or source it talks to, is defined, validated, edited and versioned
+on the platform, and reaches the agent after onboarding and whenever an administrator changes it, without anyone
+touching the PC.
+
+This builds on:
+
+- [agent onboarding](agent-onboarding-plan.md): admin registration, one-time enrollment code, long-lived agent
+  secret in `agent.identity`, Service Bus tokens from `POST /api/timing/agents/token`
+  (runbook [agent-onboarding.md](agent-onboarding.md));
+- [passing replays and capability reports](passing-replay-plan.md): `AgentCapabilitiesV1`, the per-agent control
+  subscription on `velotime-agent-control`, `ReportCapabilitiesCommandV1`;
+- the agent release train ([agent/README.md](../agent/README.md)): agents release apart from the platform and will
+  move to their own repository, so every contract between them lives in `src/Agent.Interface` (and the Timing API's
+  OpenAPI document), never in agent code the platform references.
+
+## What happens today
+
+Every setting is local, in `appsettings.json`, environment variables (`VELOTIME_` prefix) or code defaults:
+
+| Owner | Settings | Where |
+| --- | --- | --- |
+| Library, bootstrap | `Agent:ApiUrl`, `Agent:EnrollmentCode`, `VELOTIME_AGENT` (optional check), `ConnectionStrings:AgentDb` | `AgentOptions`, `HostingExtensions.ConfigureAgent` |
+| Library, behaviour | `Agent:AgentType`, `Agent:ReportCapabilities`, `Agent:ReportRetryDelay`, `Agent:Replay:*` (store on/off, max range, chunk size, rate, source max duration, progress interval), `MessageBus:Outbox*` | `AgentOptions`, `ReplayOptions`, `MessageBusOptions` |
+| Library, static mode | `ConnectionStrings:MessageBus`, `MessageBus:TopicName`, `ControlTopicName` | development and tests only |
+| Legacy agent | `Legacy:TrackSlug`, `CutoverUtc`, `PageSize`, `StartupRetry`, `ConnectionStrings:velotimerdb` (a secret) | `LegacyOptions`, `LegacyDefaults`, chart values and Key Vault |
+| Dummy agent | `Dummy:Profile`, `Dummy:ReplaySource:{Enabled,Retention,MaxRange}` | `DummyOptions`, `DummyReplaySourceOptions` |
+| X2 / P3 agents | their own (decoder or timing server address, credentials, decoder selection, ...) | outside this repository |
+| Hosting | logging levels, `OTEL_*` | `ServiceDefaults`, environment |
+
+Changing any of these means editing files or environment on the machine and restarting. The platform cannot see
+what an agent runs with, and a setting that is wrong (a `CutoverUtc` typo, a decoder address) is found only in the
+agent's own logs.
+
+## Recommendation in short
+
+1. **Local configuration shrinks to the bootstrap set**: `Agent:AgentId` and `Agent:EnrollmentCode`. `Agent:ApiUrl`
+   defaults to production and is set only for development; `ConnectionStrings:AgentDb` is part of the agent's
+   packaging (container or compose file), not something an operator types.
+2. **Each agent describes its own settings** with a JSON Schema generated from its options classes, and sends it to
+   Timing after enrollment. The library's shared settings use the same mechanism with a schema the library owns.
+   The platform needs no release to support a new agent type or a new setting.
+3. **Timing stores versioned configuration per installation**, validates every edit against the schema the agent
+   reported, encrypts secret values, and keeps history.
+4. **Admin edits it in a form rendered from the schema**, on a new **Configuration** tab of the installation.
+5. **Delivery is pull over HTTPS with the agent secret**, `GET /api/timing/agents/configuration`, at start-up, on a
+   `ConfigurationChangedV1` hint on the agent's control subscription, and on a slow poll as a fallback. The agent
+   caches the last applied configuration in `agent.configuration` so it starts without the platform.
+6. **The agent applies changes live** through `IOptionsMonitor`; settings marked restart-required make the agent
+   restart itself. It reports every version as `Applied`, `Rejected` (with errors, keeping the previous version) or
+   `RestartPending`, and Admin shows it.
+
+No new topic, subscription or topology rule: the change hint rides the existing control topic, everything else is HTTP.
+
+## Design
+
+### 1. Bootstrap settings (local only)
+
+| Setting | Environment | Required | Notes |
+| --- | --- | --- | --- |
+| `Agent:AgentId` | `VELOTIME_Agent__AgentId` (`VELOTIME_AGENT` stays as an alias) | yes | Must equal the installation the code belongs to; enrollment and every later request check it. |
+| `Agent:EnrollmentCode` | `VELOTIME_Agent__EnrollmentCode` | first start | As today: ignored while it matches the stored identity, a new code re-enrolls. |
+| `Agent:ApiUrl` | `VELOTIME_Agent__ApiUrl` | no | Defaults to `https://api.veloti.me/`. Development and in-cluster agents set it. |
+| `ConnectionStrings:AgentDb` | | packaging | The local outbox and identity store (PostgreSQL; SlimMessageBus has no SQLite outbox). The agent's compose file or chart sets it. |
+
+Static mode (`ConnectionStrings:MessageBus`, no API) stays for unit tests only. AppHost's dummy agent moves to
+enrolled mode against the local Timing API with a code Bootstrap seeds, so local development exercises remote
+configuration end to end.
+
+A bootstrap setting can never come from the platform: the agent needs it to reach the platform.
+
+### 2. Describing settings: agent-reported schemas
+
+Every setting belongs to a **section**: `agent` (the library: replay, outbox tuning, capability reporting, logging
+levels) or the agent type's own section (`x2`, `p3`, `legacy`, `dummy`). The agent declares sections from options
+classes:
+
+```csharp
+builder.ConfigureAgent(agentType: "Legacy");
+builder.AddAgentSettings<LegacyOptions>("legacy");          // the agent's own section
+```
+
+```csharp
+internal sealed class LegacyOptions
+{
+    [Display(Name = "v1 database", Description = "Connection string of the VeloTimer v1 database.")]
+    [Required, AgentSecret, RestartRequired]
+    public string ConnectionString { get; set; } = "";
+
+    [Display(Name = "Track", Description = "v1 track.slug whose passings are replayed.")]
+    [Required, RegularExpression("^[a-z0-9-]+$")]
+    public string TrackSlug { get; set; } = "sola-arena";
+
+    [Display(Name = "Cut-over (UTC)", Description = "Nothing at or after this moment is read.")]
+    public DateTime? CutoverUtc { get; set; }
+
+    [Range(100, 10_000)]
+    public int PageSize { get; set; } = 1000;
+}
+```
+
+The library turns each section into a JSON Schema (System.Text.Json's `JsonSchemaExporter`, then data annotations
+mapped onto it) and binds the section with `ValidateDataAnnotations()`. The schema dialect is a small, documented
+subset so Admin can render every field:
+
+- types `string`, `integer`, `number`, `boolean`, and arrays of those; `enum`; nested objects one level deep
+  (rendered as a group);
+- `format`: `date-time` (UTC), `duration` (ISO 8601; `TimeSpan` values), `uri`, `hostname`;
+- `minimum`/`maximum`, `minLength`/`maxLength`, `pattern`, `required`, `default`, `title`, `description`;
+- VeloTime keywords, defined as constants in `Agent.Interface`: `x-velotime-secret` (write-only, encrypted,
+  never returned to Admin), `x-velotime-restart` (applied by restarting), `x-velotime-order` (field order).
+
+Anything outside the subset fails the agent's own start-up tests (a library helper asserts the schema is
+renderable), not the admin form.
+
+**Reporting.** After enrollment and on every start, the agent sends `PUT /api/timing/agents/configuration/schema`
+with `{ agentType, agentVersion, sections: { name: schema } }`. Timing stores schemas by agent type and a hash of the
+content (`timing.agent_configuration_schema`), and points the installation at the one its agent last reported. The
+schema is not on Service Bus: it can be large, and the agent needs an answer before it applies anything.
+
+**Before the agent has reported.** Admin can fill in the configuration of a pending installation using the latest
+schema reported by any agent of the type chosen at registration (a second Sola X2 reuses the first one's). An
+installation of a type that has never reported shows "Start the agent once to load its settings".
+
+**Labels.** Titles and descriptions come from the agent in English. Admin is for platform operators, and agents
+release separately, so they are not in the WebUI resource files. Fixed chrome around the form (tab, buttons, status)
+is localized as usual.
+
+### 3. Storing and validating (Timing)
+
+- `timing.agent_configuration`: installation ID, version (per installation, increasing), section values as `jsonb`
+  (non-secret values only), created by and at, comment. Every save is a new version; history is kept.
+- `timing.agent_configuration_secret`: installation ID, section, key, value encrypted with ASP.NET Core Data
+  Protection (purpose `VeloTime.Timing.AgentSecrets`, key ring in the `timing` schema, key-encryption key from Key
+  Vault), set by and at. Versions reference secrets by key, so an edit that leaves a secret alone keeps it.
+- `timing.agent_configuration_status`: the agent's last report per installation: applied version, state, errors,
+  when, and the keys the agent overrides locally (see 6).
+- **Validation on save**: values against the section schemas (JSON Schema validator, for example `JsonSchema.Net`,
+  limited to the dialect above), unknown keys refused, required secrets present. A save that fails returns the
+  field errors to the form.
+- **When the schema changes** (a new agent version): stored values are validated against the new schema. Values
+  that still validate are delivered unchanged; missing optional keys take the agent's defaults; if anything fails
+  (a removed key, a new required one) the installation is flagged **Needs attention** in Admin and the agent keeps
+  applying the last version it accepted. Unknown keys from an old version are dropped on the next save.
+- Owned by the Timing module, like everything else about installations and agents. No other module reads it.
+
+### 4. Delivery
+
+- `GET /api/timing/agents/configuration` with the agent secret as bearer (the same check and rate limiting as
+  `/token`). Returns `{ version, sections: { name: { key: value } } }` with secrets decrypted, an `ETag` of the
+  version, and `304` for `If-None-Match`. Only over HTTPS outside the cluster; values never touch Service Bus or
+  logs.
+- `ConfigurationChangedV1(AgentId, Version)` on `velotime-agent-control` when an admin saves, through the Timing
+  outbox. It carries no values; it only tells the agent to fetch now. The reconciler already routes the agent's
+  subscription on `AgentId`, so no topology change.
+- The agent also polls every 5 minutes (configurable in the `agent` section) and right after each token refresh,
+  so a lost hint costs minutes, not a stale venue.
+- `POST /api/timing/agents/configuration/status` with `{ version, state, errors[], localOverrides[] }`. The agent
+  calls it after each attempt to apply. HTTP rather than an event, so Admin sees the result within a second and the
+  Timing processor needs no new handler or rule.
+
+### 5. Applying on the agent
+
+- A `RemoteConfigurationProvider` (an `IConfigurationProvider`) sits in the agent's configuration above
+  `appsettings.json` and code defaults. It maps `sections.agent.replay.chunkSize` to `Agent:Replay:ChunkSize`,
+  `sections.legacy.trackSlug` to `Legacy:TrackSlug`, and so on, so existing options classes and `IOptionsMonitor`
+  consumers keep working.
+- On a new version the agent first validates it **as it will run**: builds each options type from a configuration
+  snapshot with the new values and runs its validators. A failure reports `Rejected` with the errors and keeps the
+  current version. This is the authoritative check; the platform's schema check catches most mistakes earlier.
+- Accepted: the provider swaps its data and raises its reload token, `IOptionsMonitor` consumers see the new values,
+  the agent stores the version in `agent.configuration` (single row: version, values, secrets protected with the
+  agent secret as key material) and reports `Applied`.
+- If a changed key is marked restart-required, the agent stores it, reports `RestartPending`, waits for in-flight
+  work to reach a safe point (no replay chunk open, outbox flushed or not), and stops with exit code 75. The
+  service manager restarts it (systemd `Restart=on-failure`, compose `restart: unless-stopped`, Kubernetes by
+  default); on start it reports `Applied`.
+- **Start-up**: load bootstrap settings, enroll if needed, fetch the configuration (5 second timeout). If the
+  platform can't be reached, start with the cached version and log it; if there is no cache yet, start the library
+  (so tokens, capability reports and the control consumer run) but hold the agent's own hosted services until a
+  valid configuration arrives, and report `WaitingForConfiguration`. A brand-new agent therefore shows up in Admin
+  right away with "Configure this agent" instead of crash-looping.
+- **Implementation hooks**: agents read settings through `IOptionsMonitor<T>` and react in `OnChange` (an X2 agent
+  reconnects when its server address changes). The library offers `IAgentConfigurationGate` for workers that must
+  not start before the first configuration (`await gate.WaitForConfigurationAsync(ct)`).
+
+### 6. Local overrides
+
+Environment variables and the command line keep the highest precedence, above remote values, so a developer or an
+operator in an emergency can still force a value. The agent reports every remote key that a local source overrides
+(`localOverrides`), and Admin shows them on the Configuration tab ("set locally on the agent, the value here is not
+used"). `appsettings.json` and code defaults sit below the remote layer and act only as defaults.
+
+### 7. Admin UI (Admin → Timing installations → installation → Configuration)
+
+- One group per section, the library's `agent` section collapsed by default ("Advanced"). Fields render from the
+  schema: text, number, switch, select for `enum`, date-time picker in UTC with the local time shown, duration
+  input, chips for arrays. Secrets show **Set** / **Not set** with Replace and Clear, never the value.
+- Validation messages from the schema inline; the save button sends a new version with an optional comment.
+- Status line: "Version 7 applied 2 minutes ago", "Version 8 waiting for the agent", "Version 8 rejected: ..." with
+  the agent's errors, "Restart pending", or "Needs attention: the agent's new version changed its settings".
+- **History** dialog like the statistics configuration history: versions with who, when, comment and a per-key diff
+  (secrets shown as "changed"). **Restore** saves an old version as a new one.
+- Registration (section 2 of the onboarding plan) gains an agent type field, so the right schema can be used
+  before the agent first starts, and the "configure the agent" step in the code dialog shows only the agent ID and
+  the code.
+- Gated by `AccessPolicies.Installations`, like the rest of installation administration (see question 4).
+
+### 8. Contract (`src/Agent.Interface`)
+
+- `AgentConfiguration` constants: section name rules (`^[a-z][a-z0-9-]{1,31}$`), reserved section `agent`, the
+  `x-velotime-*` keywords, `ConfigurationStates` (`Applied`, `Rejected`, `RestartPending`, `WaitingForConfiguration`).
+- DTOs `AgentConfigurationSchemaReportV1`, `AgentConfigurationV1`, `AgentConfigurationStatusV1`, used by the
+  agent library and by `Module.Timing.Api` (and so in `api/VeloTime.Module.Timing.Api.json` for agents not built on
+  the library).
+- Control message `ConfigurationChangedV1` in `Messages/Control`.
+- `AgentControl.ProtocolVersion` becomes 2; agents report it in `AgentCapabilitiesV1` as today, and Timing sends
+  `ConfigurationChangedV1` only to agents on protocol 2 or later.
+
+The schema generator, provider and `AddAgentSettings` are library code in `agent/src/Agent`, not contract.
+
+### 9. What moves where
+
+| Setting | After |
+| --- | --- |
+| `Agent:ApiUrl`, `Agent:AgentId`, `Agent:EnrollmentCode`, `ConnectionStrings:AgentDb` | local |
+| `Agent:AgentType`, `Agent:AgentVersion` | code (the agent knows what it is) |
+| `Agent:ReportCapabilities`, `Agent:ReportRetryDelay`, `Agent:Replay:*`, `MessageBus:Outbox*`, logging levels, configuration poll interval | remote, section `agent` |
+| `Legacy:*`, `ConnectionStrings:velotimerdb` | remote, section `legacy` (connection string as a secret) |
+| `Dummy:*` | remote, section `dummy` |
+| X2 / P3 settings | remote, sections `x2` / `p3`, defined by those agents |
+| `ConnectionStrings:MessageBus`, `MessageBus:TopicName`, `ControlTopicName` | static mode (tests) only |
+| `OTEL_*` exporter settings | local for now (they configure the host before configuration can be fetched) |
+
+In the cluster the legacy agent's chart keeps only `Agent__ApiUrl`, `Agent__AgentId` and the enrollment code;
+`velotimerdb`, `CutoverUtc` and the rest move into its Configuration tab (velotime-infra drops the Key Vault entry
+after cut-over). `LegacyDefaults` becomes the options classes' own defaults.
+
+### 10. Security
+
+- Configuration is served only to the agent whose secret is presented, over HTTPS (the in-cluster legacy agent uses
+  the cluster-internal service, as for tokens). Revoking an agent stops delivery immediately.
+- Secret values are encrypted at rest on both sides, never returned to Admin, never logged (the provider redacts
+  `x-velotime-secret` keys in its diagnostics), and every change is audited with the admin's user ID.
+- Schema reports are accepted only from enrolled agents and size-limited (64 KB); Admin renders titles and
+  descriptions as text, never markup.
+
+## Phases
+
+1. **Contract and Timing storage**: `Agent.Interface` DTOs and constants, Timing tables and migration, schema,
+   configuration, status endpoints, `ConfigurationChangedV1` publishing, Data Protection key ring, read-only status
+   on the installation page. Platform release first, so agents built afterwards find the endpoints.
+2. **Agent library**: `AddAgentSettings`, schema generation and the dialect check, `RemoteConfigurationProvider`,
+   cache table and migration, hint consumer, poll, validation, restart-required handling, status reports, local
+   override reporting, the configuration gate. Library sections for replay, outbox and logging. Dummy and Legacy move
+   to remote settings. Agent release.
+3. **Admin editor**: Configuration tab, schema-rendered form, secrets, history and restore, needs-attention flag,
+   agent type at registration.
+4. **Cut-over**: `Agent:AgentId` required in enrolled mode, `ApiUrl` default, AppHost dummy enrolled with a
+   Bootstrap code, chart and velotime-infra trimmed to the bootstrap set, runbook and app developer guide updated
+   (including the HTTP contract for agents not built on the library). Owner: move `x2-sola-dev` and the external
+   X2/P3 agents to `AddAgentSettings` and the new library version.
+
+### Tests
+
+- Schema generation: every annotation maps as documented; unsupported shapes fail the dialect check; the legacy and
+  dummy schemas are snapshot-tested.
+- Timing: validation on save, unknown keys, required secrets, schema change marks needs-attention, secrets never in
+  admin responses, version and ETag handling, only the agent's own configuration is served, revoked agents get 401.
+- Agent: provider mapping and reload, rejected version keeps the previous one, restart-required exits with 75 after
+  the safe point, cached start when the API is down, waiting state with no cache, local overrides reported.
+- PostgreSQL integration for the new Timing tables and the agent cache table.
+
+## Open questions
+
+Each has a recommendation; the plan above assumes it.
+
+1. **Where are setting definitions owned?** (a) *Recommended:* each agent reports a schema generated from its
+   options classes; the platform renders and validates against it, so new agent types and settings need no platform
+   release. (b) The platform defines each agent type's settings in `Agent.Interface`; stronger typing in Admin, but
+   every X2/P3 setting change becomes a platform release, against the point of the separate agent train.
+2. **Can a local setting still override the platform?** (a) *Recommended:* environment variables and command line
+   win, and the agent reports which keys are overridden so Admin shows it. (b) Remote only; local values beyond the
+   bootstrap set are ignored. Stricter, but no way to force a value on a venue PC when the platform is down.
+3. **Settings that cannot change live** (a decoder connection, a database connection string): (a) *Recommended:*
+   the agent restarts itself at a safe point and relies on its service manager to start it again. (b) The agent
+   reports "restart needed" and someone restarts it by hand.
+4. **Who may edit agent configuration?** (a) *Recommended:* platform administrators only (`AccessPolicies.Installations`,
+   as today), since settings include database connection strings and decoder credentials. (b) Facility
+   administrators too, for installations assigned to their facility.
+5. **API address**: (a) *Recommended:* built in as `https://api.veloti.me/`, set only for development and in-cluster
+   agents, so an operator types just the ID and the code. (b) Encode the environment in the code (for example
+   `VTD-` for development) so even development needs no URL. (c) Keep `ApiUrl` required.
+
+Not planned now, can follow: shared defaults per agent type or facility (few venues today), pushing the decoder's loop
+layout from the platform instead of the agent reporting it, and remote `OTEL_*` settings.
