@@ -14,6 +14,10 @@ image:
 # Must stay velotimer-v1: Timing keys the installation and its timing points on it. The agent checks that its
 # enrollment code belongs to this ID.
 agentId: velotimer-v1
+# Transition: images up to 2.9.0-alpha.1 enroll only with Agent:ApiUrl, and an agent enrolled with a bare code has no
+# stored address. Newer images take the address from an "In-cluster agent" code and store it; set this empty once the
+# agent has started on such an image, and drop it in a later release.
+apiUrl: http://module-timing-api/
 # Secret with ConnectionStrings__AgentDb (agent store, schema agent, which also keeps the agent's identity and cached
 # configuration) and Agent__EnrollmentCode (Admin → Timing installations → velotimer-v1 → Agent access, "In-cluster
 # agent", so the code carries the cluster-internal Timing API address; only the first start uses it). Everything else

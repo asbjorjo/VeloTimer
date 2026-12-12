@@ -50,8 +50,15 @@ class LegacyAgentChartTests(unittest.TestCase):
         # Only the agent ID is in the chart; the enrollment code (with the in-cluster API address) and the agent
         # store come from the Secret, everything else from the Configuration tab.
         env = {item["name"]: item["value"] for item in container["env"]}
-        self.assertEqual({"Agent__AgentId": "velotimer-v1"}, env)
+        # VELOTIME_AGENT and Agent__ApiUrl stay for the transition from images without remote configuration.
+        self.assertEqual({"Agent__AgentId": "velotimer-v1", "VELOTIME_AGENT": "velotimer-v1",
+                          "Agent__ApiUrl": "http://module-timing-api/"}, env)
         self.assertEqual([{"secretRef": {"name": "velotime-agent-legacy"}}], container["envFrom"])
+
+    def test_empty_api_url_leaves_the_address_to_the_code(self):
+        deployment, = deployments(render("velotime-agent-legacy.enabled=true", "velotime-agent-legacy.apiUrl="))
+        container, = deployment["spec"]["template"]["spec"]["containers"]
+        self.assertNotIn("Agent__ApiUrl", {item["name"] for item in container["env"]})
 
     def test_extra_env_adds_local_overrides(self):
         deployment, = deployments(render("velotime-agent-legacy.enabled=true",

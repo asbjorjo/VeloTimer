@@ -66,7 +66,8 @@ tokens on their own once the Timing API has the new keys; their secrets stay val
 
 The legacy migration agent (`velotimer-v1`) enrolls like any other, with an **In-cluster agent** code (it carries
 `http://module-timing-api/`); the code goes in the vault secret `velotime-agent-legacy-enrollment-code`. The chart sets
-only the agent ID; the v1 database, track and cut-over are on its Configuration tab. Its identity lives in its agent
+the agent ID (and, for now, `apiUrl`, which carries an agent enrolled with a bare code over); the v1 database, track
+and cut-over are on its Configuration tab. Its identity lives in its agent
 schema in `velotimedb`, so restarts need no new code; dropping that schema does.
 
 ## Agents enrolled before codes carried the address

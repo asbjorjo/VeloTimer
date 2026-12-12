@@ -32,6 +32,14 @@ spec:
           env:
             - name: Agent__AgentId
               value: {{ required "agentId is required" .Values.agentId | quote }}
+            # Transition (remove with apiUrl once every legacy agent runs an image with remote configuration): agent
+            # images up to 2.9.0-alpha.1 read the ID only from VELOTIME_AGENT.
+            - name: VELOTIME_AGENT
+              value: {{ .Values.agentId | quote }}
+            {{- with .Values.apiUrl }}
+            - name: Agent__ApiUrl
+              value: {{ . | quote }}
+            {{- end }}
             {{- range $name, $value := .Values.extraEnv }}
             - name: {{ $name }}
               value: {{ $value | quote }}

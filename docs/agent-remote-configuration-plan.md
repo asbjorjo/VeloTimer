@@ -20,8 +20,10 @@ Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-d
   stored one while the stored identity is reused, else the code (`https`, or `http` for localhost and dotless hosts).
   `agent.identity.api_url` stores it (migration `AgentIdentityApiUrl`); only the secret is sent to Timing.
 - **Legacy**: no local `ConnectionStrings:velotimerdb` fallback; the v1 database is the `legacy.connectionString`
-  secret. The chart sets only `Agent__AgentId` (plus `extraEnv` for emergencies); the Secret holds the agent store and
-  the code. The compose file is down to the agent ID, the code and the store.
+  secret. The chart sets `Agent__AgentId` (plus `extraEnv` for emergencies); the Secret holds the agent store and the
+  code. For one transition release it also keeps `VELOTIME_AGENT` and `apiUrl` (`Agent__ApiUrl`,
+  `http://module-timing-api/`), so the previous image still starts and the development agent, enrolled with a bare
+  code, learns its address; drop both once the agent has run on a new image. The compose file is down to the agent ID, the code and the store.
 - **Deviations**: AppHost has no dummy agent, and the local Service Bus has no token signing rules, so AppHost's
   legacy agent stays in static mode with `Legacy__ConnectionString` set locally. `LegacyDefaults` keeps only the
   legacy agent's library replay defaults (below every source, so the Configuration tab's `agent` section wins); its
