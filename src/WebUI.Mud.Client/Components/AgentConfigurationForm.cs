@@ -6,7 +6,7 @@ using VeloTime.Module.Timing.Interface.Data;
 namespace VeloTime.WebUI.Mud.Client.Components;
 
 /// <summary>How a setting is edited, from its schema type and format.</summary>
-public enum AgentSettingKind { Text, Integer, Number, Boolean, Choice, DateTime, Duration, Uri, List }
+public enum AgentSettingKind { Text, Integer, Number, Boolean, Choice, DateTime, Duration, Uri, List, Records }
 
 /// <summary>What a save does with a secret setting.</summary>
 public enum AgentSecretAction { Keep, Replace, Clear }
@@ -49,6 +49,28 @@ public sealed class AgentSettingField
     public string SecretValue { get; set; } = "";
     /// <summary>Problems Timing reported for this setting on the last save.</summary>
     public List<string> Errors { get; } = [];
+
+    /// <summary>For lists of records (issue #440), each record's settings, edited like fields; their keys are the item setting names.</summary>
+    public IReadOnlyList<AgentSettingField> Columns { get; init; } = [];
+    /// <summary>For lists of records, the records being edited: item setting name to text, empty meaning "leave it out".</summary>
+    public List<Dictionary<string, string>> Rows { get; } = [];
+
+    public void AddRow() => Rows.Add(Columns.ToDictionary(column => column.Key, _ => "", StringComparer.Ordinal));
+
+    public void RemoveRow(int index) => Rows.RemoveAt(index);
+
+    /// <summary>Moves a record one place up (-1) or down (+1); a move past either end does nothing.</summary>
+    public void MoveRow(int index, int offset)
+    {
+        var target = index + offset;
+        if (index < 0 || index >= Rows.Count || target < 0 || target >= Rows.Count) return;
+        (Rows[index], Rows[target]) = (Rows[target], Rows[index]);
+    }
+
+    /// <summary>The edited value as text: <see cref="Value"/>, or the records written out for lists of records.</summary>
+    internal string EditedText => Kind == AgentSettingKind.Records
+        ? JsonSerializer.Serialize(Rows.Select(row => Columns.Select(column => row.GetValueOrDefault(column.Key, ""))))
+        : Value;
 
     /// <summary>
     /// The saved value as loaded (null when the version left the setting out) and its text. While the text is unchanged
@@ -117,6 +139,12 @@ public sealed class AgentConfigurationForm
                 continue;
             }
             field.Loaded = Find(values, field);
+            if (field.Kind == AgentSettingKind.Records)
+            {
+                LoadRows(field, field.Loaded);
+                field.LoadedText = field.EditedText;
+                continue;
+            }
             field.LoadedText = field.Loaded is { } value ? ToText(field, value) : "";
             field.Value = field.LoadedText;
         }
@@ -138,7 +166,7 @@ public sealed class AgentConfigurationForm
 
     // What a save would send: values, the saved JSON they fall back to, kept groups, secret actions and the comment.
     private string Snapshot() => string.Join("\u0001", Fields
-        .Select(f => f.Secret ? $"{f.SecretAction}\u0002{f.SecretValue}" : $"{f.Value}\u0002{f.Loaded?.GetRawText()}")
+        .Select(f => f.Secret ? $"{f.SecretAction}\u0002{f.SecretValue}" : $"{f.EditedText}\u0002{f.Loaded?.GetRawText()}")
         .Concat(loadedGroups.Select(g => $"{g.Section}.{g.Group}").Order(StringComparer.Ordinal))
         .Append(Comment));
 
@@ -163,7 +191,13 @@ public sealed class AgentConfigurationForm
                 continue;
             }
             JsonNode? node;
-            if (field.Loaded is { } loaded && field.Value == field.LoadedText) node = JsonNode.Parse(loaded.GetRawText());
+            if (field.Loaded is { } loaded && field.EditedText == field.LoadedText) node = JsonNode.Parse(loaded.GetRawText());
+            else if (field.Kind == AgentSettingKind.Records)
+            {
+                if (field.Rows.Count == 0) continue;
+                if (ParseRows(field) is { } rows) node = rows;
+                else continue;
+            }
             else if (string.IsNullOrWhiteSpace(field.Value)) continue;
             else if (Parse(field) is { } parsed) node = parsed;
             else continue;
@@ -199,9 +233,12 @@ public sealed class AgentConfigurationForm
             var colon = error.IndexOf(": ", StringComparison.Ordinal);
             var path = colon > 0 ? error[..colon] : "";
             var bracket = path.IndexOf('[');
+            var item = bracket > 0 ? path[bracket..] : "";
             if (bracket > 0) path = path[..bracket];
             var field = Fields.FirstOrDefault(f => f.Path == path);
             if (field is null) OtherErrors.Add(error);
+            else if (field.Kind == AgentSettingKind.Records && RecordError(field, item) is { } where)
+                field.Errors.Add($"{where}: {error[(colon + 2)..]}");
             else field.Errors.Add(error[(colon + 2)..]);
         }
     }
@@ -241,8 +278,19 @@ public sealed class AgentConfigurationForm
             foreach (var property in value.EnumerateObject()) Flatten(result, $"{path}.{property.Name}", property.Value);
             return;
         }
+        if (IsRecordList(value))
+        {
+            // Lists of records compare record by record: list[0].host, list[1].port, ...
+            var index = 0;
+            foreach (var item in value.EnumerateArray()) Flatten(result, $"{path}[{index++}]", item);
+            return;
+        }
         result[path] = value.GetRawText();
     }
+
+    /// <summary>Whether <paramref name="value"/> is a list holding a record (an object).</summary>
+    public static bool IsRecordList(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Array && value.EnumerateArray().Any(item => item.ValueKind == JsonValueKind.Object);
 
     private void AddFields(string section, string? group, JsonElement schema)
     {
@@ -263,32 +311,101 @@ public sealed class AgentConfigurationForm
                 }
                 continue;
             }
-            var kind = KindOf(property.Value, type);
-            var itemKind = kind == AgentSettingKind.List && property.Value.TryGetProperty("items", out var items)
-                ? KindOf(items, TypeOf(items)) : AgentSettingKind.Text;
-            Fields.Add(new AgentSettingField
-            {
-                Section = section,
-                Group = group,
-                Key = property.Name,
-                Title = Text(property.Value, "title") ?? property.Name,
-                Description = Text(property.Value, "description"),
-                Order = property.Value.TryGetProperty(OrderKeyword, out var order) && order.TryGetInt32(out var o) ? o : int.MaxValue,
-                Kind = kind,
-                ItemKind = itemKind,
-                Required = required.Contains(property.Name),
-                Secret = IsTrue(property.Value, SecretKeyword),
-                Restart = IsTrue(property.Value, RestartKeyword),
-                Default = property.Value.TryGetProperty("default", out var defaultValue) && defaultValue.ValueKind != JsonValueKind.Null
-                    ? (defaultValue.ValueKind == JsonValueKind.Array
-                        ? string.Join(", ", defaultValue.EnumerateArray().Select(Scalar))
-                        : Scalar(defaultValue))
-                    : null,
-                Choices = EnumOf(kind == AgentSettingKind.List && property.Value.TryGetProperty("items", out var listItems) ? listItems : property.Value),
-                ChoiceValues = ChoiceValuesOf(kind == AgentSettingKind.List && property.Value.TryGetProperty("items", out var choiceItems) ? choiceItems : property.Value),
-                Limits = LimitsOf(kind == AgentSettingKind.List && property.Value.TryGetProperty("items", out var limitItems) ? limitItems : property.Value)
-            });
+            Fields.Add(CreateField(section, group, property.Name, property.Value, type, required.Contains(property.Name)));
         }
+    }
+
+    private static AgentSettingField CreateField(string section, string? group, string key, JsonElement schema, string? type, bool required)
+    {
+        var kind = KindOf(schema, type);
+        var hasItems = kind is (AgentSettingKind.List or AgentSettingKind.Records) && schema.TryGetProperty("items", out _);
+        var items = hasItems ? schema.GetProperty("items") : default;
+        var itemKind = kind == AgentSettingKind.List && hasItems ? KindOf(items, TypeOf(items)) : AgentSettingKind.Text;
+        var scalars = kind == AgentSettingKind.List && hasItems ? items : schema;
+        var columns = new List<AgentSettingField>();
+        if (kind == AgentSettingKind.Records && items.TryGetProperty("properties", out var itemProperties) && itemProperties.ValueKind == JsonValueKind.Object)
+        {
+            var itemRequired = items.TryGetProperty("required", out var names) && names.ValueKind == JsonValueKind.Array
+                ? names.EnumerateArray().Select(n => n.GetString()).ToHashSet(StringComparer.Ordinal) : [];
+            columns.AddRange(itemProperties.EnumerateObject()
+                .Select(p => CreateField(section, group, p.Name, p.Value, TypeOf(p.Value), itemRequired.Contains(p.Name)))
+                .Where(c => c.Kind is not (AgentSettingKind.List or AgentSettingKind.Records))
+                .OrderBy(c => c.Order).ThenBy(c => c.Key, StringComparer.Ordinal));
+        }
+        return new AgentSettingField
+        {
+            Section = section,
+            Group = group,
+            Key = key,
+            Title = Text(schema, "title") ?? key,
+            Description = Text(schema, "description"),
+            Order = schema.TryGetProperty(OrderKeyword, out var order) && order.TryGetInt32(out var o) ? o : int.MaxValue,
+            Kind = kind,
+            ItemKind = itemKind,
+            Required = required,
+            Secret = IsTrue(schema, SecretKeyword),
+            Restart = IsTrue(schema, RestartKeyword),
+            Default = kind != AgentSettingKind.Records && schema.TryGetProperty("default", out var defaultValue) && defaultValue.ValueKind != JsonValueKind.Null
+                ? (defaultValue.ValueKind == JsonValueKind.Array
+                    ? string.Join(", ", defaultValue.EnumerateArray().Select(Scalar))
+                    : Scalar(defaultValue))
+                : null,
+            Choices = EnumOf(scalars),
+            ChoiceValues = ChoiceValuesOf(scalars),
+            Limits = kind == AgentSettingKind.Records ? CountLimitsOf(schema) : LimitsOf(scalars),
+            Columns = columns
+        };
+    }
+
+    private static void LoadRows(AgentSettingField field, JsonElement? value)
+    {
+        field.Rows.Clear();
+        if (value is not { ValueKind: JsonValueKind.Array } list) return;
+        foreach (var item in list.EnumerateArray())
+        {
+            field.AddRow();
+            if (item.ValueKind != JsonValueKind.Object) continue;
+            foreach (var column in field.Columns)
+                if (item.TryGetProperty(column.Key, out var cell)) field.Rows[^1][column.Key] = ToText(column, cell);
+        }
+    }
+
+    /// <summary>The edited records as a JSON list; empty cells are left out, so the agent uses the item's default.</summary>
+    private static JsonArray? ParseRows(AgentSettingField field)
+    {
+        var array = new JsonArray();
+        for (var index = 0; index < field.Rows.Count; index++)
+        {
+            var record = new JsonObject();
+            foreach (var column in field.Columns)
+            {
+                var text = field.Rows[index].GetValueOrDefault(column.Key, "");
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    if (column.Required) field.Errors.Add($"{RowName(index, column)}: a value is required.");
+                    continue;
+                }
+                column.Errors.Clear();
+                var node = ParseScalar(column, column.Kind, text);
+                foreach (var error in column.Errors) field.Errors.Add($"{RowName(index, column)}: {error}");
+                column.Errors.Clear();
+                record[column.Key] = node;
+            }
+            array.Add(record);
+        }
+        return field.Errors.Count > 0 ? null : array;
+    }
+
+    private static string RowName(int index, AgentSettingField column) => $"Row {index + 1}, {column.Title}";
+
+    /// <summary>Where a Timing error inside a list of records points (<c>[0].host</c>), as Row 1, Host; null when it names no record.</summary>
+    private static string? RecordError(AgentSettingField field, string item)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(item, @"^\[(\d+)\](?:\.(.+))?$");
+        if (!match.Success || !int.TryParse(match.Groups[1].Value, CultureInfo.InvariantCulture, out var index)) return null;
+        if (!match.Groups[2].Success) return $"Row {index + 1}";
+        var column = field.Columns.FirstOrDefault(c => c.Key == match.Groups[2].Value);
+        return $"Row {index + 1}, {column?.Title ?? match.Groups[2].Value}";
     }
 
     private static JsonElement? Find(Dictionary<string, JsonElement> values, AgentSettingField field)
@@ -372,6 +489,7 @@ public sealed class AgentConfigurationForm
             "integer" => AgentSettingKind.Integer,
             "number" => AgentSettingKind.Number,
             "boolean" => AgentSettingKind.Boolean,
+            "array" when schema.TryGetProperty("items", out var items) && TypeOf(items) == "object" => AgentSettingKind.Records,
             "array" => AgentSettingKind.List,
             "string" when format == "date-time" => AgentSettingKind.DateTime,
             "string" when format == "time-span" => AgentSettingKind.Duration,
@@ -403,6 +521,14 @@ public sealed class AgentConfigurationForm
         schema.TryGetProperty("enum", out var options) && options.ValueKind == JsonValueKind.Array
             ? options.EnumerateArray().Where(o => o.ValueKind != JsonValueKind.Null).Select(Scalar).ToList()
             : [];
+
+    private static string? CountLimitsOf(JsonElement schema)
+    {
+        var parts = new List<string>();
+        if (schema.TryGetProperty("minItems", out var min)) parts.Add($"min {min.GetRawText()}");
+        if (schema.TryGetProperty("maxItems", out var max)) parts.Add($"max {max.GetRawText()}");
+        return parts.Count == 0 ? null : string.Join(", ", parts);
+    }
 
     private static string? LimitsOf(JsonElement schema)
     {

@@ -326,6 +326,119 @@ public sealed class AgentConfigurationPanelTests
         Assert.DoesNotContain("Host=", html);
     }
 
+    private static readonly JsonElement P3Schema = JsonDocument.Parse("""
+        {
+          "type": "object",
+          "properties": {
+            "sources": {
+              "type": "array", "title": "Decoders", "x-velotime-restart": true, "maxItems": 4,
+              "items": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "id": { "type": "string", "title": "Id", "x-velotime-order": 1 },
+                  "host": { "type": "string", "title": "Host", "x-velotime-order": 2 },
+                  "port": { "type": "integer", "title": "Port", "minimum": 1, "maximum": 65535, "default": 5403, "x-velotime-order": 3 },
+                  "enabled": { "type": "boolean", "title": "Enabled", "x-velotime-order": 4 },
+                  "rtcUtcOffsetMinutes": { "type": ["integer", "null"], "title": "RTC offset", "x-velotime-order": 5 }
+                },
+                "required": ["host"]
+              }
+            }
+          }
+        }
+        """).RootElement.Clone();
+
+    private static AgentConfigurationSchemaDTO P3() => new()
+    {
+        AgentType = "P3", AgentVersion = "1.0.0", ReportedAtUtc = DateTime.UtcNow, ReportedByThisAgent = true,
+        Sections = new() { ["p3"] = P3Schema }
+    };
+
+    private static AgentConfigurationVersionDTO P3Version(int number, object p3) => new()
+    {
+        Version = number, Values = new() { ["p3"] = JsonSerializer.SerializeToElement(p3) }, CreatedAtUtc = DateTime.UtcNow
+    };
+
+    [Fact]
+    public void Form_EditsListsOfRecordsRowByRow()
+    {
+        var saved = P3Version(1, new { sources = new object[] { new { id = "a", host = "10.0.0.1", port = 5403 }, new { id = "b", host = "10.0.0.2", rtcUtcOffsetMinutes = (int?)null } } });
+        var form = AgentConfigurationForm.From(P3(), saved);
+        var field = Assert.Single(form.Fields);
+        Assert.Equal(AgentSettingKind.Records, field.Kind);
+        Assert.Equal(["id", "host", "port", "enabled", "rtcUtcOffsetMinutes"], field.Columns.Select(c => c.Key));
+        Assert.Equal((AgentSettingKind.Integer, "5403", true), (field.Columns[2].Kind, field.Columns[2].Default, field.Columns[1].Required));
+        Assert.Equal("max 4", field.Limits);
+        Assert.Equal(["10.0.0.1", "10.0.0.2"], field.Rows.Select(r => r["host"]));
+        Assert.Equal("5403", field.Rows[0]["port"]);
+
+        // Untouched records go back exactly as saved, explicit null included.
+        Assert.False(form.IsDirty);
+        Assert.Equal(saved.Values["p3"].GetRawText(), form.ToRequest(1)!.Values["p3"].GetRawText());
+
+        // Reorder, edit, add and remove; empty cells are left out so the agent uses the item's default.
+        field.MoveRow(1, -1);
+        field.Rows[1]["port"] = "5404";
+        field.AddRow();
+        field.Rows[2]["host"] = "10.0.0.3";
+        field.Rows[2]["enabled"] = "false";
+        Assert.True(form.IsDirty);
+        var sources = form.ToRequest(1)!.Values["p3"].GetProperty("sources");
+        Assert.Equal("""[{"id":"b","host":"10.0.0.2"},{"id":"a","host":"10.0.0.1","port":5404},{"host":"10.0.0.3","enabled":false}]""", sources.GetRawText());
+
+        field.RemoveRow(0);
+        field.RemoveRow(0);
+        field.Rows[0]["host"] = "";
+        field.Rows[0]["port"] = "many";
+        Assert.Null(form.ToRequest(1));
+        Assert.Equal(["Row 1, Host: a value is required.", "Row 1, Port: many: enter a whole number."], field.Errors);
+
+        // Removing every record leaves the setting out; Timing's errors land on the record they name.
+        field.RemoveRow(0);
+        Assert.False(form.ToRequest(1)!.Values.ContainsKey("p3"));
+        form.ShowErrors(["p3.sources[1].port: at least 1.", "p3.sources: at most 4 items.", "p3.sources[0]: must be a group of settings."]);
+        Assert.Equal(["Row 2, Port: at least 1.", "at most 4 items.", "Row 1: must be a group of settings."], field.Errors);
+    }
+
+    [Fact]
+    public void RecordLists_ShowAndDiffRecordByRecord()
+    {
+        var before = P3Version(1, new { sources = new object[] { new { host = "10.0.0.1", port = 5403 } } });
+        var after = P3Version(2, new { sources = new object[] { new { host = "10.0.0.1", port = 5404 }, new { host = "10.0.0.2" } } });
+        Assert.Equal(["p3.sources[0].host", "p3.sources[0].port", "p3.sources[1].host"], AgentConfigurationPanel.Rows(after).Select(r => r.Path));
+        Assert.Equal([new AgentSettingChange("p3.sources[0].port", "5403", "5404"), new AgentSettingChange("p3.sources[1].host", null, "\"10.0.0.2\"")],
+            AgentConfigurationForm.Diff(before, after));
+    }
+
+    [Fact]
+    public async Task Editor_RendersOneCardPerRecord()
+    {
+        var form = AgentConfigurationForm.From(P3(), P3Version(1, new { sources = new object[] { new { host = "10.0.0.1" }, new { host = "10.0.0.2" } } }));
+        var html = await RenderComponent<AgentConfigurationEditor>(new Dictionary<string, object?>
+        {
+            [nameof(AgentConfigurationEditor.InstallationId)] = Guid.NewGuid(),
+            [nameof(AgentConfigurationEditor.Form)] = form,
+            [nameof(AgentConfigurationEditor.ExpectedVersion)] = 1
+        }, null);
+
+        Assert.Contains("data-testid=\"agent-setting-p3.sources-row-0\"", html);
+        Assert.Contains("data-testid=\"agent-setting-p3.sources-row-1\"", html);
+        Assert.Contains("data-testid=\"agent-setting-p3.sources-add\"", html);
+        Assert.Contains("Entry 2", html);
+        Assert.Contains("Remove entry 1", html);
+        Assert.Contains("10.0.0.2", html);
+        Assert.Contains("The agent restarts to apply a change", html);
+
+        form.Fields[0].RemoveRow(0);
+        form.Fields[0].RemoveRow(0);
+        html = await RenderComponent<AgentConfigurationEditor>(new Dictionary<string, object?>
+        {
+            [nameof(AgentConfigurationEditor.InstallationId)] = Guid.NewGuid(),
+            [nameof(AgentConfigurationEditor.Form)] = form
+        }, null);
+        Assert.Contains("data-testid=\"agent-setting-p3.sources-empty\"", html);
+    }
+
     private static Task<string> Render(AgentConfigurationDTO configuration) =>
         RenderComponent<AgentConfigurationPanel>(new Dictionary<string, object?> { [nameof(AgentConfigurationPanel.InstallationId)] = configuration.InstallationId }, configuration);
 

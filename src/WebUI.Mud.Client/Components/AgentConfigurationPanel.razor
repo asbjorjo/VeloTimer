@@ -189,6 +189,12 @@
             foreach (var property in value.EnumerateObject()) Add(rows, $"{path}.{property.Name}", property.Value);
             return;
         }
+        if (AgentConfigurationForm.IsRecordList(value))
+        {
+            var index = 0;
+            foreach (var item in value.EnumerateArray()) Add(rows, $"{path}[{index++}]", item);
+            return;
+        }
         rows.Add(new SettingRow(path, value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText(), false));
     }
 
