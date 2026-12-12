@@ -59,9 +59,10 @@ is used once. It calls `ConfigureAgent("VeloTimerV1")` and adds:
 - **`Agent:Replay:SourceMaxDuration`** raised (for example 24 hours) or off, since one request may replay years.
 - No live passing loop, no `IControlService` (pause/resume not advertised), `Agent:Replay:AgentStoreEnabled = false`.
 
-Configuration: `ConnectionStrings:velotimerdb`, the same legacy connection `Users.Migration` uses (the chart already
-provides it; reuse that secret), `ConnectionStrings:AgentDb` (its own small agent
-schema for outbox and store), `VELOTIME_AGENT=velotimer-v1`, `Legacy:TrackSlug=sola-arena`, `Legacy:CutoverUtc`.
+Configuration (as first planned; since remote configuration the v1 database, track and cut-over are set in Admin,
+see [Running the migration](#running-the-migration)): `ConnectionStrings:velotimerdb`, the same legacy connection `Users.Migration` uses,
+`ConnectionStrings:AgentDb` (its own small agent schema for outbox and store), `VELOTIME_AGENT=velotimer-v1`,
+`Legacy:TrackSlug=sola-arena`, `Legacy:CutoverUtc`.
 
 Delivered as an Aspire resource started explicitly, and as an opt-in Helm job or deployment (`replicas: 0` by
 default), like `Users.Migration`.
@@ -194,17 +195,19 @@ What Phase 2 built, and how to use it:
   connection fails the replay as `SourceUnavailable`.
 - **Passing IDs** are `PassingId.Create("VeloTimerV1", trackSlug, loopId, chipId, timeTicksUtc)`, pinned by a test.
   Never change the agent type or the parts.
-- **Settings** (defaults in `LegacyDefaults`, overridable by any configuration source): `Agent:Replay:AgentStoreEnabled=false`, `ChunkSize=500`, `ChunkPause=100ms`,
-  `SourceMaxDuration=1 day`; `Legacy:TrackSlug=sola-arena`. Tune them in the dev run (Phase 3).
-- **Connections:** `ConnectionStrings:velotimerdb` (v1, read-only), `ConnectionStrings:AgentDb` (agent store; the
-  chart and AppHost use `velotimedb`, schema `agent`). In the cluster the agent enrolls (`Agent:ApiUrl`, set by the
-  chart, and `Agent:EnrollmentCode` from the secret; see [agent-onboarding-plan.md](agent-onboarding-plan.md));
-  AppHost runs it in static mode with `ConnectionStrings:MessageBus`. `VELOTIME_AGENT=velotimer-v1`, which an
-  enrolled agent checks against its enrolled ID.
+- **Settings** on the installation's Configuration tab in Admin ([remote configuration](agent-remote-configuration-plan.md)):
+  section `legacy` (v1 database as a secret, `trackSlug` default `sola-arena`, `cutoverUtc`, `pageSize`,
+  `startupRetry`) and the library's `agent` section. The legacy library defaults (`LegacyDefaults`, below every
+  source): `Agent:Replay:AgentStoreEnabled=false`, `ChunkSize=500`, `ChunkPause=100ms`, `SourceMaxDuration=1 day`.
+- **Connections:** the v1 database (read-only) from the Configuration tab, `ConnectionStrings:AgentDb` (agent store;
+  the chart and AppHost use `velotimedb`, schema `agent`). In the cluster the agent enrolls with `Agent:AgentId`
+  (`velotimer-v1`, set by the chart) and an "In-cluster agent" `Agent:EnrollmentCode` from the secret; see
+  [agent-onboarding.md](agent-onboarding.md). AppHost runs it in static mode with `ConnectionStrings:MessageBus` and
+  `Legacy__ConnectionString` set locally.
 - **Local:** AppHost resource `agent-legacy`, started by hand.
 - **Standalone:** [agent/deploy/agent-legacy](../agent/deploy/agent-legacy/README.md) runs the agent with Docker Compose and its own agent store database, outside the cluster.
-- **Cluster:** `velotime-migration` chart, `velotime-agent-legacy.enabled=true` (off by default), with the
-  connection strings in secret `velotime-agent-legacy` and an optional `velotime-agent-legacy.cutoverUtc`. The
+- **Cluster:** `velotime-migration` chart, `velotime-agent-legacy.enabled=true` (off by default), with the agent
+  store connection and enrollment code in secret `velotime-agent-legacy`; the cut-over is on the Configuration tab. The
   `velotimer-v1` control subscription must exist on `velotime-agent-control` if the runtime bus connection
   cannot manage topology (the development cluster declares it in its topology patch).
 
