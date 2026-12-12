@@ -2,6 +2,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using VeloTime.Agent.Configuration;
 using VeloTime.Agent.Model;
 using VeloTime.Agent.Service;
 
@@ -27,12 +28,14 @@ namespace VeloTime.Agent.Dummy
         private readonly ILogger<DummyWorker> logger;
         private readonly IServiceScopeFactory scopes;
         private readonly DummyProfile profile;
+        private readonly IAgentConfigurationGate gate;
         private CancellationTokenSource? stopping;
         private Task? running;
         private Task? status;
 
-        public DummyWorker(ILogger<DummyWorker> logger, IServiceScopeFactory scopes, IOptions<DummyOptions> options)
+        public DummyWorker(ILogger<DummyWorker> logger, IServiceScopeFactory scopes, IOptions<DummyOptions> options, IAgentConfigurationGate gate)
         {
+            this.gate = gate;
             this.logger = logger;
             this.scopes = scopes;
             profile = DummyProfile.For(options.Value.Profile);
@@ -56,6 +59,7 @@ namespace VeloTime.Agent.Dummy
 
         private async Task RunAsync(CancellationToken cancellationToken)
         {
+            await gate.WaitForConfigurationAsync(cancellationToken);
             // Passings while the dummy was down are not sent; a Source replay recovers them.
             var sentUntil = DateTime.UtcNow;
             try
@@ -84,6 +88,7 @@ namespace VeloTime.Agent.Dummy
 
         private async Task RunStatusAsync(CancellationToken cancellationToken)
         {
+            await gate.WaitForConfigurationAsync(cancellationToken);
             var random = new Random();
             var noise = profile.Loops.ToDictionary(l => l, _ => NominalNoise);
             var temperature = NominalTemperature;

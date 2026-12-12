@@ -17,6 +17,7 @@ using SlimMessageBus.Host.Outbox.PostgreSql;
 using SlimMessageBus.Host.Outbox.PostgreSql.DbContext;
 using SlimMessageBus.Host.Serialization.SystemTextJson;
 using VeloTime.Agent.Capabilities;
+using VeloTime.Agent.Configuration;
 using VeloTime.Agent.Enrollment;
 using VeloTime.Agent.Handler;
 using VeloTime.Agent.Interface;
@@ -49,15 +50,48 @@ public static class StartupExtensions
     public static IHostApplicationBuilder ConfigureAgent(this IHostApplicationBuilder builder, string? agentType = null) =>
         builder.ConfigureAgent(agentType, enroll: null);
 
+    /// <summary>
+    /// Reports <typeparamref name="T"/> as the agent's settings section <paramref name="section"/> (or as its group
+    /// <paramref name="group"/>), so an administrator sets them in Admin, and binds it from
+    /// <paramref name="configurationPath"/> (default: the section name; keys are case-insensitive). Call after
+    /// <see cref="ConfigureAgent(IHostApplicationBuilder, string?)"/>. Read the settings through
+    /// <c>IOptionsMonitor&lt;T&gt;</c> to follow changes, and mark those read once with <see cref="Configuration.RestartRequiredAttribute"/>.
+    /// See docs/agent-remote-configuration-plan.md, section 2.
+    /// </summary>
+    public static IHostApplicationBuilder AddAgentSettings<T>(this IHostApplicationBuilder builder, string section,
+        string? configurationPath = null, string? group = null) where T : class, new()
+    {
+        if (!builder.Properties.TryGetValue(typeof(AgentSettingsRegistry), out var value) || value is not AgentSettingsRegistry registry)
+            throw new InvalidOperationException("Call ConfigureAgent before AddAgentSettings.");
+        if (section == AgentConfiguration.AgentSection)
+            throw new ArgumentException($"The {AgentConfiguration.AgentSection} section belongs to the agent library.", nameof(section));
+        var path = configurationPath ?? section;
+        registry.Add<T>(section, path, group);
+        builder.Services.AddOptions<T>().Bind(builder.Configuration.GetSection(path));
+        return builder;
+    }
+
     /// <param name="enroll">Replaces start-up enrollment in tests.</param>
+    /// <param name="loadConfiguration">Replaces the start-up configuration fetch in tests; without it, tests that replace enrollment start with none.</param>
     internal static IHostApplicationBuilder ConfigureAgent(this IHostApplicationBuilder builder, string? agentType,
-        Func<IConfiguration, AgentOptions, AgentIdentity>? enroll)
+        Func<IConfiguration, AgentOptions, AgentIdentity>? enroll,
+        Func<IConfiguration, AgentOptions, AgentIdentity, AgentConfigurationV1?>? loadConfiguration = null)
     {
         var services = builder.Services;
         var configuration = builder.Configuration;
         configuration.AddEnvironmentVariables("VELOTIME_");
 
         _env = builder.Environment;
+
+        // Settings the platform can set (docs/agent-remote-configuration-plan.md): the library's own section first.
+        var registry = new AgentSettingsRegistry();
+        builder.Properties[typeof(AgentSettingsRegistry)] = registry;
+        registry.Add<AgentReportingSettings>(AgentConfiguration.AgentSection, AgentOptions.Section, "reporting");
+        registry.Add<AgentConfigurationOptions>(AgentConfiguration.AgentSection, AgentConfigurationOptions.Section, "configuration");
+        registry.Add<ReplayOptions>(AgentConfiguration.AgentSection, ReplayOptions.Section, "replay");
+        registry.Add<AgentOutboxSettings>(AgentConfiguration.AgentSection, MessageBusOptions.Section, "outbox");
+        registry.Add<AgentLoggingSettings>(AgentConfiguration.AgentSection, "Logging:LogLevel", "logging");
+        services.AddSingleton(registry);
 
         builder.AddServiceDefaults();
         services.AddAgentLogDefaults();
@@ -84,6 +118,7 @@ public static class StartupExtensions
 
         var configuredAgentId = configuration.GetValue("VELOTIME_AGENT", string.Empty) ?? string.Empty;
         AgentIdentity? identity = null;
+        RemoteConfigurationProvider? remote = null;
         string agentId;
         if (!string.IsNullOrWhiteSpace(agentSettings.ApiUrl))
         {
@@ -94,6 +129,11 @@ public static class StartupExtensions
             if (configuredAgentId.Length > 0 && configuredAgentId != agentId)
                 throw new InvalidOperationException(
                     $"VELOTIME_AGENT is {configuredAgentId}, but the enrollment code belongs to agent {agentId}. Use the code issued for {configuredAgentId}, or remove VELOTIME_AGENT.");
+
+            // The configuration from the platform (or the cached copy) goes in before anything below reads settings.
+            loadConfiguration ??= enroll is null ? LoadConfigurationAtStartup : (_, _, _) => null;
+            remote = new RemoteConfigurationProvider(registry, loadConfiguration(configuration, agentSettings, identity));
+            RemoteConfigurationProvider.Insert(configuration, remote);
         }
         else
         {
@@ -125,10 +165,20 @@ public static class StartupExtensions
         settings.ConnectionString = configuration.GetConnectionString(MessageBusOptions.ConnectionStringProperty) ?? string.Empty;
 
         services.TryAddSingleton(TimeProvider.System);
+        services.AddOptions<AgentConfigurationOptions>().Bind(configuration.GetSection(AgentConfigurationOptions.Section));
         if (identity is not null)
         {
             services.AddSingleton(identity);
             services.AddSingleton(_ => new AgentEnrollmentClient(CreateApiClient(agentSettings.ApiUrl!)));
+            services.AddSingleton(remote!);
+            services.AddSingleton(new AgentConfigurationGate());
+            services.AddSingleton<IAgentConfigurationGate>(provider => provider.GetRequiredService<AgentConfigurationGate>());
+            services.AddSingleton(_ => new AgentConfigurationClient(CreateApiClient(agentSettings.ApiUrl!)));
+            services.AddSingleton(provider => new AgentConfigurationCache(
+                () => provider.GetRequiredService<IDbContextFactory<AgentDbContext>>().CreateDbContext(), identity.AgentSecret,
+                provider.GetRequiredService<TimeProvider>()));
+            services.AddSingleton<AgentConfigurationWorker>();
+            services.AddHostedService(provider => provider.GetRequiredService<AgentConfigurationWorker>());
             services.AddSingleton<AgentTokenProvider>();
             // Before the message bus's hosted service, so the first token is usually in place when the bus connects.
             services.AddHostedService(provider => provider.GetRequiredService<AgentTokenProvider>());
@@ -137,6 +187,8 @@ public static class StartupExtensions
         else
         {
             services.AddSingleton(new OutboxBusRoute(null));
+            // Static mode (local development and tests) takes no remote configuration: the agent runs on its local settings.
+            services.AddSingleton<IAgentConfigurationGate>(new AgentConfigurationGate(open: true));
         }
 
         services.AddSlimMessageBus(mbb =>
@@ -292,6 +344,7 @@ public static class StartupExtensions
         ConsumeControl<ResumeAgentCommand, ResumeAgentHandler>(mbb, topic, subscription);
         ConsumeControl<ReportCapabilitiesCommandV1, ReportCapabilitiesHandler>(mbb, topic, subscription);
         ConsumeControl<ReplayPassingsCommandV1, ReplayPassingsHandler>(mbb, topic, subscription);
+        ConsumeControl<ConfigurationChangedV1, ConfigurationChangedHandler>(mbb, topic, subscription);
     }
 
     private static void ConsumeControl<TCommand, THandler>(MessageBusBuilder mbb, string topic, string subscription)
@@ -335,6 +388,37 @@ public static class StartupExtensions
         var enrollment = new AgentEnrollment(new AgentIdentityStore(() => new AgentDbContext(dbOptions.Options)),
             new AgentEnrollmentClient(http), TimeProvider.System, loggers.CreateLogger("VeloTime.Agent.Enrollment"));
         return enrollment.EnsureEnrolledAsync(options.EnrollmentCode, CancellationToken.None).GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// Fetches the configuration once before the host is built (5 seconds at most), so settings read at start-up see it.
+    /// Falls back to the cached copy when the platform cannot be reached; null when there is neither.
+    /// </summary>
+    private static AgentConfigurationV1? LoadConfigurationAtStartup(IConfiguration configuration, AgentOptions options, AgentIdentity identity)
+    {
+        var dbOptions = new DbContextOptionsBuilder<AgentDbContext>();
+        UseAgentDb(dbOptions, configuration.GetConnectionString("AgentDb"));
+        var cache = new AgentConfigurationCache(() => new AgentDbContext(dbOptions.Options), identity.AgentSecret, TimeProvider.System);
+        using var loggers = LoggerFactory.Create(logging => logging.AddSimpleConsole());
+        var logger = loggers.CreateLogger("VeloTime.Agent.Configuration");
+        try
+        {
+            using var http = CreateApiClient(options.ApiUrl!);
+            http.Timeout = TimeSpan.FromSeconds(5);
+            var fetched = new AgentConfigurationClient(http).GetAsync(identity.AgentSecret, null, CancellationToken.None).GetAwaiter().GetResult();
+            if (fetched is { Version: > 0 }) cache.SaveAsync(fetched, CancellationToken.None).GetAwaiter().GetResult();
+            logger.LogInformation("Starting with configuration version {Version} from the platform.", fetched?.Version ?? 0);
+            return fetched;
+        }
+        catch (Exception exception)
+        {
+            // Even a refused secret: the token provider reports that; the agent still starts and shows up as waiting.
+            var cached = cache.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+            logger.LogWarning(exception, cached is null
+                ? "Could not fetch the configuration and none is cached; starting without one."
+                : "Could not fetch the configuration; starting with cached version {Version}.", cached?.Version);
+            return cached;
+        }
     }
 
     public static async Task RunAgent(this HostApplicationBuilder builder)

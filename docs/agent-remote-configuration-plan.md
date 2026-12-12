@@ -1,13 +1,52 @@
 # Plan: remote configuration for timing agents
 
-Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-decisions-owner-2026-12-12)); phase 1 built.
+Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-decisions-owner-2026-12-12)); phases 1 and 2 built.
+
+### Phase 2 as built
+
+- **Declaring settings**: `builder.AddAgentSettings<T>(section, configurationPath, group)` after `ConfigureAgent`. A
+  section is a root options class and/or named groups, each bound from its own configuration path; setting names are
+  the camelCase property names (configuration keys are case-insensitive). `AgentSettingsSchema` turns a class into the
+  dialect with System.Text.Json's schema exporter plus `Display`, `Description`, `Required`, `Range` (numbers),
+  `StringLength`/`MinLength`/`MaxLength`, `RegularExpression`, `Url`, `AllowedValues` (enum), `[AgentSecret]` and
+  `[RestartRequired]`; defaults come from a new instance (never for secrets). The checker moved to
+  `Agent.Interface` (`AgentConfigurationSchemaValidator`), so Timing and the library check the same dialect, and
+  `AddAgentSettings` throws at start-up for a class outside it.
+- **Library section `agent`**: groups `reporting` (`Agent`), `configuration` (`Agent:Configuration`, poll interval,
+  default 5 minutes), `replay` (`Agent:Replay`, live: the replay service reads `IOptionsMonitor`), `outbox`
+  (`MessageBus` poll settings, restart) and `logging` (`Logging:LogLevel` `Default` and `VeloTime`, live).
+- **Start-up** (enrolled mode): after enrollment the configuration is fetched once (5 seconds), cached and put into a
+  `RemoteConfigurationProvider` inserted after the appsettings files and before environment variables and the
+  command line, so the bus and other start-up settings see it. Unreachable: the cached copy; neither: no remote
+  values and `WaitingForConfiguration`. Static mode takes no remote configuration and runs on local settings.
+- **Cache**: `agent.configuration` (single row, migration `AgentConfigurationCache`): the whole configuration as
+  AES-GCM with a key derived (HKDF) from the agent secret, so a re-enrolled agent starts without it.
+- **`AgentConfigurationWorker`**: reports the schema on start, checks the starting version (valid opens
+  `IAgentConfigurationGate`; none or invalid keeps it closed and reports `WaitingForConfiguration` or `Rejected`),
+  then fetches on `ConfigurationChangedV1` (new control consumer) or every poll interval with `If-None-Match`. A new
+  version is bound and validated (data annotations) against a preview of the whole configuration; invalid reports
+  `Rejected` and keeps the running version (and is not reported again); a change to a restart setting stores it,
+  reports `RestartPending` and stops the host with exit code 75; otherwise the provider reloads (`IOptionsMonitor`
+  consumers see it), the gate opens and `Applied` is reported. Every status lists the remote settings a higher local
+  source overrides. Failed reports are retried at the next tick (30 s at most).
+- `AgentControl.ProtocolVersion` is 2, so Timing sends the change notice.
+- **Dummy**: section `dummy` (`profile`, group `replaySource`), all restart; its workers wait for the gate.
+- **Legacy**: section `legacy` with `connectionString` (secret, falls back to the local
+  `ConnectionStrings:velotimerdb` until phase 4 trims the chart and compose file), `trackSlug`, `cutoverUtc`,
+  `pageSize`, `startupRetry`, all restart. The v1 database is opened on first use, and the start-up worker waits for
+  the gate, so an unconfigured legacy agent waits instead of failing.
+- **Deviations**: no extra fetch after each token refresh (the notice and the poll cover it); the safe point before a
+  restart is the host's graceful stop (hosted services stop at their own safe points); a remote `null` leaves an
+  option at its code default (the configuration binder ignores null), so "off" values use 0 where the setting allows.
+- **Note**: the first configuration of a waiting agent restarts it when it sets a restart setting, which every
+  Dummy and Legacy setting is.
 
 ### Phase 1 as built
 
 - **Contract** (`src/Agent.Interface/AgentConfiguration.cs`): `AgentConfiguration` constants (section and key name
   patterns, the `x-velotime-*` keywords, formats, `States`, `MinimumProtocolVersion` 2, 64 KB schema limit), the DTOs
   `AgentConfigurationSchemaReportV1`, `AgentConfigurationV1` and `AgentConfigurationStatusV1`, and
-  `ConfigurationChangedV1` in `Messages/Control`. `AgentControl.ProtocolVersion` stays 1 until the library handles the
+  `ConfigurationChangedV1` in `Messages/Control`. `AgentControl.ProtocolVersion` stayed 1 until the library handled the
   hint (phase 2); Timing sends it only to agents that report protocol 2 or later.
 - **Timing storage**: `timing.agent_configuration_schema` (by agent type and content hash, shared by agents of a type),
   `installation.configuration_schema_id`, `timing.agent_configuration_version` (values as `jsonb`, secret paths set and

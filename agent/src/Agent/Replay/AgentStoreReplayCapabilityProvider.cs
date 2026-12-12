@@ -11,11 +11,11 @@ namespace VeloTime.Agent.Replay;
 /// Advertises <c>AgentStore</c> passing replays over <c>agent.passing</c>, from the oldest stored passing, up to
 /// <see cref="ReplayOptions.AgentStoreMaxRange"/> per request, with a loop filter.
 /// </summary>
-public sealed class AgentStoreReplayCapabilityProvider(IDbContextFactory<AgentDbContext> contexts, IOptions<ReplayOptions> options)
+public sealed class AgentStoreReplayCapabilityProvider(IDbContextFactory<AgentDbContext> contexts, IOptionsMonitor<ReplayOptions> options)
     : IAgentCapabilityProvider
 {
     public async ValueTask<IReadOnlyList<AgentCapability>> GetCapabilitiesAsync(CancellationToken cancellationToken) =>
-        options.Value.AgentStoreEnabled ? [new AgentCapability(AgentCapabilities.PassingReplay, await DescribeAsync(cancellationToken))] : [];
+        options.CurrentValue.AgentStoreEnabled ? [new AgentCapability(AgentCapabilities.PassingReplay, await DescribeAsync(cancellationToken))] : [];
 
     public async Task<PassingReplayCapability> DescribeAsync(CancellationToken cancellationToken)
     {
@@ -23,7 +23,7 @@ public sealed class AgentStoreReplayCapabilityProvider(IDbContextFactory<AgentDb
         var oldest = await context.Set<Model.Passing>().MinAsync(p => (DateTime?)p.Time, cancellationToken);
         return new PassingReplayCapability(PassingReplayModes.AgentStore,
             oldest is { } value ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : null,
-            options.Value.AgentStoreMaxRange, SupportsLoopFilter: true);
+            options.CurrentValue.AgentStoreMaxRange, SupportsLoopFilter: true);
     }
 
     public event EventHandler? CapabilityChanged { add { } remove { } }

@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using VeloTime.Agent.Configuration;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Options;
 using VeloTime.Agent.Interface;
@@ -13,12 +15,18 @@ internal sealed class DummyReplaySourceOptions
     public const string Section = "Dummy:ReplaySource";
 
     /// <summary>Register the fake source, so the dummy advertises <c>Source</c> replays. Off by default.</summary>
+    [Display(Name = "Fake source", Description = "Advertise source replays from the dummy's timetable.")]
+    [RestartRequired]
     public bool Enabled { get; set; }
 
     /// <summary>How far back the fake decoder "remembers" passings.</summary>
+    [Display(Name = "Retention", Description = "How far back the fake decoder remembers passings.")]
+    [RestartRequired]
     public TimeSpan Retention { get; set; } = TimeSpan.FromDays(30);
 
     /// <summary>Longest range per request; unset for no limit, like a database-backed source.</summary>
+    [Display(Name = "Max range", Description = "Longest range per request; unset for no limit.")]
+    [RestartRequired]
     public TimeSpan? MaxRange { get; set; }
 }
 

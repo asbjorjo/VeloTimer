@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using VeloTime.Agent.Configuration;
 using VeloTime.Agent.Model;
 using VeloTime.Agent.Service;
 
@@ -16,6 +17,7 @@ internal sealed class LegacyStartupWorker(
     LegacyPassingSource source,
     IServiceScopeFactory scopes,
     IOptions<LegacyOptions> options,
+    IAgentConfigurationGate gate,
     ILogger<LegacyStartupWorker> logger,
     TimeProvider? timeProvider = null) : BackgroundService
 {
@@ -23,6 +25,7 @@ internal sealed class LegacyStartupWorker(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        await gate.WaitForConfigurationAsync(stoppingToken);
         var settings = options.Value;
         while (!stoppingToken.IsCancellationRequested)
         {

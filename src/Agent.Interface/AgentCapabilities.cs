@@ -72,7 +72,7 @@ public static class PassingReplayFailureReasons
 public static class AgentControl
 {
     /// <summary>The control protocol version described by this contract set.</summary>
-    public const int ProtocolVersion = 1;
+    public const int ProtocolVersion = 2;
 
     /// <summary>
     /// Topic for commands sent to agents. Each agent provisions its own subscription, named after its agent ID, with a

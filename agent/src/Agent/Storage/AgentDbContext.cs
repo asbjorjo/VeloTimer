@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Options;
+using VeloTime.Agent.Configuration;
 using VeloTime.Agent.Enrollment;
 using VeloTime.Agent.Model;
 
@@ -13,6 +14,7 @@ public class AgentDbContext : DbContext
     }
 
     public DbSet<AgentIdentity> Identities => Set<AgentIdentity>();
+    public DbSet<AgentConfigurationCacheEntry> ConfigurationCache => Set<AgentConfigurationCacheEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -30,6 +32,13 @@ public class AgentDbContext : DbContext
             e.Property(x => x.AgentTopic).HasMaxLength(260);
             e.Property(x => x.ControlTopic).HasMaxLength(260);
             e.Property(x => x.ControlSubscription).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<AgentConfigurationCacheEntry>(e =>
+        {
+            e.ToTable("configuration", t => t.HasCheckConstraint("ck_configuration_single_row", "id = 1"));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
         });
 
         modelBuilder.Entity<Passing>(e =>

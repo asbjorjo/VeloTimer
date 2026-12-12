@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using VeloTime.Agent;
 using VeloTime.Agent.Legacy;
@@ -17,13 +18,19 @@ builder.Configuration.Sources.Insert(0, new MemoryConfigurationSource { InitialD
 
 builder.ConfigureAgent(agentType: LegacyPassingMapper.AgentType);
 
-builder.Services.Configure<LegacyOptions>(builder.Configuration.GetSection(LegacyOptions.Section));
+builder.AddAgentSettings<LegacyOptions>("legacy", LegacyOptions.Section);
 
-var legacyConnection = builder.Configuration.GetConnectionString(LegacyOptions.ConnectionName);
-if (string.IsNullOrWhiteSpace(legacyConnection))
-    throw new InvalidOperationException($"ConnectionStrings:{LegacyOptions.ConnectionName} (the VeloTimer v1 database) is not set.");
-builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(legacyConnection));
-builder.Services.AddSingleton<ILegacyPassingStore, NpgsqlLegacyPassingStore>();
+// The v1 database is opened on first use, once the configuration has arrived: a new agent waits for it in Admin
+// instead of failing at start-up.
+builder.Services.AddSingleton<ILegacyPassingStore>(provider => new NpgsqlLegacyPassingStore(() =>
+{
+    var connection = provider.GetRequiredService<IOptions<LegacyOptions>>().Value.ConnectionString;
+    if (string.IsNullOrWhiteSpace(connection)) connection = builder.Configuration.GetConnectionString(LegacyOptions.ConnectionName);
+    if (string.IsNullOrWhiteSpace(connection))
+        throw new InvalidOperationException(
+            $"The VeloTimer v1 database is not set: set legacy.connectionString in Admin, or ConnectionStrings:{LegacyOptions.ConnectionName} locally.");
+    return NpgsqlDataSource.Create(connection);
+}));
 builder.Services.AddSingleton<LegacyPassingSource>();
 builder.Services.AddSingleton<IPassingReplaySource>(provider => provider.GetRequiredService<LegacyPassingSource>());
 builder.Services.AddHostedService<LegacyStartupWorker>();

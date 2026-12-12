@@ -24,7 +24,7 @@ public sealed class PassingReplayService(
     SourceReplayCapabilityProvider source,
     IOutboxBacklog backlog,
     AgentPauseState pause,
-    IOptions<ReplayOptions> options,
+    IOptionsMonitor<ReplayOptions> options,
     ILogger<PassingReplayService> log,
     TimeProvider? timeProvider = null)
 {
@@ -116,7 +116,7 @@ public sealed class PassingReplayService(
         PassingReplayCapability? capability;
         switch (command.Mode)
         {
-            case PassingReplayModes.AgentStore when options.Value.AgentStoreEnabled:
+            case PassingReplayModes.AgentStore when options.CurrentValue.AgentStoreEnabled:
                 capability = await agentStore.DescribeAsync(cancellationToken);
                 break;
             case PassingReplayModes.Source when source.Source is not null:
@@ -183,7 +183,7 @@ public sealed class PassingReplayService(
         {
             if (stopped.Reason == PassingReplayFailureReasons.Timeout)
                 log.LogWarning("Replay {RequestId} stopped after {MaxDuration} (Agent:Replay:SourceMaxDuration) with {Published} passings published.",
-                    request.RequestId, options.Value.SourceMaxDuration, request.Published);
+                    request.RequestId, options.CurrentValue.SourceMaxDuration, request.Published);
             else
                 log.LogWarning(stopped.InnerException, "Replay {RequestId} failed ({Reason}) after {Published} passings; what was read is published.",
                     request.RequestId, stopped.Reason, request.Published);
@@ -212,7 +212,7 @@ public sealed class PassingReplayService(
         public DateTimeOffset NextChunkAt { get; set; } = start;
     }
 
-    private int ChunkSize => Math.Max(1, options.Value.ChunkSize);
+    private int ChunkSize => Math.Max(1, options.CurrentValue.ChunkSize);
 
     private async Task RunAgentStoreAsync(ReplayRequest request, Progress progress, CancellationToken cancellationToken)
     {
@@ -232,7 +232,7 @@ public sealed class PassingReplayService(
             afterId = chunk[^1].Id;
             await PublishChunkAsync(request, chunk, storeIfAbsent: false, afterTime, afterId, null, progress, cancellationToken);
             if (chunk.Count < ChunkSize) break;
-            await Task.Delay(options.Value.ChunkPause, time, cancellationToken);
+            await Task.Delay(options.CurrentValue.ChunkPause, time, cancellationToken);
         }
     }
 
@@ -259,11 +259,11 @@ public sealed class PassingReplayService(
             await PublishChunkAsync(request, chunk, storeIfAbsent: true, checkpointTime, null, rejectsSinceFlush, progress, cancellationToken);
             chunk.Clear();
             rejectsSinceFlush.Clear();
-            await Task.Delay(options.Value.ChunkPause, time, cancellationToken);
+            await Task.Delay(options.CurrentValue.ChunkPause, time, cancellationToken);
         }
 
         // The library bounds a source that never ends (issue #162); shutdown still wins over the deadline.
-        var maxDuration = options.Value.SourceMaxDuration is { } max && max > TimeSpan.Zero ? max : Timeout.InfiniteTimeSpan;
+        var maxDuration = options.CurrentValue.SourceMaxDuration is { } max && max > TimeSpan.Zero ? max : Timeout.InfiniteTimeSpan;
         using var deadline = new CancellationTokenSource(maxDuration, time);
         using var reading = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
         SourceStoppedException? stopped = null;
@@ -390,14 +390,14 @@ public sealed class PassingReplayService(
     /// </summary>
     private async Task WaitForOutboxAsync(ReplayRequest request, Progress progress, CancellationToken cancellationToken)
     {
-        var maxPending = Math.Max(1, options.Value.MaxPendingOutbox ?? ChunkSize);
+        var maxPending = Math.Max(1, options.CurrentValue.MaxPendingOutbox ?? ChunkSize);
         cancellationToken.ThrowIfCancellationRequested();
         await HoldWhilePausedAsync(request, cancellationToken);
         var early = progress.NextChunkAt - time.GetUtcNow();
         if (early > TimeSpan.Zero)
             await Task.Delay(early, time, cancellationToken);
         while (await backlog.PendingAsync(cancellationToken) > maxPending)
-            await Task.Delay(options.Value.ChunkPause, time, cancellationToken);
+            await Task.Delay(options.CurrentValue.ChunkPause, time, cancellationToken);
         // A pause that arrived while the outbox drained.
         await HoldWhilePausedAsync(request, cancellationToken);
     }
@@ -452,13 +452,13 @@ public sealed class PassingReplayService(
             throw;
         }
         // Pace the replay so it cannot fill the topic faster than the replay lane drains it.
-        if (options.Value.MaxPassingsPerSecond is > 0 and var rate && published > 0)
+        if (options.CurrentValue.MaxPassingsPerSecond is > 0 and var rate && published > 0)
         {
             var now = time.GetUtcNow();
             var from = progress.NextChunkAt > now - TimeSpan.FromSeconds(1) ? progress.NextChunkAt : now;
             progress.NextChunkAt = from + TimeSpan.FromSeconds(published / (double)rate);
         }
-        if (time.GetUtcNow() - progress.LastReport >= options.Value.ProgressInterval)
+        if (time.GetUtcNow() - progress.LastReport >= options.CurrentValue.ProgressInterval)
         {
             await SaveAndReportAsync(request, isNew: false, cancellationToken);
             progress.LastReport = time.GetUtcNow();
