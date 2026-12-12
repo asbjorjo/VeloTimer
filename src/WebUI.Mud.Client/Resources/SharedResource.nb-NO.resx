@@ -2094,4 +2094,23 @@
   <data name="IntermediateTimes" xml:space="preserve"><value>Mellomtider</value></data>
   <data name="IntermediateTimesHelp" xml:space="preserve"><value>Vis tiden fra start ved disse punktene i hvert resultat, for eksempel 100 m-streken på en 200 m. Gjelder bare visning: endringer gjelder alle resultater med en gang og beregner ingenting på nytt.</value></data>
   <data name="IntermediateTimesSummary" xml:space="preserve"><value>Mellomtider: {0}</value></data>
+  <data name="AgentConfiguration" xml:space="preserve"><value>Konfigurasjon</value></data>
+  <data name="AgentConfigurationNoSchema" xml:space="preserve"><value>Agenten har ikke rapportert innstillingene sine ennå. Start den én gang, innrullert, for å hente dem.</value></data>
+  <data name="AgentConfigurationSchemaReported" xml:space="preserve"><value>innstillinger rapportert {0}</value></data>
+  <data name="AgentConfigurationSchemaBorrowed" xml:space="preserve"><value>innstillinger fra en annen agent av denne typen, rapportert {0}</value></data>
+  <data name="AgentConfigurationNoSecretStorage" xml:space="preserve"><value>Hemmelige innstillinger kan ikke lagres før Timing-API-et har konfigurasjonsnøkkelen sin.</value></data>
+  <data name="AgentConfigurationNeedsAttention" xml:space="preserve"><value>Den lagrede konfigurasjonen passer ikke lenger til agentens innstillinger:</value></data>
+  <data name="AgentConfigurationReported" xml:space="preserve"><value>Agenten rapporterte om versjon {0} {1}.</value></data>
+  <data name="AgentConfigurationLocalOverrides" xml:space="preserve"><value>Satt lokalt på agenten, så verdiene her brukes ikke: {0}</value></data>
+  <data name="AgentConfigurationNoVersion" xml:space="preserve"><value>Ingen konfigurasjon er lagret ennå; agenten kjører med standardverdiene sine.</value></data>
+  <data name="AgentConfigurationVersion" xml:space="preserve"><value>Versjon {0}, lagret {1}</value></data>
+  <data name="AgentConfigurationSetting" xml:space="preserve"><value>Innstilling</value></data>
+  <data name="AgentConfigurationValue" xml:space="preserve"><value>Verdi</value></data>
+  <data name="AgentConfigurationSecretSet" xml:space="preserve"><value>Satt (skjult)</value></data>
+  <data name="AgentConfigurationDefaultsOnly" xml:space="preserve"><value>Alle innstillinger bruker agentens standardverdi.</value></data>
+  <data name="AgentConfigurationLoadFailed" xml:space="preserve"><value>Konfigurasjonen kunne ikke lastes.</value></data>
+  <data name="AgentConfigurationApplied" xml:space="preserve"><value>Tatt i bruk</value></data>
+  <data name="AgentConfigurationRejected" xml:space="preserve"><value>Avvist</value></data>
+  <data name="AgentConfigurationRestartPending" xml:space="preserve"><value>Starter på nytt</value></data>
+  <data name="AgentConfigurationWaiting" xml:space="preserve"><value>Venter på konfigurasjon</value></data>
 </root>

@@ -38,6 +38,8 @@ public static class StartupExtensions
         services.AddScoped<TransponderService>();
         services.AddScoped<PassingReplayRequestService>();
         services.AddScoped<AgentRegistrationService>();
+        services.AddSingleton<AgentSecretProtector>();
+        services.AddScoped<AgentConfigurationService>();
         
         services.AddSingleton<Metrics>();
 

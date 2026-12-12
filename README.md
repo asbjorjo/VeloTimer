@@ -1171,6 +1171,19 @@ gauge `velotime.agent.token.expired` is 1. Publishing and the control consumer u
 and no agent provisions topology (the Timing processor creates each control subscription). Without `Agent:ApiUrl` the agent runs in static mode on
 `ConnectionStrings__MessageBus` and `VELOTIME_AGENT`, as AppHost and the tests do.
 
+#### Agent configuration
+
+Agents describe their settings and fetch them from Timing instead of reading local files
+([agent-remote-configuration-plan.md](docs/agent-remote-configuration-plan.md)). With the agent secret as bearer:
+`PUT /api/timing/agents/configuration/schema` stores the agent's settings schema (one JSON Schema object per section,
+in the subset the plan describes), `GET /api/timing/agents/configuration` returns the latest saved version with
+secrets in clear (`ETag` per version, `304` when unchanged), and `POST /api/timing/agents/configuration/status`
+records what the agent did with it. Platform administrators read and save versions through
+`/api/timing/admin/installations/{id}/configuration`; a save sends `ConfigurationChangedV1` on the control topic to
+agents on control protocol 2 or later. Secret settings are encrypted with `Agents__ConfigurationKey` on the Timing API
+(32 random bytes in base64, vault secret `velotime-agent-configuration-key`); keep a rotated key readable in
+`Agents__PreviousConfigurationKeys__0`. Without the key, Timing refuses to store secrets.
+
 ### Transponder Ownership Events
 
 The Timing API queues [TransponderOwnershipChanged](src/Module.Timing.Interface/Messages/TransponderOwnershipChanged.cs)

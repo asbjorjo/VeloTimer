@@ -1,6 +1,42 @@
 # Plan: remote configuration for timing agents
 
-Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-decisions-owner-2026-12-12)); not built yet.
+Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-decisions-owner-2026-12-12)); phase 1 built.
+
+### Phase 1 as built
+
+- **Contract** (`src/Agent.Interface/AgentConfiguration.cs`): `AgentConfiguration` constants (section and key name
+  patterns, the `x-velotime-*` keywords, formats, `States`, `MinimumProtocolVersion` 2, 64 KB schema limit), the DTOs
+  `AgentConfigurationSchemaReportV1`, `AgentConfigurationV1` and `AgentConfigurationStatusV1`, and
+  `ConfigurationChangedV1` in `Messages/Control`. `AgentControl.ProtocolVersion` stays 1 until the library handles the
+  hint (phase 2); Timing sends it only to agents that report protocol 2 or later.
+- **Timing storage**: `timing.agent_configuration_schema` (by agent type and content hash, shared by agents of a type),
+  `installation.configuration_schema_id`, `timing.agent_configuration_version` (values as `jsonb`, secret paths set and
+  changed per version), `timing.agent_configuration_secret` (current value per `section.key`) and
+  `timing.agent_configuration_status`.
+- **Validation**: `AgentConfigurationSchemaValidator`, written for the subset instead of a general JSON Schema library.
+  Schema reports outside the subset get 422 with one message per problem; saves are checked against the schema
+  (unknown sections and keys, types, `enum`, ranges, lengths, `pattern`, formats, `required`, one level of groups,
+  arrays of scalars). Only string settings can be secret.
+- **Deviation, secrets**: AES-256-GCM with `Agents:ConfigurationKey` (32 random bytes in base64, Key Vault
+  `velotime-agent-configuration-key`, made by Terraform in velotime-infra) instead of an ASP.NET Data Protection key
+  ring. The installation and setting path are bound to each ciphertext; `Agents:PreviousConfigurationKeys` keeps
+  rotated keys readable. Without a key, saves that set a secret answer 503 and Admin says so.
+- **Deviation, durations**: format `time-span` is .NET's constant format (`00:00:30`, `1.00:00:00`), which
+  configuration binding reads, instead of ISO 8601 `duration`.
+- **Agent endpoints** (agent secret as bearer, rate limited like `/token`): `PUT /api/timing/agents/configuration/schema`,
+  `GET /api/timing/agents/configuration` (secrets in clear, `ETag` of the version, `304` on `If-None-Match`, `503` if
+  a secret cannot be decrypted) and `POST /api/timing/agents/configuration/status`.
+- **Admin endpoints** (`AccessPolicies.Timing`, platform administrators): `GET` and `PUT
+  /api/timing/admin/installations/{id}/configuration` (save with `expectedVersion`; 409 when another save came first
+  or no schema exists, 422 with errors) and `GET …/configuration/versions`. The save request sets secrets under
+  `secrets` (path to value) and removes them under `clearSecrets`; secrets it leaves out are kept, and secrets the
+  schema no longer marks secret are listed as problems and removed by the next save. A save publishes `ConfigurationChangedV1`
+  through the Timing outbox in the same transaction. An installation whose agent has not reported uses the latest
+  schema of its reported agent type.
+- **WebUI**: a read-only **Configuration** tab on the installation page for platform administrators: the schema's
+  agent type and version, the saved version with its values (secrets as "Set (hidden)"), the agent's report, local
+  overrides, and problems when the saved values no longer fit the schema. The editor is phase 3.
+- **Not built yet**: the API address in enrollment codes (phase 4).
 
 ## Goal
 
@@ -132,7 +168,8 @@ subset so Admin can render every field:
 
 - types `string`, `integer`, `number`, `boolean`, and arrays of those; `enum`; nested objects one level deep
   (rendered as a group);
-- `format`: `date-time` (UTC), `duration` (ISO 8601; `TimeSpan` values), `uri`, `hostname`;
+- `format`: `date-time` (UTC), `time-span` (.NET constant format, `[d.]hh:mm:ss[.fffffff]`, for `TimeSpan` values),
+  `uri`, `hostname`;
 - `minimum`/`maximum`, `minLength`/`maxLength`, `pattern`, `required`, `default`, `title`, `description`;
 - VeloTime keywords, defined as constants in `Agent.Interface`: `x-velotime-secret` (write-only, encrypted,
   never returned to Admin), `x-velotime-restart` (applied by restarting), `x-velotime-order` (field order).

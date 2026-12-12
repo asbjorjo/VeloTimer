@@ -117,6 +117,47 @@ public class TimingDbContext : BaseDbContext
             e.HasIndex(c => c.SecretHash).IsUnique();
             e.HasIndex(c => new { c.InstallationId, c.Kind });
         });
+        modelBuilder.Entity<AgentConfigurationSchema>(e =>
+        {
+            e.Property(s => s.AgentType).HasMaxLength(64);
+            e.Property(s => s.ContentHash).HasMaxLength(64);
+            e.Property(s => s.AgentVersion).HasMaxLength(128);
+            var sections = e.Property(s => s.SectionsJson);
+            if (Database.IsNpgsql()) sections.HasColumnType("jsonb");
+            e.HasIndex(s => new { s.AgentType, s.ContentHash }).IsUnique();
+            e.HasIndex(s => new { s.AgentType, s.ReportedAt });
+        });
+        modelBuilder.Entity<Installation>()
+            .HasOne<AgentConfigurationSchema>().WithMany().HasForeignKey(i => i.ConfigurationSchemaId).OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<AgentConfigurationVersion>(e =>
+        {
+            e.HasOne<Installation>().WithMany().HasForeignKey(v => v.InstallationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<AgentConfigurationSchema>().WithMany().HasForeignKey(v => v.SchemaId).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(v => new { v.InstallationId, v.Version }).IsUnique();
+            e.Property(v => v.Comment).HasMaxLength(500);
+            var values = e.Property(v => v.ValuesJson);
+            if (Database.IsNpgsql()) values.HasColumnType("jsonb");
+            var secrets = e.Property(v => v.SecretKeys).HasConversion(StringListJson.Converter, StringListJson.Comparer).IsRequired();
+            if (Database.IsNpgsql()) secrets.HasColumnType("jsonb");
+            var changed = e.Property(v => v.ChangedSecretKeys).HasConversion(StringListJson.Converter, StringListJson.Comparer).IsRequired();
+            if (Database.IsNpgsql()) changed.HasColumnType("jsonb");
+        });
+        modelBuilder.Entity<AgentConfigurationSecret>(e =>
+        {
+            e.HasKey(s => new { s.InstallationId, s.Path });
+            e.HasOne<Installation>().WithMany().HasForeignKey(s => s.InstallationId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(s => s.Path).HasMaxLength(200);
+        });
+        modelBuilder.Entity<AgentConfigurationStatus>(e =>
+        {
+            e.HasKey(s => s.InstallationId);
+            e.HasOne<Installation>().WithOne().HasForeignKey<AgentConfigurationStatus>(s => s.InstallationId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(s => s.State).HasMaxLength(32);
+            var errors = e.Property(s => s.Errors).HasConversion(StringListJson.Converter, StringListJson.Comparer).IsRequired();
+            if (Database.IsNpgsql()) errors.HasColumnType("jsonb");
+            var overrides = e.Property(s => s.LocalOverrides).HasConversion(StringListJson.Converter, StringListJson.Comparer).IsRequired();
+            if (Database.IsNpgsql()) overrides.HasColumnType("jsonb");
+        });
         modelBuilder.Entity<PassingReplayRequest>(e =>
         {
             e.HasOne<Installation>().WithMany().HasForeignKey(r => r.InstallationId).OnDelete(DeleteBehavior.Cascade);

@@ -71,6 +71,23 @@ internal static class TimingAdministrationEndpoints
             return Results.NoContent();
         }).WithName("DeleteTimingPoint").Produces(StatusCodes.Status204NoContent).RequireInstallationManage("installationId");
 
+        // Remote agent configuration (docs/agent-remote-configuration-plan.md, section 7): platform administrators only,
+        // since settings include connection strings and decoder credentials (owner decision 2026-12-12).
+        var configuration = endpoints.MapGroup("/admin/installations/{id:guid}/configuration").RequireAuthorization(AccessPolicies.Timing)
+            .WithTags(["Agent configuration"]);
+        configuration.MapGet("", async (Guid id, AgentConfigurationService configurations, CancellationToken cancellationToken) =>
+                await FoundAsync(() => configurations.GetAsync(id, cancellationToken)))
+            .WithName("GetAgentConfigurationForAdmin").WithSummary("The installation's agent settings schema, current version and the agent's status; secret values are never included")
+            .Produces<AgentConfigurationDTO>().Produces(StatusCodes.Status404NotFound);
+        configuration.MapPut("", SaveAgentConfiguration).WithName("SaveAgentConfiguration")
+            .WithSummary("Saves the next configuration version after checking it against the schema, and tells the agent")
+            .Produces<AgentConfigurationVersionDTO>().Produces(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity).ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        configuration.MapGet("/versions", async (Guid id, AgentConfigurationService configurations, CancellationToken cancellationToken, int limit = 50) =>
+                await FoundAsync(() => configurations.ListVersionsAsync(id, limit, cancellationToken)))
+            .WithName("ListAgentConfigurationVersions").WithSummary("Saved configuration versions, newest first")
+            .Produces<List<AgentConfigurationVersionDTO>>().Produces(StatusCodes.Status404NotFound);
+
         // The admin pages' installation list, limited to facilities where the caller may view or manage timing.
         endpoints.MapGet("/admin/installations", ListManagedInstallations)
             .RequireAuthorization(AccessPolicies.TimingView)
@@ -138,6 +155,47 @@ internal static class TimingAdministrationEndpoints
             return dto;
         }).ToList());
     }
+
+    private static async Task<IResult> SaveAgentConfiguration(Guid id, SaveAgentConfigurationRequest request, ClaimsPrincipal user,
+        AgentConfigurationService configurations, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Results.Ok(await configurations.SaveAsync(id, request, UserId(user), cancellationToken));
+        }
+        catch (KeyNotFoundException)
+        {
+            return Results.NotFound();
+        }
+        catch (AgentConfigurationValidationException exception)
+        {
+            return AgentEndpoints.Invalid(exception);
+        }
+        catch (AdministrationConflictException exception)
+        {
+            return Results.Problem(detail: exception.Message, statusCode: StatusCodes.Status409Conflict);
+        }
+        catch (AgentSecretStorageUnavailableException exception)
+        {
+            return Results.Problem(detail: exception.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
+    private static async Task<IResult> FoundAsync<T>(Func<Task<T>> read)
+    {
+        try
+        {
+            return Results.Ok(await read());
+        }
+        catch (KeyNotFoundException)
+        {
+            return Results.NotFound();
+        }
+    }
+
+    private static Guid? UserId(ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier), out var subject)
+        && subject != Guid.Empty ? subject : null;
 
     private static async Task<IResult> CreatePassingReplay(Guid id, CreatePassingReplayRequest request, ClaimsPrincipal user,
         PassingReplayRequestService replays, CancellationToken cancellationToken)
