@@ -30,18 +30,8 @@ spec:
           image: "{{ .Values.global.image.repository }}{{ .Chart.Name }}:{{ required "image.tag is required" .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           env:
-            - name: VELOTIME_AGENT
+            - name: Agent__AgentId
               value: {{ required "agentId is required" .Values.agentId | quote }}
-            {{- with .Values.apiUrl }}
-            - name: Agent__ApiUrl
-              value: {{ . | quote }}
-            {{- end }}
-            - name: Legacy__TrackSlug
-              value: {{ .Values.trackSlug | quote }}
-            {{- with .Values.cutoverUtc }}
-            - name: Legacy__CutoverUtc
-              value: {{ . | quote }}
-            {{- end }}
             {{- range $name, $value := .Values.extraEnv }}
             - name: {{ $name }}
               value: {{ $value | quote }}

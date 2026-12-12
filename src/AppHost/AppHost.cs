@@ -164,9 +164,10 @@ var users = builder.AddProject<Projects.VeloTime_Users_Migration>("users-migrati
     .WaitFor(timingapi);
 
 // The VeloTimer v1 migration agent (docs/legacy-statistics-migration-plan.md): replays v1 passings as installation
-// velotimer-v1. Started by hand; its agent store shares velotimedb (schema agent).
+// velotimer-v1. Started by hand; its agent store shares velotimedb (schema agent). Static mode (a Service Bus
+// connection string, local settings) because the local Service Bus has no token signing rules for enrollment.
 builder.AddProject<Projects.VeloTime_Agent_Legacy>("agent-legacy")
-    .WithReference(velotimerdb)
+    .WithEnvironment("Legacy__ConnectionString", velotimerdb)
     .WithReference(velotimedb, "AgentDb")
     .WithReference(servicebusconnection)
     .WithEnvironment("VELOTIME_AGENT", "velotimer-v1")

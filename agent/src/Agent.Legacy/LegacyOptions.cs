@@ -8,12 +8,8 @@ internal sealed class LegacyOptions
 {
     public const string Section = "Legacy";
 
-    /// <summary>The connection string name of the v1 database; the same one <c>Users.Migration</c> uses.</summary>
-    public const string ConnectionName = "velotimerdb";
-
     /// <summary>
-    /// The v1 database. Set in Admin as a secret; when empty, <c>ConnectionStrings:velotimerdb</c> from the local
-    /// configuration is used (development, and agents not yet moved to remote settings).
+    /// The v1 database. Set in Admin as a secret (static mode in AppHost sets <c>Legacy__ConnectionString</c> locally).
     /// </summary>
     [Display(Name = "v1 database", Description = "Connection string of the VeloTimer v1 database (read-only access is enough).")]
     [AgentSecret, RestartRequired]
@@ -43,7 +39,10 @@ internal sealed class LegacyOptions
     public TimeSpan StartupRetry { get; set; } = TimeSpan.FromSeconds(30);
 }
 
-/// <summary>Configuration defaults the legacy agent starts from; any configuration source overrides them.</summary>
+/// <summary>
+/// The library settings a bulk, database-backed source starts from (its own settings are <see cref="LegacyOptions"/>'s
+/// defaults). Below every configuration source, so the Configuration tab's <c>agent</c> section overrides them.
+/// </summary>
 internal static class LegacyDefaults
 {
     public static readonly IReadOnlyDictionary<string, string?> Settings = new Dictionary<string, string?>
@@ -53,8 +52,6 @@ internal static class LegacyDefaults
         ["Agent:Replay:ChunkSize"] = "500",
         ["Agent:Replay:ChunkPause"] = "00:00:00.100",
         // One request may cover years of history.
-        ["Agent:Replay:SourceMaxDuration"] = "1.00:00:00",
-        ["Legacy:TrackSlug"] = "sola-arena",
-        ["Legacy:PageSize"] = "1000"
+        ["Agent:Replay:SourceMaxDuration"] = "1.00:00:00"
     };
 }

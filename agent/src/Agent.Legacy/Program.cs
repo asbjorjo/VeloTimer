@@ -12,8 +12,8 @@ using VeloTime.Agent.Replay;
 // See docs/legacy-statistics-migration-plan.md.
 var builder = Host.CreateApplicationBuilder(args);
 
-// Defaults for a bulk, database-backed source, kept in code rather than appsettings.json (which would collide with
-// other agents' files in test output). Inserted first, so appsettings, environment and command line still win.
+// Library defaults for a bulk, database-backed source, kept in code rather than appsettings.json (which would collide
+// with other agents' files in test output). Inserted first, so every other source, remote settings included, wins.
 builder.Configuration.Sources.Insert(0, new MemoryConfigurationSource { InitialData = LegacyDefaults.Settings });
 
 builder.ConfigureAgent(agentType: LegacyPassingMapper.AgentType);
@@ -25,10 +25,9 @@ builder.AddAgentSettings<LegacyOptions>("legacy", LegacyOptions.Section);
 builder.Services.AddSingleton<ILegacyPassingStore>(provider => new NpgsqlLegacyPassingStore(() =>
 {
     var connection = provider.GetRequiredService<IOptions<LegacyOptions>>().Value.ConnectionString;
-    if (string.IsNullOrWhiteSpace(connection)) connection = builder.Configuration.GetConnectionString(LegacyOptions.ConnectionName);
     if (string.IsNullOrWhiteSpace(connection))
         throw new InvalidOperationException(
-            $"The VeloTimer v1 database is not set: set legacy.connectionString in Admin, or ConnectionStrings:{LegacyOptions.ConnectionName} locally.");
+            "The VeloTimer v1 database is not set: set legacy → v1 database on the agent's Configuration tab in Admin.");
     return NpgsqlDataSource.Create(connection);
 }));
 builder.Services.AddSingleton<LegacyPassingSource>();
