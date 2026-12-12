@@ -116,7 +116,9 @@ jobs:
           fi
           base="$GITHUB_SHA"
           for attempt in 1 2 3; do
-            git fetch --quiet --tags origin "$PUBLISH_REF"
+            # --force: Development Release moves the rolling `alpha` tag meanwhile, and a plain
+            # fetch refuses to clobber the checkout's copy of it (silently, with --quiet).
+            git fetch --quiet --force --tags origin "$PUBLISH_REF"
             head=$(git rev-parse FETCH_HEAD)
             if [[ "$head" != "$base" ]]; then
               if ! only_bot_commits_since "$base"; then
@@ -190,7 +192,7 @@ jobs:
 
       - name: Build Package
         if: steps.claim.outputs.claimed == 'true'
-        run: dotnet pack --output nupkgs --configuration Release
+        run: dotnet pack --output nupkgs --configuration Release -p:VeloTimeRelease=platform
 
       - name: Push to Nuget
         if: steps.claim.outputs.claimed == 'true'
@@ -201,7 +203,7 @@ jobs:
         if: steps.claim.outputs.claimed == 'true'
         run: |
           for attempt in 1 2 3; do
-            if dotnet publish VeloTimer.sln --configuration Release /t:PublishContainer -p ContainerRegistry=ghcr.io; then exit 0; fi
+            if dotnet publish VeloTimer.sln --configuration Release /t:PublishContainer -p ContainerRegistry=ghcr.io -p:VeloTimeRelease=platform; then exit 0; fi
             echo "::warning ::Pushing images failed (attempt $attempt); retrying in 30 s."
             sleep 30
           done

@@ -3,14 +3,23 @@
 # every non-test project must declare <Version>, all must be equal, and the value must
 # match the latest v* release tag reachable from HEAD (when tags are available), or be a
 # newer version whose tag exists elsewhere (a develop -> master promotion squash-merged before 2.3.0).
+#
+# The agent projects under agent/ are a release train of their own (agent/README.md): they declare
+# no <Version> of their own and share <AgentVersion> from agent/Directory.Build.props, which must
+# match the latest agent-v* tag reachable from HEAD.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
 declare -A versions=()
 missing=()
+agent_declared=()
 while IFS= read -r project; do
   version=$(grep -oP '(?<=<Version>)[^<]+' "$project" | head -n 1 || true)
+  if [[ "$project" == agent/* ]]; then
+    [[ -n "$version" ]] && agent_declared+=("$project")
+    continue
+  fi
   if [[ -z "$version" ]]; then
     case "$project" in
       *.Test.csproj) ;;
@@ -78,6 +87,29 @@ if (( ${#versions[@]} == 1 )); then
     fi
   else
     echo "::notice ::No v* release tag reachable; skipped the tag comparison. All projects declare $version."
+  fi
+fi
+
+if (( ${#agent_declared[@]} > 0 )); then
+  echo "::error ::Agent projects take their version from agent/Directory.Build.props. Remove <Version> from:"
+  printf '  %s\n' "${agent_declared[@]}"
+  status=1
+fi
+
+if [[ -f agent/Directory.Build.props ]]; then
+  agent_version=$(grep -oP '(?<=<AgentVersion>)[^<]+' agent/Directory.Build.props | head -n 1 || true)
+  if [[ -z "$agent_version" ]]; then
+    echo "::error ::agent/Directory.Build.props declares no <AgentVersion>."
+    status=1
+  elif agent_tag=$(git describe --tags --match 'agent-v[0-9]*' --abbrev=0 2>/dev/null); then
+    if [[ "$agent_tag" != "agent-v$agent_version" ]]; then
+      echo "::error ::agent/Directory.Build.props declares <AgentVersion>$agent_version</AgentVersion>, but the latest agent release tag is $agent_tag. Merge or rebase onto the current base branch, or copy ${agent_tag#agent-v}."
+      status=1
+    else
+      echo "Agent projects declare $agent_version, matching $agent_tag."
+    fi
+  else
+    echo "::notice ::No agent-v* release tag reachable; skipped the agent tag comparison. Agent projects declare $agent_version."
   fi
 fi
 

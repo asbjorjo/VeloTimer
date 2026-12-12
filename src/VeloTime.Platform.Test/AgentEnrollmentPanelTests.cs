@@ -27,6 +27,16 @@ public sealed class AgentEnrollmentPanelTests
         Assert.Contains("data-testid=\"agent-issue-code\"", html);
         Assert.Contains("data-testid=\"agent-revoke\"", html);
         Assert.DoesNotContain("data-testid=\"agent-reactivate\"", html);
+        Assert.Contains("data-testid=\"agent-code-in-cluster\"", html);
+    }
+
+    [Fact]
+    public void OperatorLines_AreTheAgentsWholeLocalConfiguration()
+    {
+        var code = new EnrollmentCodeDTO { AgentId = "x2-new-venue", Code = "VT1.aHR0cHM6Ly9hcGkudmVsb3RpLm1lLw.ABCDE-FGHIJ-KLMNO-PQRS2" };
+
+        Assert.Equal("VELOTIME_Agent__AgentId=x2-new-venue\nVELOTIME_Agent__EnrollmentCode=VT1.aHR0cHM6Ly9hcGkudmVsb3RpLm1lLw.ABCDE-FGHIJ-KLMNO-PQRS2",
+            AgentEnrollmentPanel.OperatorLines(code));
     }
 
     [Fact]
@@ -51,6 +61,7 @@ public sealed class AgentEnrollmentPanelTests
         Assert.Contains("data-testid=\"agent-token-fetched\"", html);
         Assert.DoesNotContain("data-testid=\"agent-issue-code\"", html);
         Assert.DoesNotContain("data-testid=\"agent-code-pending\"", html);
+        Assert.DoesNotContain("data-testid=\"agent-code-in-cluster\"", html);
     }
 
     private static InstallationDTO Installation(string status, DateTime? codeExpires) => new()

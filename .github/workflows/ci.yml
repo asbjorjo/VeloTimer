@@ -77,6 +77,19 @@ jobs:
             exit "$status"
           fi
 
+      # The same for the agent release train (agent-release.yml), which always releases from develop.
+      - name: Agent Versionize dry run
+        run: |
+          args=(--configDir agent --proj-name agent --dry-run --exit-insignificant-commits --pre-release alpha)
+          set +e
+          output=$(dotnet tool run versionize -- "${args[@]}" 2>&1)
+          status=$?
+          set -e
+          echo "$output"
+          if [[ $status -ne 0 ]] && ! .github/scripts/versionize-nothing-to-release.sh <<< "$output"; then
+            exit "$status"
+          fi
+
   unit:
     name: unit
     # The draft develop -> master PR is updated by every push to develop, which Development Release has

@@ -2,8 +2,10 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using VeloTime.Agent.Interface;
 using VeloTime.Module.Common;
 using VeloTime.Module.Timing.Model;
 using VeloTime.Module.Timing.Storage;
@@ -11,7 +13,7 @@ using VeloTime.Module.Timing.Storage;
 namespace VeloTime.Module.Timing.Service;
 
 /// <summary>A freshly issued enrollment code. The code is shown once; only its hash is stored.</summary>
-public sealed record IssuedEnrollmentCode(string AgentId, string Code, DateTime ExpiresAtUtc);
+public sealed record IssuedEnrollmentCode(string AgentId, string Code, DateTime ExpiresAtUtc, Uri? ApiUrl = null);
 
 /// <summary>A completed enrollment: the agent's long-lived secret, shown once; only its hash is stored.</summary>
 public sealed record AgentEnrollment(Installation Installation, string AgentSecret);
@@ -26,8 +28,13 @@ public enum AgentCredentialRejection { Unknown, Expired, Used, Revoked }
 /// </summary>
 public sealed class AgentRegistrationService(TimingDbContext storage, HybridCache cache, TimeProvider? timeProvider = null,
     ILogger<AgentRegistrationService>? logger = null, ICacheInvalidationOperations? evictionOperations = null,
-    Metrics? metrics = null)
+    Metrics? metrics = null, IConfiguration? configuration = null)
 {
+    /// <summary>The API root put into enrollment codes (docs/agent-remote-configuration-plan.md, section 1).</summary>
+    public const string EnrollmentApiUrlSetting = "Agents:EnrollmentApiUrl";
+    /// <summary>The cluster-internal API root, for codes of agents that run in the cluster (the legacy agent).</summary>
+    public const string InternalApiUrlSetting = "Agents:InternalApiUrl";
+
     /// <summary>How long an enrollment code works (owner decision 2026-12-02).</summary>
     public static readonly TimeSpan EnrollmentCodeLifetime = TimeSpan.FromHours(48);
     /// <summary>The code alphabet: RFC 4648 base32, so a code survives being read out over the phone.</summary>
@@ -52,14 +59,15 @@ public sealed class AgentRegistrationService(TimingDbContext storage, HybridCach
     /// Issues a new enrollment code for the installation and revokes any earlier live code. A revoked installation
     /// gets no code; reactivate it instead.
     /// </summary>
-    public async Task<IssuedEnrollmentCode> IssueEnrollmentCodeAsync(Guid installationId, CancellationToken cancellationToken)
+    public async Task<IssuedEnrollmentCode> IssueEnrollmentCodeAsync(Guid installationId, CancellationToken cancellationToken, bool inCluster = false)
     {
+        var apiUrl = CodeApiUrl(inCluster);
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
         var installation = await storage.Set<Installation>().SingleOrDefaultAsync(i => i.Id == installationId, cancellationToken)
             ?? throw new KeyNotFoundException();
         if (installation.AgentStatus == AgentStatus.Revoked)
             throw new AdministrationConflictException("This agent is revoked. Reactivate it to issue a new enrollment code.");
-        var issued = await IssueAsync(installation, cancellationToken);
+        var issued = await IssueAsync(installation, apiUrl, cancellationToken);
         await storage.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return issued;
@@ -85,15 +93,16 @@ public sealed class AgentRegistrationService(TimingDbContext storage, HybridCach
     }
 
     /// <summary>Brings a revoked agent back as <see cref="AgentStatus.Pending"/> with a fresh enrollment code.</summary>
-    public async Task<IssuedEnrollmentCode> ReactivateAsync(Guid installationId, CancellationToken cancellationToken)
+    public async Task<IssuedEnrollmentCode> ReactivateAsync(Guid installationId, CancellationToken cancellationToken, bool inCluster = false)
     {
+        var apiUrl = CodeApiUrl(inCluster);
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
         var installation = await storage.Set<Installation>().SingleOrDefaultAsync(i => i.Id == installationId, cancellationToken)
             ?? throw new KeyNotFoundException();
         if (installation.AgentStatus != AgentStatus.Revoked)
             throw new AdministrationConflictException("Only a revoked agent can be reactivated.");
         installation.AgentStatus = AgentStatus.Pending;
-        var issued = await IssueAsync(installation, cancellationToken);
+        var issued = await IssueAsync(installation, apiUrl, cancellationToken);
         await storage.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         await InvalidateAsync(installation);
@@ -190,6 +199,9 @@ public sealed class AgentRegistrationService(TimingDbContext storage, HybridCach
     /// <summary>The normalised form a code is hashed in: upper case, without the prefix, separators or spaces.</summary>
     public static string NormaliseCode(string code)
     {
+        // A VT1 code carries the API address in front of the secret; only the secret is hashed.
+        if (code.TrimStart().StartsWith(AgentEnrollmentCode.Prefix, StringComparison.OrdinalIgnoreCase))
+            code = code[(code.LastIndexOf('.') + 1)..];
         var compact = new string(code.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
         return compact.Length == Prefix.Length + CodeCharacters && compact.StartsWith(Prefix, StringComparison.Ordinal)
             ? compact[Prefix.Length..]
@@ -212,23 +224,42 @@ public sealed class AgentRegistrationService(TimingDbContext storage, HybridCach
         return builder.ToString();
     }
 
-    private async Task<IssuedEnrollmentCode> IssueAsync(Installation installation, CancellationToken cancellationToken)
+    /// <summary>
+    /// The address to put into a new code: <see cref="EnrollmentApiUrlSetting"/>, or <see cref="InternalApiUrlSetting"/>
+    /// for an in-cluster agent. Null (a bare code, as before) when the address is not configured (AppHost and tests).
+    /// </summary>
+    private Uri? CodeApiUrl(bool inCluster)
+    {
+        var setting = inCluster ? InternalApiUrlSetting : EnrollmentApiUrlSetting;
+        var value = configuration?[setting];
+        if (string.IsNullOrWhiteSpace(value))
+            return inCluster
+                ? throw new AdministrationConflictException($"In-cluster enrollment codes are not set up: {setting} is not configured.")
+                : null;
+        if (!Uri.TryCreate(value.EndsWith('/') ? value : value + "/", UriKind.Absolute, out var root) || !AgentEnrollmentCode.IsSafeAddress(root))
+            throw new InvalidOperationException($"{setting} must be an https address (http only for localhost or a cluster service name), not '{value}'.");
+        return root;
+    }
+
+    private async Task<IssuedEnrollmentCode> IssueAsync(Installation installation, Uri? apiUrl, CancellationToken cancellationToken)
     {
         var now = Now;
         await RevokeCredentialsAsync(installation.Id, AgentCredentialKind.Enrollment, now, cancellationToken);
-        var code = NewCode();
+        var secret = NewCode();
+        // The VT- prefix is left out inside a VT1 code: the version prefix already says what it is.
+        var code = apiUrl is null ? secret : AgentEnrollmentCode.Create(apiUrl, secret[(Prefix.Length + 1)..]);
         var expires = now + EnrollmentCodeLifetime;
         storage.Add(new AgentCredential
         {
             Id = Guid.CreateVersion7(),
             InstallationId = installation.Id,
             Kind = AgentCredentialKind.Enrollment,
-            SecretHash = Hash(NormaliseCode(code)),
+            SecretHash = Hash(NormaliseCode(secret)),
             CreatedAt = now,
             ExpiresAt = expires
         });
         _logger.LogInformation("Issued an enrollment code for agent {AgentId}, valid until {ExpiresAt:O}.", installation.AgentId, expires);
-        return new IssuedEnrollmentCode(installation.AgentId, code, expires);
+        return new IssuedEnrollmentCode(installation.AgentId, code, expires, apiUrl);
     }
 
     private Task<int> RevokeCredentialsAsync(Guid installationId, AgentCredentialKind? kind, DateTime now, CancellationToken cancellationToken) =>

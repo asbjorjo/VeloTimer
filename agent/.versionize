@@ -1,0 +1,10 @@
+{
+  "projects": [
+    {
+      "name": "agent",
+      "path": "agent",
+      "tagTemplate": "agent-v{version}",
+      "versionElement": "AgentVersion"
+    }
+  ]
+}

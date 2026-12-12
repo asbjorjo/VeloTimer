@@ -23,6 +23,8 @@ public class Installation {
     public int? ControlProtocolVersion { get; set; }
     /// <summary>The capabilities from the latest report. Only the latest report is kept.</summary>
     public List<AgentCapabilityEntry> AgentCapabilities { get; set; } = [];
+    /// <summary>The configuration schema the agent last reported (docs/agent-remote-configuration-plan.md); null before it reported one.</summary>
+    public Guid? ConfigurationSchemaId { get; set; }
     public List<TimingPoint> TimingPoints { get; init; } = new List<TimingPoint>();
     public List<InstallationFacilityAssignment> FacilityAssignments { get; init; } = [];
 }

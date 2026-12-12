@@ -46,7 +46,7 @@ public sealed class AgentCapabilityTests
         Assert.DoesNotContain(bus.Settings.Consumers, consumer => consumer.Path == "velotime-agent");
         var control = bus.Settings.Consumers.Where(consumer => consumer.Path == AgentControl.Topic).ToList();
         Assert.Equal(
-            [typeof(PauseAgentCommand), typeof(ReplayPassingsCommandV1), typeof(ReportCapabilitiesCommandV1), typeof(ResumeAgentCommand)],
+            [typeof(ConfigurationChangedV1), typeof(PauseAgentCommand), typeof(ReplayPassingsCommandV1), typeof(ReportCapabilitiesCommandV1), typeof(ResumeAgentCommand)],
             control.Select(consumer => consumer.MessageType).OrderBy(type => type.Name));
         foreach (var consumer in control)
         {

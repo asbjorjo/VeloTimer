@@ -55,6 +55,10 @@
                     @foreach (var facility in FacilityOptions) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
                 </MudSelect></MudItem>
                 <MudItem xs="12" md="6"><MudTextField @bind-Value="_description" @bind-Value:after="MarkDirty" Label="@L["Description"]" Disabled="@(_busy || _pointEditing)" /></MudItem>
+                @* The expected agent type picks the settings to edit before the agent first reports; its own report wins. *@
+                <MudItem xs="12" md="6"><MudAutocomplete T="string" @bind-Value="_agentType" @bind-Value:after="MarkDirty" SearchFunc="SearchAgentTypes" CoerceValue="true"
+                    Clearable="true" MaxLength="64" Label="@L["AgentTypeExpected"]" HelperText="@(_installation?.Capabilities is not null ? L["AgentTypeReported"] : L["AgentTypeExpectedHelp"])"
+                    Disabled="@(_busy || _pointEditing || _installation?.Capabilities is not null)" data-testid="installation-agent-type" /></MudItem>
             </MudGrid>
             <div class="@(_dirty ? "vt-save-bar vt-save-bar-dirty" : "vt-save-bar")">
                 <MudButton StartIcon="@Icons.Material.Filled.Save" Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveInstallation" Disabled="@(_busy || _pointEditing || !_dirty)">@L["SaveInstallation"]</MudButton>
@@ -87,6 +91,12 @@
             <MudTabPanel Text="@L["AgentAccess"]" ID="@("access")">
                 <PageSection><AgentEnrollmentPanel Installation="_installation" CanManage="CanManageInstallation" Disabled="@(_busy || _pointEditing)" OnChanged="() => Load(false)" /></PageSection>
             </MudTabPanel>
+            @if (_access.OnPlatform(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage))
+            {
+                <MudTabPanel Text="@L["AgentConfiguration"]" ID="@("configuration")">
+                    <PageSection><AgentConfigurationPanel InstallationId="_installation.Id" AgentType="@_installation.AgentType" Disabled="_busy" /></PageSection>
+                </MudTabPanel>
+            }
             <MudTabPanel Text="@L["AgentCapabilities"]" ID="@("capabilities")">
                 <PageSection><AgentCapabilitiesPanel InstallationId="_installation.Id" Report="_installation.Capabilities" Disabled="_busy" /></PageSection>
             </MudTabPanel>
@@ -195,6 +205,10 @@
     private Dictionary<Guid, string> _timingPointNames = [];
     private InstallationDTO? _installation;
     private MudForm? _installationForm, _pointForm;
+    private string? _agentType;
+    private IReadOnlyList<string> _agentTypes = [];
+    private Task<IEnumerable<string>> SearchAgentTypes(string? text, CancellationToken cancellationToken) =>
+        Task.FromResult(_agentTypes.Where(type => string.IsNullOrWhiteSpace(text) || type.Contains(text, StringComparison.OrdinalIgnoreCase)));
     private string _agentId = "", _system = "Unknown", _description = "", _pointSystemId = "", _pointDescription = "";
     private Guid? _facilityId, _pointId, _coursePointId, _originalCoursePointId;
     private Guid? _scheduleCoursePointId;
@@ -240,6 +254,9 @@
             _installation = InstallationId.HasValue ? installations.FirstOrDefault(installation => installation.Id == InstallationId) : null;
             if (InstallationId.HasValue && _installation is null) { _error = L["InstallationNotFound"]; _found = false; return; }
             _agentId = _installation?.AgentId ?? ""; _system = _installation?.TimingSystem.Name ?? "Unknown"; _description = _installation?.Description ?? "";
+            _agentType = _installation?.AgentType;
+            try { _agentTypes = await Service.GetAgentTypesAsync(_lifetime.Token); }
+            catch (Exception exception) when (exception is not OperationCanceledException) { _agentTypes = []; } // suggestions only
             _facilityId = _installation is { FacilityId: var facilityId } && facilityId != Guid.Empty ? facilityId : null;
             _coursePoints = _facilityId.HasValue ? (await Service.GetLayoutsAsync(_facilityId.Value, _lifetime.Token)).SelectMany(layout => layout.Segments)
                 .SelectMany(segment => new[] { segment.Start, segment.End }).DistinctBy(point => point.Id).ToList() : [];
@@ -271,7 +288,7 @@
         _busy = true; _error = null;
         try
         {
-            var saved = await Service.SaveInstallationAsync(_installation?.Id, new(_facilityId, _agentId, _system, _description), _lifetime.Token);
+            var saved = await Service.SaveInstallationAsync(_installation?.Id, new(_facilityId, _agentId, _system, _description, AgentType: _installation?.Capabilities is null ? _agentType ?? "" : null), _lifetime.Token);
             _dirty = false; Snackbar.Add(L["InstallationSaved"], Severity.Success);
             if (!InstallationId.HasValue) Navigation.NavigateTo($"/admin/timing/installations/{saved.Id}");
             else await Load();

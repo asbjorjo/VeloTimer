@@ -21,6 +21,67 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.8.0-alpha.7"></a>
+## [2.8.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.8.0-alpha.7) (2026-12-12)
+
+### Features
+
+* **agent:** cut agents over to remote configuration (agent ID and code only) ([#438](https://www.github.com/asbjorjo/VeloTimer/issues/438)) ([a28a7e9](https://www.github.com/asbjorjo/VeloTimer/commit/a28a7e95b92b60d470f1834b879df7ee43d213ef))
+
+<a name="2.8.0-alpha.6"></a>
+## [2.8.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.8.0-alpha.6) (2026-12-12)
+
+### Features
+
+* **webui:** edit agent settings in Admin with history and restore ([#437](https://www.github.com/asbjorjo/VeloTimer/issues/437)) ([e2e41d2](https://www.github.com/asbjorjo/VeloTimer/commit/e2e41d2821e0b1b39d55a3cd5c1d6bedbc7f34d0))
+
+<a name="2.8.0-alpha.5"></a>
+## [2.8.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.8.0-alpha.5) (2026-12-12)
+
+### Features
+
+* **agent:** take settings from the platform ([#436](https://www.github.com/asbjorjo/VeloTimer/issues/436)) ([edba495](https://www.github.com/asbjorjo/VeloTimer/commit/edba495f00a338b1020e39122e104d3de6a62c3e))
+
+<a name="2.8.0-alpha.4"></a>
+## [2.8.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.8.0-alpha.4) (2026-12-12)
+
+### Features
+
+* **timing:** store and serve remote agent configuration ([#434](https://www.github.com/asbjorjo/VeloTimer/issues/434)) ([8a9907c](https://www.github.com/asbjorjo/VeloTimer/commit/8a9907cd0896053d1444c4b925334b0af0be4a17))
+
+<a name="2.8.0-alpha.3"></a>
+## [2.8.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.8.0-alpha.3) (2026-12-12)
+
+### Bug Fixes
+
+* **agent:** force-fetch tags in the release claim step ([#433](https://www.github.com/asbjorjo/VeloTimer/issues/433)) ([ea09bcb](https://www.github.com/asbjorjo/VeloTimer/commit/ea09bcb31a81d6f9e0e87098ec011967a2499a4a))
+
+<a name="2.8.0-alpha.2"></a>
+## [2.8.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.8.0-alpha.2) (2026-12-12)
+
+### Bug Fixes
+
+* **agent:** commit the legacy chart tag in agent releases ([#432](https://www.github.com/asbjorjo/VeloTimer/issues/432)) ([8dac9ea](https://www.github.com/asbjorjo/VeloTimer/commit/8dac9eae3a54ec8a89d4df8e9a321b0a017f5c6f))
+
+<a name="2.8.0-alpha.1"></a>
+## [2.8.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.8.0-alpha.1) (2026-12-12)
+
+### Features
+
+* **agent:** release the agents on their own train ([#430](https://www.github.com/asbjorjo/VeloTimer/issues/430)) ([d0f2889](https://www.github.com/asbjorjo/VeloTimer/commit/d0f2889ba045cf332af1af6a590365d580b67d8b))
+
+### Bug Fixes
+
+* **statistics:** let riders edit their statistics display name ([d3a3a9b](https://www.github.com/asbjorjo/VeloTimer/commit/d3a3a9bf08a9a58e912a7cb2e9f5c91f1f925035))
+* **statistics:** let riders edit their statistics display name ([#429](https://www.github.com/asbjorjo/VeloTimer/issues/429)) ([b77433e](https://www.github.com/asbjorjo/VeloTimer/commit/b77433e70cba89d25e8edbd511ca2517bbf7028b))
+
+<a name="2.8.0-alpha.0"></a>
+## [2.8.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.8.0-alpha.0) (2026-12-11)
+
+### Features
+
+* **statistics:** let riders edit their statistics display name ([#428](https://www.github.com/asbjorjo/VeloTimer/issues/428)) ([3b35f99](https://www.github.com/asbjorjo/VeloTimer/commit/3b35f9935a2aaf7f0a114602f4823269c7c7aefe))
+
 <a name="2.7.1"></a>
 ## [2.7.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.7.1) (2026-12-11)
 

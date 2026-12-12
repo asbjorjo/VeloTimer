@@ -27,19 +27,17 @@ spec:
       {{- end }}
       containers:
         - name: {{ .Chart.Name }}
-          image: "{{ .Values.global.image.repository }}{{ .Chart.Name }}:{{ .Values.global.image.tag }}"
+          image: "{{ .Values.global.image.repository }}{{ .Chart.Name }}:{{ required "image.tag is required" .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           env:
-            - name: VELOTIME_AGENT
+            - name: Agent__AgentId
               value: {{ required "agentId is required" .Values.agentId | quote }}
+            # Transition (remove with apiUrl once every legacy agent runs an image with remote configuration): agent
+            # images up to 2.9.0-alpha.1 read the ID only from VELOTIME_AGENT.
+            - name: VELOTIME_AGENT
+              value: {{ .Values.agentId | quote }}
             {{- with .Values.apiUrl }}
             - name: Agent__ApiUrl
-              value: {{ . | quote }}
-            {{- end }}
-            - name: Legacy__TrackSlug
-              value: {{ .Values.trackSlug | quote }}
-            {{- with .Values.cutoverUtc }}
-            - name: Legacy__CutoverUtc
               value: {{ . | quote }}
             {{- end }}
             {{- range $name, $value := .Values.extraEnv }}

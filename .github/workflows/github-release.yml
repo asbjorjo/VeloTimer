@@ -23,7 +23,7 @@ jobs:
           fetch-depth: '0'
 
       - name: Get latest tag
-        run: echo "VERSION_TAG=$(git describe --tags --exclude=alpha --abbrev=0)" >> "$GITHUB_ENV"
+        run: echo "VERSION_TAG=$(git describe --tags --match 'v[0-9]*' --abbrev=0)" >> "$GITHUB_ENV"
 
       # See production-release.yml: the notes come from the tag's CHANGELOG sections.
       - name: Get changelog

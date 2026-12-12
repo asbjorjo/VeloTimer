@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <UserSecretsId>103fca41-9f30-4779-8f62-678337e4f92c</UserSecretsId>
-	<Version>2.7.1</Version>
+	<Version>2.8.0-alpha.7</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,7 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Agent.Legacy\VeloTime.Agent.Legacy.csproj" />
+    <ProjectReference Include="..\..\agent\src\Agent.Legacy\VeloTime.Agent.Legacy.csproj" />
     <ProjectReference Include="..\Bootstrap\VeloTime.Bootstrap.csproj" />
     <ProjectReference Include="..\MessageBus.Topology\VeloTime.MessageBus.Topology.csproj" />
     <ProjectReference Include="..\Module.Facilities.Api\VeloTime.Module.Facilities.Api.csproj" />

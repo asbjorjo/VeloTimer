@@ -15,6 +15,9 @@
         <MudSpacer />
         @if (CanManage)
         {
+            <span title="@L["AgentCodeInClusterHelp"]" data-testid="agent-code-in-cluster">
+                <MudCheckBox T="bool" @bind-Value="_inCluster" Label="@L["AgentCodeInCluster"]" Disabled="@(Disabled || _busy)" Dense="true" />
+            </span>
             @if (Installation.AgentStatus == "Revoked")
             {
                 <MudButton StartIcon="@Icons.Material.Filled.Restore" OnClick="Reactivate" Disabled="@(Disabled || _busy)" data-testid="agent-reactivate">@L["AgentReactivate"]</MudButton>
@@ -42,6 +45,18 @@
                                aria-label="@L["AgentCodeCopy"]" title="@L["AgentCodeCopy"]" data-testid="agent-code-copy" />
             </div>
             <div class="vt-muted">@L["AgentCodeShownOnce", Stamp(issued.ExpiresAtUtc)]</div>
+            @* The operator's whole local configuration (docs/agent-remote-configuration-plan.md, section 1): the rest
+               comes from the Configuration tab once the agent has enrolled. *@
+            <div class="mt-2">@L["AgentCodeOperatorLines"]</div>
+            <div class="d-flex align-center gap-2 my-1">
+                <pre class="ma-0" data-testid="agent-code-lines">@OperatorLines(issued)</pre>
+                <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick="() => Copy(OperatorLines(issued))"
+                               aria-label="@L["AgentCodeCopyLines"]" title="@L["AgentCodeCopyLines"]" data-testid="agent-code-lines-copy" />
+            </div>
+            @if (issued.ApiUrl is null)
+            {
+                <div class="vt-muted" data-testid="agent-code-no-address">@L["AgentCodeNoAddress"]</div>
+            }
         </MudAlert>
     }
     else if (Installation.EnrollmentCodeExpiresAtUtc is { } expires)
@@ -58,6 +73,7 @@
     [Parameter] public EventCallback OnChanged { get; set; }
     private readonly CancellationTokenSource _lifetime = new();
     private EnrollmentCodeDTO? _issued;
+    private bool _inCluster;
     private bool _busy;
     private string? _error;
 
@@ -88,7 +104,7 @@
         if (Installation.EnrollmentCodeExpiresAtUtc is not null &&
             await Dialogs.ShowMessageBoxAsync(L["AgentIssueCode"], L["AgentIssueCodeReplace"], yesText: L["AgentIssueCode"], cancelText: L["Cancel"]) != true)
             return;
-        _issued = await Service.IssueAgentEnrollmentCodeAsync(Installation.Id, _lifetime.Token);
+        _issued = await Service.IssueAgentEnrollmentCodeAsync(Installation.Id, _inCluster, _lifetime.Token);
     });
 
     private Task Revoke() => Run(async () =>
@@ -102,7 +118,7 @@
 
     private Task Reactivate() => Run(async () =>
     {
-        _issued = await Service.ReactivateAgentAsync(Installation.Id, _lifetime.Token);
+        _issued = await Service.ReactivateAgentAsync(Installation.Id, _inCluster, _lifetime.Token);
     });
 
     private async Task Run(Func<Task> action)
@@ -119,6 +135,9 @@
         catch (Exception) { _error = L["RequestFailed"]; }
         finally { _busy = false; }
     }
+
+    public static string OperatorLines(EnrollmentCodeDTO code) =>
+        $"VELOTIME_Agent__AgentId={code.AgentId}\nVELOTIME_Agent__EnrollmentCode={code.Code}";
 
     private async Task Copy(string value)
     {

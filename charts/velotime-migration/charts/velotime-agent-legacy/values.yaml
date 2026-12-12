@@ -4,23 +4,26 @@ enabled: false
 global:
   image:
     repository: ghcr.io/asbjorjo/
-    tag: 2.1.0-alpha.76
   imagePullSecrets:
     - name: ghcr
 image:
   pullPolicy: Always
+  # The agent's own release (agent/README.md), not the platform's global.image.tag: the agent
+  # release workflow writes it with each agent version.
+  tag: 2.9.0-alpha.2
 # Must stay velotimer-v1: Timing keys the installation and its timing points on it. The agent checks that its
 # enrollment code belongs to this ID.
 agentId: velotimer-v1
-# The Timing API the agent enrolls with and fetches Service Bus tokens from (docs/agent-onboarding-plan.md, section 6).
-# Empty falls back to static mode, which needs ConnectionStrings__MessageBus in the Secret.
+# Transition: images up to 2.9.0-alpha.1 enroll only with Agent:ApiUrl, and an agent enrolled with a bare code has no
+# stored address. Newer images take the address from an "In-cluster agent" code and store it; set this empty once the
+# agent has started on such an image, and drop it in a later release.
 apiUrl: http://module-timing-api/
-trackSlug: sola-arena
-# RFC 3339 UTC time the live X2 agent took over; empty means no limit.
-cutoverUtc: ""
-# Secret with ConnectionStrings__velotimerdb (the v1 database, as for users-migration),
-# ConnectionStrings__AgentDb (agent store, schema agent, which also keeps the agent's identity) and
-# Agent__EnrollmentCode (from Admin → Timing installations → velotimer-v1 → Agent access; only the first start uses it).
+# Secret with ConnectionStrings__AgentDb (agent store, schema agent, which also keeps the agent's identity and cached
+# configuration) and Agent__EnrollmentCode (Admin → Timing installations → velotimer-v1 → Agent access, "In-cluster
+# agent", so the code carries the cluster-internal Timing API address; only the first start uses it). Everything else
+# (the v1 database, track, cut-over, replay tuning) is set on the installation's Configuration tab
+# (docs/agent-remote-configuration-plan.md).
 existingSecret: velotime-agent-legacy
+# Local overrides; they win over the Configuration tab and show there as set locally. Emergencies only.
 extraEnv: {}
 resources: {}

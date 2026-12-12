@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.RateLimiting;
 using VeloTime.Agent.Interface;
 using VeloTime.Module.Timing.Interface.Data;
+using VeloTime.Module.Timing.Model;
 using VeloTime.Module.Timing.Service;
 
 namespace VeloTime.Module.Timing.Api.Endpoints;
@@ -63,12 +64,96 @@ internal static class AgentEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .Produces(StatusCodes.Status429TooManyRequests)
             .RequireRateLimiting(TokenPolicy);
+        // Remote configuration (docs/agent-remote-configuration-plan.md, sections 2 and 4), with the agent secret as bearer.
+        agents.MapPut("/configuration/schema", ReportConfigurationSchema).WithName("ReportAgentConfigurationSchema")
+            .WithSummary("Stores the agent's settings schema, one JSON Schema per section. Send the agent secret as a bearer token.")
+            .Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity).Produces(StatusCodes.Status429TooManyRequests)
+            .RequireRateLimiting(TokenPolicy);
+        agents.MapGet("/configuration", GetConfiguration).WithName("GetAgentConfiguration")
+            .WithSummary("The agent's configuration, secrets included. Send the agent secret as a bearer token; If-None-Match with the last ETag answers 304 when unchanged.")
+            .Produces<AgentConfigurationV1>().Produces(StatusCodes.Status304NotModified).ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable).Produces(StatusCodes.Status429TooManyRequests)
+            .RequireRateLimiting(TokenPolicy);
+        agents.MapPost("/configuration/status", ReportConfigurationStatus).WithName("ReportAgentConfigurationStatus")
+            .WithSummary("Records what the agent did with a configuration version. Send the agent secret as a bearer token.")
+            .Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity).Produces(StatusCodes.Status429TooManyRequests)
+            .RequireRateLimiting(TokenPolicy);
     }
+
+    private static async Task<Installation?> AuthenticateAsync(HttpRequest http, AgentRegistrationService registrations,
+        CancellationToken cancellationToken)
+    {
+        var authorization = http.Headers.Authorization.ToString();
+        const string scheme = "Bearer ";
+        if (!authorization.StartsWith(scheme, StringComparison.OrdinalIgnoreCase) || authorization.Length > scheme.Length + 128)
+            return null;
+        return await registrations.AuthenticateAgentAsync(authorization[scheme.Length..], cancellationToken);
+    }
+
+    private const string UnknownSecret = "The agent secret is unknown or revoked. Ask the administrator for a new enrollment code.";
+
+    private static async Task<IResult> ReportConfigurationSchema(HttpRequest http, AgentConfigurationSchemaReportV1 report,
+        AgentRegistrationService registrations, AgentConfigurationService configurations, CancellationToken cancellationToken)
+    {
+        if (await AuthenticateAsync(http, registrations, cancellationToken) is not { } installation) return Refused(UnknownSecret);
+        try
+        {
+            await configurations.ReportSchemaAsync(installation.Id, report, cancellationToken);
+            return TypedResults.NoContent();
+        }
+        catch (AgentConfigurationValidationException exception)
+        {
+            return Invalid(exception);
+        }
+    }
+
+    private static async Task<IResult> GetConfiguration(HttpRequest http, AgentRegistrationService registrations,
+        AgentConfigurationService configurations, CancellationToken cancellationToken)
+    {
+        if (await AuthenticateAsync(http, registrations, cancellationToken) is not { } installation) return Refused(UnknownSecret);
+        AgentConfigurationV1 configuration;
+        try
+        {
+            configuration = await configurations.GetForAgentAsync(installation.Id, cancellationToken);
+        }
+        catch (AgentSecretStorageUnavailableException exception)
+        {
+            // The agent keeps its cached configuration and retries.
+            return TypedResults.Problem(exception.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+        var etag = $"\"{configuration.Version}\"";
+        http.HttpContext.Response.Headers.ETag = etag;
+        http.HttpContext.Response.Headers.CacheControl = "no-store";
+        if (http.Headers.IfNoneMatch.Any(value => value == etag)) return TypedResults.StatusCode(StatusCodes.Status304NotModified);
+        return TypedResults.Ok(configuration);
+    }
+
+    private static async Task<IResult> ReportConfigurationStatus(HttpRequest http, AgentConfigurationStatusV1 status,
+        AgentRegistrationService registrations, AgentConfigurationService configurations, CancellationToken cancellationToken)
+    {
+        if (await AuthenticateAsync(http, registrations, cancellationToken) is not { } installation) return Refused(UnknownSecret);
+        try
+        {
+            await configurations.ReportStatusAsync(installation.Id, status, cancellationToken);
+            return TypedResults.NoContent();
+        }
+        catch (AgentConfigurationValidationException exception)
+        {
+            return Invalid(exception);
+        }
+    }
+
+    internal static IResult Invalid(AgentConfigurationValidationException exception) =>
+        Results.ValidationProblem(new Dictionary<string, string[]> { ["configuration"] = [.. exception.Errors] },
+            title: "The agent configuration is not valid.", statusCode: StatusCodes.Status422UnprocessableEntity);
 
     private static async Task<Results<Ok<AgentEnrollmentDTO>, ProblemHttpResult>> Enroll(AgentEnrollRequest request,
         AgentRegistrationService registrations, AgentTokenIssuer tokens, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.EnrollmentCode) || request.EnrollmentCode.Length > 64)
+        // A VT1 code carries the API address (up to a few hundred characters); a bare secret is 26.
+        if (string.IsNullOrWhiteSpace(request.EnrollmentCode) || request.EnrollmentCode.Length > 512)
             return Refused("The enrollment code is not valid.");
         var enrollment = await registrations.EnrollAsync(request.EnrollmentCode, cancellationToken);
         if (enrollment is null)

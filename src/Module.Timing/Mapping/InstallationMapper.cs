@@ -18,6 +18,7 @@ public static class InstallationMapper
             TimingPoints = [.. installation.TimingPoints.Select(tp => tp.ToDto())],
             TimingSystem = installation.TimingSystem.ToDto(),
             Description = installation.Description,
+            AgentType = installation.AgentType,
             Capabilities = installation.ToCapabilitiesDto()
         };
     }
@@ -26,7 +27,8 @@ public static class InstallationMapper
     {
         AgentId = issued.AgentId,
         Code = issued.Code,
-        ExpiresAtUtc = issued.ExpiresAtUtc
+        ExpiresAtUtc = issued.ExpiresAtUtc,
+        ApiUrl = issued.ApiUrl?.AbsoluteUri
     };
 
     /// <summary>The latest agent capability report, or null when the agent never sent one.</summary>

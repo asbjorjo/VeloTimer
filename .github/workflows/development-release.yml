@@ -35,6 +35,17 @@ jobs:
     with:
       prerelease: alpha
 
+  # The agents' own release train (agent-release.yml, agent/README.md): an alpha when the push
+  # brought version-bumping changes under agent/. After the platform publish, so the two
+  # release commits don't race, but whether or not that published anything.
+  agent:
+    needs: [ci, publish]
+    if: ${{ !cancelled() && needs.ci.result == 'success' && needs.publish.result == 'success' }}
+    uses: ./.github/workflows/agent-release.yml
+    secrets: inherit
+    with:
+      prerelease: alpha
+
   update-release:
     needs: publish
     if: needs.publish.outputs.version != '' && needs.publish.outputs.commit != ''

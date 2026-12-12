@@ -351,6 +351,14 @@ the Release Notes workflow rewrites existing releases the same way), and merges 
 the released version. A manual run can set `release_as` to force a version;
 versionize refuses one below the current version or one whose tag exists.
 
+The agent projects under [agent/](agent/README.md) (the `VeloTime.Agent` library, `Agent.Legacy`
+and `Agent.Dummy`) are not part of this release: Publish packs and publishes the solution with
+`-p:VeloTimeRelease=platform`, which leaves them out. They have their own version
+(`<AgentVersion>` in `agent/Directory.Build.props`), CHANGELOG and `agent-v*` tags, released by the
+[Agent Release workflow](.github/workflows/agent-release.yml). Development Release calls it after
+the platform publish, so a push to `develop` with `feat`/`fix` commits touching `agent/` publishes an
+agent alpha; see [agent/README.md](agent/README.md) for stable agent releases.
+
 Promotion PRs into `master` use **Create a merge commit**, never squash: `master`
 then holds `develop`'s commits, so `develop` is not shown hundreds of commits
 ahead, and `git log --first-parent master` lists one merge per release. The
@@ -980,8 +988,8 @@ change so newly issued tokens contain the claims.
 ### Agent Messaging and Outage Recovery
 
 Concrete hardware agents live outside this solution and use
-[ConfigureAgent()](src/Agent/HostingExtensions.cs) and
-[MessagingService](src/Agent/Service/MessagingService.cs). `Agent.Dummy` is only a
+[ConfigureAgent()](agent/src/Agent/HostingExtensions.cs) and
+[MessagingService](agent/src/Agent/Service/MessagingService.cs). `Agent.Dummy` is only a
 local simulator. Keep `VELOTIME_AGENT` set: outbound events retain the `AgentId`
 and `MessageName` headers, existing topics, and session correlation (agent ID for
 configuration/status, transponder type and ID for passings).
@@ -1139,9 +1147,12 @@ the [agent onboarding runbook](docs/agent-onboarding.md); the design is in
 [agent-onboarding-plan.md](docs/agent-onboarding-plan.md). The Timing API trades the one-time enrollment code
 for a long-lived agent secret and the secret for one-hour Service Bus SAS tokens:
 
-- `POST /api/timing/agents/enroll` with `{ "enrollmentCode": "VT-…" }` returns the agent ID, the agent secret
+- `POST /api/timing/agents/enroll` with `{ "enrollmentCode": "…" }` returns the agent ID, the agent secret
   (once), the namespace and the topic and subscription names. A code works once and for 48 hours; a new code
-  replaces the agent secret when it is used.
+  replaces the agent secret when it is used. Codes are `VT1.<base64url API root>.<secret>` when the Timing API has
+  `Agents:EnrollmentApiUrl` (chart `module-timing-api.agents.enrollmentApiUrl`; "In-cluster agent" codes use
+  `Agents:InternalApiUrl`, default `http://module-timing-api/`), so the agent learns where to enroll from the code;
+  the route accepts the whole code or only its secret. Without the setting, codes are bare `VT-…` secrets.
 - `POST /api/timing/agents/token` with `Authorization: Bearer <agent secret>` returns a **send** token for
   `velotime-agent` and a **listen** token for `velotime-agent-control/subscriptions/<agentId>`.
 
@@ -1154,14 +1165,43 @@ answers 503. Rotating a rule's key is the emergency stop: open links close withi
 and agents recover on their next token request. Metrics: `velotime.module.timing.agent.enrollments`,
 `…agent.refused_credentials` (by endpoint and reason) and `…agent.tokens_issued`.
 
-On the agent side, `VeloTime.Agent` does this when `Agent:ApiUrl` (the API root, for example
-`https://api.veloti.me/`; environment `VELOTIME_Agent__ApiUrl`) and `Agent:EnrollmentCode` are set. It enrolls on
-first start and stores the result in `agent.identity` next to its outbox; later starts reuse it, and a different code
-enrolls again. A used or expired code stops start-up with a message to ask for a new code. Tokens are refreshed at
+On the agent side, `VeloTime.Agent` needs only `Agent:AgentId` and, on the first start, `Agent:EnrollmentCode`
+(environment `VELOTIME_Agent__AgentId` and `VELOTIME_Agent__EnrollmentCode`; `VELOTIME_AGENT` is an alias for the ID).
+It enrolls at the address in the code (only `https`, or `http` for localhost and cluster service names), checks that
+the code belongs to its agent ID, and stores the identity and the address in `agent.identity` next to its outbox; later
+starts reuse them, and a different code enrolls again. `Agent:ApiUrl` overrides the address (development, or codes
+without one). A used or expired code stops start-up with a message to ask for a new code. Tokens are refreshed at
 half-life with backoff capped at one minute; while they are missing or expired, messages wait in the outbox and the
 gauge `velotime.agent.token.expired` is 1. Publishing and the control consumer use separate buses, one token each,
-and no agent provisions topology (the Timing processor creates each control subscription). Without `Agent:ApiUrl` the agent runs in static mode on
-`ConnectionStrings__MessageBus` and `VELOTIME_AGENT`, as AppHost and the tests do.
+and no agent provisions topology (the Timing processor creates each control subscription). With
+`ConnectionStrings__MessageBus` and no enrollment settings the agent runs in static mode on that connection string and
+`VELOTIME_AGENT`, as AppHost and the tests do.
+
+#### Agent configuration
+
+Agents describe their settings and fetch them from Timing instead of reading local files
+([agent-remote-configuration-plan.md](docs/agent-remote-configuration-plan.md)). With the agent secret as bearer:
+`PUT /api/timing/agents/configuration/schema` stores the agent's settings schema (one JSON Schema object per section,
+in the subset the plan describes), `GET /api/timing/agents/configuration` returns the latest saved version with
+secrets in clear (`ETag` per version, `304` when unchanged), and `POST /api/timing/agents/configuration/status`
+records what the agent did with it. Platform administrators read and save versions through
+`/api/timing/admin/installations/{id}/configuration`; a save sends `ConfigurationChangedV1` on the control topic to
+agents on control protocol 2 or later. Secret settings are encrypted with `Agents__ConfigurationKey` on the Timing API
+(32 random bytes in base64, vault secret `velotime-agent-configuration-key`); keep a rotated key readable in
+`Agents__PreviousConfigurationKeys__0`. Without the key, Timing refuses to store secrets.
+
+Agents built on the library declare their settings with `builder.AddAgentSettings<TOptions>(section, configurationPath)`
+after `ConfigureAgent`; enrolled agents fetch their configuration at start-up (the last valid copy cached in
+`agent.configuration` if Timing can't be reached or the new version is invalid), follow changes on `ConfigurationChangedV1` and every 5 minutes, and report `Applied`,
+`Rejected`, `RestartPending` or `WaitingForConfiguration`. Workers that need the configuration await
+`IAgentConfigurationGate`. A change to a `[RestartRequired]` setting makes the agent exit with code 75, so run it under a
+service manager that restarts it (compose `restart: unless-stopped`, systemd `Restart=on-failure`, Kubernetes).
+Environment variables and the command line still win over remote values and are reported as local overrides.
+
+In Admin, platform administrators edit the settings on the installation's **Configuration** tab (form rendered from
+the agent's schema, secrets write-only, **History** with per-setting changes and **Restore**). To set up an installation
+before its agent first starts, give it the expected **Agent type** on the installation form; the settings of that type
+(reported by any agent of it) can then be saved, and the agent finds them on its first start.
 
 ### Transponder Ownership Events
 
@@ -1402,7 +1442,7 @@ Agents run outside the cluster, so `ConfigureAgent()` sets their defaults in cod
 on every passing), `Microsoft.Hosting.Lifetime` and `VeloTime` keep the configured default. These rules go before
 the agent's own configuration, so `Logging:LogLevel:<category>` in its `appsettings.json` or a
 `Logging__LogLevel__<category>` env var still wins, for example `Logging__LogLevel__Microsoft.EntityFrameworkCore=Information`
-to see SQL again. See [AgentLogDefaults.cs](src/Agent/Logging/AgentLogDefaults.cs).
+to see SQL again. See [AgentLogDefaults.cs](agent/src/Agent/Logging/AgentLogDefaults.cs).
 
 ## Helm schema migrations
 

@@ -5,11 +5,11 @@ VisualStudioVersion = 18.0.11222.15
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VeloTime.Agent", "src\Agent\VeloTime.Agent.csproj", "{4D255CC9-915C-4D09-AAA7-7804D5C9B709}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VeloTime.Agent", "agent\src\Agent\VeloTime.Agent.csproj", "{4D255CC9-915C-4D09-AAA7-7804D5C9B709}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VeloTime.Module.Timing", "src\Module.Timing\VeloTime.Module.Timing.csproj", "{1F9212B0-5D5B-4B6D-A3A3-012D006787F1}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VeloTime.Agent.Dummy", "src\Agent.Dummy\VeloTime.Agent.Dummy.csproj", "{EA11818E-8AF3-4B92-95A8-F87E57A83E27}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VeloTime.Agent.Dummy", "agent\src\Agent.Dummy\VeloTime.Agent.Dummy.csproj", "{EA11818E-8AF3-4B92-95A8-F87E57A83E27}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VeloTime.Module.Timing.Interface", "src\Module.Timing.Interface\VeloTime.Module.Timing.Interface.csproj", "{6F3BDD2D-7FF2-B55F-7AE6-2E8B27FBCE87}"
 EndProject
@@ -156,7 +156,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Module.Notifications.Api.Te
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VeloTime.Module.Notifications.Api.Test", "src\Module.Notifications.Api.Test\VeloTime.Module.Notifications.Api.Test.csproj", "{A214B23B-DE03-4D25-8151-0F935E37EB6B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VeloTime.Agent.Legacy", "src\Agent.Legacy\VeloTime.Agent.Legacy.csproj", "{A9AD53A3-D4B8-484E-B958-2FC15D744B75}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VeloTime.Agent.Legacy", "agent\src\Agent.Legacy\VeloTime.Agent.Legacy.csproj", "{A9AD53A3-D4B8-484E-B958-2FC15D744B75}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Module.Displays.Interface", "Module.Displays.Interface", "{E07A8E8E-C436-153C-3503-325B8759924A}"
 EndProject

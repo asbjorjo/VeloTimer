@@ -23,9 +23,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Agent\VeloTime.Agent.csproj" />
-    <ProjectReference Include="..\Agent.Dummy\VeloTime.Agent.Dummy.csproj" />
-    <ProjectReference Include="..\Agent.Legacy\VeloTime.Agent.Legacy.csproj" />
+    <ProjectReference Include="..\..\agent\src\Agent\VeloTime.Agent.csproj" />
+    <ProjectReference Include="..\..\agent\src\Agent.Dummy\VeloTime.Agent.Dummy.csproj" />
+    <ProjectReference Include="..\..\agent\src\Agent.Legacy\VeloTime.Agent.Legacy.csproj" />
     <ProjectReference Include="..\MessageBus.Topology\VeloTime.MessageBus.Topology.csproj" />
     <ProjectReference Include="..\Users.Migration\VeloTime.Users.Migration.csproj" />
     <ProjectReference Include="..\Module.Facilities.Interface\VeloTime.Module.Facilities.Interface.csproj" />

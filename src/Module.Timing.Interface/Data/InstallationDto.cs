@@ -15,6 +15,11 @@ public class InstallationDTO
     public List<TimingPointDTO> TimingPoints { get; init; } = new();
     public required TimingSystemDTO TimingSystem { get; set; }
     public string Description { get; set; } = string.Empty;
+    /// <summary>
+    /// The agent type: from the agent's latest capability report, or the one an administrator expects before it
+    /// reports. Null when neither is known.
+    /// </summary>
+    public string? AgentType { get; set; }
     /// <summary>The agent's latest capability report; null when the agent has never sent one.</summary>
     public AgentCapabilitiesDTO? Capabilities { get; set; }
 }
@@ -23,7 +28,12 @@ public class InstallationDTO
 public class EnrollmentCodeDTO
 {
     public required string AgentId { get; init; }
-    /// <summary>The code to give the operator, e.g. <c>VT-ABCDE-FGHIJ-KLMNO-PQRS2</c>.</summary>
+    /// <summary>
+    /// The code to give the operator: <c>VT1.&lt;API address&gt;.&lt;secret&gt;</c> (docs/agent-remote-configuration-plan.md,
+    /// section 1), or a bare <c>VT-ABCDE-FGHIJ-KLMNO-PQRS2</c> when the API has no enrollment address configured.
+    /// </summary>
     public required string Code { get; init; }
     public DateTime ExpiresAtUtc { get; init; }
+    /// <summary>The API address the code carries; null for a bare code.</summary>
+    public string? ApiUrl { get; init; }
 }

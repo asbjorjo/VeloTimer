@@ -33,13 +33,25 @@ public interface IInfrastructureAdministrationService
     Task<Timing.InstallationDTO> SaveInstallationAsync(Guid? id, Timing.SaveInstallationRequest request, CancellationToken cancellationToken = default);
     Task DeleteInstallationAsync(Guid id, CancellationToken cancellationToken = default);
     /// <summary>A one-time enrollment code for the installation's agent, replacing any earlier one (docs/agent-onboarding-plan.md).</summary>
-    Task<Timing.EnrollmentCodeDTO> IssueAgentEnrollmentCodeAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <param name="inCluster">The code carries the cluster-internal API address (an agent that runs in the cluster).</param>
+    Task<Timing.EnrollmentCodeDTO> IssueAgentEnrollmentCodeAsync(Guid id, bool inCluster, CancellationToken cancellationToken = default);
     /// <summary>Revokes the installation's agent: Timing refuses its messages and its credentials stop working.</summary>
     Task<Timing.InstallationDTO> RevokeAgentAsync(Guid id, CancellationToken cancellationToken = default);
     /// <summary>Brings a revoked agent back as pending, with a fresh enrollment code.</summary>
-    Task<Timing.EnrollmentCodeDTO> ReactivateAgentAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<Timing.EnrollmentCodeDTO> ReactivateAgentAsync(Guid id, bool inCluster, CancellationToken cancellationToken = default);
     /// <summary>Asks the installation's agent for a fresh capability report; it arrives asynchronously.</summary>
     Task RefreshInstallationCapabilitiesAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>The installation's remote agent configuration and the agent's status (platform admins only; secrets are never included).</summary>
+    Task<Timing.AgentConfigurationDTO> GetAgentConfigurationAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Saves the next configuration version. A version that does not fit the schema throws an HttpRequestException with
+    /// status 422 whose message holds one problem per line; a newer saved version throws 409.
+    /// </summary>
+    Task<Timing.AgentConfigurationVersionDTO> SaveAgentConfigurationAsync(Guid id, Timing.SaveAgentConfigurationRequest request, CancellationToken cancellationToken = default);
+    /// <summary>Saved configuration versions, newest first (secret values are never included).</summary>
+    Task<IReadOnlyList<Timing.AgentConfigurationVersionDTO>> GetAgentConfigurationVersionsAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>Agent types that have reported settings, offered when an installation is registered.</summary>
+    Task<IReadOnlyList<string>> GetAgentTypesAsync(CancellationToken cancellationToken = default);
     /// <summary>The installation's passing replays, newest first.</summary>
     Task<IReadOnlyList<Timing.PassingReplayRequestDTO>> GetPassingReplaysAsync(Guid installationId, CancellationToken cancellationToken = default);
     /// <summary>Asks the installation's agent to send passings again. A refused request throws an HttpRequestException whose message is the reason code.</summary>

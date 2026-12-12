@@ -115,7 +115,7 @@ services ([Service Bus SAS](https://learn.microsoft.com/azure/service-bus-messag
 - Every agent is configured with `VELOTIME_AGENT` (its ID) and `ConnectionStrings__MessageBus`, the runtime
   namespace connection string (`velotime-messagebus` in Key Vault).
 - The agent provisions its own control subscription on `velotime-agent-control`, named after its agent ID with an
-  `AgentId` correlation filter (`src/Agent/HostingExtensions.cs`, `ConsumeControl`). Creating a subscription needs
+  `AgentId` correlation filter (`agent/src/Agent/HostingExtensions.cs`, `ConsumeControl`). Creating a subscription needs
   **Manage** rights, so every agent, including one on a PC at a velodrome, holds a credential that can delete or
   rewrite any topic in the namespace.
 - The agent's identity is just the `AgentId` application property it stamps on its own messages. Nothing checks it.

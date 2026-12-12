@@ -5,7 +5,7 @@ description: Add, check, or remove an EF Core migration for a VeloTimer module (
 
 # Add an EF Core migration
 
-Migrations live in the **core** project, `src/Module.{Domain}/Migrations/` (or `src/Agent/Migrations/`). The `src/Module.{Domain}.Migration/` projects only *run* them, so never add migrations there. Each DbContext has an `IDesignTimeDbContextFactory`, so EF tooling needs no running database or startup project.
+Migrations live in the **core** project, `src/Module.{Domain}/Migrations/` (or `agent/src/Agent/Migrations/`). The `src/Module.{Domain}.Migration/` projects only *run* them, so never add migrations there. Each DbContext has an `IDesignTimeDbContextFactory`, so EF tooling needs no running database or startup project.
 
 | Module | Project | DbContext |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Migrations live in the **core** project, `src/Module.{Domain}/Migrations/` (or `
 | Notifications | `src/Module.Notifications` | `NotificationsDbContext` |
 | Displays | `src/Module.Displays` | `DisplaysDbContext` |
 | Access | `src/Module.Access` | `AccessDbContext` |
-| Agent outbox | `src/Agent` | `AgentDbContext` |
+| Agent outbox | `agent/src/Agent` | `AgentDbContext` |
 
 ## Steps
 

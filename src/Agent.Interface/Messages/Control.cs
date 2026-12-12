@@ -24,3 +24,10 @@ public record ReplayPassingsCommandV1(
 
 /// <summary>Asks an agent to send a fresh <see cref="Events.AgentCapabilitiesV1"/>.</summary>
 public record ReportCapabilitiesCommandV1(Guid RequestId, string AgentId);
+
+/// <summary>
+/// Tells an agent that an administrator saved configuration <paramref name="Version"/>. It carries no values: the agent
+/// fetches them over HTTPS (docs/agent-remote-configuration-plan.md, section 4). Sent only to agents whose
+/// <c>ControlProtocolVersion</c> is at least <see cref="AgentConfiguration.MinimumProtocolVersion"/>.
+/// </summary>
+public record ConfigurationChangedV1(Guid RequestId, string AgentId, int Version);
