@@ -1,9 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using VeloTime.Agent.Interface;
 
-namespace VeloTime.Module.Timing.Service;
+namespace VeloTime.Agent.Interface;
 
 /// <summary>
 /// The JSON Schema subset agents describe their settings in (docs/agent-remote-configuration-plan.md, section 2), and
