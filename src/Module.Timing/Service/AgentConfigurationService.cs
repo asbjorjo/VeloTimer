@@ -101,11 +101,23 @@ public sealed class AgentConfigurationService(TimingDbContext storage, AgentSecr
     /// <summary>The latest version for the agent itself, with secret values in clear; version 0 and no sections before the first save.</summary>
     public async Task<AgentConfigurationV1> GetForAgentAsync(Guid installationId, CancellationToken cancellationToken)
     {
-        var current = await LatestAsync(installationId, cancellationToken);
-        if (current is null) return new AgentConfigurationV1 { Version = 0, Sections = [] };
+        // A save writes the version and its secrets in one transaction. Reading the secrets between two reads of the
+        // latest version number that agree means they belong to that version; otherwise a save came in between, so read again.
+        AgentConfigurationVersion? current;
+        List<AgentConfigurationSecret> stored;
+        var attempts = 0;
+        while (true)
+        {
+            current = await LatestAsync(installationId, cancellationToken);
+            if (current is null) return new AgentConfigurationV1 { Version = 0, Sections = [] };
+            stored = await storage.Set<AgentConfigurationSecret>().AsNoTracking()
+                .Where(s => s.InstallationId == installationId).ToListAsync(cancellationToken);
+            var latest = await storage.Set<AgentConfigurationVersion>().Where(v => v.InstallationId == installationId)
+                .MaxAsync(v => (int?)v.Version, cancellationToken);
+            if (latest == current.Version) break;
+            if (++attempts == 5) throw new AgentSecretStorageUnavailableException("The configuration changed while it was read. Retry.");
+        }
         var values = JsonNode.Parse(current.ValuesJson)!.AsObject();
-        var stored = await storage.Set<AgentConfigurationSecret>().AsNoTracking()
-            .Where(s => s.InstallationId == installationId).ToListAsync(cancellationToken);
         foreach (var secret in stored.Where(s => current.SecretKeys.Contains(s.Path)))
             SetPath(values, secret.Path, JsonValue.Create(secrets.Unprotect(installationId, secret.Path, secret.Ciphertext)));
         return new AgentConfigurationV1
@@ -166,7 +178,9 @@ public sealed class AgentConfigurationService(TimingDbContext storage, AgentSecr
         {
             var sections = Sections(schema);
             var values = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(current.ValuesJson, Json) ?? [];
-            problems.AddRange(Check(sections, values, current.SecretKeys.ToHashSet(StringComparer.Ordinal)));
+            problems.AddRange(Check(sections, values, current.SecretKeys.Where(path => IsSecret(sections, path)).ToHashSet(StringComparer.Ordinal)));
+            problems.AddRange(current.SecretKeys.Where(path => !IsSecret(sections, path))
+                .Select(path => $"{path}: no longer a secret setting of this agent; the next save removes it."));
         }
         return new AgentConfigurationDTO
         {
@@ -239,19 +253,35 @@ public sealed class AgentConfigurationService(TimingDbContext storage, AgentSecr
             foreach (var key in AgentConfigurationSchemaValidator.SecretKeys(sectionSchema))
                 if (HasPath(sectionValues, key)) errors.Add($"{section}.{key}: secret settings are changed under secrets, not values.");
         }
-        var secretChanges = request.Secrets ?? [];
-        foreach (var (path, value) in secretChanges)
+        var previousSecrets = current?.SecretKeys ?? [];
+        // Null for a secret to clear. Secrets the schema no longer has can only be cleared, and are cleared on every save.
+        var secretChanges = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var (path, value) in request.Secrets ?? [])
         {
-            var dot = path.IndexOf('.');
-            if (dot <= 0 || !sections.TryGetValue(path[..dot], out var sectionSchema) || !AgentConfigurationSchemaValidator.IsSecret(sectionSchema, path[(dot + 1)..]))
+            if (!IsSecret(sections, path))
                 errors.Add($"{path}: not a secret setting.");
-            else if (value is { Length: > MaxSecretLength })
+            else if (value is null)
+                errors.Add($"{path}: give a value, or list it under clearSecrets.");
+            else if (value.Length > MaxSecretLength)
                 errors.Add($"{path}: at most {MaxSecretLength} characters.");
+            else
+                secretChanges[path] = value;
         }
+        foreach (var path in request.ClearSecrets ?? [])
+        {
+            if (secretChanges.ContainsKey(path))
+                errors.Add($"{path}: both set and cleared.");
+            else if (!IsSecret(sections, path) && !previousSecrets.Contains(path))
+                errors.Add($"{path}: not a secret setting.");
+            else
+                secretChanges[path] = null;
+        }
+        foreach (var obsolete in previousSecrets.Where(path => !IsSecret(sections, path)))
+            secretChanges[obsolete] = null;
         if (errors.Count > 0) throw new AgentConfigurationValidationException(errors);
 
         // Secrets that stay: set before and neither changed nor cleared now. Newly set ones are checked with the values.
-        var kept = (current?.SecretKeys ?? []).Where(path => !secretChanges.ContainsKey(path)).ToHashSet(StringComparer.Ordinal);
+        var kept = previousSecrets.Where(path => !secretChanges.ContainsKey(path)).ToHashSet(StringComparer.Ordinal);
         var checkedValues = values.ToDictionary(pair => pair.Key, pair => JsonNode.Parse(pair.Value.GetRawText())!, StringComparer.Ordinal);
         foreach (var (path, value) in secretChanges.Where(change => change.Value is not null))
         {
@@ -277,7 +307,8 @@ public sealed class AgentConfigurationService(TimingDbContext storage, AgentSecr
             Version = (current?.Version ?? 0) + 1,
             ValuesJson = valuesJson,
             SecretKeys = kept.Concat(set).Order(StringComparer.Ordinal).ToList(),
-            ChangedSecretKeys = secretChanges.Keys.Order(StringComparer.Ordinal).ToList(),
+            ChangedSecretKeys = secretChanges.Keys.Where(path => secretChanges[path] is not null || previousSecrets.Contains(path))
+                .Order(StringComparer.Ordinal).ToList(),
             SchemaId = schema.Id,
             CreatedByUserId = userId,
             CreatedAt = now,
@@ -333,6 +364,13 @@ public sealed class AgentConfigurationService(TimingDbContext storage, AgentSecr
         if (string.IsNullOrWhiteSpace(installation.AgentType)) return null;
         return await schemas.Where(s => s.AgentType == installation.AgentType)
             .OrderByDescending(s => s.ReportedAt).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Whether <paramref name="path"/> (<c>section.key</c>) is a secret setting in <paramref name="sections"/>.</summary>
+    private static bool IsSecret(Dictionary<string, JsonElement> sections, string path)
+    {
+        var dot = path.IndexOf('.');
+        return dot > 0 && sections.TryGetValue(path[..dot], out var schema) && AgentConfigurationSchemaValidator.IsSecret(schema, path[(dot + 1)..]);
     }
 
     private Task<AgentConfigurationVersion?> LatestAsync(Guid installationId, CancellationToken cancellationToken) =>

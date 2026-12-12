@@ -28,7 +28,9 @@ Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-d
   a secret cannot be decrypted) and `POST /api/timing/agents/configuration/status`.
 - **Admin endpoints** (`AccessPolicies.Timing`, platform administrators): `GET` and `PUT
   /api/timing/admin/installations/{id}/configuration` (save with `expectedVersion`; 409 when another save came first
-  or no schema exists, 422 with errors) and `GET …/configuration/versions`. A save publishes `ConfigurationChangedV1`
+  or no schema exists, 422 with errors) and `GET …/configuration/versions`. The save request sets secrets under
+  `secrets` (path to value) and removes them under `clearSecrets`; secrets it leaves out are kept, and secrets the
+  schema no longer marks secret are listed as problems and removed by the next save. A save publishes `ConfigurationChangedV1`
   through the Timing outbox in the same transaction. An installation whose agent has not reported uses the latest
   schema of its reported agent type.
 - **WebUI**: a read-only **Configuration** tab on the installation page for platform administrators: the schema's

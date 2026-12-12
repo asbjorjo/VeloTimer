@@ -144,7 +144,7 @@ public sealed class AgentConfigurationEndpointTests(TimingApiFactory factory) : 
 
         // Clearing a required secret fails; revoking the agent stops delivery.
         Assert.Equal(HttpStatusCode.UnprocessableEntity,
-            (await SaveAsync(admin, installation.Id, Request(2, LegacyValues(), Secret("legacy.connectionString", null)))).StatusCode);
+            (await SaveAsync(admin, installation.Id, Request(2, LegacyValues(), clear: ["legacy.connectionString"]))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/api/timing/admin/installations/{installation.Id}/revoke", null)).StatusCode);
         using var revoked = Authorized(HttpMethod.Get, "/api/timing/agents/configuration", secret);
         Assert.Equal(HttpStatusCode.Unauthorized, (await agent.SendAsync(revoked)).StatusCode);
@@ -241,6 +241,108 @@ public sealed class AgentConfigurationEndpointTests(TimingApiFactory factory) : 
     }
 
     [Fact]
+    public async Task SchemaReport_RefusesMalformedKeywords()
+    {
+        using var admin = factory.CreateClient();
+        using var agent = AgentClient("10.1.0.5");
+        var (_, secret) = await EnrolledAgentAsync(admin, agent, "malformed-schema-agent");
+        var malformed = JsonSerializer.SerializeToElement(new Dictionary<string, object>
+        {
+            ["type"] = "object",
+            ["properties"] = new Dictionary<string, object>
+            {
+                ["group"] = new Dictionary<string, object>
+                {
+                    ["type"] = "object", [AgentConfiguration.Keywords.Secret] = true,
+                    ["properties"] = new Dictionary<string, object> { ["host"] = new { type = "string" } }
+                },
+                ["tokens"] = new Dictionary<string, object>
+                {
+                    ["type"] = "array",
+                    ["items"] = new Dictionary<string, object> { ["type"] = "string", [AgentConfiguration.Keywords.Secret] = true }
+                },
+                ["name"] = new Dictionary<string, object> { ["type"] = "string", ["minLength"] = "ten", ["pattern"] = 5 },
+                ["typo"] = new Dictionary<string, object> { ["type"] = "strnig" },
+                ["size"] = new Dictionary<string, object> { ["type"] = "integer", ["minimum"] = "small" },
+                ["flag"] = new Dictionary<string, object> { ["type"] = "boolean", [AgentConfiguration.Keywords.Restart] = "yes" }
+            }
+        });
+        var response = await ReportSchemaAsync(agent, secret, new AgentConfigurationSchemaReportV1
+        {
+            AgentType = "X2", AgentVersion = "2.9.0", Sections = new() { ["x2"] = malformed }
+        });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        foreach (var expected in new[]
+                 {
+                     "x2.group: only string settings can be secret", "x2.tokens[]: secret and restart apply to the whole setting",
+                     "x2.name: minLength must be a whole number", "x2.name: pattern must be text", "x2.typo: type must be one of",
+                     "x2.size: minimum must be a number", $"x2.flag: {AgentConfiguration.Keywords.Restart} must be true or false"
+                 })
+            Assert.Contains(expected, body);
+    }
+
+    [Fact]
+    public async Task Save_HandlesNullablesGroupedSecretsAndObsoleteSecrets()
+    {
+        using var admin = factory.CreateClient();
+        using var agent = AgentClient("10.1.0.6");
+        var (installation, secret) = await EnrolledAgentAsync(admin, agent, "grouped-config-agent");
+        JsonElement Schema(bool withPassword)
+        {
+            var decoder = new Dictionary<string, object> { ["host"] = new { type = "string" } };
+            if (withPassword)
+                decoder["password"] = new Dictionary<string, object> { ["type"] = "string", [AgentConfiguration.Keywords.Secret] = true };
+            return JsonSerializer.SerializeToElement(new Dictionary<string, object>
+            {
+                ["type"] = "object",
+                ["properties"] = new Dictionary<string, object>
+                {
+                    ["decoder"] = new Dictionary<string, object> { ["type"] = "object", ["properties"] = decoder, ["required"] = new[] { "host" } },
+                    ["note"] = new Dictionary<string, object> { ["type"] = new[] { "string", "null" } },
+                    ["tags"] = new Dictionary<string, object> { ["type"] = "array", ["items"] = new { type = new[] { "string", "null" } } }
+                },
+                ["required"] = new[] { "note" }
+            });
+        }
+        AgentConfigurationSchemaReportV1 X2Report(bool withPassword) =>
+            new() { AgentType = "X2", AgentVersion = "2.9.0", Sections = new() { ["x2"] = Schema(withPassword) } };
+        Dictionary<string, JsonElement> Values(object x2) => new() { ["x2"] = JsonSerializer.SerializeToElement(x2) };
+
+        Assert.Equal(HttpStatusCode.NoContent, (await ReportSchemaAsync(agent, secret, X2Report(true))).StatusCode);
+
+        // A required nullable set to null is present, and nullable array items accept null.
+        var first = await SaveAsync(admin, installation.Id, Request(0,
+            Values(new { decoder = new { host = "decoder" }, note = (string?)null, tags = new[] { "a", null } }),
+            Secret("x2.decoder.password", "pw")));
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+
+        // A kept secret inside an omitted group still needs that group's required settings.
+        var omitted = await SaveAsync(admin, installation.Id, Request(1, Values(new { note = "n" })));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, omitted.StatusCode);
+        Assert.Contains("x2.decoder.host: a value is required", await omitted.Content.ReadAsStringAsync());
+
+        // Setting and clearing the same secret is refused.
+        var both = await SaveAsync(admin, installation.Id, Request(1, Values(new { decoder = new { host = "decoder" }, note = "n" }),
+            Secret("x2.decoder.password", "pw2"), clear: ["x2.decoder.password"]));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, both.StatusCode);
+        Assert.Contains("x2.decoder.password: both set and cleared", await both.Content.ReadAsStringAsync());
+
+        // Once the agent drops the secret, Admin flags it and the next save removes it.
+        Assert.Equal(HttpStatusCode.NoContent, (await ReportSchemaAsync(agent, secret, X2Report(false))).StatusCode);
+        var flagged = await GetAdminAsync(admin, installation.Id);
+        Assert.Contains(flagged.Problems, p => p.StartsWith("x2.decoder.password: no longer a secret setting", StringComparison.Ordinal));
+        var pruned = await SaveAsync(admin, installation.Id, Request(1, Values(new { decoder = new { host = "decoder" }, note = "n" })));
+        Assert.Equal(HttpStatusCode.OK, pruned.StatusCode);
+        var version = (await pruned.Content.ReadFromJsonAsync<AgentConfigurationVersionDTO>())!;
+        Assert.Empty(version.SecretKeys);
+        Assert.Equal(["x2.decoder.password"], version.ChangedSecretKeys);
+        var delivered = await GetConfigurationAsync(agent, secret);
+        Assert.False(delivered.Sections["x2"].GetProperty("decoder").TryGetProperty("password", out _));
+        Assert.Empty((await GetAdminAsync(admin, installation.Id)).Problems);
+    }
+
+    [Fact]
     public async Task Configuration_IsForPlatformAdministratorsAndTheAgentOnly()
     {
         using var admin = factory.CreateClient();
@@ -277,11 +379,11 @@ public sealed class AgentConfigurationEndpointTests(TimingApiFactory factory) : 
         ["agent"] = JsonSerializer.SerializeToElement(new { replay = new { chunkSize = 7, agentStoreEnabled = false }, logLevels = new[] { "Warning" } })
     };
 
-    private static Dictionary<string, string?> Secret(string path, string? value) => new() { [path] = value };
+    private static Dictionary<string, string> Secret(string path, string value) => new() { [path] = value };
 
     private static SaveAgentConfigurationRequest Request(int expected, Dictionary<string, JsonElement> values,
-        Dictionary<string, string?>? secrets = null, string? comment = null) =>
-        new() { ExpectedVersion = expected, Values = values, Secrets = secrets, Comment = comment };
+        Dictionary<string, string>? secrets = null, string? comment = null, List<string>? clear = null) =>
+        new() { ExpectedVersion = expected, Values = values, Secrets = secrets, ClearSecrets = clear, Comment = comment };
 
     private static Task<HttpResponseMessage> SaveAsync(HttpClient admin, Guid installationId, SaveAgentConfigurationRequest request) =>
         admin.PutAsJsonAsync($"/api/timing/admin/installations/{installationId}/configuration", request);

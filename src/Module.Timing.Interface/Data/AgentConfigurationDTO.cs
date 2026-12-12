@@ -68,7 +68,9 @@ public class SaveAgentConfigurationRequest
     public int ExpectedVersion { get; init; }
     /// <summary>Section name to an object of non-secret values. Settings left out take the agent's defaults.</summary>
     public required Dictionary<string, JsonElement> Values { get; init; }
-    /// <summary>Secret changes as <c>section.key</c> to the new value, or to null to clear it. Secrets left out stay as they are.</summary>
-    public Dictionary<string, string?>? Secrets { get; init; }
+    /// <summary>Secrets to set or replace, as <c>section.key</c> to the new value. Secrets left out stay as they are.</summary>
+    public Dictionary<string, string>? Secrets { get; init; }
+    /// <summary>Secrets to clear, as <c>section.key</c>.</summary>
+    public List<string>? ClearSecrets { get; init; }
     public string? Comment { get; init; }
 }

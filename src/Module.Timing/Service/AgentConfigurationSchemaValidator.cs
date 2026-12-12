@@ -55,6 +55,9 @@ public static class AgentConfigurationSchemaValidator
             return;
         }
         Unsupported(path, schema, ObjectKeywords, errors);
+        CheckAnnotations(path, schema, errors);
+        if (IsTrue(schema, AgentConfiguration.Keywords.Secret))
+            errors.Add($"{path}: only string settings can be secret.");
         if (schema.TryGetProperty("additionalProperties", out var additional) && additional.ValueKind != JsonValueKind.False)
             errors.Add($"{path}: additionalProperties may only be false.");
         if (!schema.TryGetProperty("properties", out var properties) || properties.ValueKind != JsonValueKind.Object)
@@ -107,7 +110,10 @@ public static class AgentConfigurationSchemaValidator
     private static void CheckArray(string path, JsonElement schema, List<string> errors)
     {
         Unsupported(path, schema, ArrayKeywords, errors);
-        if (schema.TryGetProperty(AgentConfiguration.Keywords.Secret, out var secret) && secret.ValueKind == JsonValueKind.True)
+        CheckAnnotations(path, schema, errors);
+        CheckCount(path, schema, "minItems", errors);
+        CheckCount(path, schema, "maxItems", errors);
+        if (IsTrue(schema, AgentConfiguration.Keywords.Secret))
             errors.Add($"{path}: only string settings can be secret.");
         if (!schema.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Object)
         {
@@ -115,7 +121,11 @@ public static class AgentConfigurationSchemaValidator
             return;
         }
         if (TypeOf(items, errors, path + "[]") is ({ } type, _) && ScalarTypes.Contains(type))
+        {
             CheckScalar(path + "[]", type, items, errors);
+            if (IsTrue(items, AgentConfiguration.Keywords.Secret) || IsTrue(items, AgentConfiguration.Keywords.Restart))
+                errors.Add($"{path}[]: secret and restart apply to the whole setting, not its items.");
+        }
         else
             errors.Add($"{path}: array items must be strings, numbers or booleans.");
     }
@@ -123,10 +133,18 @@ public static class AgentConfigurationSchemaValidator
     private static void CheckScalar(string path, string type, JsonElement schema, List<string> errors)
     {
         Unsupported(path, schema, ScalarKeywords, errors);
+        CheckAnnotations(path, schema, errors);
+        CheckCount(path, schema, "minLength", errors);
+        CheckCount(path, schema, "maxLength", errors);
+        foreach (var bound in new[] { "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum" })
+            if (schema.TryGetProperty(bound, out var value) && (value.ValueKind != JsonValueKind.Number || !double.IsFinite(value.GetDouble())))
+                errors.Add($"{path}: {bound} must be a number.");
+        if (schema.TryGetProperty("pattern", out var patternValue) && patternValue.ValueKind != JsonValueKind.String)
+            errors.Add($"{path}: pattern must be text.");
         if (schema.TryGetProperty("format", out var format)
             && (format.ValueKind != JsonValueKind.String || !SupportedFormats.Contains(format.GetString()!)))
             errors.Add($"{path}: format {format} is not supported.");
-        if (schema.TryGetProperty("pattern", out var pattern))
+        if (schema.TryGetProperty("pattern", out var pattern) && pattern.ValueKind == JsonValueKind.String)
         {
             try
             {
@@ -137,12 +155,32 @@ public static class AgentConfigurationSchemaValidator
                 errors.Add($"{path}: pattern is not a valid regular expression.");
             }
         }
-        if (schema.TryGetProperty(AgentConfiguration.Keywords.Secret, out var secret) && secret.ValueKind == JsonValueKind.True
-            && type != "string")
+        if (IsTrue(schema, AgentConfiguration.Keywords.Secret) && type != "string")
             errors.Add($"{path}: only string settings can be secret.");
         if (schema.TryGetProperty("enum", out var values) && values.ValueKind != JsonValueKind.Array)
             errors.Add($"{path}: enum must be an array.");
     }
+
+    private static void CheckCount(string path, JsonElement schema, string keyword, List<string> errors)
+    {
+        if (schema.TryGetProperty(keyword, out var value) && (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var count) || count < 0))
+            errors.Add($"{path}: {keyword} must be a whole number, 0 or more.");
+    }
+
+    private static void CheckAnnotations(string path, JsonElement schema, List<string> errors)
+    {
+        foreach (var flag in new[] { AgentConfiguration.Keywords.Secret, AgentConfiguration.Keywords.Restart })
+            if (schema.TryGetProperty(flag, out var value) && value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                errors.Add($"{path}: {flag} must be true or false.");
+        if (schema.TryGetProperty(AgentConfiguration.Keywords.Order, out var order) && (order.ValueKind != JsonValueKind.Number || !order.TryGetInt32(out _)))
+            errors.Add($"{path}: {AgentConfiguration.Keywords.Order} must be a whole number.");
+        foreach (var text in new[] { "title", "description" })
+            if (schema.TryGetProperty(text, out var value) && value.ValueKind != JsonValueKind.String)
+                errors.Add($"{path}: {text} must be text.");
+    }
+
+    private static bool IsTrue(JsonElement schema, string keyword) =>
+        schema.TryGetProperty(keyword, out var value) && value.ValueKind == JsonValueKind.True;
 
     private static void Unsupported(string path, JsonElement schema, HashSet<string> allowed, List<string> errors)
     {
@@ -159,16 +197,20 @@ public static class AgentConfigurationSchemaValidator
             errors?.Add($"{path}: type is missing.");
             return (null, false);
         }
-        if (type.ValueKind == JsonValueKind.String) return (type.GetString(), false);
-        if (type.ValueKind == JsonValueKind.Array)
+        if (type.ValueKind == JsonValueKind.String && KnownType(type.GetString()))
+            return (type.GetString(), false);
+        if (type.ValueKind == JsonValueKind.Array && type.EnumerateArray().All(t => t.ValueKind == JsonValueKind.String))
         {
             var types = type.EnumerateArray().Select(t => t.GetString()).ToList();
             var others = types.Where(t => t != "null").ToList();
-            if (others.Count == 1 && types.Count == 2) return (others[0], true);
+            if (others.Count == 1 && types.Count == 2 && KnownType(others[0]) && others[0] != "object")
+                return (others[0], true);
         }
-        errors?.Add($"{path}: type must be one type, or one type and null.");
+        errors?.Add($"{path}: type must be one of string, integer, number, boolean, array or object, optionally with null (not for objects).");
         return (null, false);
     }
+
+    private static bool KnownType(string? type) => type is "array" or "object" || ScalarTypes.Contains(type ?? "");
 
     /// <summary>Whether the section schema marks <paramref name="key"/> (a key or <c>group.key</c>) as secret.</summary>
     public static bool IsSecret(JsonElement sectionSchema, string key) =>
@@ -185,7 +227,7 @@ public static class AgentConfigurationSchemaValidator
             {
                 foreach (var inner in SecretKeys(property.Value)) yield return $"{property.Name}.{inner}";
             }
-            else if (property.Value.TryGetProperty(AgentConfiguration.Keywords.Secret, out var secret) && secret.ValueKind == JsonValueKind.True)
+            else if (IsTrue(property.Value, AgentConfiguration.Keywords.Secret))
                 yield return property.Name;
         }
     }
@@ -239,6 +281,8 @@ public static class AgentConfigurationSchemaValidator
                 {
                     if (TypeOf(property, null, path) is (_, false))
                         errors.Add($"{path}: a value is required.");
+                    else
+                        present.Add(value.Name);
                     continue;
                 }
                 present.Add(value.Name);
@@ -258,18 +302,25 @@ public static class AgentConfigurationSchemaValidator
             }
         }
         foreach (var property in properties.EnumerateObject())
+        {
             if (keptSecrets.Contains(prefix + property.Name)) present.Add(property.Name);
+            // A group the values leave out but a kept secret lives in is delivered, so its other settings are checked too.
+            if (!present.Contains(property.Name) && TypeOf(property.Value, null, "") is ("object", _)
+                && keptSecrets.Any(k => k.StartsWith(prefix + property.Name + ".", StringComparison.Ordinal)))
+            {
+                present.Add(property.Name);
+                CheckObjectValues(section, prefix + property.Name + ".", property.Value, EmptyObject, keptSecrets, errors);
+            }
+        }
         if (schema.TryGetProperty("required", out var required))
             foreach (var name in required.EnumerateArray().Select(n => n.GetString()!))
                 if (!present.Contains(name))
                 {
-                    // A required group is present when the values hold it; its own required settings are checked inside.
-                    var property = properties.GetProperty(name);
-                    if (TypeOf(property, null, "") is ("object", _) && keptSecrets.Any(k => k.StartsWith(prefix + name + ".", StringComparison.Ordinal)))
-                        continue;
                     errors.Add($"{section}.{prefix}{name}: a value is required.");
                 }
     }
+
+    private static readonly JsonElement EmptyObject = JsonDocument.Parse("{}").RootElement.Clone();
 
     private static void CheckArrayValue(string path, JsonElement schema, JsonElement value, List<string> errors)
     {
@@ -282,9 +333,20 @@ public static class AgentConfigurationSchemaValidator
         if (schema.TryGetProperty("minItems", out var min) && count < min.GetInt32()) errors.Add($"{path}: at least {min} items.");
         if (schema.TryGetProperty("maxItems", out var max) && count > max.GetInt32()) errors.Add($"{path}: at most {max} items.");
         var items = schema.GetProperty("items");
-        var type = TypeOf(items, null, path).Type!;
+        var (type, nullable) = TypeOf(items, null, path);
         var index = 0;
-        foreach (var item in value.EnumerateArray()) CheckScalarValue($"{path}[{index++}]", type, items, item, errors);
+        foreach (var item in value.EnumerateArray())
+        {
+            var itemPath = $"{path}[{index++}]";
+            if (item.ValueKind == JsonValueKind.Null)
+            {
+                if (!nullable) errors.Add($"{itemPath}: a value is required.");
+                else if (items.TryGetProperty("enum", out var allowed) && !allowed.EnumerateArray().Any(o => o.ValueKind == JsonValueKind.Null))
+                    errors.Add($"{itemPath}: must be one of {string.Join(", ", allowed.EnumerateArray().Select(o => o.ToString()))}.");
+                continue;
+            }
+            CheckScalarValue(itemPath, type!, items, item, errors);
+        }
     }
 
     private static void CheckScalarValue(string path, string type, JsonElement schema, JsonElement value, List<string> errors)

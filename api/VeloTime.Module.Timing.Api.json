@@ -4335,6 +4335,15 @@
               "type": "string"
             }
           },
+          "clearSecrets": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
           "comment": {
             "type": [
               "null",
