@@ -222,16 +222,18 @@ public sealed class PassingReplayService(
         {
             await WaitForOutboxAsync(request, progress, cancellationToken);
             List<Passing> chunk;
+            // One size per chunk: the setting may change while the chunk is published.
+            var chunkSize = ChunkSize;
             await using (var scope = scopes.CreateAsyncScope())
             {
                 var storage = scope.ServiceProvider.GetRequiredService<AgentDbContext>();
-                chunk = await ReadChunkAsync(storage, request, afterTime, afterId, ChunkSize, cancellationToken);
+                chunk = await ReadChunkAsync(storage, request, afterTime, afterId, chunkSize, cancellationToken);
             }
             if (chunk.Count == 0) break;
             afterTime = chunk[^1].Time;
             afterId = chunk[^1].Id;
             await PublishChunkAsync(request, chunk, storeIfAbsent: false, afterTime, afterId, null, progress, cancellationToken);
-            if (chunk.Count < ChunkSize) break;
+            if (chunk.Count < chunkSize) break;
             await Task.Delay(options.CurrentValue.ChunkPause, time, cancellationToken);
         }
     }

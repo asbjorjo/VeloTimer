@@ -83,7 +83,10 @@ public sealed class AgentSettingsRegistry
     /// Configuration keys for <paramref name="configuration"/>, each with the setting it came from
     /// (<c>section.key</c> or <c>section.group.key</c>). Sections this agent does not know are left out.
     /// </summary>
-    internal Dictionary<string, Setting> Flatten(AgentConfigurationV1? configuration)
+    internal Dictionary<string, Setting> Flatten(AgentConfigurationV1? configuration) => Flatten(configuration, null);
+
+    /// <param name="lists">Receives each list setting's configuration key, setting and length.</param>
+    internal Dictionary<string, Setting> Flatten(AgentConfigurationV1? configuration, List<(string Key, string Path, int Count)>? lists)
     {
         var data = new Dictionary<string, Setting>(StringComparer.OrdinalIgnoreCase);
         if (configuration is null) return data;
@@ -98,7 +101,7 @@ public sealed class AgentSettingsRegistry
                 {
                     if (property.Value.ValueKind != JsonValueKind.Object) continue;
                     foreach (var setting in property.Value.EnumerateObject())
-                        Add(data, $"{group.ConfigurationPath}:{setting.Name}", $"{name}.{property.Name}.{setting.Name}",
+                        Add(data, lists, $"{group.ConfigurationPath}:{setting.Name}", $"{name}.{property.Name}.{setting.Name}",
                             IsRestart(group.Schema, setting.Name), setting.Value);
                 }
                 else if (root is not null)
@@ -109,11 +112,11 @@ public sealed class AgentSettingsRegistry
                         && schema["properties"]?[property.Name] is JsonObject groupSchema)
                     {
                         foreach (var setting in property.Value.EnumerateObject())
-                            Add(data, $"{root.ConfigurationPath}:{property.Name}:{setting.Name}", $"{name}.{property.Name}.{setting.Name}",
+                            Add(data, lists, $"{root.ConfigurationPath}:{property.Name}:{setting.Name}", $"{name}.{property.Name}.{setting.Name}",
                                 restart || IsRestart(groupSchema, setting.Name), setting.Value);
                     }
                     else
-                        Add(data, $"{root.ConfigurationPath}:{property.Name}", $"{name}.{property.Name}", restart, property.Value);
+                        Add(data, lists, $"{root.ConfigurationPath}:{property.Name}", $"{name}.{property.Name}", restart, property.Value);
                 }
             }
         }
@@ -122,11 +125,13 @@ public sealed class AgentSettingsRegistry
 
     internal readonly record struct Setting(string Path, string? Value, bool Restart);
 
-    private static void Add(Dictionary<string, Setting> data, string key, string path, bool restart, JsonElement value)
+    private static void Add(Dictionary<string, Setting> data, List<(string Key, string Path, int Count)>? lists, string key,
+        string path, bool restart, JsonElement value)
     {
         switch (value.ValueKind)
         {
             case JsonValueKind.Array:
+                lists?.Add((key, path, value.GetArrayLength()));
                 var index = 0;
                 foreach (var item in value.EnumerateArray()) data[$"{key}:{index++}"] = new Setting(path, Text(item), restart);
                 break;
@@ -155,9 +160,24 @@ public sealed class AgentSettingsRegistry
     /// Builds every registered options class from <paramref name="configuration"/> and runs its data annotations, as
     /// the agent will run them. Errors are <c>section.key: message</c>.
     /// </summary>
-    internal List<string> Validate(IConfiguration configuration)
+    internal List<string> Validate(IConfiguration configuration) => Validate(configuration, null);
+
+    /// <summary>
+    /// <see cref="Validate(IConfiguration)"/> for a version about to run: also refuses a list that a lower layer
+    /// (appsettings) gives more entries than <paramref name="configuration"/>'s remote version does, since configuration
+    /// layers merge lists by index and the remote list could not shorten it.
+    /// </summary>
+    internal List<string> Validate(IConfiguration configuration, AgentConfigurationV1? version)
     {
         var errors = new List<string>();
+        var lists = new List<(string Key, string Path, int Count)>();
+        Flatten(version, lists);
+        foreach (var (key, path, count) in lists)
+        {
+            var effective = configuration.GetSection(key).GetChildren().Count();
+            if (effective > count)
+                errors.Add($"{path}: {effective - count} more entries are set in the agent's local files; remove them there to set this list here.");
+        }
         foreach (var section in sections)
         foreach (var part in section.Parts)
         {

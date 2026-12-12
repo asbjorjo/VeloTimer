@@ -94,7 +94,7 @@ public static class AgentSettingsSchema
         if (member.GetCustomAttribute<RegularExpressionAttribute>() is { } regex) schema["pattern"] = regex.Pattern;
         if (member.GetCustomAttribute<UrlAttribute>() is not null) schema["format"] = AgentConfiguration.Formats.Uri;
         if (member.GetCustomAttribute<AllowedValuesAttribute>() is { } allowed)
-            schema["enum"] = new JsonArray(allowed.Values.Select(v => v is null ? null : JsonValue.Create(Convert.ToString(v, CultureInfo.InvariantCulture))).ToArray<JsonNode?>());
+            schema["enum"] = new JsonArray(allowed.Values.Select(v => v is null ? null : JsonSerializer.SerializeToNode(v, v.GetType(), Json)).ToArray());
     }
 
     /// <summary>Object schemas: <c>type</c> object, no extra keys, <c>required</c> from <see cref="RequiredAttribute"/>, defaults from a new instance.</summary>
@@ -111,6 +111,10 @@ public static class AgentSettingsSchema
             var name = Json.PropertyNamingPolicy!.ConvertName(property.Name);
             if (properties[name] is not JsonObject setting) continue;
             if (property.GetCustomAttribute<RequiredAttribute>() is not null) required.Add(name);
+            // Configuration binding adds to a list's default items, so a remote list could never replace them.
+            if (defaults?[name] is JsonArray { Count: > 0 })
+                throw new InvalidOperationException(
+                    $"{type.Name}.{property.Name} cannot be reported as an agent setting: list settings must default to empty.");
             var propertyType = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
             if (propertyType.IsClass && propertyType != typeof(string) && propertyType != typeof(Uri)
                 && !typeof(System.Collections.IEnumerable).IsAssignableFrom(propertyType))

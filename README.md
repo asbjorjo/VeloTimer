@@ -1185,8 +1185,8 @@ agents on control protocol 2 or later. Secret settings are encrypted with `Agent
 `Agents__PreviousConfigurationKeys__0`. Without the key, Timing refuses to store secrets.
 
 Agents built on the library declare their settings with `builder.AddAgentSettings<TOptions>(section, configurationPath)`
-after `ConfigureAgent`; enrolled agents fetch their configuration at start-up (the cached copy in `agent.configuration`
-if Timing can't be reached), follow changes on `ConfigurationChangedV1` and every 5 minutes, and report `Applied`,
+after `ConfigureAgent`; enrolled agents fetch their configuration at start-up (the last valid copy cached in
+`agent.configuration` if Timing can't be reached or the new version is invalid), follow changes on `ConfigurationChangedV1` and every 5 minutes, and report `Applied`,
 `Rejected`, `RestartPending` or `WaitingForConfiguration`. Workers that need the configuration await
 `IAgentConfigurationGate`. A change to a `[RestartRequired]` setting makes the agent exit with code 75, so run it under a
 service manager that restarts it (compose `restart: unless-stopped`, systemd `Restart=on-failure`, Kubernetes).

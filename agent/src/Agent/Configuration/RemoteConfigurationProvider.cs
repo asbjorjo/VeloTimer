@@ -77,10 +77,19 @@ public sealed class RemoteConfigurationProvider : ConfigurationProvider, IConfig
     /// </summary>
     internal List<string> LocalOverrides(IConfigurationRoot configuration)
     {
-        var above = configuration.Providers.SkipWhile(p => !ReferenceEquals(p, this)).Skip(1).ToList();
+        var above = Above(configuration);
         return Settings.Where(setting => above.Any(p => p.TryGet(setting.Key, out _)))
             .Select(setting => setting.Value.Path).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
     }
+
+    /// <summary>Whether a source above this layer sets <paramref name="key"/>, whether or not the remote version has it yet.</summary>
+    internal bool IsOverridden(IConfigurationRoot configuration, string key) => Above(configuration).Any(p => p.TryGet(key, out _));
+
+    private List<IConfigurationProvider> Above(IConfigurationRoot configuration) =>
+        configuration.Providers.SkipWhile(p => !ReferenceEquals(p, this)).Skip(1).ToList();
+
+    /// <summary>A version passed over at start-up because the library's own settings failed with it, for the worker to report.</summary>
+    internal (int Version, List<string> Errors)? StartupRejection { get; set; }
 
     /// <summary>
     /// <paramref name="configuration"/> as it would read with <paramref name="next"/> in place of the current remote

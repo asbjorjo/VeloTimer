@@ -15,10 +15,12 @@ Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-d
 - **Library section `agent`**: groups `reporting` (`Agent`), `configuration` (`Agent:Configuration`, poll interval,
   default 5 minutes), `replay` (`Agent:Replay`, live: the replay service reads `IOptionsMonitor`), `outbox`
   (`MessageBus` poll settings, restart) and `logging` (`Logging:LogLevel` `Default` and `VeloTime`, live).
-- **Start-up** (enrolled mode): after enrollment the configuration is fetched once (5 seconds), cached and put into a
+- **Start-up** (enrolled mode): after enrollment the configuration is fetched once (5 seconds) and put into a
   `RemoteConfigurationProvider` inserted after the appsettings files and before environment variables and the
-  command line, so the bus and other start-up settings see it. Unreachable: the cached copy; neither: no remote
-  values and `WaitingForConfiguration`. Static mode takes no remote configuration and runs on local settings.
+  command line, so the bus and other start-up settings see it. The fetched version is validated against the whole
+  configuration before it is used; if it fails (or the fetch fails) the cached copy is tried, and the first failure is
+  reported as `Rejected`. Nothing is cached until a version passes validation. Neither: no remote values and
+  `WaitingForConfiguration`. Static mode takes no remote configuration and runs on local settings.
 - **Cache**: `agent.configuration` (single row, migration `AgentConfigurationCache`): the whole configuration as
   AES-GCM with a key derived (HKDF) from the agent secret, so a re-enrolled agent starts without it.
 - **`AgentConfigurationWorker`**: reports the schema on start, checks the starting version (valid opens
@@ -38,8 +40,11 @@ Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-d
 - **Deviations**: no extra fetch after each token refresh (the notice and the poll cover it); the safe point before a
   restart is the host's graceful stop (hosted services stop at their own safe points); a remote `null` leaves an
   option at its code default (the configuration binder ignores null), so "off" values use 0 where the setting allows.
+- **Lists**: list settings must default to empty in code. A remote list replaces the local one key by key, so a
+  local list longer than the remote one is rejected with a message that names the local entries to remove.
+- **Live capability changes**: the AgentStore replay capability re-reports itself when `replay` settings change.
 - **Note**: the first configuration of a waiting agent restarts it when it sets a restart setting, which every
-  Dummy and Legacy setting is.
+  Dummy and Legacy setting is. Restart settings overridden by a local source do not trigger a restart.
 
 ### Phase 1 as built
 

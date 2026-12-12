@@ -81,13 +81,19 @@ internal sealed class AgentConfigurationWorker(
     /// <summary>The version the agent started with: valid opens the gate; none or invalid keeps it closed.</summary>
     internal async Task CheckStartingVersionAsync(CancellationToken cancellationToken)
     {
+        if (remote.StartupRejection is { } skipped)
+        {
+            rejectedVersion = skipped.Version;
+            logger.LogError("Configuration version {Version} was not used at start-up: {Errors}", skipped.Version, string.Join(" ", skipped.Errors));
+            await ReportAsync(Status(skipped.Version, AgentConfiguration.States.Rejected, skipped.Errors), cancellationToken);
+        }
         if (remote.Version == 0)
         {
             logger.LogWarning("No configuration from the platform yet; the agent waits for one. Configure it in Admin → Timing installations.");
             await ReportAsync(Status(0, AgentConfiguration.States.WaitingForConfiguration), cancellationToken);
             return;
         }
-        var errors = registry.Validate(configuration);
+        var errors = registry.Validate(configuration, remote.Current);
         if (errors.Count > 0)
         {
             rejectedVersion = remote.Version;
@@ -95,6 +101,8 @@ internal sealed class AgentConfigurationWorker(
             await ReportAsync(Status(remote.Version, AgentConfiguration.States.Rejected, errors), cancellationToken);
             return;
         }
+        // Only a version that passed is kept for the next start without the platform.
+        await SaveToCacheAsync(remote.Current!, cancellationToken);
         gate.Open();
         logger.LogInformation("Running configuration version {Version}.", remote.Version);
         await ReportAsync(Status(remote.Version, AgentConfiguration.States.Applied), cancellationToken);
@@ -120,7 +128,7 @@ internal sealed class AgentConfigurationWorker(
     internal async Task ApplyAsync(AgentConfigurationV1 next, CancellationToken cancellationToken)
     {
         var settings = registry.Flatten(next);
-        var errors = registry.Validate(remote.Preview(Root, settings));
+        var errors = registry.Validate(remote.Preview(Root, settings), next);
         if (errors.Count > 0)
         {
             rejectedVersion = next.Version;
@@ -130,10 +138,10 @@ internal sealed class AgentConfigurationWorker(
             return;
         }
 
-        await cache.SaveAsync(next, cancellationToken);
-        var overridden = remote.LocalOverrides(Root).ToHashSet(StringComparer.Ordinal);
+        await SaveToCacheAsync(next, cancellationToken);
+        // A change hidden by a local source changes nothing that runs, so it needs no restart.
         var restart = settings.Keys.Concat(remote.Settings.Keys).Distinct(StringComparer.OrdinalIgnoreCase)
-            .Where(key => Changed(key, settings) && Restart(key, settings) is { } path && !overridden.Contains(path))
+            .Where(key => Changed(key, settings) && Restart(key, settings) is not null && !remote.IsOverridden(Root, key))
             .Select(key => Restart(key, settings)!).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
         if (restart.Count > 0)
         {
@@ -149,6 +157,18 @@ internal sealed class AgentConfigurationWorker(
         gate.Open();
         logger.LogInformation("Applied configuration version {Version}.", next.Version);
         await ReportAsync(Status(next.Version, AgentConfiguration.States.Applied), cancellationToken);
+    }
+
+    private async Task SaveToCacheAsync(AgentConfigurationV1 version, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await cache.SaveAsync(version, cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "Could not cache configuration version {Version}; a start without the platform uses an older one.", version.Version);
+        }
     }
 
     private bool Changed(string key, IReadOnlyDictionary<string, AgentSettingsRegistry.Setting> next) =>

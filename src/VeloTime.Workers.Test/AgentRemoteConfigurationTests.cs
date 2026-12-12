@@ -22,7 +22,7 @@ public sealed class AgentRemoteConfigurationTests
     [Fact]
     public void LibraryLegacyAndDummySchemas_PassTheDialectCheck_AndCarryTheirAnnotations()
     {
-        using var host = Host(configuration: null, agent: "legacy");
+        using var host = Host((AgentConfigurationV1?)null, agent: "legacy");
         var schemas = host.Services.GetRequiredService<AgentSettingsRegistry>().Schemas();
         Assert.Equal(["agent", "legacy"], schemas.Keys.Order());
         foreach (var (section, schema) in schemas)
@@ -50,7 +50,7 @@ public sealed class AgentRemoteConfigurationTests
         Assert.Contains("Warning", agent.GetProperty("logging").GetProperty("properties").GetProperty("default").GetProperty("enum")
             .EnumerateArray().Select(o => o.ToString()));
 
-        using var dummyHost = Host(configuration: null, agent: "dummy");
+        using var dummyHost = Host((AgentConfigurationV1?)null, agent: "dummy");
         var dummy = dummyHost.Services.GetRequiredService<AgentSettingsRegistry>().Schemas()["dummy"];
         Assert.Empty(AgentConfigurationSchemaValidator.CheckSchema("dummy", dummy));
         Assert.Equal(["Cycling", "Skating"], dummy.GetProperty("properties").GetProperty("profile").GetProperty("enum").EnumerateArray().Select(o => o.GetString()));
@@ -98,19 +98,24 @@ public sealed class AgentRemoteConfigurationTests
         }, local: new() { ["Agent:Replay:ChunkPause"] = "00:00:01" });
         var worker = host.Services.GetRequiredService<AgentConfigurationWorker>();
         var replay = host.Services.GetRequiredService<IOptionsMonitor<ReplayOptions>>();
+        var capabilityChanges = 0;
+        host.Services.GetRequiredService<AgentStoreReplayCapabilityProvider>().CapabilityChanged += (_, _) => capabilityChanges++;
 
         await worker.CheckStartingVersionAsync(CancellationToken.None);
         Assert.True(host.Services.GetRequiredService<IAgentConfigurationGate>().IsOpen);
         Assert.Equal((1, AgentConfiguration.States.Applied), Last(client));
+        Assert.Equal(1, cache.Saved?.Version);
 
-        // Live settings apply without a restart; a local setting is reported, not changed.
-        client.Next = Configuration(2, new { legacy, agent = new { replay = new { chunkSize = 9, chunkPause = "00:00:05" } } });
+        // Live settings apply without a restart; a local setting is reported, not changed. A new replay range is
+        // reported to the platform as a capability change.
+        client.Next = Configuration(2, new { legacy, agent = new { replay = new { chunkSize = 9, chunkPause = "00:00:05", agentStoreMaxRange = "10.00:00:00" } } });
         await worker.FetchAsync(CancellationToken.None);
         Assert.Equal((2, AgentConfiguration.States.Applied), Last(client));
         Assert.Equal(["agent.replay.chunkPause"], client.Statuses[^1].LocalOverrides);
         Assert.Equal((9, TimeSpan.FromSeconds(1)), (replay.CurrentValue.ChunkSize, replay.CurrentValue.ChunkPause));
         Assert.Equal(2, cache.Saved?.Version);
         Assert.Equal(1, client.KnownVersions[^1]);
+        Assert.Equal(1, capabilityChanges);
 
         // Unchanged (304) does nothing.
         client.Next = null;
@@ -134,7 +139,7 @@ public sealed class AgentRemoteConfigurationTests
     {
         var client = new FakeConfigurationClient();
         var cache = new MemoryCache();
-        using var host = Host(null, agent: "legacy", services: services =>
+        using var host = Host((AgentConfigurationV1?)null, agent: "legacy", services: services =>
         {
             services.AddSingleton<AgentConfigurationClient>(client);
             services.AddSingleton<AgentConfigurationCache>(cache);
@@ -161,6 +166,67 @@ public sealed class AgentRemoteConfigurationTests
         {
             Environment.ExitCode = 0;
         }
+    }
+
+    [Fact]
+    public async Task ARestartSettingSetLocally_NeedsNoRestartWhenTheRemoteVersionFirstSetsIt()
+    {
+        var client = new FakeConfigurationClient();
+        var legacy = new { trackSlug = "sola-arena", connectionString = "Host=v1" };
+        using var host = Host(Configuration(1, new { legacy }), agent: "legacy",
+            services: services =>
+            {
+                services.AddSingleton<AgentConfigurationClient>(client);
+                services.AddSingleton<AgentConfigurationCache>(new MemoryCache());
+            }, local: new() { ["Legacy:PageSize"] = "2000" });
+        var worker = host.Services.GetRequiredService<AgentConfigurationWorker>();
+        await worker.CheckStartingVersionAsync(CancellationToken.None);
+
+        client.Next = Configuration(2, new { legacy = new { trackSlug = "sola-arena", connectionString = "Host=v1", pageSize = 500 } });
+        await worker.FetchAsync(CancellationToken.None);
+        Assert.Equal((2, AgentConfiguration.States.Applied), Last(client));
+        Assert.Equal(["legacy.pageSize"], client.Statuses[^1].LocalOverrides);
+    }
+
+    [Fact]
+    public async Task AVersionWhoseLibrarySettingsFail_IsPassedOverAtStartUpForTheCachedOne()
+    {
+        var client = new FakeConfigurationClient();
+        var legacy = new { trackSlug = "sola-arena", connectionString = "Host=v1" };
+        var fetched = Configuration(6, new { legacy, agent = new { outbox = new { outboxPollIdleSleep = "00:00:00" } } });
+        var cached = Configuration(5, new { legacy, agent = new { outbox = new { outboxPollIdleSleep = "00:00:02" } } });
+        using var host = Host([fetched, cached], agent: "legacy", services: services =>
+        {
+            services.AddSingleton<AgentConfigurationClient>(client);
+            services.AddSingleton<AgentConfigurationCache>(new MemoryCache());
+        });
+
+        Assert.Equal(5, host.Services.GetRequiredService<RemoteConfigurationProvider>().Version);
+        await host.Services.GetRequiredService<AgentConfigurationWorker>().CheckStartingVersionAsync(CancellationToken.None);
+        Assert.Equal([(6, AgentConfiguration.States.Rejected), (5, AgentConfiguration.States.Applied)],
+            client.Statuses.Select(s => (s.Version, s.State)));
+        Assert.Contains(client.Statuses[0].Errors!, e => e.StartsWith("agent.outbox.outboxPollIdleSleep:", StringComparison.Ordinal));
+        Assert.True(host.Services.GetRequiredService<IAgentConfigurationGate>().IsOpen);
+    }
+
+    [Fact]
+    public void Lists_MustDefaultToEmpty_AndCannotBeShortenedBelowLocalEntries()
+    {
+        var registry = new AgentSettingsRegistry();
+        var error = Assert.Throws<InvalidOperationException>(() => registry.Add<DefaultedList>("x2", "X2"));
+        Assert.Contains("must default to empty", error.Message);
+
+        registry.Add<ListAndChoice>("x2", "X2");
+        var schema = registry.Schemas()["x2"];
+        Assert.Empty(AgentConfigurationSchemaValidator.CheckSchema("x2", schema));
+        Assert.Equal([1, 2], schema.GetProperty("properties").GetProperty("lanes").GetProperty("enum").EnumerateArray().Select(o => o.GetInt32()));
+
+        var version = Configuration(1, new { x2 = new { tags = new[] { "a" }, lanes = 2 } });
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["X2:Tags:0"] = "local-0", ["X2:Tags:1"] = "local-1", ["X2:Tags:2"] = "local-2"
+        }).AddInMemoryCollection(registry.Flatten(version).ToDictionary(p => p.Key, p => p.Value.Value)).Build();
+        Assert.Contains(registry.Validate(configuration, version), e => e.StartsWith("x2.tags: 2 more entries", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -215,6 +281,10 @@ public sealed class AgentRemoteConfigurationTests
 
     /// <summary>An enrolled agent (enrollment and the start-up fetch replaced), built into a host.</summary>
     private static IHost Host(AgentConfigurationV1? configuration, string agent, Action<IServiceCollection>? services = null,
+        Dictionary<string, string?>? local = null) =>
+        Host(configuration is null ? [] : [configuration], agent, services, local);
+
+    private static IHost Host(List<AgentConfigurationV1> candidates, string agent, Action<IServiceCollection>? services = null,
         Dictionary<string, string?>? local = null)
     {
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder();
@@ -227,7 +297,7 @@ public sealed class AgentRemoteConfigurationTests
         foreach (var (key, value) in local ?? []) settings[key] = value;
         builder.Configuration.AddInMemoryCollection(settings);
         builder.Services.AddSingleton<IControlService, NoControl>();
-        builder.ConfigureAgent(agent, (_, _) => AgentEnrollmentTests.Identity("agent-a"), (_, _, _) => configuration);
+        builder.ConfigureAgent(agent, (_, _) => AgentEnrollmentTests.Identity("agent-a"), (_, _, _) => candidates);
         if (agent == "legacy") builder.AddAgentSettings<LegacyOptions>("legacy", LegacyOptions.Section);
         else
         {
@@ -236,6 +306,19 @@ public sealed class AgentRemoteConfigurationTests
         }
         services?.Invoke(builder.Services);
         return builder.Build();
+    }
+
+    private sealed class DefaultedList
+    {
+        public List<string> Tags { get; set; } = ["default"];
+    }
+
+    private sealed class ListAndChoice
+    {
+        public List<string> Tags { get; set; } = [];
+
+        [System.ComponentModel.DataAnnotations.AllowedValues(1, 2)]
+        public int Lanes { get; set; } = 1;
     }
 
     private sealed class Unsupported

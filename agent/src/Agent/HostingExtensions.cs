@@ -75,7 +75,7 @@ public static class StartupExtensions
     /// <param name="loadConfiguration">Replaces the start-up configuration fetch in tests; without it, tests that replace enrollment start with none.</param>
     internal static IHostApplicationBuilder ConfigureAgent(this IHostApplicationBuilder builder, string? agentType,
         Func<IConfiguration, AgentOptions, AgentIdentity>? enroll,
-        Func<IConfiguration, AgentOptions, AgentIdentity, AgentConfigurationV1?>? loadConfiguration = null)
+        Func<IConfiguration, AgentOptions, AgentIdentity, IReadOnlyList<AgentConfigurationV1>>? loadConfiguration = null)
     {
         var services = builder.Services;
         var configuration = builder.Configuration;
@@ -131,9 +131,21 @@ public static class StartupExtensions
                     $"VELOTIME_AGENT is {configuredAgentId}, but the enrollment code belongs to agent {agentId}. Use the code issued for {configuredAgentId}, or remove VELOTIME_AGENT.");
 
             // The configuration from the platform (or the cached copy) goes in before anything below reads settings.
-            loadConfiguration ??= enroll is null ? LoadConfigurationAtStartup : (_, _, _) => null;
-            remote = new RemoteConfigurationProvider(registry, loadConfiguration(configuration, agentSettings, identity));
+            loadConfiguration ??= enroll is null ? LoadConfigurationAtStartup : (_, _, _) => [];
+            remote = new RemoteConfigurationProvider(registry, null);
             RemoteConfigurationProvider.Insert(configuration, remote);
+            // Only the library's section is registered yet, and it is what the bus and outbox read below: a version
+            // whose library settings fail is passed over for the next candidate (the cached copy), and reported.
+            foreach (var candidate in loadConfiguration(configuration, agentSettings, identity))
+            {
+                var errors = registry.Validate(remote.Preview((IConfigurationRoot)configuration, registry.Flatten(candidate)), candidate);
+                if (errors.Count == 0)
+                {
+                    remote.Apply(candidate);
+                    break;
+                }
+                remote.StartupRejection ??= (candidate.Version, errors);
+            }
         }
         else
         {
@@ -392,9 +404,10 @@ public static class StartupExtensions
 
     /// <summary>
     /// Fetches the configuration once before the host is built (5 seconds at most), so settings read at start-up see it.
-    /// Falls back to the cached copy when the platform cannot be reached; null when there is neither.
+    /// Returns the candidates in order: the platform's version, then the cached copy (the last version that ran). None
+    /// saved on the platform yet means no candidates.
     /// </summary>
-    private static AgentConfigurationV1? LoadConfigurationAtStartup(IConfiguration configuration, AgentOptions options, AgentIdentity identity)
+    private static IReadOnlyList<AgentConfigurationV1> LoadConfigurationAtStartup(IConfiguration configuration, AgentOptions options, AgentIdentity identity)
     {
         var dbOptions = new DbContextOptionsBuilder<AgentDbContext>();
         UseAgentDb(dbOptions, configuration.GetConnectionString("AgentDb"));
@@ -406,9 +419,10 @@ public static class StartupExtensions
             using var http = CreateApiClient(options.ApiUrl!);
             http.Timeout = TimeSpan.FromSeconds(5);
             var fetched = new AgentConfigurationClient(http).GetAsync(identity.AgentSecret, null, CancellationToken.None).GetAwaiter().GetResult();
-            if (fetched is { Version: > 0 }) cache.SaveAsync(fetched, CancellationToken.None).GetAwaiter().GetResult();
-            logger.LogInformation("Starting with configuration version {Version} from the platform.", fetched?.Version ?? 0);
-            return fetched;
+            logger.LogInformation("The platform has configuration version {Version}.", fetched?.Version ?? 0);
+            if (fetched is not { Version: > 0 }) return [];
+            var last = cache.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+            return last is null || last.Version == fetched.Version ? [fetched] : [fetched, last];
         }
         catch (Exception exception)
         {
@@ -417,7 +431,7 @@ public static class StartupExtensions
             logger.LogWarning(exception, cached is null
                 ? "Could not fetch the configuration and none is cached; starting without one."
                 : "Could not fetch the configuration; starting with cached version {Version}.", cached?.Version);
-            return cached;
+            return cached is null ? [] : [cached];
         }
     }
 
