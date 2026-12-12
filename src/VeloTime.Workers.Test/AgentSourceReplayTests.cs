@@ -38,6 +38,7 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
         services.AddSingleton<VeloTime.Agent.Metrics>();
         services.AddScoped<MessagingService>();
         services.AddSingleton(Options.Create(options));
+        services.AddSingleton<IOptionsMonitor<ReplayOptions>>(new FixedOptionsMonitor<ReplayOptions>(options));
         services.AddSingleton<AgentStoreReplayCapabilityProvider>();
         services.AddSingleton<SourceReplayCapabilityProvider>();
         services.AddSingleton<IPassingReplaySource>(source);

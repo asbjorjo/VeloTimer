@@ -9,8 +9,16 @@ namespace VeloTime.Agent.Legacy;
 /// Reads the v1 schema (<c>velotimer</c>, snake_case, as on the <c>master</c> branch) with plain SQL. Read-only: the
 /// agent never writes to the v1 database.
 /// </summary>
-internal sealed class NpgsqlLegacyPassingStore(NpgsqlDataSource dataSource) : ILegacyPassingStore
+internal sealed class NpgsqlLegacyPassingStore(Func<NpgsqlDataSource> openDataSource) : ILegacyPassingStore
 {
+    private readonly Lazy<NpgsqlDataSource> source = new(openDataSource);
+
+    public NpgsqlLegacyPassingStore(NpgsqlDataSource dataSource) : this(() => dataSource)
+    {
+    }
+
+    private NpgsqlDataSource dataSource => source.Value;
+
     private const string TrackSql = """
         SELECT t.id, t.name, t.slug,
                (SELECT min(p.time) FROM velotimer.passing p
