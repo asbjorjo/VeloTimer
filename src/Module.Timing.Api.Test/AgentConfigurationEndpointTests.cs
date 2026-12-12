@@ -288,11 +288,14 @@ public sealed class AgentConfigurationEndpointTests(TimingApiFactory factory) : 
         using var admin = factory.CreateClient();
         using var agent = AgentClient("10.1.0.6");
         var (installation, secret) = await EnrolledAgentAsync(admin, agent, "grouped-config-agent");
-        JsonElement Schema(bool withPassword)
+        JsonElement Schema(bool withPassword, int passwordMinLength = 1)
         {
             var decoder = new Dictionary<string, object> { ["host"] = new { type = "string" } };
             if (withPassword)
-                decoder["password"] = new Dictionary<string, object> { ["type"] = "string", [AgentConfiguration.Keywords.Secret] = true };
+                decoder["password"] = new Dictionary<string, object>
+                {
+                    ["type"] = "string", [AgentConfiguration.Keywords.Secret] = true, ["minLength"] = passwordMinLength
+                };
             return JsonSerializer.SerializeToElement(new Dictionary<string, object>
             {
                 ["type"] = "object",
@@ -300,16 +303,26 @@ public sealed class AgentConfigurationEndpointTests(TimingApiFactory factory) : 
                 {
                     ["decoder"] = new Dictionary<string, object> { ["type"] = "object", ["properties"] = decoder, ["required"] = new[] { "host" } },
                     ["note"] = new Dictionary<string, object> { ["type"] = new[] { "string", "null" } },
-                    ["tags"] = new Dictionary<string, object> { ["type"] = "array", ["items"] = new { type = new[] { "string", "null" } } }
+                    ["tags"] = new Dictionary<string, object> { ["type"] = "array", ["items"] = new { type = new[] { "string", "null" } } },
+                    ["mode"] = new Dictionary<string, object> { ["type"] = new[] { "string", "null" }, ["enum"] = new[] { "Fast", "Slow" } },
+                    ["count"] = new Dictionary<string, object> { ["type"] = "integer", ["maximum"] = 9007199254740992 }
                 },
                 ["required"] = new[] { "note" }
             });
         }
-        AgentConfigurationSchemaReportV1 X2Report(bool withPassword) =>
-            new() { AgentType = "X2", AgentVersion = "2.9.0", Sections = new() { ["x2"] = Schema(withPassword) } };
+        AgentConfigurationSchemaReportV1 X2Report(bool withPassword, int passwordMinLength = 1) =>
+            new() { AgentType = "X2", AgentVersion = "2.9.0", Sections = new() { ["x2"] = Schema(withPassword, passwordMinLength) } };
         Dictionary<string, JsonElement> Values(object x2) => new() { ["x2"] = JsonSerializer.SerializeToElement(x2) };
 
         Assert.Equal(HttpStatusCode.NoContent, (await ReportSchemaAsync(agent, secret, X2Report(true))).StatusCode);
+
+        // Null is not in the enum; integer bounds compare exactly; a new secret does not paper over a group given as text.
+        var wrong = await SaveAsync(admin, installation.Id, Request(0,
+            Values(new { decoder = "invalid", note = "n", mode = (string?)null, count = 9007199254740993L }), Secret("x2.decoder.password", "pw")));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, wrong.StatusCode);
+        var wrongBody = await wrong.Content.ReadAsStringAsync();
+        foreach (var expected in new[] { "x2.decoder: must be a group", "x2.mode: must be one of", "x2.count: at most" })
+            Assert.Contains(expected, wrongBody);
 
         // A required nullable set to null is present, and nullable array items accept null.
         var first = await SaveAsync(admin, installation.Id, Request(0,
@@ -327,6 +340,15 @@ public sealed class AgentConfigurationEndpointTests(TimingApiFactory factory) : 
             Secret("x2.decoder.password", "pw2"), clear: ["x2.decoder.password"]));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, both.StatusCode);
         Assert.Contains("x2.decoder.password: both set and cleared", await both.Content.ReadAsStringAsync());
+
+        // A schema upgrade that tightens a kept secret is flagged, and saves ask for a new value.
+        Assert.Equal(HttpStatusCode.NoContent, (await ReportSchemaAsync(agent, secret, X2Report(true, 10))).StatusCode);
+        Assert.Contains("x2.decoder.password: at least 10 characters.", (await GetAdminAsync(admin, installation.Id)).Problems);
+        var tightened = await SaveAsync(admin, installation.Id, Request(1, Values(new { decoder = new { host = "decoder" }, note = "n" })));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, tightened.StatusCode);
+        var tightenedBody = await tightened.Content.ReadAsStringAsync();
+        Assert.Contains("x2.decoder.password: at least 10 characters", tightenedBody);
+        Assert.DoesNotContain("\"pw\"", tightenedBody);
 
         // Once the agent drops the secret, Admin flags it and the next save removes it.
         Assert.Equal(HttpStatusCode.NoContent, (await ReportSchemaAsync(agent, secret, X2Report(false))).StatusCode);

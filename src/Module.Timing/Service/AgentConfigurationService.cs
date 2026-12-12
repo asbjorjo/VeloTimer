@@ -178,7 +178,17 @@ public sealed class AgentConfigurationService(TimingDbContext storage, AgentSecr
         {
             var sections = Sections(schema);
             var values = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(current.ValuesJson, Json) ?? [];
-            problems.AddRange(Check(sections, values, current.SecretKeys.Where(path => IsSecret(sections, path)).ToHashSet(StringComparer.Ordinal)));
+            var kept = current.SecretKeys.Where(path => IsSecret(sections, path)).ToHashSet(StringComparer.Ordinal);
+            List<(string, string)> keptValues = [];
+            try
+            {
+                keptValues = await ReadSecretsAsync(installationId, kept, cancellationToken);
+            }
+            catch (AgentSecretStorageUnavailableException exception)
+            {
+                problems.Add($"Secret settings could not be checked: {exception.Message}");
+            }
+            problems.AddRange(Check(sections, WithSecrets(values, keptValues), kept));
             problems.AddRange(current.SecretKeys.Where(path => !IsSecret(sections, path))
                 .Select(path => $"{path}: no longer a secret setting of this agent; the next save removes it."));
         }
@@ -280,18 +290,12 @@ public sealed class AgentConfigurationService(TimingDbContext storage, AgentSecr
             secretChanges[obsolete] = null;
         if (errors.Count > 0) throw new AgentConfigurationValidationException(errors);
 
-        // Secrets that stay: set before and neither changed nor cleared now. Newly set ones are checked with the values.
+        // Secrets that stay: set before and neither changed nor cleared now. New and kept secrets are checked with the
+        // values against the current schema, so a schema upgrade that tightens a secret makes the save ask for a new value.
         var kept = previousSecrets.Where(path => !secretChanges.ContainsKey(path)).ToHashSet(StringComparer.Ordinal);
-        var checkedValues = values.ToDictionary(pair => pair.Key, pair => JsonNode.Parse(pair.Value.GetRawText())!, StringComparer.Ordinal);
-        foreach (var (path, value) in secretChanges.Where(change => change.Value is not null))
-        {
-            var dot = path.IndexOf('.');
-            if (!checkedValues.TryGetValue(path[..dot], out var sectionNode) || sectionNode is not JsonObject)
-                checkedValues[path[..dot]] = sectionNode = new JsonObject();
-            SetPath(sectionNode.AsObject(), path[(dot + 1)..], JsonValue.Create(value));
-        }
-        errors.AddRange(Check(sections,
-            checkedValues.ToDictionary(pair => pair.Key, pair => JsonSerializer.SerializeToElement(pair.Value, Json)), kept));
+        var keptValues = await ReadSecretsAsync(installationId, kept, cancellationToken);
+        errors.AddRange(Check(sections, WithSecrets(values,
+            secretChanges.Where(change => change.Value is not null).Select(change => (change.Key, change.Value!)).Concat(keptValues)), kept));
         var valuesJson = JsonSerializer.Serialize(new SortedDictionary<string, JsonElement>(values, StringComparer.Ordinal), Json);
         if (Encoding.UTF8.GetByteCount(valuesJson) > MaxValuesBytes) errors.Add($"values: larger than {MaxValuesBytes} bytes.");
         if (errors.Count > 0) throw new AgentConfigurationValidationException(errors);
@@ -405,6 +409,45 @@ public sealed class AgentConfigurationService(TimingDbContext storage, AgentSecr
     }
 
     /// <summary>Sets <paramref name="path"/> (<c>section.key</c> on the whole configuration, <c>key</c> or <c>group.key</c> in a section).</summary>
+    /// <summary>The decrypted values of <paramref name="paths"/>, for validation only; never returned to Admin.</summary>
+    private async Task<List<(string Path, string Value)>> ReadSecretsAsync(Guid installationId, IReadOnlySet<string> paths, CancellationToken cancellationToken)
+    {
+        if (paths.Count == 0) return [];
+        var stored = await storage.Set<AgentConfigurationSecret>().AsNoTracking()
+            .Where(s => s.InstallationId == installationId).ToListAsync(cancellationToken);
+        return stored.Where(s => paths.Contains(s.Path))
+            .Select(s => (s.Path, secrets.Unprotect(installationId, s.Path, s.Ciphertext))).ToList();
+    }
+
+    /// <summary>
+    /// <paramref name="values"/> with the secrets filled in, for validation. Only missing groups are created: a section or
+    /// group given as something other than an object is left as it is, so validation reports it.
+    /// </summary>
+    private static Dictionary<string, JsonElement> WithSecrets(Dictionary<string, JsonElement> values, IEnumerable<(string Path, string Value)> secretValues)
+    {
+        var nodes = values.ToDictionary(pair => pair.Key, pair => JsonNode.Parse(pair.Value.GetRawText()), StringComparer.Ordinal);
+        foreach (var (path, value) in secretValues)
+        {
+            var parts = path.Split('.');
+            if (!nodes.TryGetValue(parts[0], out var node) || node is null)
+                nodes[parts[0]] = node = new JsonObject();
+            if (node is not JsonObject current) continue;
+            var blocked = false;
+            foreach (var part in parts[1..^1])
+            {
+                if (current[part] is null) current[part] = new JsonObject();
+                if (current[part] is not JsonObject next)
+                {
+                    blocked = true;
+                    break;
+                }
+                current = next;
+            }
+            if (!blocked) current[parts[^1]] = JsonValue.Create(value);
+        }
+        return nodes.ToDictionary(pair => pair.Key, pair => JsonSerializer.SerializeToElement(pair.Value, Json), StringComparer.Ordinal);
+    }
+
     private static void SetPath(JsonObject root, string path, JsonNode? value)
     {
         var parts = path.Split('.');

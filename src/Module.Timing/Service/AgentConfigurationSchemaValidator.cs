@@ -282,7 +282,12 @@ public static class AgentConfigurationSchemaValidator
                     if (TypeOf(property, null, path) is (_, false))
                         errors.Add($"{path}: a value is required.");
                     else
+                    {
                         present.Add(value.Name);
+                        if (property.TryGetProperty("enum", out var options) && options.ValueKind == JsonValueKind.Array
+                            && !options.EnumerateArray().Any(o => o.ValueKind == JsonValueKind.Null))
+                            errors.Add($"{path}: must be one of {string.Join(", ", options.EnumerateArray().Select(o => o.ToString()))}.");
+                    }
                     continue;
                 }
                 present.Add(value.Name);
@@ -371,11 +376,10 @@ public static class AgentConfigurationSchemaValidator
             errors.Add($"{path}: must be one of {string.Join(", ", allowed.EnumerateArray().Select(o => o.ToString()))}.");
         if (value.ValueKind == JsonValueKind.Number)
         {
-            var number = value.GetDouble();
-            if (schema.TryGetProperty("minimum", out var minimum) && number < minimum.GetDouble()) errors.Add($"{path}: at least {minimum}.");
-            if (schema.TryGetProperty("maximum", out var maximum) && number > maximum.GetDouble()) errors.Add($"{path}: at most {maximum}.");
-            if (schema.TryGetProperty("exclusiveMinimum", out var above) && number <= above.GetDouble()) errors.Add($"{path}: more than {above}.");
-            if (schema.TryGetProperty("exclusiveMaximum", out var below) && number >= below.GetDouble()) errors.Add($"{path}: less than {below}.");
+            if (schema.TryGetProperty("minimum", out var minimum) && Compare(value, minimum) < 0) errors.Add($"{path}: at least {minimum}.");
+            if (schema.TryGetProperty("maximum", out var maximum) && Compare(value, maximum) > 0) errors.Add($"{path}: at most {maximum}.");
+            if (schema.TryGetProperty("exclusiveMinimum", out var above) && Compare(value, above) <= 0) errors.Add($"{path}: more than {above}.");
+            if (schema.TryGetProperty("exclusiveMaximum", out var below) && Compare(value, below) >= 0) errors.Add($"{path}: less than {below}.");
         }
         if (value.ValueKind != JsonValueKind.String) return;
         var text = value.GetString()!;
@@ -396,6 +400,12 @@ public static class AgentConfigurationSchemaValidator
         if (schema.TryGetProperty("format", out var format) && !MatchesFormat(format.GetString(), text))
             errors.Add($"{path}: not a valid {format.GetString()}.");
     }
+
+    /// <summary>Compares two JSON numbers exactly when both fit a decimal (every whole number of 64 bits does), else as doubles.</summary>
+    private static int Compare(JsonElement value, JsonElement bound) =>
+        value.TryGetDecimal(out var exact) && bound.TryGetDecimal(out var exactBound)
+            ? exact.CompareTo(exactBound)
+            : value.GetDouble().CompareTo(bound.GetDouble());
 
     private static bool MatchesFormat(string? format, string text) => format switch
     {
