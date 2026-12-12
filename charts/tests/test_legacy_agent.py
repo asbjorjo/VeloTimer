@@ -56,6 +56,14 @@ class LegacyAgentChartTests(unittest.TestCase):
         self.assertEqual("2027-01-01T00:00:00Z", env["Legacy__CutoverUtc"])
         self.assertEqual([{"secretRef": {"name": "velotime-agent-legacy"}}], container["envFrom"])
 
+    def test_agent_image_follows_the_agent_release_not_the_platform(self):
+        # The agents ship on their own release train (agent/README.md); the agent release
+        # workflow sets image.tag with each agent version.
+        deployment, = deployments(render("velotime-agent-legacy.enabled=true", "global.image.tag=9.9.9",
+                                         "velotime-agent-legacy.image.tag=1.2.3-alpha.4"))
+        container, = deployment["spec"]["template"]["spec"]["containers"]
+        self.assertTrue(container["image"].endswith("/velotime-agent-legacy:1.2.3-alpha.4"), container["image"])
+
     def test_cutover_is_omitted_when_unset(self):
         deployment, = deployments(render("velotime-agent-legacy.enabled=true"))
         container, = deployment["spec"]["template"]["spec"]["containers"]

@@ -1,9 +1,9 @@
 # Standalone legacy agent
 
-Runs the VeloTimer v1 migration agent (`src/Agent.Legacy`, installation `velotimer-v1`) outside the cluster with
+Runs the VeloTimer v1 migration agent (`agent/src/Agent.Legacy`, installation `velotimer-v1`) outside the cluster with
 its own PostgreSQL for the agent store, so a long replay does not share a database with the v2 services. What the
 agent does and how to start a replay is in
-[the migration plan](../../docs/legacy-statistics-migration-plan.md#running-the-migration).
+[the migration plan](../../../docs/legacy-statistics-migration-plan.md#running-the-migration).
 
 ## Start
 
@@ -13,8 +13,9 @@ agent does and how to start a replay is in
    Let a running replay finish, or cancel it, before you stop it: replay progress and unsent outbox messages
    live in the agent store, and the new store starts empty.
 2. `cp .env.example .env` and fill in `VELOTIMER_V1_DB`, `VELOTIME_API_URL`, `ENROLLMENT_CODE` and
-   `AGENT_DB_PASSWORD`. Pick an `AGENT_TAG` that matches the deployed services (enrollment needs a release with
-   agent onboarding phase 4). Issue the code in **Admin > Timing installations > velotimer-v1 > Agent access**. It
+   `AGENT_DB_PASSWORD`. Pick an `AGENT_TAG`: an agent release (an `agent-v*` tag, see
+   [the agent release train](../../README.md)), or one of the platform versions up to 2.8.0-alpha.0, which still
+   built the agent (enrollment needs one with agent onboarding phase 4). Issue the code in **Admin > Timing installations > velotimer-v1 > Agent access**. It
    works once and for 48 hours, and using it replaces the cluster agent's credential, so the cluster agent needs a
    new code when it comes back.
 3. `docker login ghcr.io` with a token that can read `asbjorjo/velotime-agent-legacy`.

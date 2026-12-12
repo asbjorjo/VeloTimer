@@ -18,7 +18,7 @@ NuGet package) each need a stable UUID and should not each invent one.
 
 ## Proposed API
 
-New file `src/Agent/Identity/PassingId.cs`, namespace `VeloTime.Agent.Identity`, public static class:
+New file `agent/src/Agent/Identity/PassingId.cs`, namespace `VeloTime.Agent.Identity`, public static class:
 
 ```csharp
 public static class PassingId
@@ -85,7 +85,7 @@ unit tests, no PostgreSQL):
 
 ## Other changes
 
-- **Dummy agent** (`src/Agent.Dummy/DummyWorker.cs`): switch from `Guid.NewGuid()` to
+- **Dummy agent** (`agent/src/Agent.Dummy/DummyWorker.cs`): switch from `Guid.NewGuid()` to
   `PassingId.Create("Dummy", transponder, loop, time.Ticks.ToString())`, so it demonstrates the intended
   usage. Its redelivery of `previous` keeps exercising Timing's duplicate path. Small change, same PR.
 - **Docs:** update the `Passing.Id` XML doc to point at `PassingId.Create`. In
@@ -102,14 +102,14 @@ passing ID the hardware or SDK reports (P3 decoder passing number, X2 SDK `passi
 key and the value sent to Timing. The raw ID is kept next to it so you can trace a passing back to the
 decoder, debug replays, and re-derive the UUID.
 
-- **Model** (`src/Agent/Model/Passing.cs`): add `public string? HardwarePassingId { get; init; }`. Use a
+- **Model** (`agent/src/Agent/Model/Passing.cs`): add `public string? HardwarePassingId { get; init; }`. Use a
   string so P3 numbers, X2 64-bit IDs and future formats all fit unchanged. It is nullable because not
   every source has one (the dummy agent does not, and some decoders don't report one). Doc comment: the
   raw ID as reported by the source; not unique across decoders or counter resets; not the passing key.
 - **Mapping** (`AgentDbContext`): no extra config is needed. Snake case gives `hardware_passing_id text
   NULL`. No unique constraint, because decoder counters reset and IDs repeat across decoders. A plain
   index is not needed until something queries it.
-- **Migration** (`src/Agent/Migrations`): `AddHardwarePassingId`, made with `dotnet ef migrations add`
+- **Migration** (`agent/src/Agent/Migrations`): `AddHardwarePassingId`, made with `dotnet ef migrations add`
   against `AgentDbContextFactory`. It adds the nullable column; existing rows stay null, with no backfill
   (alpha policy).
 - **Hand-written insert** (`MessagingService.InsertPassingsIfAbsentAsync`): add the column to `columns`
@@ -142,8 +142,8 @@ decoder, debug replays, and re-derive the UUID.
 
 ## Overlap with the replay-safe statistics refactor
 
-- No code overlap with Phase 2 (Statistics). This touches only `src/Agent` (including a new agent-DB migration),
-  `src/Agent.Dummy` and agent tests.
+- No code overlap with Phase 2 (Statistics). This touches only `agent/src/Agent` (including a new agent-DB migration),
+  `agent/src/Agent.Dummy` and agent tests.
 - It strengthens a Phase 1 assumption: "replaying an agent's full history creates zero new rows" only
   holds if agent IDs are deterministic. This helper is what makes that true for real agents.
 - `ReplaySafe/` requirement tests build `PassingObservedV1` directly. Changing them is not required. They

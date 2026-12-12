@@ -1,0 +1,218 @@
+name: 'Agent Release'
+
+# The agent release train (agent/README.md). The agent projects under agent/ (the VeloTime.Agent
+# library that external timing agents build on, Agent.Legacy and Agent.Dummy) have their own
+# version, <AgentVersion> in agent/Directory.Build.props, their own CHANGELOG and agent-v* tags,
+# so they release independently of the platform (publish.yml) and can later move to a repository
+# of their own with this workflow.
+#
+# Development Release calls this after each tested push to develop (prerelease alpha), after the
+# platform publish, so the two release commits don't race. Versionize only counts commits that
+# touch agent/, so a push without agent changes releases nothing. A manual run with an empty
+# prerelease cuts a stable agent release and its GitHub Release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: Prerelease label (empty = stable agent release)
+        required: false
+        type: string
+        default: ''
+      release-as:
+        description: Exact agent version to release instead of the one versionize derives (optional)
+        required: false
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      prerelease:
+        description: Prerelease label (empty = stable agent release)
+        required: false
+        type: string
+        default: ''
+      release-as:
+        description: Exact agent version to release instead of the one versionize derives (optional)
+        required: false
+        type: string
+        default: ''
+    outputs:
+      version:
+        description: Published agent version (empty when nothing was released)
+        value: ${{ jobs.publish-agent.outputs.version }}
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  publish-agent:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: agent-release-${{ github.ref }}
+      cancel-in-progress: false
+    outputs:
+      version: ${{ steps.claim.outputs.claimed == 'true' && steps.claim.outputs.version || '' }}
+    env:
+      OIDC_AUDIENCE: https://build.invalid
+      # Same author as the platform's release commits (publish.yml), so each release run
+      # treats the other's commits as the release bot's own and versions on top of them.
+      RELEASE_BOT_EMAIL: 514378+github-actions[bot]@users.noreply.github.com
+      VERSIONIZE_ARGS: --configDir agent --proj-name agent
+    steps:
+      - name: Create release bot token
+        id: release-bot
+        if: vars.RELEASE_BOT_APP_ID != ''
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: '0'
+          ref: ${{ github.sha }}
+          token: ${{ steps.release-bot.outputs.token || secrets.GITHUB_TOKEN }}
+
+      - name: Setup .NET 10.0
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore .NET tools
+        run: dotnet tool restore
+
+      - name: Setup git
+        run: |
+          git config --local user.email "$RELEASE_BOT_EMAIL"
+          git config --local user.name "github-actions[bot]"
+
+      # As in publish.yml: claim the version (version commit + agent-v* tag) before building, and
+      # version on top of release bot commits that landed meanwhile (the platform's own release).
+      - name: Version bump and claim
+        id: claim
+        env:
+          PRERELEASE: ${{ inputs.prerelease }}
+          RELEASE_AS: ${{ inputs.release-as }}
+          PUBLISH_REF: ${{ github.ref }}
+        run: |
+          only_bot_commits_since() {
+            git merge-base --is-ancestor "$1" FETCH_HEAD || return 1
+            ! git log --first-parent --format='%ae' "$1..FETCH_HEAD" | grep -vxF "$RELEASE_BOT_EMAIL" >/dev/null
+          }
+          read -r -a args <<< "$VERSIONIZE_ARGS"
+          args+=(--exit-insignificant-commits)
+          if [[ -n "$PRERELEASE" ]]; then
+            args+=(--pre-release "$PRERELEASE")
+          fi
+          if [[ -n "$RELEASE_AS" ]]; then
+            args+=(--release-as "$RELEASE_AS")
+          fi
+          base="$GITHUB_SHA"
+          for attempt in 1 2 3; do
+            git fetch --quiet --tags origin "$PUBLISH_REF"
+            head=$(git rev-parse FETCH_HEAD)
+            if [[ "$head" != "$base" ]]; then
+              if ! only_bot_commits_since "$base"; then
+                echo "::notice ::$PUBLISH_REF has moved past ${base::8}; the run for the newer push publishes it."
+                echo "claimed=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              echo "::notice ::$PUBLISH_REF has moved past ${base::8} with release bot commits only; releasing from ${head::8}."
+              base="$head"
+            elif [[ $attempt -gt 1 ]]; then
+              echo "::error ::Pushing the agent version commit failed although $PUBLISH_REF has not moved."
+              exit 1
+            fi
+            git checkout --quiet --force --detach "$base"
+
+            set +e
+            output=$(dotnet tool run versionize -- "${args[@]}" 2>&1)
+            status=$?
+            set -e
+            echo "$output"
+            if [[ $status -ne 0 ]]; then
+              if [[ -z "$RELEASE_AS" ]] && .github/scripts/versionize-nothing-to-release.sh <<< "$output"; then
+                echo "::notice ::No version-bumping agent commits since the last agent release; skipping."
+                echo "claimed=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              exit "$status"
+            fi
+
+            AGENT_VERSION=$(grep -oP '(?<=<AgentVersion>)[^<]+' agent/Directory.Build.props | head -n 1)
+            if [[ -z "$AGENT_VERSION" ]]; then
+              echo "::error ::Unable to read <AgentVersion> from agent/Directory.Build.props"
+              exit 1
+            fi
+
+            # The legacy agent's chart deploys the image this release builds. Fold its tag into
+            # the release commit and give the commit a subject that can't be mistaken for a
+            # platform release.
+            yq -i '.image.tag = strenv(AGENT_VERSION)' charts/velotime-migration/charts/velotime-agent-legacy/values.yaml
+            git add charts/velotime-migration/charts/velotime-agent-legacy/values.yaml
+            git commit --quiet --amend -m "chore(release): agent ${AGENT_VERSION}"
+            git tag --force "agent-v$AGENT_VERSION" >/dev/null
+
+            if git push --atomic origin "HEAD:$PUBLISH_REF" "refs/tags/agent-v$AGENT_VERSION"; then
+              echo "version=$AGENT_VERSION" >> "$GITHUB_OUTPUT"
+              echo "claimed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            git tag -d "agent-v$AGENT_VERSION" >/dev/null
+          done
+          echo "::error ::$PUBLISH_REF kept moving while the agent version commit was pushed."
+          exit 1
+
+      # VeloTime.Agent depends on the platform's contract packages (Agent.Interface,
+      # Module.Timing.Interface, ServiceDefaults) at the platform version in this commit. They
+      # must have been published, or the agent package can't be restored.
+      - name: Check platform packages are released
+        if: steps.claim.outputs.claimed == 'true'
+        run: |
+          PLATFORM_VERSION=$(grep -oP '(?<=<Version>)[^<]+' src/Agent.Interface/VeloTime.Agent.Interface.csproj | head -n 1)
+          if ! git rev-parse -q --verify "refs/tags/v$PLATFORM_VERSION" >/dev/null; then
+            echo "::error ::VeloTime.Agent would depend on platform packages $PLATFORM_VERSION, which have no v$PLATFORM_VERSION release."
+            exit 1
+          fi
+          echo "VeloTime.Agent depends on platform packages $PLATFORM_VERSION."
+
+      - name: Login to GitHub Container Registry
+        if: steps.claim.outputs.claimed == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build agent package
+        if: steps.claim.outputs.claimed == 'true'
+        run: dotnet pack agent/src/Agent/VeloTime.Agent.csproj --output nupkgs --configuration Release
+
+      - name: Push to Nuget
+        if: steps.claim.outputs.claimed == 'true'
+        run: dotnet nuget push "nupkgs/*.nupkg" -s https://nuget.pkg.github.com/asbjorjo/index.json -k ${{ secrets.GITHUB_TOKEN }} --skip-duplicate
+
+      - name: Push agent images to GHCR
+        if: steps.claim.outputs.claimed == 'true'
+        run: |
+          for project in agent/src/Agent.Legacy/VeloTime.Agent.Legacy.csproj agent/src/Agent.Dummy/VeloTime.Agent.Dummy.csproj; do
+            for attempt in 1 2 3; do
+              if dotnet publish "$project" --configuration Release /t:PublishContainer -p ContainerRegistry=ghcr.io; then continue 2; fi
+              echo "::warning ::Pushing $project failed (attempt $attempt); retrying in 30 s."
+              sleep 30
+            done
+            exit 1
+          done
+
+      - name: Create the GitHub Release
+        if: steps.claim.outputs.claimed == 'true' && inputs.prerelease == ''
+        env:
+          AGENT_VERSION: ${{ steps.claim.outputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          notes=$(python3 .github/scripts/release-notes.py "$AGENT_VERSION" agent/CHANGELOG.md)
+          printf "# What's changed?\n\n%s\n" "$notes" > notes.md
+          # Not marked latest: the repository's latest release stays the platform's.
+          gh release create "agent-v$AGENT_VERSION" --title "Agent $AGENT_VERSION" --notes-file notes.md --latest=false

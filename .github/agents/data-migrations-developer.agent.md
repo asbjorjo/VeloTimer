@@ -6,7 +6,7 @@ tools: [read, search, edit, execute]
 
 # Data & Migrations Developer
 
-Follow [repository instructions](../../AGENTS.md). Own EF models/storage and migrations in `src/Module.{Domain}/Storage/` and `src/Module.{Domain}/Migrations/`, the `*.Migration` runner hosts, `src/Agent/Storage/`, and `src/Users.Migration/`.
+Follow [repository instructions](../../AGENTS.md). Own EF models/storage and migrations in `src/Module.{Domain}/Storage/` and `src/Module.{Domain}/Migrations/`, the `*.Migration` runner hosts, `agent/src/Agent/Storage/`, and `src/Users.Migration/`.
 
 ## Approach and boundaries
 

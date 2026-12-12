@@ -59,7 +59,7 @@ Step-by-step procedures live as agent skills in [.claude/skills/](.claude/skills
 
 ### Releases
 
-Releases are cut by the [publish workflow](.github/workflows/publish.yml), which runs Versionize to bump `<Version>` and write [CHANGELOG.md](CHANGELOG.md) from Conventional Commits. Pushes to `develop` publish development prereleases; pushes to `master` (promotion PRs from `develop`) publish stable releases. Do not run Versionize, edit `CHANGELOG.md`, or bump versions by hand.
+Releases are cut by the [publish workflow](.github/workflows/publish.yml), which runs Versionize to bump `<Version>` and write [CHANGELOG.md](CHANGELOG.md) from Conventional Commits. Pushes to `develop` publish development prereleases; pushes to `master` (promotion PRs from `develop`) publish stable releases. Do not run Versionize, edit `CHANGELOG.md`, or bump versions by hand. The agent projects under `agent/` are a separate release train with their own `<AgentVersion>`, `agent/CHANGELOG.md` and `agent-v*` tags, released by the [agent release workflow](.github/workflows/agent-release.yml); never give them a `<Version>` of their own. See [agent/README.md](agent/README.md).
 
 ## Time and Unit Conventions
 
@@ -100,10 +100,7 @@ src/
 ├── Module.{Domain}.Processor/   # Service: background worker consuming events
 ├── Module.{Domain}.Migration/   # Runner: applies Module.{Domain}/Migrations at startup
 │
-├── Agent/                       # Library: shared infrastructure for concrete agent implementations (external)
-├── Agent.Interface/             # Contracts: agent events/commands shared with processors
-├── Agent.Dummy/                 # Dev tool: local agent simulator for development/testing only
-├── Agent.Legacy/                # Migration: replays VeloTimer v1 passings as installation velotimer-v1 (docs/legacy-statistics-migration-plan.md)
+├── Agent.Interface/             # Contracts: agent events/commands shared with processors (platform release)
 │
 ├── Module.Common/               # Shared: module storage/cache registration, MigrationWorker, admin authorization
 ├── ServiceDefaults/             # Shared: Aspire defaults (health checks, OTEL, discovery, resilience)
@@ -113,6 +110,12 @@ src/
 ├── WebUI.Mud/                   # Service: Blazor Server host and backend-for-frontend (BFF) endpoints
 ├── WebUI.Mud.Client/            # Components: Blazor pages, components, and localization resources
 └── AppHost/                     # Orchestration: Aspire AppHost defining all resources
+
+agent/                           # Agent release train (agent/README.md); moves to its own repository later
+├── src/Agent/                   # Library: shared infrastructure for concrete agent implementations (external)
+├── src/Agent.Dummy/             # Dev tool: local agent simulator for development/testing only
+├── src/Agent.Legacy/            # Migration: replays VeloTimer v1 passings as installation velotimer-v1 (docs/legacy-statistics-migration-plan.md)
+└── deploy/agent-legacy/         # Docker Compose for the legacy agent outside the cluster
 ```
 
 ### Service Composition Pattern
@@ -185,7 +188,7 @@ Each **domain service** consists of:
 
 ## Agent Infrastructure
 
-**`src/Agent/`** is a **shared infrastructure library** for building concrete timing agent implementations. Concrete agents that integrate with specific hardware timing systems live **outside this solution** and reference `VeloTime.Agent` as a dependency.
+**`agent/src/Agent/`** is a **shared infrastructure library** for building concrete timing agent implementations. Concrete agents that integrate with specific hardware timing systems live **outside this solution** and reference `VeloTime.Agent` as a dependency.
 
 - `HostingExtensions.cs` exposes `ConfigureAgent()` — the entry point all concrete agents must call
 - Manages Azure Service Bus connection, enrollment and token refresh (`Enrollment/`), outbox pattern, OTEL, and the agent identity
@@ -196,9 +199,9 @@ Each **domain service** consists of:
 
 **`src/Agent.Interface/`** defines the shared contracts (events/commands) used by both agents and the processors that consume them (e.g., `PassingObservedV1`, `InstallationLayoutEvent`).
 
-**`src/Agent.Dummy/`** is a local in-solution agent simulator used for development and testing only.
+**`agent/src/Agent.Dummy/`** is a local in-solution agent simulator used for development and testing only.
 
-**`src/Agent.Legacy/`** is the one-off VeloTimer v1 migration agent: an `IPassingReplaySource` over the v1 database, deployed opt-in by the `velotime-migration` chart. See [docs/legacy-statistics-migration-plan.md](docs/legacy-statistics-migration-plan.md).
+**`agent/src/Agent.Legacy/`** is the one-off VeloTimer v1 migration agent: an `IPassingReplaySource` over the v1 database, deployed opt-in by the `velotime-migration` chart. See [docs/legacy-statistics-migration-plan.md](docs/legacy-statistics-migration-plan.md).
 
 **Building a concrete agent (outside this solution):**
 

@@ -1,0 +1,12 @@
+<Project>
+  <!--
+    The agent release train (agent/README.md). The agent projects share this one version, which
+    .github/workflows/agent-release.yml bumps with Versionize (agent/.versionize, tags agent-v*).
+    It is a property of its own so the platform's Versionize, which bumps every <Version> it can
+    parse, leaves the agents alone.
+  -->
+  <PropertyGroup>
+    <AgentVersion>2.9.0-alpha.0</AgentVersion>
+    <Version>$(AgentVersion)</Version>
+  </PropertyGroup>
+</Project>

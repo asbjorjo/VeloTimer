@@ -1,0 +1,12 @@
+<Project>
+  <!--
+    The platform release (.github/workflows/publish.yml) packs and publishes the whole solution with
+    VeloTimeRelease=platform. The agents ship on their own train (agent-release.yml), so they sit
+    that out. Here rather than in Directory.Build.props, because the projects set these themselves.
+  -->
+  <PropertyGroup Condition="'$(VeloTimeRelease)' == 'platform'">
+    <IsPackable>false</IsPackable>
+    <IsPublishable>false</IsPublishable>
+    <EnableSdkContainerSupport>false</EnableSdkContainerSupport>
+  </PropertyGroup>
+</Project>

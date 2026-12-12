@@ -4,11 +4,13 @@ enabled: false
 global:
   image:
     repository: ghcr.io/asbjorjo/
-    tag: 2.1.0-alpha.76
   imagePullSecrets:
     - name: ghcr
 image:
   pullPolicy: Always
+  # The agent's own release (agent/README.md), not the platform's global.image.tag: the agent
+  # release workflow writes it with each agent version.
+  tag: 2.8.0-alpha.0
 # Must stay velotimer-v1: Timing keys the installation and its timing points on it. The agent checks that its
 # enrollment code belongs to this ID.
 agentId: velotimer-v1

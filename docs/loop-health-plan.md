@@ -14,7 +14,7 @@ problem (many transponders weak on one loop) from a transponder problem (one tra
 | Layer | Loop status | Passing signal quality |
 |---|---|---|
 | Contract (`Agent.Interface/Messages/Events.cs`) | `LoopStatusEvent(Time, LoopId, Noise)`. No other fields. | `PassingObservedV1` carries only the booleans `LowBattery`, `LowStrength`, `LowHits`. No numeric strength or hits. |
-| Agent library (`src/Agent`) | `Model/LoopStatus` + `MessagingService.SendEventAsync(LoopStatus)` enqueue to the agent outbox. Not stored locally. | Flags stored in `agent.passing` and sent. |
+| Agent library (`agent/src/Agent`) | `Model/LoopStatus` + `MessagingService.SendEventAsync(LoopStatus)` enqueue to the agent outbox. Not stored locally. | Flags stored in `agent.passing` and sent. |
 | Dummy agent | Sends no loop status. | Sends no flags. |
 | Timing.Processor | `LoopStatusEventHandler` only calls `UpdateLastSeenAsync`. **Noise is discarded.** | Flags stored on `timing.passing` (and on rejected passings and conflicts). |
 | Timing.Api / UI | Installation list shows `LastSeen` only. | `/transponder-status/{id}` shows a transponder's warning passings (owner/admin). No per-loop view. |
