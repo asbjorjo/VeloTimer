@@ -116,14 +116,33 @@ public static class AgentSettingsSchema
                 throw new InvalidOperationException(
                     $"{type.Name}.{property.Name} cannot be reported as an agent setting: list settings must default to empty.");
             var propertyType = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
-            if (propertyType.IsClass && propertyType != typeof(string) && propertyType != typeof(Uri)
-                && !typeof(System.Collections.IEnumerable).IsAssignableFrom(propertyType))
+            if (IsSettingsClass(propertyType))
                 Finish(propertyType, setting);
+            else if (RecordType(propertyType) is { } itemType && setting["items"] is JsonObject items)
+            {
+                // A list of records: each item is an object schema like a group's (issue #440).
+                Finish(itemType, items);
+                items.Remove("default");
+            }
             else if (defaults?[name] is { } value && setting[AgentConfiguration.Keywords.Secret] is null
                      && !(value is JsonValue text && text.TryGetValue<string>(out var s) && s.Length == 0))
                 setting["default"] = value.DeepClone();
         }
         if (required.Count > 0) schema["required"] = required;
+    }
+
+    private static bool IsSettingsClass(Type type) =>
+        type.IsClass && type != typeof(string) && type != typeof(Uri) && !typeof(System.Collections.IEnumerable).IsAssignableFrom(type);
+
+    /// <summary>The item class of a list of records (<c>List&lt;T&gt;</c>, <c>T[]</c>, …), or null for any other type.</summary>
+    internal static Type? RecordType(Type type)
+    {
+        if (type == typeof(string) || !typeof(System.Collections.IEnumerable).IsAssignableFrom(type)) return null;
+        var item = type.IsArray
+            ? type.GetElementType()
+            : type.GetInterfaces().Append(type)
+                .FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEnumerable<>))?.GetGenericArguments()[0];
+        return item is not null && IsSettingsClass(item) ? item : null;
     }
 
     private static bool IsNumber(Type type) =>
