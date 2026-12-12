@@ -141,6 +141,7 @@ jobs:
             fi
 
             AGENT_VERSION=$(grep -oP '(?<=<AgentVersion>)[^<]+' agent/Directory.Build.props | head -n 1)
+            export AGENT_VERSION  # yq's strenv() reads it from the environment
             if [[ -z "$AGENT_VERSION" ]]; then
               echo "::error ::Unable to read <AgentVersion> from agent/Directory.Build.props"
               exit 1
@@ -150,7 +151,8 @@ jobs:
             # the release commit and give the commit a subject that can't be mistaken for a
             # platform release.
             yq -i '.image.tag = strenv(AGENT_VERSION)' charts/velotime-migration/charts/velotime-agent-legacy/values.yaml
-            git add charts/velotime-migration/charts/velotime-agent-legacy/values.yaml
+            # -f: the file is tracked, but /charts/*/charts/ (vendored chart dependencies) is in .gitignore.
+            git add -f charts/velotime-migration/charts/velotime-agent-legacy/values.yaml
             git commit --quiet --amend -m "chore(release): agent ${AGENT_VERSION}"
             git tag --force "agent-v$AGENT_VERSION" >/dev/null
 
