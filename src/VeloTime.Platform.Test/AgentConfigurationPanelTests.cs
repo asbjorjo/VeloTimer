@@ -15,7 +15,7 @@ using VeloTime.WebUI.Mud.Client.Services;
 
 namespace VeloTime.Platform.Test;
 
-/// <summary>The read-only Configuration tab (docs/agent-remote-configuration-plan.md, phase 1).</summary>
+/// <summary>The Configuration tab (docs/agent-remote-configuration-plan.md, phases 1 and 3).</summary>
 public sealed class AgentConfigurationPanelTests
 {
     [Fact]
@@ -86,7 +86,207 @@ public sealed class AgentConfigurationPanelTests
         Assert.True(rows[^1].Secret);
     }
 
-    private static async Task<string> Render(AgentConfigurationDTO configuration)
+
+    private static readonly JsonElement LegacySchema = JsonDocument.Parse("""
+        {
+          "type": "object",
+          "properties": {
+            "connectionString": { "type": "string", "title": "v1 database", "x-velotime-secret": true, "x-velotime-restart": true },
+            "trackSlug": { "type": "string", "title": "Track", "pattern": "^[a-z0-9-]+$", "default": "sola-arena", "x-velotime-order": 1 },
+            "cutoverUtc": { "type": ["string", "null"], "format": "date-time" },
+            "pageSize": { "type": "integer", "minimum": 100, "maximum": 10000, "default": 1000 },
+            "startupRetry": { "type": "string", "format": "time-span" },
+            "profile": { "type": "string", "enum": ["Cycling", "Skating"] },
+            "level": { "type": "integer", "enum": [1, 2, 3] },
+            "enabled": { "type": "boolean" },
+            "hosts": { "type": "array", "items": { "type": "string" } },
+            "source": {
+              "type": "object",
+              "properties": {
+                "token": { "type": "string", "x-velotime-secret": true },
+                "rate": { "type": "number" }
+              }
+            }
+          },
+          "required": ["trackSlug"]
+        }
+        """).RootElement.Clone();
+
+    private static readonly JsonElement LibrarySchema = JsonDocument.Parse("""
+        { "type": "object", "properties": { "replay": { "type": "object", "properties": { "chunkSize": { "type": "integer" } } } } }
+        """).RootElement.Clone();
+
+    private static AgentConfigurationSchemaDTO Schema() => new()
+    {
+        AgentType = "Legacy", AgentVersion = "2.9.0", ReportedAtUtc = DateTime.UtcNow, ReportedByThisAgent = true,
+        Sections = new() { ["legacy"] = LegacySchema, ["agent"] = LibrarySchema }
+    };
+
+    private static AgentConfigurationVersionDTO Version(int number, object legacy, string[]? secrets = null, string[]? changed = null) => new()
+    {
+        Version = number,
+        Values = new() { ["legacy"] = JsonSerializer.SerializeToElement(legacy) },
+        SecretKeys = [.. secrets ?? []],
+        ChangedSecretKeys = [.. changed ?? []],
+        CreatedAtUtc = DateTime.UtcNow
+    };
+
+    [Fact]
+    public void Form_ReadsTheSchemaIntoFieldsWithTheLibrarySectionLast()
+    {
+        var form = AgentConfigurationForm.From(Schema(), Version(2, new { trackSlug = "arena", pageSize = 500, hosts = new[] { "a", "b" }, source = new { rate = 1.5 } },
+            secrets: ["legacy.connectionString"]));
+
+        Assert.Equal(["legacy", "agent"], form.Sections);
+        var fields = form.Fields.ToDictionary(f => f.Path);
+        Assert.Equal("legacy.trackSlug", form.Fields.First(f => f.Section == "legacy").Path);
+        Assert.Equal(AgentSettingKind.DateTime, fields["legacy.cutoverUtc"].Kind);
+        Assert.Equal(AgentSettingKind.Duration, fields["legacy.startupRetry"].Kind);
+        Assert.Equal(AgentSettingKind.Choice, fields["legacy.profile"].Kind);
+        Assert.Equal(["Cycling", "Skating"], fields["legacy.profile"].Choices);
+        Assert.True(fields["legacy.level"].NumericChoices);
+        Assert.Equal(AgentSettingKind.Boolean, fields["legacy.enabled"].Kind);
+        Assert.Equal(AgentSettingKind.List, fields["legacy.hosts"].Kind);
+        Assert.Equal("a\nb", fields["legacy.hosts"].Value);
+        Assert.Equal("1.5", fields["legacy.source.rate"].Value);
+        Assert.Equal("source", fields["legacy.source.rate"].Group);
+        Assert.True(fields["legacy.trackSlug"].Required);
+        Assert.Equal("sola-arena", fields["legacy.trackSlug"].Default);
+        Assert.Equal("≥ 100, ≤ 10000", fields["legacy.pageSize"].Limits);
+        Assert.True(fields["legacy.connectionString"].Secret);
+        Assert.True(fields["legacy.connectionString"].Restart);
+        Assert.True(fields["legacy.connectionString"].SecretSet);
+        Assert.False(fields["legacy.source.token"].SecretSet);
+        Assert.Equal("v1 database", fields["legacy.connectionString"].Title);
+        Assert.Equal("agent.replay.chunkSize", fields["agent.replay.chunkSize"].Path);
+    }
+
+    [Fact]
+    public void Form_BuildsTheSaveRequestWithTypedValuesAndSecretChanges()
+    {
+        var form = AgentConfigurationForm.From(Schema(), Version(3, new { trackSlug = "arena" }, secrets: ["legacy.connectionString"]));
+        var fields = form.Fields.ToDictionary(f => f.Path);
+        fields["legacy.pageSize"].Value = "2000";
+        fields["legacy.cutoverUtc"].Value = "2026-07-01 12:00";
+        fields["legacy.startupRetry"].Value = "0:0:30";
+        fields["legacy.level"].Value = "2";
+        fields["legacy.enabled"].Value = "false";
+        fields["legacy.hosts"].Value = "a\n\n b \n";
+        fields["legacy.source.rate"].Value = "2,5";
+        fields["agent.replay.chunkSize"].Value = "50";
+        fields["legacy.connectionString"].SecretAction = AgentSecretAction.Clear;
+        fields["legacy.source.token"].SecretAction = AgentSecretAction.Replace;
+        fields["legacy.source.token"].SecretValue = "s3cret";
+        form.Comment = "  New page size ";
+
+        var request = form.ToRequest(3)!;
+
+        Assert.Equal(3, request.ExpectedVersion);
+        Assert.Equal("New page size", request.Comment);
+        var legacy = request.Values["legacy"];
+        Assert.Equal("arena", legacy.GetProperty("trackSlug").GetString());
+        Assert.Equal(2000, legacy.GetProperty("pageSize").GetInt32());
+        Assert.Equal("2026-07-01T12:00:00Z", legacy.GetProperty("cutoverUtc").GetString());
+        Assert.Equal("00:00:30", legacy.GetProperty("startupRetry").GetString());
+        Assert.Equal(JsonValueKind.Number, legacy.GetProperty("level").ValueKind);
+        Assert.False(legacy.GetProperty("enabled").GetBoolean());
+        Assert.Equal(["a", "b"], legacy.GetProperty("hosts").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal(2.5m, legacy.GetProperty("source").GetProperty("rate").GetDecimal());
+        Assert.False(legacy.TryGetProperty("profile", out _));
+        Assert.False(legacy.TryGetProperty("connectionString", out _));
+        Assert.Equal(50, request.Values["agent"].GetProperty("replay").GetProperty("chunkSize").GetInt32());
+        Assert.Equal(new Dictionary<string, string> { ["legacy.source.token"] = "s3cret" }, request.Secrets);
+        Assert.Equal(["legacy.connectionString"], request.ClearSecrets);
+    }
+
+    [Fact]
+    public void Form_ReportsUnreadableValuesAndPlacesServerErrorsOnFields()
+    {
+        var form = AgentConfigurationForm.From(Schema(), null);
+        var fields = form.Fields.ToDictionary(f => f.Path);
+        fields["legacy.pageSize"].Value = "lots";
+        fields["legacy.source.token"].SecretAction = AgentSecretAction.Replace;
+        Assert.Null(form.ToRequest(0));
+        Assert.Single(fields["legacy.pageSize"].Errors);
+        Assert.Single(fields["legacy.source.token"].Errors);
+
+        fields["legacy.pageSize"].Value = "";
+        fields["legacy.source.token"].SecretAction = AgentSecretAction.Keep;
+        var request = form.ToRequest(0)!;
+        Assert.Empty(request.Values);
+        Assert.Null(request.Secrets);
+        Assert.Null(request.ClearSecrets);
+
+        form.ShowErrors(["legacy.trackSlug: a value is required.", "legacy.hosts[1]: at most 5 characters.", "comment: at most 500 characters."]);
+        Assert.Equal(["a value is required."], fields["legacy.trackSlug"].Errors);
+        Assert.Equal(["at most 5 characters."], fields["legacy.hosts"].Errors);
+        Assert.Equal(["comment: at most 500 characters."], form.OtherErrors);
+    }
+
+    [Fact]
+    public void Form_RestoresAnOlderVersionKeepingTheCurrentSecretsAndDiffsVersions()
+    {
+        var current = Version(2, new { trackSlug = "arena", pageSize = 2000 }, secrets: ["legacy.connectionString"], changed: ["legacy.connectionString"]);
+        var older = Version(1, new { trackSlug = "sola-arena", hosts = new[] { "a" } });
+        var form = AgentConfigurationForm.From(Schema(), current);
+        form.Load(older, keepSecrets: true);
+        var fields = form.Fields.ToDictionary(f => f.Path);
+        Assert.Equal("sola-arena", fields["legacy.trackSlug"].Value);
+        Assert.Equal("", fields["legacy.pageSize"].Value);
+        Assert.True(fields["legacy.connectionString"].SecretSet);
+
+        var changes = AgentConfigurationForm.Diff(older, current);
+        Assert.Equal(["legacy.connectionString", "legacy.hosts", "legacy.pageSize", "legacy.trackSlug"], changes.Select(c => c.Path));
+        Assert.Equal(new AgentSettingChange("legacy.pageSize", null, "2000"), changes[2]);
+        Assert.Equal(new AgentSettingChange("legacy.hosts", "[\"a\"]", null), changes[1]);
+        Assert.Equal(2, AgentConfigurationForm.Diff(null, older).Count);
+    }
+
+    [Fact]
+    public async Task Panel_OffersEditAndHistoryAndSaysWhenTheAgentHasNotPickedUpTheVersion()
+    {
+        var html = await Render(new AgentConfigurationDTO
+        {
+            InstallationId = Guid.NewGuid(),
+            Schema = Schema(),
+            Current = Version(4, new { trackSlug = "arena" }),
+            Status = new AgentConfigurationStatusDTO { Version = 3, State = "Applied", ReportedAtUtc = DateTime.UtcNow },
+            SecretStorageConfigured = true,
+            AgentNotifiedOnSave = true
+        });
+
+        Assert.Contains("data-testid=\"agent-configuration-edit\"", html);
+        Assert.Contains("data-testid=\"agent-configuration-history\"", html);
+        Assert.Contains("Version 4 is saved and waiting for the agent to pick it up.", html);
+    }
+
+    [Fact]
+    public async Task Editor_RendersSectionsFieldsAndWriteOnlySecrets()
+    {
+        var form = AgentConfigurationForm.From(Schema(), Version(1, new { trackSlug = "arena" }, secrets: ["legacy.connectionString"]));
+        var html = await RenderComponent<AgentConfigurationEditor>(new Dictionary<string, object?>
+        {
+            [nameof(AgentConfigurationEditor.InstallationId)] = Guid.NewGuid(),
+            [nameof(AgentConfigurationEditor.Form)] = form,
+            [nameof(AgentConfigurationEditor.ExpectedVersion)] = 1,
+            [nameof(AgentConfigurationEditor.LocalOverrides)] = new List<string> { "legacy.pageSize" }
+        }, null);
+
+        Assert.Contains("data-testid=\"agent-configuration-section-legacy\"", html);
+        Assert.Contains("data-testid=\"agent-configuration-section-agent\"", html);
+        Assert.Contains("Advanced: agent library", html);
+        Assert.Contains("data-testid=\"agent-setting-legacy.connectionString\"", html);
+        Assert.Contains("Replace", html);
+        Assert.Contains("Set locally on the agent, so this value is not used", html);
+        Assert.Contains("The agent restarts to apply a change", html);
+        Assert.Contains("Default: sola-arena", html);
+        Assert.DoesNotContain("Host=", html);
+    }
+
+    private static Task<string> Render(AgentConfigurationDTO configuration) =>
+        RenderComponent<AgentConfigurationPanel>(new Dictionary<string, object?> { [nameof(AgentConfigurationPanel.InstallationId)] = configuration.InstallationId }, configuration);
+
+    private static async Task<string> RenderComponent<TComponent>(Dictionary<string, object?> parameters, AgentConfigurationDTO? configuration) where TComponent : IComponent
     {
         var previous = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
@@ -98,6 +298,7 @@ public sealed class AgentConfigurationPanelTests
             services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
             services.AddTransient<MudLocalizer, LocalizedMudLocalizer>();
             services.AddSingleton<IJSRuntime, NoJavaScript>();
+            services.AddSingleton<NavigationManager, TestNavigation>();
             var service = DispatchProxy.Create<IInfrastructureAdministrationService, ConfigurationService>();
             ((ConfigurationService)(object)service).Configuration = configuration;
             services.AddSingleton(service);
@@ -105,8 +306,7 @@ public sealed class AgentConfigurationPanelTests
             await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
             return await renderer.Dispatcher.InvokeAsync(async () =>
             {
-                var output = await renderer.RenderComponentAsync<AgentConfigurationPanel>(ParameterView.FromDictionary(
-                    new Dictionary<string, object?> { [nameof(AgentConfigurationPanel.InstallationId)] = configuration.InstallationId }));
+                var output = await renderer.RenderComponentAsync<TComponent>(ParameterView.FromDictionary(parameters));
                 await output.QuiescenceTask;
                 return output.ToHtmlString();
             });
@@ -122,6 +322,11 @@ public sealed class AgentConfigurationPanelTests
             targetMethod?.Name == nameof(IInfrastructureAdministrationService.GetAgentConfigurationAsync)
                 ? Task.FromResult(Configuration!)
                 : throw new NotSupportedException(targetMethod?.Name);
+    }
+
+    private sealed class TestNavigation : NavigationManager
+    {
+        public TestNavigation() => Initialize("https://localhost/", "https://localhost/admin");
     }
 
     private sealed class NoJavaScript : IJSRuntime

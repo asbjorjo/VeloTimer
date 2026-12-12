@@ -1184,6 +1184,11 @@ agents on control protocol 2 or later. Secret settings are encrypted with `Agent
 (32 random bytes in base64, vault secret `velotime-agent-configuration-key`); keep a rotated key readable in
 `Agents__PreviousConfigurationKeys__0`. Without the key, Timing refuses to store secrets.
 
+In Admin, platform administrators edit the settings on the installation's **Configuration** tab (form rendered from
+the agent's schema, secrets write-only, **History** with per-setting changes and **Restore**). To set up an installation
+before its agent first starts, give it the expected **Agent type** on the installation form; the settings of that type
+(reported by any agent of it) can then be saved, and the agent finds them on its first start.
+
 ### Transponder Ownership Events
 
 The Timing API queues [TransponderOwnershipChanged](src/Module.Timing.Interface/Messages/TransponderOwnershipChanged.cs)

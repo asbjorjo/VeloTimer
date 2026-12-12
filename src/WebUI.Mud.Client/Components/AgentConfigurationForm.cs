@@ -1,0 +1,362 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using VeloTime.Module.Timing.Interface.Data;
+
+namespace VeloTime.WebUI.Mud.Client.Components;
+
+/// <summary>How a setting is edited, from its schema type and format.</summary>
+public enum AgentSettingKind { Text, Integer, Number, Boolean, Choice, DateTime, Duration, Uri, List }
+
+/// <summary>What a save does with a secret setting.</summary>
+public enum AgentSecretAction { Keep, Replace, Clear }
+
+/// <summary>
+/// One editable setting of the Configuration tab (docs/agent-remote-configuration-plan.md, section 7), read from the
+/// agent's schema. Values are edited as text; empty means "leave it out", so the agent uses its default.
+/// </summary>
+public sealed class AgentSettingField
+{
+    public required string Section { get; init; }
+    /// <summary>The group inside the section, or null for a setting at the section's top level.</summary>
+    public string? Group { get; init; }
+    public required string Key { get; init; }
+    /// <summary><c>section.key</c> or <c>section.group.key</c>, as Timing names settings in errors and secrets.</summary>
+    public string Path => Group is null ? $"{Section}.{Key}" : $"{Section}.{Group}.{Key}";
+    public required string Title { get; init; }
+    public string? Description { get; init; }
+    public int Order { get; init; }
+    public AgentSettingKind Kind { get; init; }
+    /// <summary>For lists, how each item is edited.</summary>
+    public AgentSettingKind ItemKind { get; init; }
+    public bool Required { get; init; }
+    public bool Secret { get; init; }
+    public bool Restart { get; init; }
+    /// <summary>The agent's default as text, for the hint; null when the schema has none.</summary>
+    public string? Default { get; init; }
+    public IReadOnlyList<string> Choices { get; init; } = [];
+    /// <summary>Whether the choices are numbers, so they are saved as JSON numbers.</summary>
+    public bool NumericChoices { get; init; }
+    /// <summary>Limits from the schema as a short hint (range, length, pattern); null when there are none.</summary>
+    public string? Limits { get; init; }
+
+    /// <summary>The value being edited. Lists hold one item per line; booleans hold <c>true</c>/<c>false</c>.</summary>
+    public string Value { get; set; } = "";
+    /// <summary>Whether the saved version has the secret set (secrets only).</summary>
+    public bool SecretSet { get; set; }
+    public AgentSecretAction SecretAction { get; set; }
+    /// <summary>The replacement secret while <see cref="SecretAction"/> is Replace.</summary>
+    public string SecretValue { get; set; } = "";
+    /// <summary>Problems Timing reported for this setting on the last save.</summary>
+    public List<string> Errors { get; } = [];
+}
+
+/// <summary>One changed setting between two versions.</summary>
+public sealed record AgentSettingChange(string Path, string? Before, string? After);
+
+/// <summary>
+/// The editor's model: fields from the schema, filled from a saved version, turned back into a save request. Kept free
+/// of components so it can be tested on its own.
+/// </summary>
+public sealed class AgentConfigurationForm
+{
+    private const string SecretKeyword = "x-velotime-secret";
+    private const string RestartKeyword = "x-velotime-restart";
+    private const string OrderKeyword = "x-velotime-order";
+
+    /// <summary>The library's own section; shown last and collapsed as advanced settings.</summary>
+    public const string AgentSection = "agent";
+
+    public List<AgentSettingField> Fields { get; } = [];
+    /// <summary>Problems Timing reported that no field owns (unknown sections, the comment, size).</summary>
+    public List<string> OtherErrors { get; } = [];
+    public string Comment { get; set; } = "";
+
+    /// <summary>Section names in display order: the agent type's sections by name, then the library's.</summary>
+    public IEnumerable<string> Sections => Fields.Select(f => f.Section).Distinct()
+        .OrderBy(s => s == AgentSection).ThenBy(s => s, StringComparer.Ordinal);
+
+    public static AgentConfigurationForm From(AgentConfigurationSchemaDTO schema, AgentConfigurationVersionDTO? version)
+    {
+        var form = new AgentConfigurationForm();
+        foreach (var (section, sectionSchema) in schema.Sections)
+            form.AddFields(section, null, sectionSchema);
+        form.Fields.Sort((a, b) => (a.Section, a.Group ?? "", a.Order, a.Key).CompareTo((b.Section, b.Group ?? "", b.Order, b.Key)));
+        form.Load(version, keepSecrets: false);
+        return form;
+    }
+
+    /// <summary>
+    /// Fills the fields from <paramref name="version"/> (null: every setting at its default). Restoring an older version
+    /// keeps the secrets as they are now, since only the current secret values are stored.
+    /// </summary>
+    public void Load(AgentConfigurationVersionDTO? version, bool keepSecrets)
+    {
+        var values = version?.Values ?? [];
+        foreach (var field in Fields)
+        {
+            field.Errors.Clear();
+            if (field.Secret)
+            {
+                if (!keepSecrets) field.SecretSet = version?.SecretKeys.Contains(field.Path) == true;
+                field.SecretAction = AgentSecretAction.Keep;
+                field.SecretValue = "";
+                continue;
+            }
+            field.Value = Find(values, field) is { } value ? ToText(field, value) : "";
+        }
+        OtherErrors.Clear();
+    }
+
+    /// <summary>The save request for the edited fields, or null with problems on the fields when a value can't be read.</summary>
+    public SaveAgentConfigurationRequest? ToRequest(int expectedVersion)
+    {
+        foreach (var field in Fields) field.Errors.Clear();
+        OtherErrors.Clear();
+        var sections = new SortedDictionary<string, JsonObject>(StringComparer.Ordinal);
+        var secrets = new Dictionary<string, string>(StringComparer.Ordinal);
+        var clear = new List<string>();
+        foreach (var field in Fields)
+        {
+            if (field.Secret)
+            {
+                if (field.SecretAction == AgentSecretAction.Replace)
+                {
+                    if (field.SecretValue.Length == 0) field.Errors.Add("Enter the new value, or keep the current one.");
+                    else secrets[field.Path] = field.SecretValue;
+                }
+                else if (field.SecretAction == AgentSecretAction.Clear && field.SecretSet) clear.Add(field.Path);
+                continue;
+            }
+            if (string.IsNullOrWhiteSpace(field.Value)) continue;
+            if (Parse(field) is not { } node) continue;
+            var target = sections.TryGetValue(field.Section, out var existing) ? existing : sections[field.Section] = [];
+            if (field.Group is { } group)
+            {
+                if (target[group] is not JsonObject groupObject) target[group] = groupObject = [];
+                groupObject[field.Key] = node;
+            }
+            else target[field.Key] = node;
+        }
+        if (Fields.Any(f => f.Errors.Count > 0)) return null;
+        return new SaveAgentConfigurationRequest
+        {
+            ExpectedVersion = expectedVersion,
+            Values = sections.ToDictionary(pair => pair.Key, pair => JsonSerializer.SerializeToElement(pair.Value), StringComparer.Ordinal),
+            Secrets = secrets.Count == 0 ? null : secrets,
+            ClearSecrets = clear.Count == 0 ? null : clear,
+            Comment = string.IsNullOrWhiteSpace(Comment) ? null : Comment.Trim()
+        };
+    }
+
+    /// <summary>Puts Timing's <c>path: message</c> problems on their fields; the rest go to <see cref="OtherErrors"/>.</summary>
+    public void ShowErrors(IEnumerable<string> errors)
+    {
+        foreach (var error in errors)
+        {
+            var colon = error.IndexOf(": ", StringComparison.Ordinal);
+            var path = colon > 0 ? error[..colon] : "";
+            var bracket = path.IndexOf('[');
+            if (bracket > 0) path = path[..bracket];
+            var field = Fields.FirstOrDefault(f => f.Path == path);
+            if (field is null) OtherErrors.Add(error);
+            else field.Errors.Add(error[(colon + 2)..]);
+        }
+    }
+
+    /// <summary>
+    /// What changed from <paramref name="before"/> (null: nothing saved) to <paramref name="after"/>, one entry per
+    /// setting in path order. Secret values are never known, so a changed secret shows as changed.
+    /// </summary>
+    public static List<AgentSettingChange> Diff(AgentConfigurationVersionDTO? before, AgentConfigurationVersionDTO after)
+    {
+        var old = Flatten(before?.Values ?? []);
+        var now = Flatten(after.Values);
+        var changes = old.Keys.Union(now.Keys).Order(StringComparer.Ordinal)
+            .Where(path => old.GetValueOrDefault(path) != now.GetValueOrDefault(path))
+            .Select(path => new AgentSettingChange(path, old.GetValueOrDefault(path), now.GetValueOrDefault(path))).ToList();
+        foreach (var path in after.ChangedSecretKeys)
+            changes.Add(after.SecretKeys.Contains(path) ? new(path, "•••", "••• (changed)") : new(path, "•••", null));
+        return changes.OrderBy(change => change.Path, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>Every value of a version as <c>section.key</c> or <c>section.group.key</c> to its JSON text.</summary>
+    public static Dictionary<string, string> Flatten(Dictionary<string, JsonElement> values)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (section, value) in values) Flatten(result, section, value);
+        return result;
+    }
+
+    private static void Flatten(Dictionary<string, string> result, string path, JsonElement value)
+    {
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in value.EnumerateObject()) Flatten(result, $"{path}.{property.Name}", property.Value);
+            return;
+        }
+        result[path] = value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText();
+    }
+
+    private void AddFields(string section, string? group, JsonElement schema)
+    {
+        if (!schema.TryGetProperty("properties", out var properties) || properties.ValueKind != JsonValueKind.Object) return;
+        var required = schema.TryGetProperty("required", out var names) && names.ValueKind == JsonValueKind.Array
+            ? names.EnumerateArray().Select(n => n.GetString()).ToHashSet(StringComparer.Ordinal) : [];
+        foreach (var property in properties.EnumerateObject())
+        {
+            var type = TypeOf(property.Value);
+            if (type == "object")
+            {
+                // One level of groups (the dialect refuses deeper nesting).
+                if (group is null) AddFields(section, property.Name, property.Value);
+                continue;
+            }
+            var kind = KindOf(property.Value, type);
+            var itemKind = kind == AgentSettingKind.List && property.Value.TryGetProperty("items", out var items)
+                ? KindOf(items, TypeOf(items)) : AgentSettingKind.Text;
+            Fields.Add(new AgentSettingField
+            {
+                Section = section,
+                Group = group,
+                Key = property.Name,
+                Title = Text(property.Value, "title") ?? property.Name,
+                Description = Text(property.Value, "description"),
+                Order = property.Value.TryGetProperty(OrderKeyword, out var order) && order.TryGetInt32(out var o) ? o : int.MaxValue,
+                Kind = kind,
+                ItemKind = itemKind,
+                Required = required.Contains(property.Name),
+                Secret = IsTrue(property.Value, SecretKeyword),
+                Restart = IsTrue(property.Value, RestartKeyword),
+                Default = property.Value.TryGetProperty("default", out var defaultValue) && defaultValue.ValueKind != JsonValueKind.Null
+                    ? (defaultValue.ValueKind == JsonValueKind.Array
+                        ? string.Join(", ", defaultValue.EnumerateArray().Select(Scalar))
+                        : Scalar(defaultValue))
+                    : null,
+                Choices = EnumOf(kind == AgentSettingKind.List && property.Value.TryGetProperty("items", out var listItems) ? listItems : property.Value),
+                NumericChoices = (kind == AgentSettingKind.List && property.Value.TryGetProperty("items", out var numericItems) ? numericItems : property.Value)
+                    .TryGetProperty("enum", out var numericOptions) && numericOptions.ValueKind == JsonValueKind.Array
+                    && numericOptions.EnumerateArray().Any(o => o.ValueKind == JsonValueKind.Number),
+                Limits = LimitsOf(kind == AgentSettingKind.List && property.Value.TryGetProperty("items", out var limitItems) ? limitItems : property.Value)
+            });
+        }
+    }
+
+    private static JsonElement? Find(Dictionary<string, JsonElement> values, AgentSettingField field)
+    {
+        if (!values.TryGetValue(field.Section, out var section) || section.ValueKind != JsonValueKind.Object) return null;
+        if (field.Group is { } group)
+        {
+            if (!section.TryGetProperty(group, out var groupValue) || groupValue.ValueKind != JsonValueKind.Object) return null;
+            section = groupValue;
+        }
+        return section.TryGetProperty(field.Key, out var value) && value.ValueKind != JsonValueKind.Null ? value : null;
+    }
+
+    private static string ToText(AgentSettingField field, JsonElement value) => field.Kind == AgentSettingKind.List && value.ValueKind == JsonValueKind.Array
+        ? string.Join("\n", value.EnumerateArray().Select(Scalar))
+        : Scalar(value);
+
+    private static string Scalar(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.String => value.GetString()!,
+        JsonValueKind.True => "true",
+        JsonValueKind.False => "false",
+        _ => value.GetRawText()
+    };
+
+    private static JsonNode? Parse(AgentSettingField field)
+    {
+        if (field.Kind != AgentSettingKind.List) return ParseScalar(field, field.Kind, field.Value.Trim());
+        var array = new JsonArray();
+        foreach (var line in field.Value.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0))
+            array.Add(ParseScalar(field, field.ItemKind, line));
+        return field.Errors.Count > 0 ? null : array;
+    }
+
+    private static JsonNode? ParseScalar(AgentSettingField field, AgentSettingKind kind, string text)
+    {
+        switch (kind)
+        {
+            case AgentSettingKind.Integer:
+                if (long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var whole)) return JsonValue.Create(whole);
+                field.Errors.Add($"{text}: enter a whole number.");
+                return null;
+            case AgentSettingKind.Number:
+                if (decimal.TryParse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var number)) return JsonValue.Create(number);
+                field.Errors.Add($"{text}: enter a number.");
+                return null;
+            case AgentSettingKind.Boolean:
+                if (bool.TryParse(text, out var flag)) return JsonValue.Create(flag);
+                field.Errors.Add($"{text}: choose on or off.");
+                return null;
+            case AgentSettingKind.Duration:
+                if (TimeSpan.TryParse(text, CultureInfo.InvariantCulture, out var span)) return JsonValue.Create(span.ToString("c", CultureInfo.InvariantCulture));
+                field.Errors.Add($"{text}: enter a duration as hh:mm:ss, or d.hh:mm:ss.");
+                return null;
+            case AgentSettingKind.DateTime:
+                if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var instant))
+                    return JsonValue.Create(instant.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
+                field.Errors.Add($"{text}: enter a UTC date and time as yyyy-MM-ddTHH:mm:ssZ.");
+                return null;
+            case AgentSettingKind.Choice when field.Choices.Count > 0 && !field.Choices.Contains(text):
+                field.Errors.Add($"{text}: choose one of {string.Join(", ", field.Choices)}.");
+                return null;
+            case AgentSettingKind.Choice when field.NumericChoices:
+                return JsonNode.Parse(text);
+            default:
+                return JsonValue.Create(text);
+        }
+    }
+
+    private static AgentSettingKind KindOf(JsonElement schema, string? type)
+    {
+        if (schema.TryGetProperty("enum", out var options) && options.ValueKind == JsonValueKind.Array) return AgentSettingKind.Choice;
+        var format = Text(schema, "format");
+        return type switch
+        {
+            "integer" => AgentSettingKind.Integer,
+            "number" => AgentSettingKind.Number,
+            "boolean" => AgentSettingKind.Boolean,
+            "array" => AgentSettingKind.List,
+            "string" when format == "date-time" => AgentSettingKind.DateTime,
+            "string" when format == "time-span" => AgentSettingKind.Duration,
+            "string" when format == "uri" => AgentSettingKind.Uri,
+            _ => AgentSettingKind.Text
+        };
+    }
+
+    /// <summary>The non-null type of a schema; <c>["string", "null"]</c> is <c>string</c>.</summary>
+    private static string? TypeOf(JsonElement schema)
+    {
+        if (!schema.TryGetProperty("type", out var type)) return null;
+        if (type.ValueKind == JsonValueKind.String) return type.GetString();
+        return type.ValueKind == JsonValueKind.Array
+            ? type.EnumerateArray().Select(t => t.GetString()).FirstOrDefault(t => t != "null")
+            : null;
+    }
+
+    private static List<string> EnumOf(JsonElement schema) =>
+        schema.TryGetProperty("enum", out var options) && options.ValueKind == JsonValueKind.Array
+            ? options.EnumerateArray().Where(o => o.ValueKind != JsonValueKind.Null).Select(Scalar).ToList()
+            : [];
+
+    private static string? LimitsOf(JsonElement schema)
+    {
+        var parts = new List<string>();
+        if (schema.TryGetProperty("minimum", out var min)) parts.Add($"≥ {min.GetRawText()}");
+        if (schema.TryGetProperty("exclusiveMinimum", out var above)) parts.Add($"> {above.GetRawText()}");
+        if (schema.TryGetProperty("maximum", out var max)) parts.Add($"≤ {max.GetRawText()}");
+        if (schema.TryGetProperty("exclusiveMaximum", out var below)) parts.Add($"< {below.GetRawText()}");
+        if (schema.TryGetProperty("minLength", out var minLength)) parts.Add($"min {minLength.GetRawText()} chars");
+        if (schema.TryGetProperty("maxLength", out var maxLength)) parts.Add($"max {maxLength.GetRawText()} chars");
+        if (Text(schema, "pattern") is { } pattern) parts.Add(pattern);
+        return parts.Count == 0 ? null : string.Join(", ", parts);
+    }
+
+    private static string? Text(JsonElement schema, string keyword) =>
+        schema.TryGetProperty(keyword, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    private static bool IsTrue(JsonElement schema, string keyword) =>
+        schema.TryGetProperty(keyword, out var value) && value.ValueKind == JsonValueKind.True;
+}

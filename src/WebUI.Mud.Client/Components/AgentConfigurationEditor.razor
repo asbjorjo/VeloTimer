@@ -1,0 +1,198 @@
+@inherits PresentationComponentBase
+@using VeloTime.Module.Timing.Interface.Data
+@inject IInfrastructureAdministrationService Service
+
+@* The Configuration tab's editor (docs/agent-remote-configuration-plan.md, section 7): one group per section with the
+   library's own settings last and collapsed, fields rendered from the agent's schema, secrets write-only. *@
+<div data-testid="agent-configuration-editor">
+    @if (Form.OtherErrors.Count > 0)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-2" data-testid="agent-configuration-save-errors">
+            <ul>@foreach (var error in Form.OtherErrors) { <li><code>@error</code></li> }</ul>
+        </MudAlert>
+    }
+    @if (_error is not null) { <MudAlert Severity="Severity.Error" role="alert" Class="mb-2">@_error</MudAlert> }
+    <MudExpansionPanels MultiExpansion="true" Elevation="0" Class="mb-3">
+        @foreach (var section in Form.Sections)
+        {
+            var advanced = section == AgentConfigurationForm.AgentSection;
+            <MudExpansionPanel Text="@(advanced ? L["AgentConfigurationAdvanced"].Value : section)" Expanded="@(!advanced || HasErrors(section))"
+                               data-testid="@($"agent-configuration-section-{section}")">
+                @foreach (var group in Form.Fields.Where(f => f.Section == section).GroupBy(f => f.Group))
+                {
+                    @if (group.Key is { } name)
+                    {
+                        <MudText Typo="Typo.subtitle2" Class="mt-3 mb-1">@name</MudText>
+                    }
+                    <MudGrid Spacing="2">
+                        @foreach (var field in group)
+                        {
+                            <MudItem xs="12" md="6">
+                                @FieldEditor(field)
+                            </MudItem>
+                        }
+                    </MudGrid>
+                }
+            </MudExpansionPanel>
+        }
+    </MudExpansionPanels>
+    <MudTextField T="string" @bind-Value="Form.Comment" Label="@L["AgentConfigurationComment"]" MaxLength="500" Variant="Variant.Outlined" Class="mb-2"
+                  Disabled="_saving" data-testid="agent-configuration-comment" />
+    <MudStack Row="true" Spacing="2">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" OnClick="Save" Disabled="_saving"
+                   data-testid="agent-configuration-save">@L["AgentConfigurationSave"]</MudButton>
+        <MudButton Variant="Variant.Text" OnClick="Cancel" Disabled="_saving">@L["Cancel"]</MudButton>
+    </MudStack>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Guid InstallationId { get; set; }
+    [Parameter, EditorRequired] public AgentConfigurationForm Form { get; set; } = default!;
+    /// <summary>The version the edit started from (0 before the first save).</summary>
+    [Parameter] public int ExpectedVersion { get; set; }
+    /// <summary>Settings the agent's own files or environment override, as <c>section.key</c>.</summary>
+    [Parameter] public IReadOnlyCollection<string> LocalOverrides { get; set; } = [];
+    [Parameter] public EventCallback<AgentConfigurationVersionDTO> OnSaved { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private bool _saving;
+    private string? _error;
+
+    private bool HasErrors(string section) => Form.Fields.Any(f => f.Section == section && f.Errors.Count > 0);
+
+    private RenderFragment FieldEditor(AgentSettingField field) => __builder =>
+    {
+        var hint = Helper(field);
+        var error = field.Errors.Count > 0;
+        var errorText = string.Join(" ", field.Errors);
+        var testId = $"agent-setting-{field.Path}";
+        if (field.Secret)
+        {
+            <div data-testid="@testId">
+                <MudText Typo="Typo.body2">@field.Title</MudText>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+                    <MudChip T="string" Size="Size.Small" Color="@(field.SecretSet ? Color.Success : Color.Default)" Variant="Variant.Outlined">
+                        @(field.SecretSet ? L["AgentConfigurationSecretIsSet"] : L["AgentConfigurationSecretNotSet"])
+                    </MudChip>
+                    <MudButton Size="Size.Small" Variant="@(field.SecretAction == AgentSecretAction.Replace ? Variant.Filled : Variant.Outlined)"
+                               OnClick="() => SetSecret(field, AgentSecretAction.Replace)">@(field.SecretSet ? L["AgentConfigurationSecretReplace"] : L["AgentConfigurationSecretSetValue"])</MudButton>
+                    @if (field.SecretSet)
+                    {
+                        <MudButton Size="Size.Small" Color="Color.Error" Variant="@(field.SecretAction == AgentSecretAction.Clear ? Variant.Filled : Variant.Outlined)"
+                                   OnClick="() => SetSecret(field, AgentSecretAction.Clear)">@L["AgentConfigurationSecretClear"]</MudButton>
+                    }
+                    @if (field.SecretAction != AgentSecretAction.Keep)
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => SetSecret(field, AgentSecretAction.Keep)">@L["AgentConfigurationSecretKeep"]</MudButton>
+                    }
+                </MudStack>
+                @if (field.SecretAction == AgentSecretAction.Replace)
+                {
+                    <MudTextField T="string" @bind-Value="field.SecretValue" InputType="InputType.Password" Label="@L["AgentConfigurationSecretNewValue"]"
+                                  Variant="Variant.Outlined" Class="mt-2" autocomplete="new-password" Disabled="_saving" />
+                }
+                @if (field.SecretAction == AgentSecretAction.Clear)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Error">@L["AgentConfigurationSecretWillClear"]</MudText>
+                }
+                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">@hint</MudText>
+                @if (error) { <MudText Typo="Typo.caption" Color="Color.Error" Class="d-block">@errorText</MudText> }
+            </div>
+            return;
+        }
+        switch (field.Kind)
+        {
+            case AgentSettingKind.Boolean:
+                <MudSelect T="string" @bind-Value="field.Value" Label="@field.Title" HelperText="@hint" Error="error" ErrorText="@errorText"
+                           Variant="Variant.Outlined" Disabled="_saving" data-testid="@testId">
+                    <MudSelectItem Value="@("")">@L["AgentConfigurationDefault"]</MudSelectItem>
+                    <MudSelectItem Value="@("true")">@L["AgentConfigurationOn"]</MudSelectItem>
+                    <MudSelectItem Value="@("false")">@L["AgentConfigurationOff"]</MudSelectItem>
+                </MudSelect>
+                break;
+            case AgentSettingKind.Choice:
+                <MudSelect T="string" @bind-Value="field.Value" Label="@field.Title" HelperText="@hint" Error="error" ErrorText="@errorText"
+                           Variant="Variant.Outlined" Disabled="_saving" data-testid="@testId">
+                    <MudSelectItem Value="@("")">@L["AgentConfigurationDefault"]</MudSelectItem>
+                    @foreach (var choice in field.Choices)
+                    {
+                        <MudSelectItem Value="@choice">@choice</MudSelectItem>
+                    }
+                </MudSelect>
+                break;
+            case AgentSettingKind.List:
+                <MudTextField T="string" @bind-Value="field.Value" Label="@field.Title" HelperText="@hint" Error="error" ErrorText="@errorText"
+                              Lines="3" AutoGrow="true" Variant="Variant.Outlined" Disabled="_saving" data-testid="@testId" />
+                break;
+            default:
+                <MudTextField T="string" @bind-Value="field.Value" Label="@field.Title" HelperText="@hint" Error="error" ErrorText="@errorText"
+                              Placeholder="@Placeholder(field)" InputMode="@(field.Kind is AgentSettingKind.Integer or AgentSettingKind.Number ? InputMode.@decimal : InputMode.text)"
+                              Variant="Variant.Outlined" Disabled="_saving" data-testid="@testId" />
+                break;
+        }
+    };
+
+    /// <summary>Description, default, limits, how to write the value, and notes on restarts and local overrides.</summary>
+    private string Helper(AgentSettingField field)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(field.Description)) parts.Add(field.Description);
+        if (field.Default is { Length: > 0 } defaultValue) parts.Add(L["AgentConfigurationDefaultIs", defaultValue]);
+        if (field.Limits is { } limits) parts.Add(limits);
+        if (field.Kind == AgentSettingKind.List) parts.Add(L["AgentConfigurationOnePerLine"]);
+        if (field.Kind == AgentSettingKind.DateTime) parts.Add(LocalTime(field.Value));
+        if (field.Required) parts.Add(L["AgentConfigurationRequired"]);
+        if (field.Restart) parts.Add(L["AgentConfigurationRestartNote"]);
+        if (LocalOverrides.Contains(field.Path)) parts.Add(L["AgentConfigurationOverriddenNote"]);
+        return string.Join(" · ", parts.Where(p => p.Length > 0));
+    }
+
+    private string LocalTime(string value) =>
+        DateTime.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var utc)
+        && Display.IsReady ? L["AgentConfigurationLocalTime", Display.Timestamp(utc)] : L["AgentConfigurationUtc"];
+
+    private static string? Placeholder(AgentSettingField field) => field.Kind switch
+    {
+        AgentSettingKind.DateTime => "2026-12-31T23:00:00Z",
+        AgentSettingKind.Duration => "00:05:00",
+        AgentSettingKind.Uri => "https://",
+        _ => null
+    };
+
+    private static void SetSecret(AgentSettingField field, AgentSecretAction action)
+    {
+        field.SecretAction = action;
+        if (action != AgentSecretAction.Replace) field.SecretValue = "";
+    }
+
+    private async Task Save()
+    {
+        _error = null;
+        if (Form.ToRequest(ExpectedVersion) is not { } request) return;
+        _saving = true;
+        try
+        {
+            var saved = await Service.SaveAgentConfigurationAsync(InstallationId, request);
+            await OnSaved.InvokeAsync(saved);
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.UnprocessableEntity)
+        {
+            Form.ShowErrors(exception.Message.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode is System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.ServiceUnavailable)
+        {
+            _error = exception.Message;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _error = L["AgentConfigurationSaveFailed"];
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private Task Cancel() => OnCancel.InvokeAsync();
+}

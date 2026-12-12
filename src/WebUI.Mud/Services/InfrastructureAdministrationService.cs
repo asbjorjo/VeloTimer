@@ -335,7 +335,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     public Task<Timing.InstallationDTO> SaveInstallationAsync(Guid? id, Timing.SaveInstallationRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
-        var body = new VeloTime.Module.Timing.Client.SaveInstallationRequest { FacilityId = request.FacilityId, AgentId = request.AgentId, TimingSystem = request.TimingSystem, Description = request.Description };
+        var body = new VeloTime.Module.Timing.Client.SaveInstallationRequest { FacilityId = request.FacilityId, AgentId = request.AgentId, TimingSystem = request.TimingSystem, Description = request.Description, AgentType = request.AgentType };
         var response = id.HasValue ? await timing.UpdateManagedInstallationAsync(id.Value, body, cancellationToken) : await timing.CreateManagedInstallationAsync(body, cancellationToken);
         if (response is null || response.Id == Guid.Empty || (id.HasValue && response.Id != id.Value) ||
             response.FacilityId != request.FacilityId)
@@ -364,6 +364,54 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
         await cache.RequirePolicyAsync(AccessPolicies.Timing, cancellationToken);
         return ToDto(await timing.GetAgentConfigurationForAdminAsync(id, cancellationToken));
     });
+    public Task<Timing.AgentConfigurationVersionDTO> SaveAgentConfigurationAsync(Guid id, Timing.SaveAgentConfigurationRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Timing, cancellationToken);
+        var body = new VeloTime.Module.Timing.Client.SaveAgentConfigurationRequest
+        {
+            ExpectedVersion = request.ExpectedVersion,
+            // The generated client writes free-form objects with Newtonsoft.
+            Values = Newtonsoft.Json.Linq.JObject.Parse(JsonSerializer.Serialize(request.Values ?? [])),
+            Secrets = request.Secrets, ClearSecrets = request.ClearSecrets, Comment = request.Comment
+        };
+        try
+        {
+            return ToDto(await timing.SaveAgentConfigurationAsync(id, body, cancellationToken));
+        }
+        catch (VeloTime.Module.Timing.Client.ApiException exception) when (exception.StatusCode == 422)
+        {
+            throw new HttpRequestException(string.Join("\n", ValidationErrors(exception.Response)), exception, System.Net.HttpStatusCode.UnprocessableEntity);
+        }
+    });
+    public Task<IReadOnlyList<Timing.AgentConfigurationVersionDTO>> GetAgentConfigurationVersionsAsync(Guid id, CancellationToken cancellationToken = default) => Execute<IReadOnlyList<Timing.AgentConfigurationVersionDTO>>(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Timing, cancellationToken);
+        return (await timing.ListAgentConfigurationVersionsAsync(id, null, cancellationToken)).Select(ToDto).ToList();
+    });
+    public Task<IReadOnlyList<string>> GetAgentTypesAsync(CancellationToken cancellationToken = default) => Execute<IReadOnlyList<string>>(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
+        return (await timing.ListAgentTypesAsync(cancellationToken)).ToList();
+    });
+
+    /// <summary>The problems of a 422 validation response (<c>errors</c>, every field), or a generic line.</summary>
+    internal static List<string> ValidationErrors(string? response)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(response ?? "");
+            if (document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("errors", out var errors)
+                && errors.ValueKind == JsonValueKind.Object)
+            {
+                var lines = errors.EnumerateObject().Where(field => field.Value.ValueKind == JsonValueKind.Array)
+                    .SelectMany(field => field.Value.EnumerateArray()).Where(item => item.ValueKind == JsonValueKind.String)
+                    .Select(item => item.GetString()!).ToList();
+                if (lines.Count > 0) return lines;
+            }
+        }
+        catch (JsonException) { }
+        return ["The configuration is not valid."];
+    }
     public Task<IReadOnlyList<Timing.PassingReplayRequestDTO>> GetPassingReplaysAsync(Guid installationId, CancellationToken cancellationToken = default) => Execute<IReadOnlyList<Timing.PassingReplayRequestDTO>>(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
@@ -409,6 +457,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
             AgentTokenFetchedAtUtc = installation.AgentTokenFetchedAtUtc?.UtcDateTime,
             LastSeen = installation.LastSeen?.UtcDateTime, TimingSystem = new Timing.TimingSystemDTO { Name = installation.TimingSystem.Name },
             TimingPoints = installation.TimingPoints.Select(ToDto).ToList(),
+            AgentType = installation.AgentType,
             Capabilities = ToDto(installation.Capabilities)
         };
     }
@@ -440,12 +489,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
             Id = schema.Id, AgentType = schema.AgentType ?? "", AgentVersion = schema.AgentVersion ?? "",
             ReportedAtUtc = schema.ReportedAtUtc.UtcDateTime, ReportedByThisAgent = schema.ReportedByThisAgent, Sections = JsonSections(schema.Sections)
         },
-        Current = configuration.Current is not { } current ? null : new()
-        {
-            Version = current.Version, Values = JsonSections(current.Values), SecretKeys = (current.SecretKeys ?? []).ToList(),
-            ChangedSecretKeys = (current.ChangedSecretKeys ?? []).ToList(), CreatedAtUtc = current.CreatedAtUtc.UtcDateTime,
-            CreatedByUserId = current.CreatedByUserId, Comment = current.Comment
-        },
+        Current = configuration.Current is not { } current ? null : ToDto(current),
         Status = configuration.Status is not { } status ? null : new()
         {
             Version = status.Version, State = status.State ?? "", Errors = (status.Errors ?? []).ToList(),
@@ -454,6 +498,13 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
         Problems = (configuration.Problems ?? []).ToList(),
         SecretStorageConfigured = configuration.SecretStorageConfigured,
         AgentNotifiedOnSave = configuration.AgentNotifiedOnSave
+    };
+
+    private static Timing.AgentConfigurationVersionDTO ToDto(VeloTime.Module.Timing.Client.AgentConfigurationVersionDTO version) => new()
+    {
+        Version = version.Version, Values = JsonSections(version.Values), SecretKeys = (version.SecretKeys ?? []).ToList(),
+        ChangedSecretKeys = (version.ChangedSecretKeys ?? []).ToList(), CreatedAtUtc = version.CreatedAtUtc.UtcDateTime,
+        CreatedByUserId = version.CreatedByUserId, Comment = version.Comment
     };
 
     /// <summary>The generated client reads free-form JSON objects with Newtonsoft; the shared DTOs carry them as JSON elements.</summary>

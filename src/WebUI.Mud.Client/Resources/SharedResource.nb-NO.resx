@@ -2113,4 +2113,39 @@
   <data name="AgentConfigurationRejected" xml:space="preserve"><value>Avvist</value></data>
   <data name="AgentConfigurationRestartPending" xml:space="preserve"><value>Starter på nytt</value></data>
   <data name="AgentConfigurationWaiting" xml:space="preserve"><value>Venter på konfigurasjon</value></data>
+  <data name="AgentConfigurationHistoryHelp" xml:space="preserve"><value>Lagrede versjoner, nyeste først, med hva hver endret. Gjenopprett laster en eldre versjon inn i redigeringen; lagre den for å gjøre den til ny versjon. Hemmelige innstillinger beholder dagens verdier.</value></data>
+  <data name="AgentConfigurationRestore" xml:space="preserve"><value>Gjenopprett</value></data>
+  <data name="AgentConfigurationNoChanges" xml:space="preserve"><value>Ingen innstillinger endret.</value></data>
+  <data name="AgentConfigurationBefore" xml:space="preserve"><value>Før</value></data>
+  <data name="AgentConfigurationAfter" xml:space="preserve"><value>Etter</value></data>
+  <data name="AgentConfigurationDefault" xml:space="preserve"><value>Agentens standard</value></data>
+  <data name="AgentConfigurationAdvanced" xml:space="preserve"><value>Avansert: agentbibliotek</value></data>
+  <data name="AgentConfigurationComment" xml:space="preserve"><value>Kommentar (valgfri)</value></data>
+  <data name="AgentConfigurationSave" xml:space="preserve"><value>Lagre ny versjon</value></data>
+  <data name="AgentConfigurationSecretIsSet" xml:space="preserve"><value>Satt</value></data>
+  <data name="AgentConfigurationSecretNotSet" xml:space="preserve"><value>Ikke satt</value></data>
+  <data name="AgentConfigurationSecretReplace" xml:space="preserve"><value>Erstatt</value></data>
+  <data name="AgentConfigurationSecretSetValue" xml:space="preserve"><value>Sett verdi</value></data>
+  <data name="AgentConfigurationSecretClear" xml:space="preserve"><value>Fjern</value></data>
+  <data name="AgentConfigurationSecretKeep" xml:space="preserve"><value>Behold nåværende</value></data>
+  <data name="AgentConfigurationSecretNewValue" xml:space="preserve"><value>Ny verdi</value></data>
+  <data name="AgentConfigurationSecretWillClear" xml:space="preserve"><value>Verdien fjernes når du lagrer.</value></data>
+  <data name="AgentConfigurationOn" xml:space="preserve"><value>På</value></data>
+  <data name="AgentConfigurationOff" xml:space="preserve"><value>Av</value></data>
+  <data name="AgentConfigurationDefaultIs" xml:space="preserve"><value>Standard: {0}</value></data>
+  <data name="AgentConfigurationOnePerLine" xml:space="preserve"><value>Ett element per linje</value></data>
+  <data name="AgentConfigurationRequired" xml:space="preserve"><value>Påkrevd</value></data>
+  <data name="AgentConfigurationRestartNote" xml:space="preserve"><value>Agenten starter på nytt for å ta i bruk en endring</value></data>
+  <data name="AgentConfigurationOverriddenNote" xml:space="preserve"><value>Satt lokalt på agenten, så denne verdien brukes ikke</value></data>
+  <data name="AgentConfigurationLocalTime" xml:space="preserve"><value>UTC; {0} i din tid</value></data>
+  <data name="AgentConfigurationUtc" xml:space="preserve"><value>UTC, for eksempel 2026-12-31T23:00:00Z</value></data>
+  <data name="AgentConfigurationSaveFailed" xml:space="preserve"><value>Konfigurasjonen kunne ikke lagres.</value></data>
+  <data name="AgentConfigurationEdit" xml:space="preserve"><value>Rediger</value></data>
+  <data name="AgentConfigurationWaitingForAgent" xml:space="preserve"><value>Versjon {0} er lagret og venter på at agenten henter den.</value></data>
+  <data name="AgentConfigurationWaitingForPoll" xml:space="preserve"><value>Versjon {0} er lagret. Denne agenten varsles ikke om endringer, så den henter versjonen neste gang den sjekker (innen 5 minutter).</value></data>
+  <data name="AgentConfigurationSaved" xml:space="preserve"><value>Versjon {0} lagret.</value></data>
+  <data name="AgentConfigurationRestoredComment" xml:space="preserve"><value>Gjenopprettet versjon {0}</value></data>
+  <data name="AgentTypeExpected" xml:space="preserve"><value>Agenttype</value></data>
+  <data name="AgentTypeExpectedHelp" xml:space="preserve"><value>Agenttypen som skal kjøre her, slik at innstillingene kan settes før den starter første gang.</value></data>
+  <data name="AgentTypeReported" xml:space="preserve"><value>Rapportert av agenten.</value></data>
 </root>
