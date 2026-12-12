@@ -1,6 +1,5 @@
 import os
 from pathlib import Path
-import re
 import subprocess
 import unittest
 
@@ -59,12 +58,11 @@ class LegacyAgentChartTests(unittest.TestCase):
 
     def test_agent_image_follows_the_agent_release_not_the_platform(self):
         # The agents ship on their own release train (agent/README.md); the agent release
-        # workflow keeps this tag equal to <AgentVersion>.
-        props = (ROOT / "agent/Directory.Build.props").read_text()
-        agent_version = re.search(r"<AgentVersion>([^<]+)</AgentVersion>", props).group(1)
-        deployment, = deployments(render("velotime-agent-legacy.enabled=true", "global.image.tag=9.9.9"))
+        # workflow sets image.tag with each agent version.
+        deployment, = deployments(render("velotime-agent-legacy.enabled=true", "global.image.tag=9.9.9",
+                                         "velotime-agent-legacy.image.tag=1.2.3-alpha.4"))
         container, = deployment["spec"]["template"]["spec"]["containers"]
-        self.assertTrue(container["image"].endswith(f"/velotime-agent-legacy:{agent_version}"), container["image"])
+        self.assertTrue(container["image"].endswith("/velotime-agent-legacy:1.2.3-alpha.4"), container["image"])
 
     def test_cutover_is_omitted_when_unset(self):
         deployment, = deployments(render("velotime-agent-legacy.enabled=true"))

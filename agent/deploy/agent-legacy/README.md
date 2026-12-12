@@ -14,7 +14,7 @@ agent does and how to start a replay is in
    live in the agent store, and the new store starts empty.
 2. `cp .env.example .env` and fill in `VELOTIMER_V1_DB`, `VELOTIME_API_URL`, `ENROLLMENT_CODE` and
    `AGENT_DB_PASSWORD`. Pick an `AGENT_TAG`: an agent release (an `agent-v*` tag, see
-   [the agent release train](../../README.md)), or one of the platform versions up to 2.8.0-alpha.0 that still
+   [the agent release train](../../README.md)), or one of the platform versions up to 2.8.0-alpha.0, which still
    built the agent (enrollment needs one with agent onboarding phase 4). Issue the code in **Admin > Timing installations > velotimer-v1 > Agent access**. It
    works once and for 48 hours, and using it replaces the cluster agent's credential, so the cluster agent needs a
    new code when it comes back.

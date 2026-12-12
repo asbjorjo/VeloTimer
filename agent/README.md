@@ -39,8 +39,10 @@ The agents have their own release train, separate from the platform's:
   [Directory.Build.targets](Directory.Build.targets) makes the agent projects neither packable nor
   publishable then, so platform releases no longer build agent packages or images.
 
-The train started at `2.8.0-alpha.0`, the last platform version that still shipped the agents, so
-`VeloTime.Agent` package versions keep rising for agents that float on the latest version.
+The train starts at `2.9.0-alpha.0`, the first version above `2.8.0-alpha.0` (the last platform
+release that still shipped the agents), so `VeloTime.Agent` package versions keep rising for agents
+that float on the latest version and the first agent release doesn't reuse a published version. Until
+that release runs, the legacy agent chart keeps the `2.8.0-alpha.0` image.
 
 Use the usual Conventional Commit scope `agent` for changes here. A commit that touches both `agent/`
 and the platform counts for both releases.
