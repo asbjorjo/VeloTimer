@@ -212,7 +212,8 @@ public sealed class AgentConfigurationPanelTests
             cutoverUtc = (string?)null,
             startupRetry = "",
             hosts = new[] { "line\nbreak" },
-            source = new { }
+            source = new { },
+            removed = new { }
         });
         var form = AgentConfigurationForm.From(Schema(), saved);
         Assert.False(form.IsDirty);
@@ -224,12 +225,19 @@ public sealed class AgentConfigurationPanelTests
         Assert.Equal(["line\nbreak"], legacy.GetProperty("hosts").EnumerateArray().Select(e => e.GetString()));
         // A group the saved version had stays, even with every setting in it at its default.
         Assert.Equal(JsonValueKind.Object, legacy.GetProperty("source").ValueKind);
+        // A group the agent's schema no longer declares is not sent back.
+        Assert.False(legacy.TryGetProperty("removed", out _));
 
         form.Fields.Single(f => f.Path == "legacy.pageSize").Value = "2000";
         Assert.True(form.IsDirty);
         form.Fields.Single(f => f.Path == "legacy.pageSize").Value = "";
         form.Fields.Single(f => f.Path == "legacy.connectionString").SecretAction = AgentSecretAction.Replace;
         Assert.True(form.IsDirty);
+
+        // Restoring a version that differs only in an explicit null still counts as an edit.
+        var fresh = AgentConfigurationForm.From(Schema(), Version(5, new { trackSlug = "arena" }));
+        fresh.Load(Version(4, new { trackSlug = "arena", cutoverUtc = (string?)null }), keepSecrets: true);
+        Assert.True(fresh.IsDirty);
     }
 
     [Fact]

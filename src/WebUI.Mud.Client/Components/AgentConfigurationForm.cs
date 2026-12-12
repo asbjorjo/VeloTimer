@@ -105,7 +105,7 @@ public sealed class AgentConfigurationForm
         foreach (var (section, sectionValue) in values)
             if (sectionValue.ValueKind == JsonValueKind.Object)
                 foreach (var property in sectionValue.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.Object))
-                    loadedGroups.Add((section, property.Name));
+                    if (schemaGroups.Contains((section, property.Name))) loadedGroups.Add((section, property.Name));
         foreach (var field in Fields)
         {
             field.Errors.Clear();
@@ -130,11 +130,17 @@ public sealed class AgentConfigurationForm
     /// <summary>Groups always sent, even with every setting at its default: required ones and those the loaded version had.</summary>
     private readonly HashSet<(string Section, string Group)> requiredGroups = [];
     private readonly HashSet<(string Section, string Group)> loadedGroups = [];
+    /// <summary>Groups the current schema declares; a saved group the agent no longer has is not sent back.</summary>
+    private readonly HashSet<(string Section, string Group)> schemaGroups = [];
 
     /// <summary>Whether anything was edited since the form was opened (restoring an old version counts as an edit).</summary>
     public bool IsDirty => Snapshot() != baseline;
 
-    private string Snapshot() => string.Join("\u0001", Fields.Select(f => f.Secret ? $"{f.SecretAction}\u0002{f.SecretValue}" : f.Value).Append(Comment));
+    // What a save would send: values, the saved JSON they fall back to, kept groups, secret actions and the comment.
+    private string Snapshot() => string.Join("\u0001", Fields
+        .Select(f => f.Secret ? $"{f.SecretAction}\u0002{f.SecretValue}" : $"{f.Value}\u0002{f.Loaded?.GetRawText()}")
+        .Concat(loadedGroups.Select(g => $"{g.Section}.{g.Group}").Order(StringComparer.Ordinal))
+        .Append(Comment));
 
     /// <summary>The save request for the edited fields, or null with problems on the fields when a value can't be read.</summary>
     public SaveAgentConfigurationRequest? ToRequest(int expectedVersion)
@@ -251,6 +257,7 @@ public sealed class AgentConfigurationForm
                 // One level of groups (the dialect refuses deeper nesting).
                 if (group is null)
                 {
+                    schemaGroups.Add((section, property.Name));
                     if (required.Contains(property.Name)) requiredGroups.Add((section, property.Name));
                     AddFields(section, property.Name, property.Value);
                 }

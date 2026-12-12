@@ -93,15 +93,15 @@
                         @(field.SecretSet ? L["AgentConfigurationSecretIsSet"] : L["AgentConfigurationSecretNotSet"])
                     </MudChip>
                     <MudButton Size="Size.Small" Variant="@(field.SecretAction == AgentSecretAction.Replace ? Variant.Filled : Variant.Outlined)"
-                               OnClick="() => SetSecret(field, AgentSecretAction.Replace)">@(field.SecretSet ? L["AgentConfigurationSecretReplace"] : L["AgentConfigurationSecretSetValue"])</MudButton>
+                               Disabled="_saving" OnClick="() => SetSecret(field, AgentSecretAction.Replace)">@(field.SecretSet ? L["AgentConfigurationSecretReplace"] : L["AgentConfigurationSecretSetValue"])</MudButton>
                     @if (field.SecretSet)
                     {
                         <MudButton Size="Size.Small" Color="Color.Error" Variant="@(field.SecretAction == AgentSecretAction.Clear ? Variant.Filled : Variant.Outlined)"
-                                   OnClick="() => SetSecret(field, AgentSecretAction.Clear)">@L["AgentConfigurationSecretClear"]</MudButton>
+                                   Disabled="_saving" OnClick="() => SetSecret(field, AgentSecretAction.Clear)">@L["AgentConfigurationSecretClear"]</MudButton>
                     }
                     @if (field.SecretAction != AgentSecretAction.Keep)
                     {
-                        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => SetSecret(field, AgentSecretAction.Keep)">@L["AgentConfigurationSecretKeep"]</MudButton>
+                        <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="_saving" OnClick="() => SetSecret(field, AgentSecretAction.Keep)">@L["AgentConfigurationSecretKeep"]</MudButton>
                     }
                 </MudStack>
                 @if (field.SecretAction == AgentSecretAction.Replace)

@@ -370,8 +370,9 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
         var body = new VeloTime.Module.Timing.Client.SaveAgentConfigurationRequest
         {
             ExpectedVersion = request.ExpectedVersion,
-            // The generated client writes free-form objects with Newtonsoft.
-            Values = Newtonsoft.Json.Linq.JObject.Parse(JsonSerializer.Serialize(request.Values ?? [])),
+            // The generated client writes free-form objects with Newtonsoft; raw JSON passes through untouched (no double
+            // rounding of numbers, no date parsing of strings).
+            Values = new Newtonsoft.Json.Linq.JRaw(JsonSerializer.Serialize(request.Values ?? [])),
             Secrets = request.Secrets, ClearSecrets = request.ClearSecrets, Comment = request.Comment
         };
         try
