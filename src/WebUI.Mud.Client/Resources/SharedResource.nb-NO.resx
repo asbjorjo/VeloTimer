@@ -2150,4 +2150,19 @@
   <data name="AgentTypeExpected" xml:space="preserve"><value>Agenttype</value></data>
   <data name="AgentTypeExpectedHelp" xml:space="preserve"><value>Agenttypen som skal kjøre her, slik at innstillingene kan settes før den starter første gang.</value></data>
   <data name="AgentTypeReported" xml:space="preserve"><value>Rapportert av agenten.</value></data>
+  <data name="AgentCodeInCluster" xml:space="preserve">
+    <value>Agent i klyngen</value>
+  </data>
+  <data name="AgentCodeInClusterHelp" xml:space="preserve">
+    <value>For en agent som kjører i VeloTime-klyngen: koden peker den til Timing-APIet internt i klyngen.</value>
+  </data>
+  <data name="AgentCodeOperatorLines" xml:space="preserve">
+    <value>Hele den lokale konfigurasjonen til agenten. Alt annet settes i fanen Konfigurasjon:</value>
+  </data>
+  <data name="AgentCodeCopyLines" xml:space="preserve">
+    <value>Kopier begge linjene</value>
+  </data>
+  <data name="AgentCodeNoAddress" xml:space="preserve">
+    <value>Denne koden har ingen API-adresse (Timing-APIet har ingen registreringsadresse satt opp), så agenten trenger også VELOTIME_Agent__ApiUrl.</value>
+  </data>
 </root>

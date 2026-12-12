@@ -6,7 +6,9 @@ public sealed class AgentOptions
     public const string Section = "Agent";
 
     /// <summary>
-    /// The agent ID: from enrollment when <see cref="ApiUrl"/> is set, else from <c>VELOTIME_AGENT</c>. Set by <c>ConfigureAgent</c>.
+    /// The agent ID (<c>VELOTIME_Agent__AgentId</c>; <c>VELOTIME_AGENT</c> is an alias), the installation's ID in Admin.
+    /// Required: an enrolled agent checks that its enrollment code belongs to it. One of the two local settings
+    /// (docs/agent-remote-configuration-plan.md, section 1).
     /// </summary>
     public string AgentId { get; set; } = string.Empty;
 
@@ -17,15 +19,16 @@ public sealed class AgentOptions
     public string AgentType { get; set; } = "Unknown";
 
     /// <summary>
-    /// The VeloTime API root, e.g. <c>https://api.veloti.me/</c> (environment <c>VELOTIME_Agent__ApiUrl</c>). When set the
-    /// agent enrolls with <see cref="EnrollmentCode"/> and connects with short-lived tokens from the Timing API; when not,
-    /// it uses <c>ConnectionStrings:MessageBus</c> and <c>VELOTIME_AGENT</c> (static mode, for local development and tests).
+    /// Overrides the VeloTime API root that the enrollment code carries, e.g. <c>https://api.veloti.me/</c>
+    /// (<c>VELOTIME_Agent__ApiUrl</c>). For development only; codes from an API without an enrollment address need it.
+    /// Without enrollment settings and with <c>ConnectionStrings:MessageBus</c> the agent runs in static mode (tests).
     /// </summary>
     public string? ApiUrl { get; set; }
 
     /// <summary>
-    /// The one-time code from Admin → Timing installations → Agent access (<c>VELOTIME_Agent__EnrollmentCode</c>). Needed
-    /// for the first start; later starts reuse the stored identity. A different code makes the agent enroll again.
+    /// The one-time code from Admin → Timing installations → Agent access (<c>VELOTIME_Agent__EnrollmentCode</c>), which
+    /// also carries the API address. Needed for the first start; later starts reuse the stored identity and address. A
+    /// different code makes the agent enroll again.
     /// </summary>
     public string? EnrollmentCode { get; set; }
 

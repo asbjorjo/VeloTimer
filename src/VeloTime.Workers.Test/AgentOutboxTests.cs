@@ -748,6 +748,7 @@ public sealed class AgentOutboxTests : IAsyncLifetime
         if (enrolled)
         {
             builder.Configuration["Agent:ApiUrl"] = "http://timing.invalid/";
+            builder.Configuration["Agent:AgentId"] = "test-agent";
             builder.ConfigureAgent(null, (_, _) => AgentEnrollmentTests.Identity("test-agent"));
             builder.Services.AddSingleton<VeloTime.Agent.Enrollment.AgentEnrollmentClient>(new AgentEnrollmentTests.FakeEnrollmentClient());
         }

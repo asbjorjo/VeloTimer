@@ -40,21 +40,31 @@ class LegacyAgentChartTests(unittest.TestCase):
         self.assertRegex(container["image"], r"/velotime-users-migration:")
 
     def test_enabled_agent_runs_one_velotimer_v1_process(self):
-        documents = render("velotime-agent-legacy.enabled=true", "velotime-agent-legacy.cutoverUtc=2027-01-01T00:00:00Z")
-        deployment, = deployments(documents)
+        deployment, = deployments(render("velotime-agent-legacy.enabled=true"))
         spec = deployment["spec"]
         self.assertEqual(1, spec["replicas"])
         self.assertEqual("Recreate", spec["strategy"]["type"])
         self.assertEqual("true", deployment["metadata"]["annotations"]["reloader.stakater.com/auto"])
         container, = spec["template"]["spec"]["containers"]
         self.assertRegex(container["image"], r"/velotime-agent-legacy:")
+        # Only the agent ID is in the chart; the enrollment code (with the in-cluster API address) and the agent
+        # store come from the Secret, everything else from the Configuration tab.
         env = {item["name"]: item["value"] for item in container["env"]}
-        self.assertEqual("velotimer-v1", env["VELOTIME_AGENT"])
-        # Enrolls with the in-cluster Timing API; the enrollment code comes from the Secret.
-        self.assertEqual("http://module-timing-api/", env["Agent__ApiUrl"])
-        self.assertEqual("sola-arena", env["Legacy__TrackSlug"])
-        self.assertEqual("2027-01-01T00:00:00Z", env["Legacy__CutoverUtc"])
+        # VELOTIME_AGENT and Agent__ApiUrl stay for the transition from images without remote configuration.
+        self.assertEqual({"Agent__AgentId": "velotimer-v1", "VELOTIME_AGENT": "velotimer-v1",
+                          "Agent__ApiUrl": "http://module-timing-api/"}, env)
         self.assertEqual([{"secretRef": {"name": "velotime-agent-legacy"}}], container["envFrom"])
+
+    def test_empty_api_url_leaves_the_address_to_the_code(self):
+        deployment, = deployments(render("velotime-agent-legacy.enabled=true", "velotime-agent-legacy.apiUrl="))
+        container, = deployment["spec"]["template"]["spec"]["containers"]
+        self.assertNotIn("Agent__ApiUrl", {item["name"] for item in container["env"]})
+
+    def test_extra_env_adds_local_overrides(self):
+        deployment, = deployments(render("velotime-agent-legacy.enabled=true",
+                                         "velotime-agent-legacy.extraEnv.Logging__LogLevel__Default=Debug"))
+        container, = deployment["spec"]["template"]["spec"]["containers"]
+        self.assertIn({"name": "Logging__LogLevel__Default", "value": "Debug"}, container["env"])
 
     def test_agent_image_follows_the_agent_release_not_the_platform(self):
         # The agents ship on their own release train (agent/README.md); the agent release
@@ -63,17 +73,6 @@ class LegacyAgentChartTests(unittest.TestCase):
                                          "velotime-agent-legacy.image.tag=1.2.3-alpha.4"))
         container, = deployment["spec"]["template"]["spec"]["containers"]
         self.assertTrue(container["image"].endswith("/velotime-agent-legacy:1.2.3-alpha.4"), container["image"])
-
-    def test_cutover_is_omitted_when_unset(self):
-        deployment, = deployments(render("velotime-agent-legacy.enabled=true"))
-        container, = deployment["spec"]["template"]["spec"]["containers"]
-        self.assertNotIn("Legacy__CutoverUtc", {item["name"] for item in container["env"]})
-
-    def test_empty_api_url_keeps_static_mode(self):
-        deployment, = deployments(render("velotime-agent-legacy.enabled=true", "velotime-agent-legacy.apiUrl="))
-        container, = deployment["spec"]["template"]["spec"]["containers"]
-        self.assertNotIn("Agent__ApiUrl", {item["name"] for item in container["env"]})
-
 
 if __name__ == "__main__":
     unittest.main()

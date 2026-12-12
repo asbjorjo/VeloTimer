@@ -197,19 +197,85 @@ public sealed class AgentEnrollmentTests
     public void AMismatchedVelotimeAgentFailsStartUp()
     {
         var builder = Builder();
-        builder.Configuration["VELOTIME_AGENT"] = "velotimer-v1";
+        builder.Configuration["Agent:AgentId"] = "velotimer-v1";
         var error = Assert.Throws<InvalidOperationException>(() => builder.ConfigureAgent(null, (_, _) => Identity("x2-sola-dev")));
         Assert.Contains("belongs to agent x2-sola-dev", error.Message);
     }
 
     [Fact]
-    public void NeitherApiUrlNorAgentIdFailsWithBothOptions()
+    public void WithoutAnAgentIdStartUpNamesBothLocalSettings()
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:AgentDb"] = "Host=localhost" });
         var error = Assert.Throws<ArgumentException>(() => builder.ConfigureAgent());
-        Assert.Contains("Agent:ApiUrl", error.Message);
+        Assert.Contains("Agent:AgentId", error.Message);
+        Assert.Contains("Agent:EnrollmentCode", error.Message);
         Assert.Contains("VELOTIME_AGENT", error.Message);
+    }
+
+    [Fact]
+    public void AnEnrollmentCodeWithoutAnAgentIdFailsStartUp()
+    {
+        var builder = Builder();
+        builder.Configuration["Agent:AgentId"] = null;
+        var error = Assert.Throws<ArgumentException>(() => builder.ConfigureAgent(null, (_, _) => Identity("agent-b")));
+        Assert.Contains("Agent:AgentId", error.Message);
+    }
+
+    [Fact]
+    public async Task EnrollmentSendsOnlyTheSecretAndStoresTheAddress()
+    {
+        var store = new MemoryStore();
+        var client = new FakeEnrollmentClient();
+        var code = AgentEnrollmentCode.Create(new Uri("https://api.veloti.me/"), "ABCDE-FGHIJ-KLMNO-PQRS2");
+        var apiUrl = AgentEnrollment.ResolveApiUrl(null, code, null);
+
+        var identity = await Enrollment(store, client).EnsureEnrolledAsync(code, CancellationToken.None, apiUrl);
+
+        Assert.Equal(["ABCDE-FGHIJ-KLMNO-PQRS2"], client.EnrolledCodes);
+        Assert.Equal("https://api.veloti.me/", identity.ApiUrl);
+        // A restart without the code reuses the stored address.
+        Assert.Equal("https://api.veloti.me/", AgentEnrollment.ResolveApiUrl(store.Saved, null, null).AbsoluteUri);
+        // The same code still configured: stored address; Agent:ApiUrl overrides both.
+        Assert.Equal("https://api.veloti.me/", AgentEnrollment.ResolveApiUrl(store.Saved, code, null).AbsoluteUri);
+        Assert.Equal("http://localhost:5000/", AgentEnrollment.ResolveApiUrl(store.Saved, code, "http://localhost:5000").AbsoluteUri);
+        // A new code with another address moves the agent there.
+        var moved = AgentEnrollmentCode.Create(new Uri("https://api.development.veloti.me/"), "22222-22222-22222-22222");
+        Assert.Equal("https://api.development.veloti.me/", AgentEnrollment.ResolveApiUrl(store.Saved, moved, null).AbsoluteUri);
+    }
+
+    [Theory]
+    [InlineData("http://api.veloti.me/", false)]
+    [InlineData("http://localhost:5100/", true)]
+    [InlineData("http://module-timing-api/", true)]
+    [InlineData("http://[2606:4700:4700::1111]/", false)]
+    [InlineData("http://[::1]:5100/", true)]
+    [InlineData("https://api.veloti.me/", true)]
+    public void CodeAddressesMustBeHttpsOutsideLocalhostAndTheCluster(string address, bool accepted)
+    {
+        var code = AgentEnrollmentCode.Create(new Uri(address), "ABCDE-FGHIJ-KLMNO-PQRS2");
+        if (accepted) Assert.Equal(address, AgentEnrollment.ResolveApiUrl(null, code, null).AbsoluteUri);
+        else Assert.Contains("not https", Assert.Throws<InvalidOperationException>(() => AgentEnrollment.ResolveApiUrl(null, code, null)).Message);
+    }
+
+    [Fact]
+    public void CodesWithoutAnAddressOrDamagedOnesSayWhatToDo()
+    {
+        Assert.Contains("carries no API address", Assert.Throws<InvalidOperationException>(() => AgentEnrollment.ResolveApiUrl(null, Code, null)).Message);
+        Assert.Contains("incomplete", Assert.Throws<InvalidOperationException>(() => AgentEnrollment.ResolveApiUrl(null, "VT1.aHR0cHM6Ly9hcGkudmVsb3RpLm1lLw", null)).Message);
+        Assert.Contains("damaged", Assert.Throws<InvalidOperationException>(() => AgentEnrollment.ResolveApiUrl(null, "VT1.!!!.ABCDE", null)).Message);
+        Assert.Contains("not enrolled yet", Assert.Throws<InvalidOperationException>(() => AgentEnrollment.ResolveApiUrl(null, null, null)).Message);
+        // Enrolled before the address was stored: one start with Agent:ApiUrl, or a new code.
+        Assert.Contains("Agent:ApiUrl", Assert.Throws<InvalidOperationException>(() => AgentEnrollment.ResolveApiUrl(Identity("agent-a"), null, null)).Message);
+    }
+
+    [Fact]
+    public void CodeFormatRoundTripsTheAddressAndSecret()
+    {
+        var code = AgentEnrollmentCode.Create(new Uri("https://api.veloti.me/"), "ABCDE-FGHIJ-KLMNO-PQRS2");
+        Assert.Equal("VT1.aHR0cHM6Ly9hcGkudmVsb3RpLm1lLw.ABCDE-FGHIJ-KLMNO-PQRS2", code);
+        Assert.Equal((new Uri("https://api.veloti.me/"), "ABCDE-FGHIJ-KLMNO-PQRS2"), AgentEnrollmentCode.Parse(" " + code + " "));
+        Assert.Equal(((Uri?)null, Code), AgentEnrollmentCode.Parse(Code));
     }
 
     [PostgreSqlOutboxFact]
@@ -229,8 +295,10 @@ public sealed class AgentEnrollmentTests
                 builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["ConnectionStrings:AgentDb"] = connection,
-                    ["Agent:ApiUrl"] = api.Url,
-                    ["Agent:EnrollmentCode"] = Code
+                    ["Agent:AgentId"] = "agent-a",
+                    // The code carries the API address (docs/agent-remote-configuration-plan.md, section 1); the
+                    // second start has neither, only the stored identity.
+                    ["Agent:EnrollmentCode"] = start == 0 ? AgentEnrollmentCode.Create(new Uri(api.Url), "ABCDE-FGHIJ-KLMNO-PQRS2") : null
                 });
                 builder.ConfigureAgent();
                 await using var services = builder.Services.BuildServiceProvider();
@@ -240,8 +308,9 @@ public sealed class AgentEnrollmentTests
             Assert.Equal(1, api.Enrollments);
             await using var check = new NpgsqlConnection(connection);
             await check.OpenAsync();
-            await using var command = new NpgsqlCommand("SELECT agent_id || ' ' || agent_secret FROM agent.identity", check);
-            Assert.Equal("agent-a vta_from-api", await command.ExecuteScalarAsync());
+            await using var command = new NpgsqlCommand("SELECT agent_id || ' ' || agent_secret || ' ' || api_url FROM agent.identity", check);
+            Assert.Equal($"agent-a vta_from-api {new Uri(api.Url).AbsoluteUri}", await command.ExecuteScalarAsync());
+            Assert.Equal(["ABCDE-FGHIJ-KLMNO-PQRS2"], api.EnrolledCodes);
         }
         finally
         {
@@ -267,6 +336,7 @@ public sealed class AgentEnrollmentTests
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:AgentDb"] = "Host=localhost;Database=agent;Username=test;Password=test",
+            ["Agent:AgentId"] = "agent-b",
             ["Agent:ApiUrl"] = "http://timing.invalid/",
             ["Agent:EnrollmentCode"] = Code,
             ["Agent:Replay:AgentStoreEnabled"] = "false"
@@ -411,6 +481,7 @@ public sealed class AgentEnrollmentTests
 
         public string Url { get; }
         public int Enrollments => Volatile.Read(ref enrollments);
+        public ConcurrentQueue<string> EnrolledCodes { get; } = new();
 
         private async Task Serve()
         {
@@ -419,7 +490,13 @@ public sealed class AgentEnrollmentTests
                 HttpListenerContext context;
                 try { context = await listener.GetContextAsync(); }
                 catch (Exception) { return; }
-                var used = context.Request.Url!.AbsolutePath != "/api/timing/agents/enroll" || Interlocked.Increment(ref enrollments) > 1;
+                var enroll = context.Request.Url!.AbsolutePath == "/api/timing/agents/enroll";
+                if (enroll)
+                {
+                    using var request = await JsonDocument.ParseAsync(context.Request.InputStream);
+                    EnrolledCodes.Enqueue(request.RootElement.GetProperty("enrollmentCode").GetString()!);
+                }
+                var used = !enroll || Interlocked.Increment(ref enrollments) > 1;
                 context.Response.ContentType = "application/json";
                 context.Response.StatusCode = used ? 401 : 200;
                 var body = used

@@ -1,6 +1,34 @@
 # Plan: remote configuration for timing agents
 
-Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-decisions-owner-2026-12-12)); phases 1, 2 and 3 built.
+Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-decisions-owner-2026-12-12)); all four phases built.
+
+### Phase 4 as built
+
+- **Codes**: `AgentEnrollmentCode` in `Agent.Interface` builds and splits `VT1.<base64url API root>.<secret>`; the secret
+  is the 20 base32 characters in groups (`ABCDE-FGHIJ-KLMNO-PQRS2`, without the old `VT-`). Timing puts
+  `Agents:EnrollmentApiUrl` into new codes, or `Agents:InternalApiUrl` with `?inCluster=true` on
+  `POST …/enrollment-code` and `…/reactivate` (409 when that setting is missing); without `EnrollmentApiUrl` it
+  issues bare `VT-…` codes as before (AppHost, tests). `EnrollmentCodeDTO.ApiUrl` names the address. Enrollment hashes
+  only the secret, so the whole code and the bare secret both work; the request limit went from 64 to 512 characters.
+  Chart: `module-timing-api.agents.enrollmentApiUrl` (empty) and `.internalApiUrl` (`http://module-timing-api/`).
+- **Admin**: Agent access has an **In-cluster agent** tick box next to the code buttons, and the issued code comes
+  with the two lines to paste (`VELOTIME_Agent__AgentId`, `VELOTIME_Agent__EnrollmentCode`) and a copy button; a
+  bare code says the agent also needs `VELOTIME_Agent__ApiUrl`.
+- **Agent**: `Agent:AgentId` (`VELOTIME_AGENT` stays an alias) is required, and the enrolled ID must equal it. Static
+  mode is now "a Service Bus connection string and neither `Agent:ApiUrl` nor `Agent:EnrollmentCode`"; anything else
+  is enrolled mode, so a later start needs only the agent ID. The address comes from `Agent:ApiUrl` if set, else the
+  stored one while the stored identity is reused, else the code (`https`, or `http` for localhost and dotless hosts).
+  `agent.identity.api_url` stores it (migration `AgentIdentityApiUrl`); only the secret is sent to Timing.
+- **Legacy**: no local `ConnectionStrings:velotimerdb` fallback; the v1 database is the `legacy.connectionString`
+  secret. The chart sets `Agent__AgentId` (plus `extraEnv` for emergencies); the Secret holds the agent store and the
+  code. For one transition release it also keeps `VELOTIME_AGENT` and `apiUrl` (`Agent__ApiUrl`,
+  `http://module-timing-api/`), so the previous image still starts and the development agent, enrolled with a bare
+  code, learns its address; drop both once the agent has run on a new image. The compose file is down to the agent ID, the code and the store.
+- **Deviations**: AppHost has no dummy agent, and the local Service Bus has no token signing rules, so AppHost's
+  legacy agent stays in static mode with `Legacy__ConnectionString` set locally. `LegacyDefaults` keeps only the
+  legacy agent's library replay defaults (below every source, so the Configuration tab's `agent` section wins); its
+  own settings use `LegacyOptions`' defaults. `Agent:ApiUrl` stays as an override, also for agents enrolled with a
+  bare code before the address was stored (one start with it stores the address).
 
 ### Phase 3 as built
 
@@ -110,7 +138,7 @@ Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-d
 - **WebUI**: a read-only **Configuration** tab on the installation page for platform administrators: the schema's
   agent type and version, the saved version with its values (secrets as "Set (hidden)"), the agent's report, local
   overrides, and problems when the saved values no longer fit the schema. The editor is phase 3.
-- **Not built yet**: the API address in enrollment codes (phase 4).
+- **Not built in phase 1**: the API address in enrollment codes (phase 4).
 
 ## Goal
 

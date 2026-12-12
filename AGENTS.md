@@ -213,4 +213,4 @@ var app = builder.Build();
 await app.RunAsync();
 ```
 
-The agent's ID is injected as the `AgentId` header on every outbound message so downstream processors can correlate events to a specific installation. Deployed agents set `Agent:ApiUrl` and `Agent:EnrollmentCode` and get their ID and short-lived Service Bus tokens from the Timing API ([agent enrollment](README.md#agent-enrollment-and-tokens)); local development and tests use static mode, `VELOTIME_AGENT` plus `ConnectionStrings__MessageBus`.
+The agent's ID is injected as the `AgentId` header on every outbound message so downstream processors can correlate events to a specific installation. Deployed agents set only `Agent:AgentId` and `Agent:EnrollmentCode` (the code carries the API address) and get short-lived Service Bus tokens and their settings from the Timing API ([agent enrollment](README.md#agent-enrollment-and-tokens)); local development and tests use static mode, `VELOTIME_AGENT` plus `ConnectionStrings__MessageBus`.

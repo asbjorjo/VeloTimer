@@ -28,6 +28,7 @@ public class AgentDbContext : DbContext
             e.Property(x => x.AgentId).HasMaxLength(50);
             e.Property(x => x.AgentSecret).HasMaxLength(128);
             e.Property(x => x.EnrollmentCodeHash).HasMaxLength(64);
+            e.Property(x => x.ApiUrl).HasMaxLength(2048);
             e.Property(x => x.FullyQualifiedNamespace).HasMaxLength(256);
             e.Property(x => x.AgentTopic).HasMaxLength(260);
             e.Property(x => x.ControlTopic).HasMaxLength(260);

@@ -1147,9 +1147,12 @@ the [agent onboarding runbook](docs/agent-onboarding.md); the design is in
 [agent-onboarding-plan.md](docs/agent-onboarding-plan.md). The Timing API trades the one-time enrollment code
 for a long-lived agent secret and the secret for one-hour Service Bus SAS tokens:
 
-- `POST /api/timing/agents/enroll` with `{ "enrollmentCode": "VT-…" }` returns the agent ID, the agent secret
+- `POST /api/timing/agents/enroll` with `{ "enrollmentCode": "…" }` returns the agent ID, the agent secret
   (once), the namespace and the topic and subscription names. A code works once and for 48 hours; a new code
-  replaces the agent secret when it is used.
+  replaces the agent secret when it is used. Codes are `VT1.<base64url API root>.<secret>` when the Timing API has
+  `Agents:EnrollmentApiUrl` (chart `module-timing-api.agents.enrollmentApiUrl`; "In-cluster agent" codes use
+  `Agents:InternalApiUrl`, default `http://module-timing-api/`), so the agent learns where to enroll from the code;
+  the route accepts the whole code or only its secret. Without the setting, codes are bare `VT-…` secrets.
 - `POST /api/timing/agents/token` with `Authorization: Bearer <agent secret>` returns a **send** token for
   `velotime-agent` and a **listen** token for `velotime-agent-control/subscriptions/<agentId>`.
 
@@ -1162,14 +1165,17 @@ answers 503. Rotating a rule's key is the emergency stop: open links close withi
 and agents recover on their next token request. Metrics: `velotime.module.timing.agent.enrollments`,
 `…agent.refused_credentials` (by endpoint and reason) and `…agent.tokens_issued`.
 
-On the agent side, `VeloTime.Agent` does this when `Agent:ApiUrl` (the API root, for example
-`https://api.veloti.me/`; environment `VELOTIME_Agent__ApiUrl`) and `Agent:EnrollmentCode` are set. It enrolls on
-first start and stores the result in `agent.identity` next to its outbox; later starts reuse it, and a different code
-enrolls again. A used or expired code stops start-up with a message to ask for a new code. Tokens are refreshed at
+On the agent side, `VeloTime.Agent` needs only `Agent:AgentId` and, on the first start, `Agent:EnrollmentCode`
+(environment `VELOTIME_Agent__AgentId` and `VELOTIME_Agent__EnrollmentCode`; `VELOTIME_AGENT` is an alias for the ID).
+It enrolls at the address in the code (only `https`, or `http` for localhost and cluster service names), checks that
+the code belongs to its agent ID, and stores the identity and the address in `agent.identity` next to its outbox; later
+starts reuse them, and a different code enrolls again. `Agent:ApiUrl` overrides the address (development, or codes
+without one). A used or expired code stops start-up with a message to ask for a new code. Tokens are refreshed at
 half-life with backoff capped at one minute; while they are missing or expired, messages wait in the outbox and the
 gauge `velotime.agent.token.expired` is 1. Publishing and the control consumer use separate buses, one token each,
-and no agent provisions topology (the Timing processor creates each control subscription). Without `Agent:ApiUrl` the agent runs in static mode on
-`ConnectionStrings__MessageBus` and `VELOTIME_AGENT`, as AppHost and the tests do.
+and no agent provisions topology (the Timing processor creates each control subscription). With
+`ConnectionStrings__MessageBus` and no enrollment settings the agent runs in static mode on that connection string and
+`VELOTIME_AGENT`, as AppHost and the tests do.
 
 #### Agent configuration
 

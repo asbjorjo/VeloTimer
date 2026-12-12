@@ -75,6 +75,11 @@ namespace VeloTime.Agent.Migrations
                         .HasColumnType("character varying(260)")
                         .HasColumnName("agent_topic");
 
+                    b.Property<string>("ApiUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("api_url");
+
                     b.Property<string>("ControlSubscription")
                         .IsRequired()
                         .HasMaxLength(50)

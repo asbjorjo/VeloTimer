@@ -144,19 +144,34 @@ public static class StartupExtensions
                 resource.AddAttributes([new KeyValuePair<string, object>(ServiceVersionAttribute, serviceVersion)]));
         }
 
-        var configuredAgentId = configuration.GetValue("VELOTIME_AGENT", string.Empty) ?? string.Empty;
+        // Agent:AgentId (VELOTIME_Agent__AgentId); VELOTIME_AGENT stays as an alias.
+        var configuredAgentId = agentSettings.AgentId is { Length: > 0 } id ? id : configuration.GetValue("VELOTIME_AGENT", string.Empty) ?? string.Empty;
         AgentIdentity? identity = null;
         RemoteConfigurationProvider? remote = null;
+        Uri? apiUrl = null;
         string agentId;
-        if (!string.IsNullOrWhiteSpace(agentSettings.ApiUrl))
+        // Static mode (tests and local development) is a Service Bus connection string without enrollment settings.
+        // Everything else is enrolled mode: a first start needs Agent:EnrollmentCode, later starts reuse the stored identity.
+        var staticMode = !string.IsNullOrWhiteSpace(configuration.GetConnectionString(MessageBusOptions.ConnectionStringProperty))
+            && string.IsNullOrWhiteSpace(agentSettings.ApiUrl) && string.IsNullOrWhiteSpace(agentSettings.EnrollmentCode);
+        if (!staticMode)
         {
-            // Enrolled mode (docs/agent-onboarding-plan.md, section 5): the agent ID and Service Bus entities come from
-            // enrollment, and the bus connects with short-lived tokens instead of a connection string.
+            // Enrolled mode (docs/agent-onboarding-plan.md, section 5, and docs/agent-remote-configuration-plan.md,
+            // section 1): only the agent ID and the enrollment code are local. The code carries the API address; the
+            // Service Bus entities come from enrollment, and the bus connects with short-lived tokens.
+            if (configuredAgentId.Length == 0)
+                throw new ArgumentException(
+                    "Set Agent:AgentId (VELOTIME_Agent__AgentId) to the installation's agent ID and, on the first start, Agent:EnrollmentCode " +
+                    "(VELOTIME_Agent__EnrollmentCode) to the code from Admin → Timing installations → Agent access. Tests and local " +
+                    "development can use static mode instead: VELOTIME_AGENT and ConnectionStrings:MessageBus.");
             identity = (enroll ?? EnrollAtStartup)(configuration, agentSettings);
             agentId = identity.AgentId;
-            if (configuredAgentId.Length > 0 && configuredAgentId != agentId)
+            if (configuredAgentId != agentId)
                 throw new InvalidOperationException(
-                    $"VELOTIME_AGENT is {configuredAgentId}, but the enrollment code belongs to agent {agentId}. Use the code issued for {configuredAgentId}, or remove VELOTIME_AGENT.");
+                    $"Agent:AgentId is {configuredAgentId}, but the enrollment code belongs to agent {agentId}. Use the code issued for {configuredAgentId}.");
+            apiUrl = identity.ApiUrl is { } stored ? new Uri(stored)
+                : !string.IsNullOrWhiteSpace(agentSettings.ApiUrl) ? new Uri(agentSettings.ApiUrl.EndsWith('/') ? agentSettings.ApiUrl : agentSettings.ApiUrl + "/")
+                : throw new InvalidOperationException($"Agent {agentId} has no API address. Set Agent:ApiUrl or enroll with a new code.");
 
             // The configuration from the platform (or the cached copy) goes in before anything below reads settings.
             loadConfiguration ??= enroll is null ? LoadConfigurationAtStartup : (_, _, _) => [];
@@ -184,7 +199,8 @@ public static class StartupExtensions
             if (agentId == string.Empty)
             {
                 throw new ArgumentException(
-                    "Set Agent:ApiUrl and Agent:EnrollmentCode to enroll the agent, or VELOTIME_AGENT and ConnectionStrings:MessageBus for static mode.");
+                    "Static mode (ConnectionStrings:MessageBus) needs VELOTIME_AGENT or Agent:AgentId. Deployed agents set Agent:AgentId " +
+                    "and Agent:EnrollmentCode instead.");
             }
         }
 
@@ -212,11 +228,11 @@ public static class StartupExtensions
         if (identity is not null)
         {
             services.AddSingleton(identity);
-            services.AddSingleton(_ => new AgentEnrollmentClient(CreateApiClient(agentSettings.ApiUrl!)));
+            services.AddSingleton(_ => new AgentEnrollmentClient(CreateApiClient(apiUrl!)));
             services.AddSingleton(remote!);
             services.AddSingleton(new AgentConfigurationGate());
             services.AddSingleton<IAgentConfigurationGate>(provider => provider.GetRequiredService<AgentConfigurationGate>());
-            services.AddSingleton(_ => new AgentConfigurationClient(CreateApiClient(agentSettings.ApiUrl!)));
+            services.AddSingleton(_ => new AgentConfigurationClient(CreateApiClient(apiUrl!)));
             services.AddSingleton(provider => new AgentConfigurationCache(
                 () => provider.GetRequiredService<IDbContextFactory<AgentDbContext>>().CreateDbContext(), identity.AgentSecret,
                 provider.GetRequiredService<TimeProvider>()));
@@ -406,10 +422,10 @@ public static class StartupExtensions
         options.UseSnakeCaseNamingConvention();
     }
 
-    private static HttpClient CreateApiClient(string apiUrl) =>
+    private static HttpClient CreateApiClient(Uri apiUrl) =>
         new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
         {
-            BaseAddress = new Uri(apiUrl.EndsWith('/') ? apiUrl : apiUrl + "/"),
+            BaseAddress = apiUrl,
             Timeout = TimeSpan.FromSeconds(30)
         };
 
@@ -427,10 +443,11 @@ public static class StartupExtensions
         using (var db = new AgentDbContext(dbOptions.Options)) db.Database.Migrate();
 
         using var loggers = LoggerFactory.Create(logging => logging.AddSimpleConsole());
-        using var http = CreateApiClient(options.ApiUrl!);
-        var enrollment = new AgentEnrollment(new AgentIdentityStore(() => new AgentDbContext(dbOptions.Options)),
-            new AgentEnrollmentClient(http), TimeProvider.System, loggers.CreateLogger("VeloTime.Agent.Enrollment"));
-        return enrollment.EnsureEnrolledAsync(options.EnrollmentCode, CancellationToken.None).GetAwaiter().GetResult();
+        var store = new AgentIdentityStore(() => new AgentDbContext(dbOptions.Options));
+        var apiUrl = AgentEnrollment.ResolveApiUrl(store.GetAsync(CancellationToken.None).GetAwaiter().GetResult(), options.EnrollmentCode, options.ApiUrl);
+        using var http = CreateApiClient(apiUrl);
+        var enrollment = new AgentEnrollment(store, new AgentEnrollmentClient(http), TimeProvider.System, loggers.CreateLogger("VeloTime.Agent.Enrollment"));
+        return enrollment.EnsureEnrolledAsync(options.EnrollmentCode, CancellationToken.None, apiUrl).GetAwaiter().GetResult();
     }
 
     /// <summary>
@@ -447,7 +464,7 @@ public static class StartupExtensions
         var logger = loggers.CreateLogger("VeloTime.Agent.Configuration");
         try
         {
-            using var http = CreateApiClient(options.ApiUrl!);
+            using var http = CreateApiClient(new Uri(identity.ApiUrl ?? options.ApiUrl!));
             http.Timeout = TimeSpan.FromSeconds(5);
             var fetched = new AgentConfigurationClient(http).GetAsync(identity.AgentSecret, null, CancellationToken.None).GetAwaiter().GetResult();
             logger.LogInformation("The platform has configuration version {Version}.", fetched?.Version ?? 0);

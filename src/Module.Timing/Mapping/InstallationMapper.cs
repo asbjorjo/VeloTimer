@@ -27,7 +27,8 @@ public static class InstallationMapper
     {
         AgentId = issued.AgentId,
         Code = issued.Code,
-        ExpiresAtUtc = issued.ExpiresAtUtc
+        ExpiresAtUtc = issued.ExpiresAtUtc,
+        ApiUrl = issued.ApiUrl?.AbsoluteUri
     };
 
     /// <summary>The latest agent capability report, or null when the agent never sent one.</summary>

@@ -352,6 +352,7 @@ public sealed class AgentRemoteConfigurationTests
         var settings = new Dictionary<string, string?>
         {
             ["ConnectionStrings:AgentDb"] = "Host=localhost;Database=agent;Username=test;Password=test",
+            ["Agent:AgentId"] = "agent-a",
             ["Agent:ApiUrl"] = "http://timing.invalid/",
             ["Agent:Replay:AgentStoreEnabled"] = "false"
         };

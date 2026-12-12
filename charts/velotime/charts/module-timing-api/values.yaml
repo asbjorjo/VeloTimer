@@ -16,6 +16,12 @@ secrets:
   # With existingSecret, add ConnectionStrings__AgentTokenSend and ConnectionStrings__AgentTokenListen to it instead.
   AgentTokenSend: ""
   AgentTokenListen: ""
+# Addresses put into agent enrollment codes (docs/agent-remote-configuration-plan.md, section 1): the public API root
+# for agents outside the cluster (e.g. https://api.veloti.me/; empty issues bare codes, and agents then need
+# Agent:ApiUrl), and the cluster-internal root for "In-cluster agent" codes (the legacy agent).
+agents:
+  enrollmentApiUrl: ""
+  internalApiUrl: http://module-timing-api/
 image:
   tag: 3.0.0.alpha.11
   pullPolicy: Always

@@ -13,24 +13,29 @@ an unknown, pending or revoked agent are dead-lettered on the `timing` and `infr
 1. **Register the installation.** Admin → Timing installations → New. Choose the agent ID (lowercase letters,
    digits and dashes, for example `x2-sola`); it names the agent's control subscription and cannot be changed later.
    Pick the timing system and, if known, the facility. The installation starts as **Waiting for enrollment**.
-2. **Issue a code.** Open the installation → **Agent access** → **New enrollment code**. Copy the code
-   (`VT-XXXXX-XXXXX-XXXXX-XXXXX`); it is shown once and works once, for 48 hours.
-3. **Send the operator the code and the API address.** Read it out or send it; case, spaces and dashes don't matter.
-4. **Configure the agent** (environment variables, or the same keys in `appsettings.json`):
+2. **Issue a code.** Open the installation → **Agent access** → **New enrollment code**. The code
+   (`VT1.<API address>.<secret>`, for example `VT1.aHR0cHM6Ly9hcGkudmVsb3RpLm1lLw.ABCDE-FGHIJ-KLMNO-PQRS2`) carries
+   the address of the environment it was issued in; it is shown once and works once, for 48 hours. Tick **In-cluster
+   agent** first for an agent that runs in the VeloTime cluster.
+3. **Set the agent's settings.** Give the installation its expected **Agent type** on the installation form (until the
+   agent reports, its type's settings come from another agent of the type), then fill in the **Configuration** tab.
+   This can also wait until the agent has started: it enrolls and then waits for a saved version.
+4. **Configure the agent.** Admin shows the two lines to paste (environment variables, or the same keys in
+   `appsettings.json`); nothing else is local apart from the agent's own database:
 
    ```text
-   VELOTIME_Agent__ApiUrl=https://api.veloti.me/          # development: https://api.development.veloti.me/
-   VELOTIME_Agent__EnrollmentCode=VT-ABCDE-FGHIJ-KLMNO-PQRS2
+   VELOTIME_Agent__AgentId=x2-sola
+   VELOTIME_Agent__EnrollmentCode=VT1.aHR0cHM6Ly9hcGkudmVsb3RpLm1lLw.ABCDE-FGHIJ-KLMNO-PQRS2
    ```
 
-   Leave `ConnectionStrings__MessageBus` unset. `VELOTIME_AGENT` is optional; if set it must equal the agent ID.
-5. **Start the agent.** It enrolls, stores its identity and secret in its own database (`agent.identity`, next to the
-   outbox) and fetches one-hour Service Bus tokens. The installation turns **Enrolled**, and within 30 seconds the
+   Leave `ConnectionStrings__MessageBus` unset. The agent checks that the code belongs to its agent ID.
+5. **Start the agent.** It enrolls, stores its identity, secret and the API address in its own database
+   (`agent.identity`, next to the outbox), fetches one-hour Service Bus tokens and its configuration. The installation turns **Enrolled**, and within 30 seconds the
    Timing processor creates its control subscription. The Agent access tab shows when the agent last fetched tokens;
    the installation page shows its capability report once it has sent one.
 
 If start-up stops with "Enrollment failed: … Ask the administrator for a new code", the code is wrong, used or older
-than 48 hours: issue a new one (step 2).
+than 48 hours: issue a new one (step 2). "…is not https" means the code was altered or copied incompletely.
 
 ## Re-install or move an agent
 
@@ -59,17 +64,26 @@ tokens on their own once the Timing API has the new keys; their secrets stay val
 
 ## In-cluster agents
 
-The legacy migration agent (`velotimer-v1`) enrolls like any other. The `velotime-migration` chart points it at
-`http://module-timing-api/`; its code goes in the vault secret `velotime-agent-legacy-enrollment-code`. Its identity
-lives in its agent schema in `velotimedb`, so restarts need no new code; dropping that schema does.
+The legacy migration agent (`velotimer-v1`) enrolls like any other, with an **In-cluster agent** code (it carries
+`http://module-timing-api/`); the code goes in the vault secret `velotime-agent-legacy-enrollment-code`. The chart sets
+the agent ID (and, for now, `apiUrl`, which carries an agent enrolled with a bare code over); the v1 database, track
+and cut-over are on its Configuration tab. Its identity lives in its agent
+schema in `velotimedb`, so restarts need no new code; dropping that schema does.
+
+## Agents enrolled before codes carried the address
+
+An agent enrolled with a bare `VT-…` code has no stored address. Either give it `VELOTIME_Agent__ApiUrl` for one start
+(it stores the address, then the setting can go), or issue a new code and enroll it again.
 
 ## Agents not built on the library
 
-Two HTTP calls, then plain Service Bus with SAS tokens:
+Two HTTP calls, then plain Service Bus with SAS tokens, and optionally the settings calls:
 
-1. `POST {api}/api/timing/agents/enroll` with `{"enrollmentCode": "VT-…"}` returns `agentId`, `agentSecret`,
-   `fullyQualifiedNamespace`, `agentTopic`, `controlTopic` and `controlSubscription`. Store the secret; it is returned
-   once. 401 means the code was refused.
+1. Split a `VT1.` code at its dots: the middle part is the API root in base64url without padding (`{api}` below),
+   the last part the secret. Refuse an address that is not `https` unless it is localhost or a dotless cluster host.
+   `POST {api}/api/timing/agents/enroll` with `{"enrollmentCode": "<secret>"}` (the whole code works too) returns
+   `agentId`, `agentSecret`, `fullyQualifiedNamespace`, `agentTopic`, `controlTopic` and `controlSubscription`.
+   Store the secret and the address; the secret is returned once. 401 means the code was refused.
 2. `POST {api}/api/timing/agents/token` with `Authorization: Bearer <agentSecret>` returns `send` and `listen`, each a
    `token` and `expiresAtUtc`. Use `send` for `agentTopic` and `listen` for `controlTopic`/`controlSubscription`
    (for example `new ServiceBusClient(namespace, new AzureSasCredential(token))`, one client per token). Fetch new
@@ -77,3 +91,13 @@ Two HTTP calls, then plain Service Bus with SAS tokens:
    service is not configured; retry. 429: slow down.
 3. Set the application properties `AgentId` (the enrolled ID) and `MessageName` (the message type name) on every
    message, as the library does. Don't create or change subscriptions; listen-only tokens can't.
+4. **Settings** (optional, [agent-remote-configuration-plan.md](agent-remote-configuration-plan.md)), with the agent
+   secret as bearer: `PUT {api}/api/timing/agents/configuration/schema` with the agent's settings schema
+   (`AgentConfigurationSchemaReportV1`: agent type, version and one JSON Schema object per section, in the subset
+   the plan describes; 422 lists what is outside it); `GET {api}/api/timing/agents/configuration` for the latest
+   saved version (`AgentConfigurationV1`: version and values per section, secrets in clear; send `If-None-Match` with
+   the last `ETag` to get 304; version 0 while nothing is saved; 503 while Timing cannot decrypt secrets); `POST
+   {api}/api/timing/agents/configuration/status` with `AgentConfigurationStatusV1` (`Applied`, `Rejected` with errors,
+   `RestartPending` or `WaitingForConfiguration`, plus any keys a local source overrides). Fetch again on
+   `ConfigurationChangedV1` from the control subscription (report control protocol 2 or later in the capability
+   report) and every few minutes.

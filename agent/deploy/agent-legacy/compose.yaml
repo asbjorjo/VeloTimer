@@ -1,7 +1,7 @@
 # Standalone VeloTimer v1 migration agent (installation velotimer-v1) with its own agent store database.
 # See README.md in this folder and docs/legacy-statistics-migration-plan.md#running-the-migration.
 #
-#   cp .env.example .env   # fill in the connection strings
+#   cp .env.example .env   # fill in the enrollment code and a store password
 #   docker login ghcr.io   # the image is private
 #   docker compose up -d
 #
@@ -25,27 +25,19 @@ services:
       retries: 12
 
   agent-legacy:
-    image: ghcr.io/asbjorjo/velotime-agent-legacy:${AGENT_TAG:-2.1.0-alpha.88}
+    image: ghcr.io/asbjorjo/velotime-agent-legacy:${AGENT_TAG:?set AGENT_TAG in .env to an agent release with remote configuration}
     restart: unless-stopped
     depends_on:
       agent-db:
         condition: service_healthy
     environment:
-      # Must stay velotimer-v1: Timing keys the installation and its timing points on it. The agent checks that the
-      # enrollment code belongs to this ID.
-      VELOTIME_AGENT: velotimer-v1
-      Legacy__TrackSlug: ${LEGACY_TRACK_SLUG:-sola-arena}
-      Legacy__CutoverUtc: ${LEGACY_CUTOVER_UTC:-}
-      ConnectionStrings__velotimerdb: ${VELOTIMER_V1_DB:?set VELOTIMER_V1_DB in .env}
+      # Only the agent ID and the enrollment code are local (docs/agent-remote-configuration-plan.md, section 1). The
+      # code carries the API address; the v1 database, track, cut-over and replay tuning are set on the agent's
+      # Configuration tab in Admin once it has enrolled. Must stay velotimer-v1: Timing keys the installation and its
+      # timing points on it, and the agent checks that the code belongs to it.
+      VELOTIME_Agent__AgentId: velotimer-v1
+      VELOTIME_Agent__EnrollmentCode: ${ENROLLMENT_CODE:-}
       ConnectionStrings__AgentDb: Host=agent-db;Port=5432;Database=agent;Username=agent;Password=${AGENT_DB_PASSWORD}
-      # Enrollment (docs/agent-onboarding-plan.md): the agent trades the code for its own secret on first start and
-      # keeps it in the agent store, then fetches short-lived Service Bus tokens from the Timing API.
-      Agent__ApiUrl: ${VELOTIME_API_URL:?set VELOTIME_API_URL in .env}
-      Agent__EnrollmentCode: ${ENROLLMENT_CODE:-}
-      # Replay tuning; the defaults are in agent/src/Agent.Legacy/LegacyOptions.cs (LegacyDefaults).
-      Agent__Replay__ChunkSize: ${REPLAY_CHUNK_SIZE:-500}
-      Agent__Replay__ChunkPause: ${REPLAY_CHUNK_PAUSE:-00:00:00.100}
-      Logging__LogLevel__Default: ${LOG_LEVEL:-Information}
 
 volumes:
   agent-db:
