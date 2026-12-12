@@ -1,6 +1,6 @@
 # Plan: remote configuration for timing agents
 
-Status: proposed 2026-12-12, waiting for the owner's answers to the [open questions](#open-questions).
+Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-decisions-owner-2026-12-12)); not built yet.
 
 ## Goal
 
@@ -41,9 +41,10 @@ agent's own logs.
 
 ## Recommendation in short
 
-1. **Local configuration shrinks to the bootstrap set**: `Agent:AgentId` and `Agent:EnrollmentCode`. `Agent:ApiUrl`
-   defaults to production and is set only for development; `ConnectionStrings:AgentDb` is part of the agent's
-   packaging (container or compose file), not something an operator types.
+1. **Local configuration shrinks to the bootstrap set**: `Agent:AgentId` and `Agent:EnrollmentCode`. The
+   enrollment code carries the API address, so no environment needs `Agent:ApiUrl`;
+   `ConnectionStrings:AgentDb` is part of the agent's packaging (container or compose file), not something an
+   operator types.
 2. **Each agent describes its own settings** with a JSON Schema generated from its options classes, and sends it to
    Timing after enrollment. The library's shared settings use the same mechanism with a schema the library owns.
    The platform needs no release to support a new agent type or a new setting.
@@ -66,8 +67,8 @@ No new topic, subscription or topology rule: the change hint rides the existing 
 | Setting | Environment | Required | Notes |
 | --- | --- | --- | --- |
 | `Agent:AgentId` | `VELOTIME_Agent__AgentId` (`VELOTIME_AGENT` stays as an alias) | yes | Must equal the installation the code belongs to; enrollment and every later request check it. |
-| `Agent:EnrollmentCode` | `VELOTIME_Agent__EnrollmentCode` | first start | As today: ignored while it matches the stored identity, a new code re-enrolls. |
-| `Agent:ApiUrl` | `VELOTIME_Agent__ApiUrl` | no | Defaults to `https://api.veloti.me/`. Development and in-cluster agents set it. |
+| `Agent:EnrollmentCode` | `VELOTIME_Agent__EnrollmentCode` | first start | Carries the API address (below). As today: ignored while it matches the stored identity, a new code re-enrolls. |
+| `Agent:ApiUrl` | `VELOTIME_Agent__ApiUrl` | no | Override only, for an agent that must use another address than the one in the code (none planned). |
 | `ConnectionStrings:AgentDb` | | packaging | The local outbox and identity store (PostgreSQL; SlimMessageBus has no SQLite outbox). The agent's compose file or chart sets it. |
 
 Static mode (`ConnectionStrings:MessageBus`, no API) stays for unit tests only. AppHost's dummy agent moves to
@@ -75,6 +76,25 @@ enrolled mode against the local Timing API with a code Bootstrap seeds, so local
 configuration end to end.
 
 A bootstrap setting can never come from the platform: the agent needs it to reach the platform.
+
+**The API address travels in the enrollment code.** The code Admin shows becomes
+`VT1.<base64url of the API root>.<secret>`, where the secret is today's 20 base32 characters (100 bits, hashed at
+rest, one use, 48 hours). For example `VT1.aHR0cHM6Ly9hcGkudmVsb3RpLm1lLw.ABCDE-FGHIJ-KLMNO-PQRS2` for
+`https://api.veloti.me/`.
+
+- Timing builds the prefix from a per-environment setting, `Agents:EnrollmentApiUrl` (production
+  `https://api.veloti.me/`, development `https://api.development.veloti.me/`, AppHost the local Timing API). The
+  `velotime-migration` chart's in-cluster legacy agent gets codes with the cluster-internal address: Admin offers
+  "In-cluster agent" on the code dialog, which uses `Agents:InternalApiUrl` (`http://module-timing-api/`).
+- The agent splits the code, decodes the address, enrolls there, and stores the address in `agent.identity` next to
+  the secret, so later starts and token, configuration and status calls use it without the code. Only the secret
+  part is sent and hashed; `POST /agents/enroll` still accepts a bare secret, so agents not built on the library
+  can ignore the prefix.
+- The agent refuses an address that is not `https`, unless its host is `localhost` or has no dots (a cluster
+  service name), so a mistyped or altered code cannot send the agent secret in clear text.
+- The address is not secret; the code stays one value to copy. It is too long to read out over the phone, so the
+  code dialog keeps the copy button and adds the operator's two lines (`VELOTIME_Agent__AgentId=…`,
+  `VELOTIME_Agent__EnrollmentCode=…`) ready to paste. `Agent:ApiUrl`, if set, wins over the code (development only).
 
 ### 2. Describing settings: agent-reported schemas
 
@@ -221,6 +241,8 @@ used"). `appsettings.json` and code defaults sit below the remote layer and act 
   agent library and by `Module.Timing.Api` (and so in `api/VeloTime.Module.Timing.Api.json` for agents not built on
   the library).
 - Control message `ConfigurationChangedV1` in `Messages/Control`.
+- `EnrollmentCodeFormat`: the `VT1.` prefix, the parser that splits address and secret, and the address rule (https,
+  or `localhost` / a dotless cluster host), so Timing and every agent read codes the same way.
 - `AgentControl.ProtocolVersion` becomes 2; agents report it in `AgentCapabilitiesV1` as today, and Timing sends
   `ConfigurationChangedV1` only to agents on protocol 2 or later.
 
@@ -230,7 +252,8 @@ The schema generator, provider and `AddAgentSettings` are library code in `agent
 
 | Setting | After |
 | --- | --- |
-| `Agent:ApiUrl`, `Agent:AgentId`, `Agent:EnrollmentCode`, `ConnectionStrings:AgentDb` | local |
+| `Agent:AgentId`, `Agent:EnrollmentCode` (with the API address), `ConnectionStrings:AgentDb` | local |
+| `Agent:ApiUrl` | from the enrollment code, stored in `agent.identity`; local override for development only |
 | `Agent:AgentType`, `Agent:AgentVersion` | code (the agent knows what it is) |
 | `Agent:ReportCapabilities`, `Agent:ReportRetryDelay`, `Agent:Replay:*`, `MessageBus:Outbox*`, logging levels, configuration poll interval | remote, section `agent` |
 | `Legacy:*`, `ConnectionStrings:velotimerdb` | remote, section `legacy` (connection string as a secret) |
@@ -239,7 +262,7 @@ The schema generator, provider and `AddAgentSettings` are library code in `agent
 | `ConnectionStrings:MessageBus`, `MessageBus:TopicName`, `ControlTopicName` | static mode (tests) only |
 | `OTEL_*` exporter settings | local for now (they configure the host before configuration can be fetched) |
 
-In the cluster the legacy agent's chart keeps only `Agent__ApiUrl`, `Agent__AgentId` and the enrollment code;
+In the cluster the legacy agent's chart keeps only `Agent__AgentId` and the enrollment code (an in-cluster code);
 `velotimerdb`, `CutoverUtc` and the rest move into its Configuration tab (velotime-infra drops the Key Vault entry
 after cut-over). `LegacyDefaults` becomes the options classes' own defaults.
 
@@ -263,7 +286,8 @@ after cut-over). `LegacyDefaults` becomes the options classes' own defaults.
    to remote settings. Agent release.
 3. **Admin editor**: Configuration tab, schema-rendered form, secrets, history and restore, needs-attention flag,
    agent type at registration.
-4. **Cut-over**: `Agent:AgentId` required in enrolled mode, `ApiUrl` default, AppHost dummy enrolled with a
+4. **Cut-over**: `Agent:AgentId` required in enrolled mode, the API address in enrollment codes (Timing
+   `Agents:EnrollmentApiUrl`/`InternalApiUrl`, agent decoding and storing it), AppHost dummy enrolled with a
    Bootstrap code, chart and velotime-infra trimmed to the bootstrap set, runbook and app developer guide updated
    (including the HTTP contract for agents not built on the library). Owner: move `x2-sola-dev` and the external
    X2/P3 agents to `AddAgentSettings` and the new library version.
@@ -274,30 +298,22 @@ after cut-over). `LegacyDefaults` becomes the options classes' own defaults.
   dummy schemas are snapshot-tested.
 - Timing: validation on save, unknown keys, required secrets, schema change marks needs-attention, secrets never in
   admin responses, version and ETag handling, only the agent's own configuration is served, revoked agents get 401.
+- Enrollment code: round trip of address and secret, bare secrets still accepted, `http` refused outside
+  localhost and cluster hosts, address stored and reused on restart.
 - Agent: provider mapping and reload, rejected version keeps the previous one, restart-required exits with 75 after
   the safe point, cached start when the API is down, waiting state with no cache, local overrides reported.
 - PostgreSQL integration for the new Timing tables and the agent cache table.
 
-## Open questions
+## Confirmed decisions (owner, 2026-12-12)
 
-Each has a recommendation; the plan above assumes it.
-
-1. **Where are setting definitions owned?** (a) *Recommended:* each agent reports a schema generated from its
-   options classes; the platform renders and validates against it, so new agent types and settings need no platform
-   release. (b) The platform defines each agent type's settings in `Agent.Interface`; stronger typing in Admin, but
-   every X2/P3 setting change becomes a platform release, against the point of the separate agent train.
-2. **Can a local setting still override the platform?** (a) *Recommended:* environment variables and command line
-   win, and the agent reports which keys are overridden so Admin shows it. (b) Remote only; local values beyond the
-   bootstrap set are ignored. Stricter, but no way to force a value on a venue PC when the platform is down.
-3. **Settings that cannot change live** (a decoder connection, a database connection string): (a) *Recommended:*
-   the agent restarts itself at a safe point and relies on its service manager to start it again. (b) The agent
-   reports "restart needed" and someone restarts it by hand.
-4. **Who may edit agent configuration?** (a) *Recommended:* platform administrators only (`AccessPolicies.Installations`,
-   as today), since settings include database connection strings and decoder credentials. (b) Facility
-   administrators too, for installations assigned to their facility.
-5. **API address**: (a) *Recommended:* built in as `https://api.veloti.me/`, set only for development and in-cluster
-   agents, so an operator types just the ID and the code. (b) Encode the environment in the code (for example
-   `VTD-` for development) so even development needs no URL. (c) Keep `ApiUrl` required.
+1. **Setting definitions** are owned by the agents: each reports a schema generated from its options classes, and
+   the platform renders and validates against it.
+2. **Local overrides**: environment variables and the command line win over remote values, and the agent reports
+   which keys are overridden so Admin shows them.
+3. **Restart-required settings**: the agent restarts itself at a safe point and relies on its service manager.
+4. **Editing** is for platform administrators only (`AccessPolicies.Installations`).
+5. **API address**: encoded in the enrollment code (section 1), so no agent needs `Agent:ApiUrl`. Recommended was a
+   built-in production default; the owner chose the code.
 
 Not planned now, can follow: shared defaults per agent type or facility (few venues today), pushing the decoder's loop
 layout from the platform instead of the agent reporting it, and remote `OTEL_*` settings.
