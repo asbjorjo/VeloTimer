@@ -288,7 +288,7 @@ public sealed class AgentConfigurationEndpointTests(TimingApiFactory factory) : 
         using var admin = factory.CreateClient();
         using var agent = AgentClient("10.1.0.6");
         var (installation, secret) = await EnrolledAgentAsync(admin, agent, "grouped-config-agent");
-        JsonElement Schema(bool withPassword, int passwordMinLength = 1)
+        JsonElement Schema(bool withPassword, int passwordMinLength = 1, bool labelSecret = false)
         {
             var decoder = new Dictionary<string, object> { ["host"] = new { type = "string" } };
             if (withPassword)
@@ -305,13 +305,14 @@ public sealed class AgentConfigurationEndpointTests(TimingApiFactory factory) : 
                     ["note"] = new Dictionary<string, object> { ["type"] = new[] { "string", "null" } },
                     ["tags"] = new Dictionary<string, object> { ["type"] = "array", ["items"] = new { type = new[] { "string", "null" } } },
                     ["mode"] = new Dictionary<string, object> { ["type"] = new[] { "string", "null" }, ["enum"] = new[] { "Fast", "Slow" } },
-                    ["count"] = new Dictionary<string, object> { ["type"] = "integer", ["maximum"] = 9007199254740992 }
+                    ["count"] = new Dictionary<string, object> { ["type"] = "integer", ["maximum"] = 9007199254740992 },
+                    ["label"] = new Dictionary<string, object> { ["type"] = "string", [AgentConfiguration.Keywords.Secret] = labelSecret }
                 },
                 ["required"] = new[] { "note" }
             });
         }
-        AgentConfigurationSchemaReportV1 X2Report(bool withPassword, int passwordMinLength = 1) =>
-            new() { AgentType = "X2", AgentVersion = "2.9.0", Sections = new() { ["x2"] = Schema(withPassword, passwordMinLength) } };
+        AgentConfigurationSchemaReportV1 X2Report(bool withPassword, int passwordMinLength = 1, bool labelSecret = false) =>
+            new() { AgentType = "X2", AgentVersion = "2.9.0", Sections = new() { ["x2"] = Schema(withPassword, passwordMinLength, labelSecret) } };
         Dictionary<string, JsonElement> Values(object x2) => new() { ["x2"] = JsonSerializer.SerializeToElement(x2) };
 
         Assert.Equal(HttpStatusCode.NoContent, (await ReportSchemaAsync(agent, secret, X2Report(true))).StatusCode);
@@ -323,6 +324,10 @@ public sealed class AgentConfigurationEndpointTests(TimingApiFactory factory) : 
         var wrongBody = await wrong.Content.ReadAsStringAsync();
         foreach (var expected in new[] { "x2.decoder: must be a group", "x2.mode: must be one of", "x2.count: at most" })
             Assert.Contains(expected, wrongBody);
+        var nullGroup = await SaveAsync(admin, installation.Id, Request(0, Values(new { decoder = (object?)null, note = "n" }),
+            Secret("x2.decoder.password", "pw")));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, nullGroup.StatusCode);
+        Assert.Contains("x2.decoder: a value is required", await nullGroup.Content.ReadAsStringAsync());
 
         // A required nullable set to null is present, and nullable array items accept null.
         var first = await SaveAsync(admin, installation.Id, Request(0,
@@ -362,6 +367,17 @@ public sealed class AgentConfigurationEndpointTests(TimingApiFactory factory) : 
         var delivered = await GetConfigurationAsync(agent, secret);
         Assert.False(delivered.Sections["x2"].GetProperty("decoder").TryGetProperty("password", out _));
         Assert.Empty((await GetAdminAsync(admin, installation.Id)).Problems);
+
+        // A setting that an upgrade makes secret is hidden from Admin, current and history, and flagged.
+        Assert.Equal(HttpStatusCode.OK, (await SaveAsync(admin, installation.Id,
+            Request(2, Values(new { decoder = new { host = "decoder" }, note = "n", label = "plain-value" })))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await ReportSchemaAsync(agent, secret, X2Report(false, labelSecret: true))).StatusCode);
+        var upgraded = await admin.GetStringAsync($"/api/timing/admin/installations/{installation.Id}/configuration");
+        var history = await admin.GetStringAsync($"/api/timing/admin/installations/{installation.Id}/configuration/versions");
+        Assert.DoesNotContain("plain-value", upgraded);
+        Assert.DoesNotContain("plain-value", history);
+        Assert.Contains((await GetAdminAsync(admin, installation.Id)).Problems,
+            p => p.StartsWith("x2.label: now a secret setting but saved in plain text", StringComparison.Ordinal));
     }
 
     [Fact]

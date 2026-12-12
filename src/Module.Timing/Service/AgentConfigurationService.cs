@@ -189,6 +189,8 @@ public sealed class AgentConfigurationService(TimingDbContext storage, AgentSecr
                 problems.Add($"Secret settings could not be checked: {exception.Message}");
             }
             problems.AddRange(Check(sections, WithSecrets(values, keptValues), kept));
+            problems.AddRange(PlainTextSecrets(sections, current.ValuesJson)
+                .Select(path => $"{path}: now a secret setting but saved in plain text; set it again as a secret."));
             problems.AddRange(current.SecretKeys.Where(path => !IsSecret(sections, path))
                 .Select(path => $"{path}: no longer a secret setting of this agent; the next save removes it."));
         }
@@ -204,7 +206,7 @@ public sealed class AgentConfigurationService(TimingDbContext storage, AgentSecr
                 ReportedByThisAgent = schema.Id == installation.ConfigurationSchemaId,
                 Sections = Sections(schema)
             },
-            Current = current is null ? null : ToDto(current),
+            Current = current is null ? null : ToDto(current, schema is null ? null : Sections(schema)),
             Status = status is null ? null : new AgentConfigurationStatusDTO
             {
                 Version = status.Version,
@@ -222,11 +224,14 @@ public sealed class AgentConfigurationService(TimingDbContext storage, AgentSecr
     /// <summary>Saved versions, newest first.</summary>
     public async Task<List<AgentConfigurationVersionDTO>> ListVersionsAsync(Guid installationId, int limit, CancellationToken cancellationToken)
     {
-        if (!await storage.Set<Installation>().AnyAsync(i => i.Id == installationId, cancellationToken)) throw new KeyNotFoundException();
+        var installation = await storage.Set<Installation>().AsNoTracking().SingleOrDefaultAsync(i => i.Id == installationId, cancellationToken)
+            ?? throw new KeyNotFoundException();
+        var schema = await SchemaForAsync(installation, cancellationToken);
+        var sections = schema is null ? null : Sections(schema);
         var versions = await storage.Set<AgentConfigurationVersion>().AsNoTracking()
             .Where(v => v.InstallationId == installationId).OrderByDescending(v => v.Version)
             .Take(Math.Clamp(limit, 1, 200)).ToListAsync(cancellationToken);
-        return versions.Select(ToDto).ToList();
+        return versions.Select(version => ToDto(version, sections)).ToList();
     }
 
     /// <summary>
@@ -353,7 +358,7 @@ public sealed class AgentConfigurationService(TimingDbContext storage, AgentSecr
         await transaction.CommitAsync(cancellationToken);
         _logger.LogInformation("Saved configuration version {Version} for agent {AgentId}; secrets changed: {Secrets}.",
             version.Version, installation.AgentId, version.ChangedSecretKeys);
-        return ToDto(version);
+        return ToDto(version, sections);
     }
 
     /// <summary>
@@ -429,13 +434,14 @@ public sealed class AgentConfigurationService(TimingDbContext storage, AgentSecr
         foreach (var (path, value) in secretValues)
         {
             var parts = path.Split('.');
-            if (!nodes.TryGetValue(parts[0], out var node) || node is null)
+            // Only absent keys get a new object; an explicit null stays, so validation rejects it.
+            if (!nodes.TryGetValue(parts[0], out var node))
                 nodes[parts[0]] = node = new JsonObject();
             if (node is not JsonObject current) continue;
             var blocked = false;
             foreach (var part in parts[1..^1])
             {
-                if (current[part] is null) current[part] = new JsonObject();
+                if (!current.ContainsKey(part)) current[part] = new JsonObject();
                 if (current[part] is not JsonObject next)
                 {
                     blocked = true;
@@ -461,14 +467,40 @@ public sealed class AgentConfigurationService(TimingDbContext storage, AgentSecr
         current[parts[^1]] = value;
     }
 
-    private static AgentConfigurationVersionDTO ToDto(AgentConfigurationVersion version) => new()
+    /// <summary>
+    /// Paths in <paramref name="valuesJson"/> that <paramref name="sections"/> mark secret: settings saved in plain text
+    /// before an agent upgrade made them secret.
+    /// </summary>
+    private static List<string> PlainTextSecrets(Dictionary<string, JsonElement>? sections, string valuesJson)
     {
-        Version = version.Version,
-        Values = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(version.ValuesJson, Json) ?? [],
-        SecretKeys = version.SecretKeys,
-        ChangedSecretKeys = version.ChangedSecretKeys,
-        CreatedAtUtc = version.CreatedAt,
-        CreatedByUserId = version.CreatedByUserId,
-        Comment = version.Comment
-    };
+        if (sections is null) return [];
+        var values = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(valuesJson, Json) ?? [];
+        return values.Where(section => section.Value.ValueKind == JsonValueKind.Object && sections.ContainsKey(section.Key))
+            .SelectMany(section => AgentConfigurationSchemaValidator.SecretKeys(sections[section.Key])
+                .Where(key => HasPath(section.Value, key)).Select(key => $"{section.Key}.{key}"))
+            .Order(StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>A version for Admin: settings the current schema marks secret are never shown, even if saved in plain text.</summary>
+    private static AgentConfigurationVersionDTO ToDto(AgentConfigurationVersion version, Dictionary<string, JsonElement>? sections)
+    {
+        var values = JsonNode.Parse(version.ValuesJson)?.AsObject() ?? new JsonObject();
+        foreach (var path in PlainTextSecrets(sections, version.ValuesJson))
+        {
+            var parts = path.Split('.');
+            var parent = values;
+            foreach (var part in parts[..^1]) parent = parent[part]!.AsObject();
+            parent.Remove(parts[^1]);
+        }
+        return new AgentConfigurationVersionDTO
+        {
+            Version = version.Version,
+            Values = values.ToDictionary(pair => pair.Key, pair => JsonSerializer.SerializeToElement(pair.Value, Json)),
+            SecretKeys = version.SecretKeys,
+            ChangedSecretKeys = version.ChangedSecretKeys,
+            CreatedAtUtc = version.CreatedAt,
+            CreatedByUserId = version.CreatedByUserId,
+            Comment = version.Comment
+        };
+    }
 }
