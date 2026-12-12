@@ -2113,6 +2113,8 @@
   <data name="AgentConfigurationRejected" xml:space="preserve"><value>Rejected</value></data>
   <data name="AgentConfigurationRestartPending" xml:space="preserve"><value>Restarting</value></data>
   <data name="AgentConfigurationWaiting" xml:space="preserve"><value>Waiting for configuration</value></data>
+  <data name="AgentConfigurationDiscard" xml:space="preserve"><value>Your configuration edits, including any new secret values, have not been saved.</value></data>
+  <data name="AgentConfigurationOlderNotShown" xml:space="preserve"><value>Older versions are not shown, so this version's changes can't be listed.</value></data>
   <data name="AgentConfigurationHistoryHelp" xml:space="preserve"><value>Saved versions, newest first, with what each changed. Restore loads an older version into the editor; save it to make it the new version. Secret settings keep their current values.</value></data>
   <data name="AgentConfigurationRestore" xml:space="preserve"><value>Restore</value></data>
   <data name="AgentConfigurationNoChanges" xml:space="preserve"><value>No settings changed.</value></data>

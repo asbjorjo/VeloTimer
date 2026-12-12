@@ -98,6 +98,7 @@ public sealed class AgentConfigurationPanelTests
             "startupRetry": { "type": "string", "format": "time-span" },
             "profile": { "type": "string", "enum": ["Cycling", "Skating"] },
             "level": { "type": "integer", "enum": [1, 2, 3] },
+            "flag": { "type": "boolean", "enum": [true, false] },
             "enabled": { "type": "boolean" },
             "hosts": { "type": "array", "items": { "type": "string" } },
             "source": {
@@ -144,7 +145,8 @@ public sealed class AgentConfigurationPanelTests
         Assert.Equal(AgentSettingKind.Duration, fields["legacy.startupRetry"].Kind);
         Assert.Equal(AgentSettingKind.Choice, fields["legacy.profile"].Kind);
         Assert.Equal(["Cycling", "Skating"], fields["legacy.profile"].Choices);
-        Assert.True(fields["legacy.level"].NumericChoices);
+        Assert.Equal(JsonValueKind.Number, fields["legacy.level"].ChoiceValues["2"].ValueKind);
+        Assert.Equal(JsonValueKind.True, fields["legacy.flag"].ChoiceValues["true"].ValueKind);
         Assert.Equal(AgentSettingKind.Boolean, fields["legacy.enabled"].Kind);
         Assert.Equal(AgentSettingKind.List, fields["legacy.hosts"].Kind);
         Assert.Equal("a\nb", fields["legacy.hosts"].Value);
@@ -167,9 +169,10 @@ public sealed class AgentConfigurationPanelTests
         var form = AgentConfigurationForm.From(Schema(), Version(3, new { trackSlug = "arena" }, secrets: ["legacy.connectionString"]));
         var fields = form.Fields.ToDictionary(f => f.Path);
         fields["legacy.pageSize"].Value = "2000";
-        fields["legacy.cutoverUtc"].Value = "2026-07-01 12:00";
+        fields["legacy.cutoverUtc"].Value = "2026-07-01 12:00:00.25";
         fields["legacy.startupRetry"].Value = "0:0:30";
         fields["legacy.level"].Value = "2";
+        fields["legacy.flag"].Value = "true";
         fields["legacy.enabled"].Value = "false";
         fields["legacy.hosts"].Value = "a\n\n b \n";
         fields["legacy.source.rate"].Value = "2,5";
@@ -186,17 +189,46 @@ public sealed class AgentConfigurationPanelTests
         var legacy = request.Values["legacy"];
         Assert.Equal("arena", legacy.GetProperty("trackSlug").GetString());
         Assert.Equal(2000, legacy.GetProperty("pageSize").GetInt32());
-        Assert.Equal("2026-07-01T12:00:00Z", legacy.GetProperty("cutoverUtc").GetString());
+        Assert.Equal("2026-07-01T12:00:00.25Z", legacy.GetProperty("cutoverUtc").GetString());
         Assert.Equal("00:00:30", legacy.GetProperty("startupRetry").GetString());
         Assert.Equal(JsonValueKind.Number, legacy.GetProperty("level").ValueKind);
+        Assert.Equal(JsonValueKind.True, legacy.GetProperty("flag").ValueKind);
         Assert.False(legacy.GetProperty("enabled").GetBoolean());
-        Assert.Equal(["a", "b"], legacy.GetProperty("hosts").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal(["a", " b "], legacy.GetProperty("hosts").EnumerateArray().Select(e => e.GetString()));
         Assert.Equal(2.5m, legacy.GetProperty("source").GetProperty("rate").GetDecimal());
         Assert.False(legacy.TryGetProperty("profile", out _));
         Assert.False(legacy.TryGetProperty("connectionString", out _));
         Assert.Equal(50, request.Values["agent"].GetProperty("replay").GetProperty("chunkSize").GetInt32());
         Assert.Equal(new Dictionary<string, string> { ["legacy.source.token"] = "s3cret" }, request.Secrets);
         Assert.Equal(["legacy.connectionString"], request.ClearSecrets);
+    }
+
+    [Fact]
+    public void Form_SendsUntouchedSettingsBackExactlyAsSaved_AndTracksEdits()
+    {
+        var saved = Version(4, new
+        {
+            trackSlug = " padded ",
+            cutoverUtc = (string?)null,
+            startupRetry = "",
+            hosts = new[] { "line\nbreak" },
+            source = new { rate = 1.50 }
+        });
+        var form = AgentConfigurationForm.From(Schema(), saved);
+        Assert.False(form.IsDirty);
+
+        var legacy = form.ToRequest(4)!.Values["legacy"];
+        Assert.Equal(" padded ", legacy.GetProperty("trackSlug").GetString());
+        Assert.Equal(JsonValueKind.Null, legacy.GetProperty("cutoverUtc").ValueKind);
+        Assert.Equal("", legacy.GetProperty("startupRetry").GetString());
+        Assert.Equal(["line\nbreak"], legacy.GetProperty("hosts").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal("1.5", legacy.GetProperty("source").GetProperty("rate").GetRawText());
+
+        form.Fields.Single(f => f.Path == "legacy.pageSize").Value = "2000";
+        Assert.True(form.IsDirty);
+        form.Fields.Single(f => f.Path == "legacy.pageSize").Value = "";
+        form.Fields.Single(f => f.Path == "legacy.connectionString").SecretAction = AgentSecretAction.Replace;
+        Assert.True(form.IsDirty);
     }
 
     [Fact]
@@ -299,6 +331,7 @@ public sealed class AgentConfigurationPanelTests
             services.AddTransient<MudLocalizer, LocalizedMudLocalizer>();
             services.AddSingleton<IJSRuntime, NoJavaScript>();
             services.AddSingleton<NavigationManager, TestNavigation>();
+            services.AddSingleton<UnsavedChangesTracker>();
             var service = DispatchProxy.Create<IInfrastructureAdministrationService, ConfigurationService>();
             ((ConfigurationService)(object)service).Configuration = configuration;
             services.AddSingleton(service);

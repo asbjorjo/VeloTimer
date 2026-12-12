@@ -1,9 +1,13 @@
 @inherits PresentationComponentBase
 @using VeloTime.Module.Timing.Interface.Data
 @inject IInfrastructureAdministrationService Service
+@inject UnsavedChangesTracker UnsavedChanges
+@inject IDialogService Dialogs
+@implements IDisposable
 
 @* The Configuration tab's editor (docs/agent-remote-configuration-plan.md, section 7): one group per section with the
    library's own settings last and collapsed, fields rendered from the agent's schema, secrets write-only. *@
+<NavigationLock ConfirmExternalNavigation="@Form.IsDirty" OnBeforeInternalNavigation="ConfirmNavigation" />
 <div data-testid="agent-configuration-editor">
     @if (Form.OtherErrors.Count > 0)
     {
@@ -57,6 +61,20 @@
 
     private bool _saving;
     private string? _error;
+    private IDisposable? _unsavedRegistration;
+
+    // Language switches and other in-app checks ask before dropping an edited configuration.
+    protected override void OnInitialized() => _unsavedRegistration = UnsavedChanges.Register(() => Form.IsDirty);
+
+    private async Task ConfirmNavigation(LocationChangingContext context)
+    {
+        if (Form.IsDirty && !await ConfirmDiscard()) context.PreventNavigation();
+    }
+
+    private async Task<bool> ConfirmDiscard() =>
+        await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["AgentConfigurationDiscard"], yesText: L["Discard"], cancelText: L["KeepEditingAction"]) == true;
+
+    public void Dispose() => _unsavedRegistration?.Dispose();
 
     private bool HasErrors(string section) => Form.Fields.Any(f => f.Section == section && f.Errors.Count > 0);
 
@@ -174,6 +192,8 @@
         try
         {
             var saved = await Service.SaveAgentConfigurationAsync(InstallationId, request);
+            _unsavedRegistration?.Dispose();
+            _unsavedRegistration = null;
             await OnSaved.InvokeAsync(saved);
         }
         catch (HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.UnprocessableEntity)
@@ -194,5 +214,11 @@
         }
     }
 
-    private Task Cancel() => OnCancel.InvokeAsync();
+    private async Task Cancel()
+    {
+        if (Form.IsDirty && !await ConfirmDiscard()) return;
+        _unsavedRegistration?.Dispose();
+        _unsavedRegistration = null;
+        await OnCancel.InvokeAsync();
+    }
 }

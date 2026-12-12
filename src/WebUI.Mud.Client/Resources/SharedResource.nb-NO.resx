@@ -2113,6 +2113,8 @@
   <data name="AgentConfigurationRejected" xml:space="preserve"><value>Avvist</value></data>
   <data name="AgentConfigurationRestartPending" xml:space="preserve"><value>Starter på nytt</value></data>
   <data name="AgentConfigurationWaiting" xml:space="preserve"><value>Venter på konfigurasjon</value></data>
+  <data name="AgentConfigurationDiscard" xml:space="preserve"><value>Endringene i konfigurasjonen, også nye hemmelige verdier, er ikke lagret.</value></data>
+  <data name="AgentConfigurationOlderNotShown" xml:space="preserve"><value>Eldre versjoner vises ikke, så endringene i denne versjonen kan ikke listes.</value></data>
   <data name="AgentConfigurationHistoryHelp" xml:space="preserve"><value>Lagrede versjoner, nyeste først, med hva hver endret. Gjenopprett laster en eldre versjon inn i redigeringen; lagre den for å gjøre den til ny versjon. Hemmelige innstillinger beholder dagens verdier.</value></data>
   <data name="AgentConfigurationRestore" xml:space="preserve"><value>Gjenopprett</value></data>
   <data name="AgentConfigurationNoChanges" xml:space="preserve"><value>Ingen innstillinger endret.</value></data>

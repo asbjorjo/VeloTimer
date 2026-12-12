@@ -25,7 +25,9 @@
                 @for (var index = 0; index < _versions.Count; index++)
                 {
                     var version = _versions[index];
-                    var changes = AgentConfigurationForm.Diff(index + 1 < _versions.Count ? _versions[index + 1] : null, version);
+                    // The oldest listed version is compared only when it is the first; its predecessor is not loaded.
+                    var comparable = index + 1 < _versions.Count || version.Version == 1;
+                    var changes = comparable ? AgentConfigurationForm.Diff(index + 1 < _versions.Count ? _versions[index + 1] : null, version) : [];
                     <MudPaper Outlined="true" Class="pa-3" data-testid="agent-configuration-history-version">
                         <div class="d-flex flex-wrap align-center gap-2 mb-2">
                             <MudText Typo="Typo.subtitle2">@L["AgentConfigurationVersion", version.Version, Settings.Timestamp(version.CreatedAtUtc)]</MudText>
@@ -44,7 +46,11 @@
                         {
                             <MudText Typo="Typo.body2" Class="mb-2 vt-wrap">@version.Comment</MudText>
                         }
-                        @if (changes.Count == 0)
+                        @if (!comparable)
+                        {
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="agent-configuration-history-no-diff">@L["AgentConfigurationOlderNotShown"]</MudText>
+                        }
+                        else if (changes.Count == 0)
                         {
                             <MudText Typo="Typo.body2" Class="mud-text-secondary">@L["AgentConfigurationNoChanges"]</MudText>
                         }

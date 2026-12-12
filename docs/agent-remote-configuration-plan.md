@@ -16,13 +16,15 @@ Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-d
   (whole numbers kept as integers, `,` read as decimal point), On/Off/Agent default select for booleans, select for
   `enum` (numeric choices saved as numbers), UTC date-time text with the local time in the hint, `hh:mm:ss` durations
   saved in .NET constant format, URIs, lists one item per line. Empty means "leave it out", so the agent uses its
-  default. Hints show the description, default, limits, Required, restart and local-override notes. Secrets show
+  default. A setting whose text is not edited is sent back exactly as saved (explicit nulls, empty values, padding,
+  fractional seconds, list items with line breaks); edited text, URIs and choices are kept as typed, other kinds are
+  trimmed. Choices keep their JSON type (numbers, booleans). Unsaved edits are guarded like other Admin forms. Hints show the description, default, limits, Required, restart and local-override notes. Secrets show
   Set/Not set with Replace, Clear and Keep current, never the value. Timing's `path: message` problems land on their
   fields; the rest show above the form. Saves send the version the edit started from (409 if another save came first).
 - **Status**: a saved version newer than the agent's last report says it is waiting for the agent (or for its next poll
   when the agent is on protocol 1). Problems from a schema change still show as "needs attention".
 - **History**: dialog of saved versions, newest first, each with a per-setting before/after table against the version
-  before it (secrets as changed or removed). **Restore** loads an older version's values into the editor with the
+  before it (secrets as changed or removed); the oldest listed version is compared only when it is version 1. **Restore** loads an older version's values into the editor with the
   current secrets kept (only current secret values are stored) and a "Restored version N" comment; saving makes it a
   new version.
 - **Deviations**: lists are edited one item per line instead of chips; date-times are typed as UTC text instead of a

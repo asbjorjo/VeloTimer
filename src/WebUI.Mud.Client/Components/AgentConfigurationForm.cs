@@ -35,8 +35,8 @@ public sealed class AgentSettingField
     /// <summary>The agent's default as text, for the hint; null when the schema has none.</summary>
     public string? Default { get; init; }
     public IReadOnlyList<string> Choices { get; init; } = [];
-    /// <summary>Whether the choices are numbers, so they are saved as JSON numbers.</summary>
-    public bool NumericChoices { get; init; }
+    /// <summary>Each choice's JSON value, so numbers and booleans are saved with their own type.</summary>
+    public IReadOnlyDictionary<string, JsonElement> ChoiceValues { get; init; } = new Dictionary<string, JsonElement>();
     /// <summary>Limits from the schema as a short hint (range, length, pattern); null when there are none.</summary>
     public string? Limits { get; init; }
 
@@ -49,6 +49,14 @@ public sealed class AgentSettingField
     public string SecretValue { get; set; } = "";
     /// <summary>Problems Timing reported for this setting on the last save.</summary>
     public List<string> Errors { get; } = [];
+
+    /// <summary>
+    /// The saved value as loaded (null when the version left the setting out) and its text. While the text is unchanged
+    /// the saved JSON is sent back as it was, so a save never rewrites settings nobody touched (explicit nulls, empty
+    /// strings and lists, padding, fractional seconds).
+    /// </summary>
+    internal JsonElement? Loaded { get; set; }
+    internal string LoadedText { get; set; } = "";
 }
 
 /// <summary>One changed setting between two versions.</summary>
@@ -103,10 +111,21 @@ public sealed class AgentConfigurationForm
                 field.SecretValue = "";
                 continue;
             }
-            field.Value = Find(values, field) is { } value ? ToText(field, value) : "";
+            field.Loaded = Find(values, field);
+            field.LoadedText = field.Loaded is { } value ? ToText(field, value) : "";
+            field.Value = field.LoadedText;
         }
         OtherErrors.Clear();
+        if (!keepSecrets) Comment = "";
+        if (!keepSecrets) baseline = Snapshot();
     }
+
+    private string baseline = "";
+
+    /// <summary>Whether anything was edited since the form was opened (restoring an old version counts as an edit).</summary>
+    public bool IsDirty => Snapshot() != baseline;
+
+    private string Snapshot() => string.Join("\u0001", Fields.Select(f => f.Secret ? $"{f.SecretAction}\u0002{f.SecretValue}" : f.Value).Append(Comment));
 
     /// <summary>The save request for the edited fields, or null with problems on the fields when a value can't be read.</summary>
     public SaveAgentConfigurationRequest? ToRequest(int expectedVersion)
@@ -128,8 +147,11 @@ public sealed class AgentConfigurationForm
                 else if (field.SecretAction == AgentSecretAction.Clear && field.SecretSet) clear.Add(field.Path);
                 continue;
             }
-            if (string.IsNullOrWhiteSpace(field.Value)) continue;
-            if (Parse(field) is not { } node) continue;
+            JsonNode? node;
+            if (field.Loaded is { } loaded && field.Value == field.LoadedText) node = JsonNode.Parse(loaded.GetRawText());
+            else if (string.IsNullOrWhiteSpace(field.Value)) continue;
+            else if (Parse(field) is { } parsed) node = parsed;
+            else continue;
             var target = sections.TryGetValue(field.Section, out var existing) ? existing : sections[field.Section] = [];
             if (field.Group is { } group)
             {
@@ -234,9 +256,7 @@ public sealed class AgentConfigurationForm
                         : Scalar(defaultValue))
                     : null,
                 Choices = EnumOf(kind == AgentSettingKind.List && property.Value.TryGetProperty("items", out var listItems) ? listItems : property.Value),
-                NumericChoices = (kind == AgentSettingKind.List && property.Value.TryGetProperty("items", out var numericItems) ? numericItems : property.Value)
-                    .TryGetProperty("enum", out var numericOptions) && numericOptions.ValueKind == JsonValueKind.Array
-                    && numericOptions.EnumerateArray().Any(o => o.ValueKind == JsonValueKind.Number),
+                ChoiceValues = ChoiceValuesOf(kind == AgentSettingKind.List && property.Value.TryGetProperty("items", out var choiceItems) ? choiceItems : property.Value),
                 Limits = LimitsOf(kind == AgentSettingKind.List && property.Value.TryGetProperty("items", out var limitItems) ? limitItems : property.Value)
             });
         }
@@ -250,12 +270,15 @@ public sealed class AgentConfigurationForm
             if (!section.TryGetProperty(group, out var groupValue) || groupValue.ValueKind != JsonValueKind.Object) return null;
             section = groupValue;
         }
-        return section.TryGetProperty(field.Key, out var value) && value.ValueKind != JsonValueKind.Null ? value : null;
+        return section.TryGetProperty(field.Key, out var value) ? value.Clone() : null;
     }
 
-    private static string ToText(AgentSettingField field, JsonElement value) => field.Kind == AgentSettingKind.List && value.ValueKind == JsonValueKind.Array
-        ? string.Join("\n", value.EnumerateArray().Select(Scalar))
-        : Scalar(value);
+    private static string ToText(AgentSettingField field, JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Null => "",
+        JsonValueKind.Array when field.Kind == AgentSettingKind.List => string.Join("\n", value.EnumerateArray().Select(Scalar)),
+        _ => Scalar(value)
+    };
 
     private static string Scalar(JsonElement value) => value.ValueKind switch
     {
@@ -267,15 +290,17 @@ public sealed class AgentConfigurationForm
 
     private static JsonNode? Parse(AgentSettingField field)
     {
-        if (field.Kind != AgentSettingKind.List) return ParseScalar(field, field.Kind, field.Value.Trim());
+        if (field.Kind != AgentSettingKind.List) return ParseScalar(field, field.Kind, field.Value);
         var array = new JsonArray();
-        foreach (var line in field.Value.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0))
+        foreach (var line in field.Value.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Trim().Length > 0))
             array.Add(ParseScalar(field, field.ItemKind, line));
         return field.Errors.Count > 0 ? null : array;
     }
 
-    private static JsonNode? ParseScalar(AgentSettingField field, AgentSettingKind kind, string text)
+    /// <summary>Text, URIs and choices are kept exactly as typed; numbers, switches, durations and times are trimmed.</summary>
+    private static JsonNode? ParseScalar(AgentSettingField field, AgentSettingKind kind, string value)
     {
+        var text = kind is AgentSettingKind.Text or AgentSettingKind.Uri or AgentSettingKind.Choice ? value : value.Trim();
         switch (kind)
         {
             case AgentSettingKind.Integer:
@@ -296,14 +321,14 @@ public sealed class AgentConfigurationForm
                 return null;
             case AgentSettingKind.DateTime:
                 if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var instant))
-                    return JsonValue.Create(instant.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
+                    return JsonValue.Create(instant.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'", CultureInfo.InvariantCulture));
                 field.Errors.Add($"{text}: enter a UTC date and time as yyyy-MM-ddTHH:mm:ssZ.");
                 return null;
             case AgentSettingKind.Choice when field.Choices.Count > 0 && !field.Choices.Contains(text):
                 field.Errors.Add($"{text}: choose one of {string.Join(", ", field.Choices)}.");
                 return null;
-            case AgentSettingKind.Choice when field.NumericChoices:
-                return JsonNode.Parse(text);
+            case AgentSettingKind.Choice when field.ChoiceValues.TryGetValue(text, out var choice):
+                return JsonNode.Parse(choice.GetRawText());
             default:
                 return JsonValue.Create(text);
         }
@@ -334,6 +359,15 @@ public sealed class AgentConfigurationForm
         return type.ValueKind == JsonValueKind.Array
             ? type.EnumerateArray().Select(t => t.GetString()).FirstOrDefault(t => t != "null")
             : null;
+    }
+
+    private static Dictionary<string, JsonElement> ChoiceValuesOf(JsonElement schema)
+    {
+        var values = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        if (schema.TryGetProperty("enum", out var options) && options.ValueKind == JsonValueKind.Array)
+            foreach (var option in options.EnumerateArray().Where(o => o.ValueKind != JsonValueKind.Null))
+                values.TryAdd(Scalar(option), option.Clone());
+        return values;
     }
 
     private static List<string> EnumOf(JsonElement schema) =>
