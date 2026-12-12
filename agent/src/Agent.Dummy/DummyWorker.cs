@@ -27,7 +27,7 @@ namespace VeloTime.Agent.Dummy
 
         private readonly ILogger<DummyWorker> logger;
         private readonly IServiceScopeFactory scopes;
-        private readonly DummyProfile profile;
+        private readonly IOptions<DummyOptions> options;
         private readonly IAgentConfigurationGate gate;
         private CancellationTokenSource? stopping;
         private Task? running;
@@ -38,7 +38,9 @@ namespace VeloTime.Agent.Dummy
             this.gate = gate;
             this.logger = logger;
             this.scopes = scopes;
-            profile = DummyProfile.For(options.Value.Profile);
+            // The profile is resolved once the configuration passed validation (after the gate), so a bad remote
+            // value is reported as Rejected instead of failing the host.
+            this.options = options;
         }
 
         // MessagingService is scoped; use one scope per operation.
@@ -50,7 +52,7 @@ namespace VeloTime.Agent.Dummy
 
         public Task StartAsync(CancellationToken cancellationToken)
         {
-            logger.LogInformation("Dummy Worker started with the {Profile} profile", profile.Name);
+            logger.LogInformation("Dummy Worker started; it runs once its configuration is in place");
             stopping = new CancellationTokenSource();
             running = RunAsync(stopping.Token);
             status = RunStatusAsync(stopping.Token);
@@ -59,11 +61,13 @@ namespace VeloTime.Agent.Dummy
 
         private async Task RunAsync(CancellationToken cancellationToken)
         {
-            await gate.WaitForConfigurationAsync(cancellationToken);
-            // Passings while the dummy was down are not sent; a Source replay recovers them.
-            var sentUntil = DateTime.UtcNow;
             try
             {
+                await gate.WaitForConfigurationAsync(cancellationToken);
+                var profile = DummyProfile.For(options.Value.Profile);
+                logger.LogInformation("Dummy Worker sends passings with the {Profile} profile", profile.Name);
+                // Passings while the dummy was down are not sent; a Source replay recovers them.
+                var sentUntil = DateTime.UtcNow;
                 using var timer = new PeriodicTimer(PassingPoll);
                 while (await timer.WaitForNextTickAsync(cancellationToken))
                 {
@@ -88,12 +92,13 @@ namespace VeloTime.Agent.Dummy
 
         private async Task RunStatusAsync(CancellationToken cancellationToken)
         {
-            await gate.WaitForConfigurationAsync(cancellationToken);
-            var random = new Random();
-            var noise = profile.Loops.ToDictionary(l => l, _ => NominalNoise);
-            var temperature = NominalTemperature;
             try
             {
+                await gate.WaitForConfigurationAsync(cancellationToken);
+                var profile = DummyProfile.For(options.Value.Profile);
+                var random = new Random();
+                var noise = profile.Loops.ToDictionary(l => l, _ => NominalNoise);
+                var temperature = NominalTemperature;
                 using var timer = new PeriodicTimer(StatusInterval);
                 do
                 {

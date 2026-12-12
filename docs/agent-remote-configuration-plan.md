@@ -9,7 +9,7 @@ Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-d
   the camelCase property names (configuration keys are case-insensitive). `AgentSettingsSchema` turns a class into the
   dialect with System.Text.Json's schema exporter plus `Display`, `Description`, `Required`, `Range` (numbers),
   `StringLength`/`MinLength`/`MaxLength`, `RegularExpression`, `Url`, `AllowedValues` (enum), `[AgentSecret]` and
-  `[RestartRequired]`; defaults come from a new instance (never for secrets). The checker moved to
+  `[RestartRequired]`; nested settings classes are validated with their paths; defaults come from a new instance (never for secrets). The checker moved to
   `Agent.Interface` (`AgentConfigurationSchemaValidator`), so Timing and the library check the same dialect, and
   `AddAgentSettings` throws at start-up for a class outside it.
 - **Library section `agent`**: groups `reporting` (`Agent`), `configuration` (`Agent:Configuration`, poll interval,
@@ -19,7 +19,9 @@ Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-d
   `RemoteConfigurationProvider` inserted after the appsettings files and before environment variables and the
   command line, so the bus and other start-up settings see it. The fetched version is validated against the whole
   configuration before it is used; if it fails (or the fetch fails) the cached copy is tried, and the first failure is
-  reported as `Rejected`. Nothing is cached until a version passes validation. Neither: no remote values and
+  reported as `Rejected` (and stays the reported status when nothing else can run). The library section is checked in
+  `ConfigureAgent`, and each agent section again in `AddAgentSettings`: a version that fails an agent section falls
+  back to a cached one with the same library settings (those were already read for the bus and outbox). Nothing is cached until a version passes validation. Neither: no remote values and
   `WaitingForConfiguration`. Static mode takes no remote configuration and runs on local settings.
 - **Cache**: `agent.configuration` (single row, migration `AgentConfigurationCache`): the whole configuration as
   AES-GCM with a key derived (HKDF) from the agent secret, so a re-enrolled agent starts without it.

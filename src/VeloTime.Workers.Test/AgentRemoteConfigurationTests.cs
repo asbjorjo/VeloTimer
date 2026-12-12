@@ -210,6 +210,66 @@ public sealed class AgentRemoteConfigurationTests
     }
 
     [Fact]
+    public async Task AVersionWhoseAgentSettingsFail_IsPassedOverAtStartUpForTheCachedOne()
+    {
+        var client = new FakeConfigurationClient();
+        var fetched = Configuration(8, new { legacy = new { trackSlug = "sola-arena", connectionString = "Host=v1", startupRetry = "00:00:00" } });
+        var cached = Configuration(7, new { legacy = new { trackSlug = "sola-arena", connectionString = "Host=v1" } });
+        using var host = Host([fetched, cached], agent: "legacy", services: services =>
+        {
+            services.AddSingleton<AgentConfigurationClient>(client);
+            services.AddSingleton<AgentConfigurationCache>(new MemoryCache());
+        });
+
+        Assert.Equal(7, host.Services.GetRequiredService<RemoteConfigurationProvider>().Version);
+        await host.Services.GetRequiredService<AgentConfigurationWorker>().CheckStartingVersionAsync(CancellationToken.None);
+        Assert.Equal([(8, AgentConfiguration.States.Rejected), (7, AgentConfiguration.States.Applied)],
+            client.Statuses.Select(s => (s.Version, s.State)));
+        Assert.Contains(client.Statuses[0].Errors!, e => e.StartsWith("legacy.startupRetry:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ARejectedStartUpVersionWithoutACache_StaysTheReportedStatus()
+    {
+        var client = new FakeConfigurationClient();
+        var fetched = Configuration(3, new { agent = new { outbox = new { outboxPollIdleSleep = "00:00:00" } } });
+        using var host = Host([fetched], agent: "legacy", services: services => services.AddSingleton<AgentConfigurationClient>(client));
+
+        await host.Services.GetRequiredService<AgentConfigurationWorker>().CheckStartingVersionAsync(CancellationToken.None);
+        Assert.Equal([(3, AgentConfiguration.States.Rejected)], client.Statuses.Select(s => (s.Version, s.State)));
+        Assert.False(host.Services.GetRequiredService<IAgentConfigurationGate>().IsOpen);
+    }
+
+    [Fact]
+    public async Task ARejectedVersion_ReportsTheLocalOverridesOfItsOwnSettings()
+    {
+        var client = new FakeConfigurationClient();
+        var legacy = new { trackSlug = "sola-arena", connectionString = "Host=v1" };
+        using var host = Host(Configuration(1, new { legacy }), agent: "legacy",
+            services: services => services.AddSingleton<AgentConfigurationClient>(client),
+            local: new() { ["Legacy:PageSize"] = "500" });
+        var worker = host.Services.GetRequiredService<AgentConfigurationWorker>();
+        await worker.CheckStartingVersionAsync(CancellationToken.None);
+        Assert.Empty(client.Statuses[^1].LocalOverrides);
+
+        await worker.ApplyAsync(Configuration(2, new { legacy = new { trackSlug = "Not A Slug", connectionString = "Host=v1", pageSize = 2000 } }), CancellationToken.None);
+        Assert.Equal((2, AgentConfiguration.States.Rejected), Last(client));
+        Assert.Equal(["legacy.pageSize"], client.Statuses[^1].LocalOverrides);
+    }
+
+    [Fact]
+    public void NestedSettings_AreValidatedWithTheirPaths()
+    {
+        var registry = new AgentSettingsRegistry();
+        registry.Add<WithNested>("x2", "X2");
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["X2:Decoder:Port"] = "0"
+        }).Build();
+        Assert.Contains(registry.Validate(configuration), e => e.StartsWith("x2.decoder.port:", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Lists_MustDefaultToEmpty_AndCannotBeShortenedBelowLocalEntries()
     {
         var registry = new AgentSettingsRegistry();
@@ -263,7 +323,8 @@ public sealed class AgentRemoteConfigurationTests
         var configuration = Configuration(5, new { legacy = new { connectionString = "Host=v1;Password=pw" } });
         var payload = AgentConfigurationCache.Protect(configuration, "vta_secret-1");
         Assert.StartsWith("v1:", payload);
-        Assert.DoesNotContain("pw", payload);
+        // Not "pw": two characters turn up in random base64 often enough to fail now and then.
+        Assert.DoesNotContain("Password=pw", payload);
         var read = AgentConfigurationCache.Unprotect(payload, "vta_secret-1")!;
         Assert.Equal(5, read.Version);
         Assert.Equal("Host=v1;Password=pw", read.Sections["legacy"].GetProperty("connectionString").GetString());
@@ -306,6 +367,17 @@ public sealed class AgentRemoteConfigurationTests
         }
         services?.Invoke(builder.Services);
         return builder.Build();
+    }
+
+    private sealed class WithNested
+    {
+        public DecoderSettings Decoder { get; set; } = new();
+    }
+
+    private sealed class DecoderSettings
+    {
+        [System.ComponentModel.DataAnnotations.Range(1, 65535)]
+        public int Port { get; set; } = 3097;
     }
 
     private sealed class DefaultedList

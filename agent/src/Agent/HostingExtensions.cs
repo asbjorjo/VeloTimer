@@ -68,8 +68,36 @@ public static class StartupExtensions
         var path = configurationPath ?? section;
         registry.Add<T>(section, path, group);
         builder.Services.AddOptions<T>().Bind(builder.Configuration.GetSection(path));
+        if (builder.Properties.TryGetValue(typeof(RemoteConfigurationProvider), out var provider) && provider is RemoteConfigurationProvider remote)
+            CheckStartupCandidate(registry, remote, (IConfigurationRoot)builder.Configuration);
         return builder;
     }
+
+    /// <summary>
+    /// Re-checks the start-up version once an agent section is registered. When it fails the agent's own settings, the
+    /// next candidate (the cached copy) that passes everything is used instead, provided its library settings are the
+    /// same: ConfigureAgent already read those for the bus and outbox. The failure is reported as Rejected.
+    /// </summary>
+    internal static void CheckStartupCandidate(AgentSettingsRegistry registry, RemoteConfigurationProvider remote, IConfigurationRoot configuration)
+    {
+        if (remote.Current is not { } current) return;
+        var errors = registry.Validate(configuration, current);
+        if (errors.Count == 0) return;
+        var library = LibrarySettings(registry, current);
+        foreach (var candidate in remote.Candidates.Where(c => c.Version != current.Version))
+        {
+            if (!library.SequenceEqual(LibrarySettings(registry, candidate))) continue;
+            if (registry.Validate(remote.Preview(configuration, registry.Flatten(candidate)), candidate).Count > 0) continue;
+            remote.Apply(candidate);
+            remote.StartupRejection ??= (current.Version, errors, current);
+            return;
+        }
+        // No usable alternative: the worker rejects the running version at start and keeps the gate closed.
+    }
+
+    private static List<(string Key, string? Value)> LibrarySettings(AgentSettingsRegistry registry, AgentConfigurationV1 version) =>
+        registry.Flatten(version).Where(pair => pair.Value.Path.StartsWith(AgentConfiguration.AgentSection + ".", StringComparison.Ordinal))
+            .Select(pair => (pair.Key.ToUpperInvariant(), pair.Value.Value)).OrderBy(pair => pair.Item1, StringComparer.Ordinal).ToList();
 
     /// <param name="enroll">Replaces start-up enrollment in tests.</param>
     /// <param name="loadConfiguration">Replaces the start-up configuration fetch in tests; without it, tests that replace enrollment start with none.</param>
@@ -134,9 +162,12 @@ public static class StartupExtensions
             loadConfiguration ??= enroll is null ? LoadConfigurationAtStartup : (_, _, _) => [];
             remote = new RemoteConfigurationProvider(registry, null);
             RemoteConfigurationProvider.Insert(configuration, remote);
+            builder.Properties[typeof(RemoteConfigurationProvider)] = remote;
             // Only the library's section is registered yet, and it is what the bus and outbox read below: a version
             // whose library settings fail is passed over for the next candidate (the cached copy), and reported.
-            foreach (var candidate in loadConfiguration(configuration, agentSettings, identity))
+            // AddAgentSettings checks again with each agent section (CheckStartupCandidate).
+            remote.Candidates = loadConfiguration(configuration, agentSettings, identity);
+            foreach (var candidate in remote.Candidates)
             {
                 var errors = registry.Validate(remote.Preview((IConfigurationRoot)configuration, registry.Flatten(candidate)), candidate);
                 if (errors.Count == 0)
@@ -144,7 +175,7 @@ public static class StartupExtensions
                     remote.Apply(candidate);
                     break;
                 }
-                remote.StartupRejection ??= (candidate.Version, errors);
+                remote.StartupRejection ??= (candidate.Version, errors, candidate);
             }
         }
         else

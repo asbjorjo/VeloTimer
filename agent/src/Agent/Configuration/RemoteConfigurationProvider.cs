@@ -75,10 +75,13 @@ public sealed class RemoteConfigurationProvider : ConfigurationProvider, IConfig
     /// The remote settings a source above this layer sets too (an environment variable or the command line), as
     /// <c>section.key</c> paths.
     /// </summary>
-    internal List<string> LocalOverrides(IConfigurationRoot configuration)
+    internal List<string> LocalOverrides(IConfigurationRoot configuration) => LocalOverrides(configuration, Settings);
+
+    /// <summary>The settings of <paramref name="settings"/> (a version's) that a source above this layer overrides.</summary>
+    internal List<string> LocalOverrides(IConfigurationRoot configuration, IReadOnlyDictionary<string, AgentSettingsRegistry.Setting> settings)
     {
         var above = Above(configuration);
-        return Settings.Where(setting => above.Any(p => p.TryGet(setting.Key, out _)))
+        return settings.Where(setting => above.Any(p => p.TryGet(setting.Key, out _)))
             .Select(setting => setting.Value.Path).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
     }
 
@@ -89,7 +92,10 @@ public sealed class RemoteConfigurationProvider : ConfigurationProvider, IConfig
         configuration.Providers.SkipWhile(p => !ReferenceEquals(p, this)).Skip(1).ToList();
 
     /// <summary>A version passed over at start-up because the library's own settings failed with it, for the worker to report.</summary>
-    internal (int Version, List<string> Errors)? StartupRejection { get; set; }
+    internal (int Version, List<string> Errors, AgentConfigurationV1 Candidate)? StartupRejection { get; set; }
+
+    /// <summary>The versions start-up could run, best first (fetched, then cached); re-checked as agent settings are added.</summary>
+    internal IReadOnlyList<AgentConfigurationV1> Candidates { get; set; } = [];
 
     /// <summary>
     /// <paramref name="configuration"/> as it would read with <paramref name="next"/> in place of the current remote

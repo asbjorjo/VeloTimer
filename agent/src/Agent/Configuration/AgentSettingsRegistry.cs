@@ -193,8 +193,16 @@ public sealed class AgentSettingsRegistry
                 errors.Add($"{prefix}: {exception.GetBaseException().Message}");
                 continue;
             }
-            var results = new List<ValidationResult>();
-            if (Validator.TryValidateObject(instance, new ValidationContext(instance), results, validateAllProperties: true)) continue;
+            ValidateObject(instance, prefix, errors);
+        }
+        return errors;
+    }
+
+    /// <summary>Data annotations on <paramref name="instance"/> and on every nested settings class under it.</summary>
+    private static void ValidateObject(object instance, string prefix, List<string> errors)
+    {
+        var results = new List<ValidationResult>();
+        if (!Validator.TryValidateObject(instance, new ValidationContext(instance), results, validateAllProperties: true))
             foreach (var result in results)
             {
                 var members = result.MemberNames.Select(m => AgentSettingsSchema.Json.PropertyNamingPolicy!.ConvertName(m)).ToList();
@@ -202,8 +210,14 @@ public sealed class AgentSettingsRegistry
                     ? $"{prefix}: {result.ErrorMessage}"
                     : string.Join(" ", members.Select(m => $"{prefix}.{m}: {result.ErrorMessage}")));
             }
+        foreach (var property in instance.GetType().GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+        {
+            var type = property.PropertyType;
+            if (!property.CanRead || property.GetIndexParameters().Length > 0 || !type.IsClass || type == typeof(string)
+                || typeof(System.Collections.IEnumerable).IsAssignableFrom(type) || type == typeof(Uri)) continue;
+            if (property.GetValue(instance) is { } nested)
+                ValidateObject(nested, $"{prefix}.{AgentSettingsSchema.Json.PropertyNamingPolicy!.ConvertName(property.Name)}", errors);
         }
-        return errors;
     }
 
 }

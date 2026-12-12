@@ -85,12 +85,14 @@ internal sealed class AgentConfigurationWorker(
         {
             rejectedVersion = skipped.Version;
             logger.LogError("Configuration version {Version} was not used at start-up: {Errors}", skipped.Version, string.Join(" ", skipped.Errors));
-            await ReportAsync(Status(skipped.Version, AgentConfiguration.States.Rejected, skipped.Errors), cancellationToken);
+            await ReportAsync(Status(skipped.Version, AgentConfiguration.States.Rejected, skipped.Errors, registry.Flatten(skipped.Candidate)), cancellationToken);
         }
         if (remote.Version == 0)
         {
             logger.LogWarning("No configuration from the platform yet; the agent waits for one. Configure it in Admin → Timing installations.");
-            await ReportAsync(Status(0, AgentConfiguration.States.WaitingForConfiguration), cancellationToken);
+            // Timing keeps only the latest status: a rejected start-up version stays the one Admin sees.
+            if (remote.StartupRejection is null)
+                await ReportAsync(Status(0, AgentConfiguration.States.WaitingForConfiguration), cancellationToken);
             return;
         }
         var errors = registry.Validate(configuration, remote.Current);
@@ -134,7 +136,7 @@ internal sealed class AgentConfigurationWorker(
             rejectedVersion = next.Version;
             logger.LogError("Rejected configuration version {Version}; keeping version {Current}: {Errors}",
                 next.Version, remote.Version, string.Join(" ", errors));
-            await ReportAsync(Status(next.Version, AgentConfiguration.States.Rejected, errors), cancellationToken);
+            await ReportAsync(Status(next.Version, AgentConfiguration.States.Rejected, errors, settings), cancellationToken);
             return;
         }
 
@@ -146,7 +148,7 @@ internal sealed class AgentConfigurationWorker(
         if (restart.Count > 0)
         {
             logger.LogWarning("Configuration version {Version} changes {Settings}; restarting to apply it.", next.Version, string.Join(", ", restart));
-            await ReportAsync(Status(next.Version, AgentConfiguration.States.RestartPending), cancellationToken);
+            await ReportAsync(Status(next.Version, AgentConfiguration.States.RestartPending, settings: settings), cancellationToken);
             Environment.ExitCode = RestartExitCode;
             lifetime.StopApplication();
             return;
@@ -198,12 +200,14 @@ internal sealed class AgentConfigurationWorker(
         }
     }
 
-    private AgentConfigurationStatusV1 Status(int version, string state, List<string>? errors = null) => new()
+    /// <param name="settings">The reported version's settings when it is not the one running (rejected, restart pending).</param>
+    private AgentConfigurationStatusV1 Status(int version, string state, List<string>? errors = null,
+        IReadOnlyDictionary<string, AgentSettingsRegistry.Setting>? settings = null) => new()
     {
         Version = version,
         State = state,
         Errors = errors ?? [],
-        LocalOverrides = remote.LocalOverrides(Root)
+        LocalOverrides = remote.LocalOverrides(Root, settings ?? remote.Settings)
     };
 
     private async Task ReportAsync(AgentConfigurationStatusV1 status, CancellationToken cancellationToken)
