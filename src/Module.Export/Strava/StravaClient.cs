@@ -140,8 +140,12 @@ public sealed partial class StravaClient(HttpClient http, IOptions<StravaOptions
         var duplicate = upload.Error is { } error && error.Contains("duplicate", StringComparison.OrdinalIgnoreCase)
             ? DuplicateActivity().Match(error) is { Success: true } match ? match.Groups[1].Value : ""
             : null;
-        return new StravaUpload(upload.IdStr ?? upload.Id?.ToString(CultureInfo.InvariantCulture) ?? "",
-            upload.ActivityId?.ToString(CultureInfo.InvariantCulture), upload.Error, upload.Status, duplicate);
+        var id = upload.IdStr ?? upload.Id?.ToString(CultureInfo.InvariantCulture) ?? "";
+        var activity = upload.ActivityId?.ToString(CultureInfo.InvariantCulture);
+        // Still processing but nothing to follow: treat as a failed call so the worker's bounded retries apply.
+        if (id.Length == 0 && activity is null && string.IsNullOrWhiteSpace(upload.Error))
+            throw new StravaException(HttpStatusCode.BadGateway, "Strava returned an upload without an id.");
+        return new StravaUpload(id, activity, upload.Error, upload.Status, duplicate);
     }
 
     private static string Truncate(string value, int length) => value.Length <= length ? value : value[..length];

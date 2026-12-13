@@ -344,13 +344,15 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
         await ConnectAsync(client);
         await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports", Export());
         factory.Strava.Reply(HttpStatusCode.Created, "not json");
-
+        Assert.True(await factory.RunWorkerAsync());
+        factory.Time.Advance(TimeSpan.FromMinutes(3));
+        factory.Strava.Reply(HttpStatusCode.Created, "{}"); // no upload id to follow
         Assert.True(await factory.RunWorkerAsync());
 
         await using var db = factory.Db();
         var job = await db.Jobs.SingleAsync();
         Assert.Equal(ExportJobStatus.Queued, job.Status);
-        Assert.Equal(1, job.Attempts);
+        Assert.Equal(2, job.Attempts);
         Assert.True(job.NextAttemptAt > factory.Time.Now.UtcDateTime);
     }
 
