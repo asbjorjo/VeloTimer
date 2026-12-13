@@ -1,4 +1,3 @@
-using Azure.Messaging.ServiceBus;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -6,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using OpenTelemetry.Metrics;
+using VeloTime.Module.Common.Azure;
 
 namespace VeloTime.Module.Common.Operations;
 
@@ -30,13 +30,14 @@ public static class OperationsMonitoringExtensions
     }
 
     /// <summary>
-    /// Watches the dead-letter queues of the given subscriptions with the host's <c>ConnectionStrings:MessageBus</c>.
-    /// Skipped when that connection string is missing (local runs without Service Bus).
+    /// Watches the dead-letter queues of the given subscriptions with the host's Service Bus connection
+    /// (<see cref="MessageBusConnection"/>: federated identity or <c>ConnectionStrings:MessageBus</c>).
+    /// Skipped when neither is configured (local runs without Service Bus).
     /// </summary>
     public static IHostApplicationBuilder AddDeadLetterMonitor(this IHostApplicationBuilder builder, params DeadLetterSubscription[] subscriptions)
     {
-        var connectionString = builder.Configuration.GetConnectionString("MessageBus");
-        if (!Enabled(builder) || string.IsNullOrWhiteSpace(connectionString) || subscriptions.Length == 0) return builder;
+        var connection = MessageBusConnection.From(builder.Configuration);
+        if (!Enabled(builder) || !connection.IsConfigured || subscriptions.Length == 0) return builder;
         AddMetrics(builder);
         var options = new DeadLetterMonitorOptions
         {
@@ -44,7 +45,7 @@ public static class OperationsMonitoringExtensions
             PeekLimit = Math.Clamp(builder.Configuration.GetValue($"{Section}:DeadLetterPeekLimit", 1000), 1, 10_000),
             Subscriptions = subscriptions
         };
-        builder.Services.AddHostedService(provider => new DeadLetterMonitor(new ServiceBusClient(connectionString),
+        builder.Services.AddHostedService(provider => new DeadLetterMonitor(connection.CreateClient(),
             provider.GetRequiredService<MessagingMetrics>(), options, provider.GetRequiredService<ILogger<DeadLetterMonitor>>()));
         return builder;
     }
