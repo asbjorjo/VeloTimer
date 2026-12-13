@@ -100,6 +100,10 @@ public sealed class ExportConnectionService(
         var now = time.GetUtcNow().UtcDateTime;
         // Locked until saved, so a worker never refreshes or uploads with the grant being replaced.
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+        // A row lock can't hold a connection that doesn't exist yet: serialize first-time connects on a
+        // transaction-scoped advisory lock too (released at commit, so safe behind PgBouncer transaction pooling).
+        await storage.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({userId.ToString("D") + "|" + provider}, 0))", cancellationToken);
         var connection = await LockAsync(userId, provider, skipLocked: false, cancellationToken);
         if (connection is null)
         {

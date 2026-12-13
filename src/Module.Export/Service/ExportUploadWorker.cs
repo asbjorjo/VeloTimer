@@ -114,6 +114,13 @@ public sealed class ExportUploadWorker(IServiceScopeFactory scopes, StravaRateLi
                 if (connection.Status == ExportConnectionStatus.Connected) await connections.MarkReconnectNeededAsync(connection, cancellationToken);
                 Finish(job, ExportJobStatus.Failed, "Strava refused the connection. Connect Strava again on your account page.", now);
             }
+            catch (System.Security.Cryptography.CryptographicException exception)
+            {
+                // The stored grant can't be read (key ring lost or rotated away): only a new connect fixes it.
+                logger.LogWarning("Export {JobId}: stored Strava grant unreadable ({Message}).", job.Id, exception.Message);
+                if (connection.Status == ExportConnectionStatus.Connected) await connections.MarkReconnectNeededAsync(connection, cancellationToken);
+                Finish(job, ExportJobStatus.Failed, "Strava refused the connection. Connect Strava again on your account page.", now);
+            }
             catch (StravaException exception) when (exception.RateLimited)
             {
                 job.NextAttemptAt = rateLimit.PausedUntil.UtcDateTime;

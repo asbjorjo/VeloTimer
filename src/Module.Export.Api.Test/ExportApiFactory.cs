@@ -126,7 +126,9 @@ public sealed class FakeStrava : HttpMessageHandler
     {
         var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
         lock (Requests) Requests.Add((request.Method, request.RequestUri!.AbsolutePath, body, request.Headers.Authorization?.Parameter));
-        if (!Responses.TryDequeue(out var respond)) return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+        Func<HttpRequestMessage, HttpResponseMessage>? respond;
+        lock (Responses) Responses.TryDequeue(out respond);
+        if (respond is null) return new HttpResponseMessage(HttpStatusCode.InternalServerError);
         var response = respond(request);
         response.RequestMessage = request;
         return response;

@@ -378,6 +378,38 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
     }
 
     [PostgresFact]
+    public async Task Concurrent_first_connects_both_succeed_with_one_connection()
+    {
+        using var client = factory.Rider(RiderId);
+        var states = new[] { State(await AuthorizeAsync(client)), State(await AuthorizeAsync(client)) };
+        factory.Strava.Reply(HttpStatusCode.OK, FakeStrava.Token("access-1", "refresh-1", factory.Time.Now.AddHours(6), 98765));
+        factory.Strava.Reply(HttpStatusCode.OK, FakeStrava.Token("access-2", "refresh-2", factory.Time.Now.AddHours(6), 98765));
+
+        var responses = await Task.WhenAll(states.Select(state => client.PostAsJsonAsync("/api/export/me/connections/strava/complete",
+            new CompleteExportConnectionRequest("the-code", state, "read,activity:write", null))));
+
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        await using var db = factory.Db();
+        Assert.Equal(ExportConnectionStatus.Connected, Assert.Single(await db.Connections.ToListAsync()).Status);
+    }
+
+    [PostgresFact]
+    public async Task An_unreadable_stored_grant_ends_the_export_and_asks_for_a_reconnect()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports", Export());
+        await using (var corrupt = factory.Db())
+            await corrupt.Database.ExecuteSqlRawAsync("UPDATE export.connection SET access_token_protected = 'not-a-protected-value'");
+
+        Assert.True(await factory.RunWorkerAsync());
+
+        await using var db = factory.Db();
+        Assert.Equal(ExportJobStatus.Failed, (await db.Jobs.SingleAsync()).Status);
+        Assert.Equal(ExportConnectionStatus.ReconnectNeeded, (await db.Connections.SingleAsync()).Status);
+    }
+
+    [PostgresFact]
     public async Task Concurrent_requests_queue_one_export()
     {
         using var client = factory.Rider(RiderId);
