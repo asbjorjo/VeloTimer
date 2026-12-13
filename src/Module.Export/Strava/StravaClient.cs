@@ -20,14 +20,41 @@ public sealed class StravaOptions
     public string? RedirectUri { get; set; }
     /// <summary>The token Strava echoes when the push subscription (deauthorizations, deleted activities) is created.</summary>
     public string? WebhookVerifyToken { get; set; }
-    /// <summary>When set, webhook events for another subscription are ignored.</summary>
+    /// <summary>When set, webhook events for another subscription are ignored. Not used with
+    /// <see cref="ManageWebhookSubscription"/>, which may replace the subscription and so change its ID.</summary>
     public long? WebhookSubscriptionId { get; set; }
+    /// <summary>
+    /// This environment owns the Strava app's one push subscription: at startup the service creates it, or replaces
+    /// one that points elsewhere, with <see cref="WebhookCallbackUrl"/>. Turn it on in one environment only.
+    /// </summary>
+    public bool ManageWebhookSubscription { get; set; }
+    /// <summary>The WebUI's public origin for the webhook; defaults to <see cref="RedirectUri"/>'s.</summary>
+    public string? WebhookBaseUrl { get; set; }
     public Uri AuthorizeUri { get; set; } = new("https://www.strava.com/oauth/authorize");
     public Uri ApiBase { get; set; } = new("https://www.strava.com/");
 
     public bool Configured => !string.IsNullOrWhiteSpace(ClientId) && !string.IsNullOrWhiteSpace(ClientSecret)
         && !string.IsNullOrWhiteSpace(RedirectUri);
+
+    /// <summary>The WebUI's public webhook URL, <c>https://host/webhooks/strava/{verify token}</c>, or null when it
+    /// can't be formed.</summary>
+    public string? WebhookCallbackUrl
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(WebhookVerifyToken)) return null;
+            // Only an absolute http(s) origin: a bad setting must not delete the working subscription.
+            var origin = !string.IsNullOrWhiteSpace(WebhookBaseUrl) ? WebhookBaseUrl : RedirectUri;
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+                return null;
+            var basePath = string.IsNullOrWhiteSpace(WebhookBaseUrl) ? "" : uri.AbsolutePath.TrimEnd('/');
+            return $"{uri.GetLeftPart(UriPartial.Authority)}{basePath}/webhooks/strava/{Uri.EscapeDataString(WebhookVerifyToken)}";
+        }
+    }
 }
+
+/// <summary>A Strava push subscription (developers.strava.com/docs/webhooks).</summary>
+public sealed record StravaPushSubscription(long Id, string? CallbackUrl);
 
 /// <summary>Tokens from Strava's token endpoint. <see cref="AthleteId"/> is only set on the first exchange.</summary>
 public sealed record StravaTokens(string AccessToken, string RefreshToken, DateTime ExpiresAt, string? AthleteId);
@@ -109,6 +136,45 @@ public sealed partial class StravaClient(HttpClient http, IOptions<StravaOptions
         return Upload(await response.Content.ReadFromJsonAsync<UploadResponse>(Json, cancellationToken));
     }
 
+    /// <summary>The app's push subscriptions (Strava allows one).</summary>
+    public async Task<IReadOnlyList<StravaPushSubscription>> GetPushSubscriptionsAsync(CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(Options.ApiBase, $"api/v3/push_subscriptions?{AppQuery()}"));
+        using var response = await SendAsync(request, cancellationToken);
+        var subscriptions = await response.Content.ReadFromJsonAsync<List<PushSubscriptionResponse>>(Json, cancellationToken) ?? [];
+        return subscriptions.Select(s => new StravaPushSubscription(s.Id, s.CallbackUrl)).ToList();
+    }
+
+    /// <summary>Creates the push subscription. Strava checks the callback first: it must answer with the challenge.</summary>
+    public async Task<long> CreatePushSubscriptionAsync(string callbackUrl, string verifyToken, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(Options.ApiBase, "api/v3/push_subscriptions"))
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["client_id"] = Options.ClientId ?? "",
+                ["client_secret"] = Options.ClientSecret ?? "",
+                ["callback_url"] = callbackUrl,
+                ["verify_token"] = verifyToken,
+            })
+        };
+        using var response = await SendAsync(request, cancellationToken);
+        var created = await response.Content.ReadFromJsonAsync<PushSubscriptionResponse>(Json, cancellationToken)
+            ?? throw new StravaException(HttpStatusCode.BadGateway, "Strava returned no subscription.");
+        return created.Id;
+    }
+
+    public async Task DeletePushSubscriptionAsync(long id, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete,
+            new Uri(Options.ApiBase, $"api/v3/push_subscriptions/{id.ToString(CultureInfo.InvariantCulture)}?{AppQuery()}"));
+        using var response = await SendAsync(request, cancellationToken);
+    }
+
+    // Strava takes the app credentials in the query for these two calls; .NET logs and OpenTelemetry redact query values.
+    private string AppQuery() =>
+        $"client_id={Uri.EscapeDataString(Options.ClientId ?? "")}&client_secret={Uri.EscapeDataString(Options.ClientSecret ?? "")}";
+
     private async Task<StravaTokens> TokenAsync(Dictionary<string, string> form, CancellationToken cancellationToken)
     {
         form["client_id"] = Options.ClientId ?? "";
@@ -158,6 +224,10 @@ public sealed partial class StravaClient(HttpClient http, IOptions<StravaOptions
         [property: JsonPropertyName("refresh_token")] string? RefreshToken,
         [property: JsonPropertyName("expires_at")] long ExpiresAt,
         [property: JsonPropertyName("athlete")] TokenAthlete? Athlete);
+
+    private sealed record PushSubscriptionResponse(
+        [property: JsonPropertyName("id")] long Id,
+        [property: JsonPropertyName("callback_url")] string? CallbackUrl);
 
     private sealed record TokenAthlete([property: JsonPropertyName("id")] long? Id);
 

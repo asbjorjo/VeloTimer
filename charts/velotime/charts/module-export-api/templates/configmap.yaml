@@ -7,6 +7,7 @@ data:
   {{- include "velotime.oidcConfig" . | nindent 2 }}
   Export__Strava__ClientId: {{ .Values.strava.clientId | quote }}
   Export__Strava__RedirectUri: {{ .Values.strava.redirectUri | quote }}
+  Export__Strava__ManageWebhookSubscription: {{ .Values.strava.manageWebhookSubscription | default false | quote }}
   {{- with .Values.strava.webhookSubscriptionId }}
   Export__Strava__WebhookSubscriptionId: {{ . | quote }}
   {{- end }}

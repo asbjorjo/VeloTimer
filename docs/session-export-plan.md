@@ -137,8 +137,8 @@ Phase 2 notes:
 2. **Strava manual export (done).** App registration and capacity request, connect and disconnect on Account › Security,
    encrypted tokens and refresh, upload worker with rate limiting, job status on the session page, deauthorization
    webhook and privacy page. Infra: Strava client ID and secret, webhook verify token, webhook route through the
-   WebUI. No message bus topology. Left for the owner: the vault secrets and the one-time push subscription (README
-   "Session export"). One Strava app serves sign-in and export.
+   WebUI. No message bus topology. Left for the owner: the vault secrets. The Export API creates the push subscription itself in
+   production only (`manageWebhookSubscription`, README "Session export"). One Strava app serves sign-in and export.
 3. **Auto-export and re-export.** `RidingSessionChanged`, settled-session rule, auto-export toggle, out-of-date flag
    with title and description updates, backfill picker.
 4. **intervals.icu**, then other targets on demand.

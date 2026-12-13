@@ -50,6 +50,20 @@ public sealed class ExportApiFactory(PostgresFixture database) : WebApplicationF
         new(Services.GetRequiredService<IServiceScopeFactory>(), rateLimit ?? Services.GetRequiredService<StravaRateLimit>(),
             Time, Microsoft.Extensions.Logging.Abstractions.NullLogger<ExportUploadWorker>.Instance);
 
+    /// <summary>Runs the push subscription check once, with the given settings on top of the app's.</summary>
+    public Task<StravaSubscriptionOutcome> EnsureSubscriptionAsync(Action<StravaOptions> configure)
+    {
+        var settings = Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<StravaOptions>>().Value;
+        var copy = new StravaOptions
+        {
+            ClientId = settings.ClientId, ClientSecret = settings.ClientSecret, RedirectUri = settings.RedirectUri,
+            WebhookVerifyToken = settings.WebhookVerifyToken, ApiBase = settings.ApiBase,
+        };
+        configure(copy);
+        return new StravaSubscriptionWorker(Services.GetRequiredService<IServiceScopeFactory>(), Microsoft.Extensions.Options.Options.Create(copy),
+            Time, Microsoft.Extensions.Logging.Abstractions.NullLogger<StravaSubscriptionWorker>.Instance).EnsureAsync(CancellationToken.None);
+    }
+
     public ExportDbContext Db() => database.CreateContext();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -69,7 +83,8 @@ public sealed class ExportApiFactory(PostgresFixture database) : WebApplicationF
         }));
         builder.ConfigureTestServices(services =>
         {
-            foreach (var hosted in services.Where(s => s.ImplementationType == typeof(ExportUploadWorker)).ToArray()) services.Remove(hosted);
+            foreach (var hosted in services.Where(s => s.ImplementationType == typeof(ExportUploadWorker)
+                         || s.ImplementationType == typeof(StravaSubscriptionWorker)).ToArray()) services.Remove(hosted);
             services.AddSingleton<TimeProvider>(Time);
             services.AddHttpClient<StravaClient>().ConfigurePrimaryHttpMessageHandler(() => Strava).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
 

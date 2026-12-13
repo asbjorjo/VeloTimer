@@ -18,7 +18,10 @@ database:
 strava:
   clientId: ""
   redirectUri: ""
-  # The push subscription's ID, from creating it once (README "Session export").
+  # Strava allows one push subscription per app. true in the one environment that owns it (production): at startup
+  # the service creates it, or replaces one that points elsewhere, at https://<redirectUri host>/webhooks/strava/<token>.
+  manageWebhookSubscription: false
+  # Optional: events for another subscription ID are ignored.
   webhookSubscriptionId: ""
   # Secrets, used only by the chart-managed Secret.
   clientSecret: ""
