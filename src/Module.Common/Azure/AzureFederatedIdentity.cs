@@ -16,7 +16,7 @@ namespace VeloTime.Module.Common.Azure;
 public sealed record AzureIdentitySettings(string TenantId, string ClientId, string KeycloakClientId, Uri KeycloakTokenEndpoint, string TokenPath)
 {
     public const string Section = "AzureIdentity";
-    public const string DefaultTokenPath = "/var/run/secrets/velotime/azure-identity/token";
+    public const string DefaultTokenPath = "/var/run/secrets/velotime/identity/token";
 
     /// <summary>
     /// The settings, or null when <c>AzureIdentity:ClientId</c>, <c>AzureIdentity:TenantId</c> or

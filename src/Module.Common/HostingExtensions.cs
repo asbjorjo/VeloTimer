@@ -11,6 +11,7 @@ using OpenTelemetry.Trace;
 using StackExchange.Redis;
 using System.Text.Json;
 using VeloTime.Module.Common;
+using VeloTime.Module.Common.Keycloak;
 using ZiggyCreatures.Caching.Fusion;
 using ZiggyCreatures.Caching.Fusion.Backplane.StackExchangeRedis;
 using ZiggyCreatures.Caching.Fusion.Serialization.SystemTextJson;
@@ -154,6 +155,9 @@ public static class HostingExtensions
             throw new InvalidOperationException("Authority and Client Secret must be provided either through configuration or environment variables.");
         }
 
+        // The pod's service account token replaces the secret when KeycloakIdentity:TokenPath is set.
+        var useAssertion = ServiceAccountClientAssertion.ConfiguredTokenPath(configuration) is not null;
+
         scopes ??= new List<string>();
 
         //services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
@@ -181,13 +185,18 @@ public static class HostingExtensions
                     options.TokenEndpoint = new Uri($"{authority}/protocol/openid-connect/token");
 
                     options.ClientId = ClientId.Parse(clientId);
-                    options.ClientSecret = ClientSecret.Parse(clientSecret!);
+                    if (!useAssertion && !string.IsNullOrWhiteSpace(clientSecret))
+                    {
+                        options.ClientSecret = ClientSecret.Parse(clientSecret);
+                    }
 
                     //options.Resource = Resource.Parse("https://api.veloti.me");
                     options.Scope = Scope.ParseOrDefault(string.Join(" ", scopes));
 
                     //options.Parameters.Add("audience", "https://api.veloti.me");
                 });
+        // After AddClientCredentialsTokenManagement, so it replaces the library's no-op assertion service.
+        services.AddServiceAccountClientAssertion(configuration);
 
         return builder;
     }
