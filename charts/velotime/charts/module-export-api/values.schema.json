@@ -10,6 +10,7 @@
       "properties": {
         "clientId": { "type": ["string", "integer"] },
         "redirectUri": { "type": "string" },
+        "manageWebhookSubscription": { "type": "boolean" },
         "webhookSubscriptionId": { "type": ["string", "integer"] },
         "clientSecret": { "type": "string" },
         "webhookVerifyToken": { "type": "string" }

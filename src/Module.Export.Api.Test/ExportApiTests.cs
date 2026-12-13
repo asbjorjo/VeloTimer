@@ -410,6 +410,40 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
     }
 
     [PostgresFact]
+    public async Task The_owning_environment_creates_or_takes_over_the_push_subscription()
+    {
+        const string callback = "https://velotime.example/webhooks/strava/verify-me";
+        Assert.Equal(StravaSubscriptionOutcome.NotManaged, await factory.EnsureSubscriptionAsync(_ => { }));
+        Assert.Empty(factory.Strava.Requests);
+
+        // None yet: create it with this environment's callback and token.
+        factory.Strava.Reply(HttpStatusCode.OK, "[]");
+        factory.Strava.Reply(HttpStatusCode.Created, """{"id":11}""");
+        Assert.Equal(StravaSubscriptionOutcome.Created, await factory.EnsureSubscriptionAsync(o => o.ManageWebhookSubscription = true));
+        var create = factory.Strava.Requests[^1];
+        Assert.Equal((HttpMethod.Post, "/api/v3/push_subscriptions"), (create.Method, create.Path));
+        Assert.Contains("callback_url=" + Uri.EscapeDataString(callback), create.Body);
+        Assert.Contains("verify_token=verify-me", create.Body);
+
+        // Already here: nothing changes.
+        factory.Strava.Reply(HttpStatusCode.OK, $$"""[{"id":11,"callback_url":"{{callback}}"}]""");
+        Assert.Equal(StravaSubscriptionOutcome.Present, await factory.EnsureSubscriptionAsync(o => o.ManageWebhookSubscription = true));
+        Assert.Equal(HttpMethod.Get, factory.Strava.Requests[^1].Method);
+
+        // Another environment's: deleted, then created here (base URL override).
+        factory.Strava.Reply(HttpStatusCode.OK, """[{"id":11,"callback_url":"https://velotime.example/webhooks/strava/verify-me"}]""");
+        factory.Strava.Reply(HttpStatusCode.NoContent, "");
+        factory.Strava.Reply(HttpStatusCode.Created, """{"id":12}""");
+        Assert.Equal(StravaSubscriptionOutcome.Replaced, await factory.EnsureSubscriptionAsync(o =>
+        {
+            o.ManageWebhookSubscription = true;
+            o.WebhookBaseUrl = "https://prod.example/";
+        }));
+        Assert.Equal((HttpMethod.Delete, "/api/v3/push_subscriptions/11"), (factory.Strava.Requests[^2].Method, factory.Strava.Requests[^2].Path));
+        Assert.Contains("callback_url=" + Uri.EscapeDataString("https://prod.example/webhooks/strava/verify-me"), factory.Strava.Requests[^1].Body);
+    }
+
+    [PostgresFact]
     public async Task Concurrent_requests_queue_one_export()
     {
         using var client = factory.Rider(RiderId);

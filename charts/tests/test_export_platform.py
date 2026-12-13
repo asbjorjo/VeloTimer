@@ -31,6 +31,7 @@ class ExportPlatformTests(unittest.TestCase):
         self.assertEqual("12345", config["Export__Strava__ClientId"])
         self.assertEqual("https://velotime.example/export/strava/callback", config["Export__Strava__RedirectUri"])
         self.assertEqual("987", config["Export__Strava__WebhookSubscriptionId"])
+        self.assertEqual("false", config["Export__Strava__ManageWebhookSubscription"])
         self.assertNotIn("Export__Strava__ClientSecret", config)
         deployment = self.named(documents, "Deployment", "module-export-api")
         self.assertEqual(1, deployment["spec"]["replicas"])
