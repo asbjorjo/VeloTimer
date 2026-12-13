@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.9.0-alpha.3"></a>
+## [2.9.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.3) (2026-12-13)
+
+### Features
+
+* **messaging:** Azure identity for Timing, Facilities API and the topology job ([#444](https://www.github.com/asbjorjo/VeloTimer/issues/444)) ([67f7f2f](https://www.github.com/asbjorjo/VeloTimer/commit/67f7f2f3e56f0a642dbef0d8e18940ca3d37dc03))
+
 <a name="2.9.0-alpha.2"></a>
 ## [2.9.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.2) (2026-12-13)
 
