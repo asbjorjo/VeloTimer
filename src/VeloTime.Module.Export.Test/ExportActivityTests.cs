@@ -140,4 +140,44 @@ public class ExportActivityTests
         Assert.Equal([3, 2, 3], laps.Select(l => l.Descendants(tcx + "Trackpoint").Count()));
         Assert.Equal("1000", laps[^1].Descendants(tcx + "Trackpoint").Last().Element(tcx + "DistanceMeters")!.Value);
     }
+
+    [Fact]
+    public void Skating_session_exports_as_ice_skating_in_fit_and_other_in_tcx()
+    {
+        var (session, samples) = Session();
+        var activity = ExportActivityBuilder.Build(session with { Sport = "LongTrackSkating" }, samples);
+
+        Assert.Equal("LongTrackSkating", activity.Sport);
+        var decode = new Decode();
+        var sessions = new List<SessionMesg>();
+        var laps = new List<LapMesg>();
+        var broadcaster = new MesgBroadcaster();
+        broadcaster.SessionMesgEvent += (_, e) => sessions.Add((SessionMesg)e.mesg);
+        broadcaster.LapMesgEvent += (_, e) => laps.Add((LapMesg)e.mesg);
+        decode.MesgEvent += broadcaster.OnMesg;
+        using (var stream = new MemoryStream(FitActivityWriter.Write(activity)))
+            Assert.True(decode.Read(stream));
+        var fitSession = Assert.Single(sessions);
+        Assert.Equal(Sport.IceSkating, fitSession.GetSport());
+        Assert.Equal(SubSport.Generic, fitSession.GetSubSport());
+        Assert.All(laps, lap => Assert.Equal(Sport.IceSkating, lap.GetSport()));
+
+        XNamespace tcx = "http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2";
+        var document = XDocument.Load(new MemoryStream(TcxActivityWriter.Write(activity)));
+        Assert.Equal("Other", Assert.Single(document.Descendants(tcx + "Activity")).Attribute("Sport")!.Value);
+    }
+
+    [Theory]
+    [InlineData("TrackCycling", Sport.Cycling, SubSport.TrackCycling, "Biking")]
+    [InlineData("RoadCircuitCycling", Sport.Cycling, SubSport.Road, "Biking")]
+    [InlineData("Bmx", Sport.Cycling, SubSport.Bmx, "Biking")]
+    [InlineData("MountainBike", Sport.Cycling, SubSport.Mountain, "Biking")]
+    [InlineData("ShortTrackSkating", Sport.IceSkating, SubSport.Generic, "Other")]
+    [InlineData("InlineSkating", Sport.InlineSkating, SubSport.Generic, "Other")]
+    [InlineData("Running", Sport.Running, SubSport.Track, "Running")]
+    [InlineData("Other", Sport.Generic, SubSport.Generic, "Other")]
+    [InlineData("Curling", Sport.Generic, SubSport.Generic, "Other")]
+    [InlineData(null, Sport.Generic, SubSport.Generic, "Other")]
+    public void Export_sport_maps_every_facility_sport(string? sport, Sport fit, SubSport subSport, string tcx) =>
+        Assert.Equal(new ExportSport(fit, subSport, tcx), ExportSport.For(sport));
 }

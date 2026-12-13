@@ -79,7 +79,7 @@ public sealed class DisplayAdministrationTests
         Assert.Equal("/admin/displays", Assert.Single(typeof(DisplaysList).GetCustomAttributes<RouteAttribute>()).Template);
         Assert.Equal("/admin/displays/{DisplayId:guid}", Assert.Single(typeof(DisplayEditor).GetCustomAttributes<RouteAttribute>()).Template);
         var nav = File.ReadAllText(Path.Combine(Repository(), "src", "WebUI.Mud.Client", "Layout", "NavMenu.razor"));
-        Assert.Contains("<AuthorizeView Policy=\"@AdministrationPolicies.Displays\"", nav);
+        Assert.Contains("access.Satisfies(AdministrationPolicies.Displays)", nav);
         Assert.Contains("Href=\"admin/displays\"", nav);
     }
 
@@ -182,7 +182,7 @@ public sealed class DisplayAdministrationTests
             Assert.Contains("class=\"vt-display-preview\" style=\"--vt-display-aspect: 1920 / 1080\"", html);
             Assert.Contains("data-display-frame", html);
             Assert.Contains("Page 1 of 2", html);
-            Assert.Contains("href=\"/display/lobby\"", html);
+            Assert.Contains("href=\"/d/lobby\"", html);
 
             await test.Invoke("Step", 1);
             await test.Render();
@@ -228,7 +228,7 @@ public sealed class DisplayAdministrationTests
             await test.Render();
             Assert.Contains("data-display-frame", test.Html);
             Assert.Contains("The facility could not be checked right now", test.Html);
-            Assert.DoesNotContain("href=\"/display/", test.Html);
+            Assert.DoesNotContain("href=\"/d/", test.Html);
         });
     }
 
@@ -271,8 +271,8 @@ public sealed class DisplayAdministrationTests
             await test.Render();
             var html = WebUtility.HtmlDecode(test.Html);
             Assert.Contains("Basic screen (no JavaScript)", html);
-            Assert.Contains(">http://localhost/display/lobby/basic</code>", html);
-            Assert.Contains("href=\"/display/lobby/basic\"", html);
+            Assert.Contains(">http://localhost/d/lobby/b</code>", html);
+            Assert.Contains("href=\"/d/lobby/b\"", html);
             Assert.Contains("Open basic screen", html);
             Assert.Contains("aria-label=\"Copy basic screen address\"", html);
             Assert.Contains("For kiosk browsers that do not run JavaScript", html);
@@ -394,6 +394,43 @@ public sealed class DisplayAdministrationTests
         Assert.Equal("sola-arena-lobby", DisplayEditorDraft.SlugFrom("  Sola Arena — lobby! "));
         Assert.Equal("aerogel-ost", DisplayEditorDraft.SlugFrom("Ærogel Øst"));
         Assert.True(saved.IsPreview);
+    }
+
+    [Fact]
+    public void DraftRoundTripsThresholdsForResultPanelsOnly()
+    {
+        var oslo = TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo");
+        var item = Guid.NewGuid();
+        var panel = DisplayPanelDraft.From(new(0, DisplayPanelKind.Leaderboard, new(ItemId: item, Period: new(DisplayPeriodKind.Today),
+            Threshold: new(DisplayThresholdDirection.Better, 12))), oslo);
+        Assert.True(panel.HasThreshold);
+        Assert.Equal((DisplayThresholdDirection.Better, 12d), (panel.ThresholdDirection!.Value, panel.ThresholdSeconds!.Value));
+        Assert.Equal(new DisplayThresholdDTO(DisplayThresholdDirection.Better, 12), panel.ToDto(oslo).Settings.Threshold);
+
+        // Off sends no threshold; a direction without seconds is sent so the API flags the seconds field.
+        panel.ThresholdDirection = null;
+        Assert.Null(panel.ToDto(oslo).Settings.Threshold);
+        panel.ThresholdDirection = DisplayThresholdDirection.Worse;
+        panel.ThresholdSeconds = null;
+        Assert.Equal(new DisplayThresholdDTO(DisplayThresholdDirection.Worse, 0), panel.ToDto(oslo).Settings.Threshold);
+
+        panel.Kind = DisplayPanelKind.LapTotals;
+        Assert.False(panel.HasThreshold);
+        Assert.Null(panel.ToDto(oslo).Settings.Threshold);
+    }
+
+    [Fact]
+    public void DraftRoundTripsHideTitleForEveryKind()
+    {
+        var oslo = TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo");
+        var panel = DisplayPanelDraft.From(new(0, DisplayPanelKind.Image, new(AssetId: Guid.NewGuid(), HideTitle: true)), oslo);
+        Assert.True(panel.HideTitle);
+        Assert.True(panel.ToDto(oslo).Settings.HideTitle);
+        panel.Kind = DisplayPanelKind.Text;
+        Assert.True(panel.ToDto(oslo).Settings.HideTitle);
+        panel.HideTitle = false;
+        Assert.Null(panel.ToDto(oslo).Settings.HideTitle);
+        Assert.False(DisplayPanelDraft.From(new(0, DisplayPanelKind.Text, new(Text: "Hi")), oslo).HideTitle);
     }
 
     [Fact]
@@ -768,6 +805,7 @@ public sealed class DisplayAdministrationTests
             services.AddLogging();
             services.AddLocalization(options => options.ResourcesPath = "Resources");
             services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
+            services.AddTestAdminFacilityChoice();
             services.AddSingleton<IJSRuntime, NoBrowser>();
             services.AddSingleton<NavigationManager, TestNavigation>();
             services.AddSingleton<UnsavedChangesTracker>();

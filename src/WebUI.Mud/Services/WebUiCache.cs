@@ -111,6 +111,10 @@ public sealed class WebUiCache(
         _ = await GetAuthorizedPrincipalAsync(policy, cancellationToken);
     }
 
+    /// <summary>The current user once <paramref name="policy"/> holds, for services that check objects themselves.</summary>
+    internal Task<ClaimsPrincipal> RequirePolicyPrincipalAsync(string policy, CancellationToken cancellationToken) =>
+        GetAuthorizedPrincipalAsync(policy, cancellationToken);
+
     private async Task<ClaimsPrincipal> GetAuthorizedPrincipalAsync(string policy, CancellationToken cancellationToken)
     {
         var principal = await GetCurrentPrincipalAsync(cancellationToken);

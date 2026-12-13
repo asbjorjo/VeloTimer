@@ -39,7 +39,7 @@ public sealed class OrderIndependenceRequirementTests
 
         var snapshot = await world.SnapshotAsync();
         Assert.True(world.DeadLetters.Count == 0, string.Join("\n", world.DeadLetters.Take(3)));
-        // 2 sessions × 4 laps, three segments per lap; the hour between sessions is not a sample.
+        // 2 sessions × 4 laps, three segments per lap; the two hours between sessions are not a sample.
         Assert.Equal(24, snapshot.Samples.Count);
         Assert.Equal(8, snapshot.Entries.Count(e => e.Item == Lap));
         Assert.Equal(8, snapshot.Entries.Count(e => e.Item == Opening));

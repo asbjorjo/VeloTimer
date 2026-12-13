@@ -5,6 +5,8 @@ namespace VeloTime.Module.Statistics.Interface.Data;
 /// <summary>Shared invariant administrative query transport and validation for API and BFF.</summary>
 public static class AdminStatisticsEntriesQuery
 {
+    public const string ItemRequiredForSort = "Sorting by duration or speed needs a statisticsItemId filter.";
+
     public static string SortValue(AdminStatisticsEntriesSort sort) => sort switch
     {
         AdminStatisticsEntriesSort.TimeEnd => "timeEnd",
@@ -135,6 +137,9 @@ public static class AdminStatisticsEntriesQuery
             _ => (AdminStatisticsEntriesSortOrder?)null
         };
         if (sort is null) failures["sort"] = ["Supply timeEnd, duration or speed."];
+        // Duration and speed only compare within one item, and only the item-first sort indexes serve them.
+        else if (sort != AdminStatisticsEntriesSort.TimeEnd && !values.ContainsKey("statisticsItemId"))
+            failures["sort"] = [ItemRequiredForSort];
         if (order is null) failures["order"] = ["Supply asc or desc."];
         TimeSpan? Duration(string key)
         {

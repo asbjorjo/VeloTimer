@@ -167,7 +167,10 @@ public sealed class FacilityScopedAdministrationTests
         });
         var user = TestAccessRendering.FacilityUser((AccessPermissions.TranspondersView, FacilityB), (AccessPermissions.TimingView, FacilityA));
 
-        var html = WebUtility.HtmlDecode(await Render<TranspondersSeenPage>(user, services => services.AddSingleton(service)));
+        // A viewer never reaches the derny services (they need facility.manage).
+        var html = WebUtility.HtmlDecode(await Render<TranspondersSeenPage>(user, services => services.AddSingleton(service)
+            .AddSingleton(PlatformServiceTests.TestProxy.Create<IDernyTransponderService>((method, _) => throw new NotSupportedException(method.Name)))
+            .AddSingleton(PlatformServiceTests.TestProxy.Create<IAdminLookupService>((method, _) => throw new NotSupportedException(method.Name)))));
 
         Assert.Equal([(FacilityB, 7)], calls);
         Assert.Contains("Transponders seen here", html);
@@ -179,9 +182,70 @@ public sealed class FacilityScopedAdministrationTests
         Assert.Contains("Private rider", html);
         Assert.Contains("118 / 101.3", html);
         Assert.Matches(@"11/30/2026 9:00:00\sAM \+00:00 \[UTC\]", html);
+        // Without facility.manage there: no derny section and no row menu.
+        Assert.DoesNotContain("Derny transponders", html);
+        Assert.DoesNotContain("derny-transponders", html);
         Assert.Equal(AdministrationPolicies.TranspondersSeen, Assert.Single(typeof(TranspondersSeenPage)
             .GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true)
             .Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>()).Policy);
+    }
+
+    [Fact]
+    public async Task TranspondersSeenPage_OpensOnTheSharedAdminFacilityWithABackLink()
+    {
+        // docs/facility-admin-overview-plan.md "Shared facility choice": the Overview's facility is every facility page's default.
+        var calls = new List<Guid>();
+        var service = PlatformServiceTests.TestProxy.Create<ITranspondersSeenService>((_, args) =>
+        {
+            calls.Add((Guid)args[0]!);
+            return (IReadOnlyList<TransponderSeenView>)[];
+        });
+        var user = TestAccessRendering.FacilityUser((AccessPermissions.TranspondersView, FacilityA), (AccessPermissions.TranspondersView, FacilityB));
+
+        var html = WebUtility.HtmlDecode(await Render<TranspondersSeenPage>(user, services => services.AddSingleton(service)
+            .AddTestAdminFacilityChoice(saved: FacilityB)
+            .AddSingleton(PlatformServiceTests.TestProxy.Create<IDernyTransponderService>((method, _) => throw new NotSupportedException(method.Name)))
+            .AddSingleton(PlatformServiceTests.TestProxy.Create<IAdminLookupService>((method, _) => throw new NotSupportedException(method.Name)))));
+
+        Assert.Equal([FacilityB], calls);
+        Assert.Contains($"href=\"admin?facility={FacilityB:D}\"", html);
+        Assert.Contains("Overview · Bravo track", html);
+    }
+
+    [Fact]
+    public async Task TranspondersSeenPage_LetsFacilityAdminsMarkTheDerny()
+    {
+        var derny = Guid.NewGuid();
+        var seen = PlatformServiceTests.TestProxy.Create<ITranspondersSeenService>((_, _) => (IReadOnlyList<TransponderSeenView>)
+        [
+            new(derny, "MylapsProChip", "106187721", "HT-24425", "Derny", new DateTimeOffset(2026, 12, 5, 9, 0, 0, TimeSpan.Zero),
+                40, 0, 0, null, null, null, null, null, false),
+            new(Guid.NewGuid(), "MylapsProChip", "106187718", "HT-24422", "Club chip", new DateTimeOffset(2026, 12, 5, 9, 0, 0, TimeSpan.Zero),
+                12, 1, 3, null, null, null, null, "Kari Rider", false),
+        ]);
+        var listed = new List<Guid>();
+        var dernies = PlatformServiceTests.TestProxy.Create<IDernyTransponderService>((method, args) =>
+        {
+            listed.Add((Guid)args[0]!);
+            return method.Name == nameof(IDernyTransponderService.ListAsync)
+                ? (IReadOnlyList<Guid>)[derny] : throw new NotSupportedException(method.Name);
+        });
+        var lookups = PlatformServiceTests.TestProxy.Create<IAdminLookupService>((method, _) => method.Name switch
+        {
+            nameof(IAdminLookupService.ResolveTranspondersAsync) => (IReadOnlyList<VeloTime.WebUI.Mud.Client.ViewModel.TransponderOption>)
+                [new(derny, "Derny", "HT-24425", "MylapsProChip", null)],
+            _ => throw new NotSupportedException(method.Name)
+        });
+        var admin = TestAccessRendering.FacilityUser((AccessPermissions.TranspondersView, FacilityB), (AccessPermissions.FacilityManage, FacilityB));
+
+        var html = WebUtility.HtmlDecode(await Render<TranspondersSeenPage>(admin, services =>
+            services.AddSingleton(seen).AddSingleton(dernies).AddSingleton(lookups)));
+
+        Assert.Equal([FacilityB], listed);
+        Assert.Contains("Derny transponders", html);
+        Assert.Contains("derny-transponder-chip", html);
+        // The derny's row carries the Derny status.
+        Assert.Contains(">Derny</span>", html);
     }
 
     // Facility pickers and lists
@@ -252,6 +316,41 @@ public sealed class FacilityScopedAdministrationTests
     }
 
     [Fact]
+    public async Task FacilitySports_MapTheSportAndSessionGapBothWays()
+    {
+        var from = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var facilities = PlatformServiceTests.TestProxy.Create<VeloTime.Module.Facilities.Client.IFacilitiesClient>((method, args) =>
+        {
+            var assignments = new List<VeloTime.Module.Facilities.Client.FacilitySportAssignmentDTO>
+            {
+                new() { Sport = VeloTime.Module.Facilities.Client.SportType.TrackCycling, ValidFromUtc = null, ValidToUtc = from },
+                new() { Sport = VeloTime.Module.Facilities.Client.SportType.LongTrackSkating, ValidFromUtc = from, ValidToUtc = null, SessionGap = "00:30:00" }
+            };
+            if (method.Name == nameof(VeloTime.Module.Facilities.Client.IFacilitiesClient.GetFacilitySportsAsync)) return assignments;
+            Assert.Equal(nameof(VeloTime.Module.Facilities.Client.IFacilitiesClient.SetFacilitySportAsync), method.Name);
+            var body = Assert.IsType<VeloTime.Module.Facilities.Client.SetFacilitySportRequest>(args[1]);
+            Assert.Equal((VeloTime.Module.Facilities.Client.SportType.LongTrackSkating, from, "00:30:00"), (body.Sport, body.ValidFromUtc!.Value, body.SessionGap));
+            Assert.Null(body.PrimaryMetric);
+            return new VeloTime.Module.Facilities.Client.SetFacilitySportResponse { ChangeId = Guid.NewGuid(), Assignments = assignments };
+        });
+        var timing = PlatformServiceTests.TestProxy.Create<ITimingClient>((method, _) => throw new NotSupportedException(method.Name));
+        using var host = new WebUiCacheTestHost(timing, facilities);
+        host.Authentication.User = FacilityPrincipal((AccessPermissions.FacilityManage, FacilityA));
+        var service = new InfrastructureAdministrationService(facilities, timing, host.Cache);
+
+        var read = await service.GetFacilitySportsAsync(FacilityA);
+        Assert.Equal(TimeSpan.FromMinutes(30), read[1].SessionGap);
+        Assert.Equal(VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating, read[1].Sport);
+        var saved = await service.SetFacilitySportAsync(FacilityA, new()
+        {
+            Sport = VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating, ValidFromUtc = from, ValidToUtc = null,
+            SessionGap = TimeSpan.FromMinutes(30)
+        });
+        Assert.NotNull(saved.ChangeId);
+        Assert.Equal(2, saved.Assignments.Count);
+    }
+
+    [Fact]
     public async Task EntryModeration_PassesRiderHiddenToTheUi()
     {
         var statistics = PlatformServiceTests.TestProxy.Create<IStatisticsClient>((method, _) =>
@@ -316,13 +415,14 @@ public sealed class FacilityScopedAdministrationTests
         services.AddLogging();
         services.AddLocalization(options => options.ResourcesPath = "Resources");
         services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
+        services.AddTestAdminFacilityChoice();
         services.AddTransient<MudLocalizer, LocalizedMudLocalizer>();
         services.AddSingleton<IJSRuntime, NoJavaScript>();
         services.AddSingleton<NavigationManager, TestNavigation>();
         services.AddSingleton<UnsavedChangesTracker>();
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((method, _) => method.Name switch
         {
-            nameof(IFacilityService.GetFacilitiesAsync) => (IEnumerable<FacilityView>)
+            nameof(IFacilityService.GetFacilitiesAsync) or nameof(IFacilityService.GetVisibleFacilitiesAsync) => (IEnumerable<FacilityView>)
                 [new FacilityView { Id = FacilityA, Name = "Alpha arena" }, new FacilityView { Id = FacilityB, Name = "Bravo track" }],
             _ => throw new NotSupportedException(method.Name)
         }));

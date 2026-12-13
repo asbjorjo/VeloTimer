@@ -12,6 +12,7 @@ using VeloTime.Module.Facilities.Storage;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Storage;
 using VeloTime.Module.Timing.Storage;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Platform.Test;
 
@@ -21,7 +22,7 @@ public sealed class BootstrapPostgresFactAttribute : FactAttribute
 
     public BootstrapPostgresFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(ConfigurationKey)))
+        if (IntegrationEnvironment.IsMissing(ConfigurationKey))
             Skip = $"Set {ConfigurationKey} to a disposable PostgreSQL server to seed the Bootstrap displays.";
     }
 }
@@ -35,7 +36,7 @@ public sealed class BootstrapDisplaysPostgreSqlTests
     [BootstrapPostgresFact]
     public async Task BootstrapWorker_SeedsTheThreeSolaDisplaysOnceAndValid()
     {
-        var admin = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable(BootstrapPostgresFactAttribute.ConfigurationKey))
+        var admin = new NpgsqlConnectionStringBuilder(IntegrationEnvironment.Get(BootstrapPostgresFactAttribute.ConfigurationKey))
         {
             Pooling = false
         };

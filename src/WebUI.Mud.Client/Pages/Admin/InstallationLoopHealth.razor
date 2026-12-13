@@ -91,7 +91,7 @@
                 @* The transponder status page is platform data (Transponder.Status.Admin). *@
                 @if (_access.Satisfies(AdministrationPolicies.TransponderStatusAdmin))
                 {
-                    <MudLink Href="@($"/transponders/{context.TransponderId}")">@TransponderName(context)</MudLink>
+                    <MudLink Href="@("/" + RiderRoutes.AdminTransponder(context.TransponderId))">@TransponderName(context)</MudLink>
                 }
                 else
                 {

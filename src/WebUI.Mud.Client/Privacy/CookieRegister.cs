@@ -53,6 +53,7 @@ public static class CookieRegister
         new("velotime.language", CookieCategory.Preference, CookieWriter.Server, TimeSpan.FromDays(365), "CookiePurposeLanguage"),
         new("velotime-theme", CookieCategory.Preference, CookieWriter.Browser, TimeSpan.FromDays(365), "CookiePurposeTheme"),
         new("velotime-dark", CookieCategory.Preference, CookieWriter.Browser, null, "CookiePurposeDark"),
+        new("velotime-sport", CookieCategory.Preference, CookieWriter.Browser, TimeSpan.FromDays(365), "CookiePurposeSport"),
         new("vt_hidden", CookieCategory.Preference, CookieWriter.Server, TimeSpan.FromDays(30), "CookiePurposeHiddenNotices"),
         new("vt_hidden_session", CookieCategory.Preference, CookieWriter.Server, null, "CookiePurposeHiddenNoticesSession"),
     ];

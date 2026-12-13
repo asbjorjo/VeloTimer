@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using VeloTime.Module.Access.Client;
 using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Access.Interface.Data;
+using VeloTime.Module.Common;
 using VeloTime.WebUI.Mud.Access;
 using VeloTime.WebUI.Mud.Client.Services;
 using VeloTime.WebUI.Mud.Endpoints;
@@ -53,6 +54,10 @@ public sealed partial class WebUiBffTests
                 nameof(Wire.IStatisticsClient.ListRiderRidingSessionSamplesAsync) => new Wire.RiderSessionSamplesDTO { Samples = [], Truncated = false },
                 nameof(Wire.IStatisticsClient.GetRiderItemSessionTrendAsync) => new Wire.RiderItemTrendDTO { StatisticsItemId = (Guid)args[1]!, Sessions = [] },
                 nameof(Wire.IStatisticsClient.GetRiderSessionItemsAsync) => new Wire.RiderSessionItemsDTO { StatisticsItemIds = [CoachSession] },
+                nameof(Wire.IStatisticsClient.GetRiderPersonalBestsAsync) or nameof(Wire.IStatisticsClient.GetOwnPersonalBestsAsync) =>
+                    new Wire.RiderPersonalBestsDTO { Bests = [new() { StatisticsItemId = CoachSession, Name = "Lap", ValidCount = 3, Best = WireResult() }], LapCount = 3, LapDistanceMetres = 750 },
+                nameof(Wire.IStatisticsClient.GetRiderItemTopResultsAsync) =>
+                    new Wire.RiderItemTopResultsDTO { StatisticsItemId = (Guid)args[1]!, RankBySpeed = true, Results = [WireResult()] },
                 nameof(Wire.IStatisticsClient.GetRiderProfileAsync) => (Guid)args[0]! == CoachNoProfile
                     ? throw new Wire.ApiException("not found", 404, "", new Dictionary<string, IEnumerable<string>>(), null)
                     : new Wire.RiderProfileDTO { UserId = (Guid)args[0]!, ProfileName = "Kari Rider", IsPublic = false },
@@ -121,7 +126,29 @@ public sealed partial class WebUiBffTests
         await sessions.ListAsync(null, null, null, null, 0, 20);
         Assert.Equal(nameof(Wire.IStatisticsClient.ListOwnRidingSessionsAsync), calls[^1].Method.Name);
         Assert.DoesNotContain(calls, call => call.Method.Name == nameof(Wire.IStatisticsClient.SaveOwnSessionItemsAsync));
+
+        // Personal bests: the coach reads the rider's, the rider their own.
+        var bests = await sessions.GetPersonalBestsAsync(CoachRider);
+        Assert.Equal((3L, 750d), (bests.LapCount!.Value, bests.LapDistanceMetres!.Value));
+        Assert.Equal(TimeSpan.FromSeconds(18), Assert.Single(bests.Bests).Best.Duration);
+        Assert.Equal((nameof(Wire.IStatisticsClient.GetRiderPersonalBestsAsync), (object?)CoachRider), (calls[^1].Method.Name, calls[^1].Arguments[0]));
+        var top = await sessions.GetTopResultsAsync(CoachRider, item, 10);
+        Assert.True(top.RankBySpeed);
+        Assert.Equal(CoachSession, Assert.Single(top.Results).SessionId);
+        Assert.Equal(10, calls[^1].Arguments[2]);
+        await sessions.GetPersonalBestsAsync(null);
+        Assert.Equal(nameof(Wire.IStatisticsClient.GetOwnPersonalBestsAsync), calls[^1].Method.Name);
+        using (var badLimit = await client.GetAsync(RiderSessionRoutes.TopResultsUrl(item, 51, CoachRider)))
+            Assert.Equal(HttpStatusCode.BadRequest, badLimit.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await Assert.ThrowsAsync<HttpRequestException>(() => sessions.GetPersonalBestsAsync(CoachStranger))).StatusCode);
     }
+
+    private static Wire.RiderPersonalResultDTO WireResult() => new()
+    {
+        EntryId = Guid.NewGuid(), SessionId = CoachSession, FacilityId = Guid.NewGuid(), TimeEnd = CoachStart.AddSeconds(18),
+        Duration = "00:00:18", Speed = 13.9, DistanceMetres = 250
+    };
 
     [Fact]
     public async Task RiderRoutes_RequireSignIn()
@@ -201,32 +228,155 @@ public sealed partial class WebUiBffTests
     [InlineData(" Kari ", null, "kari", "Kari")]
     [InlineData(null, "", "kari.n", "kari.n")]
     [InlineData(null, null, null, null)]
-    public async Task GrantByEmail_RecordsTheAccountDisplayName(string? first, string? last, string? username, string? expected)
+    public async Task DirectGrant_RecordsTheAccountDisplayName(string? first, string? last, string? username, string? expected)
     {
         var userId = Guid.NewGuid();
-        var access = PlatformServiceTests.TestProxy.Create<IAccessClient>((method, args) => method.Name switch
+        var access = GrantingAccess(userId);
+        var keycloak = PlatformServiceTests.TestProxy.Create<Directory.IKeycloakAdminClient>((method, args) => method.Name switch
         {
-            nameof(IAccessClient.CreateAccessGrantAsync) => new AccessGrantDTO(Guid.NewGuid(), userId, AccessRoles.FacilityAdmin, AccessObjectTypes.Facility,
-                ((CreateAccessGrantRequest)args[0]!).ObjectId, Guid.NewGuid(), DateTimeOffset.UtcNow, null, null, null, ((CreateAccessGrantRequest)args[0]!).SubjectName),
+            nameof(Directory.IKeycloakAdminClient.UsersGET2Async) => new Directory.UserRepresentation
+                { Id = (string)args[2]!, Email = "kari@example.test", FirstName = first, LastName = last, Username = username, Enabled = true },
             _ => throw new NotSupportedException(method.Name)
         });
-        var keycloak = PlatformServiceTests.TestProxy.Create<Directory.IKeycloakAdminClient>((method, _) => method.Name switch
-        {
-            nameof(Directory.IKeycloakAdminClient.UsersAll3Async) => new List<Directory.UserRepresentation>
-                { new() { Id = userId.ToString(), Email = "kari@example.test", FirstName = first, LastName = last, Username = username } },
-            _ => throw new NotSupportedException(method.Name)
-        });
-        var statistics = PlatformServiceTests.TestProxy.Create<Wire.IStatisticsClient>((_, _) =>
-            throw new Wire.ApiException("forbidden", 403, "", new Dictionary<string, IEnumerable<string>>(), null));
-        var service = new ServerAccessAdministrationService(access, statistics, keycloak, new HttpContextAccessor(),
-            new WebUiCacheTestHost.MutableAuthenticationState(), Microsoft.Extensions.Logging.Abstractions.NullLogger<ServerAccessAdministrationService>.Instance);
+        var service = DirectoryService(access, keycloak);
 
-        var created = await service.GrantByEmailAsync(new("kari@example.test", AccessRoles.FacilityAdmin, AccessObjectTypes.Facility, Guid.NewGuid()), CancellationToken.None);
+        var created = await service.GrantAsync(new(userId, AccessRoles.FacilityAdmin, AccessObjectTypes.Facility, Guid.NewGuid()), CancellationToken.None);
 
-        Assert.Equal(expected, ((CreateAccessGrantRequest)((PlatformServiceTests.TestProxy)(object)access).Calls.Single().Arguments[0]!).SubjectName);
+        var request = (CreateAccessGrantRequest)((PlatformServiceTests.TestProxy)(object)access).Calls.Single().Arguments[0]!;
+        Assert.Equal((userId, expected), (request.UserId, request.SubjectName));
         Assert.Equal(expected, created.Grant.SubjectName);
         Assert.Null(created.DisplayName); // no Statistics name: the admin page falls back to SubjectName
         Assert.Equal(new string('x', 200), ServerAccessAdministrationService.SubjectName(new() { FirstName = new string('x', 250) }));
+    }
+
+    [Fact]
+    public async Task DirectGrant_RejectsUnknownAndDisabledAccountsWithoutCallingAccess()
+    {
+        var disabled = Guid.NewGuid();
+        var access = GrantingAccess(Guid.NewGuid());
+        var keycloak = PlatformServiceTests.TestProxy.Create<Directory.IKeycloakAdminClient>((method, args) => method.Name switch
+        {
+            nameof(Directory.IKeycloakAdminClient.UsersGET2Async) when (string)args[2]! == disabled.ToString() =>
+                new Directory.UserRepresentation { Id = disabled.ToString(), Enabled = false },
+            nameof(Directory.IKeycloakAdminClient.UsersGET2Async) =>
+                throw new Directory.ApiException("not found", 404, "", new Dictionary<string, IEnumerable<string>>(), null),
+            _ => throw new NotSupportedException(method.Name)
+        });
+        var service = DirectoryService(access, keycloak);
+
+        foreach (var id in new[] { Guid.NewGuid(), disabled, Guid.Empty })
+        {
+            var error = await Assert.ThrowsAsync<AccessUiException>(() =>
+                service.GrantAsync(new(id, AccessRoles.FacilityAdmin, AccessObjectTypes.Facility, Guid.NewGuid()), CancellationToken.None));
+            Assert.Equal((404, AccessUiCodes.UserNotFound), (error.Status, error.Code));
+        }
+        Assert.Empty(((PlatformServiceTests.TestProxy)(object)access).Calls);
+    }
+
+    [Fact]
+    public async Task AddCoachByEmail_GrantsCoachOnTheCallersOwnRiderObject()
+    {
+        var coach = Guid.NewGuid();
+        var access = GrantingAccess(coach);
+        var emails = new List<string?>();
+        var keycloak = PlatformServiceTests.TestProxy.Create<Directory.IKeycloakAdminClient>((method, args) =>
+        {
+            if (method.Name != nameof(Directory.IKeycloakAdminClient.UsersAll3Async)) throw new NotSupportedException(method.Name);
+            var email = (string?)args[3];
+            emails.Add(email);
+            return email switch
+            {
+                "coach@example.test" => new List<Directory.UserRepresentation> { new() { Id = coach.ToString(), Email = email, FirstName = "Carl", LastName = "Coach", Enabled = true } },
+                "me@example.test" => new List<Directory.UserRepresentation> { new() { Id = CoachSelf.ToString(), Email = email, Enabled = true } },
+                _ => new List<Directory.UserRepresentation>()
+            };
+        });
+        var service = DirectoryService(access, keycloak, SignedIn(CoachSelf));
+        var ends = new DateTimeOffset(2027, 3, 1, 0, 0, 0, TimeSpan.Zero);
+
+        var grant = await service.AddCoachByEmailAsync(new(" coach@example.test ", ends), CancellationToken.None);
+
+        Assert.Equal("Carl Coach", grant.SubjectName);
+        Assert.Equal("coach@example.test", emails.Single());
+        Assert.Equal(new CreateAccessGrantRequest(coach, AccessRoles.Coach, AccessObjectTypes.Rider, CoachSelf, ends, "Carl Coach"),
+            ((PlatformServiceTests.TestProxy)(object)access).Calls.Single().Arguments[0]);
+
+        Assert.Equal(AccessUiCodes.UserNotFound,
+            (await Assert.ThrowsAsync<AccessUiException>(() => service.AddCoachByEmailAsync(new("nobody@example.test"), CancellationToken.None))).Code);
+        Assert.Equal(AccessUiCodes.UserNotFound,
+            (await Assert.ThrowsAsync<AccessUiException>(() => service.AddCoachByEmailAsync(new("not-an-email"), CancellationToken.None))).Code);
+        Assert.Equal(AccessUiCodes.CoachIsSelf,
+            (await Assert.ThrowsAsync<AccessUiException>(() => service.AddCoachByEmailAsync(new("me@example.test"), CancellationToken.None))).Code);
+        Assert.Single(((PlatformServiceTests.TestProxy)(object)access).Calls);
+    }
+
+    [Fact]
+    public async Task UserSearch_NeedsAccessManagementAndReturnsNamesOnly()
+    {
+        var found = Enumerable.Range(0, 11).Select(i => new Directory.UserRepresentation
+            { Id = Guid.NewGuid().ToString(), Email = $"u{i}@example.test", FirstName = $"User {i:00}", LastName = "Test" }).ToList();
+        var keycloak = PlatformServiceTests.TestProxy.Create<Directory.IKeycloakAdminClient>((method, _) => method.Name switch
+        {
+            nameof(Directory.IKeycloakAdminClient.UsersAll3Async) => found,
+            _ => throw new NotSupportedException(method.Name)
+        });
+        var facilityAdmin = SignedIn(Guid.NewGuid(), [.. AccessClaims.ToClaims(new AccessSnapshotDTO
+            { Permissions = [new AccessPermissionEntry(AccessPermissions.AccessManage, AccessObjectTypes.Facility, Guid.NewGuid())] })]);
+        var service = DirectoryService(GrantingAccess(Guid.NewGuid()), keycloak, facilityAdmin);
+
+        var page = await service.SearchUsersAsync("user", 0, CancellationToken.None);
+
+        Assert.Equal(10, page.Owners.Count);
+        Assert.Equal(10, page.NextKeycloakOffset);
+        Assert.Null(page.NextProfileOffset);
+        Assert.Equal(("User 00", "Test", true), (page.Owners[0].FirstName, page.Owners[0].LastName, page.Owners[0].AccountAvailable));
+        var call = ((PlatformServiceTests.TestProxy)(object)keycloak).Calls.Single();
+        Assert.Equal(("user", (object?)true), ((string?)call.Arguments[14], call.Arguments[5]));
+
+        Assert.Equal(400, (await Assert.ThrowsAsync<AccessUiException>(() => service.SearchUsersAsync("u", 0, CancellationToken.None))).Status);
+        var rider = DirectoryService(GrantingAccess(Guid.NewGuid()), keycloak, SignedIn(Guid.NewGuid()));
+        Assert.Equal(403, (await Assert.ThrowsAsync<AccessUiException>(() => rider.SearchUsersAsync("user", 0, CancellationToken.None))).Status);
+        Assert.Single(((PlatformServiceTests.TestProxy)(object)keycloak).Calls);
+    }
+
+    private static IAccessClient GrantingAccess(Guid userId) => PlatformServiceTests.TestProxy.Create<IAccessClient>((method, args) => method.Name switch
+    {
+        nameof(IAccessClient.CreateAccessGrantAsync) => new AccessGrantDTO(Guid.NewGuid(), userId, ((CreateAccessGrantRequest)args[0]!).Role,
+            ((CreateAccessGrantRequest)args[0]!).ObjectType, ((CreateAccessGrantRequest)args[0]!).ObjectId, Guid.NewGuid(), DateTimeOffset.UtcNow,
+            ((CreateAccessGrantRequest)args[0]!).ExpiresAt, null, null, ((CreateAccessGrantRequest)args[0]!).SubjectName),
+        _ => throw new NotSupportedException(method.Name)
+    });
+
+    private static ClaimsPrincipal SignedIn(Guid user, params Claim[] claims) =>
+        new(new ClaimsIdentity([new Claim("sub", user.ToString()), .. claims], "test"));
+
+    /// <summary>The server Access adapter over fakes; Statistics names are unavailable (403), as for facility admins.</summary>
+    private static ServerAccessAdministrationService DirectoryService(IAccessClient access, Directory.IKeycloakAdminClient keycloak, ClaimsPrincipal? user = null)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddAdministrationAuthorization();
+        foreach (var descriptor in services.Where(d => d.ServiceType == typeof(VeloTime.Module.Common.IAccessSnapshotSource)).ToList()) services.Remove(descriptor);
+        services.AddSingleton<VeloTime.Module.Common.IAccessSnapshotSource, ClaimsSnapshotSource>();
+        var statistics = PlatformServiceTests.TestProxy.Create<Wire.IStatisticsClient>((_, _) =>
+            throw new Wire.ApiException("forbidden", 403, "", new Dictionary<string, IEnumerable<string>>(), null));
+        var http = new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = user ?? new ClaimsPrincipal() } };
+        return new ServerAccessAdministrationService(access, statistics, keycloak, http, new WebUiCacheTestHost.MutableAuthenticationState(),
+            services.BuildServiceProvider().GetRequiredService<Microsoft.AspNetCore.Authorization.IAuthorizationService>(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<ServerAccessAdministrationService>.Instance);
+    }
+
+    /// <summary>The snapshot the test principal carries as Access claims.</summary>
+    private sealed class ClaimsSnapshotSource : VeloTime.Module.Common.IAccessSnapshotSource
+    {
+        public bool Cacheable => false;
+
+        public Task<AccessSnapshotDTO> LoadAsync(ClaimsPrincipal user, CancellationToken cancellationToken)
+        {
+            var snapshot = AccessClaims.FromClaims(user);
+            snapshot.UserId = VeloTime.Module.Common.AdministrationAuthorization.UserId(user) ?? Guid.Empty;
+            return Task.FromResult(snapshot);
+        }
     }
 
     private static Wire.RiderSessionSummaryDTO WireSession() => new()

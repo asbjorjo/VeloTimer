@@ -5,6 +5,7 @@ using VeloTime.Module.Timing.Model;
 using VeloTime.Module.Timing.Service;
 using VeloTime.Module.Timing.Storage;
 using Assert = Xunit.Assert;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Timing.Api.Test;
 
@@ -21,7 +22,7 @@ public sealed class LoopStatusPostgreSqlTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        adminConnectionString = Environment.GetEnvironmentVariable("VELOTIME_TEST_OUTBOX_POSTGRES") ?? "";
+        adminConnectionString = IntegrationEnvironment.Get("VELOTIME_TEST_OUTBOX_POSTGRES") ?? "";
         if (string.IsNullOrWhiteSpace(adminConnectionString)) return;
         await ExecuteSql(adminConnectionString, $"CREATE DATABASE \"{databaseName}\"");
         connectionString = new NpgsqlConnectionStringBuilder(adminConnectionString) { Database = databaseName }.ConnectionString;
@@ -209,6 +210,7 @@ public sealed class LoopStatusPostgreSqlTests : IAsyncLifetime
     private async Task Record(LoopStatusObservation observation)
     {
         await using var scope = services!.CreateAsyncScope();
+        await TimingTestAgents.RegisterAsync(scope.ServiceProvider.GetRequiredService<TimingDbContext>(), observation.AgentId);
         await scope.ServiceProvider.GetRequiredService<LoopStatusService>().RecordAsync(observation);
     }
 

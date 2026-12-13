@@ -1,0 +1,623 @@
+@inherits PresentationComponentBase
+@page "/admin"
+@attribute [Authorize(Policy = AdministrationPolicies.FacilityOverview)]
+@using VeloTime.Module.Access.Interface
+@using VeloTime.Module.Facilities.Interface
+@using VeloTime.Module.Facilities.Interface.Sports
+@using VeloTime.Module.Notifications.Interface.Data
+@using VeloTime.Module.Statistics.Interface.Data
+@using System.Globalization
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@using FacilityData = VeloTime.Module.Facilities.Interface.Data
+@using Timing = VeloTime.Module.Timing.Interface.Data
+@inject IInfrastructureAdministrationService Infrastructure
+@inject ILoopHealthAdministrationService LoopHealth
+@inject AdminFacilityChoice Choice
+@inject IFacilityActivityService Activity
+@inject IFacilityOverviewService OverviewService
+@inject NavigationManager Navigation
+@implements IDisposable
+@* The facility admin landing page (docs/facility-admin-overview-plan.md). One facility at a time; each card loads on its
+   own and shows only when the user holds its permission on the facility, so a slow module never blanks the page. *@
+
+<PageTitle>@L["AdminOverviewTitle"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6 vt-overview">
+    @if (_facilitiesLoaded && _facilities.Count == 0)
+    {
+        <PageHeader Title="@L["AdminOverviewTitle"]" />
+        @if (_error is not null) { <ErrorState Message="@_error" OnRetry="LoadFacilities" /> }
+        else { <EmptyState Title="@L["NoFacilities"]" Icon="@Icons.Material.Outlined.Stadium" /> }
+    }
+    else
+    {
+        <div class="vt-overview-head">
+            <div class="vt-overview-title">
+                <MudText Typo="Typo.h4" HtmlTag="h1">@(Selected?.Name ?? L["AdminOverviewTitle"].Value)</MudText>
+                @if (Selected is { } facility)
+                {
+                    <div class="vt-overview-chips" data-testid="overview-header">
+                        <StatusChip Tone="StatusTone.Info" Icon="@SportIcon(facility.CurrentSport)" Text="@SportName(facility.CurrentSport)" State="@facility.CurrentSport.ToString()" />
+                        @if (_sportSince is { } since)
+                        {
+                            <span class="vt-muted">@L["OverviewSportSince", Display.ShortDateAndTime(since).Date]</span>
+                        }
+                        <span class="vt-muted">· @facility.TimeZone</span>
+                        <span data-testid="@($"overview-live-timing-{(facility.LiveTiming ? "on" : "off")}")">
+                            <StatusChip Tone="@(facility.LiveTiming ? StatusTone.Success : StatusTone.Warning)"
+                                        Text="@($"{L["FacilityLiveTiming"]}: {L[facility.LiveTiming ? "FacilitySubscriptionOn" : "FacilitySubscriptionOff"]}")" />
+                        </span>
+                        @foreach (var (on, key) in new[] { (_overview?.WebsiteOn, "FacilitySubscriptionWebsite"), (_overview?.DisplaysOn, "FacilitySubscriptionDisplays") })
+                        {
+                            if (on is { } value)
+                            {
+                                <StatusChip Tone="@(value ? StatusTone.Success : StatusTone.Neutral)"
+                                            Text="@($"{L[key]}: {L[value ? "FacilitySubscriptionOn" : "FacilitySubscriptionOff"]}")" />
+                            }
+                        }
+                    </div>
+                }
+            </div>
+            <div class="vt-overview-actions">
+                @if (_facilities.Count > 1)
+                {
+                    <MudSelect T="Guid?" Value="_facilityId" ValueChanged="FacilityChanged" ToStringFunc="FacilityName" Label="@L["Facility"]"
+                               Variant="Variant.Outlined" Margin="Margin.Dense" Class="vt-overview-picker" data-testid="overview-facility">
+                        @foreach (var item in _facilities) { <MudSelectItem T="Guid?" Value="@((Guid?)item.Id)">@item.Name</MudSelectItem> }
+                    </MudSelect>
+                }
+                <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadCards" Disabled="_facilityId is null" aria-label="@L["Refresh"]" /></MudTooltip>
+            </div>
+        </div>
+        @if (_error is not null) { <ErrorState Message="@_error" OnRetry="LoadFacilities" /> }
+
+        @if (Selected is { } current)
+        {
+            <div class="vt-overview-grid">
+                @if (_canActivity)
+                {
+                    <StatTile Class="vt-span-3" Label="@L["TodayOnTrack"]" Loading="_today is null && !_todayFailed" TestId="overview-tile-on-track"
+                              Value="@(_todayFailed ? "-" : _today?.ActiveNow.ToString(Display.NumberCulture))"
+                              Tone="@(_today?.ActiveNow > 0 ? StatusTone.Live : StatusTone.Neutral)" Caption="@OnTrackCaption" />
+                    <StatTile Class="vt-span-3" Label="@L["TodayParticipants", SportWords.Participants(L, current.CurrentSport)]" Loading="_today is null && !_todayFailed"
+                              TestId="overview-tile-riders" Value="@(_todayFailed ? "-" : TodayBucket?.Riders.ToString(Display.NumberCulture))"
+                              Tone="StatusTone.Info" Caption="@RidersCaption" />
+                    <StatTile Class="vt-span-3" Label="@L["TodayDistance"]" Loading="_today is null && !_todayFailed" TestId="overview-tile-distance"
+                              Value="@(_todayFailed ? "-" : TodayBucket is { } distance ? Display.DistanceParts(distance.DistanceMetres, "N0").Value : null)"
+                              Unit="@(TodayBucket is { } unit ? Display.DistanceParts(unit.DistanceMetres, "N0").Unit : null)" Caption="@DistanceCaption" />
+                }
+                @if (_canTiming)
+                {
+                    <StatTile Class="vt-span-3" Label="@L["AdminTimingGroup"]" Loading="(_overview is null && !_overviewFailed) || (_timing is null && _timingError is null)" TestId="overview-tile-timing"
+                              Value="@TimingValue" Tone="@TimingTone" Caption="@TimingCaption" />
+                }
+
+                <section class="vt-card vt-span-12" data-testid="overview-attention">
+                    <div class="vt-card-head"><h2>@L["OverviewNeedsAttention"]</h2></div>
+                    @if (_overviewFailed) { <ErrorState Message="@L["OverviewLoadFailed"]" OnRetry="LoadOverview" /> }
+                    else if (_overview is null) { <MudSkeleton /> }
+                    else if (_overview.Attention.Count == 0)
+                    {
+                        <div class="vt-overview-calm"><MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" Color="Color.Success" /><span>@L["OverviewNothingNeedsAttention"]</span></div>
+                    }
+                    else
+                    {
+                        <ul class="vt-overview-attention">
+                            @foreach (var item in _overview.Attention)
+                            {
+                                <li data-testid="@($"attention-{item.Kind}")">
+                                    <StatusChip Tone="@AttentionTone(item.Severity)" State="@item.Severity.ToString()" Text="@L[$"AttentionSeverity_{item.Severity}"]" />
+                                    @if (item.Href is { } href) { <a href="@href">@AttentionText(item)</a> }
+                                    else { <span>@AttentionText(item)</span> }
+                                </li>
+                            }
+                        </ul>
+                    }
+                    @if (_overview?.FailedSections.Count > 0)
+                    {
+                        <div class="vt-muted vt-small">@L["OverviewSectionsFailed"]</div>
+                    }
+                </section>
+
+                @if (_canActivity)
+                {
+                    <section class="vt-card vt-span-12" data-testid="overview-activity">
+                        <div class="vt-card-head">
+                            <h2>@L["OverviewActivity"]</h2>
+                            <div class="vt-overview-range" role="group" aria-label="@L["OverviewActivityRange"]">
+                                @foreach (var range in Ranges)
+                                {
+                                    <MudButton Size="Size.Small" Variant="@(range == _range ? Variant.Filled : Variant.Text)" Color="@(range == _range ? Color.Primary : Color.Default)"
+                                               OnClick="() => RangeChanged(range)" aria-pressed="@(range == _range ? "true" : "false")" data-testid="@($"overview-range-{range.Key}")">
+                                        @L[$"OverviewRange_{range.Key}"]
+                                    </MudButton>
+                                }
+                            </div>
+                        </div>
+                        @if (_seriesFailed) { <ErrorState Message="@L["OverviewActivityLoadFailed"]" OnRetry="LoadSeries" /> }
+                        else if (_series is null) { <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="1" /> }
+                        else
+                        {
+                            <ComboChart Key="facility-activity" Points="ChartPoints" Height="240"
+                                        BarLabel="@SportWords.Participants(L, current.CurrentSport)" LineLabel="@L["OverviewDistance"]"
+                                        PreviousLabel="@L["OverviewPreviousPeriod"]" PeriodLabel="@L["OverviewPeriod"]" Caption="@L["OverviewActivity"]"
+                                        BarFormat="@(value => value.ToString("N0", Display.NumberCulture))" LineFormat="@(value => value == 0 ? "0" : Display.Distance(value, "N0"))" />
+                            <div class="vt-muted vt-small">@L["OverviewActivityNote"]</div>
+                        }
+                    </section>
+                    <section class="vt-card vt-span-12" data-testid="overview-heatmap">
+                        <div class="vt-card-head"><h2>@L["OverviewBusyTitle"]</h2></div>
+                        @if (_heatmapFailed) { <ErrorState Message="@L["OverviewActivityLoadFailed"]" OnRetry="LoadHeatmap" /> }
+                        else if (_heatmap is null) { <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="1" /> }
+                        else if (_heatmap.Cells.Count == 0) { <EmptyState Title="@L["OverviewBusyEmpty"]" Icon="@Icons.Material.Outlined.CalendarViewWeek" /> }
+                        else
+                        {
+                            var (firstHour, lastHour) = HeatmapHours;
+                            var peak = _heatmap.Cells.Max(cell => cell.AverageRiders);
+                            var cells = _heatmap.Cells.ToDictionary(cell => (cell.DayOfWeek, cell.Hour), cell => cell.AverageRiders);
+                            <div class="vt-heatmap" style="@($"--vt-heatmap-hours: {lastHour - firstHour + 1}")" role="table" aria-label="@L["OverviewBusyTitle"]">
+                                <span role="columnheader"></span>
+                                @for (var hour = firstHour; hour <= lastHour; hour++)
+                                {
+                                    <span class="vt-heatmap-hour" role="columnheader">@(hour % 3 == 0 ? hour.ToString("00", CultureInfo.InvariantCulture) : "")</span>
+                                }
+                                @for (var day = 1; day <= 7; day++)
+                                {
+                                    <span class="vt-heatmap-day" role="rowheader">@DayName(day)</span>
+                                    @for (var hour = firstHour; hour <= lastHour; hour++)
+                                    {
+                                        var average = cells.GetValueOrDefault((day, hour));
+                                        var label = L["OverviewBusyCell", DayName(day), hour.ToString("00", CultureInfo.InvariantCulture), average.ToString("0.#", Display.NumberCulture)].Value;
+                                        <span class="vt-heatmap-cell" role="cell" title="@label" aria-label="@label"
+                                              style="@FormattableString.Invariant($"--vt-heat: {(peak > 0 ? average / peak : 0):0.###}")"></span>
+                                    }
+                                }
+                            </div>
+                            <div class="vt-heatmap-scale"><span>0</span><i></i><span>@peak.ToString("0.#", Display.NumberCulture)</span>
+                                <span>@L["OverviewBusyNote", _heatmap.Weeks]</span></div>
+                        }
+                    </section>
+                }
+
+                @if (_canTiming)
+                {
+                    <section class="vt-card vt-span-12 vt-overview-timing" data-testid="overview-agents">
+                        <div class="vt-card-head">
+                            <h2>@L["OverviewAgentsAndLoops"]</h2>
+                            <MudLink Href="admin/timing/loop-health" Typo="Typo.body2">@L["LoopHealthTitle"] →</MudLink>
+                        </div>
+                        @if (_timingError is not null) { <ErrorState Message="@_timingError" OnRetry="LoadTiming" /> }
+                        else if (_timing is null) { <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="1" /> }
+                        else if (_timing.Installations.Count == 0) { <EmptyState Title="@L["NoInstallations"]" Icon="@Icons.Material.Outlined.Sensors" /> }
+                        else
+                        {
+                            <div class="vt-overview-agents">
+                            @foreach (var installation in _timing.Installations)
+                            {
+                                <article class="vt-overview-agent" data-testid="overview-agent">
+                                    <div class="vt-row">
+                                        <MudLink Href="@($"admin/timing/installations/{installation.InstallationId}/loop-health")" Class="font-weight-medium">@InstallationName(installation)</MudLink>
+                                        <StatusChip Tone="@HealthTone(installation.Health)" State="@installation.Health" Text="@L[$"AgentHealth{installation.Health}"]" />
+                                    </div>
+                                    <div class="vt-muted vt-small">@AgentLine(installation)</div>
+                                    @if (installation.Loops.Count > 0)
+                                    {
+                                        <div class="vt-overview-loops">
+                                            @foreach (var loop in installation.Loops)
+                                            {
+                                                var state = LoopHealthView.State(loop, _timing.ObservedAt);
+                                                <span>@LoopHealthView.Name(loop)</span>
+                                                <span class="vt-muted vt-num">@loop.Passings.ToString(Display.NumberCulture)</span>
+                                                <StatusChip Tone="@LoopTone(state)" State="@state.ToString()" Text="@L[$"LoopHealthState{state}"]" />
+                                            }
+                                        </div>
+                                        <div class="vt-muted vt-small">@L["OverviewPassingsLastHourNote"]</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="vt-muted">@L["NoTimingPoints"]</div>
+                                    }
+                                </article>
+                            }
+                            </div>
+                        }
+                    </section>
+                }
+
+                @if (_canManageFacility)
+                {
+                    <section class="vt-card vt-span-4" data-testid="overview-facility-card">
+                        <div class="vt-card-head"><h2>@L["Facility"]</h2></div>
+                        <dl class="vt-overview-kv">
+                            <dt>@L["FacilityTimeZone"]</dt><dd>@current.TimeZone</dd>
+                            <dt>@L["CourseLayouts"]</dt><dd>@current.Layouts.Count</dd>
+                            <dt>@L["DernyTransponders"]</dt><dd>@(_dernies?.ToString(Display.NumberCulture) ?? "-")</dd>
+                        </dl>
+                        <nav class="vt-overview-links">
+                            <a href="@($"admin/facilities/{current.Id}")"><span>@L["OverviewCourseLayoutsAndSport"]</span><span>›</span></a>
+                            <a href="admin/facilities"><span>@L["EditFacilityAction"]</span><span>›</span></a>
+                        </nav>
+                    </section>
+                }
+                @if (_canDisplays)
+                {
+                    <section class="vt-card vt-span-4" data-testid="overview-displays">
+                        <div class="vt-card-head"><h2>@L["DisplaysTitle"]</h2><MudLink Href="admin/displays" Typo="Typo.body2">@L["OverviewAll"] →</MudLink></div>
+                        @if (_displays is null) { <MudSkeleton /> }
+                        else if (_displays.Count == 0) { <div class="vt-muted">@L["OverviewNoDisplays"]</div> }
+                        else
+                        {
+                            <nav class="vt-overview-links">
+                                @foreach (var display in _displays.Take(5))
+                                {
+                                    <a href="@($"admin/displays/{display.Id}")"><span>@display.Name</span><span class="vt-muted">@(display.PageCount == 1 ? L["OverviewOnePage"] : L["OverviewPages", display.PageCount]) ›</span></a>
+                                }
+                            </nav>
+                        }
+                    </section>
+                }
+                @if (_canNotices)
+                {
+                    <section class="vt-card vt-span-4" data-testid="overview-notices">
+                        <div class="vt-card-head"><h2>@L["Notifications"]</h2><MudLink Href="admin/notifications" Typo="Typo.body2">@L["OverviewAll"] →</MudLink></div>
+                        @if (_notices is null) { <MudSkeleton /> }
+                        else if (_notices.Count == 0) { <div class="vt-muted">@L["OverviewNoActiveNotices"]</div> }
+                        else
+                        {
+                            <nav class="vt-overview-links">
+                                @foreach (var notice in _notices.Take(5))
+                                {
+                                    <a href="admin/notifications"><span>@NotificationLabels.Text(notice.Content).Title</span>
+                                        <span class="vt-muted">@(notice.EndsAtUtc is { } ends ? L["OverviewNoticeUntil", Display.ShortDateAndTime(ends).Date] : "") ›</span></a>
+                                }
+                            </nav>
+                        }
+                    </section>
+                }
+                @if (_canTranspondersSeen || _canModerate || _canTiming)
+                {
+                    <section class="vt-card vt-span-4" data-testid="overview-riders">
+                        <div class="vt-card-head"><h2>@L["OverviewRidersAndResults"]</h2></div>
+                        <nav class="vt-overview-links">
+                            @if (_canTranspondersSeen) { <a href="admin/timing/transponders-seen" data-testid="overview-transponders-seen"><span>@L["TranspondersSeenTitle"]</span><span class="vt-muted">@(_transpondersSeen is { } seen ? L["OverviewSeenLastWeek", seen.ToString(Display.NumberCulture)].Value : "") ›</span></a> }
+                            @if (_canModerate) { <a href="admin/statistics/entries"><span>@L["StatisticsEntries"]</span><span>›</span></a> }
+                            @if (_canTiming) { <a href="admin/timing/loop-health"><span>@L["LoopHealthTitle"]</span><span>›</span></a> }
+                        </nav>
+                    </section>
+                }
+                @if (_canAccess)
+                {
+                    <section class="vt-card vt-span-4" data-testid="overview-people">
+                        <div class="vt-card-head"><h2>@L["OverviewPeople"]</h2><MudLink Href="admin/access" Typo="Typo.body2">@L["AccessTitle"] →</MudLink></div>
+                        <nav class="vt-overview-links">
+                            <a href="admin/access"><span>@L["OverviewGrants"]</span><span class="vt-muted">@(_grants?.ToString(Display.NumberCulture) ?? "-") ›</span></a>
+                            <a href="admin/access"><span>@L["OverviewPendingInvites"]</span><span class="vt-muted">@(_invites?.ToString(Display.NumberCulture) ?? "-") ›</span></a>
+                        </nav>
+                    </section>
+                }
+            </div>
+        }
+        else if (!_facilitiesLoaded)
+        {
+            <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="2" />
+        }
+    }
+</MudContainer>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+    [SupplyParameterFromQuery(Name = "facility")] public Guid? FacilityQuery { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private CancellationTokenSource? _cards;
+    private FacilityAccess? _access;
+    private List<FacilityData.FacilityDTO> _facilities = [];
+    private bool _facilitiesLoaded;
+    private Guid? _facilityId;
+    private string? _error;
+
+    private bool _canActivity, _canTiming, _canTranspondersSeen, _canManageFacility, _canDisplays, _canNotices, _canModerate, _canAccess;
+    private Timing.LoopHealthOverview? _timing;
+    private string? _timingError;
+    private int? _transpondersSeen;
+    private bool _transpondersSeenFailed;
+    private FacilityOverviewView? _overview;
+    private bool _overviewFailed;
+    private DateTimeOffset? _sportSince;
+    private int? _dernies;
+    private IReadOnlyList<VeloTime.Module.Displays.Interface.Data.DisplaySummaryDTO>? _displays;
+    private IReadOnlyList<NotificationAdministrationDTO>? _notices;
+    private int? _grants;
+    private FacilityActivitySeriesDTO? _today;
+    private bool _todayFailed;
+    private FacilityActivitySeriesDTO? _series;
+    private bool _seriesFailed;
+    private FacilityActivityHeatmapDTO? _heatmap;
+    private bool _heatmapFailed;
+    private ActivityRange _range = Ranges[2];
+    private int? _invites;
+
+    private FacilityData.FacilityDTO? Selected => _facilities.FirstOrDefault(facility => facility.Id == _facilityId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _access = await FacilityAccess.ForAsync(AuthenticationState);
+        await LoadFacilities();
+    }
+
+    private async Task LoadFacilities()
+    {
+        _error = null;
+        try
+        {
+            _facilities = _access!.Filter(await Infrastructure.GetFacilitiesAsync(_lifetime.Token), facility => facility.Id, AccessPermissions.FacilityScoped)
+                .OrderBy(facility => facility.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+        catch (Exception) { _error = L["OverviewLoadFailed"]; }
+        _facilitiesLoaded = true;
+        if (_facilities.Count == 0) return;
+        _facilityId = await PickFacilityAsync();
+        await LoadCards();
+    }
+
+    /// <summary>The URL's facility, else the shared admin choice (saved on the account, then the home facility), else the first.</summary>
+    private async Task<Guid> PickFacilityAsync()
+    {
+        var id = await Choice.PickAsync(_facilities.Select(facility => facility.Id), FacilityQuery, _lifetime.Token) ?? _facilities[0].Id;
+        await Choice.RememberAsync(id, _lifetime.Token);
+        return id;
+    }
+
+    private async Task FacilityChanged(Guid? facilityId)
+    {
+        if (facilityId is not { } id || id == _facilityId) return;
+        _facilityId = id;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("facility", id.ToString()), replace: true);
+        await Choice.RememberAsync(id, _lifetime.Token);
+        await LoadCards();
+    }
+
+    private async Task LoadCards()
+    {
+        if (_facilityId is not { } facility || _access is not { } access) return;
+        _cards?.Cancel();
+        _cards = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        var token = _cards.Token;
+        _canActivity = access.OnFacility(AccessPermissions.TimingView, facility) || access.OnFacility(AccessPermissions.TimingManage, facility)
+            || access.OnFacility(AccessPermissions.FacilityManage, facility);
+        _canTiming = access.OnFacility(AccessPermissions.TimingView, facility) || access.OnFacility(AccessPermissions.TimingManage, facility);
+        _canTranspondersSeen = access.OnFacility(AccessPermissions.TranspondersView, facility);
+        _canManageFacility = access.OnFacility(AccessPermissions.FacilityManage, facility);
+        _canDisplays = access.OnFacility(AccessPermissions.DisplaysManage, facility);
+        _canNotices = access.OnFacility(AccessPermissions.NotificationsManage, facility);
+        _canModerate = access.OnFacility(AccessPermissions.EntriesModerate, facility);
+        _canAccess = access.OnFacility(AccessPermissions.AccessManage, facility);
+        _timing = null; _timingError = null; _transpondersSeen = null; _transpondersSeenFailed = false; _sportSince = null;
+        _today = null; _todayFailed = false; _series = null; _seriesFailed = false; _heatmap = null; _heatmapFailed = false;
+        _dernies = null; _displays = null; _notices = null; _grants = null; _invites = null; _overview = null; _overviewFailed = false;
+        StateHasChanged();
+
+        await Task.WhenAll(
+            Card(_canTiming, LoadTiming),
+            Card(_canActivity, async () =>
+            {
+                try { _today = await Activity.GetSeriesAsync(facility, FacilityActivityBuckets.Day, 7, ZoneId, token); }
+                catch (Exception) when (!token.IsCancellationRequested) { _todayFailed = true; }
+            }),
+            Card(_canActivity, LoadSeries),
+            Card(_canActivity, LoadHeatmap),
+            Card(true, LoadOverview));
+    }
+
+    /// <summary>Header, counts and Needs attention in one BFF call; each section is null when not allowed or failed.</summary>
+    private async Task LoadOverview()
+    {
+        if (_facilityId is not { } facility) return;
+        var token = _cards?.Token ?? _lifetime.Token;
+        _overviewFailed = false;
+        try { _overview = await OverviewService.GetAsync(facility, token); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) { _overviewFailed = true; }
+        _sportSince = _overview?.SportSince;
+        _dernies = _overview?.DernyTransponders;
+        _transpondersSeen = _overview?.TranspondersSeen;
+        _transpondersSeenFailed = _overview?.TranspondersSeen is null;
+        _displays = _overview?.Displays ?? [];
+        _notices = _overview?.Notices ?? [];
+        _grants = _overview?.Grants;
+        _invites = _overview?.Invites;
+    }
+
+    private async Task Card(bool allowed, Func<Task> load)
+    {
+        if (!allowed) return;
+        try { await load(); }
+        catch (OperationCanceledException) { return; }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadTiming()
+    {
+        if (_facilityId is not { } facility) return;
+        _timingError = null;
+        try { _timing = await LoopHealth.GetOverviewAsync(_cards?.Token ?? _lifetime.Token, facility); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) { _timingError = L["LoopHealthLoadFailed"]; }
+    }
+
+    private async Task LoadSeries()
+    {
+        if (_facilityId is not { } facility) return;
+        var token = _cards?.Token ?? _lifetime.Token;
+        _seriesFailed = false;
+        try { _series = await Activity.GetSeriesAsync(facility, _range.Bucket, _range.Count, ZoneId, token); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) { _seriesFailed = true; }
+    }
+
+    private async Task LoadHeatmap()
+    {
+        if (_facilityId is not { } facility) return;
+        var token = _cards?.Token ?? _lifetime.Token;
+        _heatmapFailed = false;
+        try { _heatmap = await Activity.GetHeatmapAsync(facility, 8, ZoneId, token); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) { _heatmapFailed = true; }
+    }
+
+    private async Task RangeChanged(ActivityRange range)
+    {
+        if (range == _range) return;
+        _range = range;
+        _series = null;
+        try { await LoadSeries(); } catch (OperationCanceledException) { }
+    }
+
+    /// <summary>The chart's ranges: 24 hours by hour, 7 and 30 days by day, 12 months by week.</summary>
+    private sealed record ActivityRange(string Key, string Bucket, int Count);
+    private static readonly ActivityRange[] Ranges =
+    [
+        new("24h", FacilityActivityBuckets.Hour, 24), new("7d", FacilityActivityBuckets.Day, 7),
+        new("30d", FacilityActivityBuckets.Day, 30), new("12m", FacilityActivityBuckets.Week, 52)
+    ];
+
+    private string ZoneId => Selected?.TimeZone ?? FacilityTimeZone.Default;
+    private TimeZoneInfo Zone => IanaTimeZones.Find(Selected?.TimeZone) ?? TimeZoneInfo.Utc;
+    private DateTimeOffset Local(DateTimeOffset instant) => TimeZoneInfo.ConvertTime(instant, Zone);
+    private CultureInfo Culture => Display.DateTimeCulture;
+
+    private FacilityActivityBucketDTO? TodayBucket => _today?.Buckets.LastOrDefault();
+
+    private string? OnTrackCaption => _today is null ? null : _today.LastPassingAt is { } last
+        ? L["OverviewLastSession", Ago(_today.AsOfUtc - last)].Value : L["OverviewNoSessionsYet"].Value;
+
+    /// <summary>Today against the same weekday last week.</summary>
+    private string? RidersCaption
+    {
+        get
+        {
+            if (TodayBucket is not { } today || _today!.Previous.LastOrDefault() is not { } lastWeek) return null;
+            var change = today.Riders - lastWeek.Riders;
+            var day = Local(lastWeek.Start).ToString("dddd", Culture);
+            return change == 0 ? L["OverviewSameAsLastWeek", day].Value
+                : L["OverviewVsLastWeek", (change > 0 ? "+" : "") + change.ToString(Display.NumberCulture), day].Value;
+        }
+    }
+
+    private string? DistanceCaption => TodayBucket is { } today
+        ? L["OverviewSessionsAndRideTime", today.Sessions.ToString(Display.NumberCulture), RideTime(today.RideTime)].Value
+        : null;
+
+    private IReadOnlyList<ComboChart.Point> ChartPoints => _series is null ? [] : _series.Buckets.Select((bucket, i) =>
+    {
+        var previous = i < _series.Previous.Count ? _series.Previous[i] : null;
+        var details = new List<string>
+        {
+            $"{SportWords.Participants(L, Selected?.CurrentSport ?? default)}: {bucket.Riders.ToString(Display.NumberCulture)}",
+            $"{L["OverviewSessions"]}: {bucket.Sessions.ToString(Display.NumberCulture)}",
+            $"{L["OverviewDistance"]}: {Display.Distance(bucket.DistanceMetres, "N0")}",
+            $"{L["OverviewRideTime"]}: {RideTime(bucket.RideTime)}"
+        };
+        if (previous is not null) details.Add($"{L["OverviewPreviousPeriod"]}: {previous.Riders.ToString(Display.NumberCulture)}");
+        return new ComboChart.Point(BucketLabel(bucket.Start), BucketTitle(bucket.Start), bucket.Riders, bucket.DistanceMetres,
+            previous?.Riders, details);
+    }).ToList();
+
+    private string BucketLabel(DateTimeOffset start) => _series?.Bucket switch
+    {
+        FacilityActivityBuckets.Hour => Local(start).ToString("HH", Culture),
+        FacilityActivityBuckets.Day when _series.Buckets.Count <= 7 => Local(start).ToString("ddd", Culture),
+        _ => Local(start).ToString("d MMM", Culture)
+    };
+
+    private string BucketTitle(DateTimeOffset start) => _series?.Bucket switch
+    {
+        FacilityActivityBuckets.Hour => Local(start).ToString("ddd d MMM HH:mm", Culture),
+        FacilityActivityBuckets.Week => L["OverviewWeekOf", Local(start).ToString("d MMM yyyy", Culture)].Value,
+        _ => Local(start).ToString("dddd d MMM", Culture)
+    };
+
+    private string RideTime(TimeSpan time) =>
+        L["OverviewHoursMinutes", ((int)time.TotalHours).ToString(Display.NumberCulture), time.Minutes.ToString("00", Display.NumberCulture)].Value;
+
+    /// <summary>06-23 local, widened to any hour with riders.</summary>
+    private (int First, int Last) HeatmapHours => _heatmap is null || _heatmap.Cells.Count == 0 ? (6, 23)
+        : (Math.Min(6, _heatmap.Cells.Min(cell => cell.Hour)), Math.Max(23, _heatmap.Cells.Max(cell => cell.Hour)));
+
+    /// <summary>The short weekday name for an ISO weekday (1 = Monday).</summary>
+    private string DayName(int isoDay) => Culture.DateTimeFormat.AbbreviatedDayNames[isoDay % 7];
+
+    private IReadOnlyList<LoopHealthState> LoopStates => _timing is null ? [] :
+        _timing.Installations.SelectMany(installation => installation.Loops).Select(loop => LoopHealthView.State(loop, _timing.ObservedAt)).ToList();
+    private int LoopsOk => LoopStates.Count(state => state == LoopHealthState.Ok);
+    private int AgentsOnline => _timing?.Installations.Count(installation => installation.Health == Timing.AgentHealth.Online) ?? 0;
+
+    /// <summary>The Timing tile counts the Needs attention lines about agents and loops (the shared rules).</summary>
+    private IReadOnlyList<AttentionItem> TimingAttention => _overview?.Attention.Where(item => FacilityAttention.TimingKinds.Contains(item.Kind)).ToList() ?? [];
+    private int Issues => TimingAttention.Count(item => item.Severity != AttentionSeverity.Info);
+
+    private string? TimingValue => _overviewFailed || _timingError is not null ? "-" : _overview is null || _timing is null ? null
+        : Issues == 0 ? L["OverviewAllOk"].Value : Issues == 1 ? L["OverviewOneIssue"].Value : L["OverviewIssues", Issues].Value;
+    private StatusTone TimingTone => _overview is null ? StatusTone.Neutral
+        : TimingAttention.Any(item => item.Severity == AttentionSeverity.Error) ? StatusTone.Error : Issues == 0 ? StatusTone.Success : StatusTone.Warning;
+
+    private string AttentionText(AttentionItem item) => item.Kind == FacilityAttention.LoopState
+        ? L["Attention_LoopState", item.Subject, L[$"LoopHealthState{item.State}"]].Value
+        : L[$"Attention_{item.Kind}", item.Subject, item.Count.ToString(Display.NumberCulture)].Value;
+
+    private static StatusTone AttentionTone(AttentionSeverity severity) => severity switch
+    {
+        AttentionSeverity.Error => StatusTone.Error,
+        AttentionSeverity.Warning => StatusTone.Warning,
+        _ => StatusTone.Info
+    };
+    private string? TimingCaption => _timing is null ? null : L["OverviewTimingCaption", AgentsOnline, _timing.Installations.Count, LoopsOk, LoopStates.Count].Value;
+
+    private string AgentLine(Timing.LoopHealthInstallation installation)
+    {
+        var parts = new List<string> { installation.AgentId };
+        if (!string.IsNullOrWhiteSpace(installation.AgentVersion)) parts.Add(installation.AgentVersion!);
+        parts.Add(installation.LastSeen is { } seen && _timing is not null
+            ? L["OverviewSeenAgo", Ago(_timing.ObservedAt - seen)].Value
+            : L["OverviewNeverSeen"].Value);
+        return string.Join(" · ", parts);
+    }
+
+    private string Ago(TimeSpan elapsed) => elapsed switch
+    {
+        { TotalSeconds: < 60 } => $"{Math.Max(0, (int)elapsed.TotalSeconds)} s",
+        { TotalMinutes: < 60 } => $"{(int)elapsed.TotalMinutes} min",
+        { TotalHours: < 48 } => $"{(int)elapsed.TotalHours} h",
+        _ => L["OverviewDays", (int)elapsed.TotalDays].Value
+    };
+
+    private static string InstallationName(Timing.LoopHealthInstallation installation) =>
+        string.IsNullOrWhiteSpace(installation.Description) ? installation.AgentId : installation.Description;
+
+    private static StatusTone HealthTone(string health) => health switch
+    {
+        Timing.AgentHealth.Online => StatusTone.Success,
+        Timing.AgentHealth.Idle or Timing.AgentHealth.Pending => StatusTone.Neutral,
+        _ => StatusTone.Error
+    };
+
+    private static StatusTone LoopTone(LoopHealthState state) => state switch
+    {
+        LoopHealthState.Ok => StatusTone.Success,
+        LoopHealthState.NoStatus => StatusTone.Neutral,
+        LoopHealthState.Stale => StatusTone.Warning,
+        _ => StatusTone.Error
+    };
+
+    private string FacilityName(Guid? id) => _facilities.FirstOrDefault(facility => facility.Id == id)?.Name ?? "";
+    private string SportName(SportType sport) => L[$"SportType_{sport}"].Value;
+    private static string SportIcon(SportType sport) =>
+        sport == SportType.TrackCycling ? Icons.Material.Filled.DirectionsBike : Icons.Material.Filled.DownhillSkiing;
+
+    public void Dispose()
+    {
+        _cards?.Cancel();
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

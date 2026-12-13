@@ -10,3 +10,6 @@ data:
   services__module-access-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "access")}}
   OIDC_AUDIENCE: {{ .Values.oidcAudience | default .Values.global.oidcAudience | quote }}
   {{- include "velotime.oidcConfig" . | nindent 2 }}
+  {{- with .Values.agents.enrollmentApiUrl }}
+  Agents__EnrollmentApiUrl: {{ . | quote }}
+  {{- end }}

@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Access.Interface.Data;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Access.Api.Test;
 
@@ -20,7 +21,7 @@ public sealed class AccessApiTests(PostgresFixture database) : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(PostgresFixture.ConfigurationKey))) return;
+        if (IntegrationEnvironment.IsMissing(PostgresFixture.ConfigurationKey)) return;
         await database.ResetAsync();
         factory = new AccessApiFactory(database);
     }
@@ -82,12 +83,76 @@ public sealed class AccessApiTests(PostgresFixture database) : IAsyncLifetime
     }
 
     [PostgresFact]
-    public async Task Only_platform_admins_grant_directly()
+    public async Task Facility_admins_grant_directly_on_their_own_facility_only()
     {
         await GrantAsync(alice, AccessRoles.FacilityAdmin, AccessObjectTypes.Facility, Facility);
-        var response = await factory.ClientFor(alice).PostAsJsonAsync(AccessRoutes.Grants,
-            new CreateAccessGrantRequest(bob, AccessRoles.FacilityDisplayAdmin, AccessObjectTypes.Facility, Facility));
-        await AssertProblemAsync(response, HttpStatusCode.Forbidden, AccessProblemCodes.Forbidden);
+        var aliceClient = factory.ClientFor(alice);
+        var granted = await aliceClient.PostAsJsonAsync(AccessRoutes.Grants,
+            new CreateAccessGrantRequest(bob, AccessRoles.FacilityDisplayAdmin, AccessObjectTypes.Facility, Facility, SubjectName: "Bob"));
+        Assert.Equal(HttpStatusCode.Created, granted.StatusCode);
+        var grant = (await granted.Content.ReadFromJsonAsync<AccessGrantDTO>())!;
+        Assert.Equal((bob, alice, "Bob"), (grant.UserId, grant.GrantedBy, grant.SubjectName));
+        Assert.True((await SnapshotAsync(factory.ClientFor(bob))).Has(AccessPermissions.DisplaysManage, AccessScope.Facility(Facility)));
+
+        await AssertProblemAsync(await aliceClient.PostAsJsonAsync(AccessRoutes.Grants,
+                new CreateAccessGrantRequest(bob, AccessRoles.FacilityDisplayAdmin, AccessObjectTypes.Facility, OtherFacility)),
+            HttpStatusCode.Forbidden, AccessProblemCodes.Forbidden);
+        await AssertProblemAsync(await aliceClient.PostAsJsonAsync(AccessRoutes.Grants,
+                new CreateAccessGrantRequest(bob, AccessRoles.PlatformAdmin, AccessObjectTypes.Platform, null)),
+            HttpStatusCode.Forbidden, AccessProblemCodes.Forbidden);
+        // A user without Access management may not grant at all.
+        await AssertProblemAsync(await factory.ClientFor(bob).PostAsJsonAsync(AccessRoutes.Grants,
+                new CreateAccessGrantRequest(rider, AccessRoles.FacilityDisplayAdmin, AccessObjectTypes.Facility, Facility)),
+            HttpStatusCode.Forbidden, AccessProblemCodes.Forbidden);
+    }
+
+    [PostgresFact]
+    public async Task Riders_add_a_coach_directly_and_nobody_else_can()
+    {
+        var riderClient = factory.ClientFor(rider);
+        var granted = await riderClient.PostAsJsonAsync(AccessRoutes.Grants,
+            new CreateAccessGrantRequest(bob, AccessRoles.Coach, AccessObjectTypes.Rider, rider, SubjectName: "Coach Bob"));
+        Assert.Equal(HttpStatusCode.Created, granted.StatusCode);
+        Assert.True((await SnapshotAsync(factory.ClientFor(bob))).HasGrantOn(AccessPermissions.RiderView, AccessScope.Rider(rider)));
+
+        // Platform admins and other users may not hand out coach access to someone else's data (decision 2); admins may
+        // only coach themselves in (see the next test).
+        await AssertProblemAsync(await Admin.PostAsJsonAsync(AccessRoutes.Grants,
+                new CreateAccessGrantRequest(alice, AccessRoles.Coach, AccessObjectTypes.Rider, rider)),
+            HttpStatusCode.Forbidden, AccessProblemCodes.Forbidden);
+        await AssertProblemAsync(await factory.ClientFor(alice).PostAsJsonAsync(AccessRoutes.Grants,
+                new CreateAccessGrantRequest(alice, AccessRoles.Coach, AccessObjectTypes.Rider, rider)),
+            HttpStatusCode.Forbidden, AccessProblemCodes.Forbidden);
+        await AssertProblemAsync(await riderClient.PostAsJsonAsync(AccessRoutes.Grants,
+                new CreateAccessGrantRequest(rider, AccessRoles.Coach, AccessObjectTypes.Rider, rider)),
+            HttpStatusCode.BadRequest, AccessProblemCodes.ScopeMismatch);
+    }
+
+    [PostgresFact]
+    public async Task Platform_admins_make_themselves_coach_of_any_rider_without_an_invite()
+    {
+        var granted = await Admin.PostAsJsonAsync(AccessRoutes.Grants,
+            new CreateAccessGrantRequest(admin, AccessRoles.Coach, AccessObjectTypes.Rider, rider, SubjectName: "Admin"));
+        Assert.Equal(HttpStatusCode.Created, granted.StatusCode);
+        var grant = (await granted.Content.ReadFromJsonAsync<AccessGrantDTO>())!;
+        Assert.True((await SnapshotAsync(Admin)).HasGrantOn(AccessPermissions.RiderView, AccessScope.Rider(rider)));
+
+        // The rider sees the admin among their coaches and can revoke the grant; the admin can drop it too.
+        var riderClient = factory.ClientFor(rider);
+        var coaches = await riderClient.GetFromJsonAsync<List<AccessGrantDTO>>(
+            $"{AccessRoutes.Grants}?objectType={AccessObjectTypes.Rider}&objectId={rider}");
+        Assert.Contains(coaches!, g => g.Id == grant.Id && g.UserId == admin);
+        Assert.Equal(HttpStatusCode.OK, (await riderClient.DeleteAsync($"{AccessRoutes.Grants}/{grant.Id}")).StatusCode);
+        Assert.False((await SnapshotAsync(Admin)).HasGrantOn(AccessPermissions.RiderView, AccessScope.Rider(rider)));
+
+        // Only the coach role, and only for themselves.
+        await AssertProblemAsync(await Admin.PostAsJsonAsync(AccessRoutes.Grants,
+                new CreateAccessGrantRequest(bob, AccessRoles.Coach, AccessObjectTypes.Rider, rider)),
+            HttpStatusCode.Forbidden, AccessProblemCodes.Forbidden);
+        // A platform-admin grant (not only the break-glass realm role) counts too.
+        await GrantAsync(alice, AccessRoles.PlatformAdmin, AccessObjectTypes.Platform, null);
+        Assert.Equal(HttpStatusCode.Created, (await factory.ClientFor(alice).PostAsJsonAsync(AccessRoutes.Grants,
+            new CreateAccessGrantRequest(alice, AccessRoles.Coach, AccessObjectTypes.Rider, rider))).StatusCode);
     }
 
     [PostgresFact]
@@ -326,5 +391,19 @@ public sealed class AccessApiTests(PostgresFixture database) : IAsyncLifetime
 
         factory.Clock.Now = factory.Clock.Now.AddDays(2);
         Assert.Empty((await SnapshotAsync(aliceClient)).Permissions);
+    }
+
+    [PostgresFact]
+    public async Task Grant_response_carries_the_stored_microsecond_instants()
+    {
+        // PostgreSQL keeps microseconds; the created grant must read back exactly as the API returned it.
+        factory.Clock.Now = factory.Clock.Now.AddTicks(7);
+        var response = await Admin.PostAsJsonAsync(AccessRoutes.Grants, new CreateAccessGrantRequest(alice,
+            AccessRoles.FacilityTimingViewer, AccessObjectTypes.Facility, Facility, factory.Clock.Now.AddDays(1).AddTicks(1)));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = (await response.Content.ReadFromJsonAsync<AccessGrantDTO>())!;
+        var listed = await Admin.GetFromJsonAsync<List<AccessGrantDTO>>(
+            $"{AccessRoutes.Grants}?objectType={AccessObjectTypes.Facility}&objectId={Facility}");
+        Assert.Equal(created, Assert.Single(listed!));
     }
 }

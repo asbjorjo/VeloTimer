@@ -138,6 +138,7 @@ public sealed class StatisticsManualInvalidationPageTests
             services.AddLogging();
             services.AddLocalization(options => options.ResourcesPath = "Resources");
             services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
+            services.AddTestAdminFacilityChoice();
             services.AddSingleton<IJSRuntime, NoBrowser>();
             services.AddSingleton<NavigationManager, TestNavigation>();
             services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((_, _) => Array.Empty<FacilityView>()));
@@ -155,6 +156,7 @@ public sealed class StatisticsManualInvalidationPageTests
                 {
                     case nameof(IStatisticsAdministrationService.GetItemsAsync): return Array.Empty<StatisticsItemDTO>();
                     case nameof(IStatisticsAdministrationService.GetConfigurationsAsync): return Array.Empty<StatisticsConfigurationDTO>();
+                    case nameof(IStatisticsAdministrationService.GetConfigurationViewsAsync): return Array.Empty<StatisticsConfigurationView>();
                     case nameof(IStatisticsAdministrationService.ListEntriesAsync):
                         Queries.Add((GetAdminStatisticsEntriesRequest)args[0]!);
                         return new AdminStatisticsEntriesPageDTO([Entry], Cursor, Cursor);

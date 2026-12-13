@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ZiggyCreatures.Caching.Fusion;
 using FacilitiesClient = VeloTime.Module.Facilities.Client;
 using StatisticsClient = VeloTime.Module.Statistics.Client;
+using NotificationsClient = VeloTime.Module.Notifications.Client;
 
 namespace VeloTime.Module.Displays.Api.Test;
 
@@ -24,10 +25,20 @@ public sealed class FakeDependencies : HttpMessageHandler
     /// <summary>Route names: latest, leaderboard, lap-totals, activity, discovery, facility.</summary>
     public ConcurrentDictionary<string, bool> Failing { get; } = new();
     public string? FacilityName { get; set; } = "Sola Arena";
+    public string FacilitySport { get; set; } = "TrackCycling";
     /// <summary>Items with a public configuration at <see cref="FacilityId"/>.</summary>
     public Dictionary<Guid, string> Items { get; } = new() { [Item200] = "200m", [ItemLap] = "Lap" };
     public bool LapItemAvailable { get; set; } = true;
     public List<object> Latest { get; } = [];
+    /// <summary>The Notifications active list (route "active"), as the API serializes NotificationDTO.</summary>
+    public List<object> Notices { get; } = [];
+
+    public static object Notice(Guid id, string severity, string english, string norwegian, DateTimeOffset start, DateTimeOffset? end = null,
+        Guid? facilityId = null) => new
+    {
+        id, version = 1L, severity, startsAtUtc = start, endsAtUtc = end, hide = (object?)null, facilityId = facilityId ?? FacilityId,
+        content = new { english = new { title = english, body = english + " body" }, norwegianBokmal = new { title = norwegian, body = norwegian + " tekst" } }
+    };
 
     public void Fail(params string[] routes) { foreach (var route in routes) Failing[route] = true; }
 
@@ -47,13 +58,22 @@ public sealed class FakeDependencies : HttpMessageHandler
     public StatisticsClient.IStatisticsClient StatisticsClient() =>
         new StatisticsClient.StatisticsClient(new HttpClient(this, disposeHandler: false) { BaseAddress = new("http://statistics.test/") });
 
+    public NotificationsClient.INotificationsClient NotificationsClient() =>
+        new NotificationsClient.NotificationsClient(new HttpClient(this, disposeHandler: false) { BaseAddress = new("http://notifications.test/") });
+
     public FacilitiesClient.IFacilitiesClient FacilitiesClient() =>
         new FacilitiesClient.FacilitiesClient(new HttpClient(this, disposeHandler: false) { BaseAddress = new("http://facilities.test/") });
 
-    public static object Entry(Guid id, string name, TimeSpan duration, DateTimeOffset end, params TimeSpan[] splits) => new
+    public static object Entry(Guid id, string name, TimeSpan duration, DateTimeOffset end, params TimeSpan[] splits) =>
+        Entry(id, name, duration, end, splits, []);
+
+    /// <summary>An entry with intermediate times, each (distance in metres, elapsed).</summary>
+    public static object Entry(Guid id, string name, TimeSpan duration, DateTimeOffset end, TimeSpan[] splits,
+        (double? Distance, TimeSpan Elapsed)[] intermediates) => new
     {
         id, profileName = name, duration = duration.ToString("c"), speedMetresPerSecond = 200 / duration.TotalSeconds,
-        distanceMetres = 200.0, timeEnd = end, splitDurations = splits.Select(s => s.ToString("c")).ToArray()
+        distanceMetres = 200.0, timeEnd = end, splitDurations = splits.Select(s => s.ToString("c")).ToArray(),
+        intermediates = intermediates.Select(i => new { coursePointId = Guid.NewGuid(), distanceMetres = i.Distance, elapsed = i.Elapsed.ToString("c") }).ToArray()
     };
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -65,7 +85,7 @@ public sealed class FakeDependencies : HttpMessageHandler
         object? body = route switch
         {
             "facility" when FacilityName is null => null,
-            "facility" => new { id = FacilityId, name = FacilityName, layouts = Array.Empty<Guid>() },
+            "facility" => new { id = FacilityId, name = FacilityName, layouts = Array.Empty<Guid>(), currentSport = FacilitySport },
             "discovery" => new
             {
                 items = Items.Select(i => new { id = i.Key, name = i.Value, description = "", distance = 200f }).ToArray(),
@@ -90,6 +110,7 @@ public sealed class FakeDependencies : HttpMessageHandler
             "lap-totals" => LapItemAvailable
                 ? new { isAvailable = true, statisticsItemId = ItemLap, rows = new object[] { new { rank = 1, profileName = "Ada", lapCount = 42L, totalDistanceMetres = 10_500.0 } } }
                 : new { isAvailable = false, statisticsItemId = (Guid?)null, rows = Array.Empty<object>() },
+            "active" => new { serverNowUtc = DateTimeOffset.UtcNow, nextChangeAtUtc = (DateTimeOffset?)null, items = Notices },
             "activity" => new { sessions = 7, riders = 5, activeNow = 2, distanceMetres = 123_456.5, activeWindow = "00:02:00", asOfUtc = DateTimeOffset.UtcNow },
             _ => null
         };

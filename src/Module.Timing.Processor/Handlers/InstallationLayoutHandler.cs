@@ -21,8 +21,7 @@ public class InstallationLayoutHandler(InstallationService installationService, 
         string AgentId = agentIdObj?.ToString() ?? string.Empty;
 
         Installation installationLookup =
-            await installationService.GetInstallationForAgent(AgentId, cancellationToken: cancellationToken) ??
-            await installationService.CreateInstallationForAgent(AgentId, cancellationToken: cancellationToken);
+            await installationService.GetAllowedInstallationForAgent(AgentId, cancellationToken);
 
 
         IEnumerable<SystemConfigEvent> systems = message.Systems.Where(s => s.IsActive);

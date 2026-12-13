@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using VeloTime.Module.Profiles.Storage;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace VeloTime.Module.Profiles.Api.Test;
 
@@ -44,6 +45,13 @@ public sealed class ProductionHealthTests
                 services.AddDbContext<ProfilesDbContext>(options => options
                     .UseNpgsql(database.ConnectionString, pg => pg.MigrationsHistoryTable("__ef_migrations_history", "ef"))
                     .UseSnakeCaseNamingConvention());
+                // This test is about storage readiness. The Redis cache check would report
+                // Unhealthy here because the test host has no cache connection.
+                services.Configure<HealthCheckServiceOptions>(options =>
+                {
+                    foreach (var registration in options.Registrations.Where(r => r.Name != "profiles-storage").ToArray())
+                        options.Registrations.Remove(registration);
+                });
             }));
             using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
             using var missing = await client.GetAsync("/health");

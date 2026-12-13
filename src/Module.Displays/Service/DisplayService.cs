@@ -7,6 +7,8 @@ using VeloTime.Module.Displays.Interface.Data;
 using VeloTime.Module.Displays.Mapping;
 using VeloTime.Module.Displays.Model;
 using VeloTime.Module.Displays.Storage;
+using VeloTime.Module.Facilities.Interface;
+using VeloTime.Module.Facilities.Interface.Data;
 
 namespace VeloTime.Module.Displays.Service;
 
@@ -15,7 +17,7 @@ namespace VeloTime.Module.Displays.Service;
 /// A save replaces the whole display atomically.
 /// </summary>
 public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferences references, TimeProvider clock,
-    DisplayContentComposer composer, DisplayLastSeen lastSeen)
+    DisplayContentComposer composer, DisplayLastSeen lastSeen, IFacilityVisibility visibility)
 {
     /// <summary>Displays the caller may manage, optionally at one facility.</summary>
     public async Task<IReadOnlyList<DisplaySummaryDTO>> ListAsync(DisplayAccess access, Guid? facilityId = null, CancellationToken ct = default)
@@ -46,8 +48,30 @@ public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferenc
     {
         var display = await GetPublicAsync(slug, ct);
         await lastSeen.RecordAsync(display.Id, ct);
+        // Facility subscriptions (docs/facility-subscription-plan.md, phase 3): without Info screens (and Website) in
+        // effect the screen gets no data, only the inactive state, and keeps polling so it comes back by itself.
+        if (!await InfoScreensInEffectAsync(display.FacilityId, ct)) return Inactive(display);
         return await composer.ComposeAsync(display, ct);
     }
+
+    /// <summary>Whether Info screens are in effect at <paramref name="facilityId"/>; 503 while Facilities never answered.</summary>
+    private async Task<bool> InfoScreensInEffectAsync(Guid facilityId, CancellationToken ct)
+    {
+        try
+        {
+            return await visibility.IsVisibleAsync(facilityId, FacilityFeatures.Displays, clock, ct);
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested && e is not DisplayException)
+        {
+            throw new DisplayException(503, DisplayErrorCodes.DependencyUnavailable);
+        }
+    }
+
+    /// <summary>An inactive screen: its settings for the frame, no pages and no facility data.</summary>
+    private DisplayContentDTO Inactive(PublicDisplayDTO display) =>
+        new(display.Id, display.Version, display.Slug, display.Name, display.Theme, display.Language, display.RefreshSeconds,
+            display.TimeZone, new DisplayContentFacilityDTO(display.FacilityId, null), display.Header,
+            display.Footer with { SponsorAssetIds = display.Footer.SponsorAssetIds ?? [] }, [], clock.GetUtcNow(), IsInactive: true);
 
     /// <summary>The saved configuration of an enabled display; 404 for unknown or disabled slugs.</summary>
     public async Task<PublicDisplayDTO> GetPublicAsync(string slug, CancellationToken ct = default)
@@ -64,7 +88,12 @@ public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferenc
         var normalised = Normalize(draft);
         access.Require(normalised.FacilityId);
         await RequireAssets(normalised, ct);
-        return await composer.ComposePreviewAsync(normalised, ct);
+        // Editors keep previewing while the facility is inactive (decision 4); the flag drives the editor's banner.
+        var content = await composer.ComposePreviewAsync(normalised, ct);
+        bool inEffect;
+        try { inEffect = await visibility.IsVisibleAsync(normalised.FacilityId, FacilityFeatures.Displays, clock, ct); }
+        catch (Exception) when (!ct.IsCancellationRequested) { inEffect = true; }
+        return inEffect ? content : content with { IsInactive = true };
     }
 
     public async Task<DisplayAdministrationDTO> CreateAsync(DisplayDraftDTO draft, string? author, DisplayAccess access, CancellationToken ct = default)

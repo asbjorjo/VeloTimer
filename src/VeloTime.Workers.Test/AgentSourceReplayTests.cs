@@ -38,6 +38,7 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
         services.AddSingleton<VeloTime.Agent.Metrics>();
         services.AddScoped<MessagingService>();
         services.AddSingleton(Options.Create(options));
+        services.AddSingleton<IOptionsMonitor<ReplayOptions>>(new FixedOptionsMonitor<ReplayOptions>(options));
         services.AddSingleton<AgentStoreReplayCapabilityProvider>();
         services.AddSingleton<SourceReplayCapabilityProvider>();
         services.AddSingleton<IPassingReplaySource>(source);
@@ -113,8 +114,29 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
         Assert.Equal(3, Replayed(command.RequestId).Count);
         var last = Statuses(command.RequestId)[^1];
         Assert.Equal((PassingReplayStates.Completed, 3, 3, 3), (last.State, last.Read, last.Published, last.Rejected));
+        Assert.Equal([new PassingReplayRejectReasonV1("no passing number", 2), new PassingReplayRejectReasonV1("no RTC offset", 1)],
+            last.RejectReasons!);
         await using var scope = provider.CreateAsyncScope();
-        Assert.Equal(3, (await scope.ServiceProvider.GetRequiredService<AgentDbContext>().Set<ReplayRequest>().SingleAsync()).Rejected);
+        var stored = await scope.ServiceProvider.GetRequiredService<AgentDbContext>().Set<ReplayRequest>().SingleAsync();
+        Assert.Equal(3, stored.Rejected);
+        Assert.Equal(new Dictionary<string, int> { ["no passing number"] = 2, ["no RTC offset"] = 1 }, stored.RejectReasons);
+    }
+
+    [Fact]
+    public void RejectReasons_AreBoundedAndCut()
+    {
+        var request = new ReplayRequest { RequestId = Guid.NewGuid(), Mode = PassingReplayModes.Source, State = PassingReplayStates.Running };
+        request.AddRejects(Enumerable.Range(0, 30).Select(i => KeyValuePair.Create($"reason {i:00}", 30 - i)));
+        request.AddRejects([KeyValuePair.Create(new string('x', 500), 1), KeyValuePair.Create("reason 00", 5), KeyValuePair.Create(" ", 2)]);
+
+        Assert.Equal(PassingReplayRejectReasonV1.MaxReasons, request.RejectReasons.Count);
+        Assert.Equal(35, request.RejectReasons["reason 00"]);
+        // reasons 19..29 (11 down to 1, sum 66), the long one (1) and the blank one ("unknown", 2) do not fit.
+        Assert.Equal(66 + 1 + 2, request.RejectReasons[PassingReplayRejectReasonV1.OtherReason]);
+        var list = request.RejectReasonList();
+        Assert.Equal(("Other reasons", 69), (list[0].Reason, list[0].Count));
+        Assert.Equal(("reason 00", 35), (list[1].Reason, list[1].Count));
+        Assert.All(list, r => Assert.True(r.Reason.Length <= PassingReplayRejectReasonV1.MaxReasonLength));
     }
 
     [Fact]
@@ -185,9 +207,14 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
         source.NeverEnds = true;
         var command = Command(T0, T0.AddMinutes(5));
         var accepted = (await Replays.AcceptAsync(command, CancellationToken.None))!;
-        using var shutdown = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        // Shut down once the read hangs. A fixed 200ms timer could fire before the replay had
+        // even started on a busy runner, leaving it Accepted rather than Running.
+        using var shutdown = new CancellationTokenSource();
+        var run = Replays.RunAsync(accepted, shutdown.Token);
+        await source.Hanging.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        shutdown.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Replays.RunAsync(accepted, shutdown.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
 
         await using var scope = provider.CreateAsyncScope();
         var stored = await scope.ServiceProvider.GetRequiredService<AgentDbContext>().Set<ReplayRequest>().SingleAsync();
@@ -336,6 +363,26 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
     }
 
     [Fact]
+    public void DummySchedule_SkatingProfileLapsTheOvalLoopsInOrder()
+    {
+        var skating = DummyProfile.For("Skating");
+        var all = DummySchedule.Between(T0, T0.AddHours(1), skating).ToList();
+
+        Assert.Equal(["oval-0", "oval-1", "oval-2", "oval-3"], all.Select(p => p.LoopId).Distinct().Order());
+        Assert.Empty(all.Select(p => p.TransponderId).Intersect(DummySchedule.Transponders));
+        // The fastest skater passes the finish every 30 s (give or take the jitter), a quarter lap between loops.
+        var fastest = all.Where(p => p.TransponderId == skating.Transponders[0]).ToList();
+        var finishes = fastest.Where(p => p.LoopId == "oval-0").Select(p => p.Time).ToList();
+        // Laps within a stint; the 20 minute break each hour is the one longer gap.
+        var gaps = finishes.Zip(finishes.Skip(1), (a, b) => (b - a).TotalSeconds).ToList();
+        Assert.All(gaps.Where(g => g < 600), g => Assert.InRange(g, 29, 31));
+        Assert.True(gaps.Count(g => g >= 600) <= 1);
+        Assert.Equal(["oval-0", "oval-1", "oval-2", "oval-3", "oval-0"],
+            fastest.SkipWhile(p => p.LoopId != "oval-0").Take(5).Select(p => p.LoopId));
+        Assert.Throws<InvalidOperationException>(() => DummyProfile.For("Curling"));
+    }
+
+    [Fact]
     public async Task DummySource_StopsAtTheCurrentTimeAndHonoursTheLoopFilter()
     {
         var clock = new FixedClock(T0.AddMinutes(30));
@@ -367,6 +414,8 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
         public Exception? ThrowAfter { get; set; }
         /// <summary>After the items, wait for cancellation instead of ending (a source with no end signal).</summary>
         public bool NeverEnds { get; set; }
+        /// <summary>Completes when a <see cref="NeverEnds"/> read has delivered its items and starts to hang.</summary>
+        public TaskCompletionSource Hanging { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         /// <summary>After the items, hang and ignore the token (a buggy source).</summary>
         public bool IgnoresCancellation { get; set; }
         public List<PassingReplayRange> Ranges { get; } = [];
@@ -393,7 +442,11 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
                 yield return item;
             }
             if (ThrowAfter is { } exception) throw exception;
-            if (NeverEnds) await Task.Delay(Timeout.Infinite, cancellationToken);
+            if (NeverEnds)
+            {
+                Hanging.TrySetResult();
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
             if (IgnoresCancellation) await new TaskCompletionSource().Task;
             await Task.CompletedTask;
         }

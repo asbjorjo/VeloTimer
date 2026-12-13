@@ -8,7 +8,7 @@ namespace VeloTime.Module.Facilities.Service;
 
 /// <summary>
 /// Reads one facility's whole course configuration history in one snapshot: each layout's assignments and
-/// revisions with their segments, and the association history of every course point they use.
+/// revisions with their segments, the association history of every course point they use, and the facility's sport assignments.
 /// </summary>
 public sealed class FacilityCourseHistoryReader(FacilityDbContext storage)
 {
@@ -32,12 +32,14 @@ public sealed class FacilityCourseHistoryReader(FacilityDbContext storage)
             .Select(association => new CoursePointTimingAssociationSnapshot(association.TimingPointId, association.CoursePointId,
                 association.ValidFromUtc, association.ValidToUtc))
             .ToList();
+        var sports = await new FacilitySportService(storage).HistoryAsync(facilityId, cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return new FacilityCourseHistoryDTO
         {
             FacilityId = facilityId,
             Layouts = layouts.Select(ToHistory).ToList(),
-            Associations = associations
+            Associations = associations,
+            Sports = sports
         };
     }
 

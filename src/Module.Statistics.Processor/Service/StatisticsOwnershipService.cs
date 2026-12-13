@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Storage;
 using VeloTime.Module.Timing.Interface.Data;
@@ -35,6 +36,23 @@ public sealed class StatisticsOwnershipService(StatisticsDbContext storage, ITra
         }
     }
 
+    /// <summary>
+    /// Takes the locks of every profile that owns or owned the transponder, in UUID order, only if all are free right
+    /// now. A recompute claim calls this after the transponder lock and skips the transponder when it returns false, so
+    /// a worker never waits for a long recompute of another transponder of the same owner (2026-12-09: three config
+    /// changes on one facility queued every transponder in the same order, and parallel background recomputes of
+    /// one owner's transponders timed out on the profile lock). Locks taken before a busy one are released when the
+    /// caller rolls back. <see cref="ApplyOwnersAsync(Guid, IReadOnlyList{StatisticsEntry}, IReadOnlyList{RidingSession}, CancellationToken)"/>
+    /// takes them again, which PostgreSQL grants at once to the same transaction.
+    /// </summary>
+    public async Task<bool> TryLockOwnersAsync(Guid transponderId, CancellationToken cancellationToken)
+    {
+        var owners = await ReadOwnersAsync(transponderId, cancellationToken);
+        foreach (var ownerId in owners.Select(owner => owner.OwnerId).Distinct().Order())
+            if (!await StatisticsLocks.TryLockProfileAsync(storage, ownerId, cancellationToken)) return false;
+        return true;
+    }
+
     /// <summary>Serializes recomputes and ownership reconciliation for one transponder across replicas.</summary>
     public Task LockTransponderAsync(Guid transponderId, CancellationToken cancellationToken) =>
         StatisticsLocks.LockTransponderAsync(storage, transponderId, cancellationToken);
@@ -67,7 +85,7 @@ public sealed class StatisticsOwnershipService(StatisticsDbContext storage, ITra
             if (matches.Count > 1) throw new InvalidOperationException($"Conflicting owners for statistics entry {entry.Id}.");
             Guid? ownerId = matches.Count == 0 ? null : matches[0];
             if (ownerId.HasValue && await storage.Set<StatsProfile>().FindAsync([ownerId.Value], cancellationToken) is null)
-                storage.Add(new StatsProfile { UserId = ownerId.Value, ProfileName = $"Rider {ownerId.Value:D}", IsPublic = true });
+                storage.Add(new StatsProfile { UserId = ownerId.Value, ProfileName = ProfileNames.Placeholder(ownerId.Value), IsPublic = true });
             if (entry.StatsProfileUserId == ownerId) continue;
             entry.StatsProfileUserId = ownerId;
             updated++;
@@ -78,7 +96,7 @@ public sealed class StatisticsOwnershipService(StatisticsDbContext storage, ITra
     private async Task LockOwnersAsync(IReadOnlyList<TransponderOwnershipDTO> owners, CancellationToken cancellationToken)
     {
         foreach (var ownerId in owners.Select(owner => owner.OwnerId).Distinct().Order())
-            await AdvisoryLockAsync($"statistics-profile:{ownerId:D}", cancellationToken);
+            await AdvisoryLockAsync(StatisticsLocks.ProfileKey(ownerId), cancellationToken);
     }
 
     private Task AdvisoryLockAsync(string key, CancellationToken cancellationToken) =>

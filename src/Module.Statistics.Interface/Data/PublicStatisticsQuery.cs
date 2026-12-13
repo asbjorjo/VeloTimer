@@ -23,7 +23,8 @@ public static class PublicStatisticsQuery
         var errors = new Dictionary<string, string[]>();
         if (request.FacilityId == Guid.Empty) errors["facilityId"] = ["A nonempty facility ID is required."];
         if (request.StatisticsItemId == Guid.Empty) errors["itemId"] = ["A nonempty item ID is required."];
-        if (request.StatisticsItemConfigId == Guid.Empty) errors["configurationId"] = ["A nonempty configuration ID is required."];
+        // No configuration reads every available configuration of the item at the facility.
+        if (request.StatisticsItemConfigId == Guid.Empty) errors["configurationId"] = ["A configuration ID must be nonempty when supplied."];
         ValidateDuration(request.MinDuration, "minTime", errors);
         ValidateDuration(request.MaxDuration, "maxTime", errors);
         if (request.MinDuration > request.MaxDuration) errors["maxTime"] = ["Maximum duration must be at least minimum duration."];
@@ -88,7 +89,7 @@ public static class PublicStatisticsQuery
         if (query.ContainsKey("direction") && direction is null)
             errors["direction"] = ["Direction must be next or previous."];
         var candidate = Normalize(new GetPublicStatisticsResultsRequest(
-            Id("facilityId"), Id("itemId"), Id("configurationId"), Value("name"),
+            Id("facilityId"), Id("itemId"), query.ContainsKey("configurationId") ? Id("configurationId") : null, Value("name"),
             Duration("minTime"), Duration("maxTime"), Speed("minSpeed"), Speed("maxSpeed"), cursor, direction));
         foreach (var error in Validate(candidate)) errors.TryAdd(error.Key, error.Value);
         request = errors.Count == 0 ? candidate : null;
@@ -135,9 +136,9 @@ public static class PublicStatisticsQuery
         var values = new Dictionary<string, string>
         {
             ["facilityId"] = request.FacilityId.ToString("D"),
-            ["itemId"] = request.StatisticsItemId.ToString("D"),
-            ["configurationId"] = request.StatisticsItemConfigId.ToString("D")
+            ["itemId"] = request.StatisticsItemId.ToString("D")
         };
+        if (request.StatisticsItemConfigId is { } configurationId) values["configurationId"] = configurationId.ToString("D");
         if (request.Name is not null) values["name"] = request.Name;
         if (request.MinDuration is { } minTime) values["minTime"] = FormatDuration(minTime);
         if (request.MaxDuration is { } maxTime) values["maxTime"] = FormatDuration(maxTime);

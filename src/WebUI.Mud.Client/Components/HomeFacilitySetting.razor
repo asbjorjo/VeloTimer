@@ -15,7 +15,7 @@
             <MudSelectItem T="string" Value="@string.Empty">@L["HomeFacilityNone"]</MudSelectItem>
             @foreach (var facility in _facilities)
             {
-                <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.Name</MudSelectItem>
+                <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.PickerName(L)</MudSelectItem>
             }
         </MudSelect>
         @if (_status is not null)
@@ -42,7 +42,7 @@
         _busy = true; _loadError = false;
         try
         {
-            var facilities = Facilities.GetFacilitiesAsync(_lifetime.Token);
+            var facilities = Facilities.GetVisibleFacilitiesAsync(_lifetime.Token);
             var home = HomeFacility.GetAsync(_lifetime.Token);
             _facilities = (await facilities).OrderBy(facility => facility.Name, StringComparer.CurrentCulture).ToArray();
             var selected = await home;

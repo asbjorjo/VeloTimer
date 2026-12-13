@@ -115,4 +115,39 @@ public static class VeloTimePalette
         Appbar = "#141A2E",
         OnAppbar = "#FFFFFF",
     };
+
+    /// <summary>--vt-ice: the skating oval's ice (docs/multi-sport-plan.md, decision 15).</summary>
+    public const string Ice = "#0B6FA4";
+    /// <summary>--vt-glacier: the oval's lane lines.</summary>
+    public const string Glacier = "#00A6C7";
+    /// <summary>--vt-frost: the rink boards.</summary>
+    public const string Frost = "#7C8CF8";
+
+    /// <summary>Light scheme of skating hosts (skati.me): the same layout, an ice palette.</summary>
+    public static VeloTimeScheme IceLight { get; } = Light with
+    {
+        Primary = Ice,
+        Secondary = Glacier,
+        Tertiary = Frost,
+        Info = Glacier,
+        Background = "#F2F7FA",
+        RowHover = "#E4F1F8",
+        Line = "#DCE8EF",
+        Appbar = "#0A2233",
+    };
+
+    /// <summary>Dark scheme of skating hosts.</summary>
+    public static VeloTimeScheme IceDark { get; } = Dark with
+    {
+        Primary = "#4FC3F0",
+        OnPrimary = "#06202E",
+        Secondary = "#7FE0F2",
+        Tertiary = "#A9B4FF",
+        Info = "#7FE0F2",
+        Background = "#071722",
+        Surface = "#0E2333",
+        Line = "#1D3A4E",
+        RowHover = "#12304A",
+        Appbar = "#0E2333",
+    };
 }

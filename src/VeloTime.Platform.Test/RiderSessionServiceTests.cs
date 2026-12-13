@@ -1,6 +1,7 @@
 using VeloTime.Module.Statistics.Client;
 using VeloTime.WebUI.Mud.Client.Services;
 using VeloTime.WebUI.Mud.Services;
+using Contracts = VeloTime.Module.Statistics.Interface.Data;
 
 namespace VeloTime.Platform.Test;
 
@@ -59,6 +60,17 @@ public sealed class RiderSessionServiceTests
         var detail = (await service.GetAsync(null, mine))!;
         Assert.Equal(TimeSpan.Zero, detail.Session.TimeOnTrack);
         Assert.Equal([TimeSpan.FromSeconds(18.2), null], detail.Bests.Select(b => b.BestDuration));
+    }
+
+    [Fact]
+    public void Intermediates_ShowEachTimeWithItsDistanceInTheRidersUnits()
+    {
+        var metric = EffectiveDisplaySettings.Create(new("m", "km/h", "utc", null), "UTC", "en-US");
+        Contracts.StatisticsIntermediateTimeDTO[] times =
+            [new(Guid.NewGuid(), 100, TimeSpan.FromSeconds(6.1)), new(Guid.NewGuid(), null, TimeSpan.FromSeconds(9.25))];
+        Assert.Equal("100 m 0:06.100 · 0:09.250", RiderSessionFormat.Intermediates(metric, times));
+        Assert.Equal("-", RiderSessionFormat.Intermediates(metric, []));
+        Assert.Equal("-", RiderSessionFormat.Intermediates(metric, null));
     }
 
     [Fact]

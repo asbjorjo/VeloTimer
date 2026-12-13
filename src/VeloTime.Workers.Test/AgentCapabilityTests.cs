@@ -3,6 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using OpenTelemetry;
+using OpenTelemetry.Trace;
 using VeloTime.Agent;
 using VeloTime.Agent.Capabilities;
 using VeloTime.Agent.Handler;
@@ -44,18 +46,17 @@ public sealed class AgentCapabilityTests
         Assert.DoesNotContain(bus.Settings.Consumers, consumer => consumer.Path == "velotime-agent");
         var control = bus.Settings.Consumers.Where(consumer => consumer.Path == AgentControl.Topic).ToList();
         Assert.Equal(
-            [typeof(PauseAgentCommand), typeof(ReplayPassingsCommandV1), typeof(ReportCapabilitiesCommandV1), typeof(ResumeAgentCommand)],
+            [typeof(ConfigurationChangedV1), typeof(PauseAgentCommand), typeof(ReplayPassingsCommandV1), typeof(ReportCapabilitiesCommandV1), typeof(ResumeAgentCommand)],
             control.Select(consumer => consumer.MessageType).OrderBy(type => type.Name));
         foreach (var consumer in control)
         {
-            // Subscription named after the agent, with a correlation filter on the AgentId header the platform sets.
+            // Subscription named after the agent; the Timing processor's reconciler creates it, so no rule is declared here.
             Assert.Contains(consumer.Properties.Values, value => Equals(value, "agent-a"));
             var rules = consumer.Properties.Values.OfType<System.Collections.IDictionary>().SelectMany(Values).ToList();
-            var rule = Assert.Single(rules, value => value?.GetType().Name == "SubscriptionCorrelationRule");
-            var properties = Assert.IsAssignableFrom<IDictionary<string, object>>(rule!.GetType()
-                .GetProperty("ApplicationProperties", BindingFlags.Public | BindingFlags.Instance)!.GetValue(rule));
-            Assert.Equal("agent-a", Assert.Single(properties, pair => pair.Key == AgentControl.AgentIdHeader).Value);
+            Assert.DoesNotContain(rules, value => value?.GetType().Name == "SubscriptionCorrelationRule");
         }
+        // Static mode provisions nothing either.
+        Assert.False(Assert.IsType<SlimMessageBus.Host.AzureServiceBus.ServiceBusMessageBus>(bus).ProviderSettings.TopologyProvisioning.Enabled);
         Assert.Contains(bus.Settings.Producers, producer => producer.MessageType == typeof(AgentCapabilitiesV1) &&
             producer.DefaultPath == "velotime-agent");
         Assert.Contains(bus.Settings.Producers, producer => producer.MessageType == typeof(PassingReplayStatusV1) &&
@@ -67,6 +68,44 @@ public sealed class AgentCapabilityTests
     private static IEnumerable<object?> Values(System.Collections.IDictionary dictionary)
     {
         foreach (System.Collections.DictionaryEntry entry in dictionary) yield return entry.Value;
+    }
+
+    private static object? ServiceVersion(IServiceProvider provider) =>
+        provider.GetRequiredService<TracerProvider>().GetResource().Attributes
+            .SingleOrDefault(attribute => attribute.Key == "service.version").Value;
+
+    [Fact]
+    public async Task Agent_SendsTheReportedVersionAsServiceVersion()
+    {
+        var builder = AgentBuilder();
+        builder.ConfigureAgent(agentType: "Test");
+        await using var provider = builder.Services.BuildServiceProvider();
+
+        var report = await provider.GetRequiredService<CapabilityReporter>().BuildReportAsync(CancellationToken.None);
+        Assert.Equal(report.AgentVersion, ServiceVersion(provider));
+    }
+
+    [Fact]
+    public async Task Agent_ServiceVersionFollowsConfiguredAgentVersion()
+    {
+        var builder = AgentBuilder();
+        builder.Configuration["Agent:AgentVersion"] = "4.2.0-test";
+        builder.ConfigureAgent(agentType: "Test");
+        await using var provider = builder.Services.BuildServiceProvider();
+
+        Assert.Equal("4.2.0-test", ServiceVersion(provider));
+    }
+
+    [Fact]
+    public async Task Agent_KeepsServiceVersionFromResourceAttributes()
+    {
+        var builder = AgentBuilder();
+        builder.Configuration["OTEL_RESOURCE_ATTRIBUTES"] = "deployment.environment.name=production, service.version=9.9.9";
+        builder.Configuration["Agent:AgentVersion"] = "4.2.0-test";
+        builder.ConfigureAgent(agentType: "Test");
+        await using var provider = builder.Services.BuildServiceProvider();
+
+        Assert.Equal("9.9.9", ServiceVersion(provider));
     }
 
     [Fact]

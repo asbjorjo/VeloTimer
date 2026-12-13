@@ -1,0 +1,43 @@
+name: Release Notes
+
+# Rewrites the notes of existing GitHub Releases from their tags' CHANGELOG sections, the same
+# way the Production Release workflow writes them (.github/scripts/release-notes.py). Used to
+# correct the stable releases up to 2.5.5, whose notes showed a stray v3.0.0-alpha tag's fix.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: Release tags to rewrite, space separated (empty = every stable release from v2.1.0)
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  rewrite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: '0'
+
+      - name: Rewrite release notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAGS: ${{ inputs.tags }}
+        run: |
+          set -e
+          if [[ -z "$TAGS" ]]; then
+            TAGS=$(gh release list --limit 200 --exclude-pre-releases --json tagName --jq '.[].tagName' |
+              grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V |
+              awk '{ split(substr($0, 2), v, "."); if (v[1] > 2 || (v[1] == 2 && v[2] >= 1)) print }')
+          fi
+          for tag in $TAGS; do
+            notes=$(git show "$tag:CHANGELOG.md" | python3 .github/scripts/release-notes.py "${tag#v}" /dev/stdin)
+            printf "# What's changed?\n\n%s\n" "$notes" > notes.md
+            gh release edit "$tag" --notes-file notes.md
+            echo "Rewrote $tag"
+          done

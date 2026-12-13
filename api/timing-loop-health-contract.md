@@ -37,6 +37,21 @@ Times are UTC. Noise and strength are in the decoder's own units; temperature is
 Per loop: latest status time, noise and time-sync state, the last hour's passings and decoder-flagged low counts, and
 `noiseTrend`, the mean noise of the last twelve 5-minute buckets (oldest first, null for empty buckets).
 
+Query: `facilityId` narrows the list to installations currently at that facility. A facility the caller may not view
+lists nothing (200 with no installations), the same as a facility without installations.
+
+Per installation (for the facility admin overview, [docs/facility-admin-overview-plan.md](../docs/facility-admin-overview-plan.md)):
+`facilityId`, `agentStatus` (`Pending`, `Active`, `Revoked`), `agentVersion` from the latest capability report,
+`agentTokenFetchedAt` (the agent credential's last token fetch), `enrollmentCodeExpiresAt` (a live, unused enrollment
+code), and the derived `health`:
+
+| `health` | Rule |
+| --- | --- |
+| `Pending`, `Revoked` | the agent status |
+| `Online` | `lastSeen` (moved by passings and loop status, in `Timing:LastSeenResolution` steps) within `Timing:AgentOnlineWindow` (default 5 min) |
+| `Idle` | not online, but a token fetched within `Timing:AgentIdleWindow` (default 1 h; tokens last an hour): the agent runs, the decoder is quiet |
+| `Offline` | otherwise. Agents in static mode (development) never fetch tokens, so they are offline when quiet |
+
 ## Series
 
 Query: `fromUtc`, `toUtc` (default: the last 24 hours), `bucket` = `auto` (default), `5m`, `1h` or `1d`, and repeated

@@ -18,7 +18,7 @@ public sealed record StatisticsBacklogSnapshot(
     DateTime? OldestManualDecisionReviewAtUtc);
 
 /// <summary>
-/// Admin recompute jobs and backlog reads, shared by the Statistics API (progress view) and the processor
+/// Recompute jobs and backlog reads, shared by the Statistics API (progress view) and the processor
 /// (backlog metrics). Read-only apart from <see cref="CreateJob"/>, which adds to the caller's context.
 /// </summary>
 public static class StatisticsOperations
@@ -26,23 +26,21 @@ public static class StatisticsOperations
     public const int NoteMaxLength = 500;
 
     /// <summary>
-    /// Adds a job and its <see cref="RecomputeReason.Manual"/> request to the caller's context; the caller saves both
-    /// in one transaction. A transponder job is one request; any other job is a range request the worker splits.
+    /// Adds an administrator's job and its <see cref="RecomputeReason.Manual"/> request to the caller's context; the
+    /// caller saves both in one transaction. A transponder job is one request; any other job is a range request the
+    /// worker splits.
     /// </summary>
     public static RecomputeJob CreateJob(StatisticsDbContext storage, Guid? transponderId, Guid? installationId,
         DateTime? fromUtc, DateTime? toUtc, string? note, Guid? requestedBy, DateTime now)
     {
-        var job = new RecomputeJob
-        {
-            Id = Guid.NewGuid(), TransponderId = transponderId, InstallationId = installationId, FromUtc = fromUtc,
-            ToUtc = toUtc, Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(), RequestedByUserId = requestedBy,
-            CreatedAtUtc = now, TotalTransponders = transponderId is null ? null : 1
-        };
+        // A transponder job ignores the installation filter: the transponder's sessions are recomputed whole.
+        var job = StatisticsRecomputeScheduler.NewJob(new RecomputeCause(RecomputeJobTrigger.Admin, Note: note, RequestedByUserId: requestedBy),
+            now, installationId: transponderId is null ? installationId : null, transponderId: transponderId, from: fromUtc, to: toUtc);
+        job.TotalTransponders = transponderId is null ? null : 1;
         storage.Add(job);
         storage.Add(new RecomputeRequest
         {
-            // A transponder job ignores the installation filter: the transponder's sessions are recomputed whole.
-            TransponderId = transponderId, InstallationId = transponderId is null ? installationId : null,
+            TransponderId = transponderId, InstallationId = job.InstallationId,
             FromUtc = fromUtc, ToUtc = toUtc, Reason = RecomputeReason.Manual, CausationId = job.Id, CreatedAtUtc = now
         });
         return job;
@@ -90,7 +88,7 @@ public static class StatisticsOperations
             {
                 Job = g.Key,
                 Range = g.Count(r => r.TransponderId == null),
-                Remaining = g.Count(r => r.TransponderId != null),
+                Remaining = g.Where(r => r.TransponderId != null).Select(r => r.TransponderId).Distinct().Count(),
                 Failing = g.Count(r => r.Attempts > 0),
                 LastError = g.Where(r => r.LastError != null).OrderByDescending(r => r.NotBeforeUtc).Select(r => r.LastError).FirstOrDefault()
             })
@@ -101,8 +99,9 @@ public static class StatisticsOperations
             var status = progress is { Range: > 0 } || job.TotalTransponders is null ? RecomputeJobStatus.Queued
                 : progress is { Remaining: > 0 } ? RecomputeJobStatus.Running
                 : RecomputeJobStatus.Completed;
-            return new RecomputeJobDTO(job.Id, Utc(job.FromUtc), Utc(job.ToUtc), job.TransponderId, job.InstallationId, job.Note,
-                job.RequestedByUserId, Utc(job.CreatedAtUtc)!.Value, status, job.TotalTransponders, progress?.Remaining ?? 0,
+            return new RecomputeJobDTO(job.Id, Utc(job.FromUtc), Utc(job.ToUtc), job.TransponderId, job.InstallationId,
+                job.FacilityId, job.Trigger, job.CausationId, job.Note, job.RequestedByUserId, Utc(job.CreatedAtUtc)!.Value, status,
+                job.TotalTransponders, progress?.Remaining ?? 0,
                 progress?.Failing ?? 0, progress?.LastError, Utc(job.CompletedAtUtc));
         }).ToList();
     }
@@ -113,7 +112,8 @@ public static class StatisticsOperations
         snapshot.UnresolvedPassings, snapshot.ManualDecisionReviews, Utc(snapshot.OldestManualDecisionReviewAtUtc));
 
     /// <summary>
-    /// Records the transponder count of jobs whose range request was just split (in the caller's transaction).
+    /// Records the transponder count of a job whose range request was just split (in the caller's transaction). A job
+    /// without transponders is complete.
     /// </summary>
     public static Task MarkJobExpandedAsync(StatisticsDbContext storage, Guid jobId, int transponders, DateTime now,
         CancellationToken cancellationToken) =>

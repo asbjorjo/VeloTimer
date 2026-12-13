@@ -79,8 +79,12 @@ update:
 | `timeZone` | IANA id; Windows ids are refused. The admin UI starts a new screen in its facility's time zone (`Europe/Oslo` when unknown) and follows the facility when it changes, unless the zone was changed by hand |
 | `seasonStartMonth`, `seasonEndMonth` | 1–12 (defaults 9 and 3) |
 | `refreshSeconds` | 5–120 (default 10) |
-| `header` | `enabled`, `leftAssetId?`, `title?` (≤100), `titleAssetId?`, `subtitle?` (≤200), `rightAssetId?`, `showClock` |
-| `footer` | `enabled`, `text?` (≤200), `sponsorAssetIds` (≤6), `showUpdatedTime`, `showVeloTimeMark` |
+| `header` | `enabled`, `leftAssetId?`, `title?` (≤100), `titleAssetId?`, `subtitle?` (≤200), `rightAssetId?`, `showClock`, `style` |
+| `footer` | `enabled`, `text?` (≤200), `sponsorAssetIds` (≤6), `showUpdatedTime`, `showVeloTimeMark`, `style`, `showNotices` (the facility's notices, default `true`; rows saved before it existed read as `true`) |
+
+`style` (header and footer) is `standard` (default: a dark header in both themes, a footer in the theme's surface
+colour), `light` or `dark`; the last two fix the bar's background whatever the display `theme` is, e.g. a light header
+so dark logos stay visible.
 | `pages` | 0–20, shown in list order. Each: `layout`, `durationSeconds` 5–300, `title?` (≤100, replaces the header title), `panels`, `id?` |
 | `pages[].panels` | 1 to the layout's slot count (single 1, twoColumns 2, threeColumns 3, grid2x2 4); `slot` is zero-based, unique and below the slot count; `kind`, `title?` (≤100), `settings`, `id?` |
 
@@ -92,12 +96,27 @@ fields get the defaults below. Normalising a normalised draft changes nothing.
 
 | Kind | Settings |
 | --- | --- |
-| `latestResults` | `itemId` required; `rows` 5–40 (default 20); `columns` non-empty, distinct (default `time`, `speed`); `highlightSeconds` 1–3600 or null (0 means off) |
-| `leaderboard` | `itemId` and `period` required; `rows` 3–25 (default 10); `columns` as above without `split` |
+| `latestResults` | `itemId` required; `rows` 5–40 (default 20); `columns` non-empty, distinct (default `time`, `speed`); `highlightSeconds` 1–3600 or null (0 means off); `threshold` optional; `excludeDernyPaced` optional; `hideBestOfDay` optional |
+| `leaderboard` | `itemId` and `period` required; `rows` 3–25 (default 10); `columns` as above without `split`; `threshold` optional; `excludeDernyPaced` optional |
 | `lapTotals` | `period` required; `measure` (default `laps`); `rows` 3–48 (default 24); `columnCount` 1–3 (default 1) |
 | `activity` | `period` required |
 | `text` | `text` 1–1000 characters (not trimmed; bold, italic and line breaks are rendered by the screen) |
 | `image` | `assetId` required; `fit` (default `fit`) |
+
+`hideTitle` applies to every kind: `true` leaves out the panel's title bar (title and period) on the screen; `false`
+is stored as null.
+
+`excludeDernyPaced`: `true` hides times ridden while a derny was on track (a leaderboard then ranks each rider's
+best unpaced time); `false` and other kinds store null. It is passed to Statistics as `excludeDernyPaced=true`.
+
+`hideBestOfDay` (latest results): `true` stops marking the day's best time; `false` and other kinds store null.
+
+`threshold` (`DisplayThresholdDTO(direction, seconds)`) shows only results with a time `better` (strictly shorter)
+or `worse` (strictly longer) than `seconds`, e.g. 200 m results better than 12 s. `seconds` is rounded to
+milliseconds and must be above 0 and at most 86 400; null shows every result. Latest results filter entries before
+the row limit; a leaderboard keeps riders whose best in the period is inside the threshold, ranked among themselves.
+It is passed to Statistics as `durationBelow` / `durationAbove` (see
+[statistics-public-contract.md](statistics-public-contract.md)).
 
 Periods: `lastNDays` needs `days` 1–366; `fixedWindow` needs `fromUtc` (inclusive) before `toUtc` (exclusive),
 converted to UTC; other kinds carry no fields. Periods resolve to UTC bounds at request time in the display's time
@@ -151,14 +170,15 @@ second. The UI converts to km/h or pace and to local time, and localizes period 
 
 | DTO | Fields |
 | --- | --- |
-| `DisplayContentDTO` | `id`, `version` (preview: `00000000-…` and `0`), `slug`, `name`, `theme`, `language`, `refreshSeconds`, `timeZone`, `facility`, `header` (`DisplayHeaderDTO`), `footer` (`DisplayFooterDTO`, `sponsorAssetIds` always a list), `pages`, `generatedAtUtc`, `isPreview` |
-| `DisplayContentFacilityDTO` | `id`, `name` (null when Facilities is unreachable or no longer knows it) |
+| `DisplayContentDTO` | `id`, `version` (preview: `00000000-…` and `0`), `slug`, `name`, `theme`, `language`, `refreshSeconds`, `timeZone`, `facility`, `header` (`DisplayHeaderDTO`), `footer` (`DisplayFooterDTO`, `sponsorAssetIds` always a list), `pages`, `generatedAtUtc`, `isPreview`, `isInactive` (Info screens off at the facility: no pages, no facility name; see [facility-subscription-contract.md](facility-subscription-contract.md#info-screens-phase-3)), `notices` (`DisplayNoticeDTO` list, below) |
+| `DisplayNoticeDTO` | `id`, `severity` (`info`, `warning`, `error`), `title`, `body`: the facility's notices addressed to everyone that are active at composition time, in the display's language, most severe first. Read anonymously from Notifications (`GET /api/notifications/active?facilityId=`), cached per facility for the panel lifetime with a 12-hour last good list. Empty when `footer.showNotices` is off or nothing is known; null on an inactive screen. The frame shows at most 3 in the footer in place of its text, or in a footer bar of their own when the footer is off |
+| `DisplayContentFacilityDTO` | `id`, `name` and `sport` (the facility's current Facilities `SportType` name; the screen's participant words follow it). `name` and `sport` are null when Facilities is unreachable or no longer knows it |
 | `DisplayContentPageDTO` | `id`, `order` (zero-based rotation position), `title?` (replaces the header title), `durationSeconds`, `layout`, `panels` (by slot) |
 | `DisplayContentPanelDTO` | `id`, `slot`, `kind`, `title?`, `settings` (the normalised `DisplayPanelSettingsDTO`, so `columns`, `rows`, `measure`, `columnCount`, `highlightSeconds` are available to the renderer), `status`, `reason?`, `period?`, `itemName?`, and one data field: `latestResults?`, `leaderboard?`, `lapTotals?`, `activity?`, `text?`, `image?` |
 | `DisplayResolvedPeriodDTO` | `kind`, `fromUtc?` (inclusive), `toUtc?` (exclusive), `days?` (lastNDays), `seasonStartYear?`, `seasonEndYear?` (season and previousSeason) |
-| `DisplayLatestResultsDTO` | `rows`: `DisplayLatestResultRowDTO(entryId, profileName, duration, speedMetresPerSecond, distanceMetres?, timeEndUtc, splitDurations, isNew)`, newest first |
-| `DisplayLeaderboardDTO` | `rows`: `DisplayLeaderboardRowDTO(rank, entryId, profileName, duration, speedMetresPerSecond, timeEndUtc)`, competition ranks (1, 1, 3) |
-| `DisplayLapTotalsDTO` | `isAvailable`, `measure`, `rows`: `DisplayLapTotalsRowDTO(rank, profileName, lapCount, distanceMetres)` ranked by `measure` |
+| `DisplayLatestResultsDTO` | `rows`: `DisplayLatestResultRowDTO(entryId, profileName, duration, speedMetresPerSecond, distanceMetres?, timeEndUtc, splitDurations, isNew, isBirthday, isBestOfDay)` with `intermediates` (`DisplayIntermediateTimeDTO(distanceMetres?, elapsed)`), newest first |
+| `DisplayLeaderboardDTO` | `rows`: `DisplayLeaderboardRowDTO(rank, entryId, profileName, duration, speedMetresPerSecond, timeEndUtc, isBirthday)`, competition ranks (1, 1, 3) |
+| `DisplayLapTotalsDTO` | `isAvailable`, `measure`, `rows`: `DisplayLapTotalsRowDTO(rank, profileName, lapCount, distanceMetres, isBirthday)` ranked by `measure` |
 | `DisplayActivityDTO` | `activeNow`, `sessions`, `riders`, `distanceMetres`, `activeWindow` (TimeSpan; "on track now" means a passing within it) |
 | `DisplayTextDTO` | `text` (bold `**`, italic `*`, line breaks; rendered by the UI) |
 | `DisplayImageDTO` | `assetId` (served by `GET /api/displays/assets/{id}`), `fit` |
@@ -168,9 +188,19 @@ Panel data by kind, all for the display's facility and only public riders, from 
 
 - `latestResults`: `GET latest?itemId&limit=rows`. `isNew` is true when `timeEndUtc` is within `highlightSeconds`
   before `generatedAtUtc` (never when `highlightSeconds` is null); it is computed per request, not cached.
-  `splitDurations` is empty for Simple items.
+  `splitDurations` is empty for Simple items. `intermediates` are a Simple item's intermediate times (time from the
+  start at each configured intermediate course point), empty for Multi items. The `split` column shows the Multi
+  splits or the intermediate times; when every row's intermediates are at the same distances, the column header
+  names those distances. Intermediate times always render before the `time` column, wherever `split` is configured.
+  `isBestOfDay` comes from Statistics (the fastest public time of the item
+  at the facility today in the display's time zone) and is cleared per request when `hideBestOfDay` is set.
+- Birthday and best-of-day flags (issue #406): every Statistics read passes `timeZone` = the display's zone, and
+  `isBirthday` on latest, leaderboard and lap totals rows comes from Statistics' `IsBirthday`. The screen shows a cake
+  after the rider's name, and a gold star after the name, a gold time and a gold row marker on the day's best time. Panel data is cached
+  for at most 10 seconds, so the flags follow local midnight without a date in the cache key; a last good panel served
+  during a Statistics outage keeps the flags it had.
 - `leaderboard`: `GET leaderboard?itemId&from&to&limit=rows` over the resolved period.
-- `lapTotals`: `GET lap-totals?from&to&limit=rows&measure`. No default lap item: `notConfigured`/`noDefaultLapItem`
+- `lapTotals`: `GET lap-totals?from&to&limit=rows&measure`. No lap item for the facility's layout: `notConfigured`/`noDefaultLapItem`
   with `lapTotals.isAvailable = false` and no rows.
 - `activity`: `GET /api/statistics/activity?from&to&facilityId`, which summarises at most 31 days. A resolved period
   longer than 31 days plus one hour (the DST hour of a calendar month), and allTime, is
@@ -182,7 +212,7 @@ Panel data by kind, all for the display's facility and only public riders, from 
   item's name. When discovery fails the read runs anyway and `itemName` is null.
 
 `status` is `ok` (the data field is set), `unavailable` (`reason: dependencyFailed`: Statistics failed, timed out
-after 5 s or answered an error; other panels are unaffected) or `notConfigured` (see the reasons above; the editor
+after 5 s or answered an error, and the panel has no last good data; other panels are unaffected) or `notConfigured` (see the reasons above; the editor
 should flag the panel). The snapshot itself fails only when the display cannot be loaded.
 
 Pages and panels of a preview without an `id` get placeholder ids `00000000-0000-0000-PPPP-SSSSSSSSSSSS`, with `PPPP`
@@ -230,11 +260,15 @@ as JSON strings. Keys and lifetimes:
 | `velotime:displays:preview-panel:v1:{sha256(facilityId, kind, settings JSON, bounds)}` (drafts, never by id) | as above, with the draft's `refreshSeconds` |
 | `velotime:displays:facility-name:v1:{facilityId}` | 60 s |
 | `velotime:displays:facility-items:v1:{facilityId}` (discovery: item ids and names at the facility) | 60 s |
+| `{panel or preview-panel key}:last-good` (the panel's last successful data) | 12 h |
 | `velotime:displays:last-seen:v1:{displayId}` | 30 days |
 
 Stampede protection shares one Statistics read per key across concurrent screens. A failed read (an `unavailable`
 panel or a failed facility or discovery lookup) is not stored by the cache factory; it is set separately for 3 s, so
-an outage is retried within a few seconds without every screen calling Statistics. If the cache itself fails the
+an outage is retried within a few seconds without every screen calling Statistics. Screens are public, so stale data
+beats an unavailable panel: every successful panel read is also kept under its `:last-good` key, and a failed or
+timed-out read serves that data (as `ok`) instead. The key carries the period bounds and display version, so a new
+day, season or saved version never shows the previous one's data. If the cache itself fails the
 panel is loaded directly. Nothing is invalidated on save: a save changes the version and so the panel keys, and the
 other entries expire on their own. The display row itself is read from PostgreSQL on every content request.
 

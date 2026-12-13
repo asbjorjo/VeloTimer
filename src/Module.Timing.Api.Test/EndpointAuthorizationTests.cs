@@ -15,6 +15,14 @@ public sealed class EndpointAuthorizationTests
         "* /health",
         // The build-time OpenAPI document, mapped in Development only.
         "GET /openapi/{documentName}.json",
+        // Agent onboarding (docs/agent-onboarding-plan.md section 3): the enrollment code and the agent secret are the
+        // credentials, checked by the handlers, and both routes are rate limited.
+        "POST /api/timing/agents/enroll",
+        "POST /api/timing/agents/token",
+        // Remote configuration: the agent secret is the credential (docs/agent-remote-configuration-plan.md).
+        "PUT /api/timing/agents/configuration/schema",
+        "GET /api/timing/agents/configuration",
+        "POST /api/timing/agents/configuration/status",
     ];
 
     [Fact]

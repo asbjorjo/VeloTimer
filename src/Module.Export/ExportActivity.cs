@@ -1,7 +1,7 @@
 namespace VeloTime.Module.Export;
 
 /// <summary>
-/// One riding session as an indoor track cycling activity (docs/session-export-plan.md "Activity mapping"). Every
+/// One riding session as an activity of its sport (docs/session-export-plan.md "Activity mapping"). Every
 /// file format and service target is written from this model, so they all show the same numbers. Times are UTC;
 /// distances are metres; speeds are metres per second.
 /// </summary>
@@ -15,6 +15,7 @@ namespace VeloTime.Module.Export;
 /// <param name="Laps">Full laps of the track (or one per sample when the lap length is unknown), split at pauses.</param>
 /// <param name="Pauses">Track exits, during which the activity timer is stopped.</param>
 /// <param name="Truncated">The session had more samples than Statistics returns; the activity ends early.</param>
+/// <param name="Sport">The session's sport (a Facilities <c>SportType</c> name); see <see cref="ExportSport"/>.</param>
 public sealed record ExportActivity(
     Guid SessionId,
     DateTimeOffset Start,
@@ -25,7 +26,8 @@ public sealed record ExportActivity(
     IReadOnlyList<ExportRecord> Records,
     IReadOnlyList<ExportLap> Laps,
     IReadOnlyList<ExportPause> Pauses,
-    bool Truncated)
+    bool Truncated,
+    string Sport = "TrackCycling")
 {
     /// <summary>From the first to the last passing.</summary>
     public TimeSpan ElapsedTime => End - Start;

@@ -72,7 +72,7 @@
                                 <MudTextField T="string" @bind-Value="_draft.Name" @bind-Value:after="Changed" Immediate="true" Label="@L["Name"]" Variant="Variant.Outlined" Disabled="_saving"
                                               MaxLength="DisplayLimits.MaximumNameLength" Counter="DisplayLimits.MaximumNameLength" Error="@Has("name")" ErrorText="@Err("name")" />
                                 <MudTextField T="string" @bind-Value="_draft.Slug" @bind-Value:after="Changed" Immediate="true" Label="@L["DisplaysSlug"]" Variant="Variant.Outlined" Disabled="_saving"
-                                              MaxLength="DisplayLimits.MaximumSlugLength" HelperText="@L["DisplaysSlugHelp", $"/display/{_draft.Slug}"]" Error="@Has("slug")" ErrorText="@Err("slug")" />
+                                              MaxLength="DisplayLimits.MaximumSlugLength" HelperText="@L["DisplaysSlugHelp", $"/d/{_draft.Slug}"]" Error="@Has("slug")" ErrorText="@Err("slug")" />
                                 <MudSelect T="Guid" @bind-Value="_draft.FacilityId" @bind-Value:after="FacilityChanged" Label="@L["Facility"]" Variant="Variant.Outlined" Disabled="_saving"
                                            ToStringFunc="FacilityName" Error="@Has("facilityId")" ErrorText="@Err("facilityId")">
                                     @foreach (var facility in FacilityChoices) { <MudSelectItem T="Guid" Value="facility.Id">@facility.Name</MudSelectItem> }
@@ -115,6 +115,10 @@
                             @if (_draft.Header.Enabled)
                             {
                                 <div class="vt-display-form-grid mt-2">
+                                    <MudSelect T="DisplayBarStyle" @bind-Value="_draft.Header.Style" @bind-Value:after="Changed" Label="@L["DisplaysHeaderStyle"]" Variant="Variant.Outlined"
+                                               Disabled="_saving" Error="@Has("header.style")" ErrorText="@Err("header.style")" HelperText="@L["DisplaysBarStyleHelp"]" data-testid="display-header-style">
+                                        @foreach (var style in Enum.GetValues<DisplayBarStyle>()) { <MudSelectItem Value="style">@L["DisplaysHeaderStyle" + style]</MudSelectItem> }
+                                    </MudSelect>
                                     <DisplayAssetPicker Value="_draft.Header.LeftAssetId" ValueChanged="v => Set(() => _draft.Header.LeftAssetId = v)" Images="_assets" Label="@L["DisplaysLeftImage"]"
                                                         Disabled="_saving" ErrorText="@Err("header.leftAssetId")" />
                                     <DisplayAssetPicker Value="_draft.Header.RightAssetId" ValueChanged="v => Set(() => _draft.Header.RightAssetId = v)" Images="_assets" Label="@L["DisplaysRightImage"]"
@@ -133,9 +137,16 @@
                         </PageSection>
                         <PageSection Title="@L["DisplaysFooter"]">
                             <MudSwitch T="bool" @bind-Value="_draft.Footer.Enabled" @bind-Value:after="Changed" Color="Color.Primary" Label="@L["DisplaysShowFooter"]" Disabled="_saving" />
+                            <MudSwitch T="bool" @bind-Value="_draft.Footer.ShowNotices" @bind-Value:after="Changed" Color="Color.Primary" Label="@L["DisplaysShowNotices"]"
+                                       Disabled="_saving" data-testid="display-show-notices" />
+                            <MudText Typo="Typo.caption" Class="vt-muted d-block">@L["DisplaysShowNoticesHelp"]</MudText>
                             @if (_draft.Footer.Enabled)
                             {
                                 <div class="vt-editor-group mt-2">
+                                    <MudSelect T="DisplayBarStyle" @bind-Value="_draft.Footer.Style" @bind-Value:after="Changed" Label="@L["DisplaysFooterStyle"]" Variant="Variant.Outlined"
+                                               Disabled="_saving" Error="@Has("footer.style")" ErrorText="@Err("footer.style")" data-testid="display-footer-style">
+                                        @foreach (var style in Enum.GetValues<DisplayBarStyle>()) { <MudSelectItem Value="style">@L["DisplaysFooterStyle" + style]</MudSelectItem> }
+                                    </MudSelect>
                                     <MudTextField T="string" @bind-Value="_draft.Footer.Text" @bind-Value:after="Changed" Immediate="true" Label="@L["DisplaysFooterText"]" Variant="Variant.Outlined"
                                                   MaxLength="DisplayLimits.MaximumFooterTextLength" Counter="DisplayLimits.MaximumFooterTextLength" Disabled="_saving"
                                                   Error="@Has("footer.text")" ErrorText="@Err("footer.text")" />
@@ -324,7 +335,10 @@
                             @foreach (var kind in Enum.GetValues<DisplayPanelKind>()) { <MudSelectItem Value="kind">@L["DisplaysKind" + kind]</MudSelectItem> }
                         </MudSelect>
                         <MudTextField T="string" @bind-Value="panel.Title" Immediate="true" Label="@L["DisplaysPanelTitle"]" Variant="Variant.Outlined"
-                                      MaxLength="DisplayLimits.MaximumTitleLength" HelperText="@L["DisplaysPanelTitleHelp"]" Error="@PanelHas("title")" ErrorText="@PanelErr("title")" />
+                                      MaxLength="DisplayLimits.MaximumTitleLength" HelperText="@L["DisplaysPanelTitleHelp"]" Error="@PanelHas("title")" ErrorText="@PanelErr("title")"
+                                      Disabled="panel.HideTitle" />
+                        <MudSwitch T="bool" @bind-Value="panel.HideTitle" Color="Color.Primary" Label="@L["DisplaysHidePanelTitle"]" data-testid="display-hide-panel-title" />
+                        <MudText Typo="Typo.caption" Class="vt-muted">@L["DisplaysHidePanelTitleHelp"]</MudText>
                         @if (panel.HasItem)
                         {
                             <MudSelect T="Guid?" @bind-Value="panel.ItemId" Label="@L["DisplaysItem"]" Variant="Variant.Outlined" ToStringFunc="ItemName"
@@ -379,10 +393,35 @@
                                 @if (PanelErr("settings.columns") is { } columnsError) { <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@columnsError</MudText> }
                             </fieldset>
                         }
+                        @if (panel.HasThreshold)
+                        {
+                            <div class="vt-display-form-grid">
+                                <MudSelect T="DisplayThresholdDirection?" @bind-Value="panel.ThresholdDirection" Label="@L["DisplaysThreshold"]" Variant="Variant.Outlined"
+                                           ToStringFunc="@(d => d is { } direction ? L["DisplaysThreshold" + direction].Value : L["DisplaysThresholdOff"].Value)"
+                                           Error="@PanelHas("settings.threshold.direction")" ErrorText="@PanelErr("settings.threshold.direction")" data-testid="display-threshold-direction">
+                                    <MudSelectItem T="DisplayThresholdDirection?" Value="@((DisplayThresholdDirection?)null)">@L["DisplaysThresholdOff"]</MudSelectItem>
+                                    @foreach (var direction in Enum.GetValues<DisplayThresholdDirection>())
+                                    {
+                                        <MudSelectItem T="DisplayThresholdDirection?" Value="@((DisplayThresholdDirection?)direction)">@L["DisplaysThreshold" + direction]</MudSelectItem>
+                                    }
+                                </MudSelect>
+                                @if (panel.ThresholdDirection is not null)
+                                {
+                                    <MudNumericField T="double?" @bind-Value="panel.ThresholdSeconds" Label="@L["DisplaysThresholdSeconds"]" Variant="Variant.Outlined"
+                                                     Min="0" Max="DisplayLimits.MaximumThresholdSeconds" Step="0.1" Format="0.###"
+                                                     Error="@PanelHas("settings.threshold.seconds")" ErrorText="@PanelErr("settings.threshold.seconds")" data-testid="display-threshold-seconds" />
+                                }
+                            </div>
+                            <MudText Typo="Typo.caption" Class="vt-muted">@L[panel.Kind == DisplayPanelKind.Leaderboard ? "DisplaysThresholdLeaderboardHelp" : "DisplaysThresholdHelp"]</MudText>
+                            <MudSwitch T="bool" @bind-Value="panel.ExcludeDernyPaced" Color="Color.Primary" Label="@L["DisplaysExcludeDernyPaced"]" data-testid="display-exclude-derny-paced" />
+                            <MudText Typo="Typo.caption" Class="vt-muted">@L[panel.Kind == DisplayPanelKind.Leaderboard ? "DisplaysExcludeDernyPacedLeaderboardHelp" : "DisplaysExcludeDernyPacedHelp"]</MudText>
+                        }
                         @if (panel.Kind == DisplayPanelKind.LatestResults)
                         {
                             <MudNumericField T="int?" @bind-Value="panel.HighlightSeconds" Label="@L["DisplaysHighlightSeconds"]" Variant="Variant.Outlined" Min="0" Max="DisplayLimits.MaximumHighlightSeconds"
                                              HelperText="@L["DisplaysHighlightHelp"]" Error="@PanelHas("settings.highlightSeconds")" ErrorText="@PanelErr("settings.highlightSeconds")" />
+                            <MudSwitch T="bool" @bind-Value="panel.ShowBestOfDay" Color="Color.Primary" Label="@L["DisplaysShowBestOfDay"]" data-testid="display-show-best-of-day" />
+                            <MudText Typo="Typo.caption" Class="vt-muted">@L["DisplaysShowBestOfDayHelp"]</MudText>
                         }
                         @if (panel.Kind == DisplayPanelKind.LapTotals)
                         {
@@ -453,7 +492,7 @@
     /// <summary>Unsaved draft changes, or a panel drawer with edits not applied yet.</summary>
     private bool Dirty => Changes || _panel is not null;
     private DisplayDraftDTO? PreviewDraft => _previewDraft;
-    private string? Subtitle => _saved is null ? null : $"/display/{_saved.Display.Slug}";
+    private string? Subtitle => _saved is null ? null : $"/d/{_saved.Display.Slug}";
 
     protected override void OnInitialized() => _dirtyRegistration = Unsaved.Register(() => Dirty);
 
@@ -685,6 +724,7 @@
     private void OpenPanel(DisplayPageDraft page, DisplayPanelDraft working, DisplayPanelDraft? original)
     {
         _panelPage = page; _panel = working; _panelOriginal = original; _panelIsNew = original is null; _panelError = null;
+        _panelStart = FormSnapshot.Of(working);
         _panelErrors = new Dictionary<string, string[]>();
         if (original is not null)
         {
@@ -719,7 +759,14 @@
         Changed();
     }
 
-    private void ClosePanel() { _panel = null; _panelPage = null; _panelOriginal = null; }
+    private string _panelStart = "";
+    private async Task ClosePanel()
+    {
+        // Closes freely when the panel is unchanged; asks before dropping edits that were not applied.
+        if (_panel is { } panel && FormSnapshot.Of(panel) != _panelStart &&
+            await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["UnsavedChangesLost"], yesText: L["DisplaysDiscard"], cancelText: L["KeepEditingAction"]) != true) return;
+        _panel = null; _panelPage = null; _panelOriginal = null;
+    }
 
     // Saving
 

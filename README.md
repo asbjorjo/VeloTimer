@@ -17,7 +17,7 @@
 *** for contributors-url, forks-url, etc. This is an optional, concise syntax you may use.
 *** https://www.markdownguide.org/basic-syntax/#reference-style-links
 -->
-[![Build pre-release](https://github.com/asbjorjo/VeloTimer/actions/workflows/development-release.yml/badge.svg?branch=v2)](https://github.com/asbjorjo/VeloTimer/actions/workflows/development-release.yml)
+[![Build pre-release](https://github.com/asbjorjo/VeloTimer/actions/workflows/development-release.yml/badge.svg?branch=develop)](https://github.com/asbjorjo/VeloTimer/actions/workflows/development-release.yml)
 <br/>
 [![Contributors][contributors-shield]][contributors-url]
 [![Forks][forks-shield]][forks-url]
@@ -299,9 +299,13 @@ not a deployment-wide freshness guarantee.
 <!-- ROADMAP -->
 ## Publishing
 
-Pushes to `v2` automatically run the
-[Development Release workflow](.github/workflows/development-release.yml), which
-calls the reusable [Publish workflow](.github/workflows/publish.yml) with the
+Pushes to `develop` (the development branch, called `v2` until the 2.1.0
+cutover) automatically run the
+[Development Release workflow](.github/workflows/development-release.yml). It first
+runs the full [CI workflow](.github/workflows/ci.yml) (checks, unit, charts,
+PostgreSQL/Valkey integration and the Release publish test) on the pushed commit;
+only when that passes does it call the reusable
+[Publish workflow](.github/workflows/publish.yml) with the
 `alpha` prerelease identifier. Versionize retains its
 `--exit-insignificant-commits` behavior: pushes without significant commits do not
 publish a new version and leave the rolling prerelease unchanged. Such runs stop
@@ -315,12 +319,66 @@ publishing, the development workflow creates or updates the single
 [rolling alpha prerelease](https://github.com/asbjorjo/VeloTimer/releases/tag/alpha)
 and moves its `alpha` tag to the exact published commit. It is never marked as
 the latest stable release. Failed publishes do not advance the rolling release.
-Helm chart packages are not published by this workflow.
+Helm chart packages are not published by the development workflow.
 
 Development runs are serialized without cancelling active publishing; newer
-pushes may replace pending runs. Workflow-generated pushes use `GITHUB_TOKEN`
-and do not recursively trigger publishing. Repository policies must allow that
-token to write packages, push version commits/tags, and move the `alpha` tag.
+pushes may replace pending runs. Publish releases the commit its run tested. If
+someone pushed to the branch by the time it starts, or before it has pushed the version
+commit and tag (which it does before building anything), it publishes nothing and
+the run for the newer push releases both. Commits the release bot pushed itself
+(version, chart and back-merge commits) start no run, so when only those moved the
+branch, Publish versions on top of them instead: a merge that lands while the previous
+release is still running is still released. A run that claimed a version and then failed
+(for example a registry error while pushing images) can be re-run, or for `master` started by
+hand: it finishes publishing that version. The chart image tag commit is rebased
+onto anything merged while the images were built. Version commits, chart tag commits and version
+tags are pushed with the release bot GitHub App's token when the repository has
+it configured, so they can bypass branch rulesets; otherwise with `GITHUB_TOKEN`.
+See [release bot setup](docs/release-bot-setup.md). The Development Release
+workflow skips pushes made by the release bot (`velotime-release-bot[bot]`), so
+publishing does not trigger itself. Packages, images and the `alpha`
+tag still use `GITHUB_TOKEN`, which must be allowed to write packages and move
+the `alpha` tag.
+
+Pushes to `master` (the promotion PR from `develop`, merged with a merge commit) run the
+[Production Release workflow](.github/workflows/production-release.yml): the full
+CI, then Publish with no prerelease label, so versionize releases the stable
+version (`2.1.0-alpha.N` plus a `feat` commit gives `2.1.0`). It then publishes the
+Helm charts for that version to GHCR (chart version = release version, at
+`oci://ghcr.io/asbjorjo/charts/velotime` and `.../velotime-migration`), creates the `v<version>` GitHub Release
+marked latest (notes from the release's CHANGELOG sections, plus the prereleases a promotion brings;
+the Release Notes workflow rewrites existing releases the same way), and merges `master` back into `develop` so the next alphas build on
+the released version. A manual run can set `release_as` to force a version;
+versionize refuses one below the current version or one whose tag exists.
+
+The agent projects under [agent/](agent/README.md) (the `VeloTime.Agent` library and
+`Agent.Dummy`) are not part of this release: Publish packs and publishes the solution with
+`-p:VeloTimeRelease=platform`, which leaves them out. They have their own version
+(`<AgentVersion>` in `agent/Directory.Build.props`), CHANGELOG and `agent-v*` tags, released by the
+[Agent Release workflow](.github/workflows/agent-release.yml). Development Release calls it after
+the platform publish, so a push to `develop` with `feat`/`fix` commits touching `agent/` publishes an
+agent alpha; see [agent/README.md](agent/README.md) for stable agent releases.
+
+Promotion PRs into `master` use **Create a merge commit**, never squash: `master`
+then holds `develop`'s commits, so `develop` is not shown hundreds of commits
+ahead, and `git log --first-parent master` lists one merge per release. The
+merge commit takes the PR title as its subject (repository setting), so title
+promotion PRs like any other, for example `feat(platform): release VeloTime 2.3.0`;
+Versionize reads that type. Commits into `develop` stay squash-merged.
+
+If nothing landed on `develop` since the promotion, the back-merge fast-forwards
+`develop` to `master`. Otherwise it is a merge commit, which conflicts on the
+release version files (`<Version>` in each `.csproj`, the charts' `Chart.yaml` and
+`values.yaml`, and `CHANGELOG.md`) when `develop` has published another alpha since;
+the job resolves those hunks to `master`'s side. If anything else conflicts, the
+job fails with a summary and the merge is done by hand.
+
+A hotfix (a PR from a branch off `master` into `master`) releases a version older than
+`develop`'s prereleases, for example `2.3.1` while `develop` is on `2.4.0-alpha.N`. Then the
+back-merge keeps `develop`'s `<Version>`, chart `appVersion` and image tags, which must match
+the latest tag reachable from `develop`; only the charts' `version` takes the released value,
+every chart's `velotime-library` dependency is pinned to the library version that comes across,
+and `master`'s CHANGELOG section is inserted above `develop`'s first older entry.
 
 Manual Publish runs remain available: leave `prerelease` empty for the existing
 stable publishing behavior or supply an identifier such as `alpha` or `beta`.
@@ -347,6 +405,12 @@ interfaces, with same-origin HTTP implementations in the browser. Interactive Au
 uses the existing server implementations during prerendering/server execution and
 the HTTP implementations when WebAssembly runs. Access and refresh tokens are not
 serialized into browser authentication state.
+
+The Helm chart runs the WebUI as `Production` (`webui.environment`): errors go to `/Error` instead of the
+developer exception page, and HSTS is sent. A cluster may set `Development` for the access token debug page. TLS ends
+at the gateway, so the chart sets `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` and the WebUI takes the scheme from
+`X-Forwarded-Proto`; without it, sign-in redirects would go to `http://`. The domain APIs and processors set no
+environment and run as `Production`.
 
 Public reads:
 
@@ -381,6 +445,9 @@ MudBlazor. WebUI's `velotime.css` styles pages and the Components/Ui set with it
 (never `--mud-palette-*`), and `VeloTimeTheme` builds the MudBlazor palette from `VeloTimePalette`, which a test keeps
 identical to `velotime-tokens.css`. The library is packed and published with the other packages on each release.
 
+The Keycloak sign-in pages use the same tokens through the `velotime` login theme in
+[src/Keycloak.Theme](src/Keycloak.Theme/README.md). Each release also pushes `ghcr.io/asbjorjo/velotime-keycloak`,
+the Keycloak image with that theme; velotime-infra pins its tag in the Keycloak CR and selects the theme on the realm.
 ### Session export
 
 Riders download a session as FIT or TCX from its page (coaches too), and can send their own sessions to Strava
@@ -412,14 +479,14 @@ AppHost's user secrets.
 
 ### Info screens
 
-`/display/{slug}` renders a facility info screen as one static HTML document (no Blazor circuit, app shell,
+`/d/{slug}` renders a facility info screen as one static HTML document (no Blazor circuit, app shell,
 cookie banner or cookies), in the display's language and theme, with page 0 inline so it shows without script.
 `display.js` (in the design tokens library, served at `/_content/VeloTime.Ui.Tokens/display.js`) polls `GET /bff/displays/{slug}/frame?page={n}` every `refreshSeconds` with `If-None-Match`
 and swaps the frame only on 200, rotates pages on their durations, keeps the last content with an "offline since"
 marker during outages (retrying with backoff up to 60 s; while offline it rotates only through frames it has
 cached), and reloads after a save (`X-Display-Version`), when the frame answers VeloTime's own 404
 (`application/problem+json` with `code` `displays.not_found`) and once a night between 03:00 and 04:00 display
-time. Any other 404 counts as an outage. Before reloading it probes `GET /display/{slug}` and reloads only on a 200 or
+time. Any other 404 counts as an outage. Before reloading it probes `GET /d/{slug}` and reloads only on a 200 or
 a 404 carrying `X-VeloTime-Display: 1` (set on the screen document and its 404 and 503 pages); otherwise it keeps the
 last content, shows offline and tries again on a later poll, so a proxy error page never replaces the screen. The other anonymous BFF reads are `GET /bff/displays/{slug}/content`
 (the Displays content JSON and ETag passed through, 304 on a match) and `GET /bff/displays/assets/{id}` (asset bytes
@@ -431,18 +498,21 @@ Displays outage on first load is a 503 page that retries after 30 s. See
 `WebUI.Mud.Client/Components/Displays`; `node --test src/VeloTime.Platform.Test/DisplayScreen.test.mjs` (run in CI)
 covers the script's timing rules and its poll, rotation and reload loop.
 
-**Basic screens.** Kiosk browsers that do not run JavaScript use `/display/{slug}/basic`: the server renders one page
+**Basic screens.** Kiosk browsers that do not run JavaScript use `/d/{slug}/b`: the server renders one page
 as a complete document with no `<script>` and a `<meta http-equiv="refresh">` to the next page,
-`/display/{slug}/basic/{page}` (page 0 is `/display/{slug}/basic`; pages 0–19 as for frames, wrapping around the
+`/d/{slug}/b/{page}` (page 0 is `/d/{slug}/b`; pages 0–19 as for frames, wrapping around the
 page count, 400 outside that range). Each page shows for its own duration when the display has several pages, else the
 page reloads itself after `refreshSeconds`; every reload fetches fresh data. The clock shows the render time (HH:mm,
 it does not tick) and "Updated" the composition time. Headers, CSP, `no-cache`, the `X-VeloTime-Display` marker and
 the absence of cookies match the script screen; the 404 and 503 pages of a basic URL refresh back to
-`/display/{slug}/basic`. There is no offline marker: a failed reload shows whatever the browser shows, as v1 did. For
+`/d/{slug}/b`. There is no offline marker: a failed reload shows whatever the browser shows, as v1 did. For
 engines without container queries, every container-unit size in `velotime-display.css` (src/Ui.Tokens) is preceded by the same value in
 viewport units (the screen document's frame is the viewport), custom properties and `var()` declarations take
 container units only under `@supports (width: 1cqmin)`, and portrait screens stack columns with a
 `@media (max-aspect-ratio: 999/1000)` rule scoped to `.vt-display-screen`; the admin preview keeps container units.
+Screen addresses are short because TVs have clumsy on-screen keyboards. The earlier addresses `/display/{slug}`,
+`/display/{slug}/basic` and `/display/{slug}/basic/{page}` answer a 302 redirect (query string kept, not permanent so a rollback cannot strand a TV) to the
+short ones, so screens set up before the change keep working.
 The editor's General tab shows the basic address with a copy button and an "Open basic screen" link, and the list's
 row actions can open it.
 
@@ -466,10 +536,10 @@ BFF routes under `/api/admin/displays` (same paths and bodies as the API, antifo
 **Dev seeds.** Bootstrap (AppHost `seed`, or the `velotime` chart with `bootstrap.enabled`, which runs it as a hook after all
 schema migrations) adds three enabled Norwegian screens for Sola Arena in `Europe/Oslo` that recreate the v1 screens,
 each only when its slug is absent, so admin edits survive later runs:
-`/display/sola-laps` shows the 35 latest Lap results (time and speed);
-`/display/sola-records` rotates five pages every 12 s (all time, today, this month, season and previous season), each
+`/d/sola-laps` shows the 35 latest Lap results (time and speed);
+`/d/sola-records` rotates five pages every 12 s (all time, today, this month, season and previous season), each
 with the top 5 for Lap, 200m and 4000m and the top 3 lap totals ("Rundejeger"; v1's 3000m table does not fit the four
-panel slots); and `/display/sola-lap-challenge` shows the top 24 lap totals in two columns, like v1's Sola 300, over
+panel slots); and `/d/sola-lap-challenge` shows the top 24 lap totals in two columns, like v1's Sola 300, over
 a custom period for the Christmas window, 24–31 December in Oslo (from 24 December 00:00 to 1 January 00:00): this
 year's from July, last year's before July. The screen shows zeros until the window opens; an admin can change the
 period in the editor.
@@ -488,6 +558,11 @@ Timed tables show up to ten public profiles, with one personal best per profile
 across linked transponders and configurations. Rows contain profile name, time,
 speed, and the winning result's facility. Only valid entries linked to currently
 public profiles qualify. Equal durations use earliest completion, then entry ID.
+
+Gender and Age group selectors narrow every tab to riders who set those details
+under Account → Privacy (`/hall-of-fame?gender=Female&ageGroup=40-49`). An age
+group counts each result at the rider's race age in the year it was ridden; see
+[docs/ranking-groups-plan.md](docs/ranking-groups-plan.md).
 
 Lap count aggregates valid completed **Lap statistics entries**, not raw passings
 or overlapping distance-event results. Rows show profile name, lap count, and
@@ -508,6 +583,14 @@ one of `lap`, `200m`, `1000m`, `3000m`, `4000m`, or `laps`.
 Facility is optional. The new API uses metres and metres per second; the UI
 formats values using locale and display preferences. Existing statistics endpoints
 retain their contracts. See the [public API contract](api/statistics-public-contract.md).
+
+The Today page ranks today's public riders by lap count or distance through the anonymous BFF route
+`GET /api/statistics/lap-totals?from=...&facilityId=...&measure=laps|distance&limit=...`
+(facility optional), which forwards to the Statistics lap-totals query for that facility or
+`/api/statistics/public/lap-totals` across all facilities. Today's best results and activity summary are also read with
+an open end. Windows running up to now are reused for `Statistics:PublicLiveTotalsCacheSeconds` (default 15) by lap
+totals, best results and activity, so every open Today page shares one query per interval. The BFF also caches the
+statistics item distances it uses to order best results (30 s, evicted by definition edits).
 
 Cookie-authenticated operations:
 
@@ -593,6 +676,9 @@ Interactive Auto/BFF infrastructure. Navigation and direct URLs enforce module r
   items, Simple coursepoint configurations, and Multi repetition configurations.
   Definitions with dependencies cannot be deleted. Recorded results prevent changes
   to timing semantics; create a new definition instead. Descriptive edits are allowed.
+  The page reads `/api/admin/statistics/configuration-views`: each configuration with its
+  facility, layout and coursepoint names, resolved by the BFF from Facilities layout data
+  cached under the Facilities relationships tag.
 * `/transponders` lets a signed-in user register a MyLaps X2 code, list their own
   ownership periods, end an active period, or permanently delete a selected period.
   Registration has an editable start date (today by default) and an optional end
@@ -640,6 +726,27 @@ Layout geometry used by statistics definitions or recorded samples cannot be cha
 create a new layout instead. Relationship cache entries are invalidated after edits.
 Layout or timing-point saves that succeed before a separate link operation fails
 report the partial save explicitly and retain the saved ID for retry.
+
+#### Facility subscriptions
+
+Platform admins switch each facility's paid features, **Website** and **Info screens**, on or off from the
+Subscription action on the admin Facilities page, with an optional last day and a note; the list shows both as
+status chips, and facility admins can read but not change them. Info screens need Website. Agents keep sending
+passings while a feature is off. See [api/facility-subscription-contract.md](api/facility-subscription-contract.md)
+and [docs/facility-subscription-plan.md](docs/facility-subscription-plan.md). After deploying phase 1 every existing
+facility has both features on; new facilities start with both off.
+
+While Website is off, Statistics hides the facility's results, sessions, Hall of fame rows and live timing from
+everyone but platform admins (reads of that facility answer `402` with problem code
+`facility.subscription_inactive`), and rider pickers leave the facility out; facility admin pages keep working and show a
+banner. Statistics API reads the snapshot through the Facilities API (`module-facilities-api`, already configured), so
+deploy Facilities before Statistics API. If Facilities is down, Statistics keeps its last snapshot; a freshly started
+Statistics API that never read one hides every facility until Facilities answers.
+
+While Info screens (or Website) is off, the facility's screens show a "Screen not active" page (`402`) with no data and
+check back every minute or so, so they come back by themselves when it is switched on; the editor's preview still
+works and shows a banner. Displays reads the same snapshot through the Facilities API it already uses; while no
+snapshot was ever read, screens show the usual "unavailable" page and retry.
 
 #### Access control
 
@@ -697,7 +804,8 @@ least one rider gets a "Showing" switcher (Me or a coached rider, by Statistics 
 rider is kept in the URL (`/sessions?rider={id}`, `/sessions/{id}?rider={id}`) and the same list, detail and charts
 are shown read-only, without the session item selection. The pages read through the BFF routes
 `/api/riders/{riderId}/…`, and Statistics refuses anyone who is not the rider or their coach, platform admins
-included (shown as "You do not have coach access to this rider"). An accepted coach invite continues to that
+included (shown as "You do not have coach access to this rider"). For testing, a platform admin can make themselves
+coach of any rider on `/admin/access` ("Coach a rider"), without an invite; the rider sees and can remove it. An accepted coach invite continues to that
 rider's sessions.
 
 Phase 4 closes the remaining anonymous Timing reads ([api/access-contract.md](api/access-contract.md#timing-reads-and-removed-routes)).
@@ -908,8 +1016,8 @@ change so newly issued tokens contain the claims.
 ### Agent Messaging and Outage Recovery
 
 Concrete hardware agents live outside this solution and use
-[ConfigureAgent()](src/Agent/HostingExtensions.cs) and
-[MessagingService](src/Agent/Service/MessagingService.cs). `Agent.Dummy` is only a
+[ConfigureAgent()](agent/src/Agent/HostingExtensions.cs) and
+[MessagingService](agent/src/Agent/Service/MessagingService.cs). `Agent.Dummy` is only a
 local simulator. Keep `VELOTIME_AGENT` set: outbound events retain the `AgentId`
 and `MessageName` headers, existing topics, and session correlation (agent ID for
 configuration/status, transponder type and ID for passings).
@@ -924,8 +1032,15 @@ Use a DI scope per operation and do not call a scoped service concurrently.
 
 Delivery is **at least once**, in the background, and pending events resume after
 restart. Consumers must tolerate duplicate delivery; acceptance does not guarantee
-exactly-once processing. The outbox maintains sequence with a poll batch size of
-one so later events cannot overtake a failed oldest event. Delivery attempts use
+exactly-once processing. The outbox maintains sequence: each poll locks the oldest
+pending events (`MessageBus:OutboxPollBatchSize`, default 100, at most 100) in
+timestamp order and sends them as Service Bus batches. The bulk send stops at the
+first failed batch and only the delivered prefix is marked sent, so the failed event
+and every later one stay pending and a later event cannot overtake a failed oldest
+event. Set the batch size to 1 for one send per event. The limit of 100 is one
+Service Bus bulk chunk: SlimMessageBus sends a larger poll in several chunks and keeps
+going after a failed chunk, which would break the order. Batches mix sessions, which
+needs non-partitioned topics (the topology job does not enable partitioning). Delivery attempts use
 `int.MaxValue` rather than the three-attempt default. A permanent transport error
 or an unresolvable event type blocks the backlog with logged errors, rather than
 dropping or quarantining the event; operators must repair the underlying cause.
@@ -936,8 +1051,19 @@ Idle polling defaults to five seconds. Set `MessageBus:OutboxPollIdleSleep`
 to a positive duration. Azure SDK sends use exponential retries with two retries,
 one-second initial delay, five-second maximum delay, and a ten-second timeout per
 try. These bounded transport attempts run in the background, not hardware callbacks.
-Delivered messages are cleaned hourly after three days; pending messages are kept.
+Delivered messages are deleted every ten minutes once they are an hour old (in batches of 1,000 until none are left); pending messages are kept.
 Monitor PostgreSQL disk capacity and error logs during prolonged outages.
+
+The agent reports its outbox on the `VeloTime.Agent` meter, with the same instrument
+names as the server outboxes and the tag `outbox=agent`:
+`velotime.messaging.outbox.pending`, `.oldest_age` (s) and `.aborted` (sampled from
+AgentDb every `MessageBus:OutboxSampleInterval`, default 15 s),
+`velotime.messaging.outbox.enqueued` (by `message_type`), `.sent`, `.send_failures`,
+`.dispatch.size` (messages per poll) and `.dispatch.duration` (s, lock to outcome,
+by `outcome`). Under track traffic, compare the enqueue and send rates: a pending
+count that grows while sends succeed means delivery is too slow; a growing oldest age
+with `send_failures` rising means delivery is blocked. See
+[statistics-operations-runbook.md](docs/statistics-operations-runbook.md#signals).
 
 Inspect the backlog in the AgentDb database (`ConnectionStrings__AgentDb`):
 
@@ -973,12 +1099,24 @@ OIDC_AUDIENCE=https://build.invalid dotnet test src/VeloTime.Workers.Test --filt
 Commands to agents (`PauseAgentCommand`, `ResumeAgentCommand`,
 `ReportCapabilitiesCommandV1`, and `ReplayPassingsCommandV1`) travel on
 the `velotime-agent-control` topic, separate from the hardware traffic on
-`velotime-agent`. The topology job declares the topic only. Each agent provisions its
-own subscription at startup, named after `VELOTIME_AGENT`, with a correlation filter
-on the `AgentId` application property, so onboarding an agent needs no deploy. Timing
-publishes commands through its outbox with `AgentId` set and a 15-minute Service Bus
-time to live, so an agent that is offline longer does not act on stale commands.
-The agent's runtime connection therefore needs Manage rights on that topic.
+`velotime-agent`. The topology job declares the topic only. Each agent has its own
+subscription, named after its agent ID, with one rule (`default`): a correlation filter
+on the `AgentId` application property. Timing publishes commands through its outbox
+with `AgentId` set and a 15-minute Service Bus time to live, so an agent that is
+offline longer does not act on stale commands.
+
+The live Timing processor owns these subscriptions when it has a Manage-rights
+connection (`ConnectionStrings__MessageBusManagement`; chart value
+`module-timing-processor.secrets.MessageBusManagement`). Every 30 seconds it reads the
+agents' registration and, when it changed (and every 5 minutes anyway), makes the
+subscriptions match: an `Active` agent gets one (an existing one is adopted and its
+rules repaired), a revoked agent or a deleted installation loses it, `Pending` agents
+are left alone, and a subscription that matches no installation and was not made by
+the processor is logged and left alone. Subscriptions it made carry the user metadata
+`velotime:agent-subscription`. Settings: `Timing:AgentSubscriptions:Enabled`,
+`PollInterval`, `SweepInterval`. Without the connection, agents still provision their
+own subscription at startup, which needs Manage rights on their runtime connection
+(static mode, local development) ([agent-onboarding-plan.md](docs/agent-onboarding-plan.md)).
 
 Every agent sends `AgentCapabilitiesV1` on `velotime-agent` at startup, when a
 registered `IAgentCapabilityProvider` raises `CapabilityChanged`, and when asked with
@@ -992,13 +1130,23 @@ ask for a new one. Pass the agent type to `ConfigureAgent("P3")` (or set
 pause and resume commands are logged and acknowledged. See
 [passing-replay-plan.md](docs/passing-replay-plan.md) for the replay capabilities.
 
+Agents export telemetry through `OTEL_EXPORTER_OTLP_ENDPOINT` like the services, and
+send `service.version` from the same version as the capability report
+(`Agent:AgentVersion`, else the entry assembly's version) unless
+`OTEL_RESOURCE_ATTRIBUTES` already sets it. Set the environment there with the
+current semantic convention attribute, for example
+`OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=production`; the production
+cluster collector adds the same attribute to every in-cluster signal.
+
 Every agent that sends passings through `MessagingService` advertises `AgentStore`
 passing replays: on `ReplayPassingsCommandV1` it re-sends the stored passings of a
 range with the `ReplayRequestId` header and reports progress with
 `PassingReplayStatusV1`. Set `Agent:Replay:AgentStoreEnabled=false` for an agent that
 publishes passings some other way, since its store is empty. Replays go through the
-same outbox in chunks and wait for it to drain, so live passings stay ahead. The
-operator procedure is in the
+same outbox in chunks and wait for it to drain, so live passings stay ahead, and are
+paced to `Agent:Replay:MaxPassingsPerSecond` (default 200). On the platform they take a
+separate replay lane (`timing-replay` and `statistics-replay` subscriptions and
+processors). The operator procedure is in the
 [operations runbook](docs/statistics-operations-runbook.md#replay-passings).
 
 An agent that can read history from its decoder, timing server or database registers
@@ -1018,6 +1166,69 @@ fails the replay as `Timeout`. Throw `PassingReplaySourceUnavailableException` w
 the decoder or server drops, so the replay fails as `SourceUnavailable` rather than
 with a generic error. Passings read before a failure are always published. The dummy agent's fake
 source (`Dummy:ReplaySource:Enabled`, on in Development) shows both modes locally.
+
+### Agent Enrollment and Tokens
+
+Agents are registered by an administrator (Admin → Timing installations → **Agent access**), and Timing
+dead-letters messages from agents that are unknown, not enrolled yet (`Pending`) or revoked. The operator procedure is
+the [agent onboarding runbook](docs/agent-onboarding.md); the design is in
+[agent-onboarding-plan.md](docs/agent-onboarding-plan.md). The Timing API trades the one-time enrollment code
+for a long-lived agent secret and the secret for one-hour Service Bus SAS tokens:
+
+- `POST /api/timing/agents/enroll` with `{ "enrollmentCode": "…" }` returns the agent ID, the agent secret
+  (once), the namespace and the topic and subscription names. A code works once and for 48 hours; a new code
+  replaces the agent secret when it is used. Codes are `VT1.<base64url API root>.<secret>` when the Timing API has
+  `Agents:EnrollmentApiUrl` (chart `module-timing-api.agents.enrollmentApiUrl`), so the agent learns where to enroll from the code;
+  the route accepts the whole code or only its secret. Without the setting, codes are bare `VT-…` secrets.
+- `POST /api/timing/agents/token` with `Authorization: Bearer <agent secret>` returns a **send** token for
+  `velotime-agent` and a **listen** token for `velotime-agent-control/subscriptions/<agentId>`.
+
+Both routes are anonymous and rate limited per client address (`Agents:EnrollRequestsPerMinute`, default 10;
+`Agents:TokenRequestsPerMinute`, default 60), taken from the last `X-Forwarded-For` entry the gateway adds. Tokens
+are signed with two namespace shared access rules, configured on the Timing API as
+`ConnectionStrings__AgentTokenSend` (a rule with **Send** only, `agent-token-send`) and
+`ConnectionStrings__AgentTokenListen` (**Listen** only, `agent-token-listen`). Until both are set the token route
+answers 503. Rotating a rule's key is the emergency stop: open links close within the hour, new ones fail at once,
+and agents recover on their next token request. Metrics: `velotime.module.timing.agent.enrollments`,
+`…agent.refused_credentials` (by endpoint and reason) and `…agent.tokens_issued`.
+
+On the agent side, `VeloTime.Agent` needs only `Agent:AgentId` and, on the first start, `Agent:EnrollmentCode`
+(environment `VELOTIME_Agent__AgentId` and `VELOTIME_Agent__EnrollmentCode`; `VELOTIME_AGENT` is an alias for the ID).
+It enrolls at the address in the code (only `https`, or `http` for localhost and cluster service names), checks that
+the code belongs to its agent ID, and stores the identity and the address in `agent.identity` next to its outbox; later
+starts reuse them, and a different code enrolls again. `Agent:ApiUrl` overrides the address (development, or codes
+without one). A used or expired code stops start-up with a message to ask for a new code. Tokens are refreshed at
+half-life with backoff capped at one minute; while they are missing or expired, messages wait in the outbox and the
+gauge `velotime.agent.token.expired` is 1. Publishing and the control consumer use separate buses, one token each,
+and no agent provisions topology (the Timing processor creates each control subscription). With
+`ConnectionStrings__MessageBus` and no enrollment settings the agent runs in static mode on that connection string and
+`VELOTIME_AGENT`, as AppHost and the tests do.
+
+#### Agent configuration
+
+Agents describe their settings and fetch them from Timing instead of reading local files
+([agent-remote-configuration-plan.md](docs/agent-remote-configuration-plan.md)). With the agent secret as bearer:
+`PUT /api/timing/agents/configuration/schema` stores the agent's settings schema (one JSON Schema object per section,
+in the subset the plan describes), `GET /api/timing/agents/configuration` returns the latest saved version with
+secrets in clear (`ETag` per version, `304` when unchanged), and `POST /api/timing/agents/configuration/status`
+records what the agent did with it. Platform administrators read and save versions through
+`/api/timing/admin/installations/{id}/configuration`; a save sends `ConfigurationChangedV1` on the control topic to
+agents on control protocol 2 or later. Secret settings are encrypted with `Agents__ConfigurationKey` on the Timing API
+(32 random bytes in base64, vault secret `velotime-agent-configuration-key`); keep a rotated key readable in
+`Agents__PreviousConfigurationKeys__0`. Without the key, Timing refuses to store secrets.
+
+Agents built on the library declare their settings with `builder.AddAgentSettings<TOptions>(section, configurationPath)`
+after `ConfigureAgent`; enrolled agents fetch their configuration at start-up (the last valid copy cached in
+`agent.configuration` if Timing can't be reached or the new version is invalid), follow changes on `ConfigurationChangedV1` and every 5 minutes, and report `Applied`,
+`Rejected`, `RestartPending` or `WaitingForConfiguration`. Workers that need the configuration await
+`IAgentConfigurationGate`. A change to a `[RestartRequired]` setting makes the agent exit with code 75, so run it under a
+service manager that restarts it (compose `restart: unless-stopped`, systemd `Restart=on-failure`, Kubernetes).
+Environment variables and the command line still win over remote values and are reported as local overrides.
+
+In Admin, platform administrators edit the settings on the installation's **Configuration** tab (form rendered from
+the agent's schema, secrets write-only, **History** with per-setting changes and **Restore**). To set up an installation
+before its agent first starts, give it the expected **Agent type** on the installation form; the settings of that type
+(reported by any agent of it) can then be saved, and the agent finds them on its first start.
 
 ### Transponder Ownership Events
 
@@ -1233,6 +1444,33 @@ competing-claim tests run concurrently against real PostgreSQL and link mutation
 exercise PostgreSQL transaction locks. The default SQLite test run checks the same
 ownership conflict sequentially.
 
+## Log levels
+
+Each service reads its levels from `Logging:LogLevel` in `appsettings.json`. A cluster overrides them for every
+VeloTime container (APIs, processors, replay lanes, WebUI, migration, topology and bootstrap jobs) with
+`global.logging.logLevel` in the `velotime` chart; each entry becomes a `Logging__LogLevel__<category>` env var,
+which beats `appsettings.json`. Production keeps our own categories and quiets third-party libraries:
+
+```yaml
+global:
+  logging:
+    logLevel:
+      Default: Warning
+      Microsoft.Hosting.Lifetime: Warning   # appsettings.json sets this one to Information
+      VeloTime: Information
+```
+
+The `VeloTime` prefix only covers loggers whose category starts with `VeloTime.`: `ILogger<T>` for types in a
+`VeloTime.*` namespace, and named categories created as `CreateLogger("VeloTime.<Area>.<Name>")`. Name new
+string categories that way, or production drops their information logs.
+
+Agents run outside the cluster, so `ConfigureAgent()` sets their defaults in code: `Microsoft`, `System`, `Azure`,
+`Npgsql`, `SlimMessageBus` and `Polly` log at Warning (EF Core would otherwise log every command, and agents save
+on every passing), `Microsoft.Hosting.Lifetime` and `VeloTime` keep the configured default. These rules go before
+the agent's own configuration, so `Logging:LogLevel:<category>` in its `appsettings.json` or a
+`Logging__LogLevel__<category>` env var still wins, for example `Logging__LogLevel__Microsoft.EntityFrameworkCore=Information`
+to see SQL again. See [AgentLogDefaults.cs](agent/src/Agent/Logging/AgentLogDefaults.cs).
+
 ## Helm schema migrations
 
 Install or upgrade the **application `velotime` chart** to run Facilities,
@@ -1343,8 +1581,10 @@ rendered from `bootstrap.database` merged over `module-facilities-api.database`.
 `bootstrap.backoffLimit` and `bootstrap.activeDeadlineSeconds` default to `1` and
 `600`. A failed bootstrap Job fails the operation like a failed migration.
 
-The separate legacy users-migration release retains its existing behavior and
-does not gate an application upgrade. Do not run independent migration releases
+The separate legacy users-migration release (`velotime-migration` chart) does
+not gate an application upgrade. Its users-migration Job is opt-in: set
+`velotime-users-migration.enabled: true` for a run, as it runs again on every
+upgrade while enabled. Do not run independent migration releases
 concurrently and assume application hook weights will coordinate them.
 
 Old application pods remain active during pre-upgrade migrations. Use
@@ -1354,6 +1594,32 @@ reverts Kubernetes resources, **not database changes**, and hook side effects ar
 not transactional with the release. Rolling back to an older chart may restore
 its per-pod init containers against the already-upgraded database.
 
+### Maintenance releases
+
+Every release must run against the schema and topology of the release after it (see
+[the compatibility rule](docs/production-cluster-plan.md#compatibility-rule-for-migrations-and-topology)).
+The `release-compat` check on pull requests into `develop` fails when a new migration drops or
+renames a table, column or schema, makes a column `NOT NULL` (EF calls or raw SQL in
+`Up()`), or when `topology.json` removes or changes a subscription or rule. The pull
+request then ticks one box under **Release compatibility**:
+
+- **Contract step**: the release before already stopped using what this removes, so the
+  old pods are safe.
+- **Maintenance release**: the change breaks the running release and is shipped with
+  downtime instead of two steps.
+
+A maintenance release runs like this:
+
+1. Announce it beforehand as a notice with the start time.
+2. Say so in the infra promotion PR that moves the cluster to the release.
+3. Suspend the release and scale the APIs, processors and WebUI to 0, for example
+   `flux suspend helmrelease velotime -n velotime` and
+   `kubectl -n velotime scale deployment --all --replicas=0`. Agents keep buffering in
+   Service Bus, so no passings are lost.
+4. Merge the promotion PR and `flux resume helmrelease velotime -n velotime`. The hooks
+   migrate, then the Deployments come back at their configured replicas.
+5. Check the readiness of every Deployment and that the processors drain their backlog.
+
 Chart regression tests exercise rendered install/upgrade resources:
 
 ```bash
@@ -1361,7 +1627,7 @@ python3 -m pip install -r charts/tests/requirements.txt
 python3 -m unittest discover -s charts/tests -v
 ```
 
-Run the chart dependency updates from [Charts CI](.github/workflows/charts-ci.yml)
+Run the chart dependency updates from the `charts` job in [CI](.github/workflows/ci.yml)
 first. These tests do not replace a disposable-cluster acceptance test: exercise a
 fresh install, no-op/pending upgrade, failed migration, timeout, and retry; confirm
 failed pre-upgrade hooks leave application Deployment image/spec updates unapplied.

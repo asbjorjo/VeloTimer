@@ -23,6 +23,9 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection connection = new("Data Source=:memory:");
     public Action<IServiceCollection>? ConfigureAdditionalServices { get; init; }
+    public InMemoryRiderLiveHints LiveHints { get; } = new();
+    public TestFacilityVisibilityState Visibility { get; } = new();
+    public TestFacilityCourses Courses { get; } = new();
     public string? PostgreSqlConnectionString { get; init; }
     public int PublicLeaderboardCacheSeconds { get; init; }
     private string? postgresAdminConnectionString;
@@ -43,7 +46,8 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
             ["ConnectionStrings:velotimedb"] = "Host=localhost;Database=statistics-tests;Username=test;Password=test",
             ["ConnectionStrings:cache"] = "localhost:6379",
             // Tests seed and re-query within one host; leaderboard reuse is covered separately.
-            ["Statistics:PublicLeaderboardCacheSeconds"] = PublicLeaderboardCacheSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            ["Statistics:PublicLeaderboardCacheSeconds"] = PublicLeaderboardCacheSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["Statistics:PublicLiveTotalsCacheSeconds"] = PublicLeaderboardCacheSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
         }));
         builder.ConfigureServices(services =>
         {
@@ -61,10 +65,12 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
             RemoveServices<IDbContextOptionsConfiguration<StatisticsDbContext>>(services);
             var postgresConnectionString = PostgreSqlConnectionString ?? ownedPostgresConnectionString;
             if (postgresConnectionString is { } postgres)
-                services.AddDbContext<StatisticsDbContext>(options => options.UseNpgsql(postgres).UseSnakeCaseNamingConvention());
+                services.AddDbContext<StatisticsDbContext>(options => options.UseNpgsql(postgres).UseSnakeCaseNamingConvention()
+                    .AddInterceptors(new StatisticsFacilityTestInterceptor()));
             else
             {
-                services.AddDbContext<StatisticsDbContext>(options => options.UseSqlite(connection));
+                services.AddDbContext<StatisticsDbContext>(options => options.UseSqlite(connection)
+                    .AddInterceptors(new StatisticsFacilityTestInterceptor()));
                 services.AddScoped<StatisticsDbContext>(provider =>
                     new TestStatisticsDbContext(provider.GetRequiredService<DbContextOptions<StatisticsDbContext>>()));
             }
@@ -79,6 +85,16 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
                 }))
                 .AsHybridCache();
             services.AddSingleton<ICoursePointReferences, TestCoursePointReferences>();
+            // Facility visibility from Statistics rows; tests hide facilities through TestFacilityVisibility.
+            RemoveServices<VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility>(services);
+            services.AddSingleton(Visibility);
+            services.AddSingleton<VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility, TestFacilityVisibility>();
+            // Lap lines from the stand-in course histories, not Facilities.
+            RemoveServices<Service.IFacilityCourseHistoryReader>(services);
+            services.AddSingleton<Service.IFacilityCourseHistoryReader>(Courses);
+            // Live hints stay in process; tests publish through LiveHints.
+            RemoveServices<Service.Live.IRiderLiveHints>(services);
+            services.AddSingleton<Service.Live.IRiderLiveHints>(LiveHints);
             services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = TestAuthenticationHandler.AuthenticationSchemeName;
@@ -93,7 +109,7 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
 
     public async Task InitializeDatabaseAsync()
     {
-        var postgres = Environment.GetEnvironmentVariable("VELOTIME_TEST_POSTGRES");
+        var postgres = IntegrationEnvironment.Get("VELOTIME_TEST_POSTGRES");
         if (PostgreSqlConnectionString is null && !string.IsNullOrWhiteSpace(postgres) && ownedPostgresDatabase is null)
         {
             postgresAdminConnectionString = postgres;
@@ -115,6 +131,8 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
             if (!postgresSchemaCreated)
             {
                 await storage.Database.EnsureCreatedAsync();
+                await StatisticsEntryTotals.InstallAsync(storage);
+                await StatisticsEntryHours.InstallAsync(storage);
                 postgresSchemaCreated = true;
             }
             else

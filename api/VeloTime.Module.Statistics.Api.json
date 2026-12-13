@@ -36,6 +36,13 @@
               "type": "string",
               "format": "date-time"
             }
+          },
+          {
+            "name": "sport",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -48,6 +55,36 @@
                   "items": {
                     "$ref": "#/components/schemas/BestStatisticsResultDTO"
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -87,6 +124,13 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "sport",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -99,6 +143,26 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -108,7 +172,7 @@
         "tags": [
           "Statistics"
         ],
-        "summary": "Get ten all-time public personal bests or lap totals; quantities use SI units",
+        "summary": "Get ten all-time public personal bests or lap totals, optionally for one gender category (Female, Male) and age group (race age in the result's year); quantities use SI units",
         "operationId": "GetHallOfFame",
         "parameters": [
           {
@@ -120,6 +184,27 @@
           },
           {
             "name": "facilityId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sport",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ageGroup",
             "in": "query",
             "schema": {
               "type": "string"
@@ -147,8 +232,183 @@
               }
             }
           },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/statistics/hall-of-fame/categories": {
+      "get": {
+        "tags": [
+          "Statistics"
+        ],
+        "summary": "List one sport's Hall of Fame categories in page order",
+        "operationId": "GetHallOfFameCategories",
+        "parameters": [
+          {
+            "name": "sport",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "facilityId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HallOfFameCategoriesDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/statistics/public/lap-totals": {
+      "get": {
+        "tags": [
+          "Statistics"
+        ],
+        "summary": "Get valid lap counts (each facility's lap from its layout) and summed distance in metres per public rider across all facilities in a UTC window",
+        "operationId": "GetPublicLapTotals",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "measure",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sport",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicLapTotalsDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -178,7 +438,363 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/me/activity": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get the signed-in rider's sessions, distance and time per day, week (from Monday) or month in a time zone (at most 100 buckets)",
+        "operationId": "GetOwnActivity",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "bucket",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "week"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "UTC"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderActivitySeriesDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/riders/{riderId}/activity": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get a rider's sessions, distance and time per day, week or month (the rider themself or their coach)",
+        "operationId": "GetRiderActivity",
+        "parameters": [
+          {
+            "name": "riderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "bucket",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "week"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "UTC"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderActivitySeriesDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/me/coached-riders": {
+      "get": {
+        "tags": [
+          "RiderLive"
+        ],
+        "summary": "List the riders the signed-in user coaches (holds rider.view on), with their profile names, by name",
+        "operationId": "ListCoachedRiders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RiderProfileDTO"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/coach/live": {
+      "get": {
+        "tags": [
+          "RiderLive"
+        ],
+        "summary": "Stream the live sessions of up to 20 riders the caller coaches as one Server-Sent Events stream",
+        "description": "riders is a comma-separated list of rider ids; the caller needs rider.view on each. Each event's data is JSON: session a RiderLiveSessionStateDTO, sample a RiderLiveSampleDTO, entry a RiderLiveEntryDTO, revised a RiderLiveRevisedDTO; every one carries the rider's id. Sample and entry events carry their end time as the event id; reconnect with Last-Event-ID to skip rows already received. The stream ends after a few hours; reconnect. Grants are checked again every few minutes; the stream ends when one is gone.",
+        "operationId": "StreamSquadLiveSessions",
+        "parameters": [
+          {
+            "name": "riders",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/admin/facilities/{facilityId}/attention": {
+      "get": {
+        "tags": [
+          "FacilityActivity"
+        ],
+        "summary": "Transponders with a low battery warning in their latest session at a facility, and recomputes queued for it",
+        "operationId": "GetFacilityAttention",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 14
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacilityAttentionDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/admin/storage": {
+      "get": {
+        "tags": [
+          "StatisticsStorage"
+        ],
+        "summary": "Get the database size and the size of every application table and index, in bytes",
+        "description": "Tables are largest first; total = heap + indexes + TOAST. Rows are planner estimates (-1 before the first ANALYZE). Responses are no-store.",
+        "operationId": "GetDatabaseStorage",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatabaseStorageDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/public/discovery": {
@@ -330,6 +946,16 @@
               }
             }
           },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "502": {
             "description": "Bad Gateway",
             "content": {
@@ -382,6 +1008,34 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "durationBelow",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "durationAbove",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "excludeDernyPaced",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -397,6 +1051,16 @@
           },
           "400": {
             "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -451,6 +1115,34 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "durationBelow",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "durationAbove",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "excludeDernyPaced",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -473,6 +1165,16 @@
                 }
               }
             }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -482,7 +1184,7 @@
         "tags": [
           "Statistics"
         ],
-        "summary": "Get valid default-lap counts and summed distance in metres per public rider at a facility in a UTC window",
+        "summary": "Get valid lap counts (each facility's lap from its layout) and summed distance in metres per public rider at a facility in a UTC window",
         "operationId": "GetPublicFacilityLapTotals",
         "parameters": [
           {
@@ -520,6 +1222,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -543,8 +1252,28 @@
               }
             }
           },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -580,7 +1309,12 @@
           "401": {
             "description": "Unauthorized"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       },
       "post": {
         "tags": [
@@ -617,7 +1351,12 @@
           "401": {
             "description": "Unauthorized"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/profiles/public-names": {
@@ -664,7 +1403,12 @@
           "401": {
             "description": "Unauthorized"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/profiles/{userId}": {
@@ -702,7 +1446,12 @@
           "401": {
             "description": "Unauthorized"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       },
       "put": {
         "tags": [
@@ -750,7 +1499,12 @@
           "401": {
             "description": "Unauthorized"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       },
       "delete": {
         "tags": [
@@ -778,7 +1532,12 @@
           "401": {
             "description": "Unauthorized"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/profiles/ensure": {
@@ -829,7 +1588,12 @@
           "403": {
             "description": "Forbidden"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/admin/owner-profiles/search": {
@@ -878,7 +1642,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/admin/owner-profiles/resolve": {
@@ -912,7 +1681,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/me/session-items": {
@@ -939,7 +1713,12 @@
           "403": {
             "description": "Forbidden"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       },
       "put": {
         "tags": [
@@ -984,7 +1763,12 @@
           "403": {
             "description": "Forbidden"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/me/items/{statisticsItemId}/session-bests": {
@@ -1041,7 +1825,44 @@
           "403": {
             "description": "Forbidden"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/me/recent-facilities": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "List the facilities where the signed-in rider rode in the last 30 days, most recent first (at most 5)",
+        "operationId": "GetOwnRecentFacilities",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderRecentFacilitiesDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/me/sessions": {
@@ -1116,13 +1937,28 @@
               }
             }
           },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized"
           },
           "403": {
             "description": "Forbidden"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/me/sessions/{id}": {
@@ -1162,8 +1998,23 @@
           },
           "403": {
             "description": "Forbidden"
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/me/sessions/{id}/entries": {
@@ -1214,8 +2065,23 @@
           },
           "403": {
             "description": "Forbidden"
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/me/sessions/{id}/samples": {
@@ -1255,8 +2121,23 @@
           },
           "403": {
             "description": "Forbidden"
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/riders/{riderId}/profile": {
@@ -1296,8 +2177,23 @@
           },
           "403": {
             "description": "Forbidden"
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/riders/{riderId}/session-items": {
@@ -1335,7 +2231,12 @@
           "403": {
             "description": "Forbidden"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/riders/{riderId}/items/{statisticsItemId}/session-bests": {
@@ -1401,7 +2302,12 @@
           "403": {
             "description": "Forbidden"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/riders/{riderId}/riding-sessions": {
@@ -1485,13 +2391,28 @@
               }
             }
           },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized"
           },
           "403": {
             "description": "Forbidden"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/riders/{riderId}/riding-sessions/{id}": {
@@ -1540,8 +2461,23 @@
           },
           "403": {
             "description": "Forbidden"
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/riders/{riderId}/riding-sessions/{id}/entries": {
@@ -1601,8 +2537,23 @@
           },
           "403": {
             "description": "Forbidden"
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/riders/{riderId}/riding-sessions/{id}/samples": {
@@ -1651,8 +2602,681 @@
           },
           "403": {
             "description": "Forbidden"
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/me/ranking-profile": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get the signed-in rider's date of birth and gender category for rankings (both null when unset) and the birthday flag switch",
+        "operationId": "GetOwnRankingProfile",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingProfileDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Replace the signed-in rider's date of birth, gender category and birthday flag switch; null clears a value",
+        "operationId": "SaveOwnRankingProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RankingProfileDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingProfileDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/me/profile-visibility": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get whether the signed-in rider shows in public statistics; true when the rider has no profile yet",
+        "operationId": "GetOwnProfileVisibility",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileVisibilityDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Set whether the signed-in rider shows in public statistics",
+        "operationId": "SaveOwnProfileVisibility",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileVisibilityDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileVisibilityDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/me/profile-name": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get the signed-in rider's statistics display name; isDefault is true while it is the placeholder a new rider gets",
+        "operationId": "GetOwnProfileName",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileNameDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Set the signed-in rider's statistics display name, trimmed with whitespace runs collapsed",
+        "operationId": "SaveOwnProfileName",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileNameDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileNameDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/me/personal-bests": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get the signed-in rider's all-time best valid result per statistics item and their lap count",
+        "operationId": "GetOwnPersonalBests",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderPersonalBestsDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/me/items/{statisticsItemId}/personal-bests": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get the signed-in rider's best valid results for a statistics item that do not overlap in time, best first (default 10, at most 50)",
+        "operationId": "GetOwnItemTopResults",
+        "parameters": [
+          {
+            "name": "statisticsItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderItemTopResultsDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/riders/{riderId}/personal-bests": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get a rider's all-time best valid result per statistics item and their lap count (the rider themself or their coach)",
+        "operationId": "GetRiderPersonalBests",
+        "parameters": [
+          {
+            "name": "riderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderPersonalBestsDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/riders/{riderId}/items/{statisticsItemId}/personal-bests": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get a rider's best valid results for a statistics item that do not overlap in time, best first (the rider themself or their coach)",
+        "operationId": "GetRiderItemTopResults",
+        "parameters": [
+          {
+            "name": "riderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "statisticsItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderItemTopResultsDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/me/live": {
+      "get": {
+        "tags": [
+          "RiderLive"
+        ],
+        "summary": "Stream the signed-in rider's live session as Server-Sent Events (session, sample, entry, revised, heartbeat)",
+        "description": "Each event's data is JSON: session a RiderLiveSessionStateDTO, sample a RiderLiveSampleDTO, entry a RiderLiveEntryDTO, revised a RiderLiveRevisedDTO; every one carries the rider's id. Sample and entry events carry their end time as the event id; reconnect with Last-Event-ID to skip rows already received. The stream ends after a few hours; reconnect.",
+        "operationId": "StreamOwnLiveSession",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/me/live/session": {
+      "get": {
+        "tags": [
+          "RiderLive"
+        ],
+        "summary": "Get the signed-in rider's live session with its samples and results, optionally only those ending after since",
+        "operationId": "GetOwnLiveSession",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderLiveSessionDTO"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/riders/{riderId}/live": {
+      "get": {
+        "tags": [
+          "RiderLive"
+        ],
+        "summary": "Stream a rider's live session as Server-Sent Events (the rider themself or their coach)",
+        "description": "Each event's data is JSON: session a RiderLiveSessionStateDTO, sample a RiderLiveSampleDTO, entry a RiderLiveEntryDTO, revised a RiderLiveRevisedDTO; every one carries the rider's id. Sample and entry events carry their end time as the event id; reconnect with Last-Event-ID to skip rows already received. The stream ends after a few hours; reconnect. The caller's rider.view grant is checked again every few minutes; the stream ends when it is gone.",
+        "operationId": "StreamRiderLiveSession",
+        "parameters": [
+          {
+            "name": "riderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/riders/{riderId}/live/session": {
+      "get": {
+        "tags": [
+          "RiderLive"
+        ],
+        "summary": "Get a rider's live session with its samples and results (the rider themself or their coach)",
+        "operationId": "GetRiderLiveSession",
+        "parameters": [
+          {
+            "name": "riderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderLiveSessionDTO"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/admin/items": {
@@ -1675,7 +3299,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       },
       "post": {
         "tags": [
@@ -1703,7 +3332,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/admin/items/{id}": {
@@ -1747,7 +3381,12 @@
           "404": {
             "description": "Not Found"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       },
       "delete": {
         "tags": [
@@ -1772,7 +3411,12 @@
           "404": {
             "description": "Not Found"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/admin/configurations": {
@@ -1805,7 +3449,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       },
       "post": {
         "tags": [
@@ -1833,7 +3482,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/admin/configurations/{id}": {
@@ -1877,7 +3531,12 @@
           "404": {
             "description": "Not Found"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       },
       "delete": {
         "tags": [
@@ -1902,7 +3561,12 @@
           "404": {
             "description": "Not Found"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/admin/configurations/{id}/versions": {
@@ -1936,7 +3600,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/admin/entries": {
@@ -2079,7 +3748,12 @@
           "403": {
             "description": "Forbidden"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/admin/entries/{id}/samples": {
@@ -2131,7 +3805,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/admin/entries/{id}/manual-invalidation": {
@@ -2202,7 +3881,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/admin/recompute": {
@@ -2230,7 +3914,12 @@
           "403": {
             "description": "Forbidden"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/admin/recompute/jobs/{id}": {
@@ -2271,7 +3960,12 @@
           "403": {
             "description": "Forbidden"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/admin/recompute/jobs": {
@@ -2325,7 +4019,320 @@
           "403": {
             "description": "Forbidden"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/admin/facilities/{facilityId}/derny-transponders": {
+      "get": {
+        "tags": [
+          "DernyTransponders"
+        ],
+        "summary": "List the transponders marked as a derny at a facility",
+        "operationId": "ListDernyTransponders",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DernyTranspondersDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/admin/facilities/{facilityId}/derny-transponders/{transponderId}": {
+      "put": {
+        "tags": [
+          "DernyTransponders"
+        ],
+        "summary": "Mark a transponder as a derny at a facility and recompute its history there",
+        "description": "Idempotent. Times at the facility that overlap the transponder's periods on track become derny-paced once the recompute runs.",
+        "operationId": "AddDernyTransponder",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "transponderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DernyTranspondersDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "DernyTransponders"
+        ],
+        "summary": "Stop treating a transponder as a derny at a facility and recompute its history there",
+        "operationId": "RemoveDernyTransponder",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "transponderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DernyTranspondersDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/admin/facilities/{facilityId}/activity": {
+      "get": {
+        "tags": [
+          "FacilityActivity"
+        ],
+        "summary": "Riders, sessions, distance and ride time at a facility per local hour, day or week, with the period before",
+        "description": "Returns the last `count` buckets in the facility's time zone ending with the current one, and the `count` buckets before them. Distances are in metres.",
+        "operationId": "GetFacilityActivity",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bucket",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "day"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "Europe/Oslo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacilityActivitySeriesDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/admin/facilities/{facilityId}/activity/heatmap": {
+      "get": {
+        "tags": [
+          "FacilityActivity"
+        ],
+        "summary": "Average riders on track at a facility per local weekday and hour over the last whole weeks",
+        "operationId": "GetFacilityActivityHeatmap",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "weeks",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 8
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "Europe/Oslo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacilityActivityHeatmapDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/references/facilities/{id}/dependencies": {
@@ -2355,7 +4362,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/references/coursepoints/{id}/dependencies": {
@@ -2385,7 +4397,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/references/transponders/{id}/dependencies": {
@@ -2415,7 +4432,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     }
   },
@@ -2659,6 +4681,10 @@
           "riderHidden": {
             "type": "boolean",
             "default": false
+          },
+          "dernyPaced": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -2861,6 +4887,88 @@
           }
         }
       },
+      "DatabaseIndexSizeDTO": {
+        "required": [
+          "name",
+          "bytes"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "DatabaseStorageDTO": {
+        "required": [
+          "databaseBytes",
+          "tables"
+        ],
+        "type": "object",
+        "properties": {
+          "databaseBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DatabaseTableSizeDTO"
+            }
+          }
+        }
+      },
+      "DatabaseTableSizeDTO": {
+        "required": [
+          "schema",
+          "table",
+          "totalBytes",
+          "heapBytes",
+          "indexBytes",
+          "toastBytes",
+          "estimatedRows",
+          "indexes"
+        ],
+        "type": "object",
+        "properties": {
+          "schema": {
+            "type": "string"
+          },
+          "table": {
+            "type": "string"
+          },
+          "totalBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "heapBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "indexBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "toastBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "estimatedRows": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "indexes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DatabaseIndexSizeDTO"
+            }
+          }
+        }
+      },
       "DependencySummary": {
         "required": [
           "count",
@@ -2874,6 +4982,252 @@
           },
           "description": {
             "type": "string"
+          }
+        }
+      },
+      "DernyTransponderDTO": {
+        "required": [
+          "transponderId",
+          "createdAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "transponderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DernyTranspondersDTO": {
+        "required": [
+          "facilityId",
+          "transponders"
+        ],
+        "type": "object",
+        "properties": {
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "transponders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DernyTransponderDTO"
+            }
+          }
+        }
+      },
+      "FacilityActivityBucketDTO": {
+        "required": [
+          "start",
+          "riders",
+          "sessions",
+          "distanceMetres",
+          "rideTime"
+        ],
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "riders": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "distanceMetres": {
+            "type": "number",
+            "format": "double"
+          },
+          "rideTime": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          }
+        }
+      },
+      "FacilityActivityHeatmapCellDTO": {
+        "required": [
+          "dayOfWeek",
+          "hour",
+          "averageRiders"
+        ],
+        "type": "object",
+        "properties": {
+          "dayOfWeek": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "averageRiders": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "FacilityActivityHeatmapDTO": {
+        "required": [
+          "facilityId",
+          "timeZone",
+          "weeks",
+          "from",
+          "to",
+          "cells"
+        ],
+        "type": "object",
+        "properties": {
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "weeks": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacilityActivityHeatmapCellDTO"
+            }
+          }
+        }
+      },
+      "FacilityActivitySeriesDTO": {
+        "required": [
+          "facilityId",
+          "bucket",
+          "timeZone",
+          "buckets",
+          "previous",
+          "activeNow",
+          "lastPassingAt",
+          "activeWindow",
+          "asOfUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bucket": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "buckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacilityActivityBucketDTO"
+            }
+          },
+          "previous": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacilityActivityBucketDTO"
+            }
+          },
+          "activeNow": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastPassingAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "activeWindow": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          },
+          "asOfUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "FacilityAttentionDTO": {
+        "required": [
+          "facilityId",
+          "days",
+          "lowBatteryTransponders",
+          "recomputeRequests",
+          "lastPassingAt",
+          "asOfUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lowBatteryTransponders": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "recomputeRequests": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastPassingAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "asOfUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "HallOfFameCategoriesDTO": {
+        "required": [
+          "sport",
+          "categories"
+        ],
+        "type": "object",
+        "properties": {
+          "sport": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -3071,6 +5425,32 @@
           }
         }
       },
+      "ProfileNameDTO": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "ProfileVisibilityDTO": {
+        "required": [
+          "isPublic"
+        ],
+        "type": "object",
+        "properties": {
+          "isPublic": {
+            "type": "boolean"
+          }
+        }
+      },
       "PublicLapTotalsDTO": {
         "required": [
           "isAvailable",
@@ -3120,6 +5500,10 @@
           "totalDistanceMetres": {
             "type": "number",
             "format": "double"
+          },
+          "isBirthday": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -3181,6 +5565,20 @@
               "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
               "type": "string"
             }
+          },
+          "isBirthday": {
+            "type": "boolean",
+            "default": false
+          },
+          "isBestOfDay": {
+            "type": "boolean",
+            "default": false
+          },
+          "intermediates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatisticsIntermediateTimeDTO"
+            }
           }
         }
       },
@@ -3231,6 +5629,10 @@
           "timeEnd": {
             "type": "string",
             "format": "date-time"
+          },
+          "isBirthday": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -3401,6 +5803,10 @@
           "timeEnd": {
             "type": "string",
             "format": "date-time"
+          },
+          "dernyPaced": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -3437,6 +5843,32 @@
                 "$ref": "#/components/schemas/PublicStatisticsCursorDTO"
               }
             ]
+          }
+        }
+      },
+      "RankingProfileDTO": {
+        "required": [
+          "birthDate",
+          "gender"
+        ],
+        "type": "object",
+        "properties": {
+          "birthDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "gender": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "showBirthday": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -3525,6 +5957,9 @@
           "toUtc",
           "transponderId",
           "installationId",
+          "facilityId",
+          "trigger",
+          "causationId",
           "note",
           "requestedByUserId",
           "createdAtUtc",
@@ -3563,6 +5998,23 @@
             "format": "uuid"
           },
           "installationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "facilityId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/RecomputeJobTrigger"
+          },
+          "causationId": {
             "type": [
               "null",
               "string"
@@ -3622,6 +6074,9 @@
       "RecomputeJobStatus": {
         "type": "integer"
       },
+      "RecomputeJobTrigger": {
+        "type": "integer"
+      },
       "RecomputeOverviewDTO": {
         "required": [
           "backlog",
@@ -3670,6 +6125,88 @@
           }
         }
       },
+      "RiderActivityBucketDTO": {
+        "required": [
+          "start",
+          "end",
+          "sessions",
+          "distanceMetres",
+          "movingTime",
+          "timeOnTrack"
+        ],
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "distanceMetres": {
+            "type": "number",
+            "format": "double"
+          },
+          "movingTime": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          },
+          "timeOnTrack": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          }
+        }
+      },
+      "RiderActivitySeriesDTO": {
+        "required": [
+          "bucket",
+          "timeZone",
+          "buckets"
+        ],
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "buckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiderActivityBucketDTO"
+            }
+          }
+        }
+      },
+      "RiderItemTopResultsDTO": {
+        "required": [
+          "statisticsItemId",
+          "rankBySpeed",
+          "results"
+        ],
+        "type": "object",
+        "properties": {
+          "statisticsItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rankBySpeed": {
+            "type": "boolean"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiderPersonalResultDTO"
+            }
+          }
+        }
+      },
       "RiderItemTrendDTO": {
         "required": [
           "statisticsItemId",
@@ -3685,6 +6222,302 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RiderSessionBestPointDTO"
+            }
+          }
+        }
+      },
+      "RiderLiveEntryDTO": {
+        "required": [
+          "id",
+          "riderId",
+          "sessionId",
+          "statisticsItemId",
+          "itemName",
+          "itemDistanceMetres",
+          "timeStart",
+          "timeEnd",
+          "duration",
+          "speed",
+          "distanceMetres",
+          "isValid",
+          "invalidReason"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "riderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "statisticsItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "itemDistanceMetres": {
+            "type": "number",
+            "format": "double"
+          },
+          "timeStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          },
+          "speed": {
+            "type": "number",
+            "format": "double"
+          },
+          "distanceMetres": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "isValid": {
+            "type": "boolean"
+          },
+          "invalidReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StatisticsEntryInvalidReason"
+              }
+            ]
+          }
+        }
+      },
+      "RiderLiveSampleDTO": {
+        "required": [
+          "id",
+          "riderId",
+          "sessionId",
+          "coursePointStartId",
+          "coursePointEndId",
+          "timeStart",
+          "timeEnd",
+          "duration",
+          "distanceMetres",
+          "speed",
+          "closedLoopDistanceMetres"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "riderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coursePointStartId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coursePointEndId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timeStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          },
+          "distanceMetres": {
+            "type": "number",
+            "format": "double"
+          },
+          "speed": {
+            "type": "number",
+            "format": "double"
+          },
+          "closedLoopDistanceMetres": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "RiderLiveSessionDTO": {
+        "required": [
+          "session",
+          "samples",
+          "entries",
+          "latest"
+        ],
+        "type": "object",
+        "properties": {
+          "session": {
+            "$ref": "#/components/schemas/RiderSessionSummaryDTO"
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiderLiveSampleDTO"
+            }
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiderLiveEntryDTO"
+            }
+          },
+          "latest": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "RiderPersonalBestDTO": {
+        "required": [
+          "statisticsItemId",
+          "name",
+          "itemDistanceMetres",
+          "rankBySpeed",
+          "validCount",
+          "best"
+        ],
+        "type": "object",
+        "properties": {
+          "statisticsItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "itemDistanceMetres": {
+            "type": "number",
+            "format": "double"
+          },
+          "rankBySpeed": {
+            "type": "boolean"
+          },
+          "validCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "best": {
+            "$ref": "#/components/schemas/RiderPersonalResultDTO"
+          }
+        }
+      },
+      "RiderPersonalBestsDTO": {
+        "required": [
+          "bests",
+          "lapCount",
+          "lapDistanceMetres"
+        ],
+        "type": "object",
+        "properties": {
+          "bests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiderPersonalBestDTO"
+            }
+          },
+          "lapCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "lapDistanceMetres": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "RiderPersonalResultDTO": {
+        "required": [
+          "entryId",
+          "sessionId",
+          "facilityId",
+          "timeEnd",
+          "duration",
+          "speed",
+          "distanceMetres"
+        ],
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timeEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          },
+          "speed": {
+            "type": "number",
+            "format": "double"
+          },
+          "distanceMetres": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "dernyPaced": {
+            "type": "boolean",
+            "default": false
+          },
+          "intermediates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatisticsIntermediateTimeDTO"
             }
           }
         }
@@ -3706,6 +6539,26 @@
           },
           "isPublic": {
             "type": "boolean"
+          }
+        }
+      },
+      "RiderRecentFacilitiesDTO": {
+        "required": [
+          "facilityIds",
+          "days"
+        ],
+        "type": "object",
+        "properties": {
+          "facilityIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -3811,6 +6664,16 @@
                 "$ref": "#/components/schemas/StatisticsEntryInvalidReason"
               }
             ]
+          },
+          "dernyPaced": {
+            "type": "boolean",
+            "default": false
+          },
+          "intermediates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatisticsIntermediateTimeDTO"
+            }
           }
         }
       },
@@ -3902,6 +6765,10 @@
               "null",
               "string"
             ]
+          },
+          "bestDernyPaced": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -4082,6 +6949,10 @@
             "items": {
               "$ref": "#/components/schemas/RiderSessionItemDTO"
             }
+          },
+          "sport": {
+            "type": "string",
+            "default": "TrackCycling"
           }
         }
       },
@@ -4155,6 +7026,22 @@
               }
             ]
           },
+          "setBestOnly": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "intermediateCoursePointIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "validFromUtc": {
             "type": [
               "null",
@@ -4168,6 +7055,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "applyToAllHistory": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -4213,12 +7106,30 @@
               }
             ]
           },
+          "hallOfFameCategory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sport": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "effectiveFromUtc": {
             "type": [
               "null",
               "string"
             ],
             "format": "date-time"
+          },
+          "applyToAllHistory": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -4296,6 +7207,22 @@
                 "$ref": "#/components/schemas/StatisticsRequiredCoursePoints"
               }
             ]
+          },
+          "setBestOnly": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "intermediateCoursePointIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -4421,6 +7348,19 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "setBestOnly": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "createdAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -4444,6 +7384,31 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "StatisticsIntermediateTimeDTO": {
+        "required": [
+          "coursePointId",
+          "distanceMetres",
+          "elapsed"
+        ],
+        "type": "object",
+        "properties": {
+          "coursePointId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "distanceMetres": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "elapsed": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
           }
         }
       },
@@ -4493,6 +7458,18 @@
                 "$ref": "#/components/schemas/StatisticsDistanceMode"
               }
             ]
+          },
+          "hallOfFameCategory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sport": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4519,8 +7496,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "match": {
+            "$ref": "#/components/schemas/StatisticsRequiredPointsMatch"
           }
         }
+      },
+      "StatisticsRequiredPointsMatch": {
+        "type": "integer"
       },
       "StatsProfileResponse": {
         "required": [
@@ -4572,6 +7555,14 @@
           }
         }
       }
+    },
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "description": "A Keycloak access token, or a personal access token (vt_pat_...) on the RiderLive endpoints.",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
     }
   },
   "tags": [
@@ -4579,16 +7570,28 @@
       "name": "Statistics"
     },
     {
-      "name": "StatsProfiles"
+      "name": "RiderSessions"
     },
     {
-      "name": "RiderSessions"
+      "name": "RiderLive"
+    },
+    {
+      "name": "FacilityActivity"
+    },
+    {
+      "name": "StatisticsStorage"
+    },
+    {
+      "name": "StatsProfiles"
     },
     {
       "name": "StatisticsEntries"
     },
     {
       "name": "StatisticsRecompute"
+    },
+    {
+      "name": "DernyTransponders"
     }
   ]
 }

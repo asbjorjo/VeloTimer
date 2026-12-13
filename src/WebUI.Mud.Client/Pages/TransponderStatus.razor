@@ -1,5 +1,6 @@
 @inherits PresentationComponentBase
-@page "/transponders/{Id:guid}"
+@page "/me/transponders/{Id:guid}"
+@page "/admin/timing/transponders/{Id:guid}"
 @attribute [Authorize]
 @using System.Net
 @using System.Globalization
@@ -17,7 +18,7 @@
         <Actions>
             @if (_view is { Status.Administration: false })
             {
-                <MudButton Href="/transponders" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack">@L["MyTransponders"]</MudButton>
+                <MudButton Href="@("/" + RiderRoutes.Transponders)" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack">@L["MyTransponders"]</MudButton>
             }
             else if (_view is { Status.Administration: true })
             {

@@ -6,13 +6,14 @@ using VeloTime.Module.Timing.Interface.Data;
 using VeloTime.Module.Timing.Model;
 using VeloTime.Module.Timing.Storage;
 using Assert = Xunit.Assert;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Timing.Api.Test;
 
 /// <summary>A Timing API host on a disposable PostgreSQL database (the CI outbox server), for raw-SQL reads.</summary>
 public sealed class PostgreSqlTimingApiFactory : TimingApiFactory
 {
-    protected override string? PostgresAdminConnectionString => Environment.GetEnvironmentVariable("VELOTIME_TEST_OUTBOX_POSTGRES");
+    protected override string? PostgresAdminConnectionString => IntegrationEnvironment.Get("VELOTIME_TEST_OUTBOX_POSTGRES");
 }
 
 internal static class FacilityScopeFixtures
@@ -164,6 +165,12 @@ public sealed class FacilityScopeTests(TimingApiFactory factory) : IClassFixture
 
         var overview = await viewer.GetFromJsonAsync<LoopHealthOverview>("/api/timing/admin/loop-health");
         Assert.Equal([atA], overview!.Installations.Select(i => i.InstallationId));
+        Assert.Equal(FacilityA, overview.Installations[0].FacilityId);
+        // facilityId narrows to one facility; one the caller may not view lists nothing.
+        var onlyA = await viewer.GetFromJsonAsync<LoopHealthOverview>($"/api/timing/admin/loop-health?facilityId={FacilityA}");
+        Assert.Equal([atA], onlyA!.Installations.Select(i => i.InstallationId));
+        var onlyB = await viewer.GetFromJsonAsync<LoopHealthOverview>($"/api/timing/admin/loop-health?facilityId={FacilityB}");
+        Assert.Empty(onlyB!.Installations);
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync($"/api/timing/admin/installations/{atB}/loop-health")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync($"/api/timing/admin/installations/{atB}/loop-health/transponders")).StatusCode);
         // The object check passes at A; the bad bucket is the handler's 400, so no PostgreSQL is needed here.
@@ -251,7 +258,7 @@ public sealed class TranspondersSeenPostgreSqlTests(PostgreSqlTimingApiFactory f
     private static readonly Guid FacilityB = FacilityScopeFixtures.FacilityB;
 
     public Task InitializeAsync() =>
-        string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOTIME_TEST_OUTBOX_POSTGRES")) ? Task.CompletedTask : factory.InitializeDatabaseAsync();
+        IntegrationEnvironment.IsMissing("VELOTIME_TEST_OUTBOX_POSTGRES") ? Task.CompletedTask : factory.InitializeDatabaseAsync();
 
     public Task DisposeAsync() => Task.CompletedTask;
 

@@ -591,6 +591,7 @@ public sealed partial class WebUiBffTests
     private static async Task<WebApplication> CreateAppAsync(IStatisticsService? statistics = null, IStatisticsAdministrationService? administration = null, IInfrastructureAdministrationService? infrastructure = null, IAuthDebugService? authDebug = null,
         ITransponderManagementService? transponders = null, ITransponderOwnerService? owners = null,
         ITransponderStatusService? status = null, VeloTime.Module.Profiles.Client.IProfilesClient? profiles = null, IAdminLookupService? lookups = null,
+        VeloTime.Module.Statistics.Client.IStatisticsClient? statisticsClient = null, Action<IServiceCollection>? configure = null,
         IExportService? export = null)
     {
         var builder = WebApplication.CreateBuilder();
@@ -602,6 +603,8 @@ public sealed partial class WebUiBffTests
         AddBffServices(builder.Services, statistics, administration, infrastructure, authDebug, transponders, owners, status, profiles, lookups);
         builder.Services.AddSingleton(export ?? PlatformServiceTests.TestProxy.Create<IExportService>((_, _) =>
             throw new NotSupportedException("Export calls require an explicit test response.")));
+        if (statisticsClient is not null) builder.Services.AddSingleton(statisticsClient);
+        configure?.Invoke(builder.Services);
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
@@ -688,7 +691,7 @@ public sealed partial class WebUiBffTests
         }));
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((method, _) => method.Name switch
         {
-            nameof(IFacilityService.GetFacilitiesAsync) => Array.Empty<FacilityView>(),
+            nameof(IFacilityService.GetFacilitiesAsync) or nameof(IFacilityService.GetVisibleFacilitiesAsync) => Array.Empty<FacilityView>(),
             nameof(IFacilityService.GetFacilityLayoutsAsync) => Array.Empty<CourseLayoutView>(),
             nameof(IFacilityService.GetCourseLayoutDetailAsync) => new CourseLayoutDetailView { Id = ResourceId, Segments = [] },
             nameof(IFacilityService.GetInstallationsAsync) => new[] { new InstallationView { Id = ResourceId } },

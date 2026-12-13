@@ -74,7 +74,7 @@ internal static class AdminRecomputeEndpoints
         var job = StatisticsOperations.CreateJob(storage, request!.TransponderId, request.InstallationId,
             request.FromUtc?.UtcDateTime, request.ToUtc?.UtcDateTime, request.Note, requestedBy, now);
         await storage.SaveChangesAsync(cancellationToken);
-        loggerFactory.CreateLogger("StatisticsRecompute").LogInformation(
+        loggerFactory.CreateLogger("VeloTime.Module.Statistics.Api.StatisticsRecompute").LogInformation(
             "Recompute job {JobId} queued by {UserId}: transponder {TransponderId}, installation {InstallationId}, {From:o}..{To:o}",
             job.Id, requestedBy, job.TransponderId, job.InstallationId, job.FromUtc, job.ToUtc);
         var created = (await StatisticsOperations.ReadJobsAsync(storage, 1, cancellationToken, job.Id))[0];

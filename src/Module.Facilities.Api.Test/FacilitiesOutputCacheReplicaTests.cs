@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using VeloTime.Module.Facilities.Interface.Data;
 using VeloTime.Module.Facilities.Model;
 using VeloTime.Module.Facilities.Storage;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Facilities.Api.Test;
 
@@ -13,7 +14,7 @@ public sealed class RedisCacheFactAttribute : FactAttribute
 {
     public RedisCacheFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOTIME_TEST_REDIS")))
+        if (IntegrationEnvironment.IsMissing("VELOTIME_TEST_REDIS"))
             Skip = "Set VELOTIME_TEST_REDIS to run the real two-host Redis/output-cache test.";
     }
 }
@@ -29,7 +30,7 @@ public sealed class FacilitiesOutputCacheReplicaTests
     public async Task RemoteDomainInvalidationLeavesOtherHostsOutputUntilExpiryThenNestedRedisTagIsFreshAfterRestart()
     {
         var dbPath = Path.Combine(Path.GetTempPath(), $"velotimer_facilities_replica_{Guid.NewGuid():N}.db");
-        var redis = Environment.GetEnvironmentVariable("VELOTIME_TEST_REDIS")!;
+        var redis = IntegrationEnvironment.Get("VELOTIME_TEST_REDIS")!;
         // Isolate this characterization in a dedicated Redis logical database;
         // no shared Redis database is flushed.
         var isolatedRedis = $"{redis},defaultDatabase=14";

@@ -1,3 +1,4 @@
+using VeloTime.Module.Facilities.Interface.Sports;
 using VeloTime.Module.Statistics.Model;
 
 namespace VeloTime.Module.Statistics.Service.Recompute;
@@ -6,9 +7,14 @@ namespace VeloTime.Module.Statistics.Service.Recompute;
 public sealed record ResolvedPassing(Guid PassingId, Guid TransponderId, Guid TimingPointId, DateTime Time,
     Guid FacilityId, Guid CoursePointId);
 
-/// <summary>One transponder's maximal run of passings at one facility with no gap of SessionGap or more.</summary>
+/// <summary>
+/// One transponder's maximal run of passings at one facility and in one sport, with no gap of the sport's session gap
+/// or more. <see cref="Sport"/> holds the sport and its settings at the session's passings.
+/// </summary>
 public sealed record SessionPassings(Guid TransponderId, Guid FacilityId, IReadOnlyList<ResolvedPassing> Passings)
 {
+    public SportSettings Sport { get; init; } = SportSettings.Of(SportProfiles.DefaultSport);
+
     public Guid Id => DeterministicId.Session(Passings[0].PassingId);
     public DateTime Start => Passings[0].Time;
     public DateTime End => Passings[^1].Time;
@@ -28,7 +34,9 @@ public sealed record SessionPassings(Guid TransponderId, Guid FacilityId, IReadO
         DistanceMetres = samples.Sum(s => s.Distance),
         MovingTime = samples.Where(s => s.Duration < SessionBuilder.MovingPause)
             .Aggregate(TimeSpan.Zero, (sum, s) => sum + s.Duration),
-        MaxSpeed = samples.Count == 0 ? 0 : samples.Max(s => s.Speed)
+        MaxSpeed = samples.Count == 0 ? 0 : samples.Max(s => s.Speed),
+        SportType = Sport.Sport,
+        SessionGap = Sport.SessionGap
     };
 }
 
@@ -38,7 +46,7 @@ public sealed record DerivationRejection(string Reason, DateTime Time, Guid? Con
 /// <summary>Pure session and sample construction over facts (plan §3.2, §5.2).</summary>
 public static class SessionBuilder
 {
-    public static readonly TimeSpan DefaultSessionGap = TimeSpan.FromMinutes(30);
+    public static readonly TimeSpan DefaultSessionGap = TimeSpan.FromHours(1);
 
     /// <summary>A sample at least this long is a pause, not riding, and is left out of moving time.</summary>
     public static readonly TimeSpan MovingPause = TimeSpan.FromMinutes(2);
@@ -55,34 +63,52 @@ public static class SessionBuilder
     public static IReadOnlyList<SessionPassings> Sessions(IEnumerable<ResolvedPassing> passings, TimeSpan gap)
     {
         if (gap <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(gap));
+        var settings = SportSettings.Of(SportProfiles.DefaultSport, gap);
+        return Sessions(passings, (_, _) => settings);
+    }
+
+    /// <summary>
+    /// Splits resolved passings into sessions per (transponder, facility) with each facility's sport at the passings'
+    /// time (<paramref name="sportAt"/>). The gap that ends a session is the one in effect at its previous passing, so
+    /// any processing order gives the same sessions; a change of sport between two passings always ends the session,
+    /// so every session has exactly one sport.
+    /// </summary>
+    public static IReadOnlyList<SessionPassings> Sessions(IEnumerable<ResolvedPassing> passings,
+        Func<Guid, DateTime, SportSettings> sportAt)
+    {
         var sessions = new List<SessionPassings>();
         foreach (var stream in passings.GroupBy(p => (p.TransponderId, p.FacilityId)).OrderBy(g => g.Key.TransponderId).ThenBy(g => g.Key.FacilityId))
         {
             var current = new List<ResolvedPassing>();
+            SportSettings? currentSport = null;
             foreach (var passing in InEventOrder(stream, p => p.Time, p => p.PassingId))
             {
+                var sport = sportAt(stream.Key.FacilityId, passing.Time);
+                if (sport.SessionGap <= TimeSpan.Zero) throw new InvalidOperationException("A session gap must be positive.");
                 if (current.Count > 0)
                 {
                     var previous = current[^1];
                     if (previous.Time == passing.Time && previous.TimingPointId == passing.TimingPointId) continue;
-                    if (passing.Time - previous.Time >= gap)
+                    if (passing.Time - previous.Time >= currentSport!.SessionGap || sport.Sport != currentSport.Sport)
                     {
-                        sessions.Add(new(stream.Key.TransponderId, stream.Key.FacilityId, current));
+                        sessions.Add(new(stream.Key.TransponderId, stream.Key.FacilityId, current) { Sport = currentSport });
                         current = [];
                     }
                 }
                 current.Add(passing);
+                currentSport = sport;
             }
-            if (current.Count > 0) sessions.Add(new(stream.Key.TransponderId, stream.Key.FacilityId, current));
+            if (current.Count > 0) sessions.Add(new(stream.Key.TransponderId, stream.Key.FacilityId, current) { Sport = currentSport! });
         }
         return sessions;
     }
 
     /// <summary>
     /// One sample per pair of consecutive passings. A zero-duration pair (equal instants at different
-    /// loops) and a pair whose distance the layout cannot resolve produce no sample.
+    /// loops) and a pair whose distance the layout cannot resolve produce no sample. <paramref name="facilityKey"/> is
+    /// the <see cref="StatisticsFacility.Key"/> of the session's facility.
     /// </summary>
-    public static IReadOnlyList<Sample> Samples(SessionPassings session, FacilityCourseHistory course,
+    public static IReadOnlyList<Sample> Samples(SessionPassings session, FacilityCourseHistory course, short facilityKey,
         ICollection<DerivationRejection>? rejections = null)
     {
         var samples = new List<Sample>();
@@ -111,7 +137,7 @@ public static class SessionBuilder
                 StartPassingId = start.PassingId,
                 EndPassingId = end.PassingId,
                 TransponderId = session.TransponderId,
-                FacilityId = session.FacilityId,
+                FacilityKey = facilityKey,
                 CoursePointStartId = start.CoursePointId,
                 CoursePointEndId = end.CoursePointId,
                 TimeStart = start.Time,

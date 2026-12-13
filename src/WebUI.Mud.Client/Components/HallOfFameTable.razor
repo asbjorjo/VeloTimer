@@ -24,7 +24,7 @@
             </li>
         }
     </ol>
-    <ResultsTable Rows="@Rows.Skip(PodiumPlaces).ToList()" Loading="Loading" FixedRows="@(HallOfFameQuery.Limit - PodiumPlaces)"
+    <ResultsTable Rows="@TableRows" Loading="Loading" FixedRows="@(HallOfFameQuery.Limit - PodiumPlaces)"
                   RiderHeader="@L["Profile"]"
                   PrimaryHeader="@(LapCounter ? L["HallOfFameLapCount"] : L["Time"])"
                   SecondaryHeader="@(LapCounter ? L["HallOfFameTotalDistance"] : L["SpeedInUnit", Display.SpeedUnit])"
@@ -52,4 +52,10 @@
             Display.Distance(row.TotalDistanceMetres, "N0"), Rank: index + 1)).ToList()
         : Results.Times.Select((row, index) => new ResultsTableRow(row.ProfileName, Display.Duration(row.Duration),
             Display.StatisticsSpeed(row.SpeedMetresPerSecond * 3.6d), row.FacilityName, Rank: index + 1)).ToList();
+
+    // Places 4-10. The speed header names the unit, so table cells carry only the number; the podium keeps the unit.
+    private IReadOnlyList<ResultsTableRow> TableRows => LapCounter || Results is null
+        ? Rows.Skip(PodiumPlaces).ToList()
+        : Rows.Skip(PodiumPlaces).Zip(Results.Times.Skip(PodiumPlaces),
+            (row, time) => row with { Secondary = Display.StatisticsSpeedValue(time.SpeedMetresPerSecond * 3.6d) }).ToList();
 }

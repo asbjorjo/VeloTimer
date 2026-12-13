@@ -13,6 +13,7 @@ using VeloTime.Module.Facilities.Storage;
 using ZiggyCreatures.Caching.Fusion;
 using ZiggyCreatures.Caching.Fusion.Events;
 using ZiggyCreatures.Caching.Fusion.Plugins;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Facilities.Api.Test;
 
@@ -174,7 +175,7 @@ public sealed class FacilitiesEvictionProviderFailureTests
     private static FacilitiesApiFactory CreateHost(Action<IServiceCollection> configure) => new()
     {
         UseProductionRedisCache = true,
-        RedisConnectionString = $"{Environment.GetEnvironmentVariable("VELOTIME_TEST_REDIS")},defaultDatabase=13",
+        RedisConnectionString = $"{IntegrationEnvironment.Get("VELOTIME_TEST_REDIS")},defaultDatabase=13",
         ConfigureTestServices = configure
     };
 

@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components.WebAssembly.Http;
 using VeloTime.Module.Access.Interface.Data;
+using VeloTime.WebUI.Mud.Client.ViewModel;
 
 namespace VeloTime.WebUI.Mud.Client.Services;
 
@@ -23,8 +24,14 @@ public sealed class AccessAdministrationHttpService(HttpClient http) : IAccessAd
 
     public Task RevokeInviteAsync(Guid id, CancellationToken ct) => Send(HttpMethod.Delete, $"{AdminRoot}/invites/{id}", null, ct);
 
-    public Task<AccessGrantView> GrantByEmailAsync(GrantAccessByEmailRequest request, CancellationToken ct) =>
+    public Task<AccessGrantView> GrantAsync(GrantAccessRequest request, CancellationToken ct) =>
         Request<AccessGrantView>(HttpMethod.Post, $"{AdminRoot}/grants", request, ct);
+
+    public Task<AccessGrantDTO> CoachRiderAsync(CoachRiderRequest request, CancellationToken ct) =>
+        Request<AccessGrantDTO>(HttpMethod.Post, $"{AdminRoot}/coached-riders", request, ct);
+
+    public Task<TransponderOwnerPage> SearchUsersAsync(string query, int offset, CancellationToken ct) =>
+        Request<TransponderOwnerPage>(HttpMethod.Get, $"{AdminRoot}/users?query={Uri.EscapeDataString(query)}&offset={offset}", null, ct);
 
     public async Task<IReadOnlyList<AccessAuditView>> ListAuditAsync(string objectType, Guid? objectId, CancellationToken ct) =>
         await Request<List<AccessAuditView>>(HttpMethod.Get, $"{AdminRoot}/audit{Query(objectType, objectId)}", null, ct);
@@ -49,12 +56,23 @@ public sealed class AccessAdministrationHttpService(HttpClient http) : IAccessAd
     public Task<AccessInviteCreatedDTO> CreateCoachInviteAsync(CreateCoachInviteRequest request, CancellationToken ct) =>
         Request<AccessInviteCreatedDTO>(HttpMethod.Post, $"{UserRoot}/me/coach-invites", request, ct);
 
+    public Task<AccessGrantDTO> AddCoachByEmailAsync(AddCoachByEmailRequest request, CancellationToken ct) =>
+        Request<AccessGrantDTO>(HttpMethod.Post, $"{UserRoot}/me/coaches", request, ct);
+
     public Task RevokeCoachAsync(Guid grantId, CancellationToken ct) => Send(HttpMethod.Delete, $"{UserRoot}/me/coaches/{grantId}", null, ct);
 
     public Task RevokeCoachInviteAsync(Guid inviteId, CancellationToken ct) => Send(HttpMethod.Delete, $"{UserRoot}/me/coach-invites/{inviteId}", null, ct);
 
     public async Task<IReadOnlyList<AccessAuditView>> MyCoachHistoryAsync(CancellationToken ct) =>
         await Request<List<AccessAuditView>>(HttpMethod.Get, $"{UserRoot}/me/coach-history", null, ct);
+
+    public async Task<IReadOnlyList<PersonalTokenDTO>> MyTokensAsync(CancellationToken ct) =>
+        await Request<List<PersonalTokenDTO>>(HttpMethod.Get, $"{UserRoot}/me/tokens", null, ct);
+
+    public Task<PersonalTokenCreatedDTO> CreateTokenAsync(CreatePersonalTokenRequest request, CancellationToken ct) =>
+        Request<PersonalTokenCreatedDTO>(HttpMethod.Post, $"{UserRoot}/me/tokens", request, ct);
+
+    public Task RevokeTokenAsync(Guid tokenId, CancellationToken ct) => Send(HttpMethod.Delete, $"{UserRoot}/me/tokens/{tokenId}", null, ct);
 
     private static string Query(string objectType, Guid? objectId) =>
         $"?objectType={Uri.EscapeDataString(objectType)}{(objectId is { } id ? $"&objectId={id}" : "")}";

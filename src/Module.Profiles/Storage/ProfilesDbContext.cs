@@ -10,6 +10,7 @@ public sealed class ProfilesDbContext(DbContextOptions<ProfilesDbContext> option
     public DbSet<LanguagePreference> LanguagePreferences => Set<LanguagePreference>();
     public DbSet<DisplayPreference> DisplayPreferences => Set<DisplayPreference>();
     public DbSet<HomeFacilityPreference> HomeFacilityPreferences => Set<HomeFacilityPreference>();
+    public DbSet<AdminFacilityPreference> AdminFacilityPreferences => Set<AdminFacilityPreference>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -73,6 +74,15 @@ public sealed class ProfilesDbContext(DbContextOptions<ProfilesDbContext> option
         {
             entity.ToTable("home_facility_preference", table =>
                 table.HasCheckConstraint("ck_home_facility_preference_facility_id", "facility_id <> '00000000-0000-0000-0000-000000000000'"));
+            entity.HasKey(preference => new { preference.Issuer, preference.Subject });
+            entity.Property(preference => preference.Issuer).UseCollation("C");
+            entity.Property(preference => preference.Subject).UseCollation("C");
+        });
+
+        modelBuilder.Entity<AdminFacilityPreference>(entity =>
+        {
+            entity.ToTable("admin_facility_preference", table =>
+                table.HasCheckConstraint("ck_admin_facility_preference_facility_id", "facility_id <> '00000000-0000-0000-0000-000000000000'"));
             entity.HasKey(preference => new { preference.Issuer, preference.Subject });
             entity.Property(preference => preference.Issuer).UseCollation("C");
             entity.Property(preference => preference.Subject).UseCollation("C");

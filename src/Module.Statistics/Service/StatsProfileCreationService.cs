@@ -23,8 +23,8 @@ public sealed class StatsProfileCreationService(StatisticsDbContext storage)
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
         if (storage.Database.IsNpgsql())
         {
-            // This key must match StatisticsOwnershipService's processor-side profile lock.
-            var key = $"statistics-profile:{userId:D}";
+            // The same key as the processor's profile lock (StatisticsOwnershipService).
+            var key = StatisticsLocks.ProfileKey(userId);
             await storage.Database.ExecuteSqlInterpolatedAsync(
                 $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
         }

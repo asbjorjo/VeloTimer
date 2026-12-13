@@ -41,8 +41,7 @@ public class LoopStatusService(InstallationService installationService, TimingDb
 
         // Identity resolution creates configuration rows idempotently and outside the sample transaction.
         var installation =
-            await installationService.GetInstallationForAgent(observation.AgentId, cancellationToken) ??
-            await installationService.CreateInstallationForAgent(observation.AgentId, cancellationToken: cancellationToken);
+            await installationService.GetAllowedInstallationForAgent(observation.AgentId, cancellationToken);
         var timingPoint =
             await installationService.GetTimingPoint(installation, observation.LoopId, cancellationToken) ??
             await installationService.CreateTimingPoint(installation, observation.LoopId, cancellationToken);

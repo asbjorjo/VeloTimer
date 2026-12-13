@@ -10,6 +10,7 @@ using StackExchange.Redis;
 using VeloTime.Module.Facilities.Interface.Data;
 using VeloTime.Module.Facilities.Service;
 using VeloTime.Module.Facilities.Storage;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Facilities.Api.Test;
 
@@ -33,7 +34,7 @@ public sealed class FacilitiesDataProtectionTests
     [RedisCacheFact]
     public async Task ConfirmationToken_IssuedByOneReplica_IsAcceptedByAnotherSharingRedis()
     {
-        var redis = Environment.GetEnvironmentVariable("VELOTIME_TEST_REDIS")!;
+        var redis = IntegrationEnvironment.Get("VELOTIME_TEST_REDIS")!;
         await using var replicaA = await ReplicaAsync(redis);
         await using var replicaB = await ReplicaAsync(redis);
         await using var connection = new SqliteConnection("Data Source=:memory:");

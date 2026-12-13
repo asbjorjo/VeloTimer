@@ -7,6 +7,7 @@ namespace VeloTime.Module.Statistics.Interface.Data;
 /// and may be absent for entries that have never been changed manually.
 /// RiderHidden is true when the rider's profile is private and the caller moderates only
 /// some facilities (not the platform): StatsProfileUserId and ProfileName are then null.
+/// DernyPaced is true when the entry overlaps a period a derny was on track at its facility.
 /// </summary>
 public sealed record AdminStatisticsEntryDTO(
     Guid Id,
@@ -28,7 +29,8 @@ public sealed record AdminStatisticsEntryDTO(
     Guid? ManualInvalidationChangedByUserId,
     DateTimeOffset? ManualInvalidationChangedAtUtc,
     string? ManualInvalidationNote,
-    bool RiderHidden = false);
+    bool RiderHidden = false,
+    bool DernyPaced = false);
 
 /// <summary>
 /// Stable exclusive keyset boundary, tagged with its sort and order. TimeEnd is UTC and

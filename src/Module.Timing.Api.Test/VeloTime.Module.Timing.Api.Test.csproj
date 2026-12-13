@@ -32,8 +32,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\TestSupport\TimingTestAgents.cs" Link="TestSupport\TimingTestAgents.cs" />
     <Compile Include="..\TestSupport\LegacyTestAccess.cs" Link="TestSupport\LegacyTestAccess.cs" />
     <Compile Include="..\TestSupport\EndpointAuthorizationInventory.cs" Link="TestSupport\EndpointAuthorizationInventory.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\TestSupport\IntegrationEnvironment.cs" Link="TestSupport\IntegrationEnvironment.cs" />
   </ItemGroup>
 
 </Project>

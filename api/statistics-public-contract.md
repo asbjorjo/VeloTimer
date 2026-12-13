@@ -6,47 +6,78 @@
 BFF. It does not change chronological results, discovery, samples, or best-results
 contracts described below.
 
-- `category`: optional; defaults to `lap`. Allowed values are `lap`, `200m`,
-  `1000m`, `3000m`, `4000m`, and `laps`. Category names map exactly to the existing
-  item names `Lap`, `200m`, `1000m`, `3000m`, and `4000m`; `laps` also uses `Lap`.
+- `category`: optional; defaults to `lap`. A slug of 1 to 32 lowercase letters, digits or hyphens. `lap`
+  (lap times) and `laps` (lap totals) use each facility's lap item, resolved from its layout (see
+  [Facility lap](#facility-lap)). Any other slug ranks the statistics item whose `HallOfFameCategory` is that slug
+  in the board's sport: the item for that sport, else the item for every sport (a category is unique per sport; the
+  migration gave `200m`, `1000m`, `3000m` and `4000m` to the items with those names). The Hall of Fame page offers
+  `lap`, `200m`, `1000m`, `3000m`, `4000m` and `laps`; `GET /api/statistics/hall-of-fame/categories` lists each
+  sport's categories (below).
 - `facilityId`: optional nonempty UUID. Omission means global; filter entries
   before selecting personal bests or aggregating lap counts.
-- Unsupported, malformed, empty, or duplicate query parameters return 400.
+- `sport`: optional Facilities `SportType` name such as `TrackCycling` (case-sensitive; unknown names return 400).
+  Each board is for one sport ([multi-sport plan](../docs/multi-sport-plan.md)): it picks the item ranking in the
+  category and, without `facilityId`, compares only the visible facilities whose current sport it is. Omitted means
+  the facility's current sport, or `TrackCycling` without a facility. 503 when Facilities cannot answer.
+- `gender`: optional, `Female` or `Male` (case-sensitive). Keeps only public profiles with that ranking category
+  ([ranking groups plan](../docs/ranking-groups-plan.md)).
+- `ageGroup`: optional slug from `RankingGroups.AgeGroups`: `u17`, `junior`, `u23`, `senior`, `30-39`, `40-49`,
+  `50-59`, `60-69`, `70+`. Keeps only public profiles with a date of birth, and only entries whose UTC end year minus
+  the year of birth (race age) is in the group, for times and lap totals alike. Neither filter changes the response
+  shape, and no response carries a date of birth or gender. `GET /hall-of-fame/categories` rejects both.
+- Unsupported, malformed, empty, or duplicate query parameters return 400. A well-formed slug no item carries
+  returns `IsAvailable=false`.
 - Only `IsValid` entries with a currently linked public StatsProfile contribute.
   Profiles are grouped by identity across transponders/configurations, not by name.
+- Timed categories leave out derny-paced entries (`DernyPaced`, see
+  [statistics-derny-contract.md](statistics-derny-contract.md)): each profile's best unpaced time ranks, and a
+  profile with only paced times is left out. Lap counts (`laps`) still count derny-paced laps.
 - Other timed categories retain shortest-duration selection and ordering: per profile, then earliest
   completion, then native UUID entry order. Facility-filtered timed Lap also retains
   shortest-duration selection and ordering. Global timed Lap instead selects each profile's highest
   positive finite metres-per-second speed, then earliest completion, then native UUID entry order;
   global winners are ranked by that same descending speed order and capped at ten without expanding
   ties.
-- Lap count groups valid `Lap` entries per profile when each has a positive finite snapshot or, only
-  while the item is Fixed, a null-snapshot fixed-distance fallback. It sorts count descending and
+- Lap count groups valid entries of the lap item per profile when each has a positive finite snapshot. It sorts count descending and
   internal profile UUID ascending, and takes at most ten. No raw passing or other distance-item
   entries contribute.
+
+`GET /api/statistics/hall-of-fame/categories?sport=&facilityId=` (anonymous, no-store) returns
+`HallOfFameCategoriesDTO(Sport, Categories)`: the resolved sport (same rules as above) and its categories in page
+order: `lap`, then the categories of items for that sport or for every sport by item distance (then slug), then
+`laps`. A hidden facility returns 402, an unknown sport or any other parameter 400, and 503 when Facilities cannot answer.
+The WebUI BFF serves the same path anonymously and the public Hall of Fame page builds its tabs from it per facility,
+falling back to the cycling list when the call fails.
 
 The API returns `HallOfFameDTO(IsAvailable, Times, Laps)`.
 Timed rows contain `ProfileName`, `Duration` (TimeSpan), `SpeedMetresPerSecond`,
 and `FacilityId`. Count rows contain `ProfileName`, `LapCount` (64-bit), and
 `TotalDistanceMetres`. Lap count and total distance use exactly the same eligible entries. The SQL sum
-uses each positive finite distance snapshot; while the item is Fixed, a null snapshot uses the
-configured fixed distance as a transitional fallback for stage-one or older writers. CourseLayout
-never falls back to the zero sentinel: a missing or invalid snapshot on an otherwise eligible row
+uses each positive finite distance snapshot. The lap item always takes its distance from the layout and
+never falls back to its zero sentinel: a missing or invalid snapshot on an otherwise eligible row
 returns 409. Only the applicable collection is populated. No profile-user or transponder identifiers
 are exposed.
 
 Missing item definitions return `IsAvailable=false`; existing definitions without
-eligible rows return `IsAvailable=true` with empty collections. An ambiguous or invalid Lap definition
-produces a logged 409 ProblemDetails. API and BFF responses are no-store. The Statistics API reuses a
-computed leaderboard (per category and facility selection) for `Statistics:PublicLeaderboardCacheSeconds`
+eligible rows return `IsAvailable=true` with empty collections. No lap configuration on the layout's lap line
+means no lap item (`IsAvailable=false`); 503 when Facilities cannot answer for the facility layouts. API and BFF responses are no-store. The Statistics API reuses a
+computed leaderboard (per sport, category and facility selection) for `Statistics:PublicLeaderboardCacheSeconds`
 (default 300; 0 disables) through the shared HybridCache, so new results can take up to that long to
 appear. Statistics definition edits and stats-profile updates or deletes (name, visibility) evict the
 cached leaderboards immediately.
 
-Each timed leaderboard selects every public profile's best entry with a correlated `LIMIT 1` probe on
-the partial per-profile indexes `ix_statistics_entry_hall_of_fame_duration` and
-`ix_statistics_entry_hall_of_fame_speed`, never a window over the item's whole history. Lap totals
-are one grouped index-only pass that also counts uncountable distance snapshots.
+Each timed leaderboard selects every public profile's best entry with correlated `LIMIT 1` probes, never a window
+over the item's whole history. Time categories (and the lap category at one facility) probe each (profile,
+facility) pair of `statistics_entry_total` on the partial index `ix_statistics_entry_rider_best` (item, profile,
+facility, duration, end, id) and keep each profile's best across the selected or visible facilities in memory; the
+all-facility lap category ranks by speed and probes each profile on `ix_statistics_entry_hall_of_fame_speed`. All-time lap
+totals never pass over the laps: on PostgreSQL they sum `statistics.statistics_entry_total`, one row per item,
+profile and facility of valid profile-linked entries (count, null-snapshot count, positive finite snapshot count and
+exact sum, bad-snapshot count). AFTER statement triggers on `statistics_entry` keep it in the writer's transaction
+(`Storage/StatisticsEntryTotals.cs`, installed and backfilled by migration `AddStatisticsEntryTotals`). The read
+joins public profiles and keeps only the selected or visible facilities, so profile visibility and facility
+Website changes apply on the next read. The item's Fixed or CourseLayout rule is applied when reading, and the
+uncountable check uses the same counts. SQLite test hosts have no triggers and fall back to one grouped pass.
 
 The WebUI server maps generated NSwag types to `HallOfFameView`, resolving each
 distinct timed-row facility through the existing Facilities client/cache and
@@ -81,42 +112,101 @@ required, likewise; every query parameter is single-valued and known to the endp
 from 1 to 50; `from` and `to` are ISO 8601 timestamps with an explicit offset or `Z` (normalized to UTC; a local
 time without offset is rejected), and when both are given `from < to`. The window is `[from, to)` on the
 entry's `TimeEnd`; an omitted bound is open. An unknown item at the facility returns 200 with an empty list.
+`latest` and `leaderboard` also take optional duration thresholds `durationBelow` and `durationAbove`: seconds as
+an invariant decimal (`12` or `12.5`, no exponent), above 0 and at most 86 400, strict (`durationBelow=12` keeps
+11.999 s, not 12 s); with both, `durationAbove < durationBelow`. Info screen panels use them for "better than" and
+"worse than" result thresholds. Both also take `excludeDernyPaced` (`true` or `false`, default `false`; any other
+value is a 400): `true` leaves out entries ridden while a derny was on track (latest filters before the limit; a
+leaderboard ranks each profile's best unpaced time, a residual filter on the same probe). The cached all-time
+leaderboard keys on it.
 
-- `GET latest?itemId&limit` (operation `GetPublicFacilityLatestEntries`, default limit 15) returns
-  `PublicLatestEntriesDTO(Entries)`, newest first across all the item's configurations at the facility
-  (`TimeEnd` descending, then entry UUID descending). Each `PublicLatestEntryDTO` has `Id`, `ProfileName`,
+All three facility reads take an optional `timeZone` (an IANA id such as `Europe/Oslo`; anything else is a 400) that
+turns on request-time highlights for "today" in that zone (issue #406); without it every flag is false. Info screens
+send the display's time zone.
+
+- `IsBirthday` on every row: today is the rider's birthday (29 February counts on 28 February in other years), the
+  profile is public, has a date of birth and its owner has not turned off `ShowBirthday` (on by default, see
+  `RankingProfileDTO`). It is read after any cache from at most one profile per row, so cached boards flag the right
+  riders and no birth date leaves the service.
+- `IsBestOfDay` on `latest` rows: the entry ended today and no valid public entry of the item at the facility that
+  ended today is faster (ties all count). It honours `excludeDernyPaced` and ignores the duration thresholds. One
+  `MIN(duration)` over today's slice of the `(facility, item, time)` index, asked only when a row is from today.
+
+- `GET latest?itemId&limit&durationBelow&durationAbove` (operation `GetPublicFacilityLatestEntries`, default limit
+  15) returns `PublicLatestEntriesDTO(Entries)`, newest first across all the item's configurations at the facility
+  (`TimeEnd` descending, then entry UUID descending). Thresholds filter the entries before the limit, so a page
+  stays full when enough entries qualify. Each `PublicLatestEntryDTO` has `Id`, `ProfileName`,
   `Duration`, `SpeedMetresPerSecond`, `DistanceMetres` (the recorded snapshot, null when none), `TimeEnd` and
   `SplitDurations`. Splits are the contributing parent-configuration entries' durations of a Multi entry in
   completion order, read with the same contributor window as Multi validity (same transponder and facility, inside
   the Multi span). They are empty for Simple entries, and empty for a Multi entry whose window no longer holds
-  exactly `Repetitions` valid contributors, rather than showing partial splits.
-- `GET leaderboard?itemId&from&to&limit` (operation `GetPublicFacilityLeaderboard`, default limit 10) returns
+  exactly `Repetitions` valid contributors, rather than showing partial splits. `Intermediates` lists a Simple
+  entry's intermediate times (`StatisticsIntermediateTimeDTO(CoursePointId, DistanceMetres?, Elapsed)`): each
+  passing of one of its configuration's `IntermediateCoursePointIds` strictly between the entry's start and finish,
+  in passing order, with the time and distance from the start. They are read from the entry's samples (same
+  transponder and facility), so they follow the configuration's current points with no recompute. The distance is
+  null when the samples from the start do not join end to start. Empty for Multi entries and configurations without
+  intermediate points. Rider session results and personal bests carry the same `Intermediates`.
+- `GET leaderboard?itemId&from&to&limit&durationBelow&durationAbove` (operation `GetPublicFacilityLeaderboard`,
+  default limit 10) returns
   `PublicLeaderboardDTO(Rows)` with each public profile's best entry in the window: shortest `Duration`, then
   earliest `TimeEnd`, then entry UUID, grouped by profile identity across configurations and transponders. Rows are
   ordered the same way and cut at the limit without expanding ties. `PublicLeaderboardRowDTO` has `Rank`
   (competition rank by duration: 1, 1, 3), `EntryId`, `ProfileName`, `Duration`, `SpeedMetresPerSecond` and
-  `TimeEnd`. Selection and the limit run in SQL. Without `from`, each public profile's best entry is a
-  correlated `LIMIT 1` probe on `ix_statistics_entry_hall_of_fame_duration` (which includes `facility_id`), as in the
-  Hall of Fame; with `from`, a per-profile `ROW_NUMBER()` window over the windowed rows.
+  `TimeEnd`. Every window, open or bounded, is one correlated `LIMIT 1` probe per public profile with entries at the
+  facility, on `ix_statistics_entry_rider_best` in duration order with the window checked inside the probe, as in the
+  Hall of Fame; the cost grows with profiles, not with the window or the item's history (synthetic 24M entries:
+  6-month window 190-530 ms to ~7 ms, today ~16 ms). The cut at the limit runs in memory over one row per profile.
+  SQLite test hosts take the (profile, facility) pairs from the entries. Thresholds keep only profiles whose best
+  in the window is inside them: `durationBelow` bounds the probe (the best under a bound is the overall best when
+  there is one), `durationAbove` filters the per-profile bests in memory, so a profile with a faster best is left
+  out rather than shown with a slower entry. Ranks count the rows shown.
 - `GET lap-totals?from&to&limit&measure` (operation `GetPublicFacilityLapTotals`, default limit 10, `measure` is
-  `laps` (default) or `distance`) returns `PublicLapTotalsDTO(IsAvailable, StatisticsItemId, Rows)` for the default
-  lap item. Until the multi-sport default-lap flag exists that is the single item named `Lap`, with the Hall of Fame
-  lap rules shared in `LapDistance`: no item gives `IsAvailable=false` with no rows; two items named `Lap`, a Fixed
-  item without a positive finite distance or a CourseLayout item with a nonzero sentinel give 409; an eligible entry
-  in the window with a missing snapshot under CourseLayout, or a nonpositive/nonfinite snapshot, gives 409. A Fixed
-  item's null snapshot counts the configured distance. `PublicLapTotalsRowDTO` has `Rank` (competition rank by the
+  `laps` (default) or `distance`) returns `PublicLapTotalsDTO(IsAvailable, StatisticsItemId, Rows)` for the
+  facility's lap item ([Facility lap](#facility-lap)), with the Hall of Fame lap rules shared in `LapDistance`: no
+  lap item gives `IsAvailable=false` with no rows; Facilities unreachable gives 503; an eligible entry in the
+  window with a missing, nonpositive or nonfinite snapshot gives 409. `PublicLapTotalsRowDTO` has `Rank` (competition rank by the
   selected measure), `ProfileName`, `LapCount` (64-bit) and `TotalDistanceMetres`. `laps` orders by count
   descending, then distance descending; `distance` orders by distance descending, then count descending; both then
-  by profile name and internal profile UUID. Counts, sums and the uncountable-snapshot check run as one grouped SQL
-  pass per profile; ranking and the limit run in memory over the per-profile totals.
+  by profile name and internal profile UUID. Windowed counts, sums and the uncountable-snapshot check run as one
+  grouped SQL pass per profile over the partial edge hours, added to the hourly rollup's sums for the whole hours
+  (a window without a whole hour is one pass over its entries); all-time requests read the running totals described
+  under Hall of Fame. Ranking and the limit run in memory over the per-profile totals.
+
+### Facility lap
+
+A lap belongs to the facility's layout, not to an item name or a sport (docs/multi-sport-plan.md, phase 1). A
+layout's lap line is the start point of its first segment; the lap is the Simple configuration from the lap line to
+itself, and its item is the facility's lap item. The Statistics API reads each facility's course history from
+Facilities through the configuration cache the recompute shares (evicted on course changes), takes the lap lines of
+every layout revision the facility has run, and looks up the Simple configurations with start = end at one of them.
+There is one lap item and it always takes its distance from the layout (CourseLayout), so it serves facilities of
+any lap length; Fixed-distance items on a lap line (a pursuit loop) are not laps. All-facility boards use the
+visible facilities (every facility with results for platform admins). Should several CourseLayout items loop on lap
+lines, the one with the lowest key is the lap. Hall of
+Fame `lap`/`laps`, lap totals (Today, info screens) and the personal bests lap count use it.
+
+Hourly rollup: `statistics.statistics_entry_hour` holds one row per item, facility, UTC hour (of `TimeEnd`) and
+profile of valid profile-linked entries with the lap-total counters of `statistics_entry_total`. AFTER statement
+triggers on `statistics_entry` (`Storage/StatisticsEntryHours.cs`, migration `ProbeLeaderboardsSlimEntryHours`)
+add each statement's deltas in the writer's transaction and delete hours that reach zero; they never read the
+entries. A season or custom period's lap totals then read rider-hours instead of every entry (synthetic 7M entries,
+laps over a seven-month season: 250 ms to 15 ms). Leaderboards do not use it.
 
 All-time requests (neither `from` nor `to`) for `leaderboard` and `lap-totals` reuse the computed result per
-facility, item or measure, and limit for `Statistics:PublicLeaderboardCacheSeconds` (default 300; 0 disables), the
+facility, item or measure, limit and thresholds for `Statistics:PublicLeaderboardCacheSeconds` (default 300; 0 disables), the
 same setting and eviction tags as the Hall of Fame, so new results can take up to that long to appear there.
-Windowed requests and `latest` are always computed live.
+`lap-totals` with `from` and no `to` (a window running up to now, such as today) reuses its result per start,
+facility selection, measure and limit for `Statistics:PublicLiveTotalsCacheSeconds` (default 15; 0 disables), so
+pages polled by many viewers cost one grouped pass per interval. Other windowed requests and `latest` are always
+computed live.
 
-The endpoints add no WebUI BFF routes; the Displays module (phase 3) consumes them through the generated
-Statistics client.
+`GET /public/lap-totals?from&to&limit&measure` (operation `GetPublicLapTotals`) is the same lap-totals query over
+every facility: same validation, rules, ordering and caching, without the facility filter. The WebUI Today page
+reads it (or the facility route) through the BFF `GET /api/statistics/lap-totals?from&facilityId&measure&limit`
+for today's lap count and distance ranking.
+
+The Displays module (phase 3) consumes the facility endpoints through the generated Statistics client.
 
 ## Facility-specific Lap distance and Statistics definition contract
 
@@ -188,6 +278,7 @@ Existing best-results, samples, and admin contracts/authorization remain unchang
 `GET /api/statistics/activity?from=&to=&facilityId=` is anonymous and returns `ActivitySummaryDTO`. The WebUI BFF proxies it at `/api/statistics/activity` with the same query and `Cache-Control: no-store`.
 
 - `from` is required and `to` defaults to now. The range must be non-empty and at most 31 days. `facilityId`, when given, must not be the empty UUID. Anything else is `400`.
+- Without `to` (a window running up to now, such as Today and info screens), the summary is reused per `from`, facility (or visible facilities and sport) for `Statistics:PublicLiveTotalsCacheSeconds` (default 15; 0 disables), the same reuse as lap totals. `AsOfUtc` is the time it was computed, so riders on track now can lag by that interval. Requests with `to` are always computed live.
 - The summary covers riding sessions linked to **public** statistics profiles only. Sessions without a profile, or with a private one, are never counted, so the counts cannot reveal a private rider at a track.
 - `Sessions` counts sessions that overlap `[from, to)`, using `TimeEnd >= from` and `TimeStart < to`. `Riders` counts distinct profiles among them, and `DistanceMetres` sums their distance in metres.
 - `ActiveNow` counts distinct profiles among those sessions whose latest passing (`TimeEnd`) is at most `ActiveWindow` (2 minutes) before `AsOfUtc`. `AsOfUtc` is the server's UTC time.
@@ -224,6 +315,8 @@ Invalid query/selection produces 400 ValidationProblem/ProblemDetails. Genuine F
 lookup failures produce explicit upstream errors (502 for failed/malformed dependency
 responses, 503 for an identified temporary outage), never empty successful discovery.
 Results and BFF responses are no-store and must observe current visibility on every request.
+Every anonymous route leaves out times that end before their facility's opening date; see
+[facility-subscription-contract.md](facility-subscription-contract.md#opening-date).
 
 ## Discovery, configuration labels, and defaults
 
@@ -268,16 +361,18 @@ Use configuration ID only as a stable secondary discriminator for ambiguous labe
 Return items ordered by name ordinal then native UUID ascending; configurations by
 native UUID ascending. UI obtains facility names via existing public facilities service:
 first alphabetically with canonical UUID ordinal tie-break; select the item named
-exactly `Lap` with canonical UUID ordinal tie-break, then the eligible configuration
-with lowest native UUID. Canonical UUID `D` text ordinal ordering matches native UUID
+exactly `Lap` with canonical UUID ordinal tie-break, then all of its configurations at
+that facility (available when at least one is). Canonical UUID `D` text ordinal ordering matches native UUID
 byte order for non-result discovery/default tie-breaks.
 Missing defaults/invalid explicit selections never silently fall back.
-On intentional facility/item changes recompute configuration and reset paging.
+On intentional facility/item changes select all configurations and reset paging.
 
 ## Filters and URL contract
 
-`GetPublicStatisticsResultsRequest` requires nonempty FacilityId, StatisticsItemId and
-StatisticsItemConfigId. Optional fields: Name, MinDuration/MaxDuration (`TimeSpan`),
+`GetPublicStatisticsResultsRequest` requires nonempty FacilityId and StatisticsItemId.
+StatisticsItemConfigId is optional: absent reads every available configuration of the
+item at the facility (each validated as for a single selection; none available is 400),
+present must be nonempty. Optional fields: Name, MinDuration/MaxDuration (`TimeSpan`),
 MinSpeedKmh/MaxSpeedKmh (`double`), Cursor and Direction. Fixed page size is **25**,
 lookahead is **26**, with no client-selectable size, offset, page number, or total count.
 
@@ -285,7 +380,8 @@ Decoded query keys:
 
 | Key | Wire format |
 | --- | --- |
-| `facilityId`, `itemId`, `configurationId` | Required UUID `D` format |
+| `facilityId`, `itemId` | Required UUID `D` format |
+| `configurationId` | Optional UUID `D` format; absent means all available configurations |
 | `name` | Trimmed; empty/whitespace means no name predicate |
 | `minTime`, `maxTime` | Invariant `hh:mm:ss.fff`, or `d.hh:mm:ss.fff` for ≥24 hours |
 | `minSpeed`, `maxSpeed` | Finite nonnegative invariant km/h number; round-trip `R` formatting |
@@ -309,8 +405,8 @@ Surfaces must reject duplicate query keys before parsing. Unknown keys (includin
 pageSize/count/offset) are rejected. Selection consistency requires targeted discovery validation
 on the server and is deliberately not a contract-helper database concern.
 Use FormUrlEncodedContent/equivalent escaping (especially `+`, `|`, `%`, `&`, and spaces).
-For `/statistics/{facilityId}/{itemId}/{configurationId}`, merge path IDs into the
-parser's required keys and omit those keys from the page query on formatting; reject
+For `/results/{facilityId}/{itemId}/{configurationId}` and `/results/{facilityId}/{itemId}`
+(all configurations), merge path IDs into the parser's keys and omit those keys from the page query on formatting; reject
 conflicting query selection IDs. UI resets cursor/direction on applied-filter changes.
 
 `PublicStatisticsResultDTO`: Id, ProfileName, StatisticsItemId, StatisticsItemConfigId,
@@ -338,14 +434,18 @@ AsNoTracking IQueryable, applying only supplied optional predicates (do not impl
 `@param IS NULL OR ...` catch-all predicates). The logical parameterized SQL is:
 
 ```sql
-SELECT e.id, p.profile_name, e.statistics_item_id, e.statistics_item_config_id,
-       e.facility_id, e.duration, e.speed * 3.6 AS speed_kmh, e.time_end
+SELECT e.id, p.profile_name, i.id, c.id, f.id, e.duration, e.speed * 3.6 AS speed_kmh, e.time_end
 FROM statistics.statistics_entry AS e
 JOIN statistics.stats_profile AS p ON p.user_id = e.stats_profile_user_id
+JOIN statistics.statistics_item AS i ON i.key = e.statistics_item_key
+JOIN statistics.statistics_item_config AS c ON c.key = e.statistics_item_config_key
+JOIN statistics.statistics_facility AS f ON f.key = e.facility_key
 WHERE p.is_public = TRUE
-  AND e.facility_id = @facility_id::uuid
-  AND e.statistics_item_id = @item_id::uuid
-  AND e.statistics_item_config_id = @configuration_id::uuid
+  -- Entries store integer keys; the UUIDs resolve through scalar subqueries so the index is probed directly.
+  AND e.facility_key = (SELECT key FROM statistics.statistics_facility WHERE id = @facility_id::uuid)
+  AND e.statistics_item_key = (SELECT key FROM statistics.statistics_item WHERE id = @item_id::uuid)
+  -- Keys of the available selected configuration(s), resolved before the query; checked on the index's INCLUDE column.
+  AND e.statistics_item_config_key = ANY (@configuration_keys::integer[])
   -- only append each following predicate when its bound/search is supplied:
   AND p.profile_name ILIKE @escaped_contains_pattern ESCAPE '\'
   AND e.duration >= @min_duration::interval
@@ -396,9 +496,10 @@ Anchor timestamps must originate from persisted PostgreSQL values.
 
 ### Index ownership/prerequisite
 
-Data owner: evaluate/create the focused B-tree
-`(facility_id, statistics_item_id, statistics_item_config_id, time_end DESC, id DESC)`.
-It serves the equality prefix and both scan directions. Consider covering the
+Data owner: the focused B-tree
+`(facility_key, statistics_item_key, time_end DESC, id DESC) INCLUDE (statistics_item_config_key)`
+(`ix_statistics_entry_facility_item_time_end_id`) serves the equality prefix, both scan
+directions, one or all configurations, and the info screen latest results. Consider covering the
 profile foreign key/duration/speed only on measured evidence, not as new data fields.
 For name search evaluate a partial GIN trigram index on `profile_name gin_trgm_ops
 WHERE is_public = TRUE` matching the exact ILIKE expression above. A plain name B-tree
@@ -446,3 +547,16 @@ to explicit 503; caller cancellation continues to propagate unchanged. Include b
 cases, and empty legacy IDs/nonpositive Multi repetitions, in regression coverage.
 PostgreSQL translation/order/index/query-plan checks, runtime UI navigation and full
 regression validation remain later gates, not claims of the API/service compile checks.
+
+## Sport filter on all-facility lists
+
+`GET /api/statistics/best-results`, `GET /api/statistics/activity` and the all-facility
+`GET /api/statistics/public/lap-totals` take an optional `sport` (a Facilities `SportType` name, docs/multi-sport-plan.md
+"Default sport per host"). Without a facility, best results and lap totals keep only the visible facilities currently in
+that sport, and activity counts only sessions ridden in it. With a facility the sport is ignored, because the facility's
+own sport wins. An unknown sport returns 400, and 503 is returned when the facilities' sports cannot be read. The WebUI
+BFF passes the same parameter through.
+
+`best-results` with `from` and no `to` (Today) reuses its winners per `from` and facility (or visible facilities in the
+sport) for `Statistics:PublicLiveTotalsCacheSeconds` (default 15; 0 disables), like activity and lap totals, so a new
+day's best can take up to that long to appear. Requests with `to`, or without `from`, are computed live.

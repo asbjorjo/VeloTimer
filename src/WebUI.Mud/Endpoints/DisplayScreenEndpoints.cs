@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Primitives;
 using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
+using VeloTime.WebUI.Mud.Access;
 using VeloTime.WebUI.Mud.Client.Components.Displays;
 using VeloTime.WebUI.Mud.Components.Displays;
 using VeloTime.WebUI.Mud.Displays;
@@ -20,17 +21,21 @@ namespace VeloTime.WebUI.Mud.Endpoints;
 /// </summary>
 internal static class DisplayScreenEndpoints
 {
-    internal const string ScreenRoute = "/display/{slug}";
+    internal const string ScreenRoute = "/d/{slug}";
     /// <summary>The no-JavaScript screen (page 0) and its following pages, chained by meta refresh.</summary>
-    internal const string BasicScreenRoute = "/display/{slug}/basic";
-    internal const string BasicScreenPageRoute = "/display/{slug}/basic/{page:int}";
+    internal const string BasicScreenRoute = "/d/{slug}/b";
+    internal const string BasicScreenPageRoute = "/d/{slug}/b/{page:int}";
+    /// <summary>The earlier, longer screen addresses: redirects to the short ones, so set-up TVs keep working.</summary>
+    internal const string LegacyScreenRoute = "/display/{slug}";
+    internal const string LegacyBasicScreenRoute = "/display/{slug}/basic";
+    internal const string LegacyBasicScreenPageRoute = "/display/{slug}/basic/{page:int}";
     internal const string ContentRoute = "/bff/displays/{slug}/content";
     internal const string FrameRoute = "/bff/displays/{slug}/frame";
     internal const string AssetRoute = "/bff/displays/assets/{id:guid}";
     /// <summary>Response header on a 200 frame: the display version, so the screen reloads after a save.</summary>
     internal const string VersionHeader = "X-Display-Version";
     /// <summary>
-    /// Marks every <c>/display/{slug}</c> answer (screen, 404 and 503 pages) as VeloTime's, so display.js reloads
+    /// Marks every <c>/d/{slug}</c> answer (screen, 404 and 503 pages) as VeloTime's, so display.js reloads
     /// only when the reload lands on a page that can carry on, never on a proxy or ingress error page.
     /// </summary>
     internal const string MarkerHeader = "X-VeloTime-Display";
@@ -40,6 +45,8 @@ internal static class DisplayScreenEndpoints
         "base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
     internal const int UnavailableRetrySeconds = 30;
     internal const int NotFoundRetrySeconds = 300;
+    /// <summary>How often an inactive screen checks whether it was switched on.</summary>
+    internal const int InactiveRetrySeconds = 60;
 
 
     /// <summary>Changes with every WebUI build, so a deployment re-renders frames whose content did not change.</summary>
@@ -49,13 +56,31 @@ internal static class DisplayScreenEndpoints
 
     internal static void MapDisplayScreenEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet(ScreenRoute, Screen).AllowAnonymous().ExcludeFromDescription();
-        endpoints.MapGet(BasicScreenRoute, BasicScreen).AllowAnonymous().ExcludeFromDescription();
-        endpoints.MapGet(BasicScreenPageRoute, BasicScreenPage).AllowAnonymous().ExcludeFromDescription();
-        var bff = endpoints.MapGroup("/bff/displays").AllowAnonymous().ExcludeFromDescription();
+        // Public screens never use the viewer's grants: a signed-in browser must not make them wait on Access.
+        endpoints.MapGet(ScreenRoute, Screen).AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
+        endpoints.MapGet(BasicScreenRoute, BasicScreen).AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
+        endpoints.MapGet(BasicScreenPageRoute, BasicScreenPage).AllowAnonymous().ExcludeFromDescription()
+            .WithMetadata(SkipAccessClaimsMetadata.Instance);
+        endpoints.MapGet(LegacyScreenRoute, (string slug, HttpContext http) => Moved(http, DisplayScreenPaths.Screen(slug)))
+            .AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
+        endpoints.MapGet(LegacyBasicScreenRoute, (string slug, HttpContext http) => Moved(http, DisplayScreenPaths.Basic(slug)))
+            .AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
+        endpoints.MapGet(LegacyBasicScreenPageRoute, (string slug, int page, HttpContext http) => Moved(http, DisplayScreenPaths.Basic(slug, Math.Max(0, page))))
+            .AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
+        var bff = endpoints.MapGroup("/bff/displays").AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
         bff.MapGet("/{slug}/content", Content);
         bff.MapGet("/{slug}/frame", Frame);
         bff.MapGet("/assets/{id:guid}", Asset);
+    }
+
+    /// <summary>
+    /// A redirect (302) to the short address, keeping the query string; relative, so it works behind any host. Not
+    /// permanent: TVs cache a 301, and a rollback to a release without the short routes would strand them.
+    /// </summary>
+    private static IResult Moved(HttpContext http, string path)
+    {
+        http.Response.Headers[MarkerHeader] = "1";
+        return Results.Redirect(path + http.Request.QueryString);
     }
 
     private static Task<IResult> Screen(string slug, HttpContext http, DisplayContentReader reader, CancellationToken ct) =>
@@ -78,10 +103,23 @@ internal static class DisplayScreenEndpoints
         if (basicPage is < 0 or >= DisplayLimits.MaximumPages) return Problem(400, DisplayErrorCodes.Invalid);
         // 404 and 503 pages on a basic screen refresh back to the basic screen (page 0).
         var retryUrl = basicPage is null ? null : BasicUrl(slug, 0);
+        var lastGood = http.RequestServices.GetService<DisplayLastGoodContent>();
+        var fromLastGood = false;
         DisplayContentReader.ContentResult result;
         try { result = await reader.ReadContentAsync(slug, null, ct); }
-        catch (Exception e) when (Dependency(e, http))
+        // Any failure, not only a dependency's: a public screen always falls back to its last good view.
+        catch (Exception e) when (!http.RequestAborted.IsCancellationRequested && lastGood?.Get(slug) is { } stale)
         {
+            // Public screens show stale data rather than an unavailable page; the next refresh tries Displays again.
+            http.RequestServices.GetService<ILoggerFactory>()?.CreateLogger(typeof(DisplayScreenEndpoints))
+                .LogWarning(e, "Displays read for screen {Slug} failed; rendering its last good content.", slug);
+            result = new(DisplayContentReader.Outcome.Ok, null, [], stale);
+            fromLastGood = true;
+        }
+        catch (Exception e) when (!http.RequestAborted.IsCancellationRequested)
+        {
+            http.RequestServices.GetService<ILoggerFactory>()?.CreateLogger(typeof(DisplayScreenEndpoints))
+                .LogWarning(e, "Displays read for screen {Slug} failed and no last good content is kept; rendering the retry page.", slug);
             return await Html(http, StatusCodes.Status503ServiceUnavailable, await Render<DisplayScreenMessage>(http, new()
             {
                 [nameof(DisplayScreenMessage.Language)] = BrowserLanguage(http),
@@ -91,7 +129,20 @@ internal static class DisplayScreenEndpoints
             }));
         }
         if (result.Outcome != DisplayContentReader.Outcome.Ok || result.Content is not { } content)
+        {
+            if (result.Outcome == DisplayContentReader.Outcome.NotFound) lastGood?.Forget(slug);
             return await NotFoundPage(http, retryUrl);
+        }
+        if (!fromLastGood) lastGood?.Store(content);
+        // Info screens off at the facility: a plain VeloTime page that checks back, so the TV recovers by itself.
+        if (content.IsInactive)
+            return await Html(http, StatusCodes.Status402PaymentRequired, await Render<DisplayScreenMessage>(http, new()
+            {
+                [nameof(DisplayScreenMessage.Language)] = content.Language,
+                [nameof(DisplayScreenMessage.Inactive)] = true,
+                [nameof(DisplayScreenMessage.RetrySeconds)] = Math.Max(InactiveRetrySeconds, content.RefreshSeconds),
+                [nameof(DisplayScreenMessage.RefreshUrl)] = retryUrl
+            }));
         var html = await Render<DisplayScreen>(http, basicPage is { } index
             ? new()
             {
@@ -120,11 +171,9 @@ internal static class DisplayScreenEndpoints
         return new(index, Math.Max(1, seconds), BasicUrl(content.Slug, next), now);
     }
 
-    /// <summary>A short relative path (old kiosk browsers), the slug percent-encoded: <c>/display/{slug}/basic</c> for
-    /// page 0, else <c>/display/{slug}/basic/{page}</c>.</summary>
-    internal static string BasicUrl(string slug, int page) =>
-        $"/display/{Uri.EscapeDataString(slug)}/basic" +
-        (page > 0 ? "/" + page.ToString(System.Globalization.CultureInfo.InvariantCulture) : "");
+    /// <summary>A short relative path (old kiosk browsers), the slug percent-encoded: <c>/d/{slug}/b</c> for
+    /// page 0, else <c>/d/{slug}/b/{page}</c>.</summary>
+    internal static string BasicUrl(string slug, int page) => DisplayScreenPaths.Basic(slug, page);
 
     private static async Task<IResult> Content(string slug, HttpContext http, DisplayContentReader reader, CancellationToken ct)
     {
@@ -158,6 +207,10 @@ internal static class DisplayScreenEndpoints
         if (result.Outcome == DisplayContentReader.Outcome.NotModified)
             return Results.StatusCode(StatusCodes.Status304NotModified);
         var content = result.Content!;
+        // Running screens poll frames: keep their content for a screen document reloaded during an outage.
+        http.RequestServices.GetService<DisplayLastGoodContent>()?.Store(content);
+        // A running screen whose facility was switched off reloads (display.js does so on this 402) onto the inactive page.
+        if (content.IsInactive) return Problem(StatusCodes.Status402PaymentRequired, DisplayErrorCodes.FacilityInactive);
         http.Response.Headers[VersionHeader] = content.Version.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var html = await Render<DisplayFrame>(http, new()
         {

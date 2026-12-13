@@ -2,7 +2,7 @@
 # ConnectionStrings__velotimedb, Export__Strava__ClientSecret and Export__Strava__WebhookVerifyToken.
 existingSecret: ""
 oidcAudience: ""
-# Rate limits and the upload queue assume one replica (docs/session-export-plan.md).
+# Strava rate-limit usage and the upload queue live in the export schema, so replicas share them.
 replicaCount: 1
 database:
   host: postgres-service
@@ -20,6 +20,10 @@ strava:
   # Secrets, used only by the chart-managed Secret.
   clientSecret: ""
   webhookVerifyToken: ""
+ports:
+- name: http
+  containerPort: 8080
+  protocol: TCP
 image:
   pullPolicy: IfNotPresent
 migration:
@@ -32,7 +36,7 @@ service:
 global:
   image:
     repository: ghcr.io/asbjorjo/
-    tag: 2.1.0-alpha.106
+    tag: 2.9.0-alpha.5
   oidcAudience: ""
   oidcAuthority: ""
   imagePullSecrets:

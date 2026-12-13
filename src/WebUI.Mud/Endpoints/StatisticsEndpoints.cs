@@ -10,24 +10,30 @@ internal static class StatisticsEndpoints
         endpoints.MapGet("/statistics/public/discovery", GetPublicDiscovery).AllowAnonymous();
         endpoints.MapGet("/statistics/public/results", GetPublicResults).AllowAnonymous();
         endpoints.MapGet("/statistics/hall-of-fame", GetHallOfFame).AllowAnonymous();
+        endpoints.MapGet("/statistics/hall-of-fame/categories", GetHallOfFameCategories).AllowAnonymous();
+        endpoints.MapGet("/statistics/lap-totals", GetLapTotals).AllowAnonymous();
 
         endpoints.MapGet("/statistics/best-results", async (IStatisticsService statistics, CancellationToken cancellationToken,
-            Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null) =>
+            Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, string? sport = null) =>
         {
             if (facilityId == Guid.Empty || (from.HasValue && to.HasValue && from >= to))
                 return Results.Problem(detail: "Provide a nonempty facility ID and a time range with from before to.", statusCode: 400);
+            if (sport is not null && !HallOfFameQuery.IsSportName(sport))
+                return Results.Problem(detail: "Select a sport such as TrackCycling.", statusCode: 400);
 
-            return Results.Ok(await statistics.GetBestResultsAsync(facilityId, from, to, cancellationToken));
+            return Results.Ok(await statistics.GetBestResultsAsync(facilityId, from, to, cancellationToken, sport));
         }).AllowAnonymous();
 
         endpoints.MapGet("/statistics/activity", async (HttpContext http, IStatisticsService statistics, CancellationToken cancellationToken,
-            DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? facilityId = null) =>
+            DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? facilityId = null, string? sport = null) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             if (from is not { } start || facilityId == Guid.Empty || (to.HasValue && start >= to))
                 return Results.Problem(detail: "Provide a start, a nonempty facility ID and a time range with from before to.", statusCode: 400);
+            if (sport is not null && !HallOfFameQuery.IsSportName(sport))
+                return Results.Problem(detail: "Select a sport such as TrackCycling.", statusCode: 400);
 
-            return Results.Ok(await statistics.GetActivityAsync(start, to, facilityId, cancellationToken));
+            return Results.Ok(await statistics.GetActivityAsync(start, to, facilityId, cancellationToken, sport));
         }).AllowAnonymous();
     }
 
@@ -43,6 +49,38 @@ internal static class StatisticsEndpoints
             return Results.ValidationProblem(errors);
         return await PublicResponse(http, async () =>
             Results.Ok(await statistics.GetHallOfFameAsync(request, cancellationToken)));
+    }
+
+    private static async Task<IResult> GetHallOfFameCategories(HttpContext http, IStatisticsService statistics,
+        CancellationToken cancellationToken)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        var values = http.Request.Query.ToDictionary(pair => pair.Key, pair => (string?)pair.Value[0]);
+        values["category"] = HallOfFameQuery.LapCategory;
+        if (http.Request.Query.Any(pair => pair.Value.Count != 1 || pair.Key is "category" or "gender" or "ageGroup") ||
+            !HallOfFameQuery.TryParse(values, out var request, out _))
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["query"] = ["Supply at most a sport and a facility ID, each once."] });
+        return await PublicResponse(http, async () =>
+            Results.Ok(await statistics.GetHallOfFameCategoriesAsync(request.FacilityId, request.Sport, cancellationToken)));
+    }
+
+    /// <summary>Today's lap count and distance ranking: the Statistics lap-totals query, optionally at one facility.</summary>
+    private static async Task<IResult> GetLapTotals(HttpContext http, IStatisticsService statistics,
+        CancellationToken cancellationToken)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        var duplicates = http.Request.Query.Where(pair => pair.Value.Count != 1)
+            .ToDictionary(pair => pair.Key, _ => new[] { "Supply each parameter exactly once." });
+        if (duplicates.Count != 0) return Results.ValidationProblem(duplicates);
+        var values = http.Request.Query.ToDictionary(pair => pair.Key, pair => (string?)pair.Value[0]);
+        PublicLapTotalsRequest? request;
+        Dictionary<string, string[]> errors;
+        var valid = values.Remove("facilityId", out var facilityId)
+            ? PublicFacilityStatisticsQuery.TryParseLapTotals(facilityId, values, out request, out errors)
+            : PublicFacilityStatisticsQuery.TryParseAllFacilityLapTotals(values, out request, out errors);
+        if (!valid) return Results.ValidationProblem(errors);
+        return await PublicResponse(http, async () =>
+            Results.Ok(await statistics.GetLapTotalsAsync(request!, cancellationToken)));
     }
 
     private static async Task<IResult> GetPublicDiscovery(HttpContext http, IStatisticsService statistics,
@@ -82,8 +120,8 @@ internal static class StatisticsEndpoints
             var status = exception.StatusCode is { } upstream ? (int)upstream : 502;
             status = status is 400 or 401 or 403 or 404 or 409 or 503 ? status : 502;
             http.RequestServices.GetRequiredService<ILoggerFactory>()
-                .CreateLogger("WebUI.PublicStatistics")
-                .LogWarning("Public statistics request failed for {Path}, status {Status}", http.Request.Path, status);
+                .CreateLogger("VeloTime.WebUI.PublicStatistics")
+                .LogWarning("Public statistics request failed for {Path}, status {Status}", http.Request.Path.ToString().Replace("\r", string.Empty).Replace("\n", string.Empty), status);
             return Results.Problem(statusCode: status, detail: status switch
             {
                 400 => "Select an available configuration and valid public statistics filters.",

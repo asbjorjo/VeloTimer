@@ -83,7 +83,7 @@ Statistics gets three anonymous endpoints under `/public/facilities/{facilityId}
 | --- | --- | --- |
 | `GET latest?itemId&limit` | Newest entries for the item across all its configurations at the facility: profile name, duration, speed (m/s), distance, end time, optional split durations | Splits come from Multi contributors; no split column for Simple items |
 | `GET leaderboard?itemId&from&to&limit` | Best entry per rider in the window, competition ranks (1, 1, 3), deterministic tie order (duration, end time, id) | Same ranking rules as Hall of Fame |
-| `GET lap-totals?from&to&limit&measure` | Valid entry count and summed `DistanceMetres` per rider for the facility's default lap item | Uses the default-lap flag from the multi-sport plan, falling back to the item named Lap until it lands |
+| `GET lap-totals?from&to&limit&measure` | Valid entry count and summed `DistanceMetres` per rider for the facility's lap item | The lap comes from the facility's layout (multi-sport plan, phase 1): the configuration from the layout's lap line to itself |
 
 All values are SI and UTC per AGENTS.md; the screen converts to km/h or pace. Limits cap at 50. Each endpoint gets PostgreSQL tests for ranking, ties, private riders and windows, and the OpenAPI document and contract file are regenerated in the same commit.
 
@@ -93,18 +93,31 @@ Displays caches each composed panel in the shared Valkey cache for `min(RefreshS
 
 Screens are static server-rendered pages with a small polling script, not interactive Blazor. A kiosk browser left on for weeks should not hold a WebSocket circuit that drops and shows a reconnect overlay.
 
-1. The screen opens `/display/{slug}` in WebUI. The page is excluded from interactive routing and has no app shell, notification bell or cookie banner; it uses `velotime.css`, the display's theme and language.
+1. The screen opens `/d/{slug}` in WebUI (short for TV on-screen keyboards; the earlier `/display/{slug}` redirects there). The page is excluded from interactive routing and has no app shell, notification bell or cookie banner; it uses `velotime.css`, the display's theme and language.
 2. `display.js` fetches the current page's HTML fragment from a WebUI BFF route every `RefreshSeconds`, with an ETag, and swaps it in only when it changed. It advances pages on their durations.
 3. WebUI asks the Displays API for the composed snapshot; Displays reads the cache or calls Statistics and Facilities.
 4. If a fetch fails, the screen keeps the last content and shows a small "offline since hh:mm" marker in the footer. It retries with backoff up to 60 s.
-5. The page reloads itself when the display's Version changes (an admin saved) and once a night, to pick up new releases. It also reloads on the frame route's own 404 (`displays.not_found`), never on another 404. Before any reload it probes `/display/{slug}` and reloads only on a 200 or a 404 carrying `X-VeloTime-Display: 1`, so a proxy or ingress error cannot leave a script-less error page on the screen; otherwise it keeps the content, shows offline and tries again later.
+5. The page reloads itself when the display's Version changes (an admin saved) and once a night, to pick up new releases. It also reloads on the frame route's own 404 (`displays.not_found`), never on another 404. Before any reload it probes `/d/{slug}` and reloads only on a 200 or a 404 carrying `X-VeloTime-Display: 1`, so a proxy or ingress error cannot leave a script-less error page on the screen; otherwise it keeps the content, shows offline and tries again later.
 
 **Basic screens** (added after phase 5, for kiosk browsers without JavaScript, as v1 used `<meta http-equiv="refresh">`):
-`/display/{slug}/basic` renders page 0 server-side with no script and a meta refresh to `/display/{slug}/basic/{n}`,
+`/d/{slug}/b` (earlier `/display/{slug}/basic`, which redirects) renders page 0 server-side with no script and a meta refresh to `/d/{slug}/b/{n}`,
 after that page's duration (several pages) or `RefreshSeconds` (one page). The clock is the render time and does not
 tick, and there is no offline marker. The screen CSS gives every container unit a viewport-unit fallback and a media
 query for portrait stacking, so browsers without container queries still scale the full-viewport screen. No API or data
 change; see the [README](../README.md#info-screens).
+
+A basic screen reloads the whole document on every page turn, so it has no previous content to keep. WebUI therefore
+keeps the last content each slug rendered (screen documents and frames, in process, 12 h, forgotten on a 404) and,
+when the Displays read fails or times out, renders that instead of the unavailable page; the next page turn tries
+Displays again. A slug WebUI never rendered still gets the unavailable page. The script screen document falls back the
+same way. Facilities visibility reads wait at most 2 s for Facilities once a snapshot is known, then use it, so a
+slow Facilities cannot hold Displays or Statistics past the screens' timeouts.
+
+**Asset caching.** Screen pages (including the 404, 402 and 503 pages) link the fingerprinted stylesheet and script
+URLs (`velotime.{hash}.css`) that MapStaticAssets serves as `immutable` for a year; the plain URLs are `no-cache` and
+would make every basic-screen page turn revalidate each file. The screen document itself stays `no-cache`, so a deploy
+brings in the new files. `StaticAssetUrls` resolves the URLs from the asset collection the Razor component endpoints
+carry, because `HtmlRenderer` has no `@Assets`.
 
 A disabled or unknown slug returns 404 with a plain VeloTime page. Every fetch records "last seen" per display in the cache, so admins can see that a screen is alive.
 

@@ -1,4 +1,5 @@
-@page "/sessions"
+@page "/me/sessions"
+@page "/coach/riders/{RiderId:guid}/sessions"
 @attribute [Authorize]
 @inherits PresentationComponentBase
 @using VeloTime.Module.Statistics.Interface.Data
@@ -25,7 +26,7 @@
             <MudSelectItem T="string" Value="@string.Empty">@L["HallOfFameAllFacilities"]</MudSelectItem>
             @foreach (var facility in _facilities)
             {
-                <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.Name</MudSelectItem>
+                <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.PickerName(L)</MudSelectItem>
             }
         </MudSelect>
     </FilterBar>
@@ -33,7 +34,7 @@
     {
         <div data-testid="coach-forbidden">
             <EmptyState Title="@L["CoachNoAccess"]" Message="@L["CoachNoAccessHelp"]" Icon="@Icons.Material.Outlined.Lock">
-                <Action><MudButton Href="sessions" Variant="Variant.Outlined">@L["MySessions"]</MudButton></Action>
+                <Action><MudButton Href="@RiderRoutes.Sessions" Variant="Variant.Outlined">@L["MySessions"]</MudButton></Action>
             </EmptyState>
         </div>
     }
@@ -47,7 +48,7 @@
     }
     else if (_sessions.Count == 0)
     {
-        <EmptyState Title="@L[_rider is null ? "MySessionsEmpty" : "CoachSessionsEmpty"]" Icon="@Icons.Material.Outlined.DirectionsBike" />
+        <EmptyState Title="@L[_rider is null ? Site.Key("MySessionsEmpty") : "CoachSessionsEmpty"]" Icon="@Icons.Material.Outlined.DirectionsBike" />
     }
     else
     {
@@ -111,7 +112,8 @@
 </MudContainer>
 
 @code {
-    [Parameter, SupplyParameterFromQuery(Name = RiderSessionRoutes.RiderQuery)] public string? RiderQuery { get; set; }
+    /// <summary>The coached rider under <c>/coach/riders/{RiderId}/...</c>, or null for the signed-in rider.</summary>
+    [Parameter] public Guid? RiderId { get; set; }
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private readonly CancellationTokenSource _lifetime = new();
@@ -133,16 +135,16 @@
 
     private string RiderName => _coached.FirstOrDefault(r => r.Id == _rider)?.Name ?? L["CoachRiderUnnamed"];
 
-    /// <summary>Loads on first render and again when <c>?rider=</c> changes (the coach switcher navigates).</summary>
+    /// <summary>Loads on first render and again when the rider in the path changes (the coach switcher navigates).</summary>
     protected override async Task OnParametersSetAsync()
     {
-        var rider = RiderSessionRoutes.ParseRider(RiderQuery);
+        var rider = RiderId;
         if (_loaded && rider == _rider) return;
         _rider = rider;
         if (!_loaded)
         {
             _loaded = true;
-            try { _facilities = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).OrderBy(f => f.Name, StringComparer.CurrentCulture).ToList(); }
+            try { _facilities = (await Facilities.GetVisibleFacilitiesAsync(_lifetime.Token)).OrderBy(f => f.Name, StringComparer.CurrentCulture).ToList(); }
             catch (HttpRequestException) { _facilities = []; } // Names are a convenience; the list still works.
             var coached = CoachedRiders.Ids(AuthenticationState is null ? null : (await AuthenticationState).User);
             if (coached.Count > 0 || _rider is not null)

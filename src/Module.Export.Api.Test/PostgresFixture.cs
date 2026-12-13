@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using VeloTime.Module.Export.Storage;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Export.Api.Test;
 
@@ -8,7 +9,7 @@ public sealed class PostgresFactAttribute : FactAttribute
 {
     public PostgresFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(PostgresFixture.ConfigurationKey)))
+        if (IntegrationEnvironment.IsMissing(PostgresFixture.ConfigurationKey))
             Skip = $"Requires {PostgresFixture.ConfigurationKey} (Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=...).";
     }
 }
@@ -25,7 +26,7 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        var configured = Environment.GetEnvironmentVariable(ConfigurationKey);
+        var configured = IntegrationEnvironment.Get(ConfigurationKey);
         if (string.IsNullOrWhiteSpace(configured)) return;
         var admin = new NpgsqlConnectionStringBuilder(configured) { Pooling = false };
         if (!string.Equals(admin.Database, "postgres", StringComparison.Ordinal))

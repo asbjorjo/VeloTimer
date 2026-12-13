@@ -7,7 +7,10 @@ data:
   services__module-statistics-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "statistics")}}
   services__module-timing-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "timing")}}
   services__module-displays-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "displays")}}
+  services__module-notifications-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "notifications")}}
   # Permission snapshots (Module.Common AdministrationAuthorization) resolve https+http://module-access-api.
   services__module-access-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "access")}}
+  # OpenAPI document and Swagger UI under /api/facilities (openapi/v1.json, swagger/). Off unless openApi.enabled.
+  OpenApi__Enabled: {{ .Values.openApi.enabled | default false | quote }}
   OIDC_AUDIENCE: {{ .Values.oidcAudience | default .Values.global.oidcAudience | quote }}
   {{- include "velotime.oidcConfig" . | nindent 2 }}

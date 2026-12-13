@@ -62,8 +62,8 @@ internal static class BffEndpoints
                     _ => StatusCodes.Status502BadGateway
                 };
                 http.RequestServices.GetRequiredService<ILoggerFactory>()
-                    .CreateLogger("WebUI.Bff").LogError("BFF request failed for {Path}: {ExceptionType}, status {Status}",
-                        http.Request.Path, exception.GetType().Name, status);
+                    .CreateLogger("VeloTime.WebUI.Bff").LogError("BFF request failed for {Path}: {ExceptionType}, status {Status}",
+                        http.Request.Path.ToString().Replace("\r", string.Empty).Replace("\n", string.Empty), exception.GetType().Name, status);
                 if (exception is Module.Profiles.Client.ApiException { StatusCode: StatusCodes.Status400BadRequest } profileError &&
                     !string.IsNullOrWhiteSpace(profileError.Response))
                 {
@@ -80,6 +80,9 @@ internal static class BffEndpoints
 
         api.MapGet("/facilities", async (IFacilityService service, CancellationToken cancellationToken) =>
             TypedResults.Ok((await service.GetFacilitiesAsync(cancellationToken)).ToArray())).AllowAnonymous();
+        // The facilities rider-facing pickers list: Website in effect, or all of them for platform admins.
+        api.MapGet("/facilities/visible", async (IFacilityService service, CancellationToken cancellationToken) =>
+            TypedResults.Ok((await service.GetVisibleFacilitiesAsync(cancellationToken)).ToArray())).AllowAnonymous();
         api.MapGet("/facilities/{facilityId:guid}/layouts", async (Guid facilityId,
             IFacilityService service, CancellationToken cancellationToken) =>
             TypedResults.Ok((await service.GetFacilityLayoutsAsync(facilityId, cancellationToken)).ToArray())).AllowAnonymous();
@@ -117,6 +120,8 @@ internal static class BffEndpoints
         api.MapInfrastructureAdministrationEndpoints();
         api.MapLoopHealthEndpoints();
         api.MapTranspondersSeenEndpoints();
+        api.MapDernyTransponderEndpoints();
+        api.MapFacilityActivityEndpoints();
         api.MapAdminLookupEndpoints();
 
         api.MapGet("/debug/auth/token", async (IAuthDebugService service, CancellationToken cancellationToken) =>
@@ -154,6 +159,17 @@ internal static class BffEndpoints
             request is null || request.FacilityId == Guid.Empty
                 ? Results.BadRequest()
                 : Results.Ok(new VeloTime.Module.Profiles.Interface.Data.HomeFacilityPreferenceDTO(
+                    await preferences.SaveAsync(request.FacilityId, cancellationToken))));
+
+        api.MapGet("/profile/preferences/admin-facility", async (IAdminFacilityService preferences, CancellationToken cancellationToken) =>
+            TypedResults.Ok(new VeloTime.Module.Profiles.Interface.Data.AdminFacilityPreferenceDTO(await preferences.GetAsync(cancellationToken))));
+        api.MapPut("/profile/preferences/admin-facility", async (
+            VeloTime.Module.Profiles.Interface.Data.UpdateAdminFacilityPreferenceRequest? request,
+            IAdminFacilityService preferences,
+            CancellationToken cancellationToken) =>
+            request is null || request.FacilityId == Guid.Empty
+                ? Results.BadRequest()
+                : Results.Ok(new VeloTime.Module.Profiles.Interface.Data.AdminFacilityPreferenceDTO(
                     await preferences.SaveAsync(request.FacilityId, cancellationToken))));
 
         api.MapGet("/profile/username", async (IProfileService service, CancellationToken cancellationToken) =>

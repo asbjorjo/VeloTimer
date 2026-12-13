@@ -18,7 +18,7 @@ namespace VeloTime.Module.Notifications.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("notifications")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -59,6 +59,10 @@ namespace VeloTime.Module.Notifications.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("english_title");
+
+                    b.Property<Guid?>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
 
                     b.Property<string>("NorwegianBokmalBody")
                         .IsRequired()
@@ -103,6 +107,9 @@ namespace VeloTime.Module.Notifications.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_notice");
+
+                    b.HasIndex("FacilityId")
+                        .HasDatabaseName("ix_notice_facility_id");
 
                     b.HasIndex("StartsAtUtc", "EndsAtUtc")
                         .HasDatabaseName("ix_notice_starts_at_utc_ends_at_utc");

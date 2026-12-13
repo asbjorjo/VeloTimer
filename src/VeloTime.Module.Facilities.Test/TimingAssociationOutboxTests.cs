@@ -18,6 +18,7 @@ using VeloTime.Module.Facilities.Interface.Messages;
 using VeloTime.Module.Facilities.Model;
 using VeloTime.Module.Facilities.Storage;
 using Assert = Xunit.Assert;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Facilities.Test;
 
@@ -25,7 +26,7 @@ public sealed class FacilitiesOutboxPostgreSqlFactAttribute : FactAttribute
 {
     public FacilitiesOutboxPostgreSqlFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION")))
+        if (IntegrationEnvironment.IsMissing("FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION"))
             Skip = "Set FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION (test-only Database=postgres, create/drop privileges).";
     }
 }
@@ -41,7 +42,7 @@ public sealed class TimingAssociationOutboxTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        adminConnection = Environment.GetEnvironmentVariable("FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION") ?? "";
+        adminConnection = IntegrationEnvironment.Get("FACILITIES_TEST_POSTGRES_ADMIN_CONNECTION") ?? "";
         if (string.IsNullOrWhiteSpace(adminConnection)) return;
         if (new NpgsqlConnectionStringBuilder(adminConnection).Database != "postgres")
             throw new InvalidOperationException("Outbox tests require a test-only admin connection with Database=postgres.");

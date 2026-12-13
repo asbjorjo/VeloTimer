@@ -121,6 +121,27 @@ public sealed class AccessCatalogTests
         Assert.False(Common.AdministrationAuthorization.RealmSnapshot(removedHumanRole).HasAny);
     }
 
+    [Fact]
+    public void HeldRolesFollowGrantsPerObject()
+    {
+        Assert.Equal([AccessRoles.FacilityAdmin, AccessRoles.FacilityDisplayAdmin, AccessRoles.FacilityTimingViewer],
+            AccessRoles.HeldBy(Build(Grant(AccessRoles.FacilityAdmin, AccessObjectTypes.Facility, Facility))));
+        Assert.Equal([AccessRoles.Coach], AccessRoles.HeldBy(Build(Grant(AccessRoles.Coach, AccessObjectTypes.Rider, Guid.NewGuid()))));
+        Assert.Equal([AccessRoles.PlatformAdmin, AccessRoles.StatisticsDefinitionsAdmin],
+            AccessRoles.HeldBy(new AccessSnapshotDTO { PlatformAdministrator = true }));
+        Assert.Equal([AccessRoles.StatisticsDefinitionsAdmin],
+            AccessRoles.HeldBy(Build(Grant(AccessRoles.StatisticsDefinitionsAdmin, AccessObjectTypes.Platform, null))));
+
+        // Permissions split across two facilities do not add up to a role on either.
+        var split = new AccessSnapshotDTO
+        {
+            Permissions = [new(AccessPermissions.TimingView, AccessObjectTypes.Facility, Facility),
+                new(AccessPermissions.TranspondersView, AccessObjectTypes.Facility, OtherFacility)]
+        };
+        Assert.Empty(AccessRoles.HeldBy(split));
+        Assert.Empty(AccessRoles.HeldBy(AccessSnapshotDTO.Empty(Guid.NewGuid())));
+    }
+
     private static ClaimsPrincipal Principal(string role) => new(new ClaimsIdentity(
         [new Claim("sub", Guid.NewGuid().ToString()), new Claim("realm_access", $$"""{"roles":["{{role}}"]}""")], "test"));
 

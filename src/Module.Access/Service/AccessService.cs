@@ -34,7 +34,10 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
     public static readonly TimeSpan InviteLifetime = TimeSpan.FromDays(7);
     private const int TokenBytes = 32;
 
-    private DateTime Now => time.GetUtcNow().UtcDateTime;
+    /// <summary>The current UTC time at PostgreSQL precision (1 µs), so responses carry the stored value.</summary>
+    private DateTime Now => Microseconds(time.GetUtcNow().UtcDateTime);
+
+    private static DateTime Microseconds(DateTime utc) => new(utc.Ticks - utc.Ticks % TimeSpan.TicksPerMicrosecond, DateTimeKind.Utc);
 
     /// <summary>The permissions <paramref name="userId"/> holds through live grants (realm roles are added by the caller's host).</summary>
     public async Task<AccessSnapshotDTO> SnapshotAsync(Guid userId, CancellationToken cancellationToken)
@@ -68,10 +71,17 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
     {
         AccessObjectTypes.Platform => actor.Snapshot.Has(AccessPermissions.AccessManage, AccessScope.Platform),
         AccessObjectTypes.Facility => objectId is { } facility && actor.Snapshot.Has(AccessPermissions.AccessManage, AccessScope.Facility(facility)),
-        // Only riders share their own data (decision 2: platform admins need an invite like anyone else).
+        // Only riders share their own data (decision 2). Platform admins may only coach themselves in, see IsAdminSelfCoach.
         AccessObjectTypes.Rider => objectId == actor.UserId,
         _ => false
     };
+
+    /// <summary>
+    /// A platform admin granting themselves the coach role on a rider: allowed on any rider without an invite, so admins
+    /// can test the coach views. The grant shows in the rider's coach list and history, and the rider can revoke it.
+    /// </summary>
+    public static bool IsAdminSelfCoach(AccessActor actor, AccessRoleDefinition role, Guid subject) =>
+        actor.IsPlatformAdministrator && role.Name == AccessRoles.Coach && subject == actor.UserId;
 
     /// <summary>Whether <paramref name="actor"/> may list the grants and invites on an object.</summary>
     public static bool CanView(AccessActor actor, string objectType, Guid? objectId) => objectType switch
@@ -120,12 +130,13 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
     public async Task<AccessGrantDTO> GrantAsync(AccessActor actor, CreateAccessGrantRequest request, CancellationToken cancellationToken)
     {
         var role = ValidateTarget(request.Role, request.ObjectType, request.ObjectId);
-        // Direct grants by user id are for platform admins (decision 3); everyone else uses invites.
-        if (!actor.IsPlatformAdministrator || !CanManage(actor, role, request.ObjectId)) throw Forbidden();
+        // Anyone who manages the object may grant directly to an existing user, like an invite (decision 3). Platform
+        // admins may also make themselves coach of any rider without the rider's consent (testing); never someone else.
+        if (!CanManage(actor, role, request.ObjectId) && !IsAdminSelfCoach(actor, role, request.UserId)) throw Forbidden();
         if (request.UserId == Guid.Empty) throw new AccessException(AccessProblemCodes.ScopeMismatch, 400, "A user id is required.");
         if (role.ObjectType == AccessObjectTypes.Rider && request.UserId == request.ObjectId)
             throw new AccessException(AccessProblemCodes.ScopeMismatch, 400, "Riders always see their own data.");
-        var expires = request.ExpiresAt?.UtcDateTime;
+        var expires = request.ExpiresAt is { } requested ? Microseconds(requested.UtcDateTime) : (DateTime?)null;
         if (expires is { } end && end <= Now) throw new AccessException(AccessProblemCodes.ScopeMismatch, 400, "The end date is in the past.");
         var name = string.IsNullOrWhiteSpace(request.SubjectName) ? null : request.SubjectName.Trim();
         if (name?.Length > AccessGrantLimits.SubjectNameMaxLength)
@@ -257,9 +268,26 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
                     AuditOrder.InviteEnded));
             }
         }
+        // A rider's own object also records their personal access tokens: created, revoked and last used.
+        if (objectType == AccessObjectTypes.Rider && objectId is { } owner)
+        {
+            var tokens = db.PersonalTokens.AsNoTracking().Where(t => t.UserId == owner);
+            var tokenRows = (await tokens.OrderByDescending(t => t.CreatedAt).Take(limit).ToListAsync(cancellationToken))
+                .Concat(await tokens.Where(t => t.RevokedAt != null).OrderByDescending(t => t.RevokedAt).Take(limit).ToListAsync(cancellationToken))
+                .Concat(await tokens.Where(t => t.LastUsedAt != null).OrderByDescending(t => t.LastUsedAt).Take(limit).ToListAsync(cancellationToken))
+                .DistinctBy(t => t.Id).ToList();
+            foreach (var token in tokenRows)
+            {
+                AccessAuditEventDTO Event(DateTime at, string kind) => new(Utc(at), kind, token.Scopes, objectType, owner, owner, null, null,
+                    null, null, token.Id, token.Name);
+                events.Add((Event(token.CreatedAt, AccessAuditKinds.TokenCreated), AuditOrder.InviteCreated));
+                if (token.LastUsedAt is { } usedAt) events.Add((Event(usedAt, AccessAuditKinds.TokenUsed), AuditOrder.Granted));
+                if (token.RevokedAt is { } revokedAt) events.Add((Event(revokedAt, AccessAuditKinds.TokenRevoked), AuditOrder.Ended));
+            }
+        }
         // Newest first; at the same instant the later step of a flow comes first (an end, then the grant, then the invite step).
         return events.OrderByDescending(e => e.Event.At).ThenByDescending(e => e.Order)
-            .ThenBy(e => e.Event.GrantId ?? e.Event.InviteId).Take(limit).Select(e => e.Event).ToList();
+            .ThenBy(e => e.Event.GrantId ?? e.Event.InviteId ?? e.Event.TokenId).Take(limit).Select(e => e.Event).ToList();
     }
 
     /// <summary>The order of audit events that share a timestamp, earliest step first.</summary>
@@ -289,7 +317,7 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
         var role = ValidateTarget(request.Role, request.ObjectType, request.ObjectId);
         if (!CanManage(actor, role, request.ObjectId)) throw Forbidden();
         var now = Now;
-        var grantExpires = request.GrantExpiresAt?.UtcDateTime;
+        var grantExpires = request.GrantExpiresAt is { } requested ? Microseconds(requested.UtcDateTime) : (DateTime?)null;
         if (grantExpires is { } end && end <= now) throw new AccessException(AccessProblemCodes.ScopeMismatch, 400, "The end date is in the past.");
 
         var token = Base64Url(RandomNumberGenerator.GetBytes(TokenBytes));

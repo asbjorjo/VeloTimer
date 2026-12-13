@@ -2,6 +2,7 @@
 @inject NotificationsState State
 @inject PersistentComponentState Persistent
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
 @implements IAsyncDisposable
 
 @code {
@@ -23,6 +24,8 @@
             return Task.CompletedTask;
         }, RenderMode.InteractiveAuto);
 
+        // The page's facility comes from its URL, so the prerendered list already holds its notices.
+        State.SetPageFacility(NotificationPageFacility.From(Navigation.Uri));
         if (State.Loaded) return;
         if (Persistent.TryTakeFromJson<ActiveNotificationsDTO>(Key, out var seeded) && seeded is not null)
         {
@@ -38,6 +41,7 @@
     {
         if (!firstRender) return;
         State.Start();
+        Navigation.LocationChanged += LocationChanged;
         try
         {
             _self = DotNetObjectReference.Create(this);
@@ -48,11 +52,27 @@
     }
 
     [JSInvokable]
-    public void Visible() => State.RefreshSoon();
+    public void Visible()
+    {
+        State.SetPageVisible(true);
+        State.RefreshSoon();
+    }
+
+    [JSInvokable]
+    public void Hidden() => State.SetPageVisible(false);
+
+    // Moving to another page settles notices seen on this one: they leave the banner and the badge. A page about another
+    // facility reads the list again with that facility's notices.
+    private void LocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
+    {
+        State.SettleSeen();
+        State.SetPageFacility(NotificationPageFacility.From(args.Location));
+    }
 
     public async ValueTask DisposeAsync()
     {
         _persisting.Dispose();
+        Navigation.LocationChanged -= LocationChanged;
         try
         {
             if (_watch is not null) { await _watch.InvokeVoidAsync("dispose"); await _watch.DisposeAsync(); }

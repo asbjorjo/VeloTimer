@@ -10,6 +10,7 @@ namespace VeloTime.Module.Facilities.Api;
 public interface ICourseConfigEventPublisher
 {
     Task EnqueueAsync(CourseConfigChangedV1 message, CancellationToken cancellationToken = default);
+    Task EnqueueAsync(FacilitySportChangedV1 message, CancellationToken cancellationToken = default);
 }
 
 internal sealed class CourseConfigEventPublisher(FacilityDbContext storage, IMessageBus bus)
@@ -17,13 +18,38 @@ internal sealed class CourseConfigEventPublisher(FacilityDbContext storage, IMes
 {
     public Task EnqueueAsync(CourseConfigChangedV1 message, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!storage.Database.IsNpgsql() || storage.Database.CurrentTransaction is null)
-            throw new InvalidOperationException("Facilities events require an active PostgreSQL FacilityDbContext transaction.");
-
+        RequireTransaction(cancellationToken);
         // Serialization and outbox insertion happen now on this scope's FacilityDbContext
         // connection/transaction. Never regenerate IDs or snapshots in a dispatch callback.
         return bus.Publish(Prepare(message), cancellationToken: cancellationToken);
+    }
+
+    public Task EnqueueAsync(FacilitySportChangedV1 message, CancellationToken cancellationToken = default)
+    {
+        RequireTransaction(cancellationToken);
+        return bus.Publish(Prepare(message), cancellationToken: cancellationToken);
+    }
+
+    private void RequireTransaction(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!storage.Database.IsNpgsql() || storage.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Facilities events require an active PostgreSQL FacilityDbContext transaction.");
+    }
+
+    internal static FacilitySportChangedV1 Prepare(FacilitySportChangedV1 message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        if (message.EventId == Guid.Empty || message.ChangeId == Guid.Empty || message.FacilityId == Guid.Empty)
+            throw new ArgumentException("EventId, ChangeId and FacilityId must be non-empty.", nameof(message));
+        if (message.AffectedFromUtc is { } from && message.AffectedToUtc is { } to && from >= to)
+            throw new ArgumentException("The affected interval must not be empty.", nameof(message));
+        return message with
+        {
+            OccurredAtUtc = message.OccurredAtUtc.ToUniversalTime(),
+            AffectedFromUtc = message.AffectedFromUtc?.ToUniversalTime(),
+            AffectedToUtc = message.AffectedToUtc?.ToUniversalTime()
+        };
     }
 
     internal static CourseConfigChangedV1 Prepare(CourseConfigChangedV1 message)

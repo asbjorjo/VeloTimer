@@ -71,7 +71,7 @@ public sealed class TransponderOwnerRenderingTests
         });
 
         Assert.Contains("HT-24422", html);
-        Assert.Contains($"href=\"/transponders/{transponderId}\"", html);
+        Assert.Contains(administration ? $"href=\"/admin/timing/transponders/{transponderId:D}\"" : $"href=\"/me/transponders/{transponderId:D}\"", html);
         Assert.Contains("MYLAPS ProChip", html);
         if (administration)
         {

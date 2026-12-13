@@ -1,4 +1,4 @@
-<Project Sdk="Aspire.AppHost.Sdk/13.6.3">
+<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <UserSecretsId>103fca41-9f30-4779-8f62-678337e4f92c</UserSecretsId>
-	<Version>2.1.0-alpha.106</Version>
+	<Version>2.9.0-alpha.5</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,7 +20,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Agent.Legacy\VeloTime.Agent.Legacy.csproj" />
     <ProjectReference Include="..\Bootstrap\VeloTime.Bootstrap.csproj" />
     <ProjectReference Include="..\MessageBus.Topology\VeloTime.MessageBus.Topology.csproj" />
     <ProjectReference Include="..\Module.Facilities.Api\VeloTime.Module.Facilities.Api.csproj" />
@@ -43,6 +42,8 @@
     <ProjectReference Include="..\Module.Timing.Migration\VeloTime.Module.Timing.Migration.csproj" />
     <ProjectReference Include="..\Module.Timing.Processor\VeloTime.Module.Timing.Processor.csproj" />
     <ProjectReference Include="..\Users.Migration\VeloTime.Users.Migration.csproj" />
+    <!-- Built so the local Keycloak container can mount the VeloTime theme (src/Keycloak.Theme/bin/themes). -->
+    <ProjectReference Include="..\Keycloak.Theme\VeloTime.Keycloak.Theme.csproj" ReferenceOutputAssembly="false" IsAspireProjectResource="false" />
     <ProjectReference Include="..\WebUI.Mud\VeloTime.WebUI.Mud.csproj" />
   </ItemGroup>
 

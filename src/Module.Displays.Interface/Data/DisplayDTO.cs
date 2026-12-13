@@ -1,6 +1,9 @@
 namespace VeloTime.Module.Displays.Interface.Data;
 
-/// <summary>Top bar. Asset ids reference <see cref="DisplayAssetDTO"/>; a title asset replaces the title text.</summary>
+/// <summary>
+/// Top bar. Asset ids reference <see cref="DisplayAssetDTO"/>; a title asset replaces the title text. Style sets the
+/// bar's background independent of the display theme.
+/// </summary>
 public sealed record DisplayHeaderDTO(
     bool Enabled = true,
     Guid? LeftAssetId = null,
@@ -8,14 +11,19 @@ public sealed record DisplayHeaderDTO(
     Guid? TitleAssetId = null,
     string? Subtitle = null,
     Guid? RightAssetId = null,
-    bool ShowClock = false);
+    bool ShowClock = false,
+    DisplayBarStyle Style = DisplayBarStyle.Standard);
 
+/// <summary>ShowNotices shows the facility's active notices in the footer, in place of its text (and as a bar of its own
+/// when the footer is off).</summary>
 public sealed record DisplayFooterDTO(
     bool Enabled = true,
     string? Text = null,
     IReadOnlyList<Guid>? SponsorAssetIds = null,
     bool ShowUpdatedTime = true,
-    bool ShowVeloTimeMark = true);
+    bool ShowVeloTimeMark = true,
+    DisplayBarStyle Style = DisplayBarStyle.Standard,
+    bool ShowNotices = true);
 
 /// <summary>
 /// A period resolved at request time in the display's time zone. <c>Days</c> is used only by <c>lastNDays</c>;
@@ -28,8 +36,18 @@ public sealed record DisplayPeriodDTO(
     DateTimeOffset? ToUtc = null);
 
 /// <summary>
+/// Shows only results better (a shorter time) or worse (a longer time) than <c>Seconds</c>, e.g. 200 m results better
+/// than 12 s. On a leaderboard it applies to each rider's best in the period.
+/// </summary>
+public sealed record DisplayThresholdDTO(DisplayThresholdDirection Direction, double Seconds);
+
+/// <summary>
 /// Kind-specific panel settings. Fields that do not apply to the panel's kind are cleared on save; missing optional
-/// fields get the kind's defaults. See api/displays-contract.md for the per-kind table.
+/// fields get the kind's defaults. See api/displays-contract.md for the per-kind table. HideTitle applies to every
+/// kind: true hides the panel's title bar (title and period) on the screen; false is stored as null.
+/// ExcludeDernyPaced (latest results and leaderboards): true leaves out times ridden while a derny was on track, so a
+/// leaderboard ranks each rider's best unpaced time; false is stored as null.
+/// HideBestOfDay (latest results): true stops marking the day's best time; false is stored as null.
 /// </summary>
 public sealed record DisplayPanelSettingsDTO(
     Guid? ItemId = null,
@@ -41,7 +59,11 @@ public sealed record DisplayPanelSettingsDTO(
     string? Text = null,
     Guid? AssetId = null,
     DisplayImageFit? Fit = null,
-    int? HighlightSeconds = null);
+    int? HighlightSeconds = null,
+    DisplayThresholdDTO? Threshold = null,
+    bool? HideTitle = null,
+    bool? ExcludeDernyPaced = null,
+    bool? HideBestOfDay = null);
 
 /// <summary>Slot is zero-based and below the page layout's slot count.</summary>
 public sealed record DisplayPanelDTO(

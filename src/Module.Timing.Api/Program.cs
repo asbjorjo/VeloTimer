@@ -24,11 +24,15 @@ builder.Services.AddScoped<VeloTime.Module.Timing.Service.TimingAdministrationSe
 // Reprocessing rejected passings records facts through the same path as the processor, writing to the shared outbox.
 builder.Services.AddScoped<VeloTime.Module.Timing.Service.IAgentService, VeloTime.Module.Timing.Service.AgentService>();
 builder.Services.AddScoped<VeloTime.Module.Timing.Service.RejectedPassingService>();
+// Agent enrollment and Service Bus tokens (docs/agent-onboarding-plan.md, section 3).
+builder.Services.AddSingleton<VeloTime.Module.Timing.Service.AgentTokenIssuer>();
+builder.Services.AddAgentEndpointRateLimits(builder.Configuration);
 
 var app = builder.Build();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.MapDefaultEndpoints();
 app.MapTimingEndpoints();
 

@@ -9,6 +9,8 @@ public class Installation {
     /// </summary>
     public Guid Facility { get; set; } = Guid.Empty;
     public required string AgentId { get; set; }
+    /// <summary>Onboarding state of the agent (docs/agent-onboarding-plan.md).</summary>
+    public AgentStatus AgentStatus { get; set; } = AgentStatus.Pending;
     public TimingSystem TimingSystem { get; set; } = TimingSystem.Unknown;
     public string Description { get; set; } = string.Empty;
     public DateTime? LastSeen { get; set; }
@@ -21,6 +23,8 @@ public class Installation {
     public int? ControlProtocolVersion { get; set; }
     /// <summary>The capabilities from the latest report. Only the latest report is kept.</summary>
     public List<AgentCapabilityEntry> AgentCapabilities { get; set; } = [];
+    /// <summary>The configuration schema the agent last reported (docs/agent-remote-configuration-plan.md); null before it reported one.</summary>
+    public Guid? ConfigurationSchemaId { get; set; }
     public List<TimingPoint> TimingPoints { get; init; } = new List<TimingPoint>();
     public List<InstallationFacilityAssignment> FacilityAssignments { get; init; } = [];
 }

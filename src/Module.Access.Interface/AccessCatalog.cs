@@ -30,14 +30,26 @@ public static class AccessPermissions
     public const string StatisticsRecompute = "statistics.recompute";
     public const string NotificationsManage = "notifications.manage";
     public const string RiderView = "rider.view";
+    /// <summary>Switch a facility's paid features on or off (docs/facility-subscription-plan.md). Platform admins only.</summary>
+    public const string FacilitySubscriptionManage = "facility.subscription.manage";
 
     /// <summary>Service clients only (Statistics processor ownership lookups).</summary>
     public const string TimingOwnershipRead = "timing.ownership.read";
 
+    /// <summary>Service clients only: send a notice to one user (Statistics processor transponder battery warnings).</summary>
+    public const string NotificationsSend = "notifications.send";
+
     public static readonly IReadOnlyList<string> All =
     [
         AccessManage, FacilityManage, DisplaysManage, TimingView, TimingManage, TranspondersView, EntriesModerate,
-        StatisticsDefinitionsManage, StatisticsRecompute, NotificationsManage, RiderView, TimingOwnershipRead
+        StatisticsDefinitionsManage, StatisticsRecompute, NotificationsManage, RiderView, TimingOwnershipRead, FacilitySubscriptionManage,
+        NotificationsSend
+    ];
+
+    /// <summary>The permissions the facility roles grant on a facility; any of them opens the admin Overview.</summary>
+    public static readonly string[] FacilityScoped =
+    [
+        FacilityManage, DisplaysManage, TimingView, TimingManage, TranspondersView, EntriesModerate, AccessManage, NotificationsManage
     ];
 }
 
@@ -66,7 +78,7 @@ public static class AccessRoles
         [
             AccessPermissions.FacilityManage, AccessPermissions.DisplaysManage, AccessPermissions.TimingView,
             AccessPermissions.TimingManage, AccessPermissions.TranspondersView, AccessPermissions.EntriesModerate,
-            AccessPermissions.AccessManage
+            AccessPermissions.AccessManage, AccessPermissions.NotificationsManage
         ]),
         new(FacilityDisplayAdmin, AccessObjectTypes.Facility, [AccessPermissions.DisplaysManage]),
         new(FacilityTimingViewer, AccessObjectTypes.Facility, [AccessPermissions.TimingView, AccessPermissions.TranspondersView]),
@@ -77,6 +89,24 @@ public static class AccessRoles
 
     public static AccessRoleDefinition? Find(string? name) =>
         name is not null && ByName.TryGetValue(name, out var role) ? role : null;
+
+    /// <summary>
+    /// The catalogue roles a snapshot amounts to: a role is held when one object of the role's scope type carries every
+    /// permission of the role (a grant of a broader role counts, so a facility admin also holds facility-display-admin).
+    /// The break-glass platform admin holds every platform role. Notices addressed to a role use this.
+    /// </summary>
+    public static IReadOnlyList<string> HeldBy(AccessSnapshotDTO snapshot)
+    {
+        var held = new List<string>();
+        foreach (var role in All)
+        {
+            if (snapshot.PlatformAdministrator && role.ObjectType == AccessObjectTypes.Platform) { held.Add(role.Name); continue; }
+            var objects = snapshot.Permissions.Where(entry => entry.ObjectType == role.ObjectType)
+                .GroupBy(entry => entry.ObjectId, entry => entry.Permission);
+            if (objects.Any(permissions => role.Permissions.All(permissions.Contains))) held.Add(role.Name);
+        }
+        return held;
+    }
 }
 
 /// <summary>
@@ -92,7 +122,7 @@ public static class AccessRealmRoles
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ServicePermissions =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
-            [StatisticsProcessor] = [AccessPermissions.TimingOwnershipRead],
+            [StatisticsProcessor] = [AccessPermissions.TimingOwnershipRead, AccessPermissions.NotificationsSend],
             [UsersMigration] = [AccessPermissions.TimingManage, AccessPermissions.StatisticsDefinitionsManage],
         };
 }

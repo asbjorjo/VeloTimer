@@ -55,14 +55,15 @@ public sealed class PassingReplayRequestService(TimingDbContext storage, IMessag
         if (messageBus is null) throw new InvalidOperationException("Messaging is required to send agent commands.");
         var installation = await storage.Set<Installation>().AsNoTracking()
             .SingleOrDefaultAsync(i => i.Id == installationId, cancellationToken) ?? throw new KeyNotFoundException();
-        var from = AsUtc(request.FromUtc);
-        var to = AsUtc(request.ToUtc);
+        // PostgreSQL keeps microseconds; the command must carry the stored range and expiry.
+        var from = PassingTime.Normalize(request.FromUtc);
+        var to = PassingTime.Normalize(request.ToUtc);
         var loops = (request.LoopIds ?? []).Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l.Trim()).Distinct().ToList();
         var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
         if (note is { Length: > 500 }) throw new PassingReplayValidationException(PassingReplayValidationReasons.NoteTooLong);
         Validate(installation, request.Mode, from, to, loops);
 
-        var now = _time.GetUtcNow().UtcDateTime;
+        var now = PassingTime.Normalize(_time.GetUtcNow().UtcDateTime);
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
         // One replay per agent at a time; the agent enforces it too, this just answers sooner. A replay of a long
         // history can run for hours past its command's expiry, so a running one counts while it keeps reporting.
@@ -148,7 +149,7 @@ public sealed class PassingReplayRequestService(TimingDbContext storage, IMessag
         if (!Enum.TryParse<PassingReplayRequestState>(status.State, out var state) || state is PassingReplayRequestState.Pending
             or PassingReplayRequestState.Expired)
             throw new InvalidOperationException($"Unknown passing replay state '{status.State}'.");
-        var reportedAt = AsUtc(status.ReportedAtUtc);
+        var reportedAt = PassingTime.Normalize(status.ReportedAtUtc);
         if (replay.StatusReportedAt is { } last && reportedAt < last) return false;
         if (IsFinished(replay.State) && !IsFinished(state)) return false;
 
@@ -158,8 +159,20 @@ public sealed class PassingReplayRequestService(TimingDbContext storage, IMessag
         replay.Published = status.Published;
         replay.NewInAgentStore = status.NewInAgentStore;
         replay.AgentRejected = status.Rejected;
+        // An agent that predates reject reasons sends none; keep what it last reported.
+        if (status.RejectReasons is { } reasons)
+            replay.AgentRejectReasons = reasons
+                .Where(r => r.Count > 0 && !string.IsNullOrWhiteSpace(r.Reason))
+                .OrderByDescending(r => r.Count)
+                .Take(PassingReplayRejectReasonV1.MaxReasons)
+                .Select(r => new PassingReplayRejectReason
+                {
+                    Reason = r.Reason.Length <= PassingReplayRejectReasonV1.MaxReasonLength ? r.Reason : r.Reason[..PassingReplayRejectReasonV1.MaxReasonLength],
+                    Count = r.Count
+                })
+                .ToList();
         replay.Reason = status.Reason;
-        replay.UpdatedAt = _time.GetUtcNow().UtcDateTime;
+        replay.UpdatedAt = PassingTime.Normalize(_time.GetUtcNow().UtcDateTime);
         await storage.SaveChangesAsync(cancellationToken);
         return true;
     }
@@ -170,7 +183,7 @@ public sealed class PassingReplayRequestService(TimingDbContext storage, IMessag
     /// <summary>Marks requests the agent never answered before the command expired. Returns how many.</summary>
     public async Task<int> ExpireUnansweredAsync(CancellationToken cancellationToken)
     {
-        var now = _time.GetUtcNow().UtcDateTime;
+        var now = PassingTime.Normalize(_time.GetUtcNow().UtcDateTime);
         return await storage.Set<PassingReplayRequest>()
             .Where(r => r.State == PassingReplayRequestState.Pending && r.ExpiresAt <= now)
             .ExecuteUpdateAsync(set => set
@@ -194,11 +207,4 @@ public sealed class PassingReplayRequestService(TimingDbContext storage, IMessag
             _ => query.ExecuteUpdateAsync(s => s.SetProperty(r => r.Rejected, r => r.Rejected + 1), cancellationToken)
         };
     }
-
-    private static DateTime AsUtc(DateTime value) => value.Kind switch
-    {
-        DateTimeKind.Utc => value,
-        DateTimeKind.Local => value.ToUniversalTime(),
-        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
-    };
 }

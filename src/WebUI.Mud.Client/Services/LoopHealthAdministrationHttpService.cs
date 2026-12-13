@@ -7,8 +7,9 @@ public sealed class LoopHealthAdministrationHttpService(HttpClient httpClient) :
 {
     private readonly AdministrationHttpClient client = new(httpClient);
 
-    public async Task<Timing.LoopHealthOverview> GetOverviewAsync(CancellationToken cancellationToken = default) =>
-        await client.SendAsync<Timing.LoopHealthOverview>(HttpMethod.Get, "api/admin/timing/loop-health", null, cancellationToken)
+    public async Task<Timing.LoopHealthOverview> GetOverviewAsync(CancellationToken cancellationToken = default, Guid? facilityId = null) =>
+        await client.SendAsync<Timing.LoopHealthOverview>(HttpMethod.Get,
+            facilityId is { } facility ? $"api/admin/timing/loop-health?facilityId={facility}" : "api/admin/timing/loop-health", null, cancellationToken)
         ?? throw new HttpRequestException("The loop health overview is missing.");
 
     public async Task<Timing.LoopHealthSeries> GetSeriesAsync(Guid installationId, DateTimeOffset fromUtc, DateTimeOffset toUtc, string bucket,

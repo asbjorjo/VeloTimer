@@ -13,13 +13,23 @@ public static class InstallationMapper
             Id = installation.Id,
             FacilityId = installation.Facility,
             AgentId = installation.AgentId,
+            AgentStatus = installation.AgentStatus.ToString(),
             LastSeen = installation.LastSeen,
             TimingPoints = [.. installation.TimingPoints.Select(tp => tp.ToDto())],
             TimingSystem = installation.TimingSystem.ToDto(),
             Description = installation.Description,
+            AgentType = installation.AgentType,
             Capabilities = installation.ToCapabilitiesDto()
         };
     }
+
+    public static EnrollmentCodeDTO ToDto(this Service.IssuedEnrollmentCode issued) => new()
+    {
+        AgentId = issued.AgentId,
+        Code = issued.Code,
+        ExpiresAtUtc = issued.ExpiresAtUtc,
+        ApiUrl = issued.ApiUrl?.AbsoluteUri
+    };
 
     /// <summary>The latest agent capability report, or null when the agent never sent one.</summary>
     public static AgentCapabilitiesDTO? ToCapabilitiesDto(this Installation installation) =>
@@ -80,6 +90,7 @@ public static class PassingReplayRequestMapper
         Published = replay.Published,
         NewInAgentStore = replay.NewInAgentStore,
         AgentRejected = replay.AgentRejected,
+        AgentRejectReasons = [.. replay.AgentRejectReasons.Select(r => new PassingReplayRejectReasonDTO { Reason = r.Reason, Count = r.Count })],
         Recorded = replay.Recorded,
         Duplicate = replay.Duplicate,
         Conflict = replay.Conflict,

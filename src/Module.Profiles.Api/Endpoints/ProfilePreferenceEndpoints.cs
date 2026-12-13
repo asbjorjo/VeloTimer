@@ -12,6 +12,8 @@ namespace VeloTime.Module.Profiles.Api.Endpoints;
 
 internal static class ProfilePreferenceEndpoints
 {
+    // Under the VeloTime prefix so production keeps these at Information while third-party categories log warnings only.
+    private const string LogCategory = "VeloTime.Module.Profiles.Api.ProfilePreferences";
     private static readonly IReadOnlyList<TimeZoneOptionDTO> TimeZones = CreateTimeZoneCatalogue();
     private static readonly HashSet<string> TimeZoneIds = TimeZones.Select(zone => zone.Id).ToHashSet(StringComparer.Ordinal);
 
@@ -63,6 +65,19 @@ internal static class ProfilePreferenceEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
+        endpoints.MapGet(ProfilePreferenceRoutes.AdminFacility, GetAdminFacility)
+            .RequireAuthorization()
+            .WithName("GetAdminFacilityPreference")
+            .WithSummary("Get the facility the authenticated user's admin Overview opened last; null when none is saved")
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        endpoints.MapPut(ProfilePreferenceRoutes.AdminFacility, UpdateAdminFacility)
+            .RequireAuthorization()
+            .WithName("UpdateAdminFacilityPreference")
+            .WithSummary("Save or clear (null) the facility the authenticated user's admin Overview opens")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
         endpoints.MapGet(ProfilePreferenceRoutes.SupportedTimeZoneCatalogue, GetTimeZones)
             .RequireAuthorization()
             .WithName("GetSupportedTimeZones")
@@ -94,7 +109,7 @@ internal static class ProfilePreferenceEndpoints
         ILanguagePreferenceService preferences,
         HybridCache cache,
         ICacheInvalidationOperations invalidation,
-        ILogger<Program> logger,
+        ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         if (!TryGetIdentity(user, out var issuer, out var subject))
@@ -112,7 +127,7 @@ internal static class ProfilePreferenceEndpoints
 
         var preference = await preferences.UpdateAsync(issuer, subject, request!.Language, cancellationToken);
         await ProfilePreferenceCache.InvalidateAsync(
-            cache, invalidation, logger, ProfilePreferenceCache.LanguagePreferenceKey(issuer, subject),
+            cache, invalidation, loggerFactory.CreateLogger(LogCategory), ProfilePreferenceCache.LanguagePreferenceKey(issuer, subject),
             nameof(UpdateLanguagePreference));
         return TypedResults.Ok(preference);
     }
@@ -142,7 +157,7 @@ internal static class ProfilePreferenceEndpoints
         DisplayPreferenceService preferences,
         HybridCache cache,
         ICacheInvalidationOperations invalidation,
-        ILogger<Program> logger,
+        ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         if (!TryGetIdentity(user, out var issuer, out var subject))
@@ -167,7 +182,7 @@ internal static class ProfilePreferenceEndpoints
         }
 
         await ProfilePreferenceCache.InvalidateAsync(
-            cache, invalidation, logger, ProfilePreferenceCache.DisplayPreferenceKey(issuer, subject),
+            cache, invalidation, loggerFactory.CreateLogger(LogCategory), ProfilePreferenceCache.DisplayPreferenceKey(issuer, subject),
             nameof(UpdateDisplayPreference));
         return TypedResults.Ok(preference);
     }
@@ -178,7 +193,7 @@ internal static class ProfilePreferenceEndpoints
         DisplayPreferenceService preferences,
         HybridCache cache,
         ICacheInvalidationOperations invalidation,
-        ILogger<Program> logger,
+        ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         if (!TryGetIdentity(user, out var issuer, out var subject))
@@ -194,7 +209,7 @@ internal static class ProfilePreferenceEndpoints
 
         var preference = await preferences.SetThemeModeAsync(issuer, subject, request!.ThemeMode, cancellationToken);
         await ProfilePreferenceCache.InvalidateAsync(
-            cache, invalidation, logger, ProfilePreferenceCache.DisplayPreferenceKey(issuer, subject),
+            cache, invalidation, loggerFactory.CreateLogger(LogCategory), ProfilePreferenceCache.DisplayPreferenceKey(issuer, subject),
             nameof(UpdateThemeMode));
         return TypedResults.Ok(preference);
     }
@@ -296,6 +311,28 @@ internal static class ProfilePreferenceEndpoints
             return InvalidIdentity();
         if (request is null || request.FacilityId == Guid.Empty)
             return PreferenceProblem("Invalid home facility", "Home facility must be a non-empty facility ID, or null to clear it.",
+                ProfilePreferenceErrorCodes.InvalidFacility);
+        return TypedResults.Ok(await preferences.SetAsync(issuer, subject, request.FacilityId, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<AdminFacilityPreferenceDTO>, ProblemHttpResult>> GetAdminFacility(
+        ClaimsPrincipal user, AdminFacilityPreferenceService preferences, CancellationToken cancellationToken)
+    {
+        if (!TryGetIdentity(user, out var issuer, out var subject))
+            return InvalidIdentity();
+        return TypedResults.Ok(await preferences.GetAsync(issuer, subject, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<AdminFacilityPreferenceDTO>, ProblemHttpResult>> UpdateAdminFacility(
+        ClaimsPrincipal user,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] UpdateAdminFacilityPreferenceRequest? request,
+        AdminFacilityPreferenceService preferences,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetIdentity(user, out var issuer, out var subject))
+            return InvalidIdentity();
+        if (request is null || request.FacilityId == Guid.Empty)
+            return PreferenceProblem("Invalid admin facility", "Admin facility must be a non-empty facility ID, or null to clear it.",
                 ProfilePreferenceErrorCodes.InvalidFacility);
         return TypedResults.Ok(await preferences.SetAsync(issuer, subject, request.FacilityId, cancellationToken));
     }

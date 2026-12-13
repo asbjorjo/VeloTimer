@@ -1,5 +1,6 @@
 using OpenTelemetry.Trace;
 using Azure.Messaging.ServiceBus.Administration;
+using VeloTime.Module.Common.Azure;
 using VeloTime.MessageBus.Topology;
 
 var builder = Host.CreateApplicationBuilder(args);
@@ -23,11 +24,13 @@ builder.Services.Configure<MessageBusTopologyOptions>(
 
 builder.Services.AddSingleton(_ =>
 {
-    var connectionString = builder.Configuration.GetConnectionString(MessageBusTopologyOptions.ConnectionStringName);
-    if (string.IsNullOrWhiteSpace(connectionString))
+    // The job's Azure identity (Azure Service Bus Data Owner) when configured, docs/azure-workload-identity-plan.md;
+    // otherwise a SAS connection string with Manage rights.
+    var connection = MessageBusConnection.From(builder.Configuration, MessageBusTopologyOptions.ConnectionStringName);
+    if (!connection.IsConfigured)
         throw new InvalidOperationException(
-            $"ConnectionStrings:{MessageBusTopologyOptions.ConnectionStringName} is required; it needs Manage rights on the Service Bus namespace.");
-    return new ServiceBusAdministrationClient(connectionString);
+            $"ConnectionStrings:{MessageBusTopologyOptions.ConnectionStringName} or an AzureIdentity with {MessageBusConnection.NamespaceKey} is required; it needs Manage rights on the Service Bus namespace.");
+    return connection.CreateAdministrationClient();
 });
 builder.Services.AddSingleton<IServiceBusTopologyClient, ServiceBusTopologyClient>();
 builder.Services.AddSingleton<MessageBusTopologyReconciler>();

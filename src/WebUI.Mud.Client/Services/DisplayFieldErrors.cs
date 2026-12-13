@@ -67,6 +67,7 @@ public static class DisplayFieldErrors
         "durationSeconds" => (DisplayLimits.MinimumPageDurationSeconds, DisplayLimits.MaximumPageDurationSeconds),
         "seasonStartMonth" or "seasonEndMonth" => (1, 12),
         "highlightSeconds" => (0, DisplayLimits.MaximumHighlightSeconds),
+        "seconds" => (0, DisplayLimits.MaximumThresholdSeconds),
         "columnCount" => (DisplayLimits.MinimumColumnCount, DisplayLimits.MaximumColumnCount),
         "days" => (1, DisplayLimits.MaximumLastNDays),
         _ => null

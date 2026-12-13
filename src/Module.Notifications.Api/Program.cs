@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using VeloTime.Module.Notifications;
@@ -10,6 +9,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.AddNotificationsApi();
 builder.AddModuleNotifications();
+// Facility notices: the facility must exist (Facilities references).
+VeloTime.Module.Common.AdministrationReferences.AddServices(builder.Services);
 builder.Services.AddHealthChecks()
     .AddCheck<NotificationsDatabaseHealthCheck>("notifications-storage", tags: ["ready"]);
 
@@ -19,11 +20,6 @@ app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapDefaultEndpoints();
-if (!app.Environment.IsDevelopment())
-{
-    app.MapHealthChecks("/health");
-    app.MapHealthChecks("/alive", new HealthCheckOptions { Predicate = c => c.Tags.Contains("live") });
-}
 app.MapNotificationEndpoints();
 if (app.Environment.IsDevelopment())
 {

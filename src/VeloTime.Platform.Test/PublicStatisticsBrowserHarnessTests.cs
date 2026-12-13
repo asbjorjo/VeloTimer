@@ -147,7 +147,7 @@ public sealed class PublicStatisticsBrowserHarnessTests
         builder.Services.AddSingleton(CreateStatistics(state));
         builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((method, _) =>
         {
-            if (method.Name != nameof(IFacilityService.GetFacilitiesAsync)) throw new NotSupportedException(method.Name);
+            if (method.Name is not (nameof(IFacilityService.GetFacilitiesAsync) or nameof(IFacilityService.GetVisibleFacilitiesAsync))) throw new NotSupportedException(method.Name);
             if (state.Mode == "hof-facility-api-error")
                 throw new HttpRequestException("Facilities could not be loaded.",
                     new VeloTime.Module.Facilities.Client.ApiException("secret facility failure", 503, "secret", null!, null!),

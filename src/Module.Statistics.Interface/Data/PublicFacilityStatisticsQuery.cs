@@ -13,39 +13,67 @@ public static class PublicFacilityStatisticsQuery
     public const int DefaultLatestLimit = 15;
     public const int DefaultLeaderboardLimit = 10;
     public const int DefaultLapTotalsLimit = 10;
+    /// <summary>Largest duration threshold in seconds (one day).</summary>
+    public const double MaxThresholdSeconds = 86_400;
 
     public static string LatestPath(Guid facilityId) => $"/api/statistics/public/facilities/{facilityId:D}/latest";
     public static string LeaderboardPath(Guid facilityId) => $"/api/statistics/public/facilities/{facilityId:D}/leaderboard";
     public static string LapTotalsPath(Guid facilityId) => $"/api/statistics/public/facilities/{facilityId:D}/lap-totals";
+    /// <summary>Lap totals over every facility (the Today page with all facilities selected).</summary>
+    public const string AllFacilitiesLapTotalsPath = "/api/statistics/public/lap-totals";
 
     public static bool TryParseLatest(string? facilityId, IReadOnlyDictionary<string, string?> query,
         out PublicLatestRequest? request, out Dictionary<string, string[]> errors)
     {
-        errors = Unsupported(query, "itemId", "limit");
+        errors = Unsupported(query, "itemId", "limit", "durationBelow", "durationAbove", "excludeDernyPaced", "timeZone");
         var facility = Facility(facilityId, errors);
         var item = Item(query, errors);
         var limit = Limit(query, DefaultLatestLimit, errors);
-        request = errors.Count == 0 ? new PublicLatestRequest(facility, item, limit) : null;
+        var threshold = Threshold(query, errors);
+        var excludeDernyPaced = ExcludeDernyPaced(query, errors);
+        var timeZone = TimeZone(query, errors);
+        request = errors.Count == 0 ? new PublicLatestRequest(facility, item, limit, threshold, excludeDernyPaced, timeZone) : null;
         return request is not null;
     }
 
     public static bool TryParseLeaderboard(string? facilityId, IReadOnlyDictionary<string, string?> query,
         out PublicLeaderboardRequest? request, out Dictionary<string, string[]> errors)
     {
-        errors = Unsupported(query, "itemId", "from", "to", "limit");
+        errors = Unsupported(query, "itemId", "from", "to", "limit", "durationBelow", "durationAbove", "excludeDernyPaced", "timeZone");
         var facility = Facility(facilityId, errors);
         var item = Item(query, errors);
         var (from, to) = Window(query, errors);
         var limit = Limit(query, DefaultLeaderboardLimit, errors);
-        request = errors.Count == 0 ? new PublicLeaderboardRequest(facility, item, from, to, limit) : null;
+        var threshold = Threshold(query, errors);
+        var excludeDernyPaced = ExcludeDernyPaced(query, errors);
+        var timeZone = TimeZone(query, errors);
+        request = errors.Count == 0
+            ? new PublicLeaderboardRequest(facility, item, from, to, limit, threshold, excludeDernyPaced, timeZone)
+            : null;
         return request is not null;
     }
 
     public static bool TryParseLapTotals(string? facilityId, IReadOnlyDictionary<string, string?> query,
+        out PublicLapTotalsRequest? request, out Dictionary<string, string[]> errors) =>
+        TryParseLapTotals(facilityId, true, query, out request, out errors);
+
+    /// <summary>Lap totals across every facility: the same query without a facility.</summary>
+    public static bool TryParseAllFacilityLapTotals(IReadOnlyDictionary<string, string?> query,
+        out PublicLapTotalsRequest? request, out Dictionary<string, string[]> errors) =>
+        TryParseLapTotals(null, false, query, out request, out errors);
+
+    private static bool TryParseLapTotals(string? facilityId, bool facilityRequired, IReadOnlyDictionary<string, string?> query,
         out PublicLapTotalsRequest? request, out Dictionary<string, string[]> errors)
     {
-        errors = Unsupported(query, "from", "to", "limit", "measure");
-        var facility = Facility(facilityId, errors);
+        errors = facilityRequired ? Unsupported(query, "from", "to", "limit", "measure", "timeZone")
+            : Unsupported(query, "from", "to", "limit", "measure", "sport");
+        Guid? facility = facilityRequired ? Facility(facilityId, errors) : null;
+        string? sport = null;
+        if (!facilityRequired && query.TryGetValue("sport", out var sportText))
+        {
+            if (HallOfFameQuery.IsSportName(sportText)) sport = sportText;
+            else errors["sport"] = ["Select a sport such as TrackCycling."];
+        }
         var (from, to) = Window(query, errors);
         var limit = Limit(query, DefaultLapTotalsLimit, errors);
         var measure = PublicLapTotalsMeasure.Laps;
@@ -58,14 +86,23 @@ public static class PublicFacilityStatisticsQuery
                 default: errors["measure"] = ["Measure must be laps or distance."]; break;
             }
         }
-        request = errors.Count == 0 ? new PublicLapTotalsRequest(facility, from, to, limit, measure) : null;
+        var timeZone = facilityRequired ? TimeZone(query, errors) : null;
+        request = errors.Count == 0 ? new PublicLapTotalsRequest(facility, from, to, limit, measure, sport, timeZone) : null;
         return request is not null;
     }
 
     /// <summary>Decoded query values (without the facility, which is a path segment).</summary>
-    public static Dictionary<string, string> ToQuery(PublicLatestRequest request) =>
-        Checked(new() { ["itemId"] = request.StatisticsItemId.ToString("D"), ["limit"] = Format(request.Limit) },
-            values => TryParseLatest(request.FacilityId.ToString("D"), values, out _, out _));
+    public static Dictionary<string, string> ToQuery(PublicLatestRequest request)
+    {
+        var values = new Dictionary<string, string>
+        {
+            ["itemId"] = request.StatisticsItemId.ToString("D"), ["limit"] = Format(request.Limit)
+        };
+        AddThreshold(values, request.Threshold);
+        if (request.ExcludeDernyPaced) values["excludeDernyPaced"] = "true";
+        if (request.TimeZone is { } latestZone) values["timeZone"] = latestZone;
+        return Checked(values, query => TryParseLatest(request.FacilityId.ToString("D"), query, out _, out _));
+    }
 
     public static Dictionary<string, string> ToQuery(PublicLeaderboardRequest request)
     {
@@ -74,6 +111,9 @@ public static class PublicFacilityStatisticsQuery
             ["itemId"] = request.StatisticsItemId.ToString("D"), ["limit"] = Format(request.Limit)
         };
         AddWindow(values, request.From, request.To);
+        AddThreshold(values, request.Threshold);
+        if (request.ExcludeDernyPaced) values["excludeDernyPaced"] = "true";
+        if (request.TimeZone is { } leaderboardZone) values["timeZone"] = leaderboardZone;
         return Checked(values, query => TryParseLeaderboard(request.FacilityId.ToString("D"), query, out _, out _));
     }
 
@@ -85,7 +125,11 @@ public static class PublicFacilityStatisticsQuery
             ["measure"] = request.Measure == PublicLapTotalsMeasure.Distance ? "distance" : "laps"
         };
         AddWindow(values, request.From, request.To);
-        return Checked(values, query => TryParseLapTotals(request.FacilityId.ToString("D"), query, out _, out _));
+        if (request.FacilityId is null && request.Sport is { } sport) values["sport"] = sport;
+        if (request.FacilityId is not null && request.TimeZone is { } zone) values["timeZone"] = zone;
+        return Checked(values, query => request.FacilityId is { } facility
+            ? TryParseLapTotals(facility.ToString("D"), query, out _, out _)
+            : TryParseAllFacilityLapTotals(query, out _, out _));
     }
 
     /// <summary>Accepts only timestamps with an explicit offset or Z; returns the UTC instant.</summary>
@@ -149,6 +193,58 @@ public static class PublicFacilityStatisticsQuery
         if (from.HasValue && to.HasValue && from.Value >= to.Value)
             errors["to"] = ["The window end must be after its start."];
         return (from, to);
+    }
+
+    /// <summary>
+    /// <c>durationBelow</c> and <c>durationAbove</c>: optional seconds (invariant decimal, above 0 and at most
+    /// <see cref="MaxThresholdSeconds"/>); when both are given, durationAbove must be less than durationBelow.
+    /// </summary>
+    private static PublicDurationThreshold Threshold(IReadOnlyDictionary<string, string?> query, Dictionary<string, string[]> errors)
+    {
+        double? Seconds(string key)
+        {
+            if (!query.TryGetValue(key, out var text)) return null;
+            if (double.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) &&
+                double.IsFinite(value) && value > 0 && value <= MaxThresholdSeconds)
+                return value;
+            errors[key] = [$"Use a number of seconds above 0 and at most {Format((int)MaxThresholdSeconds)}."];
+            return null;
+        }
+        var below = Seconds("durationBelow");
+        var above = Seconds("durationAbove");
+        if (below is { } b && above is { } a && a >= b)
+            errors["durationAbove"] = ["durationAbove must be less than durationBelow."];
+        return below is null && above is null ? PublicDurationThreshold.None : new PublicDurationThreshold(below, above);
+    }
+
+    /// <summary><c>excludeDernyPaced</c>: optional <c>true</c> or <c>false</c> (default false).</summary>
+    private static bool ExcludeDernyPaced(IReadOnlyDictionary<string, string?> query, Dictionary<string, string[]> errors)
+    {
+        if (!query.TryGetValue("excludeDernyPaced", out var text)) return false;
+        if (text == "true") return true;
+        if (text == "false") return false;
+        errors["excludeDernyPaced"] = ["Use true or false."];
+        return false;
+    }
+
+    /// <summary>
+    /// <c>timeZone</c>: optional IANA time zone id (for example <c>Europe/Oslo</c>) whose current day decides the
+    /// birthday flags and, for latest entries, the best of the day. Without it no row is flagged.
+    /// </summary>
+    private static string? TimeZone(IReadOnlyDictionary<string, string?> query, Dictionary<string, string[]> errors)
+    {
+        if (!query.TryGetValue("timeZone", out var text)) return null;
+        if (!string.IsNullOrWhiteSpace(text) && text.Length <= 64 && TimeZoneInfo.TryFindSystemTimeZoneById(text, out var zone) &&
+            zone.HasIanaId)
+            return text;
+        errors["timeZone"] = ["Use an IANA time zone id such as Europe/Oslo."];
+        return null;
+    }
+
+    private static void AddThreshold(Dictionary<string, string> values, PublicDurationThreshold? threshold)
+    {
+        if (threshold?.Below is { } below) values["durationBelow"] = below.ToString("R", CultureInfo.InvariantCulture);
+        if (threshold?.Above is { } above) values["durationAbove"] = above.ToString("R", CultureInfo.InvariantCulture);
     }
 
     private static void AddWindow(Dictionary<string, string> values, DateTimeOffset? from, DateTimeOffset? to)

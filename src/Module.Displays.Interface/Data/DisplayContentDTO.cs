@@ -5,7 +5,9 @@ namespace VeloTime.Module.Displays.Interface.Data;
 /// admin preview. Times are UTC and quantities SI (durations as TimeSpan, distances in metres, speeds in metres per
 /// second); the UI converts and localizes. A preview has <c>Id = Guid.Empty</c>, <c>Version = 0</c> and
 /// <c>IsPreview = true</c>; its pages and panels without an id get placeholder ids (see api/displays-contract.md).
-/// <c>GeneratedAtUtc</c> is the composition time and is excluded from the public ETag.
+/// <c>GeneratedAtUtc</c> is the composition time and is excluded from the public ETag. <c>IsInactive</c> is true when
+/// Info screens (or Website) are not in effect at the facility: a saved screen then has no pages and no facility name,
+/// and a preview keeps its pages so editors can keep working (docs/facility-subscription-plan.md).
 /// </summary>
 public sealed record DisplayContentDTO(
     Guid Id,
@@ -21,10 +23,20 @@ public sealed record DisplayContentDTO(
     DisplayFooterDTO Footer,
     IReadOnlyList<DisplayContentPageDTO> Pages,
     DateTimeOffset GeneratedAtUtc,
-    bool IsPreview = false);
+    bool IsPreview = false,
+    bool IsInactive = false,
+    IReadOnlyList<DisplayNoticeDTO>? Notices = null);
 
-/// <summary>Name is null when Facilities could not be reached or no longer knows the facility.</summary>
-public sealed record DisplayContentFacilityDTO(Guid Id, string? Name);
+/// <summary>
+/// A notice about the display's facility that is active at composition time and addressed to everyone, in the display's
+/// language, most severe first (Notifications facility scope, issue #213). Empty when the footer's ShowNotices is off,
+/// when the screen is inactive, and when Notifications cannot be reached and no last good list is known.
+/// </summary>
+public sealed record DisplayNoticeDTO(Guid Id, DisplayNoticeSeverity Severity, string Title, string Body);
+
+/// <summary>Name and Sport are null when Facilities could not be reached or no longer knows the facility. Sport is the
+/// facility's current Facilities <c>SportType</c> name (docs/multi-sport-plan.md); the screen words follow it.</summary>
+public sealed record DisplayContentFacilityDTO(Guid Id, string? Name, string? Sport = null);
 
 /// <summary>Pages in rotation order (Order is zero-based); Title replaces the header title while shown.</summary>
 public sealed record DisplayContentPageDTO(
@@ -72,10 +84,15 @@ public sealed record DisplayResolvedPeriodDTO(
     int? SeasonStartYear = null,
     int? SeasonEndYear = null);
 
-/// <summary>Newest first. IsNew is true when the entry ended within the panel's highlightSeconds of GeneratedAtUtc.</summary>
+/// <summary>
+/// Newest first. IsNew is true when the entry ended within the panel's highlightSeconds of GeneratedAtUtc. IsBirthday is
+/// true on the rider's birthday in the display's time zone when the rider shows a birthday flag (issue #406).
+/// IsBestOfDay is true when the entry is the fastest public time of the item at the facility today in the display's time
+/// zone (ties all count), unless the panel's hideBestOfDay is set.
+/// </summary>
 public sealed record DisplayLatestResultsDTO(IReadOnlyList<DisplayLatestResultRowDTO> Rows);
 
-/// <summary>SplitDurations are in completion order; empty for Simple items (no split column).</summary>
+/// <summary>SplitDurations are a Multi item's splits in completion order; empty for Simple items.</summary>
 public sealed record DisplayLatestResultRowDTO(
     Guid EntryId,
     string ProfileName,
@@ -84,9 +101,19 @@ public sealed record DisplayLatestResultRowDTO(
     double? DistanceMetres,
     DateTimeOffset TimeEndUtc,
     IReadOnlyList<TimeSpan> SplitDurations,
-    bool IsNew);
+    bool IsNew,
+    bool IsBirthday = false,
+    bool IsBestOfDay = false)
+{
+    /// <summary>A Simple item's intermediate times in passing order (the 100 m of a 200 m); empty for Multi items and
+    /// items without intermediate points.</summary>
+    public IReadOnlyList<DisplayIntermediateTimeDTO> Intermediates { get; init; } = [];
+}
 
-/// <summary>Best entry per rider in the period; Rank is a competition rank (1, 1, 3).</summary>
+/// <summary>Time from a result's start to an intermediate point, and the distance ridden to it in metres when known.</summary>
+public sealed record DisplayIntermediateTimeDTO(double? DistanceMetres, TimeSpan Elapsed);
+
+/// <summary>Best entry per rider in the period; Rank is a competition rank (1, 1, 3). IsBirthday as on latest results.</summary>
 public sealed record DisplayLeaderboardDTO(IReadOnlyList<DisplayLeaderboardRowDTO> Rows);
 
 public sealed record DisplayLeaderboardRowDTO(
@@ -95,7 +122,8 @@ public sealed record DisplayLeaderboardRowDTO(
     string ProfileName,
     TimeSpan Duration,
     double SpeedMetresPerSecond,
-    DateTimeOffset TimeEndUtc);
+    DateTimeOffset TimeEndUtc,
+    bool IsBirthday = false);
 
 /// <summary>
 /// Lap count and distance per rider for the facility's default lap item, ranked by Measure. IsAvailable is false
@@ -103,7 +131,8 @@ public sealed record DisplayLeaderboardRowDTO(
 /// </summary>
 public sealed record DisplayLapTotalsDTO(bool IsAvailable, DisplayLapMeasure Measure, IReadOnlyList<DisplayLapTotalsRowDTO> Rows);
 
-public sealed record DisplayLapTotalsRowDTO(int Rank, string ProfileName, long LapCount, double DistanceMetres);
+/// <summary>IsBirthday as on latest results.</summary>
+public sealed record DisplayLapTotalsRowDTO(int Rank, string ProfileName, long LapCount, double DistanceMetres, bool IsBirthday = false);
 
 /// <summary>
 /// Public riding activity at the facility in the period: ActiveNow counts riders whose session in the period had a

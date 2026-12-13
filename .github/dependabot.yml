@@ -1,12 +1,52 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for more information:
-# https://docs.github.com/github/administering-a-repository/configuration-options-for-dependency-updates
-# https://containers.dev/guide/dependabot
+# Dependabot version updates.
+# https://docs.github.com/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+#
+# Dependabot reads this file from the default branch (master) only, so keep the
+# master copy in step with this one.
+#
+# Commit messages and PR titles follow Conventional Commits as
+# `build(deps): bump ...`, which the PR title check accepts. `build` does not
+# publish a release, so a dependency bump ships with the next feat or fix merge.
 
 version: 2
 updates:
- - package-ecosystem: "devcontainers"
-   directory: "/"
-   schedule:
-     interval: weekly
+  - package-ecosystem: "devcontainers"
+    directory: "/"
+    target-branch: "develop"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "build"
+      include: "scope"
+
+  # Security updates only. Dependabot opens security PRs against master (the
+  # default branch, target-branch is ignored for them) and takes their commit
+  # message from the block for the same ecosystem. Without these blocks the PRs
+  # are titled "Bump ..." and fail the PR title check. A limit of 0 turns off
+  # version updates for these ecosystems but keeps security updates.
+  - package-ecosystem: "nuget"
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: "build"
+      include: "scope"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: "build"
+      include: "scope"
+
+  - package-ecosystem: "pip"
+    directory: "/charts/tests"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: "build"
+      include: "scope"

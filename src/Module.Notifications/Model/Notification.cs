@@ -14,6 +14,9 @@ public sealed class Notification
     public required string NorwegianBokmalBody { get; set; }
     public NotificationSeverity Severity { get; set; }
 
+    /// <summary>The facility the notice is about; null for a global notice. Facility admins manage their facilities' notices.</summary>
+    public Guid? FacilityId { get; set; }
+
     public NotificationAudienceKind AudienceKind { get; set; }
     public string? AudienceRole { get; set; }
     public string? RecipientIssuer { get; set; }

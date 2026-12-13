@@ -24,18 +24,53 @@ public sealed class BootstrapWorkerTests
         await RunWorkerAsync(database.Services);
         var firstCounts = await database.ReadCountsAsync();
 
-        Assert.Equal(1, firstCounts.Installations);
-        Assert.Equal(5, firstCounts.TimingPoints);
-        Assert.Equal(1, firstCounts.Facilities);
-        Assert.Equal(5, firstCounts.CourseSegments);
-        Assert.Equal(7, firstCounts.StatisticsItems);
-        Assert.Equal(12, firstCounts.StatisticsConfigs);
+        // x2-sola-dev and the p3-oval-dev skating oval: Timing refuses agents nobody registered.
+        Assert.Equal(2, firstCounts.Installations);
+        Assert.Equal(9, firstCounts.TimingPoints);
+        Assert.Equal(2, firstCounts.Facilities);
+        Assert.Equal(9, firstCounts.CourseSegments);
+        // Seven cycling items (the lap shared) and five skating distances.
+        Assert.Equal(12, firstCounts.StatisticsItems);
+        Assert.Equal(18, firstCounts.StatisticsConfigs);
         Assert.Equal(3, firstCounts.Displays);
 
         await RunWorkerAsync(database.Services);
         var secondCounts = await database.ReadCountsAsync();
 
         Assert.Equal(firstCounts, secondCounts);
+    }
+
+    [Fact]
+    public async Task BootstrapWorker_SeedsTheSkatingOvalWithItsLoopsLayoutSportAndLap()
+    {
+        await using var database = await BootstrapDatabase.CreateAsync();
+        await RunWorkerAsync(database.Services);
+
+        await using var scope = database.Services.CreateAsyncScope();
+        var timing = scope.ServiceProvider.GetRequiredService<TimingDbContext>();
+        var facilities = scope.ServiceProvider.GetRequiredService<FacilityDbContext>();
+        var statistics = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+        var oval = await timing.Set<Installation>().Include(i => i.TimingPoints).SingleAsync(i => i.AgentId == "p3-oval-dev");
+        Assert.Equal(TimingSystem.MyLaps_P3, oval.TimingSystem);
+        Assert.Equal(AgentStatus.Active, oval.AgentStatus);
+        Assert.Equal(["oval-0", "oval-1", "oval-2", "oval-3"], oval.TimingPoints.Select(t => t.SystemId).Order());
+        var facility = await facilities.Set<Facility>().SingleAsync(f => f.Name == "Dev Ice Oval");
+        Assert.Equal(facility.Id, oval.Facility);
+        var sport = await facilities.Set<FacilitySportAssignment>().SingleAsync(a => a.FacilityId == facility.Id);
+        Assert.Equal(VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating, sport.Sport);
+        Assert.Null(sport.ValidFromUtc);
+        var segments = await facilities.Set<CourseSegment>().Include(s => s.Start)
+            .Where(s => s.Revision.CourseLayout.FacilityId == facility.Id).ToListAsync();
+        Assert.Equal(400, segments.Sum(s => s.Length));
+        var finish = Assert.Single(segments, s => s.Start.Name == "Finish").Start.Id;
+        var lap = await statistics.Set<StatisticsItem>().SingleAsync(i => i.Name == "Lap");
+        Assert.True(await statistics.Set<SimpleStatisticsItemConfig>()
+            .AnyAsync(c => c.StatisticsItemId == lap.Id && c.CoursePointStart == finish && c.CoursePointEnd == finish));
+        var skating = await statistics.Set<SimpleStatisticsItemConfig>().Include(c => c.StatisticsItem)
+            .Where(c => c.StatisticsItem.Sport == VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating).ToListAsync();
+        Assert.Equal([500f, 1000f, 1500f, 3000f, 5000f], skating.Select(c => c.StatisticsItem.Distance).Order());
+        Assert.All(skating, c => Assert.Equal(finish, c.CoursePointEnd));
+        Assert.All(skating, c => Assert.Equal(c.StatisticsItem.Name, c.StatisticsItem.HallOfFameCategory));
     }
 
     [Theory]
@@ -51,7 +86,8 @@ public sealed class BootstrapWorkerTests
         await RunWorkerAsync(database.Services);
         Assert.Equal(firstCounts, await database.ReadCountsAsync());
 
-        var items = await database.ReadStatisticsItemsAsync();
+        var items = (await database.ReadStatisticsItemsAsync())
+            .Where(item => item.Sport != VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating).ToList();
         Assert.Equal(7, items.Count);
         var lap = Assert.Single(items, item => item.Name == "Lap");
         Assert.Equal(legacyLapExists ? StatisticsDistanceMode.Fixed : StatisticsDistanceMode.CourseLayout, lap.DistanceMode);
@@ -61,6 +97,31 @@ public sealed class BootstrapWorkerTests
             var item = Assert.Single(items, item => item.Name == $"{metres}m");
             Assert.Equal(StatisticsDistanceMode.Fixed, item.DistanceMode);
             Assert.Equal(metres, item.Distance);
+        }
+    }
+
+    [Fact]
+    public async Task BootstrapWorker_SeedsSeparateDatabasesConcurrently()
+    {
+        // The worker used to add shared static entities, so seedings in the same process shared ids, relations and
+        // lists; in CI, saving then failed with a concurrency exception.
+        for (var round = 0; round < 20; round++)
+        {
+            var databases = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => BootstrapDatabase.CreateAsync()));
+            try
+            {
+                await Task.WhenAll(databases.Select(database => Task.Run(() => RunWorkerAsync(database.Services))));
+                foreach (var database in databases)
+                {
+                    var counts = await database.ReadCountsAsync();
+                    Assert.Equal(2, counts.Installations);
+                    Assert.Equal(9, counts.TimingPoints);
+                }
+            }
+            finally
+            {
+                foreach (var database in databases) await database.DisposeAsync();
+            }
         }
     }
 

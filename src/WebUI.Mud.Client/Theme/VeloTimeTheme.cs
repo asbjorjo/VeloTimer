@@ -13,10 +13,19 @@ public static class VeloTimeTheme
     private static readonly string[] Body = [.. VeloTimePalette.BodyFont];
     private static readonly string[] Display = [.. VeloTimePalette.DisplayFont];
 
-    public static MudTheme Theme { get; } = new()
+    public static MudTheme Theme { get; } = Build(VeloTimePalette.Light, VeloTimePalette.Dark);
+
+    /// <summary>The ice palette of skating hosts (docs/multi-sport-plan.md, decision 15); type and shape are the same.</summary>
+    public static MudTheme Skating { get; } = Build(VeloTimePalette.IceLight, VeloTimePalette.IceDark);
+
+    /// <summary>The theme of a site sport: the ice palette for skating sports, track lines otherwise.</summary>
+    public static MudTheme For(VeloTime.Module.Facilities.Interface.Sports.SportType sport) =>
+        VeloTime.WebUI.Mud.Client.Services.SiteSport.IsSkating(sport) ? Skating : Theme;
+
+    private static MudTheme Build(VeloTimeScheme light, VeloTimeScheme dark) => new()
     {
-        PaletteLight = Apply(new PaletteLight { Dark = VeloTimePalette.Ink }, VeloTimePalette.Light),
-        PaletteDark = Apply(new PaletteDark(), VeloTimePalette.Dark),
+        PaletteLight = Apply(new PaletteLight { Dark = VeloTimePalette.Ink }, light),
+        PaletteDark = Apply(new PaletteDark(), dark),
         Typography = new Typography
         {
             Default = new DefaultTypography { FontFamily = Body, FontSize = ".9375rem", LineHeight = "1.5" },

@@ -151,7 +151,8 @@ public sealed class PassingListingTests(TimingApiFactory factory) : IClassFixtur
     {
         var transponder = Transponders.GetOrAdd(transponderId, key => new MylapsProChipTransponder
         {
-            Id = key, SystemId = Random.Shared.NextInt64(100000000, 999999999).ToString(CultureInfo.InvariantCulture)
+            // ProChip ids start above 0x6000000 (100663296); anything lower has no printed code.
+            Id = key, SystemId = Random.Shared.NextInt64(0x6000001, 999999999).ToString(CultureInfo.InvariantCulture)
         });
         var installation = new Installation { Id = Guid.NewGuid(), AgentId = Guid.NewGuid().ToString("N"),
             Description = "Installation " + description };

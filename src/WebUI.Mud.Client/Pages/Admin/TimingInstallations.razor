@@ -8,10 +8,12 @@
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
+@inject AdminFacilityChoice Choice
 @implements IDisposable
 
 <PageTitle>@L["TimingInstallationsTitle"]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <OverviewBackLink FacilityId="_facilityId" FacilityName="@(_facilityId is null ? null : FacilityOptionName(_facilityId))" />
     <PageHeader Title="@L["TimingInstallationsTitle"]">
         <Actions>
             <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_busy || _loading" aria-label="@L["Refresh"]" /></MudTooltip>
@@ -26,7 +28,7 @@
     <FilterBar Active="ActiveFilters" OnClearAll="ClearFilters">
         <MudTextField @bind-Value="_search" Placeholder="@L["SearchInstallations"]" Immediate="true" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
                       Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@L["SearchInstallations"]" />
-        <MudSelect T="Guid?" @bind-Value="_facilityId" Label="@L["Facility"]" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense">
+        <MudSelect T="Guid?" Value="_facilityId" ValueChanged="FacilityChanged" ToStringFunc="FacilityOptionName" Label="@L["Facility"]" Clearable="true" data-testid="installations-facility" Variant="Variant.Outlined" Margin="Margin.Dense">
             @foreach (var facility in _facilityOptions) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
         </MudSelect>
     </FilterBar>
@@ -35,7 +37,7 @@
         <HeaderContent><MudTh>@L["Agent"]</MudTh><MudTh>@L["Status"]</MudTh><MudTh>@L["Facility"]</MudTh><MudTh>@L["System"]</MudTh><MudTh>@L["TimingPoints"]</MudTh><MudTh>@L["LastSeen"]</MudTh></HeaderContent>
         <RowTemplate>
             <MudTd DataLabel="@L["Agent"]" Class="vt-wrap"><MudLink Href="@($"/admin/timing/installations/{context.Id}")" Typo="Typo.body2" Class="font-weight-medium">@context.AgentId</MudLink></MudTd>
-            <MudTd DataLabel="@L["Status"]">@{ var (tone, text) = Status(context.LastSeen); }<StatusChip Tone="tone" Text="@text" State="@tone.ToString().ToLowerInvariant()" /></MudTd>
+            <MudTd DataLabel="@L["Status"]">@{ var (tone, text) = Status(context); }<StatusChip Tone="tone" Text="@text" State="@tone.ToString().ToLowerInvariant()" /></MudTd>
             <MudTd DataLabel="@L["Facility"]">@FacilityName(context.FacilityId)</MudTd><MudTd DataLabel="@L["System"]">@TimingSystemName(context.TimingSystem.Name)</MudTd>
             <MudTd DataLabel="@L["TimingPoints"]" Class="vt-num">@context.TimingPoints.Count</MudTd><MudTd DataLabel="@L["LastSeen"]">@Display.Timestamp(context.LastSeen)</MudTd>
         </RowTemplate>
@@ -57,6 +59,8 @@
     private IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilityDTO> _facilityOptions = [];
     private IReadOnlyList<InstallationDTO> _installations = [];
     private IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilityDTO> _facilities = [];
+    // MudSelect shows ToStringFunc(Value) as the selected text; without it a value set before its options load shows the raw id.
+    private string FacilityOptionName(Guid? id) => _facilities.FirstOrDefault(facility => facility.Id == id)?.Name ?? "";
     private bool _loading = true, _busy;
     private string? _error;
     private string _search = "";
@@ -65,6 +69,13 @@
     {
         _access = await FacilityAccess.ForAsync(AuthenticationState);
         await Load();
+        // Opens on the shared admin facility (docs/facility-admin-overview-plan.md "Shared facility choice"); clearing shows all.
+        _facilityId = await Choice.PickAsync(_facilityOptions.Select(facility => facility.Id), cancellationToken: _lifetime.Token);
+    }
+    private async Task FacilityChanged(Guid? facilityId)
+    {
+        _facilityId = facilityId;
+        if (facilityId is { } id) await Choice.RememberAsync(id, _lifetime.Token);
     }
     private async Task Load()
     {
@@ -88,10 +99,15 @@
     private string TimingSystemName(string value) => value == "Unknown" ? L["UnknownSystem"].Value : value == "MyLaps_X2" ? "MyLaps X2" : value == "MyLaps_P3" ? "MyLaps P3" : value;
     private bool Matches(InstallationDTO installation) => (!_facilityId.HasValue || installation.FacilityId == _facilityId) &&
         $"{installation.AgentId} {installation.Description} {FacilityName(installation.FacilityId)}".Contains(_search, StringComparison.OrdinalIgnoreCase);
-    /// <summary>Agent reachability from its last message: online within two minutes, idle within an hour.</summary>
-    private (StatusTone, string) Status(DateTime? lastSeen)
+    /// <summary>
+    /// A revoked agent shows as revoked, one waiting for enrollment as pending (docs/agent-onboarding-plan.md); otherwise
+    /// reachability from its last message: online within two minutes, idle within an hour.
+    /// </summary>
+    private (StatusTone, string) Status(InstallationDTO installation)
     {
-        if (lastSeen is not { } seen) return (StatusTone.Neutral, L["NeverSeen"]);
+        if (installation.AgentStatus == "Revoked") return (StatusTone.Error, L["AgentStatusRevoked"]);
+        if (installation.LastSeen is not { } seen)
+            return installation.AgentStatus == "Pending" ? (StatusTone.Warning, L["AgentStatusPending"]) : (StatusTone.Neutral, L["NeverSeen"]);
         var age = DateTime.UtcNow - DateTime.SpecifyKind(seen, DateTimeKind.Utc);
         return age <= TimeSpan.FromMinutes(2) ? (StatusTone.Success, L["Online"])
             : age <= TimeSpan.FromHours(1) ? (StatusTone.Warning, L["Idle"])

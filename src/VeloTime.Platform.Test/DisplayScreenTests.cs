@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
@@ -35,6 +36,10 @@ public sealed class DisplayScreenTests
         Assert.Contains("/bff/displays/assets/" + DisplaySamples.LeftLogo, html);
         Assert.Equal(3, Count(html, "class=\"vt-display-sponsor\""));
         Assert.Contains("class=\"vt-display-mark\">VeloTime<", html);
+        // The updated time leads the footer, before the footer text, sponsors and the VeloTime mark.
+        var footer = html[html.IndexOf("<footer", StringComparison.Ordinal)..];
+        Assert.True(footer.IndexOf("data-display-updated", StringComparison.Ordinal) < footer.IndexOf("vt-display-footer-text", StringComparison.Ordinal));
+        Assert.True(footer.IndexOf("vt-display-sponsors", StringComparison.Ordinal) < footer.IndexOf("vt-display-mark", StringComparison.Ordinal));
         Assert.Contains("data-display-offline", html);
         // Latest results: configured columns, splits, new rows, km/h from m/s (250 m in 17.2 s = 52.3 km/h).
         Assert.Contains(">Rider<", html);
@@ -50,6 +55,28 @@ public sealed class DisplayScreenTests
         Assert.DoesNotContain("vt-display-podium-3", html);
         Assert.Contains("<span class=\"vt-display-panel-period\">Today</span>", html);
         Assert.DoesNotContain("style=", html);
+    }
+
+    [Fact]
+    public async Task Frame_BarStylesFollowTheHeaderAndFooterSettings()
+    {
+        var content = DisplaySamples.Content(Now, DisplayTheme.Dark);
+        var standard = await RenderFrame(content);
+        Assert.Contains("<header class=\"vt-display-header vt-display-bar-standard\">", standard);
+        Assert.Contains("<footer class=\"vt-display-footer vt-display-bar-standard\">", standard);
+
+        var styled = await RenderFrame(content with
+        {
+            Header = content.Header with { Style = DisplayBarStyle.Light },
+            Footer = content.Footer with { Style = DisplayBarStyle.Dark }
+        });
+        Assert.Contains("<header class=\"vt-display-header vt-display-bar-light\">", styled);
+        Assert.Contains("<footer class=\"vt-display-footer vt-display-bar-dark\">", styled);
+        Assert.Contains("vt-display-theme-dark", styled);
+
+        var css = await File.ReadAllTextAsync(Path.Combine(FindRepository(), "src", "Ui.Tokens", "wwwroot", "velotime-display.css"));
+        Assert.Contains(".vt-display-header.vt-display-bar-light {", css);
+        Assert.Contains(".vt-display-footer.vt-display-bar-light {", css);
     }
 
     [Fact]
@@ -79,7 +106,9 @@ public sealed class DisplayScreenTests
         Assert.Contains(">Runder<", html);
         Assert.Contains("Sesong 2026–2027", html);
         Assert.Contains("På banen nå", html);
-        Assert.Contains("1 284,5", html.Replace(" ", " "));
+        // 1 284.5 km of activity: whole kilometres over 100 km, as everywhere in VeloTime.
+        Assert.Contains("1 285", html.Replace(" ", " "));
+        Assert.DoesNotContain("284,5", html);
         Assert.Contains("Oppdatert ", html);
         Assert.Contains(">km/t<", WebUtility.HtmlDecode(await RenderFrame(DisplaySamples.Content(Now, language: DisplayLanguage.NorwegianBokmal))));
     }
@@ -109,6 +138,64 @@ public sealed class DisplayScreenTests
         Assert.DoesNotContain("<script>", html);
         Assert.Contains("&lt;script&gt;", html);
         Assert.Contains("class=\"vt-display-image vt-display-image-fit\"", html);
+    }
+
+    [Fact]
+    public async Task Frame_PanelsCanHideTheirTitleBar()
+    {
+        var content = DisplaySamples.Content(Now);
+        var shown = await RenderFrame(content, page: 1);
+        Assert.Contains("vt-display-panel-head", shown);
+        var hidden = content with
+        {
+            Pages = content.Pages.Select(page => page with
+            {
+                Panels = page.Panels.Select(panel => panel with { Settings = panel.Settings with { HideTitle = true } }).ToArray()
+            }).ToArray()
+        };
+        var html = await RenderFrame(hidden, page: 1);
+        Assert.DoesNotContain("vt-display-panel-head", html);
+        Assert.DoesNotContain("vt-display-panel-title", html);
+        Assert.DoesNotContain("vt-display-panel-period", html);
+        Assert.Contains("vt-display-panel-body", html);
+    }
+
+    [Fact]
+    public async Task Frame_LatestResultsShowIntermediateTimesUnderTheirDistance()
+    {
+        DisplayLatestResultRowDTO Row(string name, params (double? Distance, double Seconds)[] intermediates) =>
+            new(Guid.NewGuid(), name, TimeSpan.FromSeconds(12), 16.7, 200, Now, [], false)
+            {
+                Intermediates = intermediates.Select(i => new DisplayIntermediateTimeDTO(i.Distance, TimeSpan.FromSeconds(i.Seconds))).ToArray()
+            };
+        DisplayContentDTO With(params DisplayLatestResultRowDTO[] rows) => DisplaySamples.Content(Now) with
+        {
+            Pages =
+            [
+                new(Guid.NewGuid(), 0, null, 10, DisplayPageLayout.Single,
+                [
+                    new(Guid.NewGuid(), 0, DisplayPanelKind.LatestResults, null,
+                        new(Columns: [DisplayResultColumn.Time, DisplayResultColumn.Split]), DisplayPanelStatus.Ok, LatestResults: new(rows))
+                ])
+            ]
+        };
+
+        // Every row at the same distance: the header names it and the cells hold only the times.
+        var shared = WebUtility.HtmlDecode(await RenderFrame(With(Row("Ada", (100, 6.1)), Row("Bea", (100, 6.4)))));
+        Assert.Contains(">100 m<", shared);
+        Assert.Contains(">6.100<", shared);
+        Assert.Contains(">6.400<", shared);
+        // Configured after the time, the intermediate times still come before it: they are passed first.
+        Assert.True(shared.IndexOf("vt-display-cell-split", StringComparison.Ordinal) < shared.IndexOf("vt-display-cell-time", StringComparison.Ordinal));
+
+        // Different distances: the generic header, each time with its distance; a row without one shows a dash.
+        var mixed = WebUtility.HtmlDecode(await RenderFrame(With(Row("Ada", (100, 6.1), (150, 9)), Row("Bea", (100, 6.4)), Row("Cy"))));
+        Assert.Contains(">Split<", mixed);
+        Assert.Contains("100 m 6.100 · 150 m 9.000", mixed);
+        Assert.Contains(">–<", mixed);
+
+        // No row with intermediate times or splits: no split column at all.
+        Assert.DoesNotContain("vt-display-cell-split", await RenderFrame(With(Row("Ada"))));
     }
 
     [Fact]
@@ -191,13 +278,36 @@ public sealed class DisplayScreenTests
         var nb = DisplayFormat.For(DisplayLanguage.NorwegianBokmal, "Europe/Oslo");
         Assert.Equal("54.0", en.Speed(15));
         Assert.Equal("54,0", nb.Speed(15));
-        Assert.Equal("12.3", en.Kilometres(12_345));
+        // Distances follow the WebUI rule: metres up to 10 km, km with one decimal, whole km over 100 km.
+        Assert.Equal("8,400 m", en.Distance(8_400));
+        Assert.Equal("10,000 m", en.Distance(10_000));
+        Assert.Equal("12.3 km", en.Distance(12_345));
+        Assert.Equal("12,3 km", nb.Distance(12_345));
+        Assert.Equal("100.0 km", en.Distance(100_000));
+        Assert.Equal("123 km", en.Distance(123_456));
+        Assert.Equal(("1,235", "km"), en.DistanceParts(1_234_567));
         Assert.Equal("1:04.512", en.Duration(TimeSpan.FromMilliseconds(64_512)));
         Assert.Equal("Sesong 2026–2027", nb.Period(new(DisplayPeriodKind.Season, null, null, null, 2026, 2027)));
         // Summer time: 10:05 UTC is 12:05 in Oslo.
         Assert.Equal("12:05:09", en.ClockWithSeconds(new DateTimeOffset(2026, 7, 1, 10, 5, 9, TimeSpan.Zero)));
-        Assert.Equal("Rider", en["ScreenColumnRider"]);
-        Assert.Equal("Rytter", nb["ScreenColumnRider"]);
+        Assert.Equal("Rider", en.Participant);
+        Assert.Equal("Ryttere", nb.Participants);
+        var skating = DisplayFormat.For(DisplayLanguage.NorwegianBokmal, "Europe/Oslo", "LongTrackSkating");
+        Assert.Equal("Skøyteløper", skating.Participant);
+        Assert.Equal("Skøyteløpere", skating.Participants);
+        Assert.Equal("Rider", DisplayFormat.For(DisplayLanguage.English, null, "NotASport").Participant);
+    }
+
+    [Fact]
+    public void Format_HasParticipantWordsForEverySportInBothLanguages()
+    {
+        foreach (var language in new[] { DisplayLanguage.English, DisplayLanguage.NorwegianBokmal })
+            foreach (var sport in Enum.GetNames<VeloTime.Module.Facilities.Interface.Sports.SportType>())
+            {
+                var format = DisplayFormat.For(language, null, sport);
+                Assert.DoesNotContain("SportParticipant", format.Participant);
+                Assert.DoesNotContain("SportParticipant", format.Participants);
+            }
     }
 
     [Theory]
@@ -222,7 +332,7 @@ public sealed class DisplayScreenTests
         await using var _ = app;
         var client = app.GetTestClient();
 
-        using var response = await client.GetAsync("/display/sample");
+        using var response = await client.GetAsync("/d/sample");
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -244,8 +354,56 @@ public sealed class DisplayScreenTests
         // Anonymous: the screen's reads never carry a token or the visitor's cookies.
         Assert.All(api.Requests, request => Assert.Null(request.Headers.Authorization));
 
-        using var dark = await client.GetAsync("/display/sample-dark");
+        using var dark = await client.GetAsync("/d/sample-dark");
         Assert.Contains("<html lang=\"nb-NO\" class=\"vt-display-document vt-display-theme-dark\">", await dark.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Screen_LinksFingerprintedAssetsThatAreCachedAsImmutable()
+    {
+        // Plain asset URLs are served as no-cache, so a kiosk revalidated every stylesheet on each page reload.
+        var (app, _) = await App(staticAssets: true);
+        await using var _app = app;
+        var client = app.GetTestClient();
+        using var manifest = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(
+            Path.Combine(AppContext.BaseDirectory, "VeloTime.WebUI.Mud.staticwebassets.endpoints.json")));
+        var cacheControl = manifest.RootElement.GetProperty("Endpoints").EnumerateArray().ToLookup(
+            endpoint => "/" + endpoint.GetProperty("Route").GetString(),
+            endpoint => endpoint.GetProperty("ResponseHeaders").EnumerateArray()
+                .Where(header => header.GetProperty("Name").GetString() == "Cache-Control")
+                .Select(header => header.GetProperty("Value").GetString()).SingleOrDefault());
+
+        foreach (var (path, count) in new[] { ("/d/sample", 4), ("/d/sample/b", 3), ("/d/nope", 3) })
+        {
+            using var response = await client.GetAsync(path);
+            var html = await response.Content.ReadAsStringAsync();
+            var assets = System.Text.RegularExpressions.Regex.Matches(html, "(?:href|src)=\"(/[^\"]+\\.(?:css|js))\"")
+                .Select(match => match.Groups[1].Value).ToArray();
+            Assert.Equal(count, assets.Length);
+            Assert.Contains(assets, asset => asset.StartsWith("/css/velotime.", StringComparison.Ordinal));
+            Assert.All(assets, asset => Assert.Contains("immutable", Assert.Single(cacheControl[asset].Distinct())));
+        }
+    }
+
+    [Theory]
+    [InlineData("/display/sample", "/d/sample")]
+    [InlineData("/display/sample/basic", "/d/sample/b")]
+    [InlineData("/display/sample/basic/0", "/d/sample/b")]
+    [InlineData("/display/sample/basic/3", "/d/sample/b/3")]
+    [InlineData("/display/rekorder/basic?x=1", "/d/rekorder/b?x=1")]
+    [InlineData("/display/200/basic", "/d/200/b")]
+    public async Task Screen_EarlierAddressesRedirectToTheShortOnes(string path, string target)
+    {
+        var (app, api) = await App();
+        await using var _ = app;
+        var client = app.GetTestClient();
+
+        using var response = await client.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+        Assert.Equal(target, response.Headers.Location?.OriginalString);
+        Assert.Equal("1", Assert.Single(response.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader)));
+        Assert.Empty(api.Requests);
     }
 
     [Fact]
@@ -255,7 +413,7 @@ public sealed class DisplayScreenTests
         await using var _ = app;
         var client = app.GetTestClient();
 
-        using (var unknown = await client.GetAsync("/display/nope"))
+        using (var unknown = await client.GetAsync("/d/nope"))
         {
             var html = await unknown.Content.ReadAsStringAsync();
             Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
@@ -264,7 +422,7 @@ public sealed class DisplayScreenTests
             Assert.False(unknown.Headers.Contains("Set-Cookie"));
         }
         var calls = api.Requests.Count;
-        using (var request = new HttpRequestMessage(HttpMethod.Get, "/display/Not_A_Slug"))
+        using (var request = new HttpRequestMessage(HttpMethod.Get, "/d/Not_A_Slug"))
         {
             request.Headers.AcceptLanguage.ParseAdd("nb-NO");
             using var malformed = await client.SendAsync(request);
@@ -274,7 +432,7 @@ public sealed class DisplayScreenTests
         Assert.Equal(calls, api.Requests.Count);
 
         api.Override = _ => throw new HttpRequestException("down");
-        using var outage = await client.GetAsync("/display/sample");
+        using var outage = await client.GetAsync("/d/sample");
         var page = await outage.Content.ReadAsStringAsync();
         Assert.Equal(HttpStatusCode.ServiceUnavailable, outage.StatusCode);
         Assert.Contains("Screen unavailable", page);
@@ -297,7 +455,7 @@ public sealed class DisplayScreenTests
             Headers = { ETag = new("\"broken\"") }
         };
 
-        using (var screen = await client.GetAsync("/display/sample"))
+        using (var screen = await client.GetAsync("/d/sample"))
         {
             Assert.Equal(HttpStatusCode.ServiceUnavailable, screen.StatusCode);
             var html = await screen.Content.ReadAsStringAsync();
@@ -321,9 +479,9 @@ public sealed class DisplayScreenTests
         await using var _ = app;
         var client = app.GetTestClient();
 
-        using (var screen = await client.GetAsync("/display/sample"))
+        using (var screen = await client.GetAsync("/d/sample"))
             Assert.Equal("1", screen.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
-        using (var missing = await client.GetAsync("/display/nope"))
+        using (var missing = await client.GetAsync("/d/nope"))
         {
             Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
             Assert.Equal("1", missing.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
@@ -335,9 +493,37 @@ public sealed class DisplayScreenTests
             Assert.Contains($"\"code\":\"{DisplayErrorCodes.NotFound}\"", await frame.Content.ReadAsStringAsync());
         }
         api.Override = _ => throw new HttpRequestException("down");
-        using var outage = await client.GetAsync("/display/sample");
+        // A screen this WebUI never rendered (no last good content to stand in) gets the unavailable page.
+        using var outage = await client.GetAsync("/d/sample-dark");
         Assert.Equal(HttpStatusCode.ServiceUnavailable, outage.StatusCode);
         Assert.Equal("1", outage.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
+        // One it rendered keeps showing that content, still marked as VeloTime's.
+        using var stale = await client.GetAsync("/d/sample");
+        Assert.Equal(HttpStatusCode.OK, stale.StatusCode);
+        Assert.Equal("1", stale.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
+    }
+
+    [Fact]
+    public async Task InactiveScreen_IsAPaymentRequiredPageThatChecksBackAndItsFrameAsksForAReload()
+    {
+        var inactive = DisplaySamples.Content(Now) with { Pages = [], IsInactive = true, RefreshSeconds = 10 };
+        var (app, _) = await App(new DisplaySamples.FakeDisplaysApi(slug => slug == "sample" ? inactive : null));
+        await using var _app = app;
+        var client = app.GetTestClient();
+
+        using (var screen = await client.GetAsync("/d/sample"))
+        {
+            var html = await screen.Content.ReadAsStringAsync();
+            Assert.Equal(HttpStatusCode.PaymentRequired, screen.StatusCode);
+            Assert.Equal("1", screen.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
+            Assert.Contains($"http-equiv=\"refresh\" content=\"{DisplayScreenEndpoints.InactiveRetrySeconds}\"", html);
+            Assert.DoesNotContain("display.js", html);
+            Assert.DoesNotContain("Screen not found", html);
+        }
+        using var frame = await client.GetAsync("/bff/displays/sample/frame?page=0");
+        Assert.Equal(HttpStatusCode.PaymentRequired, frame.StatusCode);
+        Assert.Equal("application/problem+json", frame.Content.Headers.ContentType!.MediaType);
+        Assert.Contains($"\"code\":\"{DisplayErrorCodes.FacilityInactive}\"", await frame.Content.ReadAsStringAsync());
     }
 
     [Fact]
@@ -409,7 +595,7 @@ public sealed class DisplayScreenTests
         var tag0 = page0.Headers.ETag!.ToString();
 
         // The screen document embeds the same tag, so its first poll answers 304.
-        var screen = await client.GetStringAsync("/display/sample");
+        var screen = await client.GetStringAsync("/d/sample");
         Assert.Contains($"data-frame-etag=\"{WebUtility.HtmlEncode(tag0)}\"", screen);
 
         using (var same = await Get(client, "/bff/displays/sample/frame?page=0", tag0))
@@ -494,7 +680,7 @@ public sealed class DisplayScreenTests
         await using var _ = app;
         var client = app.GetTestClient();
 
-        using var response = await client.GetAsync("/display/sample/basic");
+        using var response = await client.GetAsync("/d/sample/b");
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -511,7 +697,7 @@ public sealed class DisplayScreenTests
         Assert.DoesNotContain("style=", html);
         Assert.Contains("class=\"vt-display-screen vt-display-screen-basic\"", html);
         // Four pages of 12, 12, 12 and 8 seconds: each page shows for its own duration, then the next.
-        Assert.Contains("<meta http-equiv=\"refresh\" content=\"12;url=/display/sample/basic/1\" />", html);
+        Assert.Contains("<meta http-equiv=\"refresh\" content=\"12;url=/d/sample/b/1\" />", html);
         Assert.Contains("data-page=\"0\"", html);
         // The clock is the render time (18:35 UTC is 19:35 in Oslo), not the content's composition time.
         Assert.Contains("<time class=\"vt-display-clock\" data-display-clock>19:35</time>", html);
@@ -519,25 +705,25 @@ public sealed class DisplayScreenTests
         Assert.Matches("Updated <time data-display-updated>\\d{2}:\\d{2}:\\d{2}</time>", html);
         Assert.All(api.Requests, request => Assert.Null(request.Headers.Authorization));
 
-        var third = await client.GetStringAsync("/display/sample/basic/2");
+        var third = await client.GetStringAsync("/d/sample/b/2");
         Assert.Contains("data-page=\"2\"", third);
-        Assert.Contains("content=\"12;url=/display/sample/basic/3\"", third);
-        var last = await client.GetStringAsync("/display/sample/basic/3");
+        Assert.Contains("content=\"12;url=/d/sample/b/3\"", third);
+        var last = await client.GetStringAsync("/d/sample/b/3");
         Assert.Contains("data-page=\"3\"", last);
-        Assert.Contains("content=\"8;url=/display/sample/basic\"", last);
+        Assert.Contains("content=\"8;url=/d/sample/b\"", last);
         // Pages wrap around the page count, as frames do.
-        var wrapped = await client.GetStringAsync("/display/sample/basic/5");
+        var wrapped = await client.GetStringAsync("/d/sample/b/5");
         Assert.Contains("data-page=\"1\"", wrapped);
-        Assert.Contains("content=\"12;url=/display/sample/basic/2\"", wrapped);
+        Assert.Contains("content=\"12;url=/d/sample/b/2\"", wrapped);
         Assert.Contains("<h1 class=\"vt-display-title\">This season</h1>", wrapped);
 
         // The page range is the frame route's: 400 outside 0-19, and a non-number is not a basic-screen route.
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/display/sample/basic/-1")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/display/sample/basic/20")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/display/sample/basic/x")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/d/sample/b/-1")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/d/sample/b/20")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/d/sample/b/x")).StatusCode);
 
         // The script screen is unchanged.
-        Assert.Contains("<script type=\"module\" src=\"/_content/VeloTime.Ui.Tokens/display.js\"></script>", await client.GetStringAsync("/display/sample"));
+        Assert.Contains("<script type=\"module\" src=\"/_content/VeloTime.Ui.Tokens/display.js\"></script>", await client.GetStringAsync("/d/sample"));
     }
 
     [Fact]
@@ -554,11 +740,11 @@ public sealed class DisplayScreenTests
         await using var __ = app;
         var client = app.GetTestClient();
 
-        var single = await client.GetStringAsync("/display/single/basic");
-        Assert.Contains("<meta http-equiv=\"refresh\" content=\"25;url=/display/single/basic\" />", single);
-        Assert.Contains("content=\"25;url=/display/single/basic\"", await client.GetStringAsync("/display/single/basic/7"));
-        var empty = await client.GetStringAsync("/display/empty/basic");
-        Assert.Contains("content=\"15;url=/display/empty/basic\"", empty);
+        var single = await client.GetStringAsync("/d/single/b");
+        Assert.Contains("<meta http-equiv=\"refresh\" content=\"25;url=/d/single/b\" />", single);
+        Assert.Contains("content=\"25;url=/d/single/b\"", await client.GetStringAsync("/d/single/b/7"));
+        var empty = await client.GetStringAsync("/d/empty/b");
+        Assert.Contains("content=\"15;url=/d/empty/b\"", empty);
         Assert.Contains("Nothing to show yet", empty);
     }
 
@@ -569,30 +755,99 @@ public sealed class DisplayScreenTests
         await using var _ = app;
         var client = app.GetTestClient();
 
-        using (var unknown = await client.GetAsync("/display/nope/basic/2"))
+        using (var unknown = await client.GetAsync("/d/nope/b/2"))
         {
             var html = await unknown.Content.ReadAsStringAsync();
             Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
             Assert.Contains("Screen not found", html);
-            Assert.Contains($"content=\"{DisplayScreenEndpoints.NotFoundRetrySeconds};url=/display/nope/basic\"", html);
+            Assert.Contains($"content=\"{DisplayScreenEndpoints.NotFoundRetrySeconds};url=/d/nope/b\"", html);
             Assert.DoesNotContain("<script", html);
             Assert.False(unknown.Headers.Contains("Set-Cookie"));
             Assert.Equal("1", unknown.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
             Assert.Equal(DisplayScreenEndpoints.ScreenSecurityPolicy, unknown.Headers.GetValues("Content-Security-Policy").Single());
         }
         // The slug from the URL is encoded in the refresh target.
-        using (var malformed = await client.GetAsync("/display/a%22b%3Cc/basic"))
-            Assert.Contains("url=/display/a%22b%3Cc/basic\"", await malformed.Content.ReadAsStringAsync());
+        using (var malformed = await client.GetAsync("/d/a%22b%3Cc/b"))
+            Assert.Contains("url=/d/a%22b%3Cc/b\"", await malformed.Content.ReadAsStringAsync());
         // The script screen's 404 keeps reloading itself.
-        Assert.Contains($"content=\"{DisplayScreenEndpoints.NotFoundRetrySeconds}\"", await (await client.GetAsync("/display/nope")).Content.ReadAsStringAsync());
+        Assert.Contains($"content=\"{DisplayScreenEndpoints.NotFoundRetrySeconds}\"", await (await client.GetAsync("/d/nope")).Content.ReadAsStringAsync());
 
         api.Override = _ => throw new HttpRequestException("down");
-        using var outage = await client.GetAsync("/display/sample/basic/1");
+        using var outage = await client.GetAsync("/d/sample/b/1");
         var page = await outage.Content.ReadAsStringAsync();
         Assert.Equal(HttpStatusCode.ServiceUnavailable, outage.StatusCode);
         Assert.Contains("Screen unavailable", page);
-        Assert.Contains($"content=\"{DisplayScreenEndpoints.UnavailableRetrySeconds};url=/display/sample/basic\"", page);
+        Assert.Contains($"content=\"{DisplayScreenEndpoints.UnavailableRetrySeconds};url=/d/sample/b\"", page);
         Assert.Equal("1", outage.Headers.GetValues(DisplayScreenEndpoints.MarkerHeader).Single());
+    }
+
+    [Fact]
+    public async Task BasicScreen_DisplaysTimingOutRendersTheLastGoodContentInsteadOfAnUnavailablePage()
+    {
+        var (app, api) = await App();
+        await using var _ = app;
+        var client = app.GetTestClient();
+
+        var fresh = await client.GetStringAsync("/d/sample/b/1");
+        Assert.Contains("<h1 class=\"vt-display-title\">This season</h1>", fresh);
+
+        // The Displays read times out (the reader's resilience timeout) or fails outright: the basic screen keeps
+        // turning its pages with the last content it rendered, and tries Displays again on every page.
+        // Any other failure falls back the same way: a public screen always shows its last good view.
+        foreach (var failure in new Func<Exception>[]
+                 {
+                     () => new Polly.Timeout.TimeoutRejectedException(), () => new HttpRequestException("down"),
+                     () => new InvalidOperationException("unexpected")
+                 })
+        {
+            api.Override = _ => throw failure();
+            var calls = api.Requests.Count;
+            using var stale = await client.GetAsync("/d/sample/b/1");
+            var html = await stale.Content.ReadAsStringAsync();
+            Assert.Equal(HttpStatusCode.OK, stale.StatusCode);
+            Assert.Contains("<h1 class=\"vt-display-title\">This season</h1>", html);
+            Assert.Contains("content=\"12;url=/d/sample/b/2\"", html);
+            Assert.DoesNotContain("Screen unavailable", html);
+            Assert.Equal(calls + 1, api.Requests.Count);
+            // Every page of the stored content is served, and the script screen document falls back too.
+            Assert.Contains("data-page=\"2\"", await client.GetStringAsync("/d/sample/b/2"));
+            Assert.Contains("data-slug=\"sample\"", await client.GetStringAsync("/d/sample"));
+        }
+
+        // A screen that never loaded has nothing to stand in: the self-refreshing unavailable page, never a crash.
+        using (var never = await client.GetAsync("/d/sample-dark/b"))
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, never.StatusCode);
+            Assert.Contains("Screen unavailable", await never.Content.ReadAsStringAsync());
+        }
+
+        // Displays answering again: fresh content; a slug Displays no longer knows (deleted or disabled) is forgotten.
+        api.Override = null;
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/d/sample/b")).StatusCode);
+        api.Override = request => request.RequestUri!.AbsolutePath.Contains("/content", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.NotFound)
+            : null;
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/d/sample/b")).StatusCode);
+        api.Override = _ => throw new HttpRequestException("down");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync("/d/sample/b")).StatusCode);
+    }
+
+    [Fact]
+    public void LastGoodContent_ExpiresAfterItsLifetime()
+    {
+        var clock = new MovableTime(Now);
+        var lastGood = new DisplayLastGoodContent(clock);
+        lastGood.Store(DisplaySamples.Content(Now));
+        clock.Now = Now + DisplayLastGoodContent.Lifetime;
+        Assert.NotNull(lastGood.Get("sample"));
+        clock.Now += TimeSpan.FromSeconds(1);
+        Assert.Null(lastGood.Get("sample"));
+    }
+
+    private sealed class MovableTime(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     [Fact]
@@ -689,7 +944,8 @@ public sealed class DisplayScreenTests
     }
 
     /// <summary>The screen routes in a pipeline like production's: cookie auth, antiforgery and localization.</summary>
-    private static async Task<(WebApplication App, DisplaySamples.FakeDisplaysApi Api)> App(DisplaySamples.FakeDisplaysApi? api = null)
+    private static async Task<(WebApplication App, DisplaySamples.FakeDisplaysApi Api)> App(DisplaySamples.FakeDisplaysApi? api = null,
+        bool staticAssets = false)
     {
         api ??= new DisplaySamples.FakeDisplaysApi(slug => slug switch
         {
@@ -697,8 +953,17 @@ public sealed class DisplayScreenTests
             "sample-dark" => DisplaySamples.Content(Now, DisplayTheme.Dark, DisplayLanguage.NorwegianBokmal, slug: "sample-dark"),
             _ => null
         });
-        var builder = WebApplication.CreateBuilder();
+        // With staticAssets: the WebUI's own build manifest and Razor component endpoints, as Program.cs maps them.
+        var builder = staticAssets
+            ? WebApplication.CreateBuilder(new WebApplicationOptions
+            {
+                ApplicationName = typeof(VeloTime.WebUI.Mud.Components.App).Assembly.GetName().Name,
+                ContentRootPath = AppContext.BaseDirectory,
+                EnvironmentName = Environments.Production
+            })
+            : WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
+        if (staticAssets) builder.Services.AddRazorComponents();
         builder.Logging.SetMinimumLevel(LogLevel.Critical);
         builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie();
@@ -708,8 +973,14 @@ public sealed class DisplayScreenTests
             .ConfigurePrimaryHttpMessageHandler(() => api);
         builder.Services.AddScoped<DisplayContentReader>();
         builder.Services.AddSingleton<TimeProvider>(new FixedTime(Now.AddMinutes(5)));
+        builder.Services.AddSingleton<DisplayLastGoodContent>();
         var app = builder.Build();
         app.UseAuthentication(); app.UseAuthorization(); app.UseAntiforgery();
+        if (staticAssets)
+        {
+            app.MapStaticAssets();
+            app.MapRazorComponents<VeloTime.WebUI.Mud.Components.App>();
+        }
         app.MapDisplayScreenEndpoints();
         await app.StartAsync();
         return (app, api);

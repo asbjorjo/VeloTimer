@@ -379,6 +379,30 @@
         }
       }
     },
+    "/api/timing/admin/agent-types": {
+      "get": {
+        "tags": [
+          "Agent configuration"
+        ],
+        "summary": "Agent types that have reported their settings, by name",
+        "operationId": "ListAgentTypes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/timing/admin/installations": {
       "get": {
         "tags": [
@@ -1449,6 +1473,126 @@
         }
       }
     },
+    "/api/timing/admin/installations/{id}/enrollment-code": {
+      "post": {
+        "tags": [
+          "Timing"
+        ],
+        "summary": "Issues a one-time enrollment code for the installation's agent, replacing any earlier one",
+        "operationId": "IssueAgentEnrollmentCode",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentCodeDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/timing/admin/installations/{id}/revoke": {
+      "post": {
+        "tags": [
+          "Timing"
+        ],
+        "summary": "Revokes the installation's agent: its messages are dead-lettered and its credentials stop working",
+        "operationId": "RevokeAgent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstallationDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/timing/admin/installations/{id}/reactivate": {
+      "post": {
+        "tags": [
+          "Timing"
+        ],
+        "summary": "Brings a revoked agent back as pending with a fresh enrollment code",
+        "operationId": "ReactivateAgent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentCodeDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
     "/api/timing/admin/installations/{id}/passing-replays": {
       "post": {
         "tags": [
@@ -1734,6 +1878,165 @@
         }
       }
     },
+    "/api/timing/admin/installations/{id}/configuration": {
+      "get": {
+        "tags": [
+          "Agent configuration"
+        ],
+        "summary": "The installation's agent settings schema, current version and the agent's status; secret values are never included",
+        "operationId": "GetAgentConfigurationForAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentConfigurationDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Agent configuration"
+        ],
+        "summary": "Saves the next configuration version after checking it against the schema, and tells the agent",
+        "operationId": "SaveAgentConfiguration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAgentConfigurationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentConfigurationVersionDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/timing/admin/installations/{id}/configuration/versions": {
+      "get": {
+        "tags": [
+          "Agent configuration"
+        ],
+        "summary": "Saved configuration versions, newest first",
+        "operationId": "ListAgentConfigurationVersions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AgentConfigurationVersionDTO"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/timing/references/timingpoints/{id}": {
       "get": {
         "tags": [
@@ -1920,8 +2223,18 @@
         "tags": [
           "LoopHealth"
         ],
-        "summary": "Current state of every loop: latest status sample and the last hour's passings",
+        "summary": "Current state of every loop and agent: latest status sample, the last hour's passings and the derived agent health; facilityId narrows to one facility",
         "operationId": "GetLoopHealthOverview",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2064,6 +2377,235 @@
           }
         }
       }
+    },
+    "/api/timing/agents/enroll": {
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Trades a one-time enrollment code for the agent's long-lived secret",
+        "operationId": "EnrollAgent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentEnrollRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentEnrollmentDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/timing/agents/token": {
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Service Bus tokens for an enrolled agent: send on the agent topic, listen on its control subscription. Send the agent secret as a bearer token.",
+        "operationId": "GetAgentTokens",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentTokensDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/timing/agents/configuration/schema": {
+      "put": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Stores the agent's settings schema, one JSON Schema per section. Send the agent secret as a bearer token.",
+        "operationId": "ReportAgentConfigurationSchema",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentConfigurationSchemaReportV1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/timing/agents/configuration": {
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "The agent's configuration, secrets included. Send the agent secret as a bearer token; If-None-Match with the last ETag answers 304 when unchanged.",
+        "operationId": "GetAgentConfiguration",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentConfigurationV1"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/timing/agents/configuration/status": {
+      "post": {
+        "tags": [
+          "Agents"
+        ],
+        "summary": "Records what the agent did with a configuration version. Send the agent secret as a bearer token.",
+        "operationId": "ReportAgentConfigurationStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentConfigurationStatusV1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2112,6 +2654,339 @@
                 "$ref": "#/components/schemas/PassingReplayCapabilityDTO"
               }
             ]
+          }
+        }
+      },
+      "AgentConfigurationDTO": {
+        "type": "object",
+        "properties": {
+          "installationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "schema": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentConfigurationSchemaDTO"
+              }
+            ]
+          },
+          "current": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentConfigurationVersionDTO"
+              }
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentConfigurationStatusDTO"
+              }
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "secretStorageConfigured": {
+            "type": "boolean"
+          },
+          "agentNotifiedOnSave": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AgentConfigurationSchemaDTO": {
+        "required": [
+          "agentType",
+          "agentVersion",
+          "sections"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agentType": {
+            "type": "string"
+          },
+          "agentVersion": {
+            "type": "string"
+          },
+          "reportedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reportedByThisAgent": {
+            "type": "boolean"
+          },
+          "sections": {
+            "type": "object"
+          }
+        }
+      },
+      "AgentConfigurationSchemaReportV1": {
+        "required": [
+          "agentType",
+          "agentVersion",
+          "sections"
+        ],
+        "type": "object",
+        "properties": {
+          "agentType": {
+            "type": "string"
+          },
+          "agentVersion": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "object"
+          }
+        }
+      },
+      "AgentConfigurationStatusDTO": {
+        "required": [
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "state": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "localOverrides": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reportedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AgentConfigurationStatusV1": {
+        "required": [
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "state": {
+            "type": "string"
+          },
+          "errors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "localOverrides": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AgentConfigurationV1": {
+        "required": [
+          "sections"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "sections": {
+            "type": "object"
+          }
+        }
+      },
+      "AgentConfigurationVersionDTO": {
+        "required": [
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "values": {
+            "type": "object"
+          },
+          "secretKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "changedSecretKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdByUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AgentEnrollmentDTO": {
+        "required": [
+          "agentId",
+          "agentSecret",
+          "agentTopic",
+          "controlTopic",
+          "controlSubscription"
+        ],
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "agentSecret": {
+            "type": "string"
+          },
+          "fullyQualifiedNamespace": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "agentTopic": {
+            "type": "string"
+          },
+          "controlTopic": {
+            "type": "string"
+          },
+          "controlSubscription": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentEnrollRequest": {
+        "required": [
+          "enrollmentCode"
+        ],
+        "type": "object",
+        "properties": {
+          "enrollmentCode": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentSasTokenDTO": {
+        "required": [
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "expiresAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AgentTokensDTO": {
+        "required": [
+          "agentId",
+          "fullyQualifiedNamespace",
+          "agentTopic",
+          "controlTopic",
+          "controlSubscription",
+          "send",
+          "listen"
+        ],
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "fullyQualifiedNamespace": {
+            "type": "string"
+          },
+          "agentTopic": {
+            "type": "string"
+          },
+          "controlTopic": {
+            "type": "string"
+          },
+          "controlSubscription": {
+            "type": "string"
+          },
+          "send": {
+            "$ref": "#/components/schemas/AgentSasTokenDTO"
+          },
+          "listen": {
+            "$ref": "#/components/schemas/AgentSasTokenDTO"
           }
         }
       },
@@ -2183,6 +3058,31 @@
           },
           "description": {
             "type": "string"
+          }
+        }
+      },
+      "EnrollmentCodeDTO": {
+        "required": [
+          "agentId",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "expiresAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "apiUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2267,6 +3167,23 @@
           "agentId": {
             "type": "string"
           },
+          "agentStatus": {
+            "type": "string"
+          },
+          "enrollmentCodeExpiresAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "agentTokenFetchedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
           "lastSeen": {
             "type": [
               "null",
@@ -2285,6 +3202,12 @@
           },
           "description": {
             "type": "string"
+          },
+          "agentType": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "capabilities": {
             "oneOf": [
@@ -2678,7 +3601,13 @@
           "agentId",
           "description",
           "lastSeen",
-          "loops"
+          "loops",
+          "facilityId",
+          "agentStatus",
+          "agentVersion",
+          "agentTokenFetchedAt",
+          "enrollmentCodeExpiresAt",
+          "health"
         ],
         "type": "object",
         "properties": {
@@ -2704,6 +3633,36 @@
             "items": {
               "$ref": "#/components/schemas/LoopHealthCurrent"
             }
+          },
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agentStatus": {
+            "type": "string"
+          },
+          "agentVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "agentTokenFetchedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "enrollmentCodeExpiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "health": {
+            "type": "string"
           }
         }
       },
@@ -2970,6 +3929,22 @@
           }
         }
       },
+      "PassingReplayRejectReasonDTO": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "PassingReplayRequestDTO": {
         "type": "object",
         "properties": {
@@ -3073,6 +4048,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "agentRejectReasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PassingReplayRejectReasonDTO"
+            }
           },
           "recorded": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -3364,6 +4345,49 @@
           }
         }
       },
+      "SaveAgentConfigurationRequest": {
+        "required": [
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "values": {
+            "type": "object"
+          },
+          "secrets": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "clearSecrets": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SaveInstallationRequest": {
         "required": [
           "facilityId",
@@ -3395,6 +4419,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "agentType": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4168,10 +5198,16 @@
       "name": "Timing"
     },
     {
+      "name": "Agent configuration"
+    },
+    {
       "name": "LoopHealth"
     },
     {
       "name": "RejectedPassings"
+    },
+    {
+      "name": "Agents"
     }
   ]
 }

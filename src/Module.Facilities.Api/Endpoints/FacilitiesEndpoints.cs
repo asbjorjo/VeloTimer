@@ -10,5 +10,6 @@ internal static class FacilitiesEndpoints
         facilities.MapCoursePointEndpoints();
         facilities.MapFacilityEndpoints();
         facilities.MapFacilityAdministrationEndpoints();
+        facilities.MapFacilitySubscriptionEndpoints();
     }
 }

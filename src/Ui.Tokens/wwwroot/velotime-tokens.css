@@ -113,6 +113,49 @@
     }
 }
 
+/* Skating hosts (data-vt-sport="skating" on <html>, docs/multi-sport-plan.md): an ice palette over either scheme. */
+[data-vt-sport="skating"] {
+    --vt-stripe: linear-gradient(90deg, #0B6FA4 0 33.3%, #00A6C7 33.3% 66.6%, #7C8CF8 66.6%);
+}
+[data-vt-sport="skating"]:not([data-vt-theme="dark"]) {
+    --vt-primary: #0B6FA4;
+    --vt-on-primary: #FFFFFF;
+    --vt-secondary: #00A6C7;
+    --vt-tertiary: #7C8CF8;
+    --vt-info: #00A6C7;
+    --vt-bg: #F2F7FA;
+    --vt-surface: #FFFFFF;
+    --vt-line: #DCE8EF;
+    --vt-row-hover: #E4F1F8;
+    --vt-appbar: #0A2233;
+}
+[data-vt-sport="skating"][data-vt-theme="dark"] {
+    --vt-primary: #4FC3F0;
+    --vt-on-primary: #06202E;
+    --vt-secondary: #7FE0F2;
+    --vt-tertiary: #A9B4FF;
+    --vt-info: #7FE0F2;
+    --vt-bg: #071722;
+    --vt-surface: #0E2333;
+    --vt-line: #1D3A4E;
+    --vt-row-hover: #12304A;
+    --vt-appbar: #0E2333;
+}
+@media (prefers-color-scheme: dark) {
+    [data-vt-sport="skating"]:not([data-vt-theme]) {
+        --vt-primary: #4FC3F0;
+        --vt-on-primary: #06202E;
+        --vt-secondary: #7FE0F2;
+        --vt-tertiary: #A9B4FF;
+        --vt-info: #7FE0F2;
+        --vt-bg: #071722;
+        --vt-surface: #0E2333;
+        --vt-line: #1D3A4E;
+        --vt-row-hover: #12304A;
+        --vt-appbar: #0E2333;
+    }
+}
+
 /* Status tones used by chips, tiles, banners and loop strips. */
 :root, [data-vt-theme], .vt-theme-light, .vt-theme-dark {
     --vt-tone-neutral: var(--vt-text-muted);

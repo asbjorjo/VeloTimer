@@ -149,6 +149,7 @@ builder.Services
     .AddFacilitiesClient()
     .AddDefaultAccessTokenResiliency()
     .AddUserAccessTokenHandler();
+builder.Services.AddFacilityVisibility();
 builder.Services
     .AddStatisticsClient()
     .AddDefaultAccessTokenResiliency()
@@ -176,6 +177,8 @@ builder.Services.AddScoped<IExportService>(provider => provider.GetRequiredServi
 builder.Services.AddScoped<WebUiCache>();
 builder.Services.AddScoped<IDisplayPreferenceService, DisplayPreferenceService>();
 builder.Services.AddScoped<IHomeFacilityService, HomeFacilityService>();
+builder.Services.AddScoped<IAdminFacilityService, AdminFacilityService>();
+builder.Services.AddScoped<AdminFacilityChoice>();
 builder.Services.AddScoped<ILanguagePreferenceService, LanguagePreferenceService>();
 builder.Services.AddScoped<DisplayPreferenceState>();
 builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
@@ -184,6 +187,21 @@ builder.Services.AddScoped<IAuthDebugService, AuthDebugService>();
 builder.Services.AddScoped<IFacilityService, FacilityService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<IRiderSessionService, RiderSessionService>();
+builder.Services.AddScoped<IRiderOverviewService, RiderOverviewService>();
+builder.Services.AddScoped<IRankingProfileService, RankingProfileService>();
+// The live stream stays open for hours: no resilience handler (its total timeout would end it) and no client timeout.
+// RemoveAllResilienceHandlers is experimental, but the only way to drop the default handler from one client.
+#pragma warning disable EXTEXP0001
+builder.Services
+    .AddHttpClient(RiderLiveService.HttpClientName, client =>
+    {
+        client.BaseAddress = new("https+http://module-statistics-api");
+        client.Timeout = Timeout.InfiniteTimeSpan;
+    })
+    .RemoveAllResilienceHandlers()
+    .AddUserAccessTokenHandler();
+#pragma warning restore EXTEXP0001
+builder.Services.AddScoped<IRiderLiveService, RiderLiveService>();
 builder.Services.AddScoped<IStatisticsAdministrationService, StatisticsAdministrationService>();
 builder.Services.AddScoped<ITransponderManagementService, TransponderManagementService>();
 builder.Services.AddScoped<ITransponderOwnerService, TransponderOwnerService>();
@@ -191,6 +209,9 @@ builder.Services.AddScoped<ITransponderStatusService, TransponderStatusService>(
 builder.Services.AddScoped<IInfrastructureAdministrationService, InfrastructureAdministrationService>();
 builder.Services.AddScoped<ILoopHealthAdministrationService, LoopHealthAdministrationService>();
 builder.Services.AddScoped<ITranspondersSeenService, TranspondersSeenService>();
+builder.Services.AddScoped<IDernyTransponderService, DernyTransponderService>();
+builder.Services.AddScoped<IFacilityActivityService, FacilityActivityService>();
+builder.Services.AddScoped<IFacilityOverviewService, FacilityOverviewService>();
 builder.Services.AddScoped<IAdminLookupService, AdminLookupService>();
 builder.Services.AddScoped<ITimingService, TimingService>();
 builder.AddWebUiNotifications();
@@ -227,7 +248,10 @@ app.UseRequestLocalization();
 app.UseAuthorization();
 app.UseAntiforgery();
 
-app.MapStaticAssets();
+// Kubernetes readiness and liveness probes (docs/production-cluster-plan.md Part 2).
+app.MapDefaultEndpoints();
+// Static files never need the user's grants (AccessClaimsTransformation).
+app.MapStaticAssets().WithMetadata(VeloTime.WebUI.Mud.Access.SkipAccessClaimsMetadata.Instance);
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()
@@ -243,5 +267,6 @@ app.MapDisplayAdministrationBffEndpoints();
 app.MapAccessBffEndpoints();
 app.MapLanguageSelectionEndpoints();
 app.MapCookieConsentEndpoints();
+app.MapLegacyRiderRouteEndpoints();
 
 app.Run();

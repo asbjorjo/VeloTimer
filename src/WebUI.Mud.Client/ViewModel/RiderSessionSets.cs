@@ -73,4 +73,23 @@ public static class RiderSessionSets
             .Select(g => g.OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).First())
             .OrderBy(e => itemOrder.ToList().IndexOf(e.StatisticsItemId))
             .ToList();
+
+    /// <summary>
+    /// The results of each set, in set order: a result belongs to the last set that started at or before it finished, so
+    /// every result lands in exactly one set, even a long one that started before a break. Results ending before the first
+    /// set belong to the first.
+    /// </summary>
+    public static IReadOnlyList<IReadOnlyList<RiderSessionEntryDTO>> EntriesBySet(IReadOnlyList<RiderSessionSet> sets,
+        IEnumerable<RiderSessionEntryDTO> entries)
+    {
+        var bySet = sets.Select(_ => new List<RiderSessionEntryDTO>()).ToArray();
+        if (bySet.Length == 0) return bySet;
+        foreach (var entry in entries.OrderBy(e => e.TimeEnd).ThenBy(e => e.Id))
+        {
+            var index = bySet.Length - 1;
+            while (index > 0 && sets[index].Start > entry.TimeEnd) index--;
+            bySet[index].Add(entry);
+        }
+        return bySet;
+    }
 }

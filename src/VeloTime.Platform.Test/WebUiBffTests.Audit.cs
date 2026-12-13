@@ -110,6 +110,9 @@ public sealed partial class WebUiBffTests
             new(at, AccessAuditKinds.InviteCreated, AccessRoles.Coach, AccessObjectTypes.Rider, CoachSelf, CoachSelf, null, null, null, invite),
             // Never another object's events, even if Access returned one.
             new(at, AccessAuditKinds.Granted, AccessRoles.Coach, AccessObjectTypes.Rider, CoachRider, CoachRider, Guid.NewGuid(), "Someone else", Guid.NewGuid(), null),
+            // Personal token events belong to the token list, not the coach history.
+            new(at, AccessAuditKinds.TokenCreated, PersonalTokenScopes.LiveRead, AccessObjectTypes.Rider, CoachSelf, CoachSelf, null, null, null, null,
+                Guid.NewGuid(), "Pacing app"),
         };
         var access = PlatformServiceTests.TestProxy.Create<IAccessClient>((method, args) =>
         {

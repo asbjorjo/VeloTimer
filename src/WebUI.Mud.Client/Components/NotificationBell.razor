@@ -23,11 +23,12 @@
             @foreach (var notice in _current)
             {
                 var text = NotificationLabels.Text(notice.Content);
-                var hidden = NotificationsState.IsHidden(notice, State.Now);
+                var hidden = State.ShowsAsHidden(notice, State.Now);
                 <article @key="notice.Id" class="@($"vt-notice{(hidden ? " vt-notice-hidden" : "")}")" data-notice="@notice.Id">
                     <div class="vt-notice-head">
                         <StatusChip Tone="NotificationLabels.Tone(notice.Severity)" Icon="@NotificationLabels.Icon(notice.Severity)"
                                     Text="@NotificationLabels.Severity(notice.Severity, L)" />
+                        @if (notice.FacilityName is { Length: > 0 } facility) { <span class="vt-notice-facility">@facility</span> }
                         @if (hidden) { <span class="vt-notice-state">@L["NotificationsHidden"]</span> }
                     </div>
                     <h3 class="vt-notice-title">@text.Title</h3>
@@ -72,9 +73,24 @@
     }
 
     private void Changed() => _ = InvokeAsync(() => { Refresh(); StateHasChanged(); });
-    private void OpenRequested() => _ = InvokeAsync(() => { _open = true; Refresh(); StateHasChanged(); });
-    private void Toggle() { _open = !_open; Refresh(); }
-    private void Close() => _open = false;
+    private void OpenRequested() => _ = InvokeAsync(() => { Open(); StateHasChanged(); });
+    private void Toggle() { if (_open) Close(); else Open(); }
+
+    // Opening the bell shows every notice in full, so they all count as seen. They stay as they are while the
+    // panel is open and leave the badge and banner when it closes.
+    private void Open()
+    {
+        _open = true;
+        Refresh();
+        _ = State.MarkSeenAsync(_current);
+    }
+
+    private void Close()
+    {
+        if (!_open) return;
+        _open = false;
+        State.SettleSeen();
+    }
     private void Hide(NotificationDTO notice, NotificationHideOption option) => _ = State.HideAsync(notice, option);
     private void Show(NotificationDTO notice) => _ = State.UnhideAsync(notice);
 

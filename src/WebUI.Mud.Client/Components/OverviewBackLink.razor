@@ -1,0 +1,25 @@
+@* "← Overview · facility" above a facility page's header (docs/facility-admin-overview-plan.md "Shared facility choice").
+   Shown only to users who can open the admin Overview; opens it on the page's facility, or on the shared choice when the
+   page shows all facilities. *@
+@if (_show)
+{
+    <a class="vt-back-link" href="@Href" data-testid="overview-back-link">
+        <MudIcon Icon="@Icons.Material.Filled.ArrowBack" Size="Size.Small" />
+        <span>@L["AdminOverviewTitle"]@(string.IsNullOrWhiteSpace(FacilityName) ? "" : $" · {FacilityName}")</span>
+    </a>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    /// <summary>The facility the page shows; null when it shows all facilities.</summary>
+    [Parameter] public Guid? FacilityId { get; set; }
+    [Parameter] public string? FacilityName { get; set; }
+
+    private bool _show;
+
+    private string Href => FacilityId is { } id ? $"admin?facility={id:D}" : "admin";
+
+    protected override async Task OnInitializedAsync() =>
+        _show = (await FacilityAccess.ForAsync(AuthenticationState)).Satisfies(AdministrationPolicies.FacilityOverview);
+}

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
 using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Common;
+using VeloTime.Module.Facilities.Interface.Sports;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service;
@@ -30,14 +31,37 @@ internal static class StatisticsDefinitionEndpoints
 
     private static async Task<Ok<List<StatisticsItemDTO>>> ListItems(StatisticsDbContext storage, CancellationToken cancellationToken) =>
         TypedResults.Ok(await storage.Set<StatisticsItem>().AsNoTracking().OrderBy(item => item.Name)
-            .Select(item => new StatisticsItemDTO(item.Id, item.Name, item.Description, item.Distance, item.MinDuration, item.MaxDuration) { DistanceMode = item.DistanceMode }).ToListAsync(cancellationToken));
+            .Select(item => new StatisticsItemDTO(item.Id, item.Name, item.Description, item.Distance, item.MinDuration, item.MaxDuration) { DistanceMode = item.DistanceMode, HallOfFameCategory = item.HallOfFameCategory, Sport = item.Sport.HasValue ? item.Sport.Value.ToString() : null }).ToListAsync(cancellationToken));
 
     private static string? ValidateItem(SaveStatisticsItemRequest request, StatisticsDistanceMode mode) =>
         string.IsNullOrWhiteSpace(request.Name) ? "Name is required." :
         mode is not (StatisticsDistanceMode.Fixed or StatisticsDistanceMode.CourseLayout) ? "Unknown distance mode." :
         mode == StatisticsDistanceMode.Fixed && (!float.IsFinite(request.Distance) || request.Distance <= 0) ? "Distance must be a finite positive number of metres." :
         mode == StatisticsDistanceMode.CourseLayout && request.Distance != 0 ? "CourseLayout distance must be zero." :
-        ValidateBounds(request.MinDuration, request.MaxDuration);
+        ValidateCategory(request.HallOfFameCategory) ?? ValidateSport(request.Sport) ?? ValidateBounds(request.MinDuration, request.MaxDuration);
+
+    /// <summary>Null keeps (PUT) or omits (POST) the sport; an empty string removes it.</summary>
+    private static string? ValidateSport(string? sport) =>
+        string.IsNullOrEmpty(sport) || ParseSport(sport) is not null ? null : "Sport must be a known sport type, such as TrackCycling.";
+
+    private static SportType? ParseSport(string? sport) =>
+        Enum.TryParse<SportType>(sport, ignoreCase: false, out var parsed) && SportProfiles.IsKnown(parsed) && sport == parsed.ToString()
+            ? parsed : null;
+
+    /// <summary>Null keeps (PUT) or omits (POST) the category; an empty string removes it.</summary>
+    private static string? ValidateCategory(string? category) =>
+        string.IsNullOrEmpty(category) ? null :
+        !HallOfFameQuery.IsCategorySlug(category) ? "Hall of Fame category must be 1 to 32 lowercase letters, digits or hyphens." :
+        HallOfFameQuery.IsLapCategory(category) ? "The lap categories come from each facility's layout and cannot be set on an item." :
+        null;
+
+    /// <summary>The problem when another item of the same sport already ranks in <paramref name="category"/>.</summary>
+    private static async Task<ProblemHttpResult?> CategoryTakenAsync(StatisticsDbContext storage, string? category, SportType? sport,
+        Guid? itemId, CancellationToken cancellationToken) =>
+        !string.IsNullOrEmpty(category) && await storage.Set<StatisticsItem>()
+            .AnyAsync(other => other.HallOfFameCategory == category && other.Sport == sport && other.Id != itemId, cancellationToken)
+            ? Conflict("Another item of the same sport already has this Hall of Fame category.")
+            : null;
 
     private static string? ValidateBounds(TimeSpan? minimum, TimeSpan? maximum)
     {
@@ -60,6 +84,8 @@ internal static class StatisticsDefinitionEndpoints
         {
             return Invalid(error);
         }
+        var sport = ParseSport(request.Sport);
+        if (await CategoryTakenAsync(storage, request.HallOfFameCategory, sport, null, cancellationToken) is { } taken) return taken;
 
         var item = new StatisticsItem
         {
@@ -69,7 +95,9 @@ internal static class StatisticsDefinitionEndpoints
             Distance = request.Distance,
             DistanceMode = request.DistanceMode ?? StatisticsDistanceMode.Fixed,
             MinDuration = request.MinDuration,
-            MaxDuration = request.MaxDuration
+            MaxDuration = request.MaxDuration,
+            HallOfFameCategory = string.IsNullOrEmpty(request.HallOfFameCategory) ? null : request.HallOfFameCategory,
+            Sport = sport
         };
         storage.Add(item);
         await storage.SaveChangesAsync(cancellationToken);
@@ -89,6 +117,12 @@ internal static class StatisticsDefinitionEndpoints
             if (item is null) return TypedResults.NotFound();
             var mode = request.DistanceMode ?? item.DistanceMode;
             if (ValidateItem(request, mode) is { } error) return Invalid(error);
+            var sport = request.Sport is null ? item.Sport : ParseSport(request.Sport);
+            var category = request.HallOfFameCategory is null ? item.HallOfFameCategory
+                : request.HallOfFameCategory.Length == 0 ? null : request.HallOfFameCategory;
+            if (await CategoryTakenAsync(storage, category, sport, id, cancellationToken) is { } taken) return taken;
+            if (request.ApplyToAllHistory == true && request.EffectiveFromUtc is not null)
+                return Invalid("Use either ApplyToAllHistory or EffectiveFromUtc, not both.");
             var configs = await storage.Set<StatisticsItemConfig>()
                 .Where(config => config.StatisticsItemId == id).ToListAsync(cancellationToken);
             if (configs.Any(config => StatisticsDurationBounds.Effective(request.MinDuration, request.MaxDuration,
@@ -114,8 +148,19 @@ internal static class StatisticsDefinitionEndpoints
             item.Description = request.Description ?? "";
             item.Distance = request.Distance;
             item.DistanceMode = mode;
-            await StatisticsConfigVersioning.ApplyItemFromAsync(storage, before, item, EffectiveFrom(request.EffectiveFromUtc),
-                DateTime.UtcNow, cancellationToken);
+            // Not result-affecting (it only selects a leaderboard), so it is not versioned.
+            item.HallOfFameCategory = category;
+            // The sport filter decides which sessions derive entries, but it is not dated: a change rebuilds all history.
+            if (sport != item.Sport)
+            {
+                item.Sport = sport;
+                StatisticsRecomputeScheduler.All(storage, RecomputeReason.Definition,
+                    new RecomputeCause(RecomputeJobTrigger.StatisticsConfiguration, item.Id));
+            }
+            // A dated edit (or one for all history) sets the submitted values in every version it reaches.
+            var allHistory = request.ApplyToAllHistory == true;
+            await StatisticsConfigVersioning.ApplyItemFromAsync(storage, before, item, allHistory ? null : EffectiveFrom(request.EffectiveFromUtc),
+                DateTime.UtcNow, cancellationToken, overwrite: allHistory || request.EffectiveFromUtc is not null);
             cacheKeys = configs.SelectMany(CacheKeysFor).ToArray();
             await storage.SaveChangesAsync(cancellationToken);
             await storage.Database.CurrentTransaction!.CommitAsync(cancellationToken);
@@ -132,7 +177,7 @@ internal static class StatisticsDefinitionEndpoints
         var item = await storage.Set<StatisticsItem>().FindAsync([id], cancellationToken);
         if (item is null) return TypedResults.NotFound();
         var configs = await storage.Set<StatisticsItemConfig>().CountAsync(config => config.StatisticsItemId == id, cancellationToken);
-        var results = await storage.Set<StatisticsEntry>().CountAsync(entry => entry.StatisticsItemId == id, cancellationToken);
+        var results = await storage.Set<StatisticsEntry>().CountAsync(entry => entry.StatisticsItem.Id == id, cancellationToken);
         if (configs > 0 || results > 0) return Conflict($"This item is referenced by {configs} configuration(s) and {results} result(s).");
         storage.Remove(item);
         await storage.SaveChangesAsync(cancellationToken);
@@ -160,6 +205,7 @@ internal static class StatisticsDefinitionEndpoints
             if (request.CoursePointStart.GetValueOrDefault() == Guid.Empty ||
                 request.CoursePointEnd.GetValueOrDefault() == Guid.Empty) return "Start and end coursepoints are required.";
             if (request.ParentConfigId is not null || request.Repetitions is not null) return "Simple configurations cannot have a parent or repetitions.";
+            if (request.SetBestOnly is not null) return "Only Multi configurations can keep only each set's best window.";
             if (item.DistanceMode == StatisticsDistanceMode.CourseLayout)
             {
                 if (request.CoursePointStart != request.CoursePointEnd) return "CourseLayout requires a Simple loop with identical start and end.";
@@ -171,6 +217,16 @@ internal static class StatisticsDefinitionEndpoints
             var startFacility = await points.GetFacilityAsync(request.CoursePointStart!.Value, cancellationToken);
             var endFacility = request.CoursePointStart == request.CoursePointEnd ? startFacility : await points.GetFacilityAsync(request.CoursePointEnd!.Value, cancellationToken);
             if (startFacility is null || endFacility is null || startFacility != endFacility) return "Both coursepoints must exist in the same facility.";
+            if (request.IntermediateCoursePointIds is { } intermediates)
+            {
+                if (intermediates.Count > MaxIntermediatePoints)
+                    return $"Choose at most {MaxIntermediatePoints} intermediate coursepoints.";
+                if (intermediates.Any(pointId => pointId == Guid.Empty) || intermediates.Distinct().Count() != intermediates.Count)
+                    return "Intermediate coursepoints must be unique and nonempty.";
+                foreach (var pointId in intermediates)
+                    if (await points.GetFacilityAsync(pointId, cancellationToken) != startFacility)
+                        return "All intermediate coursepoints must exist in the endpoints' facility.";
+            }
             if (request.RequiredCoursePoints is { } requirements)
             {
                 if (StatisticsRequiredPointsValidation.ValidateShape(requirements, request.CoursePointStart.Value, request.CoursePointEnd.Value) is { } shapeError)
@@ -204,6 +260,7 @@ internal static class StatisticsDefinitionEndpoints
         {
             if (item.DistanceMode == StatisticsDistanceMode.CourseLayout) return "CourseLayout items cannot have Multi configurations.";
             if (request.RequiredCoursePoints is not null) return "Multi configurations inherit requirements from their Simple parent.";
+            if (request.IntermediateCoursePointIds is not null) return "Only Simple configurations have intermediate coursepoints.";
             if (request.CoursePointStart is not null || request.CoursePointEnd is not null) return "Multi configurations inherit their coursepoints from their parent.";
             if (request.Repetitions is null or <= 0) return "Repetitions must be a positive integer.";
             var parent = await storage.Set<SimpleStatisticsItemConfig>().Include(config => config.StatisticsItem).SingleOrDefaultAsync(config => config.Id == request.ParentConfigId, cancellationToken);
@@ -227,8 +284,11 @@ internal static class StatisticsDefinitionEndpoints
             StatisticsItemConfig config = request.Type == StatisticsConfigurationType.Simple
                 ? new SimpleStatisticsItemConfig { StatisticsItem = null!, CoursePointStart = request.CoursePointStart!.Value, CoursePointEnd = request.CoursePointEnd!.Value,
                     RequiredCourseLayoutId = request.RequiredCoursePoints?.CourseLayoutId,
-                    RequiredCoursePointIds = request.RequiredCoursePoints?.CoursePointIds?.ToArray() ?? [] }
-                : new MultiStatisticsItemConfig { StatisticsItem = null!, ParentConfig = null!, ParentConfigId = request.ParentConfigId!.Value, Repetitions = request.Repetitions!.Value };
+                    RequiredCoursePointIds = request.RequiredCoursePoints?.CoursePointIds?.ToArray() ?? [],
+                    RequiredCoursePointsMatch = StatisticsRequiredPointsValidation.StoredMatch(request.RequiredCoursePoints),
+                    IntermediateCoursePointIds = request.IntermediateCoursePointIds?.ToArray() ?? [] }
+                : new MultiStatisticsItemConfig { StatisticsItem = null!, ParentConfig = null!, ParentConfigId = request.ParentConfigId!.Value, Repetitions = request.Repetitions!.Value,
+                    SetBestOnly = request.SetBestOnly ?? false };
             config.Id = Guid.NewGuid();
             config.StatisticsItemId = request.StatisticsItemId;
             config.MinDuration = request.MinDuration;
@@ -263,6 +323,8 @@ internal static class StatisticsDefinitionEndpoints
             if (config.StatisticsItemId != existingItemId)
                 return Conflict("The configuration moved to another item. Retry with current state.");
             if (ToDto(config).Type != request.Type) return Invalid("Configuration type cannot be changed.");
+            if (request.ApplyToAllHistory == true && request.EffectiveFromUtc is not null)
+                return Invalid("Use either ApplyToAllHistory or EffectiveFromUtc, not both.");
             // Results are identified by their configuration and item, so moving one is a new definition.
             if (request.StatisticsItemId != config.StatisticsItemId)
                 return Conflict("A configuration cannot move to another item. Create a new configuration instead.");
@@ -270,7 +332,8 @@ internal static class StatisticsDefinitionEndpoints
             // Keep the original request unchanged: transaction retries must preserve the newly loaded snapshot,
             // not turn a prior attempt's preserved value into an explicit replacement.
             var proposedRequest = config is SimpleStatisticsItemConfig existingSimple && request.RequiredCoursePoints is null
-                ? request with { RequiredCoursePoints = new(existingSimple.RequiredCourseLayoutId, existingSimple.RequiredCoursePointIds.ToArray()) }
+                ? request with { RequiredCoursePoints = new(existingSimple.RequiredCourseLayoutId, existingSimple.RequiredCoursePointIds.ToArray())
+                    { Match = existingSimple.RequiredCoursePointsMatch } }
                 : request;
             if (await ValidateConfiguration(proposedRequest, storage, points, layouts, cancellationToken, id) is { } error) return Invalid(error);
 
@@ -286,16 +349,20 @@ internal static class StatisticsDefinitionEndpoints
                 simple.CoursePointEnd = request.CoursePointEnd!.Value;
                 simple.RequiredCourseLayoutId = proposedRequest.RequiredCoursePoints?.CourseLayoutId;
                 simple.RequiredCoursePointIds = proposedRequest.RequiredCoursePoints?.CoursePointIds?.ToArray() ?? [];
+                simple.RequiredCoursePointsMatch = StatisticsRequiredPointsValidation.StoredMatch(proposedRequest.RequiredCoursePoints);
+                // Display only: not part of a version, so no recompute.
+                if (request.IntermediateCoursePointIds is { } intermediates) simple.IntermediateCoursePointIds = intermediates.ToArray();
             }
             else if (config is MultiStatisticsItemConfig multi)
             {
                 multi.ParentConfigId = request.ParentConfigId!.Value;
                 multi.Repetitions = request.Repetitions!.Value;
+                if (request.SetBestOnly is { } setBestOnly) multi.SetBestOnly = setBestOnly;
             }
             cacheKeys = oldCacheKeys.Concat(CacheKeysFor(config)).ToArray();
             // Without an effective date, changed course points apply to all history and other values from now.
             await StatisticsConfigVersioning.ApplyEditAsync(storage, before, StatisticsConfigVersioning.Snapshot(config.StatisticsItem, config),
-                request.EffectiveFromUtc, DateTime.UtcNow, cancellationToken);
+                request.EffectiveFromUtc, DateTime.UtcNow, cancellationToken, allHistory: request.ApplyToAllHistory == true);
             await storage.SaveChangesAsync(cancellationToken);
             await storage.Database.CurrentTransaction!.CommitAsync(cancellationToken);
             return TypedResults.Ok(ToDto(config));
@@ -315,8 +382,12 @@ internal static class StatisticsDefinitionEndpoints
                 version.ItemMaxDuration, version.MinDuration, version.MaxDuration,
                 version.CoursePointStart == Guid.Empty ? null : version.CoursePointStart,
                 version.CoursePointEnd == Guid.Empty ? null : version.CoursePointEnd,
-                version.RequiredCoursePointIds.Length == 0 ? null : new(version.RequiredCourseLayoutId, version.RequiredCoursePointIds.ToArray()),
-                version.ParentConfigId, version.Repetitions))
+                StatisticsRequiredPointsValidation.ToContract(version.RequiredCourseLayoutId, version.RequiredCoursePointIds, version.RequiredCoursePointsMatch),
+                version.ParentConfigId, version.Repetitions)
+            {
+                SetBestOnly = version.ParentConfigId is null ? null : version.SetBestOnly,
+                CreatedAtUtc = Utc(version.CreatedAtUtc)
+            })
             .ToList());
 
     /// <summary>Serializes definition edits of one item (and its configurations' version histories).</summary>
@@ -336,7 +407,7 @@ internal static class StatisticsDefinitionEndpoints
         var config = await storage.Set<StatisticsItemConfig>().FindAsync([id], cancellationToken);
         if (config is null) return TypedResults.NotFound();
         var children = await storage.Set<MultiStatisticsItemConfig>().CountAsync(child => child.ParentConfigId == id, cancellationToken);
-        var results = await storage.Set<StatisticsEntry>().CountAsync(entry => entry.StatisticsItemConfigId == id, cancellationToken);
+        var results = await storage.Set<StatisticsEntry>().CountAsync(entry => entry.StatisticsItemConfig.Id == id, cancellationToken);
         if (children > 0 || results > 0) return Conflict($"This configuration is referenced by {children} child configuration(s) and {results} result(s).");
         var cacheKeys = CacheKeysFor(config).ToArray();
         storage.Remove(config);
@@ -359,14 +430,18 @@ internal static class StatisticsDefinitionEndpoints
         throw new InvalidOperationException("Unknown statistics configuration type.");
     }
 
-    private static StatisticsItemDTO ToDto(StatisticsItem item) => new(item.Id, item.Name, item.Description, item.Distance, item.MinDuration, item.MaxDuration) { DistanceMode = item.DistanceMode };
+    private static StatisticsItemDTO ToDto(StatisticsItem item) => new(item.Id, item.Name, item.Description, item.Distance, item.MinDuration, item.MaxDuration) { DistanceMode = item.DistanceMode, HallOfFameCategory = item.HallOfFameCategory, Sport = item.Sport.HasValue ? item.Sport.Value.ToString() : null };
     private static StatisticsConfigurationDTO ToDto(StatisticsItemConfig config) => config switch
     {
         SimpleStatisticsItemConfig simple => new(simple.Id, simple.StatisticsItemId, StatisticsConfigurationType.Simple, simple.CoursePointStart, simple.CoursePointEnd, null, null, simple.MinDuration, simple.MaxDuration)
-        { RequiredCoursePoints = simple.RequiredCoursePointIds.Length == 0 ? null : new(simple.RequiredCourseLayoutId, simple.RequiredCoursePointIds.ToArray()) },
-        MultiStatisticsItemConfig multi => new(multi.Id, multi.StatisticsItemId, StatisticsConfigurationType.Multi, null, null, multi.ParentConfigId, multi.Repetitions, multi.MinDuration, multi.MaxDuration),
+        { RequiredCoursePoints = StatisticsRequiredPointsValidation.ToContract(simple.RequiredCourseLayoutId, simple.RequiredCoursePointIds, simple.RequiredCoursePointsMatch),
+          IntermediateCoursePointIds = simple.IntermediateCoursePointIds.ToArray() },
+        MultiStatisticsItemConfig multi => new(multi.Id, multi.StatisticsItemId, StatisticsConfigurationType.Multi, null, null, multi.ParentConfigId, multi.Repetitions, multi.MinDuration, multi.MaxDuration)
+        { SetBestOnly = multi.SetBestOnly },
         _ => throw new InvalidOperationException("Unknown configuration type.")
     };
+    private const int MaxIntermediatePoints = 20;
+
     private static ProblemHttpResult Invalid(string detail) => TypedResults.Problem(detail: detail, statusCode: StatusCodes.Status400BadRequest);
     private static ProblemHttpResult Conflict(string detail) => TypedResults.Problem(detail: detail, statusCode: StatusCodes.Status409Conflict);
 }

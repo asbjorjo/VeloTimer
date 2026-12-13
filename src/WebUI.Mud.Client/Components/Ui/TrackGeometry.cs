@@ -5,7 +5,8 @@ namespace VeloTime.WebUI.Mud.Client.Components.Ui;
 /// <summary>
 /// Positions on a stadium-shaped oval (two straights joined by half circles), used to draw course layouts.
 /// Distance along the course maps to the same fraction of the oval's perimeter, starting at the middle of the
-/// home straight (bottom) and running anticlockwise, the direction of travel on a velodrome.
+/// home straight (bottom) and running anticlockwise, the direction of travel on a velodrome. Use
+/// <see cref="Rotation"/> to turn a layout so its pursuit lines sit in the middle of the straights.
 /// </summary>
 public static class TrackGeometry
 {
@@ -45,6 +46,33 @@ public static class TrackGeometry
         }
         d -= bend;
         return (left + d, bottom);
+    }
+
+    /// <summary>How far round the oval a course is turned so its pursuit lines sit mid-straight, directly opposite each other.</summary>
+    /// <remarks>
+    /// The pursuit lines are the pair of course points half a lap apart. The one met last before the course start
+    /// goes to the middle of the home straight and the other to the middle of the back straight. Without such a pair
+    /// the course start stays at the middle of the home straight.
+    /// </remarks>
+    /// <param name="points">Positions of the course points as fractions of a lap (0..1).</param>
+    /// <param name="tolerance">How far from exactly half a lap a pair may be, as a fraction of a lap.</param>
+    /// <returns>The fraction to subtract from each position before calling <see cref="At"/>.</returns>
+    public static double Rotation(IEnumerable<double> points, double tolerance = 0.02)
+    {
+        var positions = points.Select(point => point - Math.Floor(point)).Distinct().ToList();
+        (double Home, double Miss)? best = null;
+        for (var i = 0; i < positions.Count; i++)
+        for (var j = i + 1; j < positions.Count; j++)
+        {
+            var miss = Math.Abs(Math.Abs(positions[j] - positions[i]) - 0.5);
+            if (miss > tolerance || (best is { } current && miss >= current.Miss)) continue;
+            // The line nearer before the course start (finish) is the one on the home straight.
+            var home = Before(positions[i]) <= Before(positions[j]) ? positions[i] : positions[j];
+            best = (home, miss);
+        }
+        return best?.Home ?? 0;
+
+        static double Before(double position) => (1 - position) % 1;
     }
 
     /// <summary>SVG polyline points from <paramref name="from"/> to <paramref name="to"/> (fractions of a lap).</summary>

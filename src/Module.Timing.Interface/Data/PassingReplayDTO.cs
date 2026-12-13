@@ -44,8 +44,20 @@ public class PassingReplayRequestDTO
     public int Published { get; set; }
     public int NewInAgentStore { get; set; }
     public int AgentRejected { get; set; }
+    /// <summary>
+    /// <see cref="AgentRejected"/> grouped by the agent's reason, most frequent first; at most 20 reasons, further ones
+    /// counted under "Other reasons". Empty when the agent rejected nothing or does not report reasons.
+    /// </summary>
+    public List<PassingReplayRejectReasonDTO> AgentRejectReasons { get; set; } = [];
     public int Recorded { get; set; }
     public int Duplicate { get; set; }
     public int Conflict { get; set; }
     public int Rejected { get; set; }
+}
+
+/// <summary>How many records of a <c>Source</c> replay the agent rejected for one reason (the agent's own text).</summary>
+public class PassingReplayRejectReasonDTO
+{
+    public string Reason { get; set; } = string.Empty;
+    public int Count { get; set; }
 }

@@ -95,7 +95,7 @@ public sealed class PlatformServiceTests
 
     [Theory]
     [InlineData("velotime-admin", false, true, "", System.Net.HttpStatusCode.OK, "Development", "https://development.veloti.me")]
-    [InlineData("statistics-processor", false, false, AccessPermissions.TimingOwnershipRead, System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
+    [InlineData("statistics-processor", false, false, AccessPermissions.TimingOwnershipRead + "," + AccessPermissions.NotificationsSend, System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
     [InlineData("velotime-users-migration", false, false, AccessPermissions.TimingManage + "," + AccessPermissions.StatisticsDefinitionsManage, System.Net.HttpStatusCode.OK, "Development", "https://development.veloti.me")]
     [InlineData("timing-admin", false, false, "", System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
     [InlineData("facilities-admin", false, false, "", System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
@@ -155,9 +155,9 @@ public sealed class PlatformServiceTests
             snapshot.Permissions.Select(entry => entry.Permission).Order());
         Assert.All(snapshot.Permissions, entry => Assert.Equal(AccessObjectTypes.Platform, entry.ObjectType));
         Assert.Equal(timingStatus, (await client.GetAsync("/timing")).StatusCode);
-        // The break-glass role never needs Access; every other caller's grants are looked up.
-        if (platformAdministrator) Assert.Equal(0, source.Calls);
-        else Assert.True(source.Calls > 0, "The caller's grants were never loaded.");
+        // Every human caller's grants are looked up, the break-glass role too (coach grants an admin gave themselves);
+        // the realm role alone still makes the platform admin, so an unavailable Access never locks it out.
+        Assert.True(source.Calls > 0, "The caller's grants were never loaded.");
 
         foreach (var invalidAudience in new[] { "untrusted-api", "velotime.api", "https://another-environment.example", audience + "/", null })
         {
@@ -193,14 +193,15 @@ public sealed class PlatformServiceTests
     private const string AllPolicies = AccessPolicies.Facilities + "," + AccessPolicies.Timing + "," + AccessPolicies.Statistics + "," +
         AccessPolicies.Displays + "," + AccessPolicies.TimingLink + "," + AccessPolicies.References + "," + AccessPolicies.OwnershipRead + "," +
         AccessPolicies.TransponderStatus + "," + AccessPolicies.Notifications + "," + AccessPolicies.Access + "," +
-        AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate;
+        AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate + "," + AccessPolicies.FacilitySubscriptions + "," + AccessPolicies.NotificationsSend + "," + AccessPolicies.FacilityOverview;
 
     [Theory]
     [InlineData("velotime-admin", true, "", AllPolicies)]
-    [InlineData("statistics-processor", false, AccessPermissions.TimingOwnershipRead, AccessPolicies.OwnershipRead + "," + AccessPolicies.References)]
+    [InlineData("statistics-processor", false, AccessPermissions.TimingOwnershipRead + "," + AccessPermissions.NotificationsSend,
+        AccessPolicies.OwnershipRead + "," + AccessPolicies.NotificationsSend + "," + AccessPolicies.References)]
     [InlineData("velotime-users-migration", false, AccessPermissions.TimingManage + "," + AccessPermissions.StatisticsDefinitionsManage,
         AccessPolicies.Timing + "," + AccessPolicies.Statistics + "," + AccessPolicies.TimingLink + "," + AccessPolicies.OwnershipRead + "," + AccessPolicies.References + "," +
-        AccessPolicies.Installations + "," + AccessPolicies.TimingView)]
+        AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," + AccessPolicies.FacilityOverview)]
     [InlineData("facilities-admin", false, "", "")]
     [InlineData("timing-admin", false, "", "")]
     [InlineData("statistics-admin", false, "", "")]
@@ -227,10 +228,11 @@ public sealed class PlatformServiceTests
     // Grants on one object satisfy the entry gates (Anywhere policies) only; the platform policies need a platform grant.
     [InlineData(AccessRoles.FacilityAdmin, AccessObjectTypes.Facility, AccessPolicies.Facilities + "," + AccessPolicies.Displays + "," +
         AccessPolicies.TimingLink + "," + AccessPolicies.Access + "," + AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," +
-        AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate + "," + AccessPolicies.References)]
-    [InlineData(AccessRoles.FacilityDisplayAdmin, AccessObjectTypes.Facility, AccessPolicies.Displays + "," + AccessPolicies.References)]
+        AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate + "," + AccessPolicies.Notifications + "," + AccessPolicies.References + "," +
+        AccessPolicies.FacilityOverview)]
+    [InlineData(AccessRoles.FacilityDisplayAdmin, AccessObjectTypes.Facility, AccessPolicies.Displays + "," + AccessPolicies.References + "," + AccessPolicies.FacilityOverview)]
     [InlineData(AccessRoles.FacilityTimingViewer, AccessObjectTypes.Facility,
-        AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.References)]
+        AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.References + "," + AccessPolicies.FacilityOverview)]
     [InlineData(AccessRoles.Coach, AccessObjectTypes.Rider, AccessPolicies.References)]
     public async Task AdministrationPolicies_FollowGrantsOnServerAndClientAlike(string role, string objectType, string allowed)
     {
@@ -412,10 +414,13 @@ public sealed class PlatformServiceTests
         Assert.Equal("ix_snake_case_entity_created_at", entityType.GetIndexes().Single().GetDatabaseName());
     }
 
-    [Fact]
-    public async Task ServiceDefaults_MapsHealthAndAlivenessEndpointsInDevelopment()
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public async Task ServiceDefaults_MapsHealthAndAlivenessEndpointsInEveryEnvironment(string environment)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        // Kubernetes readiness and liveness probes need them in production (docs/production-cluster-plan.md Part 2).
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment });
         builder.WebHost.UseTestServer();
         builder.AddDefaultHealthChecks();
         await using var app = builder.Build();
@@ -639,6 +644,85 @@ public sealed class PlatformServiceTests
         Assert.Equal(Guid.Empty, layoutDetail.Segments.Single(segment => segment.Order == 2).StartPoint.TimingPoint);
         Assert.Equal("Start - Finish", layouts.Single().Segments.First().Name);
         Assert.Equal("North track", installations.Single().FacilityName);
+    }
+
+    [Fact]
+    public async Task FacilityService_VisibleFacilitiesListOnlyWebsiteFacilitiesExceptForPlatformAdmins()
+    {
+        var open = Guid.NewGuid();
+        var closed = Guid.NewGuid();
+        var facilities = TestProxy.Create<IFacilitiesClient>((method, _) => method.Name switch
+        {
+            nameof(IFacilitiesClient.FacilityAllAsync) => new List<FacilityDTO>
+            {
+                new() { Id = open, Name = "Open", TimeZone = "Europe/Oslo", Layouts = [] },
+                new() { Id = closed, Name = "Closed", TimeZone = "Europe/Oslo", Layouts = [] },
+            },
+            _ => throw new NotSupportedException(method.Name)
+        });
+        var timing = TestProxy.Create<ITimingClient>((method, _) => throw new NotSupportedException(method.Name));
+        var visibility = new StaticVisibility(new VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot
+        {
+            Facilities = [new() { FacilityId = open, Website = true }, new() { FacilityId = closed, Website = true, WebsiteUntilUtc = DateTimeOffset.UtcNow.AddMinutes(-1) }]
+        });
+        using var cacheHost = new WebUiCacheTestHost(facilities);
+        var anonymous = new Microsoft.AspNetCore.Http.HttpContextAccessor { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() };
+        var service = new FacilityService(facilities, timing, cacheHost.Cache, visibility, anonymous);
+        Assert.Equal(["Open"], (await service.GetVisibleFacilitiesAsync()).Select(facility => facility.Name));
+        Assert.Equal(["Closed", "Open"], (await service.GetFacilitiesAsync(CancellationToken.None)).Select(facility => facility.Name));
+
+        var admin = new Microsoft.AspNetCore.Http.HttpContextAccessor
+        {
+            HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext { User = TestAccessRendering.PlatformAdministrator() }
+        };
+        var adminService = new FacilityService(facilities, timing, cacheHost.Cache, visibility, admin);
+        // Platform admins keep every facility; those without Website are marked for the pickers' "Disabled" label.
+        Assert.Equal([("Closed", true), ("Open", false)],
+            (await adminService.GetVisibleFacilitiesAsync()).Select(facility => (facility.Name, facility.WebsiteOff)));
+        Assert.All(await adminService.GetFacilitiesAsync(CancellationToken.None), facility => Assert.False(facility.WebsiteOff));
+        var disabled = (await adminService.GetVisibleFacilitiesAsync()).First();
+        var culture = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            var localization = new Microsoft.Extensions.DependencyInjection.ServiceCollection().AddLogging()
+                .AddLocalization(options => options.ResourcesPath = "Resources").BuildServiceProvider();
+            var labels = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<
+                Microsoft.Extensions.Localization.IStringLocalizer<VeloTime.WebUI.Mud.Client.SharedResource>>(localization);
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en");
+            Assert.Equal("Closed · Disabled", disabled.PickerName(labels));
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("nb-NO");
+            Assert.Equal("Closed · Deaktivert", disabled.PickerName(labels));
+        }
+        finally { System.Globalization.CultureInfo.CurrentUICulture = culture; }
+
+        // A signed-out BFF call: the Blazor authentication state has none outside a component and throws; the request's
+        // anonymous user is used instead of failing the call (which the BFF answered with 502).
+        // HttpContextAccessor keeps one shared slot: put the anonymous request back after the admin one above.
+        anonymous.HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        var bffAuthentication = new Microsoft.AspNetCore.Components.Server.ServerAuthenticationStateProvider();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => bffAuthentication.GetAuthenticationStateAsync());
+        var signedOut = new FacilityService(facilities, timing, cacheHost.Cache, visibility, anonymous, bffAuthentication);
+        Assert.Equal(["Open"], (await signedOut.GetVisibleFacilitiesAsync()).Select(facility => facility.Name));
+        var noRequest = new FacilityService(facilities, timing, cacheHost.Cache, visibility, new Microsoft.AspNetCore.Http.HttpContextAccessor(), bffAuthentication);
+        Assert.Equal(["Open"], (await noRequest.GetVisibleFacilitiesAsync()).Select(facility => facility.Name));
+        // In a circuit the authentication state names the platform admin.
+        var circuit = new Microsoft.AspNetCore.Components.Server.ServerAuthenticationStateProvider();
+        circuit.SetAuthenticationState(Task.FromResult(new Microsoft.AspNetCore.Components.Authorization.AuthenticationState(TestAccessRendering.PlatformAdministrator())));
+        var circuitAdmin = new FacilityService(facilities, timing, cacheHost.Cache, visibility, anonymous, circuit);
+        Assert.Equal(["Closed", "Open"], (await circuitAdmin.GetVisibleFacilitiesAsync()).Select(facility => facility.Name));
+
+        // Statistics enforces visibility on the data; the picker falls back to every facility rather than none.
+        visibility.Failure = new HttpRequestException("Facilities is down");
+        Assert.Equal(["Closed", "Open"], (await service.GetVisibleFacilitiesAsync()).Select(facility => facility.Name));
+    }
+
+    private sealed class StaticVisibility(VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot snapshot)
+        : VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility
+    {
+        public Exception? Failure { get; set; }
+
+        public Task<VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot> GetAsync(CancellationToken cancellationToken = default) =>
+            Failure is { } failure ? Task.FromException<VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot>(failure) : Task.FromResult(snapshot);
     }
 
     [Fact]

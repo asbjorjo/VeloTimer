@@ -1,3 +1,4 @@
+using VeloTime.Module.Facilities.Interface.Sports;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service.Recompute;
@@ -37,7 +38,7 @@ public sealed class RecomputeBuildingBlockTests
         var passings = new[]
         {
             Passing(0, FinishLoop, Finish), Passing(10, PursuitLoop, Pursuit),
-            Passing(10 + 30 * 60, FinishLoop, Finish), // exactly the gap: a new session
+            Passing(10 + (int)SessionBuilder.DefaultSessionGap.TotalSeconds, FinishLoop, Finish), // exactly the gap: a new session
             Passing(5, FinishLoop, Finish, elsewhere)
         };
 
@@ -47,6 +48,46 @@ public sealed class RecomputeBuildingBlockTests
         var here = sessions.Where(s => s.FacilityId == Facility).OrderBy(s => s.Start).ToList();
         Assert.Equal([2, 1], here.Select(s => s.Passings.Count));
         Assert.Single(sessions, s => s.FacilityId == elsewhere);
+    }
+
+    [Fact]
+    public void Sessions_UseTheGapOfThePreviousPassingsSportAndSplitWhereTheSportChanges()
+    {
+        var skatingFrom = T0.AddMinutes(30);
+        var history = new FacilityCourseHistory
+        {
+            FacilityId = Facility,
+            Sports =
+            [
+                new SportVersion { Sport = SportType.TrackCycling, SessionGap = TimeSpan.FromMinutes(5), ValidToUtc = skatingFrom },
+                new SportVersion { Sport = SportType.LongTrackSkating, SessionGap = TimeSpan.FromHours(2), ValidFromUtc = skatingFrom }
+            ]
+        };
+        var passings = new[]
+        {
+            Passing(0, FinishLoop, Finish), Passing(4 * 60, FinishLoop, Finish), // under the 5 minute cycling gap
+            Passing(10 * 60, FinishLoop, Finish), // over it: a new cycling session
+            Passing(31 * 60, FinishLoop, Finish), // skating from 30 minutes: the sport change ends the session
+            Passing(31 * 60 + 90 * 60, FinishLoop, Finish) // 90 minutes later, under the skating gap
+        };
+
+        var sessions = SessionBuilder.Sessions(passings.Reverse(), (_, at) => history.SportAt(at)).OrderBy(s => s.Start).ToList();
+
+        Assert.Equal([2, 1, 2], sessions.Select(s => s.Passings.Count));
+        Assert.Equal([SportType.TrackCycling, SportType.TrackCycling, SportType.LongTrackSkating], sessions.Select(s => s.Sport.Sport));
+        var skating = sessions[^1].ToRow([]);
+        Assert.Equal((SportType.LongTrackSkating, TimeSpan.FromHours(2)), (skating.SportType, skating.SessionGap));
+        Assert.False(sessions[^1].Sport.DernyPacing);
+        Assert.True(sessions[0].Sport.DernyPacing);
+    }
+
+    [Fact]
+    public void FacilityCourseHistory_WithoutSportsIsTrackCyclingWithTheDefaultGap()
+    {
+        var history = new FacilityCourseHistory { FacilityId = Facility };
+
+        Assert.Equal(SportSettings.Of(SportType.TrackCycling), history.SportAt(T0));
+        Assert.Equal(SessionBuilder.DefaultSessionGap, history.LongestSessionGap());
     }
 
     [Fact]
@@ -71,7 +112,7 @@ public sealed class RecomputeBuildingBlockTests
             SessionBuilder.DefaultSessionGap));
         var rejections = new List<DerivationRejection>();
 
-        var sample = Assert.Single(SessionBuilder.Samples(session, Course(), rejections));
+        var sample = Assert.Single(SessionBuilder.Samples(session, Course(), FacilityKey, rejections));
 
         Assert.Equal(DeterministicId.Sample(sample.StartPassingId, sample.EndPassingId), sample.Id);
         Assert.Equal(125, sample.Distance);
@@ -86,7 +127,7 @@ public sealed class RecomputeBuildingBlockTests
         var session = Assert.Single(SessionBuilder.Sessions([
             Passing(0, FinishLoop, Finish, id: Id(1)), Passing(10, PursuitLoop, Pursuit, id: Id(2)),
             Passing(20, FinishLoop, Finish, id: Id(3))], SessionBuilder.DefaultSessionGap));
-        var samples = SessionBuilder.Samples(session, Course());
+        var samples = SessionBuilder.Samples(session, Course(), FacilityKey);
 
         var row = session.ToRow(samples);
 
@@ -107,11 +148,11 @@ public sealed class RecomputeBuildingBlockTests
     {
         var gap = SessionBuilder.DefaultSessionGap;
         var early = Passing(0, FinishLoop, Finish, id: Id(1));
-        var late = Passing(40 * 60, FinishLoop, Finish, id: Id(2));
+        var late = Passing(80 * 60, FinishLoop, Finish, id: Id(2));
         var stored = SessionBuilder.Sessions([early, late], gap).Select(s => s.ToRow([])).ToList();
         Assert.Equal(2, stored.Count);
 
-        var bridged = SessionBuilder.Sessions([early, late, Passing(20 * 60, FinishLoop, Finish, id: Id(3))], gap)
+        var bridged = SessionBuilder.Sessions([early, late, Passing(40 * 60, FinishLoop, Finish, id: Id(3))], gap)
             .Select(s => s.ToRow([])).ToList();
         var plan = RecomputeDiff.Sessions(stored, bridged);
 
@@ -168,7 +209,7 @@ public sealed class RecomputeBuildingBlockTests
         var stored = Entry(0, 10);
         var derived = new StatisticsEntry
         {
-            Id = stored.Id, TransponderId = Guid.NewGuid(), StatisticsItemId = ItemId, StatisticsItemConfigId = ConfigId,
+            Id = stored.Id, TransponderId = Guid.NewGuid(), StatisticsItemKey = ItemKey, StatisticsItemConfigKey = ConfigKey,
             TimeStart = stored.TimeStart, TimeEnd = stored.TimeEnd, Duration = stored.Duration, Speed = stored.Speed
         };
 
@@ -216,16 +257,17 @@ public sealed class RecomputeBuildingBlockTests
         ]
     };
 
-    private static readonly Guid ConfigId = Guid.NewGuid();
-    private static readonly Guid ItemId = Guid.NewGuid();
+    private const int ConfigKey = 7;
+    private const int ItemKey = 3;
+    private const short FacilityKey = 1;
 
     private static StatisticsEntry Entry(int startSeconds, int endSeconds, Guid? id = null) => new()
     {
         Id = id ?? Guid.NewGuid(),
         TransponderId = Rider,
-        FacilityId = Facility,
-        StatisticsItemId = ItemId,
-        StatisticsItemConfigId = ConfigId,
+        FacilityKey = FacilityKey,
+        StatisticsItemKey = ItemKey,
+        StatisticsItemConfigKey = ConfigKey,
         TimeStart = T0.AddSeconds(startSeconds),
         TimeEnd = T0.AddSeconds(endSeconds),
         Duration = TimeSpan.FromSeconds(endSeconds - startSeconds),

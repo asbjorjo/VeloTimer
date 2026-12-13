@@ -113,6 +113,7 @@ public static partial class DisplayRules
         Asset(e, "header.leftAssetId", header.LeftAssetId);
         Asset(e, "header.titleAssetId", header.TitleAssetId);
         Asset(e, "header.rightAssetId", header.RightAssetId);
+        if (!Enum.IsDefined(header.Style)) e["header.style"] = [Invalid];
         return header with { Title = title, Subtitle = subtitle };
     }
 
@@ -124,6 +125,7 @@ public static partial class DisplayRules
             return null;
         }
         var text = Text(e, "footer.text", footer.Text, DisplayLimits.MaximumFooterTextLength, required: false);
+        if (!Enum.IsDefined(footer.Style)) e["footer.style"] = [Invalid];
         var sponsors = footer.SponsorAssetIds ?? [];
         if (sponsors.Count > DisplayLimits.MaximumSponsorAssets) e["footer.sponsorAssetIds"] = [TooMany];
         for (var i = 0; i < sponsors.Count; i++) Asset(e, $"footer.sponsorAssetIds[{i}]", sponsors[i]);
@@ -194,7 +196,7 @@ public static partial class DisplayRules
         }
         var path = panelPath + ".settings";
         settings ??= new();
-        var normalised = new DisplayPanelSettingsDTO();
+        var normalised = new DisplayPanelSettingsDTO(HideTitle: settings.HideTitle == true ? true : null);
 
         if (kind is DisplayPanelKind.LatestResults or DisplayPanelKind.Leaderboard)
         {
@@ -216,12 +218,20 @@ public static partial class DisplayRules
             else if (columns.Any(c => !Enum.IsDefined(c))) e[path + ".columns"] = [Invalid];
             else if (columns.Distinct().Count() != columns.Count) e[path + ".columns"] = [Duplicate];
             else if (kind == DisplayPanelKind.Leaderboard && columns.Contains(DisplayResultColumn.Split)) e[path + ".columns"] = [NotAllowed];
-            normalised = normalised with { Columns = columns.ToArray() };
+            normalised = normalised with
+            {
+                Columns = columns.ToArray(), Threshold = Threshold(e, path + ".threshold", settings.Threshold),
+                ExcludeDernyPaced = settings.ExcludeDernyPaced == true ? true : null
+            };
         }
         if (kind == DisplayPanelKind.LatestResults)
         {
             if (settings.HighlightSeconds is { } highlight) Range(e, path + ".highlightSeconds", highlight, 0, DisplayLimits.MaximumHighlightSeconds);
-            normalised = normalised with { HighlightSeconds = settings.HighlightSeconds is 0 ? null : settings.HighlightSeconds };
+            normalised = normalised with
+            {
+                HighlightSeconds = settings.HighlightSeconds is 0 ? null : settings.HighlightSeconds,
+                HideBestOfDay = settings.HideBestOfDay == true ? true : null
+            };
         }
         if (kind == DisplayPanelKind.LapTotals)
         {
@@ -241,6 +251,21 @@ public static partial class DisplayRules
             normalised = normalised with { AssetId = settings.AssetId, Fit = fit };
         }
         return normalised;
+    }
+
+    /// <summary>Optional; seconds are rounded to milliseconds and must be above 0 and at most a day.</summary>
+    private static DisplayThresholdDTO? Threshold(Dictionary<string, string[]> e, string path, DisplayThresholdDTO? threshold)
+    {
+        if (threshold is null) return null;
+        if (!Enum.IsDefined(threshold.Direction)) e[path + ".direction"] = [Invalid];
+        if (!double.IsFinite(threshold.Seconds))
+        {
+            e[path + ".seconds"] = [Invalid];
+            return threshold;
+        }
+        var seconds = Math.Round(threshold.Seconds, 3, MidpointRounding.AwayFromZero);
+        if (seconds <= 0 || seconds > DisplayLimits.MaximumThresholdSeconds) e[path + ".seconds"] = [OutOfRange];
+        return threshold with { Seconds = seconds };
     }
 
     private static DisplayPeriodDTO? Period(Dictionary<string, string[]> e, string path, DisplayPeriodDTO? period)

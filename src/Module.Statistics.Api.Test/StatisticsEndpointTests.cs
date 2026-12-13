@@ -72,6 +72,85 @@ public sealed class StatisticsEndpointTests(StatisticsApiFactory factory) : ICla
     }
 
     [Fact]
+    public async Task ItemSport_ScopesTheCategoryKeepsUnlessChangedAndAChangeRecomputesAllHistory()
+    {
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Role", "statistics-admin");
+        var slug = "kilo-" + Guid.NewGuid().ToString("N")[..8];
+        var created = await client.PostAsJsonAsync("/api/statistics/admin/items",
+            new SaveStatisticsItemRequest("Kilo", "", 1000) { HallOfFameCategory = slug, Sport = "TrackCycling" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var item = (await created.Content.ReadFromJsonAsync<StatisticsItemDTO>())!;
+        Assert.Equal("TrackCycling", item.Sport);
+
+        foreach (var invalid in new[] { "Curling", "trackcycling", "1" })
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/statistics/admin/items",
+                new SaveStatisticsItemRequest("Other", "", 1000) { Sport = invalid })).StatusCode);
+        // The category is unique per sport: another sport, or every sport, may use it too.
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/statistics/admin/items",
+            new SaveStatisticsItemRequest("Other", "", 1000) { HallOfFameCategory = slug, Sport = "TrackCycling" })).StatusCode);
+        var skating = await client.PostAsJsonAsync("/api/statistics/admin/items",
+            new SaveStatisticsItemRequest("Skating kilo", "", 1000) { HallOfFameCategory = slug, Sport = "LongTrackSkating" });
+        Assert.Equal(HttpStatusCode.Created, skating.StatusCode);
+        var everySport = await client.PostAsJsonAsync("/api/statistics/admin/items",
+            new SaveStatisticsItemRequest("Any kilo", "", 1000) { HallOfFameCategory = slug });
+        Assert.Equal(HttpStatusCode.Created, everySport.StatusCode);
+        Assert.Null((await everySport.Content.ReadFromJsonAsync<StatisticsItemDTO>())!.Sport);
+        // Moving the item into a sport that already has the category conflicts.
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync($"/api/statistics/admin/items/{item.Id}",
+            new SaveStatisticsItemRequest("Kilo", "", 1000) { Sport = "LongTrackSkating" })).StatusCode);
+
+        // Omitted keeps the sport without recomputing; a change, or an empty string for every sport, recomputes all history.
+        int Requests()
+        {
+            using var scope = factory.Services.CreateScope();
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            return storage.Set<RecomputeJob>()
+                .Where(job => job.CausationId == item.Id && job.Trigger == RecomputeJobTrigger.StatisticsConfiguration)
+                .Count(job => storage.Set<RecomputeRequest>()
+                    .Any(request => request.CausationId == job.Id && request.FromUtc == null && request.TransponderId == null));
+        }
+        var kept = await client.PutAsJsonAsync($"/api/statistics/admin/items/{item.Id}", new SaveStatisticsItemRequest("Kilo", "", 1000));
+        Assert.Equal("TrackCycling", (await kept.Content.ReadFromJsonAsync<StatisticsItemDTO>())!.Sport);
+        Assert.Equal(0, Requests());
+        var moved = await client.PutAsJsonAsync($"/api/statistics/admin/items/{item.Id}",
+            new SaveStatisticsItemRequest("Kilo", "", 1000) { Sport = "Running" });
+        Assert.Equal("Running", (await moved.Content.ReadFromJsonAsync<StatisticsItemDTO>())!.Sport);
+        Assert.Equal(1, Requests());
+        var cleared = await client.PutAsJsonAsync($"/api/statistics/admin/items/{item.Id}",
+            new SaveStatisticsItemRequest("Kilo", "", 1000) { Sport = "", HallOfFameCategory = "" });
+        Assert.Null((await cleared.Content.ReadFromJsonAsync<StatisticsItemDTO>())!.Sport);
+        Assert.Equal(2, Requests());
+    }
+
+    [Fact]
+    public async Task ItemHallOfFameCategory_IsAUniqueSlugKeptUnlessChangedAndNeverALapCategory()
+    {
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Role", "statistics-admin");
+        var slug = "flying-" + Guid.NewGuid().ToString("N")[..8];
+        var created = await client.PostAsJsonAsync("/api/statistics/admin/items",
+            new SaveStatisticsItemRequest("Flying", "", 200) { HallOfFameCategory = slug });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var item = (await created.Content.ReadFromJsonAsync<StatisticsItemDTO>())!;
+        Assert.Equal(slug, item.HallOfFameCategory);
+
+        foreach (var invalid in new[] { "Flying", "lap", "laps", "-x", new string('a', 33) })
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/statistics/admin/items",
+                new SaveStatisticsItemRequest("Other", "", 200) { HallOfFameCategory = invalid })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/statistics/admin/items",
+            new SaveStatisticsItemRequest("Other", "", 200) { HallOfFameCategory = slug })).StatusCode);
+
+        // Omitted keeps it, an empty string removes it.
+        var kept = await client.PutAsJsonAsync($"/api/statistics/admin/items/{item.Id}", new SaveStatisticsItemRequest("Flying 200", "", 200));
+        Assert.Equal(slug, (await kept.Content.ReadFromJsonAsync<StatisticsItemDTO>())!.HallOfFameCategory);
+        var cleared = await client.PutAsJsonAsync($"/api/statistics/admin/items/{item.Id}",
+            new SaveStatisticsItemRequest("Flying 200", "", 200) { HallOfFameCategory = "" });
+        Assert.Null((await cleared.Content.ReadFromJsonAsync<StatisticsItemDTO>())!.HallOfFameCategory);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/statistics/admin/items/{item.Id}")).StatusCode);
+    }
+
+    [Fact]
     public async Task UpdatingStatisticsItemInvalidatesCachedSimpleAndMultiDefinitionsWithEmbeddedItemValues()
     {
         using var client = factory.CreateClient();
@@ -183,7 +262,7 @@ public sealed class StatisticsEndpointTests(StatisticsApiFactory factory) : ICla
             storage.Add(new StatisticsEntry
             {
                 Id = Guid.NewGuid(), StatisticsItem = item, StatisticsItemConfig = config, TransponderId = Guid.NewGuid(),
-                FacilityId = Guid.NewGuid(), TimeStart = DateTime.UtcNow.AddMinutes(-1), TimeEnd = DateTime.UtcNow,
+                Facility = new() { Id = Guid.NewGuid() }, TimeStart = DateTime.UtcNow.AddMinutes(-1), TimeEnd = DateTime.UtcNow,
                 Duration = TimeSpan.FromMinutes(1), Speed = 250d / 60
             });
             await storage.SaveChangesAsync();

@@ -121,6 +121,13 @@ public sealed partial class StatisticsManualInvalidationTests
         AssertPersisted(restored, Assert.Single((await Page(client)).Items));
         AssertMeasurements(original, restored);
         Assert.Equal(2, await Requests(host, entry.TransponderId));
+        await using (var scope = host.App.Services.CreateAsyncScope())
+        {
+            var jobs = await scope.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<RecomputeJob>()
+                .Where(job => job.CausationId == entry.Id).OrderBy(job => job.CreatedAtUtc).ToListAsync();
+            Assert.Equal([RecomputeJobTrigger.EntryDecision, RecomputeJobTrigger.EntryDecision], jobs.Select(job => job.Trigger));
+            Assert.Equal([(1, Actor), (1, otherActor)], jobs.Select(job => (job.TotalTransponders!.Value, job.RequestedByUserId!.Value)));
+        }
         Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(Url(entry.Id), new StatisticsEntryManualInvalidationRequest(false, "Must not overwrite audit"))).StatusCode);
         AssertPersisted(restored, Assert.Single((await Page(client)).Items));
     }
@@ -193,7 +200,7 @@ public sealed partial class StatisticsManualInvalidationTests
         Assert.Null(backToFirst.Previous);
         Assert.Equal(entries[1].Id, Assert.Single((await Page(client, "isValid=false")).Items).Id);
         Assert.Equal(4, (await Page(client, "isValid=true")).Items.Count);
-        var query = $"facilityId={entries[0].FacilityId}&statisticsItemId={config.StatisticsItemId}&statisticsItemConfigId={config.Id}&transponderId={entries[0].TransponderId}&isValid=true";
+        var query = $"facilityId={entries[0].Facility.Id}&statisticsItemId={config.StatisticsItemId}&statisticsItemConfigId={config.Id}&transponderId={entries[0].TransponderId}&isValid=true";
         Assert.Equal(entries[0].Id, Assert.Single((await Page(client, query)).Items).Id);
         foreach (var filter in new[] { "facilityId", "statisticsItemId", "statisticsItemConfigId", "transponderId" })
             Assert.Empty((await Page(client, $"{filter}={Guid.NewGuid()}")).Items);
@@ -243,18 +250,20 @@ public sealed partial class StatisticsManualInvalidationTests
     {
         await using var host = await PublicStatisticsTestHost.CreateAsync(postgres: true);
         var config = Config();
+        // Ranked in the Hall of Fame through its category slug.
+        config.StatisticsItem.HallOfFameCategory = "200m";
         var entry = Entry(config, 1);
         await host.SeedAsync(entry);
         using var admin = Admin(host);
         using var publicClient = PublicStatisticsDiscoveryTests.Anonymous(host);
-        var results = $"/api/statistics/public/results?facilityId={entry.FacilityId}&itemId={config.StatisticsItemId}&configurationId={config.Id}";
+        var results = $"/api/statistics/public/results?facilityId={entry.Facility.Id}&itemId={config.StatisticsItemId}&configurationId={config.Id}";
         Assert.Single((await publicClient.GetFromJsonAsync<PublicStatisticsResultsPageDTO>(results))!.Items);
         Assert.Single((await publicClient.GetFromJsonAsync<List<BestStatisticsResultDTO>>("/api/statistics/best-results"))!);
-        Assert.Single((await publicClient.GetFromJsonAsync<HallOfFameDTO>("/api/statistics/hall-of-fame?category=lap"))!.Times);
+        Assert.Single((await publicClient.GetFromJsonAsync<HallOfFameDTO>("/api/statistics/hall-of-fame?category=200m"))!.Times);
         await Set(admin, entry.Id, true, "Exclude");
         Assert.Empty((await publicClient.GetFromJsonAsync<PublicStatisticsResultsPageDTO>(results))!.Items);
         Assert.Empty((await publicClient.GetFromJsonAsync<List<BestStatisticsResultDTO>>("/api/statistics/best-results"))!);
-        Assert.Empty((await publicClient.GetFromJsonAsync<HallOfFameDTO>("/api/statistics/hall-of-fame?category=lap"))!.Times);
+        Assert.Empty((await publicClient.GetFromJsonAsync<HallOfFameDTO>("/api/statistics/hall-of-fame?category=200m"))!.Times);
         await Set(admin, entry.Id, false, "Include again");
         Assert.Equal(entry.Id, Assert.Single((await publicClient.GetFromJsonAsync<PublicStatisticsResultsPageDTO>(results))!.Items).Id);
         Assert.Equal(entry.Id, Assert.Single((await publicClient.GetFromJsonAsync<List<BestStatisticsResultDTO>>("/api/statistics/best-results"))!).Id);
@@ -271,9 +280,9 @@ public sealed partial class StatisticsManualInvalidationTests
             StatisticsItemId = item.Id, ParentConfig = parent, ParentConfigId = parent.Id, Repetitions = 1 };
         var aggregate = new StatisticsEntry
         {
-            Id = Guid.NewGuid(), StatisticsItem = item, StatisticsItemId = item.Id,
-            StatisticsItemConfig = config, StatisticsItemConfigId = config.Id,
-            TransponderId = contributor.TransponderId, FacilityId = contributor.FacilityId,
+            Id = Guid.NewGuid(), StatisticsItem = item,
+            StatisticsItemConfig = config,
+            TransponderId = contributor.TransponderId, Facility = new() { Id = contributor.Facility.Id },
             TimeStart = contributor.TimeStart, TimeEnd = contributor.TimeEnd,
             Duration = contributor.Duration, Speed = contributor.Speed,
             IsValid = false, InvalidReason = StatisticsEntryInvalidReason.InvalidContributor
@@ -303,8 +312,8 @@ public sealed partial class StatisticsManualInvalidationTests
         StatisticsEntryInvalidReason? reason = null, bool checkpoints = true, DateTime? completed = null, TimeSpan? duration = null, double? speed = null) => new()
     {
         Id = Guid.Parse($"80000000-0000-0000-0000-{index:D12}"), StatisticsItem = config.StatisticsItem,
-        StatisticsItemId = config.StatisticsItemId, StatisticsItemConfig = config, StatisticsItemConfigId = config.Id,
-        FacilityId = PublicStatisticsTestHost.Facility, TransponderId = Guid.NewGuid(),
+        StatisticsItemConfig = config,
+        Facility = new() { Id = PublicStatisticsTestHost.Facility }, TransponderId = Guid.NewGuid(),
         StatsProfile = new() { UserId = Guid.NewGuid(), ProfileName = "Rider", IsPublic = true },
         TimeEnd = completed ?? Completed, TimeStart = reason == StatisticsEntryInvalidReason.NonPositiveDuration
             ? completed ?? Completed : (completed ?? Completed).AddSeconds(-10),

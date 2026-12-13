@@ -13,14 +13,16 @@ public sealed class EndpointAuthorizationTests
         // Health probes (ServiceDefaults MapDefaultEndpoints), any method.
         "* /alive",
         "* /health",
-        // The build-time OpenAPI document, mapped in Development only.
-        "GET /openapi/{documentName}.json",
+        // The OpenAPI document: Development, and wherever OpenApi:Enabled is true (the dev cluster).
+        "GET /api/statistics/openapi/v1.json",
         // Public statistics: activity, best results, hall of fame and the public results pages.
         "GET /api/statistics/activity",
         "GET /api/statistics/best-results",
         "GET /api/statistics/hall-of-fame",
+        "GET /api/statistics/hall-of-fame/categories",
         "GET /api/statistics/public/discovery",
         "GET /api/statistics/public/facilities/{facilityId}/lap-totals",
+        "GET /api/statistics/public/lap-totals",
         "GET /api/statistics/public/facilities/{facilityId}/latest",
         "GET /api/statistics/public/facilities/{facilityId}/leaderboard",
         "GET /api/statistics/public/results",

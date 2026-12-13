@@ -92,7 +92,7 @@ on a resource, never roles.
 | --- | --- | --- |
 | `platform-admin` | platform | all permissions on every scope, incl. `access.manage` on the platform |
 | `statistics-definitions-admin` | platform | `statistics.definitions.manage`, `statistics.recompute` |
-| `facility-admin` | facility | `facility.manage`, `displays.manage`, `timing.view`, `timing.manage`, `transponders.view`, `entries.moderate`, `access.manage` (facility roles only) |
+| `facility-admin` | facility | `facility.manage`, `displays.manage`, `timing.view`, `timing.manage`, `transponders.view`, `entries.moderate`, `access.manage` (facility roles only), `notifications.manage` (facility notices, added with issue #213) |
 | `facility-display-admin` | facility | `displays.manage` |
 | `facility-timing-viewer` | facility | `timing.view`, `transponders.view` |
 | `coach` | rider | `rider.view` (sessions, entries, charts, statistics items) |
@@ -128,6 +128,11 @@ As built in phase 1: services load the snapshot with the caller's own token rath
 30 seconds, and rely on Access removing the cache key (the shared cache's Redis backplane evicts every replica)
 instead of an `AccessGrantsChangedV1` message, so there is no Access topic. The BFF route is `/api/access/me`.
 
+When Access is slow or down, a request never fails on the snapshot: a load gets 3 seconds, then the user's last good
+grants (kept in process for 5 minutes) stand in, or no grants when there are none. After a timeout or an unreachable
+Access the process skips Access for 15 seconds. The WebUI's claims transformation skips the lookup on endpoints that
+never use grants (public info screens and static assets), and public screens render their last good view on any failure.
+
 ## Phases
 
 Each phase is one VeloTimer PR into v2, plus an infra PR where noted. Existing grants are not migrated (alpha);
@@ -161,16 +166,19 @@ Confirmed by the owner on 2026-11-30.
    possible.
 2. **Platform admins and private data:** private riders' data is visible to platform admins only in existing admin
    tools (entries list, recompute), not in the rider pages; a platform admin who wants the coach view needs an
-   invite like anyone else.
-3. **Finding people when granting a role:** single-use invite links (7 days) for both facility roles and coaches; no
-   user search. Platform admins may also grant by exact email.
+   invite like anyone else. Exception (owner, 2026-12-02, for testing): a platform admin may grant themselves the
+   coach role on any rider without an invite; the rider sees and can revoke it like any coach.
+3. **Finding people when granting a role:** single-use invite links (7 days) for both facility roles and coaches, or a
+   direct grant to an existing account (owner, 2026-12-01): admins on `/admin/access` search people by name, username
+   or email (results show names only), and riders add a coach by exact email. Anyone who may invite may grant
+   directly.
 4. **Transponder owner for timing viewers:** profile name if the profile is public, otherwise "Private rider"; never
    email or user id.
 5. **What coaches see:** the same as the rider's own My riding pages, read-only; no editing of statistics items or
    sets.
 6. **Coach grant expiry:** none by default, optional end date on the invite; either side can revoke at any time.
-7. **Facility-scoped notifications:** not in this plan; Notifications admin stays platform-only. A
-   `notifications.manage` facility permission can be added later.
+7. **Facility-scoped notifications:** not in this plan. Added later with issue #213: `facility-admin` holds
+   `notifications.manage` on its facility and writes that facility's notices; global notices stay platform-only.
 8. **`velotime-admin` realm role:** kept as break-glass and bootstrap only; every other human role moves to Access.
 9. **Facility timing operator role:** not yet; `facility-admin` covers it. Adding a role later is one line in the
    role table.

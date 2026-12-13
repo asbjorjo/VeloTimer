@@ -1,3 +1,4 @@
+using VeloTime.TestSupport;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service;
@@ -76,12 +77,61 @@ public sealed partial class StatisticsServiceTests
         }
         // Deliberately reverse input order; timestamps/chain, never row/message order, decide.
         var entry = Assert.Single(Derive(config, edges.AsEnumerable().Reverse()),
-            e => e.TimeEnd == time.AddSeconds(30) && e.TransponderId == rider && e.FacilityId == facility);
+            e => e.TimeEnd == time.AddSeconds(30) && e.TransponderId == rider && e.FacilityKey == StatisticsTestKeys.FacilityKey(facility));
         Assert.Equal(expected, entry.RequiredCoursePointsSatisfied);
         Assert.Equal(scenario == "unbounded", entry.IsValid);
         Assert.Equal(scenario == "unbounded" ? null : expected ? StatisticsEntryInvalidReason.BelowMinimumDuration
             : StatisticsEntryInvalidReason.RequiredCoursePointsNotSatisfied, entry.InvalidReason);
         Assert.Equal(scenario == "latestStartArrival" ? time.AddSeconds(15) : time, entry.TimeStart);
+    }
+
+    [Theory]
+    [InlineData("both", StatisticsRequiredPointsMatch.All, true)]
+    [InlineData("onlyA", StatisticsRequiredPointsMatch.All, false)]
+    [InlineData("onlyB", StatisticsRequiredPointsMatch.All, false)]
+    [InlineData("none", StatisticsRequiredPointsMatch.All, false)]
+    [InlineData("both", StatisticsRequiredPointsMatch.Any, true)]
+    [InlineData("onlyA", StatisticsRequiredPointsMatch.Any, true)]
+    [InlineData("onlyB", StatisticsRequiredPointsMatch.Any, true)]
+    [InlineData("onlyOther", StatisticsRequiredPointsMatch.Any, false)]
+    [InlineData("none", StatisticsRequiredPointsMatch.Any, false)]
+    [InlineData("gap", StatisticsRequiredPointsMatch.Any, false)]
+    [InlineData("otherRider", StatisticsRequiredPointsMatch.Any, false)]
+    public void RequiredPointsMatchAllOrAny(string scenario, StatisticsRequiredPointsMatch match, bool expected)
+    {
+        var rider = Guid.NewGuid();
+        var facility = Guid.NewGuid();
+        var start = Guid.NewGuid();
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        var end = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var time = new DateTime(2026, 12, 8, 0, 0, 0, DateTimeKind.Utc);
+        var config = CreateSimpleConfig(Guid.NewGuid(), start, end, "Required", 100);
+        config.RequiredCourseLayoutId = Guid.NewGuid();
+        config.RequiredCoursePointIds = [a, b];
+        config.RequiredCoursePointsMatch = match;
+        Sample Edge(Guid from, Guid to, int fromSeconds, int toSeconds, Guid? person = null) =>
+            CreateSample(person ?? rider, from, to, time.AddSeconds(fromSeconds), time.AddSeconds(toSeconds), facility);
+        List<Sample> edges = scenario switch
+        {
+            "both" => [Edge(start, a, 0, 10), Edge(a, b, 10, 20), Edge(b, end, 20, 30)],
+            // A missed read joins the points either side of the unread loop into one sample.
+            "onlyA" => [Edge(start, a, 0, 10), Edge(a, end, 10, 30)],
+            "onlyB" => [Edge(start, b, 0, 20), Edge(b, end, 20, 30)],
+            "onlyOther" => [Edge(start, other, 0, 20), Edge(other, end, 20, 30)],
+            "none" => [Edge(start, end, 0, 30)],
+            "gap" => [Edge(start, a, 0, 10), Edge(b, end, 20, 30)],
+            "otherRider" => [Edge(start, a, 0, 10, Guid.NewGuid()), Edge(a, end, 10, 30, Guid.NewGuid()), Edge(start, end, 0, 30)],
+            _ => throw new ArgumentOutOfRangeException(nameof(scenario))
+        };
+        if (scenario == "otherRider") edges.RemoveAt(0);
+
+        var entry = Assert.Single(Derive(config, edges),
+            e => e.TimeEnd == time.AddSeconds(30) && e.TransponderId == rider);
+        Assert.Equal(expected, entry.RequiredCoursePointsSatisfied);
+        Assert.Equal(expected, entry.IsValid);
+        Assert.Equal(expected ? null : StatisticsEntryInvalidReason.RequiredCoursePointsNotSatisfied, entry.InvalidReason);
     }
 
     [Fact]
@@ -141,14 +191,14 @@ public sealed partial class StatisticsServiceTests
         var entries = Derive(config, facilities.Select(facility => CreateSample(rider, config.CoursePointStart,
             config.CoursePointEnd, time, time.AddSeconds(10), facility)));
 
-        Assert.Equal(facilities.Order(), entries.Select(e => e.FacilityId).Order());
+        Assert.Equal(facilities.Select(StatisticsTestKeys.FacilityKey).Order(), entries.Select(e => e.FacilityKey).Order());
         Assert.All(entries, e => Assert.Equal(StatisticsEntryInvalidReason.RequiredCoursePointsNotSatisfied, e.InvalidReason));
     }
 
     private static Sample Duplicate(Sample sample) => new()
     {
         Id = sample.Id, StartPassingId = sample.StartPassingId, EndPassingId = sample.EndPassingId,
-        TransponderId = sample.TransponderId, FacilityId = sample.FacilityId,
+        TransponderId = sample.TransponderId, FacilityKey = sample.FacilityKey,
         CoursePointStartId = sample.CoursePointStartId, CoursePointEndId = sample.CoursePointEndId,
         TimeStart = sample.TimeStart, TimeEnd = sample.TimeEnd, Duration = sample.Duration,
         Distance = sample.Distance, Speed = sample.Speed

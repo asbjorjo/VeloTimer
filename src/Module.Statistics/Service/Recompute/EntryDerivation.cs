@@ -21,9 +21,10 @@ public static class EntryDerivation
     {
         var item = config.StatisticsItem ?? throw new ArgumentException("The configuration must include its item.", nameof(config));
         var entries = new Dictionary<Guid, StatisticsEntry>();
-        foreach (var group in samples.GroupBy(s => (s.TransponderId, s.FacilityId)))
+        foreach (var group in samples.GroupBy(s => (s.TransponderId, s.FacilityKey)))
         {
             var session = group.ToList();
+            var byEnd = session.ToLookup(s => s.EndPassingId);
             var completions = session.Where(s => s.CoursePointEndId == config.CoursePointEnd)
                 .DistinctBy(s => (s.StartPassingId, s.EndPassingId))
                 .OrderBy(s => s.TimeEnd).ThenBy(s => s.EndPassingId);
@@ -33,7 +34,7 @@ public static class EntryDerivation
                 {
                     StatisticsDistanceMode.CourseLayout => CourseLayoutLap(config, bounds, session, completion, hasMultiDependents, rejections),
                     StatisticsDistanceMode.Fixed when config.RequiredCoursePointIds.Length > 0 => RequiredPoints(config, bounds, session, completion),
-                    StatisticsDistanceMode.Fixed => Fixed(config, bounds, session, completion),
+                    StatisticsDistanceMode.Fixed => Fixed(config, bounds, session, byEnd, completion),
                     _ => Reject(rejections, "unsupported distance mode", completion, config)
                 };
                 if (entry is not null) entries.TryAdd(entry.Id, entry);
@@ -44,10 +45,13 @@ public static class EntryDerivation
 
     /// <summary>
     /// Fixed-distance point to point: the newest sample leaving the start point that ends at or before the
-    /// completion begins (or the completion itself) starts the entry.
+    /// completion begins (or the completion itself) starts the entry. When that path is shorter than the item's
+    /// distance and an unbroken run of samples back from the completion to an earlier departure from the start point
+    /// adds up to exactly the item's distance, that departure starts the entry instead: a distance window, so 500 m on
+    /// a 400 m oval is the last lap plus the 100 m before it (docs/multi-sport-plan.md, phase 4d).
     /// </summary>
     private static StatisticsEntry? Fixed(SimpleStatisticsItemConfig config, StatisticsDurationBounds bounds,
-        IReadOnlyList<Sample> session, Sample completion)
+        IReadOnlyList<Sample> session, ILookup<Guid, Sample> byEnd, Sample completion)
     {
         var start = session
             .Where(s => s.CoursePointStartId == config.CoursePointStart
@@ -55,22 +59,74 @@ public static class EntryDerivation
             .OrderByDescending(s => s.TimeEnd).ThenByDescending(s => s.StartPassingId)
             .FirstOrDefault();
         if (start is null) return null;
+        var (window, incomplete) = DistanceWindowStart(config, byEnd, completion);
+        if (incomplete) return null;
+        if (window is not null && window.TimeStart < start.TimeStart) start = window;
         return Create(config, bounds, completion.TransponderId, start.StartPassingId, start.TimeStart,
-            completion.EndPassingId, completion.TimeEnd, completion.FacilityId, checkpointsSatisfied: true);
+            completion.EndPassingId, completion.TimeEnd, completion.FacilityKey, checkpointsSatisfied: true);
+    }
+
+    /// <summary>
+    /// A distance window: the item's distance is the path from the start point to the completion plus whole laps of the
+    /// completion's closed loop (500 m on a 400 m oval is 100 m plus one lap). Walks back from
+    /// <paramref name="completion"/> over samples joined end to start (same passing, same point) and returns the
+    /// departure from the start point where their distances add up to the item's distance. Items that are not such a
+    /// window get no start and keep the newest departure, so cycling items and layouts whose lengths do not add up
+    /// behave as before. <c>Incomplete</c> when the item is a window but the unbroken run back from the completion is
+    /// shorter (the session began within it, or a sample is missing or conflicting): no entry.
+    /// </summary>
+    private static (Sample? Start, bool Incomplete) DistanceWindowStart(SimpleStatisticsItemConfig config,
+        ILookup<Guid, Sample> byEnd, Sample completion)
+    {
+        var target = config.StatisticsItem!.Distance;
+        if (!ValidDistance(target) || completion.ClosedLoopDistanceMetres is not { } loop || !ValidDistance(loop))
+            return (null, false);
+        var current = completion;
+        var total = 0d;
+        var isWindow = false;
+        // Each step adds a positive distance, so the walk stops by the item's distance; the cap guards odd data.
+        for (var steps = 0; steps < 10_000; steps++)
+        {
+            if (!ValidDistance(current.Distance)) return (null, isWindow);
+            total += current.Distance;
+            if (current.CoursePointStartId == config.CoursePointStart)
+            {
+                if (MatchesLoopDistance(total, target)) return isWindow ? (current, false) : (null, false);
+                if (!isWindow)
+                {
+                    // The shortest path: a window only when whole laps make up the rest of the distance.
+                    var laps = (target - total) / loop;
+                    var whole = Math.Round(laps);
+                    if (whole < 1 || Math.Abs(laps - whole) > 1e-9) return (null, false);
+                    isWindow = true;
+                }
+            }
+            if (total > target) return (null, isWindow);
+            var joined = byEnd[current.StartPassingId]
+                .Where(s => s.CoursePointEndId == current.CoursePointStartId && s.TimeEnd == current.TimeStart).ToList();
+            if (joined.Count == 0) return (null, isWindow);
+            // Conflicting evidence for the edge before (different points or distances) ends the window.
+            if (joined.Any(s => s.CoursePointStartId != joined[0].CoursePointStartId || s.Distance != joined[0].Distance))
+                return (null, isWindow);
+            current = joined[0];
+        }
+        return (null, isWindow);
     }
 
     /// <summary>
     /// Required course points: the newest observed start (departure or arrival) before the completion, then
-    /// one continuous ordered attempt through every required point. An unsatisfied attempt is kept, invalid.
+    /// one continuous ordered attempt through every required point (All) or at least one of them (Any). An
+    /// unsatisfied attempt is kept, invalid.
     /// </summary>
     private static StatisticsEntry? RequiredPoints(SimpleStatisticsItemConfig config, StatisticsDurationBounds bounds,
         IReadOnlyList<Sample> session, Sample completion)
     {
         if (AttemptStart(config, session, completion) is not { } start) return null;
         var result = OrderedCourseAttempt.Evaluate(Evidence(session, start.Time, completion.TimeEnd).Select(Edge),
-            start.Time, completion.TimeEnd, config.CoursePointStart, config.CoursePointEnd, config.RequiredCoursePointIds);
+            start.Time, completion.TimeEnd, config.CoursePointStart, config.CoursePointEnd, config.RequiredCoursePointIds,
+            config.RequiredCoursePointsMatch);
         return Create(config, bounds, completion.TransponderId, start.PassingId, start.Time,
-            completion.EndPassingId, completion.TimeEnd, completion.FacilityId, result.RequiredCoursePointsSatisfied);
+            completion.EndPassingId, completion.TimeEnd, completion.FacilityKey, result.RequiredCoursePointsSatisfied);
     }
 
     /// <summary>
@@ -105,7 +161,7 @@ public static class EntryDerivation
             return Reject(rejections, "lap path has missing or conflicting layout/length evidence", completion, config);
 
         var ordered = OrderedCourseAttempt.Evaluate(evidence.Select(Edge), start.Time, completion.TimeEnd,
-            config.CoursePointStart, config.CoursePointEnd, config.RequiredCoursePointIds);
+            config.CoursePointStart, config.CoursePointEnd, config.RequiredCoursePointIds, config.RequiredCoursePointsMatch);
         if (!ordered.Continuous)
             return Reject(rejections, "lap path is not continuously ordered", completion, config);
 
@@ -128,7 +184,7 @@ public static class EntryDerivation
         if (!MatchesLoopDistance(total, loop))
             return Reject(rejections, "lap sample distances do not equal exactly one closed-loop distance", completion, config);
         return Create(config, bounds, completion.TransponderId, start.PassingId, start.Time, completion.EndPassingId,
-            completion.TimeEnd, completion.FacilityId, ordered.RequiredCoursePointsSatisfied, loop);
+            completion.TimeEnd, completion.FacilityKey, ordered.RequiredCoursePointsSatisfied, loop);
     }
 
     /// <summary>
@@ -137,6 +193,7 @@ public static class EntryDerivation
     /// it (ordered by end, then ID; invalid parents are never skipped). The window is valid only when exactly
     /// that many parents of the same transponder and facility lie within it and all are valid.
     /// Callers pass one session's entries, so windows never span sessions (decision §6.3).
+    /// <paramref name="config"/> must include its item and its parent configuration's key.
     /// </summary>
     public static IReadOnlyList<StatisticsEntry> Multi(MultiStatisticsItemConfig config, StatisticsDurationBounds bounds,
         IEnumerable<StatisticsEntry> parentEntries)
@@ -144,8 +201,8 @@ public static class EntryDerivation
         var item = config.StatisticsItem ?? throw new ArgumentException("The configuration must include its item.", nameof(config));
         if (config.Repetitions <= 0) return [];
         var entries = new Dictionary<Guid, StatisticsEntry>();
-        foreach (var group in parentEntries.Where(e => e.StatisticsItemConfigId == config.ParentConfigId)
-                     .GroupBy(e => (e.TransponderId, e.FacilityId)))
+        foreach (var group in parentEntries.Where(e => e.StatisticsItemConfigKey == config.ParentConfig.Key)
+                     .GroupBy(e => (e.TransponderId, e.FacilityKey)))
         {
             var newestFirst = group.OrderByDescending(e => e.TimeEnd).ThenByDescending(e => e.Id).ToList();
             for (var i = 0; i + config.Repetitions <= newestFirst.Count; i++)
@@ -162,9 +219,9 @@ public static class EntryDerivation
                 {
                     Id = id,
                     TransponderId = group.Key.TransponderId,
-                    FacilityId = group.Key.FacilityId,
-                    StatisticsItemId = item.Id,
-                    StatisticsItemConfigId = config.Id,
+                    FacilityKey = group.Key.FacilityKey,
+                    StatisticsItemKey = item.Key,
+                    StatisticsItemConfigKey = config.Key,
                     TimeStart = first.TimeStart,
                     TimeEnd = last.TimeEnd,
                     Duration = duration,
@@ -175,6 +232,69 @@ public static class EntryDerivation
             }
         }
         return [.. entries.Values.OrderBy(e => e.TimeEnd).ThenBy(e => e.Id)];
+    }
+
+    /// <summary>
+    /// The windows a <see cref="MultiStatisticsItemConfig.SetBestOnly"/> configuration keeps from one session's
+    /// <see cref="Multi"/> windows (with manual decisions already carried): per transponder, facility and set, the
+    /// fastest valid window, or the fastest window when none is valid. Manually invalidated windows are kept too,
+    /// so their decisions survive and the next fastest valid window takes over as the set's best.
+    /// Ties go to the earlier end, then the lower ID, so a recompute keeps the same window.
+    /// </summary>
+    /// <param name="windows">The session's windows.</param>
+    /// <param name="sessionSamples">The session's samples, which split it into sets (<see cref="SetStarts"/>).</param>
+    public static IReadOnlyList<StatisticsEntry> SetBest(IEnumerable<StatisticsEntry> windows, IEnumerable<Sample> sessionSamples)
+    {
+        var setStarts = SetStarts(sessionSamples);
+        var kept = new List<StatisticsEntry>();
+        foreach (var group in windows.GroupBy(e => (e.TransponderId, e.FacilityKey, Set: SetOf(setStarts, e.TimeEnd))))
+        {
+            var manual = group.Where(e => e.InvalidReason == StatisticsEntryInvalidReason.ManuallyInvalidated).ToList();
+            var best = group.Where(e => e.IsValid).OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).FirstOrDefault()
+                ?? group.Except(manual).OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).FirstOrDefault();
+            kept.AddRange(manual);
+            if (best is not null) kept.Add(best);
+        }
+        return [.. kept.OrderBy(e => e.TimeEnd).ThenBy(e => e.Id)];
+    }
+
+    /// <summary>
+    /// Where each set of a session starts. A set is a stretch of riding between track exits, as on the rider session
+    /// page (WebUI <c>RiderSessionSets</c>): no passing for <see cref="SessionBuilder.MovingPause"/> or more, which shows
+    /// as a sample that long or a gap between samples, ends a set.
+    /// </summary>
+    public static IReadOnlyList<DateTime> SetStarts(IEnumerable<Sample> sessionSamples)
+    {
+        var starts = new List<DateTime>();
+        DateTime? previousEnd = null;
+        var inSet = false;
+        foreach (var sample in sessionSamples.OrderBy(s => s.TimeStart).ThenBy(s => s.TimeEnd))
+        {
+            var gap = previousEnd is { } end && sample.TimeStart > end ? sample.TimeStart - end : TimeSpan.Zero;
+            previousEnd = sample.TimeEnd;
+            if (sample.Duration >= SessionBuilder.MovingPause)
+            {
+                inSet = false;
+                continue;
+            }
+            if (!inSet || gap >= SessionBuilder.MovingPause)
+            {
+                starts.Add(sample.TimeStart);
+                inSet = true;
+            }
+        }
+        return starts;
+    }
+
+    /// <summary>
+    /// The set a result belongs to: the last one that started at or before it finished, so a long result that started
+    /// before a break lands in exactly one set. Results ending before the first set belong to the first.
+    /// </summary>
+    private static int SetOf(IReadOnlyList<DateTime> setStarts, DateTime timeEnd)
+    {
+        var index = setStarts.Count - 1;
+        while (index > 0 && setStarts[index] > timeEnd) index--;
+        return Math.Max(index, 0);
     }
 
     private readonly record struct AttemptStartPoint(DateTime Time, Guid PassingId);
@@ -206,7 +326,7 @@ public static class EntryDerivation
         && a.CoursePointStartId == b.CoursePointStartId && a.CoursePointEndId == b.CoursePointEndId;
 
     private static StatisticsEntry Create(SimpleStatisticsItemConfig config, StatisticsDurationBounds bounds, Guid transponderId,
-        Guid startPassingId, DateTime start, Guid endPassingId, DateTime end, Guid facilityId, bool checkpointsSatisfied,
+        Guid startPassingId, DateTime start, Guid endPassingId, DateTime end, short facilityKey, bool checkpointsSatisfied,
         double? distanceMetres = null)
     {
         var duration = end - start;
@@ -216,12 +336,12 @@ public static class EntryDerivation
             TransponderId = transponderId,
             TimeStart = start,
             TimeEnd = end,
-            StatisticsItemId = config.StatisticsItem.Id,
-            StatisticsItemConfigId = config.Id,
+            StatisticsItemKey = config.StatisticsItem.Key,
+            StatisticsItemConfigKey = config.Key,
             Duration = duration,
             Speed = (distanceMetres ?? config.StatisticsItem.Distance) / duration.TotalSeconds,
             DistanceMetres = distanceMetres,
-            FacilityId = facilityId,
+            FacilityKey = facilityKey,
             RequiredCoursePointsSatisfied = checkpointsSatisfied
         };
         StatisticsValidityEvaluator.Apply(entry, StatisticsValidityEvaluator.Evaluate(duration,

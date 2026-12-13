@@ -23,6 +23,15 @@ public sealed record StatisticsItemDTO(
 {
     /// <summary>Current responses set the mode; omitted/null in a legacy response means Fixed.</summary>
     public StatisticsDistanceMode? DistanceMode { get; init; }
+
+    /// <summary>The Hall of Fame category slug the item's times rank in, or null when it has none.</summary>
+    public string? HallOfFameCategory { get; init; }
+
+    /// <summary>
+    /// The sport (a Facilities <c>SportType</c> name such as <c>TrackCycling</c>) whose sessions the item derives entries
+    /// in, or null for every sport.
+    /// </summary>
+    public string? Sport { get; init; }
 }
 
 /// <summary>Save a Statistics item. On create, omitted/null DistanceMode means Fixed. On update,
@@ -40,10 +49,30 @@ public sealed record SaveStatisticsItemRequest(
     public StatisticsDistanceMode? DistanceMode { get; init; }
 
     /// <summary>
-    /// PUT only: UTC instant from which changed distance, mode and bounds apply to results. Omitted means now.
-    /// Results before it keep the values that held then; backdating recomputes results from that instant.
+    /// Hall of Fame category slug (lowercase letters, digits and hyphens, at most 32), unique per sport. POST
+    /// omission/null means none; PUT omission/null preserves the stored value and an empty string removes it. The lap
+    /// categories <c>lap</c> and <c>laps</c> are reserved: they come from each facility's layout.
+    /// </summary>
+    public string? HallOfFameCategory { get; init; }
+
+    /// <summary>
+    /// Sport filter: a Facilities <c>SportType</c> name such as <c>LongTrackSkating</c>, so the item derives entries only in
+    /// sessions of that sport. POST omission/null means every sport; PUT omission/null preserves the stored value and an
+    /// empty string removes it. Not dated: a change recomputes all history. The Hall of Fame category is unique per sport.
+    /// </summary>
+    public string? Sport { get; init; }
+
+    /// <summary>
+    /// PUT only: UTC instant from which the item's distance, mode and bounds apply to results. Omitted means changed
+    /// values apply from now. With an instant, the submitted values are set in every version from it, also where they
+    /// equal the current ones, so earlier values are replaced. Results before it keep the values that held then;
+    /// backdating recomputes results from that instant.
     /// </summary>
     public DateTime? EffectiveFromUtc { get; init; }
+
+    /// <summary>PUT only: true sets the submitted distance, mode and bounds in every version, from the start of history.
+    /// Cannot be combined with <see cref="EffectiveFromUtc"/>.</summary>
+    public bool? ApplyToAllHistory { get; init; }
 }
 
 public enum StatisticsConfigurationType
@@ -68,6 +97,18 @@ public sealed record StatisticsConfigurationDTO(
     /// inherits its Simple parent. An absent property in an older response also means none known.
     /// </summary>
     public StatisticsRequiredCoursePoints? RequiredCoursePoints { get; init; }
+
+    /// <summary>
+    /// Multi only (null for Simple): true keeps only each set's best window instead of every sliding
+    /// window of the parent's entries.
+    /// </summary>
+    public bool? SetBestOnly { get; init; }
+
+    /// <summary>
+    /// Simple only (null for Multi): course points whose passings inside a result show as intermediate times, such as
+    /// the 100 m line of a 200 m. Empty when none are configured. Display only: never versioned or recomputed.
+    /// </summary>
+    public IReadOnlyList<Guid>? IntermediateCoursePointIds { get; init; }
 }
 
 
@@ -91,16 +132,36 @@ public sealed record SaveStatisticsConfigurationRequest(
     /// </summary>
     public StatisticsRequiredCoursePoints? RequiredCoursePoints { get; init; }
 
+    /// <summary>
+    /// Multi only: true keeps only each set's best window (fastest valid, else fastest) instead of every
+    /// sliding window. On create, omitted or null means false; on update it preserves the current value. Simple
+    /// requests must omit it or set it to null.
+    /// </summary>
+    public bool? SetBestOnly { get; init; }
+
+    /// <summary>
+    /// Simple only: course points (unique, at the endpoints' facility) whose passings inside a result show as
+    /// intermediate times. On create, omitted or null means none; on update it preserves the current points and an
+    /// empty array clears them. Display only: a change applies to every result at once and recomputes nothing. Multi
+    /// requests must omit it or set it to null.
+    /// </summary>
+    public IReadOnlyList<Guid>? IntermediateCoursePointIds { get; init; }
+
     /// <summary>POST only: UTC instant from which the new configuration counts results. Omitted means all recorded history.</summary>
     public DateTime? ValidFromUtc { get; init; }
 
     /// <summary>
-    /// PUT only: UTC instant from which changed values apply to results. Results before it keep the values that held
-    /// then; backdating recomputes results from that instant. Omitted: changed course points (start, end, required
-    /// checkpoints and their layout) apply to all history, so replayed or older passings get the same checkpoint rules,
-    /// and every other changed value applies from now.
+    /// PUT only: UTC instant from which the submitted values apply to results. Every value of the configuration itself
+    /// is set in every version from it, also where it equals the current one, so earlier values are replaced. Results
+    /// before it keep the values that held then; backdating recomputes results from that instant. Omitted: changed
+    /// course points (start, end, required checkpoints and their layout) apply to all history, so replayed or older
+    /// passings get the same checkpoint rules, and every other changed value applies from now.
     /// </summary>
     public DateTime? EffectiveFromUtc { get; init; }
+
+    /// <summary>PUT only: true sets every submitted value in every version, from the start of history.
+    /// Cannot be combined with <see cref="EffectiveFromUtc"/>.</summary>
+    public bool? ApplyToAllHistory { get; init; }
 }
 
 /// <summary>
@@ -123,4 +184,14 @@ public sealed record StatisticsConfigurationVersionDTO(
     Guid? CoursePointEnd,
     StatisticsRequiredCoursePoints? RequiredCoursePoints,
     Guid? ParentConfigId,
-    int? Repetitions);
+    int? Repetitions)
+{
+    /// <summary>Multi only (null for Simple): whether the version keeps only each set's best window.</summary>
+    public bool? SetBestOnly { get; init; }
+
+    /// <summary>
+    /// When the edit that wrote this version was saved (UTC). An edit replaces the version spanning its effective
+    /// instant and every later one, so later versions carry the time of the latest edit that reached them.
+    /// </summary>
+    public DateTime? CreatedAtUtc { get; init; }
+}

@@ -51,7 +51,7 @@ One in-memory `ExportActivity` is built from Statistics data; every format is wr
 - Laps: one per closed loop of the track (consecutive samples summing to `closed_loop_distance_metres`) with start,
   elapsed and moving time, distance, average and max speed. Track exits (sets) become timer stop/start events, not
   laps.
-- Sport cycling, sub-sport track cycling. Strava upload sets `trainer=1` and a `sport_type` override (`Ride` unless
+- Sport from the session's sport (multi-sport plan, `ExportSport`): track cycling is FIT cycling / track cycling and TCX Biking; speed skating is FIT ice skating and TCX Other; running is FIT running / track and TCX Running; others map to their nearest FIT sport or generic. Strava upload sets `trainer=1` and a `sport_type` override (`Ride` unless
   Strava has a track-specific value).
 - Name "Track session at {facility}"; description lists best valid results and links back to VeloTime. Invalid
   results stay in the record stream and out of the description.

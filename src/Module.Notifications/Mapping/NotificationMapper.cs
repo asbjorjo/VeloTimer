@@ -11,16 +11,17 @@ public static class NotificationMapper
 
     public static NotificationDTO ToReaderDto(this Notification n, NotificationHide? hide) =>
         new(n.Id, n.Version, n.Content(), n.Severity, n.StartsAtUtc, n.EndsAtUtc,
-            hide is null ? null : new(hide.Option, hide.HiddenAtUtc, hide.HiddenUntilUtc));
+            hide is null ? null : new(hide.Option, hide.HiddenAtUtc, hide.HiddenUntilUtc), n.FacilityId);
 
     public static NotificationAdministrationDTO ToAdministrationDto(this Notification n) =>
         new(n.Id, n.Version, n.Content(), n.Severity,
             new(n.AudienceKind, n.AudienceRole, n.RecipientIssuer, n.RecipientSubject),
-            n.StartsAtUtc, n.EndsAtUtc, n.CreatedAtUtc, n.UpdatedAtUtc);
+            n.StartsAtUtc, n.EndsAtUtc, n.CreatedAtUtc, n.UpdatedAtUtc, n.FacilityId);
 
     public static void Apply(this Notification n, NotificationContentDTO content, NotificationSeverity severity,
-        NotificationAudienceDTO audience, DateTimeOffset start, DateTimeOffset? end)
+        NotificationAudienceDTO audience, DateTimeOffset start, DateTimeOffset? end, Guid? facilityId)
     {
+        n.FacilityId = facilityId;
         n.EnglishTitle = content.English.Title;
         n.EnglishBody = content.English.Body;
         n.NorwegianBokmalTitle = content.NorwegianBokmal.Title;

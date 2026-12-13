@@ -11,7 +11,7 @@ namespace VeloTime.Workers.Test.ReplaySafe;
 public sealed class BackdatedConfigRequirementTests
 {
     /// <summary>The edit takes effect at the start of the second session.</summary>
-    private static readonly DateTime X = Day.AddHours(11);
+    private static readonly DateTime X = Day.AddHours(12);
 
     private static IReadOnlyList<PassingInput> Data() =>
         [.. TwoSessions("R1"), .. TwoSessions("R2", firstSourceId: 1_000)];

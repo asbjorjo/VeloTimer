@@ -83,7 +83,7 @@ public sealed partial class StatisticsManualInvalidationTests
         }
         foreach (var order in Enum.GetValues<AdminStatisticsEntriesSortOrder>())
         {
-            var request = new GetAdminStatisticsEntriesRequest(PageSize: 1, Sort: AdminStatisticsEntriesSort.Speed, Order: order);
+            var request = new GetAdminStatisticsEntriesRequest(StatisticsItemId: config.StatisticsItemId, PageSize: 1, Sort: AdminStatisticsEntriesSort.Speed, Order: order);
             var seen = new List<Guid>();
             AdminStatisticsEntriesPageDTO? previous = null;
             while (true)
@@ -122,7 +122,7 @@ public sealed partial class StatisticsManualInvalidationTests
             var outside = Entry(config, 6, duration: TimeSpan.FromSeconds(30), speed: 50);
             await host.SeedAsync(entries.Cast<object>().Append(outside).ToArray());
             using var client = Admin(host);
-            var criteria = new GetAdminStatisticsEntriesRequest(IsValid: true, PageSize: 3,
+            var criteria = new GetAdminStatisticsEntriesRequest(StatisticsItemId: config.StatisticsItemId, IsValid: true, PageSize: 3,
                 MinDuration: TimeSpan.FromSeconds(10), MaxDuration: TimeSpan.FromSeconds(10),
                 MinSpeedMetresPerSecond: 25, MaxSpeedMetresPerSecond: 25, Sort: sort, Order: order);
             var first = await Page(client, AdminStatisticsEntriesQuery.Encode(criteria));
@@ -142,6 +142,8 @@ public sealed partial class StatisticsManualInvalidationTests
     [InlineData("sort=Duration")]
     [InlineData("order=ascending")]
     [InlineData("sort=speed&sort=duration")]
+    [InlineData("sort=duration")]
+    [InlineData("sort=speed&order=asc")]
     [InlineData("minDuration=oops")]
     [InlineData("maxDuration=")]
     [InlineData("minDuration=00:00:02&maxDuration=-00:00:01")]
@@ -158,5 +160,20 @@ public sealed partial class StatisticsManualInvalidationTests
         await using var host = await PublicStatisticsTestHost.CreateAsync();
         using var client = Admin(host);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(Root + "?" + query)).StatusCode);
+    }
+
+    [Fact]
+    public async Task DurationAndSpeedSortsNeedAnItemFilter()
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync();
+        using var client = Admin(host);
+        foreach (var sort in new[] { "duration", "speed" })
+        {
+            var response = await client.GetAsync(Root + "?sort=" + sort);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Contains(AdminStatisticsEntriesQuery.ItemRequiredForSort, await response.Content.ReadAsStringAsync());
+            var withItem = await client.GetAsync(Root + "?sort=" + sort + "&statisticsItemId=" + Guid.NewGuid());
+            Assert.Equal(HttpStatusCode.OK, withItem.StatusCode);
+        }
     }
 }

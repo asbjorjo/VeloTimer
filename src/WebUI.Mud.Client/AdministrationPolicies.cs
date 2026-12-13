@@ -22,6 +22,8 @@ public static class AdministrationPolicies
     public const string TimingView = AccessPolicies.TimingView;
     public const string TranspondersSeen = AccessPolicies.TranspondersSeen;
     public const string EntriesModerate = AccessPolicies.EntriesModerate;
+    public const string FacilitySubscriptions = AccessPolicies.FacilitySubscriptions;
+    public const string FacilityOverview = AccessPolicies.FacilityOverview;
 
     public static void Configure(AuthorizationOptions options)
     {

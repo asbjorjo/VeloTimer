@@ -18,6 +18,28 @@ public class FacilityDbContext : BaseDbContext
 
         modelBuilder.Entity<Facility>().Property(facility => facility.TimeZone).HasMaxLength(FacilityTimeZone.MaximumLength);
 
+        var subscription = modelBuilder.Entity<FacilitySubscription>();
+        subscription.ToTable("facility_subscription");
+        subscription.HasKey(s => new { s.FacilityId, s.Feature });
+        subscription.Property(s => s.Feature).HasMaxLength(32);
+        subscription.Property(s => s.Source).HasMaxLength(32);
+        subscription.Property(s => s.Note).HasMaxLength(FacilitySubscription.NoteMaxLength);
+        subscription.Property(s => s.ChangedBy).HasMaxLength(200);
+        subscription.Property(s => s.ValidUntilUtc).HasColumnName("valid_until_utc");
+        subscription.Property(s => s.ChangedAtUtc).HasColumnName("changed_at_utc");
+        subscription.Property(s => s.Version).IsConcurrencyToken();
+        subscription.HasOne<Facility>().WithMany().HasForeignKey(s => s.FacilityId).OnDelete(DeleteBehavior.Restrict);
+
+        var subscriptionChange = modelBuilder.Entity<FacilitySubscriptionChange>();
+        subscriptionChange.ToTable("facility_subscription_change");
+        subscriptionChange.Property(c => c.Feature).HasMaxLength(32);
+        subscriptionChange.Property(c => c.Note).HasMaxLength(FacilitySubscription.NoteMaxLength);
+        subscriptionChange.Property(c => c.ChangedBy).HasMaxLength(200);
+        subscriptionChange.Property(c => c.ValidUntilUtc).HasColumnName("valid_until_utc");
+        subscriptionChange.Property(c => c.ChangedAtUtc).HasColumnName("changed_at_utc");
+        subscriptionChange.HasOne<Facility>().WithMany().HasForeignKey(c => c.FacilityId).OnDelete(DeleteBehavior.Restrict);
+        subscriptionChange.HasIndex(c => new { c.FacilityId, c.ChangedAtUtc });
+
         modelBuilder.Entity<CourseLayout>()
             .HasOne(l => l.Facility).WithMany(f => f.Layouts)
             .HasForeignKey(l => l.FacilityId).OnDelete(DeleteBehavior.Restrict);
@@ -44,6 +66,17 @@ public class FacilityDbContext : BaseDbContext
             .HasForeignKey(a => a.FacilityId).OnDelete(DeleteBehavior.Restrict);
         assignment.HasIndex(a => new { a.FacilityId, a.ValidFromUtc, a.ValidToUtc });
         assignment.HasIndex(a => new { a.CourseLayoutId, a.ValidFromUtc, a.ValidToUtc });
+
+        var sport = modelBuilder.Entity<FacilitySportAssignment>();
+        sport.ToTable("facility_sport_assignment", table =>
+            table.HasCheckConstraint("ck_facility_sport_assignment_interval",
+                "valid_from_utc IS NULL OR valid_to_utc IS NULL OR valid_from_utc < valid_to_utc"));
+        sport.Property(a => a.ValidFromUtc).HasColumnName("valid_from_utc").UsePropertyAccessMode(PropertyAccessMode.Property);
+        sport.Property(a => a.ValidToUtc).HasColumnName("valid_to_utc").UsePropertyAccessMode(PropertyAccessMode.Property);
+        sport.Property(a => a.Sport).HasConversion<string>().HasMaxLength(32);
+        sport.Property(a => a.PrimaryMetric).HasConversion<string>().HasMaxLength(16);
+        sport.HasOne<Facility>().WithMany().HasForeignKey(a => a.FacilityId).OnDelete(DeleteBehavior.Restrict);
+        sport.HasIndex(a => new { a.FacilityId, a.ValidFromUtc, a.ValidToUtc });
 
         modelBuilder.Entity<CourseSegment>()
             .HasOne(s => s.Revision).WithMany(r => r.Segments)
@@ -82,6 +115,10 @@ public class FacilityDbContext : BaseDbContext
                     "(valid_to_utc IS NULL OR isfinite(valid_to_utc))"));
             assignment.ToTable("facility_layout_assignment", table =>
                 table.HasCheckConstraint("ck_facility_layout_assignment_finite_bounds",
+                    "(valid_from_utc IS NULL OR isfinite(valid_from_utc)) AND " +
+                    "(valid_to_utc IS NULL OR isfinite(valid_to_utc))"));
+            sport.ToTable("facility_sport_assignment", table =>
+                table.HasCheckConstraint("ck_facility_sport_assignment_finite_bounds",
                     "(valid_from_utc IS NULL OR isfinite(valid_from_utc)) AND " +
                     "(valid_to_utc IS NULL OR isfinite(valid_to_utc))"));
         }

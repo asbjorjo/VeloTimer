@@ -24,8 +24,8 @@ public sealed class TransponderOwnershipService(TimingDbContext storage, IMessag
         if (string.IsNullOrWhiteSpace(request.Code)) throw new ArgumentException("Transponder code is required.");
         if (ownerId == Guid.Empty) throw new ArgumentException("A valid owner is required.");
         if (request.OwnedFrom == default) throw new ArgumentException("Registration start is required.");
-        var start = request.OwnedFrom.UtcDateTime;
-        var end = request.OwnedTo?.UtcDateTime;
+        var start = PassingTime.Normalize(request.OwnedFrom.UtcDateTime);
+        var end = request.OwnedTo is { } to ? PassingTime.Normalize(to.UtcDateTime) : (DateTime?)null;
         if (end.HasValue && end <= start) throw new ArgumentException("Ownership end must be after its start.");
         var systemId = SystemId(request.Code);
         await using var transaction = await LockAsync(systemId, cancellationToken);
@@ -72,7 +72,7 @@ public sealed class TransponderOwnershipService(TimingDbContext storage, IMessag
         var transponder = await FindOrCreateAsync(systemId, cancellationToken);
         if (storage.Entry(transponder).State == EntityState.Detached) storage.Add(transponder);
 
-        var now = DateTime.UtcNow;
+        var now = UtcNowMicroseconds();
         if (!transponder.Owners.Any(owner => owner.OwnerId == ownerId && owner.OwnedFrom <= now && (owner.OwnedTo is null || owner.OwnedTo > now)))
         {
             Validate(transponder, null, ownerId, now, null);
@@ -94,8 +94,8 @@ public sealed class TransponderOwnershipService(TimingDbContext storage, IMessag
         var transponder = await storage.Set<Transponder>().Include(transponder => transponder.Owners)
             .SingleAsync(transponder => transponder.Id == request.TransponderId, cancellationToken);
         var owner = id.HasValue ? transponder.Owners.SingleOrDefault(owner => owner.Id == id) ?? throw new KeyNotFoundException() : null;
-        var start = request.OwnedFrom.UtcDateTime;
-        var end = request.OwnedTo?.UtcDateTime;
+        var start = PassingTime.Normalize(request.OwnedFrom.UtcDateTime);
+        var end = request.OwnedTo is { } to ? PassingTime.Normalize(to.UtcDateTime) : (DateTime?)null;
         Validate(transponder, id, request.OwnerId, start, end);
         TransponderOwnershipDTO[] before = owner is null ? [] : [ToDto(owner)];
         if (owner is null)
@@ -122,7 +122,7 @@ public sealed class TransponderOwnershipService(TimingDbContext storage, IMessag
         var before = ToDto(owner);
         if (end)
         {
-            var now = DateTime.UtcNow;
+            var now = UtcNowMicroseconds();
             if (owner.OwnedFrom >= now || owner.OwnedTo.HasValue && owner.OwnedTo <= now)
                 throw new ArgumentException("Only an active ownership period can be ended.");
             owner.OwnedTo = now;
@@ -211,4 +211,7 @@ public sealed class TransponderOwnershipService(TimingDbContext storage, IMessag
 
     public static TransponderOwnershipDTO ToDto(TransponderOwner owner) => new(owner.Id, owner.TransponderId, owner.OwnerId,
         new DateTimeOffset(DateTime.SpecifyKind(owner.OwnedFrom, DateTimeKind.Utc)), owner.OwnedTo.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(owner.OwnedTo.Value, DateTimeKind.Utc)) : null);
+
+    /// <summary>PostgreSQL keeps microseconds; truncate so the outbox event carries the stored value.</summary>
+    private static DateTime UtcNowMicroseconds() => PassingTime.Normalize(DateTime.UtcNow);
 }

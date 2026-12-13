@@ -26,21 +26,93 @@
   <data name="NotificationsInfo" xml:space="preserve"><value>Informasjon</value></data>
   <data name="NotificationsWarning" xml:space="preserve"><value>Advarsel</value></data>
   <data name="NotificationsError" xml:space="preserve"><value>Feil</value></data>
+  <data name="NotificationsFacility" xml:space="preserve"><value>Anlegg</value></data>
+  <data name="NotificationsFacilityGlobal" xml:space="preserve"><value>Alle anlegg (felles)</value></data>
+  <data name="NotificationsFacilityGlobalHelp" xml:space="preserve"><value>Et felles varsel når alle i målgruppen, på alle sider.</value></data>
+  <data name="NotificationsFacilityHelp" xml:space="preserve"><value>Vises på anleggets sider og infoskjermer, og for ryttere som har det som hjemmeanlegg.</value></data>
+  <data name="NotificationsUnknownFacility" xml:space="preserve"><value>Ukjent anlegg</value></data>
+  <data name="NotificationsFacilityNotFound" xml:space="preserve"><value>Dette anlegget finnes ikke lenger.</value></data>
+  <data name="NotificationsFacilityRoleOnly" xml:space="preserve"><value>Et varsel for et anlegg kan bare gå til en anleggsrolle.</value></data>
   <data name="NotificationsAudience" xml:space="preserve"><value>Målgruppe</value></data>
   <data name="NotificationsAudienceEveryone" xml:space="preserve"><value>Alle (også anonyme)</value></data>
   <data name="NotificationsAudienceAuthenticated" xml:space="preserve"><value>Innloggede brukere</value></data>
   <data name="NotificationsAudienceRole" xml:space="preserve"><value>Bestemt rolle</value></data>
   <data name="NotificationsAudienceUser" xml:space="preserve"><value>Bestemt bruker</value></data>
-  <data name="NotificationsRole" xml:space="preserve"><value>Nøyaktig rollenavn</value></data>
-  <data name="NotificationsRecipientIssuer" xml:space="preserve"><value>Mottakerens utsteder</value></data>
-  <data name="NotificationsRecipientSubject" xml:space="preserve"><value>Mottakerens subjekt</value></data>
-  <data name="NotificationsExactIdentity" xml:space="preserve"><value>Må samsvare nøyaktig som skrevet, også store bokstaver og mellomrom.</value></data>
+  <data name="NotificationsRole" xml:space="preserve"><value>Rolle</value></data>
+  <data name="NotificationsRecipient" xml:space="preserve"><value>Mottaker</value></data>
+  <data name="NotificationsRecipientSearch" xml:space="preserve"><value>Finn bruker etter profil eller navn</value></data>
+  <data name="NotificationsRecipientSearchHelp" xml:space="preserve"><value>Skriv minst 2 tegn, og velg en bruker nedenfor.</value></data>
+  <data name="NotificationsRecipientRequired" xml:space="preserve"><value>Velg en bruker fra søkeresultatene.</value></data>
   <data name="NotificationsStart" xml:space="preserve"><value>Starter</value></data>
   <data name="NotificationsHasEnd" xml:space="preserve"><value>Angi sluttid</value></data>
   <data name="NotificationsEndTime" xml:space="preserve"><value>Slutter</value></data>
   <data name="NotificationsSaved" xml:space="preserve"><value>Varselet er lagret.</value></data>
   <data name="NotificationsEnded" xml:space="preserve"><value>Varselet er avsluttet.</value></data>
   <data name="HallOfFame" xml:space="preserve"><value>Æresgalleri</value></data>
+  <data name="HallOfFameCategory" xml:space="preserve"><value>Kategori i Hall of Fame</value></data>
+  <data name="HallOfFameCategoryHelp" xml:space="preserve"><value>Valgfritt. Rangerer tidene for denne øvelsen i Hall of Fame under dette korte navnet, for eksempel 200m. Runder kommer fra banekonfigurasjonen.</value></data>
+  <data name="HallOfFameCategoryInvalid" xml:space="preserve"><value>Bruk opptil 32 små bokstaver, sifre eller bindestreker.</value></data>
+  <data name="HallOfFameCategoryLapReserved" xml:space="preserve"><value>Lap og laps kommer fra hvert anleggs banekonfigurasjon og kan ikke settes på en øvelse.</value></data>
+  <data name="StatisticsItemSport" xml:space="preserve"><value>Idrett</value></data>
+  <data name="StatisticsItemSportAll" xml:space="preserve"><value>Alle idretter</value></data>
+  <data name="StatisticsItemSportHelp" xml:space="preserve"><value>Resultater for denne øvelsen registreres bare i økter i denne idretten. Endring beregner hele historikken på nytt.</value></data>
+  <data name="SportType_TrackCycling" xml:space="preserve"><value>Banesykling</value></data>
+  <data name="SportType_RoadCircuitCycling" xml:space="preserve"><value>Sykling på lukket løype</value></data>
+  <data name="SportType_Bmx" xml:space="preserve"><value>BMX</value></data>
+  <data name="SportType_MountainBike" xml:space="preserve"><value>Terrengsykling</value></data>
+  <data name="SportType_LongTrackSkating" xml:space="preserve"><value>Skøyteløp på langbane</value></data>
+  <data name="SportType_ShortTrackSkating" xml:space="preserve"><value>Kortbaneløp på skøyter</value></data>
+  <data name="SportType_InlineSkating" xml:space="preserve"><value>Rulleskøyter</value></data>
+  <data name="SportType_Running" xml:space="preserve"><value>Løping</value></data>
+  <data name="SportType_Other" xml:space="preserve"><value>Annet</value></data>
+  <data name="AreaMyRiding_Skating" xml:space="preserve"><value>Min skøyting</value></data>
+  <data name="TodayNoResultsHelp_Skating" xml:space="preserve"><value>Resultatene vises her etter hvert som skøyteløpere setter tider på isen.</value></data>
+  <data name="MySessionsEmpty_Skating" xml:space="preserve"><value>Ingen økter ennå. Gå på skøyter med transponderen din, så dukker øktene opp her.</value></data>
+  <data name="PersonalLapCount_Skating" xml:space="preserve"><value>Runder gått</value></data>
+  <data name="RidersICoachTitle_Skating" xml:space="preserve"><value>Skøyteløpere jeg er trener for</value></data>
+  <data name="RidersICoachHelp_Skating" xml:space="preserve"><value>Skøyteløpere som har invitert deg som trener, og siden når. Slutt som trener avslutter tilgangen din.</value></data>
+  <data name="RidersICoachEmpty_Skating" xml:space="preserve"><value>Du er ikke trener for noen skøyteløpere.</value></data>
+  <data name="AboutVeloTimeSubtitle_Skating" xml:space="preserve"><value>Tidtaking og statistikk for skøyteløpere, trenere og isbaner.</value></data>
+  <data name="LiveSquadRiders_Skating" xml:space="preserve"><value>Skøyteløpere</value></data>
+  <data name="LiveSquadDescription_Skating" xml:space="preserve"><value>Skøyteløperne du er trener for på én skjerm. Skøyteløpere på isen kommer først; åpne et kort for tidene og opplesningen.</value></data>
+  <data name="PersonalBestsDescription_Skating" xml:space="preserve"><value>Din beste tid på hver distanse, og hvor mange runder du har gått. Åpne en distanse for å se topp 10 med når og hvor.</value></data>
+  <data name="SportSwitcher" xml:space="preserve"><value>Idrett</value></data>
+  <data name="CookiePurposeSport" xml:space="preserve"><value>Husker idretten du valgte, sykling eller skøyter, på denne enheten.</value></data>
+  <data name="SportParticipant_TrackCycling" xml:space="preserve"><value>Rytter</value></data>
+  <data name="SportParticipants_TrackCycling" xml:space="preserve"><value>Ryttere</value></data>
+  <data name="SportParticipant_RoadCircuitCycling" xml:space="preserve"><value>Rytter</value></data>
+  <data name="SportParticipants_RoadCircuitCycling" xml:space="preserve"><value>Ryttere</value></data>
+  <data name="SportParticipant_Bmx" xml:space="preserve"><value>Rytter</value></data>
+  <data name="SportParticipants_Bmx" xml:space="preserve"><value>Ryttere</value></data>
+  <data name="SportParticipant_MountainBike" xml:space="preserve"><value>Rytter</value></data>
+  <data name="SportParticipants_MountainBike" xml:space="preserve"><value>Ryttere</value></data>
+  <data name="SportParticipant_LongTrackSkating" xml:space="preserve"><value>Skøyteløper</value></data>
+  <data name="SportParticipants_LongTrackSkating" xml:space="preserve"><value>Skøyteløpere</value></data>
+  <data name="SportParticipant_ShortTrackSkating" xml:space="preserve"><value>Skøyteløper</value></data>
+  <data name="SportParticipants_ShortTrackSkating" xml:space="preserve"><value>Skøyteløpere</value></data>
+  <data name="SportParticipant_InlineSkating" xml:space="preserve"><value>Skøyteløper</value></data>
+  <data name="SportParticipants_InlineSkating" xml:space="preserve"><value>Skøyteløpere</value></data>
+  <data name="SportParticipant_Running" xml:space="preserve"><value>Løper</value></data>
+  <data name="SportParticipants_Running" xml:space="preserve"><value>Løpere</value></data>
+  <data name="SportParticipant_Other" xml:space="preserve"><value>Utøver</value></data>
+  <data name="SportParticipants_Other" xml:space="preserve"><value>Utøvere</value></data>
+  <data name="TodayParticipants" xml:space="preserve"><value>{0} i dag</value></data>
+  <data name="YesterdayParticipants" xml:space="preserve"><value>{0} i går</value></data>
+  <data name="FacilitySport" xml:space="preserve"><value>Idrett</value></data>
+  <data name="FacilitySportCurrent" xml:space="preserve"><value>Nåværende idrett: {0}</value></data>
+  <data name="FacilitySportNone" xml:space="preserve"><value>Ingen idrett satt; anlegget regnes som {0}.</value></data>
+  <data name="FacilitySportSessionGap" xml:space="preserve"><value>Øktpause</value></data>
+  <data name="FacilitySportSessionGapMinutes" xml:space="preserve"><value>Øktpause (minutter)</value></data>
+  <data name="FacilitySportSessionGapHelp" xml:space="preserve"><value>Valgfritt. La stå tomt for idrettens standard på {0} minutter.</value></data>
+  <data name="FacilitySportGapMinutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="FacilitySportGapDefault" xml:space="preserve"><value>Standard ({0} min)</value></data>
+  <data name="FacilitySportChange" xml:space="preserve"><value>Endre idrett</value></data>
+  <data name="FacilitySportRecomputeGuidance" xml:space="preserve"><value>Statistikken beregner økter og resultater ved dette anlegget på nytt i valgt periode.</value></data>
+  <data name="FacilitySportSave" xml:space="preserve"><value>Lagre idrett</value></data>
+  <data name="FacilitySportSaved" xml:space="preserve"><value>Idretten er lagret. Statistikken beregnes på nytt for perioden.</value></data>
+  <data name="FacilitySportUnchanged" xml:space="preserve"><value>Anlegget hadde allerede denne idretten i den perioden.</value></data>
+  <data name="FacilitySportLoadFailed" xml:space="preserve"><value>Anleggets idrett kunne ikke lastes.</value></data>
+  <data name="FacilitySportSaveFailed" xml:space="preserve"><value>Idretten kunne ikke lagres.</value></data>
   <data name="HallOfFameDescription" xml:space="preserve"><value>De ti beste offentlige profilene gjennom tidene. Bare gyldige resultater teller.</value></data>
   <data name="HallOfFameLap" xml:space="preserve"><value>Runde</value></data>
   <data name="HallOfFameLapCount" xml:space="preserve"><value>Antall runder</value></data>
@@ -108,6 +180,7 @@
   <data name="DiscardChanges" xml:space="preserve"><value>Forkaste endringene?</value></data>
   <data name="UnsavedChangesLost" xml:space="preserve"><value>Ulagrede endringer går tapt.</value></data>
   <data name="KeepEditingAction" xml:space="preserve"><value>Fortsett redigering</value></data>
+  <data name="Discard" xml:space="preserve"><value>Forkast</value></data>
   <data name="Save" xml:space="preserve"><value>Lagre</value></data><data name="Saved" xml:space="preserve"><value>Lagret.</value></data>
   <data name="Refresh" xml:space="preserve"><value>Oppdater</value></data><data name="Search" xml:space="preserve"><value>Søk</value></data>
   <data name="NoFacilities" xml:space="preserve"><value>Ingen anlegg.</value></data>
@@ -156,9 +229,6 @@
   <data name="Link" xml:space="preserve"><value>Koble til</value></data>
   <data name="Unlink" xml:space="preserve"><value>Koble fra</value></data>
   <data name="RequestId" xml:space="preserve"><value>Forespørsels-ID</value></data>
-  <data name="DevelopmentMode" xml:space="preserve"><value>Utviklingsmodus</value></data>
-  <data name="DevelopmentModeDescription" xml:space="preserve"><value>Hvis du bytter til utviklingsmiljøet, vises mer detaljert feilinformasjon.</value></data>
-  <data name="DevelopmentModeWarning" xml:space="preserve"><value>Utviklingsmiljøet skal ikke brukes i distribuerte applikasjoner, fordi det kan vise sensitive unntaksdetaljer.</value></data>
   <data name="HostErrorMessage" xml:space="preserve"><value>Det oppstod en feil under behandlingen av forespørselen.</value></data>
   <data name="TransponderStatus" xml:space="preserve"><value>Transponderstatus</value></data>
   <data name="RetryStatus" xml:space="preserve"><value>Prøv statusen på nytt</value></data>
@@ -581,7 +651,7 @@
   <data name="ThresholdSpeedRange" xml:space="preserve"><value>hastighet {0} — {1}</value></data>
   <data name="ThresholdSettingsSaved" xml:space="preserve"><value>Innstillingene er lagret. Historiske resultater valideres på nytt i bakgrunnen og kan være uendret frem til arbeidet er ferdig.</value></data>
   <data name="RequiredIntermediatePoints" xml:space="preserve"><value>Påkrevde mellompunkter</value></data>
-  <data name="RequiredIntermediatePointsHelp" xml:space="preserve"><value>Valgfritt. Velg punkter som må passeres mellom start og mål. De lagres i løyperekkefølge fremover; lukkede løyper fortsetter rundt, og lik start og mål betyr én hel runde. Manglende passeringer eller feil rekkefølge gjør resultatet ugyldig; sene passeringer retter det ikke opp.</value></data>
+  <data name="RequiredIntermediatePointsHelp" xml:space="preserve"><value>Valgfritt. Velg punkter som må passeres mellom start og mål. De lagres i løyperekkefølge fremover; lukkede løyper fortsetter rundt, og lik start og mål betyr én hel runde. Manglende passeringer eller feil rekkefølge gjør resultatet ugyldig; sene passeringer retter det ikke opp. Med to eller flere punkter velger du om resultater må passere alle eller minst ett av dem.</value></data>
   <data name="RequiredPointsLoading" xml:space="preserve"><value>Laster løypepunkter. Valgene dine beholdes.</value></data>
   <data name="RequiredPointsChoosePath" xml:space="preserve"><value>Velg et løypeoppsett og endepunkter på én sammenhengende, entydig løype fremover. Like endepunkter krever en lukket løype.</value></data>
   <data name="RequiredPointsNoIntermediates" xml:space="preserve"><value>Det er ingen mellompunkter på denne strekningen.</value></data>
@@ -592,6 +662,12 @@
   <data name="ClearRequiredPoints" xml:space="preserve"><value>Fjern påkrevde punkter</value></data>
   <data name="RequiredPointsInherited" xml:space="preserve"><value>Multi-konfigurasjoner arver påkrevde mellompunkter fra Simple-forelderen.</value></data>
   <data name="RequiredPointsSummary" xml:space="preserve"><value>Påkrevde punkter: {0}</value></data>
+  <data name="RequiredPointsMatch" xml:space="preserve"><value>Resultater må passere</value></data>
+  <data name="RequiredPointsMatchAll" xml:space="preserve"><value>Alle valgte punkter, i løyperekkefølge</value></data>
+  <data name="RequiredPointsMatchAny" xml:space="preserve"><value>Minst ett av de valgte punktene</value></data>
+  <data name="SelectedRequiredPointsAny" xml:space="preserve"><value>Valgte punkter (minst ett må passeres)</value></data>
+  <data name="RequiredPointsSummaryAny" xml:space="preserve"><value>Påkrevde punkter (ett av): {0}</value></data>
+  <data name="RequiredPointsAnyOf" xml:space="preserve"><value>Ett av: {0}</value></data>
   <data name="StatisticsStructureLocked" xml:space="preserve"><value>Endringen er i konflikt med gjeldende definisjon. Strukturendringer, inkludert påkrevde punkter, er låst når denne konfigurasjonen eller en avhengig Multi har resultater. Behold strukturen eller opprett en ny konfigurasjon. Utkastet ditt beholdes.</value></data>
   <data name="StatisticsEndpointsOutsideLayout" xml:space="preserve"><value>Velg start- og målpunkter som tilhører valgt anlegg og løypeoppsett. Eksisterende endepunkter er ikke fjernet.</value></data>
   <data name="StatisticsEntries" xml:space="preserve"><value>Statistikkoppføringer</value></data>
@@ -731,6 +807,17 @@
   <data name="StatisticsRecomputeStatusCompleted" xml:space="preserve"><value>Fullført</value></data>
   <data name="StatisticsRecomputeTransponders" xml:space="preserve"><value>{0} av {1} transpondere</value></data>
   <data name="StatisticsRecomputeRetrying" xml:space="preserve"><value>{0} prøver igjen</value></data>
+  <data name="StatisticsRecomputeScopeFacility" xml:space="preserve"><value>Anlegg</value></data>
+  <data name="StatisticsRecomputeTriggerAdmin" xml:space="preserve"><value>Startet av en administrator</value></data>
+  <data name="StatisticsRecomputeTriggerStatisticsConfiguration" xml:space="preserve"><value>Statistikkonfigurasjon endret</value></data>
+  <data name="StatisticsRecomputeTriggerCourseConfiguration" xml:space="preserve"><value>Baneoppsett endret</value></data>
+  <data name="StatisticsRecomputeTriggerFacilitySport" xml:space="preserve"><value>Anleggets idrett endret</value></data>
+  <data name="StatisticsRecomputeTriggerInstallationFacility" xml:space="preserve"><value>Installasjon flyttet til et annet anlegg</value></data>
+  <data name="StatisticsRecomputeTriggerTransponderOwnership" xml:space="preserve"><value>Eierskap til transponder endret</value></data>
+  <data name="StatisticsRecomputeTriggerDernyTransponder" xml:space="preserve"><value>Dernytransponder lagt til eller fjernet</value></data>
+  <data name="StatisticsRecomputeTriggerDernyPeriods" xml:space="preserve"><value>Dernyperioder på banen endret</value></data>
+  <data name="StatisticsRecomputeTriggerEntryDecision" xml:space="preserve"><value>Resultat underkjent eller gjenopprettet</value></data>
+  <data name="StatisticsRecomputeTriggerMigration" xml:space="preserve"><value>Databaseoppdatering</value></data>
   <data name="AgentCapabilities" xml:space="preserve"><value>Agentfunksjoner</value></data>
   <data name="RequestCapabilityReport" xml:space="preserve"><value>Be agenten om en ny rapport</value></data>
   <data name="NoCapabilityReport" xml:space="preserve"><value>Ingen rapport ennå. Agenten har ikke meldt hva den kan.</value></data>
@@ -776,6 +863,9 @@
   <data name="ReplayCountsSummary" xml:space="preserve"><value>{0} lest, {1} registrert, {2} duplikater, {3} konflikter, {4} avvist</value></data>
   <data name="ReplayCountsWithNew" xml:space="preserve"><value>{0}, {1} nye for agenten</value></data>
   <data name="ReplayCountsWithAgentRejected" xml:space="preserve"><value>{0}, {1} avvist av agenten</value></data>
+  <data name="ReplayAgentRejectReasons" xml:space="preserve"><value>Avvist av agenten:</value></data>
+  <data name="ReplayAgentRejectReason" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ReplayAgentRejectReasonOther" xml:space="preserve"><value>Andre årsaker</value></data>
   <data name="ReplayReasonNoCapabilityReport" xml:space="preserve"><value>Agenten har ikke sendt en funksjonsrapport ennå.</value></data>
   <data name="ReplayReasonUnsupportedMode" xml:space="preserve"><value>Agenten kan ikke sende på nytt fra denne kilden.</value></data>
   <data name="ReplayReasonInvalidRange" xml:space="preserve"><value>Starten må være før slutten.</value></data>
@@ -857,6 +947,7 @@
   <data name="NoCurrentOwner" xml:space="preserve"><value>Ingen nåværende eier</value></data>
   <data name="SelectInstallation" xml:space="preserve"><value>Velg en installasjon.</value></data>
   <data name="UnknownTransponder" xml:space="preserve"><value>Ukjent transponder</value></data>
+  <data name="UnknownFacility" xml:space="preserve"><value>Ukjent anlegg</value></data>
   <data name="UnknownInstallation" xml:space="preserve"><value>Ukjent installasjon</value></data>
   <data name="EditCourseLayout" xml:space="preserve"><value>Rediger baneløp</value></data>
   <data name="EmptyCourseLayout" xml:space="preserve"><value>Baneløp uten segmenter</value></data>
@@ -876,7 +967,6 @@
   <data name="CreateAccount" xml:space="preserve"><value>Opprett konto</value></data>
   <data name="AdminTimingGroup" xml:space="preserve"><value>Tidtaking</value></data>
   <data name="AdminFacilitiesGroup" xml:space="preserve"><value>Anlegg</value></data>
-  <data name="AdminStatisticsGroup" xml:space="preserve"><value>Statistikk</value></data>
   <data name="AdminCommunicationGroup" xml:space="preserve"><value>Kommunikasjon</value></data>
   <data name="MainNavigation" xml:space="preserve"><value>Hovednavigasjon</value></data>
   <data name="SectionNavigation" xml:space="preserve"><value>Seksjonsnavigasjon</value></data>
@@ -928,9 +1018,6 @@
   <data name="TodayOnTrackHelp" xml:space="preserve">
     <value>Passerte en tidtakingssløyfe de siste {0} min</value>
   </data>
-  <data name="TodayRiders" xml:space="preserve">
-    <value>Ryttere i dag</value>
-  </data>
   <data name="TodaySessions" xml:space="preserve">
     <value>Økter i dag</value>
   </data>
@@ -979,6 +1066,7 @@
   <data name="SessionChartEmpty" xml:space="preserve"><value>Ingenting å vise i diagram for denne økten.</value></data>
   <data name="SessionItemTimesChart" xml:space="preserve"><value>Tid per forsøk</value></data>
   <data name="SessionItemTimesChartNote" xml:space="preserve"><value>Sekunder for hvert gyldige forsøk på valgt element, gjennom økten.</value></data>
+  <data name="SessionItemTimesSetNote" xml:space="preserve"><value>Sekunder for hvert gyldige forsøk på valgt element, gjennom draget.</value></data>
   <data name="SessionExportCsv" xml:space="preserve"><value>Last ned CSV</value></data>
   <data name="SessionExportFit" xml:space="preserve"><value>Last ned FIT</value></data>
   <data name="SessionExportFitHint" xml:space="preserve"><value>Aktivitetsfil med runder for Strava, Garmin Connect, intervals.icu og andre treningslogger</value></data>
@@ -1002,9 +1090,12 @@
   <data name="SessionSetName" xml:space="preserve"><value>Drag {0}</value></data>
   <data name="SessionBreakBefore" xml:space="preserve"><value>Pause før</value></data>
   <data name="SessionSetBests" xml:space="preserve"><value>Beste resultater</value></data>
+  <data name="SessionSetChart" xml:space="preserve"><value>Graf for draget</value></data>
+  <data name="SessionSetNoEntries" xml:space="preserve"><value>Ingen resultater for dette elementet i dette draget.</value></data>
   <data name="HomeFacilityMarker" xml:space="preserve">
     <value>hjemme</value>
   </data>
+  <data name="FacilityDisabledMarker" xml:space="preserve"><value>Deaktivert</value></data>
   <data name="AccountTitle" xml:space="preserve">
     <value>Konto</value>
   </data>
@@ -1014,7 +1105,7 @@
   <data name="AccountTabDisplay" xml:space="preserve">
     <value>Visning</value>
   </data>
-  <data name="AccountTabLinked" xml:space="preserve">
+  <data name="LinkedAccounts" xml:space="preserve">
     <value>Tilknyttede kontoer</value>
   </data>
   <data name="AccountTabSecurity" xml:space="preserve">
@@ -1042,7 +1133,7 @@
     <value>Kunne ikke laste hjemmeanlegget ditt.</value>
   </data>
   <data name="LanguageAndTheme" xml:space="preserve">
-    <value>Språk og tema</value>
+    <value>Språk, idrett og tema</value>
   </data>
   <data name="ThemeHelp" xml:space="preserve">
     <value>Temaet lagres på kontoen din og i denne nettleseren.</value>
@@ -1084,7 +1175,7 @@
     <value>Diagram over banelayout</value>
   </data>
   <data name="CourseLayoutDiagramHelp" xml:space="preserve">
-    <value>Segmentene tegnet i skala rundt én runde, i kjørerekkefølge. Fylte punkter har en tidtakersløyfe.</value>
+    <value>Segmentene tegnet i skala rundt én runde, i kjørerekkefølge. To punkter en halv runde fra hverandre, som forfølgelseslinjene, plasseres midt på langsidene. Fylte punkter har en tidtakersløyfe.</value>
   </data>
   <data name="NotificationsEdit" xml:space="preserve"><value>Rediger varsel</value></data>
   <data name="NotificationsNoneMatch" xml:space="preserve"><value>Ingen varsler passer med filtrene.</value></data>
@@ -1109,9 +1200,9 @@
   <data name="NotificationsGroupMessage" xml:space="preserve"><value>Melding</value></data>
   <data name="NotificationsGroupAudience" xml:space="preserve"><value>Hvem ser det</value></data>
   <data name="NotificationsGroupSchedule" xml:space="preserve"><value>Når</value></data>
-  <data name="NotificationsSeverityHelpInfo" xml:space="preserve"><value>Vises bare i bjella. Lesere kan skjule det permanent.</value></data>
-  <data name="NotificationsSeverityHelpWarning" xml:space="preserve"><value>Vises i banneret og bjella. Lesere kan skjule det i et døgn eller permanent.</value></data>
-  <data name="NotificationsSeverityHelpError" xml:space="preserve"><value>Vises i banneret og bjella. Lesere kan bare skjule det til de lukker nettleseren.</value></data>
+  <data name="NotificationsSeverityHelpInfo" xml:space="preserve"><value>Vises bare i bjella. Skjules permanent når en leser har sett det.</value></data>
+  <data name="NotificationsSeverityHelpWarning" xml:space="preserve"><value>Vises i banneret og bjella. Skjules i et døgn når en leser har sett det; lesere kan også skjule det permanent.</value></data>
+  <data name="NotificationsSeverityHelpError" xml:space="preserve"><value>Vises i banneret og bjella. Når en leser har sett det, skjules det bare til de lukker nettleseren.</value></data>
   <data name="NotificationsFieldTooLong" xml:space="preserve"><value>Bruk høyst {0} tegn.</value></data>
   <data name="NotificationsFieldEndBeforeStart" xml:space="preserve"><value>Slutten må være etter starten.</value></data>
   <data name="NotificationsFieldInvalid" xml:space="preserve"><value>Kontroller denne verdien.</value></data>
@@ -1178,12 +1269,11 @@
   <data name="ScreenPeriodAllTime" xml:space="preserve"><value>Alle tider</value></data>
   <data name="ScreenPeriodLastNDays" xml:space="preserve"><value>Siste {0} dager</value></data>
   <data name="ScreenPeriodFixedWindow" xml:space="preserve"><value>{0} – {1}</value></data>
-  <data name="ScreenColumnRider" xml:space="preserve"><value>Rytter</value></data>
   <data name="ScreenColumnTime" xml:space="preserve"><value>Tid</value></data>
   <data name="ScreenColumnSplit" xml:space="preserve"><value>Mellomtid</value></data>
   <data name="ScreenColumnClockTime" xml:space="preserve"><value>Kl.</value></data>
   <data name="ScreenColumnLaps" xml:space="preserve"><value>Runder</value></data>
-  <data name="ScreenColumnKilometres" xml:space="preserve"><value>km</value></data>
+  <data name="ScreenColumnDistance" xml:space="preserve"><value>Distanse</value></data>
   <data name="ScreenSpeedUnit" xml:space="preserve"><value>km/t</value></data>
   <data name="ScreenLatestResults" xml:space="preserve"><value>Siste resultater</value></data>
   <data name="ScreenLeaderboard" xml:space="preserve"><value>Resultatliste</value></data>
@@ -1192,7 +1282,6 @@
   <data name="ScreenActivity" xml:space="preserve"><value>Aktivitet</value></data>
   <data name="ScreenActivityOnTrack" xml:space="preserve"><value>På banen nå</value></data>
   <data name="ScreenActivitySessions" xml:space="preserve"><value>Økter</value></data>
-  <data name="ScreenActivityRiders" xml:space="preserve"><value>Ryttere</value></data>
   <data name="ScreenActivityDistance" xml:space="preserve"><value>Distanse</value></data>
   <data name="ScreenNoResults" xml:space="preserve"><value>Ingen resultater ennå</value></data>
   <data name="ScreenNothingToShow" xml:space="preserve"><value>Ingenting å vise ennå</value></data>
@@ -1207,6 +1296,9 @@
   <data name="ScreenNotFoundText" xml:space="preserve"><value>Denne infoskjermen finnes ikke eller er slått av.</value></data>
   <data name="ScreenUnavailableTitle" xml:space="preserve"><value>Skjermen er utilgjengelig</value></data>
   <data name="ScreenUnavailableText" xml:space="preserve"><value>VeloTime kunne ikke laste denne skjermen. Den prøver igjen om litt.</value></data>
+  <data name="ScreenInactiveTitle" xml:space="preserve"><value>Skjermen er ikke aktiv</value></data>
+  <data name="ScreenInactiveText" xml:space="preserve"><value>Denne infoskjermen er ikke aktiv nå. Den starter av seg selv når den slås på.</value></data>
+  <data name="DisplayInactiveBanner" xml:space="preserve"><value>Infoskjermer er slått av for dette anlegget, så skjermene viser en «ikke aktiv»-side. Forhåndsvisningen viser fortsatt innholdet.</value></data>
   <data name="AdminDisplaysGroup" xml:space="preserve"><value>Infoskjermer</value></data>
   <data name="DisplaysTitle" xml:space="preserve"><value>Infoskjermer</value></data>
   <data name="DisplaysListSubtitle" xml:space="preserve"><value>Skjermer for anleggets vestibyle og banekant: topptekst, bunntekst og roterende sider med direkte resultater.</value></data>
@@ -1289,7 +1381,18 @@
   <data name="DisplaysTitleImage" xml:space="preserve"><value>Tittelbilde</value></data>
   <data name="DisplaysTitleImageHelp" xml:space="preserve"><value>Vises i stedet for tittelteksten.</value></data>
   <data name="DisplaysSubtitle" xml:space="preserve"><value>Undertittel</value></data>
+  <data name="DisplaysShowNotices" xml:space="preserve"><value>Vis varsler for anlegget</value></data>
+  <data name="DisplaysShowNoticesHelp" xml:space="preserve"><value>Anleggets gjeldende varsler til alle vises i bunnteksten i stedet for teksten, eller i en egen stripe når bunnteksten er av. Slå av for å ikke vise varsler på denne skjermen.</value></data>
   <data name="DisplaysShowClock" xml:space="preserve"><value>Vis klokke</value></data>
+  <data name="DisplaysHeaderStyle" xml:space="preserve"><value>Bakgrunn for topptekst</value></data>
+  <data name="DisplaysHeaderStyleStandard" xml:space="preserve"><value>Standard (mørk)</value></data>
+  <data name="DisplaysHeaderStyleLight" xml:space="preserve"><value>Lys</value></data>
+  <data name="DisplaysHeaderStyleDark" xml:space="preserve"><value>Mørk</value></data>
+  <data name="DisplaysFooterStyle" xml:space="preserve"><value>Bakgrunn for bunntekst</value></data>
+  <data name="DisplaysFooterStyleStandard" xml:space="preserve"><value>Standard (følger temaet)</value></data>
+  <data name="DisplaysFooterStyleLight" xml:space="preserve"><value>Lys</value></data>
+  <data name="DisplaysFooterStyleDark" xml:space="preserve"><value>Mørk</value></data>
+  <data name="DisplaysBarStyleHelp" xml:space="preserve"><value>Velg Lys hvis logoene er mørke og ikke synes mot den mørke topplinjen</value></data>
   <data name="DisplaysFooter" xml:space="preserve"><value>Bunntekst</value></data>
   <data name="DisplaysShowFooter" xml:space="preserve"><value>Vis bunntekst</value></data>
   <data name="DisplaysFooterText" xml:space="preserve"><value>Bunntekst</value></data>
@@ -1335,6 +1438,8 @@
   <data name="DisplaysKindImage" xml:space="preserve"><value>Bilde</value></data>
   <data name="DisplaysPanelTitle" xml:space="preserve"><value>Paneltittel</value></data>
   <data name="DisplaysPanelTitleHelp" xml:space="preserve"><value>Valgfritt; standard er distansen eller paneltypen.</value></data>
+  <data name="DisplaysHidePanelTitle" xml:space="preserve"><value>Skjul tittel på skjermen</value></data>
+  <data name="DisplaysHidePanelTitleHelp" xml:space="preserve"><value>Utelater tittellinjen (tittel og periode) slik at panelinnholdet får hele plassen.</value></data>
   <data name="DisplaysItem" xml:space="preserve"><value>Distanse</value></data>
   <data name="DisplaysItemHelp" xml:space="preserve"><value>Distanser som tas tid på ved dette anlegget.</value></data>
   <data name="DisplaysNoItems" xml:space="preserve"><value>Ingen distanser tas tid på ved dette anlegget ennå.</value></data>
@@ -1364,7 +1469,18 @@
   <data name="DisplaysColumnSplit" xml:space="preserve"><value>Mellomtid</value></data>
   <data name="DisplaysColumnClockTime" xml:space="preserve"><value>Klokkeslett</value></data>
   <data name="DisplaysHighlightSeconds" xml:space="preserve"><value>Fremhev nye resultater (sekunder)</value></data>
+  <data name="DisplaysShowBestOfDay" xml:space="preserve"><value>Marker dagens beste tid</value></data>
+  <data name="DisplaysShowBestOfDayHelp" xml:space="preserve"><value>Dagens raskeste tid på dette anlegget får en gullstjerne og gull bak tiden. Utøvere får også en kake på bursdagen sin, med mindre de har slått det av.</value></data>
+  <data name="ScreenBestOfDay" xml:space="preserve"><value>Dagens beste</value></data>
+  <data name="ScreenBirthday" xml:space="preserve"><value>Har bursdag i dag</value></data>
   <data name="DisplaysHighlightHelp" xml:space="preserve"><value>Resultater nyere enn dette fremheves. Tomt eller 0: av.</value></data>
+  <data name="DisplaysThreshold" xml:space="preserve"><value>Resultatgrense</value></data>
+  <data name="DisplaysThresholdOff" xml:space="preserve"><value>Vis alle resultater</value></data>
+  <data name="DisplaysThresholdBetter" xml:space="preserve"><value>Bedre enn</value></data>
+  <data name="DisplaysThresholdWorse" xml:space="preserve"><value>Dårligere enn</value></data>
+  <data name="DisplaysThresholdSeconds" xml:space="preserve"><value>Tid (sekunder)</value></data>
+  <data name="DisplaysThresholdHelp" xml:space="preserve"><value>Vis bare resultater med tid bedre (kortere) eller dårligere (lengre) enn dette, f.eks. bedre enn 12 s.</value></data>
+  <data name="DisplaysThresholdLeaderboardHelp" xml:space="preserve"><value>Vis bare ryttere med beste tid i perioden bedre (kortere) eller dårligere (lengre) enn dette, f.eks. bedre enn 12 s.</value></data>
   <data name="DisplaysMeasure" xml:space="preserve"><value>Ranger etter</value></data>
   <data name="DisplaysMeasureLaps" xml:space="preserve"><value>Runder</value></data>
   <data name="DisplaysMeasureDistance" xml:space="preserve"><value>Distanse</value></data>
@@ -1431,7 +1547,6 @@
   <data name="AdminAccessGroup" xml:space="preserve"><value>Tilgang</value></data>
   <data name="AccessTitle" xml:space="preserve"><value>Tilgang</value></data>
   <data name="AccessSubtitle" xml:space="preserve"><value>Hvem som kan administrere plattformen, et anlegg eller en rytters data. Gi roller med invitasjonslenker som kan brukes én gang.</value></data>
-  <data name="AccessGrantByEmail" xml:space="preserve"><value>Gi tilgang via e-post</value></data>
   <data name="AccessInvite" xml:space="preserve"><value>Inviter</value></data>
   <data name="AccessScope" xml:space="preserve"><value>Omfang</value></data>
   <data name="AccessShowRevoked" xml:space="preserve"><value>Vis tilbakekalte</value></data>
@@ -1454,7 +1569,6 @@
   <data name="AccessInviteExpires" xml:space="preserve"><value>Gyldig til</value></data>
   <data name="AccessFormScope" xml:space="preserve"><value>Omfang: {0}</value></data>
   <data name="Email" xml:space="preserve"><value>E-post</value></data>
-  <data name="AccessEmailHelp" xml:space="preserve"><value>Nøyaktig e-postadresse til en eksisterende konto.</value></data>
   <data name="AccessEndsOptional" xml:space="preserve"><value>Sluttdato (valgfritt)</value></data>
   <data name="AccessGrant" xml:space="preserve"><value>Gi tilgang</value></data>
   <data name="AccessCreateInvite" xml:space="preserve"><value>Lag invitasjonslenke</value></data>
@@ -1532,7 +1646,7 @@
   <data name="CoachInviteRevoke" xml:space="preserve"><value>Trekk tilbake</value></data>
   <data name="CoachInviteRevokedNotice" xml:space="preserve"><value>Invitasjonen er trukket tilbake.</value></data>
   <data name="RidersICoachTitle" xml:space="preserve"><value>Ryttere jeg er trener for</value></data>
-  <data name="RidersICoachHelp" xml:space="preserve"><value>Ryttere som har invitert deg som trener. Øktene deres finner du under Mine økter.</value></data>
+  <data name="RidersICoachHelp" xml:space="preserve"><value>Ryttere som har invitert deg som trener, og siden når. Slutt som trener avslutter tilgangen din.</value></data>
   <data name="RidersICoachEmpty" xml:space="preserve"><value>Du er ikke trener for noen ryttere.</value></data>
   <data name="CoachViewSessions" xml:space="preserve"><value>Se økter</value></data>
   <data name="CoachLeave" xml:space="preserve"><value>Slutt som trener</value></data>
@@ -1674,4 +1788,477 @@
   <data name="ReleaseAudienceRiders" xml:space="preserve"><value>For ryttere</value></data>
   <data name="ReleaseAudienceCoaches" xml:space="preserve"><value>For trenere</value></data>
   <data name="ReleaseAudienceAdmins" xml:space="preserve"><value>For anleggsadministratorer</value></data>
+  <data name="TodayMostLaps" xml:space="preserve"><value>Flest runder</value></data>
+  <data name="TodayMostLapsUnit" xml:space="preserve"><value>runder</value></data>
+  <data name="TodayMostLapsTied" xml:space="preserve"><value>{0} +{1}</value></data>
+  <data name="TodayShowingYesterday" xml:space="preserve"><value>Ingen aktivitet ennå i dag, så her vises i går. Dagens resultater dukker opp her så snart noen sykler.</value></data>
+  <data name="YesterdayFastest" xml:space="preserve"><value>Raskest i går</value></data>
+  <data name="YesterdaySessions" xml:space="preserve"><value>Økter i går</value></data>
+  <data name="YesterdayDistance" xml:space="preserve"><value>Distanse i går</value></data>
+  <data name="YesterdayBest" xml:space="preserve"><value>Gårsdagens beste</value></data>
+  <data name="LiveTitle" xml:space="preserve"><value>Direkte</value></data>
+  <data name="LiveDescription" xml:space="preserve"><value>Rundetidene dine mens du er på banen. Åpne siden på mobilen, eller la en trener holde den ved banen.</value></data>
+  <data name="LiveSince" xml:space="preserve"><value>på banen siden {0}</value></data>
+  <data name="LiveConnected" xml:space="preserve"><value>Direkte</value></data>
+  <data name="LiveReconnecting" xml:space="preserve"><value>Kobler til igjen</value></data>
+  <data name="LiveIdle" xml:space="preserve"><value>Du er ikke på banen akkurat nå</value></data>
+  <data name="LiveIdleHelp" xml:space="preserve"><value>Gå på banen med transponderen din, så dukker rundene opp her i løpet av sekunder. Siden holder seg åpen og fanger opp neste økt.</value></data>
+  <data name="LiveLast" xml:space="preserve"><value>Siste</value></data>
+  <data name="LiveBest" xml:space="preserve"><value>Beste i økta</value></data>
+  <data name="LiveSinceLastPassing" xml:space="preserve"><value>Siden siste passering</value></data>
+  <data name="LiveTimes" xml:space="preserve"><value>Tider</value></data>
+  <data name="LiveTimesNote" xml:space="preserve"><value>Nyeste først. Mellomtider går fra ett tidtakingspunkt til det neste; på en bane med én tidtakingssløyfe er de runder.</value></data>
+  <data name="LiveSource" xml:space="preserve"><value>Vis</value></data>
+  <data name="LiveSourceSamples" xml:space="preserve"><value>Alle mellomtider</value></data>
+  <data name="LiveClock" xml:space="preserve"><value>Kl.</value></data>
+  <data name="LiveNoTimes" xml:space="preserve"><value>Ingen tider ennå i denne økta.</value></data>
+  <data name="LiveCallouts" xml:space="preserve"><value>Opplesning</value></data>
+  <data name="LiveCalloutsNote" xml:space="preserve"><value>Mobilen leser opp hver nye tid. Valget lagres bare på denne enheten.</value></data>
+  <data name="LiveCalloutsUnsupported" xml:space="preserve"><value>Denne nettleseren kan ikke lese opp, så opplesning er ikke tilgjengelig her.</value></data>
+  <data name="LiveCalloutsEnabled" xml:space="preserve"><value>Les opp nye tider</value></data>
+  <data name="LiveCalloutFormat" xml:space="preserve"><value>Opplesning</value></data>
+  <data name="LiveCalloutShort" xml:space="preserve"><value>Tempokall (22,2 s er «to to»)</value></data>
+  <data name="LiveCalloutFull" xml:space="preserve"><value>Hele tiden (22,2 s er «22,2»)</value></data>
+  <data name="LiveCalloutTest" xml:space="preserve"><value>Test</value></data>
+  <data name="LiveTooManyStreams" xml:space="preserve"><value>Direkte er allerede åpen på for mange steder for kontoen din. Lukk den et annet sted og prøv igjen.</value></data>
+  <data name="LiveCoachTitle" xml:space="preserve"><value>Direkte: {0}</value></data>
+  <data name="LiveSquad" xml:space="preserve"><value>Gruppe</value></data>
+  <data name="LiveSquadTitle" xml:space="preserve"><value>Gruppe direkte</value></data>
+  <data name="LiveSquadDescription" xml:space="preserve"><value>Rytterne du er trener for på én skjerm. Ryttere på banen kommer først; åpne et kort for tidene og opplesningen.</value></data>
+  <data name="LiveSquadNoRidersHelp" xml:space="preserve"><value>Ryttere kan invitere deg som trener fra kontosiden sin.</value></data>
+  <data name="LiveSquadRiders" xml:space="preserve"><value>Ryttere</value></data>
+  <data name="LiveSquadRidersHelp" xml:space="preserve"><value>Opptil {0} ryttere om gangen.</value></data>
+  <data name="LiveSquadRidersSelected" xml:space="preserve"><value>{0} ryttere</value></data>
+  <data name="LiveSquadNoneSelected" xml:space="preserve"><value>Velg rytterne du vil følge.</value></data>
+  <data name="LiveSquadRiding" xml:space="preserve"><value>På banen</value></data>
+  <data name="LiveSquadNotRiding" xml:space="preserve"><value>Sykler ikke</value></data>
+  <data name="LiveSquadAgo" xml:space="preserve"><value>{0} siden</value></data>
+  <data name="LiveSquadCount" xml:space="preserve"><value>{0} tider</value></data>
+  <data name="LiveSquadBest" xml:space="preserve"><value>Beste {0}</value></data>
+  <data name="AccessGrantDirect" xml:space="preserve"><value>Legg til person</value></data>
+  <data name="AccessUser" xml:space="preserve"><value>Person</value></data>
+  <data name="AccessUserSearch" xml:space="preserve"><value>Søk etter personer</value></data>
+  <data name="AccessUserSearchHelp" xml:space="preserve"><value>Navn, brukernavn eller e-post til en eksisterende konto. Treffene viser bare navn.</value></data>
+  <data name="AccessUserRequired" xml:space="preserve"><value>Velg en person</value></data>
+  <data name="CoachAdd" xml:space="preserve"><value>Legg til en trener</value></data>
+  <data name="CoachAddHelp" xml:space="preserve"><value>Skriv inn e-postadressen treneren din logger inn med. Treneren får tilgang med en gang, uten lenke. Velg en sluttdato hvis trenertilgangen skal opphøre av seg selv.</value></data>
+  <data name="CoachEmail" xml:space="preserve"><value>Trenerens e-post</value></data>
+  <data name="CoachAddSubmit" xml:space="preserve"><value>Legg til trener</value></data>
+  <data name="CoachAdded" xml:space="preserve"><value>{0} er nå treneren din.</value></data>
+  <data name="CoachIsSelf" xml:space="preserve"><value>Du kan ikke legge til deg selv som trener.</value></data>
+  <data name="FacilitySubscription" xml:space="preserve"><value>Abonnement</value></data>
+  <data name="FacilitySubscriptionAction" xml:space="preserve"><value>Abonnement</value></data>
+  <data name="FacilitySubscriptionTitle" xml:space="preserve"><value>Abonnement: {0}</value></data>
+  <data name="FacilitySubscriptionHelp" xml:space="preserve"><value>Agentene på anlegget sender fortsatt passeringer når en funksjon er av; ryttere ser ingenting fra anlegget før Nettsted er på.</value></data>
+  <data name="FacilitySubscriptionWebsite" xml:space="preserve"><value>Nettsted</value></data>
+  <data name="FacilitySubscriptionWebsiteHelp" xml:space="preserve"><value>Anleggets resultater, økter, direkterunder og Hall of fame vises i VeloTime.</value></data>
+  <data name="FacilitySubscriptionDisplays" xml:space="preserve"><value>Infoskjermer</value></data>
+  <data name="FacilitySubscriptionDisplaysHelp" xml:space="preserve"><value>Anleggets infoskjermer viser innhold. Krever Nettsted.</value></data>
+  <data name="FacilitySubscriptionOn" xml:space="preserve"><value>På</value></data>
+  <data name="FacilitySubscriptionOff" xml:space="preserve"><value>Av</value></data>
+  <data name="FacilitySubscriptionActive" xml:space="preserve"><value>Slått på</value></data>
+  <data name="FacilitySubscriptionWebsiteRequired" xml:space="preserve"><value>Slå på Nettsted først.</value></data>
+  <data name="FacilityWebsiteOffBanner" xml:space="preserve"><value>Nettsted er slått av for dette anlegget. Ryttere ser ikke resultater, økter eller live-tid herfra ennå. Passeringer registreres fortsatt og vises når Nettsted slås på.</value></data>
+  <data name="FacilitySubscriptionEndDate" xml:space="preserve"><value>Siste dag (valgfritt)</value></data>
+  <data name="FacilitySubscriptionEndDateHelp" xml:space="preserve"><value>Funksjonen slår seg av selv etter denne dagen.</value></data>
+  <data name="FacilitySubscriptionNote" xml:space="preserve"><value>Notat til historikken (valgfritt)</value></data>
+  <data name="FacilitySubscriptionUntil" xml:space="preserve"><value>Til {0}</value></data>
+  <data name="FacilitySubscriptionNoEnd" xml:space="preserve"><value>På, uten sluttdato</value></data>
+  <data name="FacilitySubscriptionHistory" xml:space="preserve"><value>Historikk</value></data>
+  <data name="FacilitySubscriptionNoHistory" xml:space="preserve"><value>Ingen endringer ennå.</value></data>
+  <data name="FacilitySubscriptionLoadFailed" xml:space="preserve"><value>Kunne ikke laste abonnementet.</value></data>
+  <data name="TokensTitle" xml:space="preserve"><value>Personlige tilgangsnøkler</value></data>
+  <data name="TokensHelp" xml:space="preserve"><value>Nøkler lar dine egne apper og skript lese de direkte rundetidene dine, og rundetidene til utøvere du er trener for. Alle som har en nøkkel kan lese disse dataene, så hold den hemmelig.</value></data>
+  <data name="TokenCreate" xml:space="preserve"><value>Ny nøkkel</value></data>
+  <data name="TokenCreateHelp" xml:space="preserve"><value>Gi nøkkelen navn etter appen eller skriptet som skal bruke den. Den kan bare lese direkteøkter.</value></data>
+  <data name="TokenName" xml:space="preserve"><value>Navn</value></data>
+  <data name="TokenCreateSubmit" xml:space="preserve"><value>Lag nøkkel</value></data>
+  <data name="TokenCreated" xml:space="preserve"><value>Nøkkelen «{0}» er laget.</value></data>
+  <data name="TokenCopy" xml:space="preserve"><value>Kopier nøkkelen</value></data>
+  <data name="TokenCopied" xml:space="preserve"><value>Nøkkelen er kopiert.</value></data>
+  <data name="TokenCopyFailed" xml:space="preserve"><value>Kunne ikke kopiere. Merk nøkkelen og kopier den selv.</value></data>
+  <data name="TokenShownOnce" xml:space="preserve"><value>Kopier den nå: nøkkelen vises bare én gang.</value></data>
+  <data name="TokensEmpty" xml:space="preserve"><value>Ingen nøkler ennå</value></data>
+  <data name="TokenRevoke" xml:space="preserve"><value>Trekk tilbake</value></data>
+  <data name="TokenRevokeQuestion" xml:space="preserve"><value>Trekke tilbake nøkkelen?</value></data>
+  <data name="TokenRevokeConfirm" xml:space="preserve"><value>Apper som bruker «{0}», slutter å virke med en gang.</value></data>
+  <data name="TokenRevokedNotice" xml:space="preserve"><value>Nøkkelen «{0}» er trukket tilbake.</value></data>
+  <data name="TokenRevoked" xml:space="preserve"><value>Trukket tilbake</value></data>
+  <data name="TokenExpired" xml:space="preserve"><value>Utløpt</value></data>
+  <data name="TokenCreatedOn" xml:space="preserve"><value>Laget {0}</value></data>
+  <data name="TokenLastUsed" xml:space="preserve"><value>sist brukt {0}</value></data>
+  <data name="TokenNeverUsed" xml:space="preserve"><value>aldri brukt</value></data>
+  <data name="TokenRevokedOn" xml:space="preserve"><value>trukket tilbake {0}</value></data>
+  <data name="TokenEnds" xml:space="preserve"><value>utløper {0}</value></data>
+  <data name="TokenLimitReached" xml:space="preserve"><value>Du har så mange aktive nøkler som en konto kan ha. Trekk tilbake én for å lage en ny.</value></data>
+  <data name="TokenNotFound" xml:space="preserve"><value>Den nøkkelen finnes ikke lenger.</value></data>
+  <data name="AccessAuditKind_token_created" xml:space="preserve"><value>Nøkkel laget</value></data>
+  <data name="AccessAuditKind_token_revoked" xml:space="preserve"><value>Nøkkel trukket tilbake</value></data>
+  <data name="AccessAuditKind_token_used" xml:space="preserve"><value>Nøkkel sist brukt</value></data>
+  <data name="StatisticsSortNeedsItem" xml:space="preserve"><value>Velg et statistikkelement for å sortere etter varighet eller fart.</value></data>
+  <data name="DatabaseStorage" xml:space="preserve"><value>Databaselagring</value></data>
+  <data name="DatabaseStorageHelp" xml:space="preserve"><value>Diskplass brukt av databasen, tabellene og indeksene deres, slik PostgreSQL rapporterer det.</value></data>
+  <data name="DatabaseStorageDatabase" xml:space="preserve"><value>Database</value></data>
+  <data name="DatabaseStorageStatistics" xml:space="preserve"><value>Statistikkskjema</value></data>
+  <data name="DatabaseStorageIndexes" xml:space="preserve"><value>Indekser</value></data>
+  <data name="DatabaseStorageIndexShare" xml:space="preserve"><value>{0} % av alle tabeller</value></data>
+  <data name="DatabaseStorageTables" xml:space="preserve"><value>Tabeller</value></data>
+  <data name="DatabaseStorageNoTables" xml:space="preserve"><value>Ingen tabeller</value></data>
+  <data name="DatabaseStorageTable" xml:space="preserve"><value>Tabell</value></data>
+  <data name="DatabaseStorageRows" xml:space="preserve"><value>Rader (anslag)</value></data>
+  <data name="DatabaseStorageHeap" xml:space="preserve"><value>Data</value></data>
+  <data name="DatabaseStorageTotal" xml:space="preserve"><value>Totalt</value></data>
+  <data name="DatabaseStorageRowsHelp" xml:space="preserve"><value>Antall rader er anslag fra PostgreSQL og oppdateres av ANALYZE. Velg en tabell for å se indeksene.</value></data>
+  <data name="DatabaseStorageIndexesOf" xml:space="preserve"><value>Indekser for {0}</value></data>
+  <data name="DatabaseStorageNoIndexes" xml:space="preserve"><value>Tabellen har ingen indekser</value></data>
+  <data name="DatabaseStorageSize" xml:space="preserve"><value>Størrelse</value></data>
+  <data name="DatabaseStorageLoadFailed" xml:space="preserve"><value>Kunne ikke laste databaselagring.</value></data>
+  <data name="SetBestOnly" xml:space="preserve"><value>Bare beste vindu per drag</value></data>
+  <data name="SetBestOnlyHelp" xml:space="preserve"><value>Behold bare det raskeste vinduet i hvert drag i stedet for alle glidende vinduer. Et nytt drag starter hver gang rytteren forlater banen (ingen passering på 2 minutter eller mer). Bruk det for lange drag som 3000 m og 4000 m; ledertavler og Æresgalleri leser bare det beste.</value></data>
+  <data name="PersonalBestsTitle" xml:space="preserve"><value>Personlige rekorder</value></data>
+  <data name="PersonalBestsDescription" xml:space="preserve"><value>Din beste tid på hver distanse, og hvor mange runder du har kjørt. Åpne en distanse for å se topp 10 med når og hvor.</value></data>
+  <data name="CoachPersonalBests" xml:space="preserve"><value>Personlige rekorder for {0}</value></data>
+  <data name="CoachPersonalBestsDescription" xml:space="preserve"><value>Beste tider og antall runder for en rytter du er trener for.</value></data>
+  <data name="PersonalLapCount" xml:space="preserve"><value>Runder kjørt</value></data>
+  <data name="PersonalLapDistance" xml:space="preserve"><value>Rundedistanse</value></data>
+  <data name="PersonalBestItems" xml:space="preserve"><value>Distanser med tid</value></data>
+  <data name="PersonalBestsEmpty" xml:space="preserve"><value>Ingen gyldige resultater ennå. Kjør en økt, så dukker rekordene dine opp her.</value></data>
+  <data name="CoachPersonalBestsEmpty" xml:space="preserve"><value>Denne rytteren har ingen gyldige resultater ennå.</value></data>
+  <data name="PersonalBestsNote" xml:space="preserve"><value>Gjennom tidene på alle anlegg. Åpne en distanse for topp {0}, der ett drag teller én gang; tidspunkter er lokal tid på anlegget.</value></data>
+  <data name="PersonalBestResults" xml:space="preserve"><value>{0} resultater</value></data>
+  <data name="PersonalTopResults" xml:space="preserve"><value>Topp {0}: {1}</value></data>
+  <data name="PersonalTopLoadFailed" xml:space="preserve"><value>Kunne ikke laste toppresultatene.</value></data>
+  <data name="PersonalBestRankBySpeed" xml:space="preserve"><value>Rundelengden varierer mellom baner, så runder rangeres etter fart.</value></data>
+  <data name="PersonalBestsLoadFailed" xml:space="preserve"><value>Kunne ikke laste de personlige rekordene dine.</value></data>
+  <data name="PersonalBestsByDistance" xml:space="preserve"><value>Beste per distanse</value></data>
+  <data name="AccessCoachRider" xml:space="preserve"><value>Bli trener for rytter</value></data>
+  <data name="AccessCoachRiderHelp" xml:space="preserve"><value>Kun plattformadministratorer: bli trener for hvilken som helst rytter uten invitasjon, for å teste trenervisningene. Rytteren ser deg blant trenerne sine og kan fjerne deg. Avslutt under Konto → Personvern.</value></data>
+  <data name="AccessCoachRiderPick" xml:space="preserve"><value>Rytter</value></data>
+  <data name="AccessCoachRiderSubmit" xml:space="preserve"><value>Bli trener</value></data>
+  <data name="AccessCoachRiderDone" xml:space="preserve"><value>Du er nå trener for {0}. Øktene finner du under Mine økter.</value></data>
+  <data name="AgentAccess" xml:space="preserve"><value>Agenttilgang</value></data>
+  <data name="AgentStatusPending" xml:space="preserve"><value>Venter på innrullering</value></data>
+  <data name="AgentStatusActive" xml:space="preserve"><value>Innrullert</value></data>
+  <data name="AgentStatusRevoked" xml:space="preserve"><value>Tilbakekalt</value></data>
+  <data name="AgentStatusPendingHelp" xml:space="preserve"><value>Registrert, men agenten har ikke rullert seg inn ennå. Meldingene fra den avvises frem til da. Gi operatøren en innrulleringskode som skal inn i agentens oppsett.</value></data>
+  <data name="AgentStatusActiveHelp" xml:space="preserve"><value>Agenten er innrullert og har sin egen nøkkel. En ny kode erstatter den nøkkelen når koden blir brukt.</value></data>
+  <data name="AgentStatusRevokedHelp" xml:space="preserve"><value>VeloTime avviser meldinger fra denne agenten, og nøklene dens virker ikke lenger. Registrerte passeringer og statistikk blir værende. Aktiver den igjen for å lage en ny innrulleringskode.</value></data>
+  <data name="AgentIssueCode" xml:space="preserve"><value>Ny innrulleringskode</value></data>
+  <data name="AgentIssueCodeReplace" xml:space="preserve"><value>Agenten har allerede en ubrukt innrulleringskode. En ny kode gjør at den gamle slutter å virke.</value></data>
+  <data name="AgentRevoke" xml:space="preserve"><value>Tilbakekall agent</value></data>
+  <data name="AgentRevokeConfirm" xml:space="preserve"><value>Tilbakekalle {0}? VeloTime avviser meldingene dens til den er aktivert og innrullert på nytt.</value></data>
+  <data name="AgentRevoked" xml:space="preserve"><value>Agenten er tilbakekalt.</value></data>
+  <data name="AgentReactivate" xml:space="preserve"><value>Aktiver igjen</value></data>
+  <data name="AgentCodeIssued" xml:space="preserve"><value>Innrulleringskode for {0}:</value></data>
+  <data name="AgentCodeShownOnce" xml:space="preserve"><value>Kopier den nå: den vises bare én gang. Den virker én gang, frem til {0}.</value></data>
+  <data name="AgentTokenFetched" xml:space="preserve"><value>Agenten hentet sist tilkoblingsnøkler: {0}.</value></data>
+  <data name="AgentCodeOutstanding" xml:space="preserve"><value>En ubrukt innrulleringskode venter, gyldig til {0}.</value></data>
+  <data name="AgentCodeCopy" xml:space="preserve"><value>Kopier kode</value></data>
+  <data name="AgentCodeCopied" xml:space="preserve"><value>Koden er kopiert.</value></data>
+  <data name="AgentCodeCopyFailed" xml:space="preserve"><value>Kunne ikke kopiere koden. Merk den og kopier den selv.</value></data>
+  <data name="AgentChangeConflict" xml:space="preserve"><value>Agenten ble endret i mellomtiden. Last inn siden på nytt og prøv igjen.</value></data>
+  <data name="ConfigurationHistory" xml:space="preserve"><value>Versjonshistorikk</value></data>
+  <data name="ConfigurationHistoryHelp" xml:space="preserve"><value>Hver endring lager en datert versjon, og hvert resultat bruker versjonen som gjaldt da det sluttet. Udaterte endringer av banepunkter gjelder hele historikken, så de vises i alle versjoner.</value></data>
+  <data name="ConfigurationVersionCurrent" xml:space="preserve"><value>Gjeldende</value></data>
+  <data name="ConfigurationVersionChanged" xml:space="preserve"><value>Endret</value></data>
+  <data name="ConfigurationVersionRecorded" xml:space="preserve"><value>Lagret {0}</value></data>
+  <data name="ConfigurationVersionPeriod" xml:space="preserve"><value>{0} til {1}</value></data>
+  <data name="ConfigurationVersionStartOfHistory" xml:space="preserve"><value>Starten av historikken</value></data>
+  <data name="ConfigurationVersionNoEnd" xml:space="preserve"><value>nå</value></data>
+  <data name="ConfigurationVersionItemLimits" xml:space="preserve"><value>Elementets grenser</value></data>
+  <data name="ConfigurationVersionLimits" xml:space="preserve"><value>Konfigurasjonens grenser</value></data>
+  <data name="ConfigurationVersionRequiredPoints" xml:space="preserve"><value>Påkrevde punkter</value></data>
+  <data name="ConfigurationVersionYes" xml:space="preserve"><value>Ja</value></data>
+  <data name="ConfigurationVersionNo" xml:space="preserve"><value>Nei</value></data>
+  <data name="ConfigurationVersionsLoadFailed" xml:space="preserve"><value>Versjonshistorikken kunne ikke lastes inn.</value></data>
+  <data name="NoConfigurationVersions" xml:space="preserve"><value>Ingen versjoner er registrert for denne konfigurasjonen.</value></data>
+  <data name="DefinitionAppliesFrom" xml:space="preserve"><value>Når endringen gjelder</value></data>
+  <data name="DefinitionAppliesFromNow" xml:space="preserve"><value>Fra nå</value></data>
+  <data name="DefinitionAppliesAllHistory" xml:space="preserve"><value>Hele den registrerte historikken</value></data>
+  <data name="DefinitionAppliesFromDate" xml:space="preserve"><value>Fra en dato</value></data>
+  <data name="DefinitionAppliesFromDateLabel" xml:space="preserve"><value>Gjelder fra</value></data>
+  <data name="DefinitionAppliesFromFuture" xml:space="preserve"><value>Velg et tidspunkt som ikke er i fremtiden.</value></data>
+  <data name="DefinitionAllHistoryHelp" xml:space="preserve"><value>Konfigurasjonen teller alle registrerte passeringer.</value></data>
+  <data name="DefinitionDatedCreateHelp" xml:space="preserve"><value>Bare resultater som slutter på eller etter dette tidspunktet teller. Resultatene fra dette tidspunktet beregnes i bakgrunnen.</value></data>
+  <data name="DefinitionDatedEditHelp" xml:space="preserve"><value>Alle verdiene i skjemaet gjelder fra dette tidspunktet, også verdier du ikke endret, så tidligere verdier fra dette tidspunktet erstattes. Resultatene fra dette tidspunktet beregnes på nytt i bakgrunnen; tidligere resultater beholder verdiene som gjaldt da.</value></data>
+  <data name="DefinitionConfigurationNowHelp" xml:space="preserve"><value>Endrede grenser og Multi-innstillinger gjelder fra nå. Endrede banepunkter (start, slutt og påkrevde punkter) gjelder hele historikken.</value></data>
+  <data name="DefinitionItemNowHelp" xml:space="preserve"><value>Endret distanse og grenser gjelder fra nå. Tidligere resultater beholder verdiene som gjaldt da.</value></data>
+  <data name="DefinitionAllHistoryEditHelp" xml:space="preserve"><value>Alle verdiene i skjemaet erstatter verdiene i alle tidligere versjoner, og alle resultater beregnes på nytt i bakgrunnen.</value></data>
+  <data name="Derny" xml:space="preserve"><value>Derny</value></data>
+  <data name="DernyPacedHint" xml:space="preserve"><value>Kjørt mens en derny var på banen. Teller ikke i Hall of Fame.</value></data>
+  <data name="DernyTransponders" xml:space="preserve"><value>Derny-transpondere</value></data>
+  <data name="DernyTranspondersHelp" xml:space="preserve"><value>Tider på dette anlegget som overlapper med en derny på banen merkes som derny-assistert og tas ikke med i Hall of Fame. Endringer beregner anleggets historikk på nytt i bakgrunnen.</value></data>
+  <data name="DernyTranspondersNone" xml:space="preserve"><value>Ingen derny-transpondere på dette anlegget.</value></data>
+  <data name="DernyTransponderAdd" xml:space="preserve"><value>Legg til en derny-transponder</value></data>
+  <data name="DernyTransponderAddButton" xml:space="preserve"><value>Legg til derny</value></data>
+  <data name="DernyTransponderMark" xml:space="preserve"><value>Merk som derny</value></data>
+  <data name="DernyTransponderRemove" xml:space="preserve"><value>Fjern derny-merking</value></data>
+  <data name="DernyTransponderAdded" xml:space="preserve"><value>Derny-transponder lagt til. Tidene merkes på nytt.</value></data>
+  <data name="DernyTransponderRemoved" xml:space="preserve"><value>Derny-transponder fjernet. Tidene merkes på nytt.</value></data>
+  <data name="DernyTransponderChangeFailed" xml:space="preserve"><value>Derny-transponderne kunne ikke endres.</value></data>
+  <data name="DernyTranspondersLoadFailed" xml:space="preserve"><value>Derny-transponderne kunne ikke lastes.</value></data>
+  <data name="DisplaysExcludeDernyPaced" xml:space="preserve"><value>Skjul derny-assisterte tider</value></data>
+  <data name="DisplaysExcludeDernyPacedHelp" xml:space="preserve"><value>Utelater tider kjørt mens en derny var på banen.</value></data>
+  <data name="DisplaysExcludeDernyPacedLeaderboardHelp" xml:space="preserve"><value>Rangerer hver rytters beste tid kjørt uten derny på banen.</value></data>
+  <data name="FacilityLiveTiming" xml:space="preserve"><value>Direkte tider</value></data>
+  <data name="FacilityLiveTimingHelp" xml:space="preserve"><value>Ryttere og trenerne deres kan følge rundetider direkte på Direkte-siden. Slå av for å stoppe direktetider fra dette anlegget, for eksempel under et løp. Rundene registreres fortsatt og vises i økter og resultater.</value></data>
+  <data name="FacilityOpeningDate" xml:space="preserve"><value>Åpningsdato</value></data>
+  <data name="FacilityOpeningDateHelp" xml:space="preserve"><value>Valgfri. Tider kjørt før denne datoen (midnatt lokal tid på anlegget) vises fortsatt på rytternes egne sider og adminsidene, men ikke i Æresgalleriet, resultater, I dag eller på infoskjermer.</value></data>
+  <data name="FacilityOpensOn" xml:space="preserve"><value>Åpner {0}</value></data>
+  <data name="FacilityOpenedOn" xml:space="preserve"><value>Åpnet {0}</value></data>
+  <data name="LiveTimingOff" xml:space="preserve"><value>Direkte tider er slått av på {0}</value></data>
+  <data name="LiveTimingOffThisFacility" xml:space="preserve"><value>dette anlegget</value></data>
+  <data name="LiveTimingOffHelp" xml:space="preserve"><value>Anlegget har slått av direktetider for nå. Rundene dine registreres fortsatt og vises i Mine økter.</value></data>
+  <data name="LiveSquadTimingOff" xml:space="preserve"><value>Direkte tider av</value></data>
+  <data name="RankingGender" xml:space="preserve"><value>Kjønn</value></data>
+  <data name="RankingGenderFemale" xml:space="preserve"><value>Kvinner</value></data>
+  <data name="RankingGenderMale" xml:space="preserve"><value>Menn</value></data>
+  <data name="RankingGenderUnset" xml:space="preserve"><value>Ikke satt</value></data>
+  <data name="RankingGenderAll" xml:space="preserve"><value>Alle ryttere</value></data>
+  <data name="RankingAgeGroup" xml:space="preserve"><value>Aldersklasse</value></data>
+  <data name="RankingAgeGroupAll" xml:space="preserve"><value>Alle aldre</value></data>
+  <data name="AgeGroupU17" xml:space="preserve"><value>Under 17</value></data>
+  <data name="AgeGroupJunior" xml:space="preserve"><value>Junior (17–18)</value></data>
+  <data name="AgeGroupU23" xml:space="preserve"><value>U23 (19–22)</value></data>
+  <data name="AgeGroupSenior" xml:space="preserve"><value>Senior (23–29)</value></data>
+  <data name="AgeGroupMasters" xml:space="preserve"><value>Master {0}–{1}</value></data>
+  <data name="AgeGroupOver" xml:space="preserve"><value>Master {0}+</value></data>
+  <data name="RankingGroupNote" xml:space="preserve"><value>Bare ryttere som har oppgitt kjønn og fødselsdato vises her, og hver tid teller med rytterens alder i året den ble kjørt.</value></data>
+  <data name="RankingGroupNoteSignIn" xml:space="preserve"><value>Logg inn og legg til dine under Konto, Personvern.</value></data>
+  <data name="RankingGroupNoteSettings" xml:space="preserve"><value>Legg til eller endre dine.</value></data>
+  <data name="RankingProfile" xml:space="preserve"><value>Rangering etter kjønn og alder</value></data>
+  <data name="RankingProfileHelp" xml:space="preserve"><value>Valgfritt. Brukes til å plassere deg i rangeringene etter kjønn og aldersklasse i Hall of Fame og til bursdagsmerket nedenfor, og bare mens statistikken din er offentlig. Andre ser aldri fødselsdatoen din.</value></data>
+  <data name="RankingShowBirthday" xml:space="preserve"><value>Vis bursdagsmerke på infoskjermer</value></data>
+  <data name="RankingShowBirthdayHelp" xml:space="preserve"><value>På bursdagen din viser infoskjermene en kake ved navnet ditt. De viser aldri datoen eller alderen din.</value></data>
+  <data name="RankingBirthDate" xml:space="preserve"><value>Fødselsdato</value></data>
+  <data name="RankingAgeGroupThisYear" xml:space="preserve"><value>I år sykler du i {0}.</value></data>
+  <data name="RankingProfileLoadFailed" xml:space="preserve"><value>Rangeringsopplysningene dine kunne ikke lastes.</value></data>
+  <data name="RankingProfileSaved" xml:space="preserve"><value>Rangeringsopplysningene er lagret.</value></data>
+  <data name="RankingProfileSaveFailed" xml:space="preserve"><value>Rangeringsopplysningene dine kunne ikke lagres. Prøv igjen.</value></data>
+  <data name="RankingBirthDateInvalid" xml:space="preserve"><value>Skriv en fødselsdato fra 1. januar 1900 til i dag, eller la feltet stå tomt.</value></data>
+  <data name="PrivacyStoredRanking" xml:space="preserve"><value>Kjønn og fødselsdato, hvis du legger dem inn, for å plassere deg i rangeringene etter kjønn og aldersklasse. Andre ser bare at du er med i en klasse, aldri fødselsdatoen din. På bursdagen din viser infoskjermene en kake ved navnet ditt, med mindre du slår det av.</value></data>
+  <data name="MeOverview" xml:space="preserve"><value>Oversikt</value></data>
+  <data name="MeGreeting" xml:space="preserve"><value>Hei, {0}</value></data>
+  <data name="MeHomeFacility" xml:space="preserve"><value>Hjemmeanlegg: {0}</value></data>
+  <data name="MeSubtitle" xml:space="preserve"><value>Øktene dine, personlige rekorder og framgang</value></data>
+  <data name="MeAccountSettings" xml:space="preserve"><value>Kontoinnstillinger</value></data>
+  <data name="MeLoadFailed" xml:space="preserve"><value>Oversikten kunne ikke lastes.</value></data>
+  <data name="MeCardFailed" xml:space="preserve"><value>Dette kunne ikke lastes akkurat nå.</value></data>
+  <data name="MeLiveNow" xml:space="preserve"><value>På banen nå på {0}</value></data>
+  <data name="MeLiveRiding" xml:space="preserve"><value>{0} på banen</value></data>
+  <data name="MeLastLap" xml:space="preserve"><value>siste runde {0}</value></data>
+  <data name="MeOpenLive" xml:space="preserve"><value>Åpne live</value></data>
+  <data name="MeSetupTransponder" xml:space="preserve"><value>Legg til transponderen din for å registrere økter.</value></data>
+  <data name="MeSetupHomeFacility" xml:space="preserve"><value>Velg hjemmeanlegget ditt.</value></data>
+  <data name="MeSetupRanking" xml:space="preserve"><value>Legg inn fødselsdato og kjønn for å vises i aldersklassene.</value></data>
+  <data name="MeSetupAction" xml:space="preserve"><value>Sett opp</value></data>
+  <data name="MeSetupDismiss" xml:space="preserve"><value>Skjul tipset</value></data>
+  <data name="MeThisWeek" xml:space="preserve"><value>Denne uka</value></data>
+  <data name="MeVsLastWeek" xml:space="preserve"><value>{0} mot forrige uke</value></data>
+  <data name="MeSessionsThisWeek" xml:space="preserve"><value>Økter denne uka</value></data>
+  <data name="MeMovingCaption" xml:space="preserve"><value>{0} i bevegelse</value></data>
+  <data name="MeThisMonth" xml:space="preserve"><value>Denne måneden</value></data>
+  <data name="MeMonthCaption" xml:space="preserve"><value>{0} økter · {1}</value></data>
+  <data name="MeLapDistanceCaption" xml:space="preserve"><value>{0} totalt</value></data>
+  <data name="MeLatestSession" xml:space="preserve"><value>Siste økt</value></data>
+  <data name="MeOpenSession" xml:space="preserve"><value>Åpne økta</value></data>
+  <data name="MeSpeedTrace" xml:space="preserve"><value>Fart gjennom økta</value></data>
+  <data name="MePrevious" xml:space="preserve"><value>forrige {0}</value></data>
+  <data name="MeNoSessions" xml:space="preserve"><value>Ingen økter ennå</value></data>
+  <data name="MeNoSessionsHelp" xml:space="preserve"><value>Øktene dine vises her etter at du har vært på banen med transponderen din.</value></data>
+  <data name="MeSeeAll" xml:space="preserve"><value>Alle</value></data>
+  <data name="MeNewBest" xml:space="preserve"><value>Ny</value></data>
+  <data name="MeDistancePerWeek" xml:space="preserve"><value>Distanse per uke</value></data>
+  <data name="MeDistancePerMonth" xml:space="preserve"><value>Distanse per måned</value></data>
+  <data name="MeChartRange" xml:space="preserve"><value>Periode i grafen</value></data>
+  <data name="MeWeeks12" xml:space="preserve"><value>12 uker</value></data>
+  <data name="MeMonths12" xml:space="preserve"><value>12 måneder</value></data>
+  <data name="MeWeek" xml:space="preserve"><value>Uke</value></data>
+  <data name="MeMonth" xml:space="preserve"><value>Måned</value></data>
+  <data name="MeSessions" xml:space="preserve"><value>Økter</value></data>
+  <data name="MeWeekOf" xml:space="preserve"><value>Uka fra {0}</value></data>
+  <data name="MeWeekShort" xml:space="preserve"><value>u{0}</value></data>
+  <data name="MeBucketSessions" xml:space="preserve"><value>{0} økter</value></data>
+  <data name="MeRecentSessions" xml:space="preserve"><value>Nylige økter</value></data>
+  <data name="MeNoRecentSessions" xml:space="preserve"><value>Ingen tidligere økter.</value></data>
+  <data name="MeManage" xml:space="preserve"><value>Administrer</value></data>
+  <data name="MeTransponderOk" xml:space="preserve"><value>OK</value></data>
+  <data name="MeNoTransponders" xml:space="preserve"><value>Ingen transponder ennå.</value></data>
+  <data name="MeCoachUntil" xml:space="preserve"><value>til {0}</value></data>
+  <data name="MeCoachPendingInvites" xml:space="preserve"><value>Ventende invitasjoner</value></data>
+  <data name="MeNoCoaches" xml:space="preserve"><value>Ingen trenere.</value></data>
+  <data name="MeOnTrack" xml:space="preserve"><value>På banen</value></data>
+  <data name="MeAccountDisplay" xml:space="preserve"><value>Visning og språk</value></data>
+  <data name="MeAccountPrivacy" xml:space="preserve"><value>Personvern og rangering</value></data>
+  <data name="MeAccountSecurity" xml:space="preserve"><value>Sikkerhet og tokener</value></data>
+  <data name="AdminOverviewTitle" xml:space="preserve"><value>Oversikt</value></data>
+  <data name="AdminThisFacilityGroup" xml:space="preserve"><value>Dette anlegget</value></data>
+  <data name="AdminPlatformGroup" xml:space="preserve"><value>Plattform</value></data>
+  <data name="StatisticsAdminSubtitle" xml:space="preserve"><value>Elementer og konfigurasjonene som tar tiden på dem</value></data>
+  <data name="OverviewSportSince" xml:space="preserve"><value>siden {0}</value></data>
+  <data name="OverviewAgentsAndLoops" xml:space="preserve"><value>Agenter og sløyfer</value></data>
+  <data name="OverviewPassingsLastHourNote" xml:space="preserve"><value>Tallene er passeringer siste time.</value></data>
+  <data name="AgentHealthOnline" xml:space="preserve"><value>Tilkoblet</value></data>
+  <data name="AgentHealthIdle" xml:space="preserve"><value>Stille</value></data>
+  <data name="AgentHealthOffline" xml:space="preserve"><value>Frakoblet</value></data>
+  <data name="AgentHealthPending" xml:space="preserve"><value>Venter</value></data>
+  <data name="AgentHealthRevoked" xml:space="preserve"><value>Tilbakekalt</value></data>
+  <data name="OverviewCourseLayoutsAndSport" xml:space="preserve"><value>Baneløp og idrett</value></data>
+  <data name="OverviewAll" xml:space="preserve"><value>Alle</value></data>
+  <data name="OverviewNoDisplays" xml:space="preserve"><value>Ingen infoskjermer ennå.</value></data>
+  <data name="OverviewPages" xml:space="preserve"><value>{0} sider</value></data>
+  <data name="OverviewNoActiveNotices" xml:space="preserve"><value>Ingen aktive varsler.</value></data>
+  <data name="OverviewNoticeUntil" xml:space="preserve"><value>til {0}</value></data>
+  <data name="OverviewRidersAndResults" xml:space="preserve"><value>Ryttere og resultater</value></data>
+  <data name="OverviewPeople" xml:space="preserve"><value>Personer</value></data>
+  <data name="OverviewGrants" xml:space="preserve"><value>Tilganger</value></data>
+  <data name="OverviewPendingInvites" xml:space="preserve"><value>Ventende invitasjoner</value></data>
+  <data name="OverviewLoadFailed" xml:space="preserve"><value>Kunne ikke laste anleggene dine.</value></data>
+  <data name="OverviewAllOk" xml:space="preserve"><value>Alt OK</value></data>
+  <data name="OverviewIssues" xml:space="preserve"><value>{0} avvik</value></data>
+  <data name="OverviewTimingCaption" xml:space="preserve"><value>{0} av {1} agenter tilkoblet · {2} av {3} sløyfer OK</value></data>
+  <data name="OverviewSeenAgo" xml:space="preserve"><value>sett for {0} siden</value></data>
+  <data name="OverviewNeverSeen" xml:space="preserve"><value>aldri sett</value></data>
+  <data name="OverviewDays" xml:space="preserve"><value>{0} dager</value></data>
+  <data name="OverviewOneIssue" xml:space="preserve"><value>1 avvik</value></data>
+  <data name="OverviewOnePage" xml:space="preserve"><value>1 side</value></data>
+  <data name="OverviewActivity" xml:space="preserve"><value>Aktivitet</value></data>
+  <data name="OverviewActivityRange" xml:space="preserve"><value>Periode for aktivitet</value></data>
+  <data name="OverviewRange_24h" xml:space="preserve"><value>24 t</value></data>
+  <data name="OverviewRange_7d" xml:space="preserve"><value>7 dager</value></data>
+  <data name="OverviewRange_30d" xml:space="preserve"><value>30 dager</value></data>
+  <data name="OverviewRange_12m" xml:space="preserve"><value>12 måneder</value></data>
+  <data name="OverviewActivityLoadFailed" xml:space="preserve"><value>Kunne ikke laste aktiviteten.</value></data>
+  <data name="OverviewDistance" xml:space="preserve"><value>Distanse</value></data>
+  <data name="OverviewPreviousPeriod" xml:space="preserve"><value>Forrige periode</value></data>
+  <data name="OverviewPeriod" xml:space="preserve"><value>Periode</value></data>
+  <data name="OverviewSessions" xml:space="preserve"><value>Økter</value></data>
+  <data name="OverviewRideTime" xml:space="preserve"><value>Tid på banen</value></data>
+  <data name="OverviewWeekOf" xml:space="preserve"><value>Uken fra {0}</value></data>
+  <data name="OverviewActivityNote" xml:space="preserve"><value>Alle økter på anlegget telles, også private utøvere og transpondere uten eier. En økt telles når den starter.</value></data>
+  <data name="OverviewBusyTitle" xml:space="preserve"><value>Når banen er full</value></data>
+  <data name="OverviewBusyEmpty" xml:space="preserve"><value>Ingen økter de siste 8 ukene</value></data>
+  <data name="OverviewBusyCell" xml:space="preserve"><value>{0} {1}:00, {2} på banen i snitt</value></data>
+  <data name="OverviewBusyNote" xml:space="preserve"><value>Snitt på banen per time de siste {0} ukene</value></data>
+  <data name="OverviewSeenLastWeek" xml:space="preserve"><value>{0} på 7 dager</value></data>
+  <data name="OverviewLastSession" xml:space="preserve"><value>Siste passering for {0} siden</value></data>
+  <data name="OverviewNoSessionsYet" xml:space="preserve"><value>Ingen passeringer ennå</value></data>
+  <data name="OverviewSameAsLastWeek" xml:space="preserve"><value>Som forrige {0}</value></data>
+  <data name="OverviewVsLastWeek" xml:space="preserve"><value>{0} mot forrige {1}</value></data>
+  <data name="OverviewSessionsAndRideTime" xml:space="preserve"><value>{0} økter · {1} på banen</value></data>
+  <data name="OverviewHoursMinutes" xml:space="preserve"><value>{0} t {1} min</value></data>
+  <data name="OverviewNeedsAttention" xml:space="preserve"><value>Trenger oppmerksomhet</value></data>
+  <data name="OverviewNothingNeedsAttention" xml:space="preserve"><value>Ingenting trenger oppmerksomhet</value></data>
+  <data name="OverviewSectionsFailed" xml:space="preserve"><value>Noen deler av oversikten kunne ikke lastes; de vises som -.</value></data>
+  <data name="AttentionSeverity_Error" xml:space="preserve"><value>Feil</value></data>
+  <data name="AttentionSeverity_Warning" xml:space="preserve"><value>Advarsel</value></data>
+  <data name="AttentionSeverity_Info" xml:space="preserve"><value>Info</value></data>
+  <data name="Attention_AgentOffline" xml:space="preserve"><value>{0} er frakoblet mens det er utøvere på banen</value></data>
+  <data name="Attention_AgentIdle" xml:space="preserve"><value>{0} sender ingen passeringer mens det er utøvere på banen</value></data>
+  <data name="Attention_LoopState" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="Attention_LoopNoPassings" xml:space="preserve"><value>{0}: ingen passeringer mens de andre sløyfene har det</value></data>
+  <data name="Attention_EnrollmentPending" xml:space="preserve"><value>{0} er ikke registrert ennå</value></data>
+  <data name="Attention_EnrollmentExpiring" xml:space="preserve"><value>Registreringskoden for {0} går ut innen et døgn</value></data>
+  <data name="Attention_LowBattery" xml:space="preserve"><value>{1} transpondere ble lest med lavt batteri i siste økt</value></data>
+  <data name="Attention_DisplaysSubscriptionOff" xml:space="preserve"><value>{1} infoskjermer, men abonnementet på infoskjermer er av</value></data>
+  <data name="Attention_Recompute" xml:space="preserve"><value>Statistikken beregnes på nytt ({1} i kø)</value></data>
+  <data name="CoachingTitle" xml:space="preserve"><value>Trening</value></data>
+  <data name="CoachingSubtitle" xml:space="preserve"><value>Rytterne du er trener for, hvem som er på banen og hvor mye de har syklet denne uka</value></data>
+  <data name="CoachingLoadFailed" xml:space="preserve"><value>Rytterne du er trener for kunne ikke lastes.</value></data>
+  <data name="CoachingEmptyHelp" xml:space="preserve"><value>En rytter gjør deg til trener ved å sende deg en invitasjonslenke fra kontoinnstillingene sine.</value></data>
+  <data name="CoachingLastRide" xml:space="preserve"><value>Siste tur</value></data>
+  <data name="CoachOpenOverview" xml:space="preserve"><value>Åpne oversikt</value></data>
+  <data name="CoachRiderOverviewSubtitle" xml:space="preserve"><value>Rytter du er trener for. Du ser det rytteren ser, og kan ikke endre noe.</value></data>
+  <data name="CoachingSubtitle_Skating" xml:space="preserve"><value>Skøyteløperne du er trener for, hvem som er på isen og hvor langt de har gått denne uka</value></data>
+  <data name="CoachingLoadFailed_Skating" xml:space="preserve"><value>Skøyteløperne du er trener for kunne ikke lastes.</value></data>
+  <data name="CoachingEmptyHelp_Skating" xml:space="preserve"><value>En skøyteløper gjør deg til trener ved å sende deg en invitasjonslenke fra kontoinnstillingene sine.</value></data>
+  <data name="CoachRiderOverviewSubtitle_Skating" xml:space="preserve"><value>Skøyteløper du er trener for. Du ser det skøyteløperen ser, og kan ikke endre noe.</value></data>
+  <data name="ProfileVisibility" xml:space="preserve"><value>Offentlig statistikk</value></data>
+  <data name="ProfileVisibilityHelp" xml:space="preserve"><value>Velg navnet andre ser, og om de ser navnet og resultatene dine i resultatlister, æresgalleriet, infoskjermer og tidtakingsvisninger. Du og trenerne dine ser alltid dine egne økter.</value></data>
+  <data name="ProfileVisibilitySwitch" xml:space="preserve"><value>Vis meg i offentlig statistikk</value></data>
+  <data name="ProfileVisibilityPublic" xml:space="preserve"><value>Navnet og resultatene dine er offentlige.</value></data>
+  <data name="ProfileVisibilityPrivate" xml:space="preserve"><value>Du er skjult i offentlig statistikk. Der et navn trengs, vises du som «Privat rytter».</value></data>
+  <data name="ProfileVisibilityLoadFailed" xml:space="preserve"><value>Innstillingene for offentlig statistikk kunne ikke lastes.</value></data>
+  <data name="ProfileVisibilitySaveFailed" xml:space="preserve"><value>Innstillingen for offentlig statistikk kunne ikke lagres. Prøv igjen.</value></data>
+  <data name="ProfileName" xml:space="preserve"><value>Navn i statistikken</value></data>
+  <data name="ProfileNameHelp" xml:space="preserve"><value>Vises sammen med resultatene dine når statistikken din er offentlig.</value></data>
+  <data name="ProfileNameNotSet" xml:space="preserve"><value>Ikke lagret ennå. Andre ser en ID i stedet for navnet ditt til du lagrer et navn.</value></data>
+  <data name="ProfileNameInvalid" xml:space="preserve"><value>Skriv inn {0} til {1} tegn.</value></data>
+  <data name="ProfileNameSaved" xml:space="preserve"><value>Navnet er lagret. Resultatlister og infoskjermer viser det snart.</value></data>
+  <data name="ProfileNameRejected" xml:space="preserve"><value>Det navnet kan ikke brukes. Prøv et annet navn.</value></data>
+  <data name="ProfileNameSaveFailed" xml:space="preserve"><value>Navnet ditt kunne ikke lagres. Prøv igjen.</value></data>
+  <data name="IntermediateTimes" xml:space="preserve"><value>Mellomtider</value></data>
+  <data name="IntermediateTimesHelp" xml:space="preserve"><value>Vis tiden fra start ved disse punktene i hvert resultat, for eksempel 100 m-streken på en 200 m. Gjelder bare visning: endringer gjelder alle resultater med en gang og beregner ingenting på nytt.</value></data>
+  <data name="IntermediateTimesSummary" xml:space="preserve"><value>Mellomtider: {0}</value></data>
+  <data name="AgentConfiguration" xml:space="preserve"><value>Konfigurasjon</value></data>
+  <data name="AgentConfigurationNoSchema" xml:space="preserve"><value>Agenten har ikke rapportert innstillingene sine ennå. Start den én gang, innrullert, for å hente dem.</value></data>
+  <data name="AgentConfigurationSchemaReported" xml:space="preserve"><value>innstillinger rapportert {0}</value></data>
+  <data name="AgentConfigurationSchemaBorrowed" xml:space="preserve"><value>innstillinger fra en annen agent av denne typen, rapportert {0}</value></data>
+  <data name="AgentConfigurationNoSecretStorage" xml:space="preserve"><value>Hemmelige innstillinger kan ikke lagres før Timing-API-et har konfigurasjonsnøkkelen sin.</value></data>
+  <data name="AgentConfigurationNeedsAttention" xml:space="preserve"><value>Den lagrede konfigurasjonen passer ikke lenger til agentens innstillinger:</value></data>
+  <data name="AgentConfigurationReported" xml:space="preserve"><value>Agenten rapporterte om versjon {0} {1}.</value></data>
+  <data name="AgentConfigurationLocalOverrides" xml:space="preserve"><value>Satt lokalt på agenten, så verdiene her brukes ikke: {0}</value></data>
+  <data name="AgentConfigurationNoVersion" xml:space="preserve"><value>Ingen konfigurasjon er lagret ennå; agenten kjører med standardverdiene sine.</value></data>
+  <data name="AgentConfigurationVersion" xml:space="preserve"><value>Versjon {0}, lagret {1}</value></data>
+  <data name="AgentConfigurationSetting" xml:space="preserve"><value>Innstilling</value></data>
+  <data name="AgentConfigurationValue" xml:space="preserve"><value>Verdi</value></data>
+  <data name="AgentConfigurationSecretSet" xml:space="preserve"><value>Satt (skjult)</value></data>
+  <data name="AgentConfigurationDefaultsOnly" xml:space="preserve"><value>Alle innstillinger bruker agentens standardverdi.</value></data>
+  <data name="AgentConfigurationLoadFailed" xml:space="preserve"><value>Konfigurasjonen kunne ikke lastes.</value></data>
+  <data name="AgentConfigurationApplied" xml:space="preserve"><value>Tatt i bruk</value></data>
+  <data name="AgentConfigurationRejected" xml:space="preserve"><value>Avvist</value></data>
+  <data name="AgentConfigurationRestartPending" xml:space="preserve"><value>Starter på nytt</value></data>
+  <data name="AgentConfigurationWaiting" xml:space="preserve"><value>Venter på konfigurasjon</value></data>
+  <data name="AgentConfigurationDiscard" xml:space="preserve"><value>Endringene i konfigurasjonen, også nye hemmelige verdier, er ikke lagret.</value></data>
+  <data name="AgentConfigurationOlderNotShown" xml:space="preserve"><value>Eldre versjoner vises ikke, så endringene i denne versjonen kan ikke listes.</value></data>
+  <data name="AgentConfigurationHistoryHelp" xml:space="preserve"><value>Lagrede versjoner, nyeste først, med hva hver endret. Gjenopprett laster en eldre versjon inn i redigeringen; lagre den for å gjøre den til ny versjon. Hemmelige innstillinger beholder dagens verdier.</value></data>
+  <data name="AgentConfigurationRestore" xml:space="preserve"><value>Gjenopprett</value></data>
+  <data name="AgentConfigurationNoChanges" xml:space="preserve"><value>Ingen innstillinger endret.</value></data>
+  <data name="AgentConfigurationBefore" xml:space="preserve"><value>Før</value></data>
+  <data name="AgentConfigurationAfter" xml:space="preserve"><value>Etter</value></data>
+  <data name="AgentConfigurationDefault" xml:space="preserve"><value>Agentens standard</value></data>
+  <data name="AgentConfigurationAdvanced" xml:space="preserve"><value>Avansert: agentbibliotek</value></data>
+  <data name="AgentConfigurationComment" xml:space="preserve"><value>Kommentar (valgfri)</value></data>
+  <data name="AgentConfigurationSave" xml:space="preserve"><value>Lagre ny versjon</value></data>
+  <data name="AgentConfigurationSecretIsSet" xml:space="preserve"><value>Satt</value></data>
+  <data name="AgentConfigurationSecretNotSet" xml:space="preserve"><value>Ikke satt</value></data>
+  <data name="AgentConfigurationSecretReplace" xml:space="preserve"><value>Erstatt</value></data>
+  <data name="AgentConfigurationSecretSetValue" xml:space="preserve"><value>Sett verdi</value></data>
+  <data name="AgentConfigurationSecretClear" xml:space="preserve"><value>Fjern</value></data>
+  <data name="AgentConfigurationSecretKeep" xml:space="preserve"><value>Behold nåværende</value></data>
+  <data name="AgentConfigurationSecretNewValue" xml:space="preserve"><value>Ny verdi</value></data>
+  <data name="AgentConfigurationSecretWillClear" xml:space="preserve"><value>Verdien fjernes når du lagrer.</value></data>
+  <data name="AgentConfigurationOn" xml:space="preserve"><value>På</value></data>
+  <data name="AgentConfigurationOff" xml:space="preserve"><value>Av</value></data>
+  <data name="AgentConfigurationDefaultIs" xml:space="preserve"><value>Standard: {0}</value></data>
+  <data name="AgentConfigurationOnePerLine" xml:space="preserve"><value>Ett element per linje</value></data>
+  <data name="AgentConfigurationNoRecords" xml:space="preserve"><value>Ingen ennå; agenten bruker sin lokale liste, om den har en.</value></data>
+  <data name="AgentConfigurationRecord" xml:space="preserve"><value>Oppføring {0}</value></data>
+  <data name="AgentConfigurationAddRecord" xml:space="preserve"><value>Legg til oppføring</value></data>
+  <data name="AgentConfigurationRemoveRecord" xml:space="preserve"><value>Fjern oppføring {0}</value></data>
+  <data name="AgentConfigurationMoveUp" xml:space="preserve"><value>Flytt oppføring {0} opp</value></data>
+  <data name="AgentConfigurationMoveDown" xml:space="preserve"><value>Flytt oppføring {0} ned</value></data>
+  <data name="AgentConfigurationRequired" xml:space="preserve"><value>Påkrevd</value></data>
+  <data name="AgentConfigurationRestartNote" xml:space="preserve"><value>Agenten starter på nytt for å ta i bruk en endring</value></data>
+  <data name="AgentConfigurationOverriddenNote" xml:space="preserve"><value>Satt lokalt på agenten, så denne verdien brukes ikke</value></data>
+  <data name="AgentConfigurationLocalTime" xml:space="preserve"><value>UTC; {0} i din tid</value></data>
+  <data name="AgentConfigurationUtc" xml:space="preserve"><value>UTC, for eksempel 2026-12-31T23:00:00Z</value></data>
+  <data name="AgentConfigurationSaveFailed" xml:space="preserve"><value>Konfigurasjonen kunne ikke lagres.</value></data>
+  <data name="AgentConfigurationEdit" xml:space="preserve"><value>Rediger</value></data>
+  <data name="AgentConfigurationWaitingForAgent" xml:space="preserve"><value>Versjon {0} er lagret og venter på at agenten henter den.</value></data>
+  <data name="AgentConfigurationWaitingForPoll" xml:space="preserve"><value>Versjon {0} er lagret. Denne agenten varsles ikke om endringer, så den henter versjonen neste gang den sjekker (innen 5 minutter).</value></data>
+  <data name="AgentConfigurationSaved" xml:space="preserve"><value>Versjon {0} lagret.</value></data>
+  <data name="AgentConfigurationRestoredComment" xml:space="preserve"><value>Gjenopprettet versjon {0}</value></data>
+  <data name="AgentTypeExpected" xml:space="preserve"><value>Agenttype</value></data>
+  <data name="AgentTypeExpectedHelp" xml:space="preserve"><value>Agenttypen som skal kjøre her, slik at innstillingene kan settes før den starter første gang.</value></data>
+  <data name="AgentTypeReported" xml:space="preserve"><value>Rapportert av agenten.</value></data>
+  <data name="AgentCodeOperatorLines" xml:space="preserve">
+    <value>Hele den lokale konfigurasjonen til agenten. Alt annet settes i fanen Konfigurasjon:</value>
+  </data>
+  <data name="AgentCodeCopyLines" xml:space="preserve">
+    <value>Kopier begge linjene</value>
+  </data>
+  <data name="AgentCodeNoAddress" xml:space="preserve">
+    <value>Denne koden har ingen API-adresse (Timing-APIet har ingen registreringsadresse satt opp), så agenten trenger også VELOTIME_Agent__ApiUrl.</value>
+  </data>
 </root>

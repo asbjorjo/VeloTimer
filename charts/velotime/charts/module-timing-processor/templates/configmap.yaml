@@ -1,8 +1,15 @@
-{{- if (.Values.global | default dict).oidcAuthority }}
+{{- $sessions := .Values.messaging.consumer.maxConcurrentSessions }}
+{{- if or (.Values.global | default dict).oidcAuthority $sessions }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: {{ include "velotime.fullname" . }}
 data:
+  {{- with $sessions }}
+  # Service Bus sessions (one per transponder) held at once; app default 32.
+  Messaging__Consumer__MaxConcurrentSessions: {{ . | quote }}
+  {{- end }}
+  {{- if (.Values.global | default dict).oidcAuthority }}
   {{- include "velotime.oidcConfig" . | nindent 2 }}
+  {{- end }}
 {{- end }}

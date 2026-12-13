@@ -35,7 +35,8 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
                 return new Contracts.RiderSessionDetailDTO(Map(detail.Session), detail.Bests.Select(best =>
                     new Contracts.RiderSessionItemBestDTO(best.StatisticsItemId, best.Name, best.ItemDistanceMetres, best.BestEntryId,
                         OptionalDuration(best.BestDuration), best.BestSpeed, best.BestTimeEnd, best.ValidCount, best.TotalCount,
-                        best.IsPersonalBest, best.PreviousSessionId, best.PreviousSessionStart, OptionalDuration(best.PreviousBestDuration))).ToList());
+                        best.IsPersonalBest, best.PreviousSessionId, best.PreviousSessionStart, OptionalDuration(best.PreviousBestDuration),
+                        best.BestDernyPaced)).ToList());
             });
         }
         catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
@@ -51,7 +52,8 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
                 ? await statistics.ListRiderRidingSessionEntriesAsync(rider, id, statisticsItemId, cancellationToken)
                 : await statistics.ListOwnRidingSessionEntriesAsync(id, statisticsItemId, cancellationToken)).Select(entry =>
                 new Contracts.RiderSessionEntryDTO(entry.Id, entry.StatisticsItemId, entry.TimeStart, entry.TimeEnd, Duration(entry.Duration),
-                    entry.Speed, entry.DistanceMetres, entry.IsValid, (Contracts.StatisticsEntryInvalidReason?)entry.InvalidReason)).ToList());
+                    entry.Speed, entry.DistanceMetres, entry.IsValid, (Contracts.StatisticsEntryInvalidReason?)entry.InvalidReason,
+                    entry.DernyPaced) { Intermediates = Map(entry.Intermediates) }).ToList());
 
     public Task<Contracts.RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
         AdministrationClientCall.Execute(async () =>
@@ -101,10 +103,52 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
         }
     }
 
+    public Task<Contracts.RiderPersonalBestsDTO> GetPersonalBestsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            var bests = riderId is { } rider
+                ? await statistics.GetRiderPersonalBestsAsync(rider, cancellationToken)
+                : await statistics.GetOwnPersonalBestsAsync(cancellationToken);
+            return new Contracts.RiderPersonalBestsDTO(bests.Bests.Select(best => new Contracts.RiderPersonalBestDTO(
+                best.StatisticsItemId, best.Name, best.ItemDistanceMetres, best.RankBySpeed, best.ValidCount, Map(best.Best))).ToList(),
+                bests.LapCount, bests.LapDistanceMetres);
+        });
+
+    public Task<Contracts.RiderItemTopResultsDTO> GetTopResultsAsync(Guid? riderId, Guid statisticsItemId, int limit,
+        CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            var top = riderId is { } rider
+                ? await statistics.GetRiderItemTopResultsAsync(rider, statisticsItemId, limit, cancellationToken)
+                : await statistics.GetOwnItemTopResultsAsync(statisticsItemId, limit, cancellationToken);
+            return new Contracts.RiderItemTopResultsDTO(top.StatisticsItemId, top.RankBySpeed, top.Results.Select(Map).ToList());
+        });
+
+    public Task<Contracts.RiderActivitySeriesDTO> GetActivityAsync(Guid? riderId, DateTimeOffset from, DateTimeOffset? to, string bucket,
+        string timeZone, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            var series = riderId is { } rider
+                ? await statistics.GetRiderActivityAsync(rider, from, to, bucket, timeZone, cancellationToken)
+                : await statistics.GetOwnActivityAsync(from, to, bucket, timeZone, cancellationToken);
+            return new Contracts.RiderActivitySeriesDTO(series.Bucket, series.TimeZone, series.Buckets.Select(b =>
+                new Contracts.RiderActivityBucketDTO(b.Start, b.End, b.Sessions, b.DistanceMetres, Duration(b.MovingTime), Duration(b.TimeOnTrack))).ToList());
+        });
+
+    private static Contracts.RiderPersonalResultDTO Map(RiderPersonalResultDTO result) => new(
+        result.EntryId, result.SessionId, result.FacilityId, result.TimeEnd, Duration(result.Duration), result.Speed, result.DistanceMetres,
+        result.DernyPaced) { Intermediates = Map(result.Intermediates) };
+
+    // Older Statistics servers omit intermediates.
+    private static IReadOnlyList<Contracts.StatisticsIntermediateTimeDTO> Map(ICollection<StatisticsIntermediateTimeDTO>? intermediates) =>
+        intermediates is null ? [] : intermediates.Select(intermediate => new Contracts.StatisticsIntermediateTimeDTO(
+            intermediate.CoursePointId, intermediate.DistanceMetres, Duration(intermediate.Elapsed))).ToList();
+
     private static Contracts.RiderSessionSummaryDTO Map(RiderSessionSummaryDTO session) => new(
         session.Id, session.FacilityId, session.TimeStart, session.TimeEnd, Duration(session.TimeOnTrack), Duration(session.MovingTime),
         session.DistanceMetres, session.AverageSpeed, session.MaxSpeed, session.ValidEntryCount,
-        session.Items.Select(item => new Contracts.RiderSessionItemDTO(item.StatisticsItemId, item.Name)).ToList());
+        session.Items.Select(item => new Contracts.RiderSessionItemDTO(item.StatisticsItemId, item.Name)).ToList(),
+        string.IsNullOrEmpty(session.Sport) ? "TrackCycling" : session.Sport);
 
     // NSwag carries TimeSpan as the invariant "c" string; zero is valid here (a session of one passing).
     internal static TimeSpan Duration(string? value) =>

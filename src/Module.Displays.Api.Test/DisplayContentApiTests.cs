@@ -161,6 +161,61 @@ public sealed class DisplayContentApiTests(PostgresFixture database) : IClassFix
     }
 
     [PostgresFact]
+    public async Task ScreensAtAFacilityWithoutInfoScreensGetOnlyTheInactiveState()
+    {
+        await database.ResetAsync();
+        using var factory = new DisplaysApiFactory(database);
+        using var admin = Client(factory, Admin);
+        var created = await CreateAllKinds(admin);
+        using var screen = Client(factory);
+        var facility = created.Display.FacilityId;
+
+        foreach (var off in new Action[] { () => factory.Visibility.WithoutDisplays.Add(facility), () => factory.Visibility.WithoutWebsite.Add(facility) })
+        {
+            factory.Visibility.WithoutDisplays.Clear();
+            factory.Visibility.WithoutWebsite.Clear();
+            off();
+            var requests = factory.Dependencies.Requests.Count;
+            var inactive = await Read<DisplayContentDTO>(await screen.GetAsync(DisplayRoutes.ContentBySlugPath("sola-arena")), HttpStatusCode.OK);
+            Assert.True(inactive.IsInactive);
+            Assert.Empty(inactive.Pages);
+            Assert.Null(inactive.Facility.Name);
+            Assert.Equal((created.Id, created.Display.RefreshSeconds), (inactive.Id, inactive.RefreshSeconds));
+            Assert.Equal(requests, factory.Dependencies.Requests.Count);
+
+            // Editors keep previewing, flagged inactive for their banner.
+            var preview = await Read<DisplayContentDTO>(await admin.PostAsJsonAsync(DisplayRoutes.Preview, created.Display), HttpStatusCode.OK);
+            Assert.True(preview.IsInactive);
+            Assert.NotEmpty(preview.Pages);
+        }
+
+        // Switched back on: the next fetch has content again.
+        factory.Visibility.WithoutDisplays.Clear();
+        factory.Visibility.WithoutWebsite.Clear();
+        var content = await Read<DisplayContentDTO>(await screen.GetAsync(DisplayRoutes.ContentBySlugPath("sola-arena")), HttpStatusCode.OK);
+        Assert.False(content.IsInactive);
+        Assert.NotEmpty(content.Pages);
+    }
+
+    [PostgresFact]
+    public async Task ScreensAreUnavailableWhileVisibilityCannotBeRead()
+    {
+        await database.ResetAsync();
+        using var factory = new DisplaysApiFactory(database);
+        using var admin = Client(factory, Admin);
+        var created = await CreateAllKinds(admin);
+        factory.Visibility.Failure = new HttpRequestException("Facilities is down");
+        using var screen = Client(factory);
+
+        using var response = await screen.GetAsync(DisplayRoutes.ContentBySlugPath("sola-arena"));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Contains(DisplayErrorCodes.DependencyUnavailable, await response.Content.ReadAsStringAsync());
+        // The editor's preview does not depend on it.
+        var preview = await Read<DisplayContentDTO>(await admin.PostAsJsonAsync(DisplayRoutes.Preview, created.Display), HttpStatusCode.OK);
+        Assert.False(preview.IsInactive);
+    }
+
+    [PostgresFact]
     public async Task ContentFetchesRecordLastSeen()
     {
         await database.ResetAsync();

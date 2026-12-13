@@ -1,11 +1,19 @@
 global:
   image:
     repository: ghcr.io/asbjorjo/
-    tag: 2.1.0-alpha.106
+    tag: 2.9.0-alpha.5
   oidcAudience: ""
   oidcAuthority: ""
   imagePullSecrets:
     - name: ghcr
+  # Log level overrides for every VeloTime container, rendered as Logging__LogLevel__<category> env vars (they beat
+  # appsettings.json). Empty keeps the appsettings.json levels. Production quiets third-party libraries with
+  # Default: Warning, Microsoft.Hosting.Lifetime: Warning (appsettings.json sets it to Information) and VeloTime: Information.
+  logging:
+    logLevel: {}
+  # Seconds a VeloTime pod stays on a node that stopped reporting (NotReady or unreachable) before Kubernetes evicts
+  # it and starts a replacement elsewhere. The Kubernetes default is 300. 0 keeps that default.
+  nodeFailureTolerationSeconds: 30
 valkey:
   replicaCount: 1
   fullnameOverride: cache-service
@@ -48,6 +56,18 @@ messageBusTopology:
   existingSecret:
     name: velotime-messagebus-management
     key: ConnectionStrings__MessageBusManagement
+  # Keycloak-brokered Azure identity (docs/azure-workload-identity-plan.md) with Azure Service Bus Data Owner on the
+  # namespace. When enabled, the Secret's connection string key becomes optional and the job uses the identity; the
+  # managed identity's clientId and tenantId come from here or from AzureIdentity__ClientId / AzureIdentity__TenantId
+  # in existingSecret. The hook ServiceAccount (serviceAccountName, default <release>-messagebus-topology) is the one
+  # the Keycloak client is bound to.
+  azureIdentity:
+    enabled: false
+    keycloakClientId: ""
+    serviceBusNamespace: ""
+    clientId: ""
+    tenantId: ""
+    serviceAccountName: ""
   backoffLimit: 1
   activeDeadlineSeconds: 300
   image:
@@ -64,13 +84,23 @@ messageBusTopology:
   # Durations use .NET TimeSpan format, e.g. "00:01:00".
   # Must match the topology.json bundled with the provisioner.
   topics:
+    # Passing topics take a whole replay backlog, so they get the largest Standard-tier size (5 GB; the
+    # default is 1 GB). The topology job also raises it on existing topics.
     - name: velotime-agent
+      maxSizeInMegabytes: 5120
       subscriptions:
+        # Live passings: one session per transponder. Replayed passings (ReplayRequestId set) go to the
+        # session-free replay lane so they never hold up live riders (production cluster plan, Part 3).
         - name: timing
           requiresSession: true
           rules:
             - name: PassingObservedV1
-              sqlFilter: MessageName = 'PassingObservedV1'
+              sqlFilter: MessageName = 'PassingObservedV1' AND ReplayRequestId IS NULL
+        - name: timing-replay
+          requiresSession: false
+          rules:
+            - name: PassingObservedV1
+              sqlFilter: MessageName = 'PassingObservedV1' AND ReplayRequestId IS NOT NULL
         - name: infrastructure
           requiresSession: false
           rules:
@@ -87,16 +117,22 @@ messageBusTopology:
     - name: velotime-agent-control
       subscriptions: []
     - name: velotime-timing
+      maxSizeInMegabytes: 5120
       subscriptions:
         - name: statistics
           requiresSession: true
           rules:
             - name: PassingRecordedV1
-              sqlFilter: MessageName = 'PassingRecordedV1'
+              sqlFilter: MessageName = 'PassingRecordedV1' AND Replay IS NULL
             - name: TransponderOwnershipChanged
               sqlFilter: MessageName = 'TransponderOwnershipChanged'
             - name: InstallationFacilityChangedV1
               sqlFilter: MessageName = 'InstallationFacilityChangedV1'
+        - name: statistics-replay
+          requiresSession: false
+          rules:
+            - name: PassingRecordedV1
+              sqlFilter: MessageName = 'PassingRecordedV1' AND Replay IS NOT NULL
     - name: velotime-facilities
       subscriptions:
         - name: statistics
@@ -104,6 +140,8 @@ messageBusTopology:
           rules:
             - name: CourseConfigChangedV1
               sqlFilter: MessageName = 'CourseConfigChangedV1'
+            - name: FacilitySportChangedV1
+              sqlFilter: MessageName = 'FacilitySportChangedV1'
 migrationJobs:
   backoffLimit: 1
   activeDeadlineSeconds: 600

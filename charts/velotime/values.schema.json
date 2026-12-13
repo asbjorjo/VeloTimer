@@ -87,6 +87,33 @@
             }
           }
         },
+        "azureIdentity": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "keycloakClientId": {
+              "type": "string"
+            },
+            "keycloakScope": {
+              "type": "string"
+            },
+            "serviceBusNamespace": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "string"
+            },
+            "tenantId": {
+              "type": "string"
+            },
+            "serviceAccountName": {
+              "type": "string"
+            }
+          }
+        },
         "backoffLimit": {
           "type": "integer",
           "minimum": 0

@@ -1,3 +1,4 @@
+using VeloTime.TestSupport;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service;
@@ -43,11 +44,11 @@ public sealed class StatisticsValidityTests
         var entry = new StatisticsEntry
         {
             TimeStart = start, TimeEnd = start.AddSeconds(10), Duration = TimeSpan.FromSeconds(10),
-            Speed = 25, FacilityId = Guid.NewGuid(), TransponderId = Guid.NewGuid(),
+            Speed = 25, FacilityKey = 4, TransponderId = Guid.NewGuid(),
             StatsProfileUserId = Guid.NewGuid()
         };
         var original = (entry.TimeStart, entry.TimeEnd, entry.Duration, entry.Speed,
-            entry.FacilityId, entry.TransponderId, entry.StatsProfileUserId);
+            entry.FacilityKey, entry.TransponderId, entry.StatsProfileUserId);
         Assert.True(StatisticsValidityEvaluator.Apply(entry, StatisticsEntryInvalidReason.InvalidContributor));
         Assert.False(entry.IsValid);
         Assert.False(StatisticsValidityEvaluator.Apply(entry, StatisticsEntryInvalidReason.InvalidContributor));
@@ -55,7 +56,7 @@ public sealed class StatisticsValidityTests
         Assert.True(entry.IsValid);
         Assert.Null(entry.InvalidReason);
         Assert.Equal(original, (entry.TimeStart, entry.TimeEnd, entry.Duration, entry.Speed,
-            entry.FacilityId, entry.TransponderId, entry.StatsProfileUserId));
+            entry.FacilityKey, entry.TransponderId, entry.StatsProfileUserId));
         Assert.Equal(StatisticsEntryInvalidReason.InvalidContributor,
             StatisticsValidityEvaluator.Evaluate(entry.Duration, false, StatisticsDurationBounds.Unbounded));
         Assert.Equal(StatisticsEntryInvalidReason.NonPositiveDuration,

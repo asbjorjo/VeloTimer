@@ -367,7 +367,7 @@ public sealed class CourseConfigurationService
 
     private static Interval IntervalOf(IEffectiveInterval item) => new(item.ValidFromUtc, item.ValidToUtc);
 
-    private static Interval NormalizeInterval(DateTimeOffset? from, DateTimeOffset? to)
+    internal static Interval NormalizeInterval(DateTimeOffset? from, DateTimeOffset? to)
     {
         var window = new Interval(from.HasValue ? Normalize(from.Value) : null, to.HasValue ? Normalize(to.Value) : null);
         if (window.From == DateTimeOffset.MinValue || window.To == DateTimeOffset.MinValue)

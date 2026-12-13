@@ -18,7 +18,7 @@ public sealed class DisplayContentComposerTests
     private readonly TestClock clock = new(Now);
 
     private DisplayContentComposer Composer() =>
-        new(fake.StatisticsClient(), fake.FacilitiesClient(), cache, clock, NullLogger<DisplayContentComposer>.Instance);
+        new(fake.StatisticsClient(), fake.FacilitiesClient(), fake.NotificationsClient(), cache, clock, NullLogger<DisplayContentComposer>.Instance);
 
     internal static DisplayDraftDTO AllKinds(int refreshSeconds = 10) => Normalised(Draft(
         Page(DisplayPageLayout.TwoColumns,
@@ -50,7 +50,73 @@ public sealed class DisplayContentComposerTests
         fake.Latest.Add(FakeDependencies.Entry(Guid.Parse("0e100000-0000-4000-8000-000000000001"), "Ada", TimeSpan.FromSeconds(11.4),
             Now.AddSeconds(-30), TimeSpan.FromSeconds(5.6), TimeSpan.FromSeconds(5.8)));
         fake.Latest.Add(FakeDependencies.Entry(Guid.Parse("0e100000-0000-4000-8000-000000000002"), "Bea", TimeSpan.FromSeconds(12),
-            Now.AddMinutes(-5)));
+            Now.AddMinutes(-5), [], [(100, TimeSpan.FromSeconds(6.1))]));
+    }
+
+    [Fact]
+    public async Task ThresholdsAreSentToStatistics()
+    {
+        var display = Saved(Normalised(Draft(Page(DisplayPageLayout.TwoColumns,
+            Panel(0, DisplayPanelKind.LatestResults, new(ItemId: FakeDependencies.Item200,
+                Threshold: new(DisplayThresholdDirection.Better, 12))),
+            Panel(1, DisplayPanelKind.Leaderboard, new(ItemId: FakeDependencies.Item200, Period: new(DisplayPeriodKind.Today),
+                Threshold: new(DisplayThresholdDirection.Worse, 13.25)))))));
+        var content = await Composer().ComposeAsync(display);
+
+        Assert.All(content.Pages[0].Panels, p => Assert.Equal(DisplayPanelStatus.Ok, p.Status));
+        var latest = HttpUtility.ParseQueryString(Assert.Single(fake.Calls("latest")).Query);
+        Assert.Equal(("12", null), (latest["durationBelow"], latest["durationAbove"]));
+        var leaderboard = HttpUtility.ParseQueryString(Assert.Single(fake.Calls("leaderboard")).Query);
+        Assert.Equal((null, "13.25"), (leaderboard["durationBelow"], leaderboard["durationAbove"]));
+    }
+
+    [Fact]
+    public async Task HidingDernyPacedTimesIsSentToStatistics()
+    {
+        var display = Saved(Normalised(Draft(Page(DisplayPageLayout.TwoColumns,
+            Panel(0, DisplayPanelKind.LatestResults, new(ItemId: FakeDependencies.Item200, ExcludeDernyPaced: true)),
+            Panel(1, DisplayPanelKind.Leaderboard, new(ItemId: FakeDependencies.Item200, Period: new(DisplayPeriodKind.Today)))))));
+        Assert.True(display.Pages[0].Panels[0].Settings.ExcludeDernyPaced);
+        Assert.Null(display.Pages[0].Panels[1].Settings.ExcludeDernyPaced);
+        await Composer().ComposeAsync(display);
+
+        Assert.Equal("true", HttpUtility.ParseQueryString(Assert.Single(fake.Calls("latest")).Query)["excludeDernyPaced"]);
+        Assert.Null(HttpUtility.ParseQueryString(Assert.Single(fake.Calls("leaderboard")).Query)["excludeDernyPaced"]);
+    }
+
+    [Fact]
+    public async Task BirthdayAndBestOfDayFlagsFollowStatisticsInTheDisplaysZone()
+    {
+        fake.Latest.Add(new
+        {
+            id = Guid.Parse("0e100000-0000-4000-8000-000000000003"), profileName = "Cake", duration = "00:00:11", speedMetresPerSecond = 18.2,
+            distanceMetres = 200.0, timeEnd = Now.AddMinutes(-1), splitDurations = Array.Empty<string>(), isBirthday = true, isBestOfDay = true
+        });
+        var shown = Saved(Normalised(Draft(Page(DisplayPageLayout.TwoColumns,
+            Panel(0, DisplayPanelKind.LatestResults, new(ItemId: FakeDependencies.Item200)),
+            Panel(1, DisplayPanelKind.LatestResults, new(ItemId: FakeDependencies.Item200, HideBestOfDay: true))))));
+        Assert.Null(shown.Pages[0].Panels[0].Settings.HideBestOfDay);
+        Assert.True(shown.Pages[0].Panels[1].Settings.HideBestOfDay);
+
+        var content = await Composer().ComposeAsync(shown);
+
+        Assert.All(fake.Calls("latest"), call => Assert.Equal("Europe/Oslo", HttpUtility.ParseQueryString(call.Query)["timeZone"]));
+        var marked = Assert.Single(content.Pages[0].Panels[0].LatestResults!.Rows);
+        Assert.Equal((true, true), (marked.IsBirthday, marked.IsBestOfDay));
+        // The panel switch hides only the day's best; the birthday stays.
+        var hidden = Assert.Single(content.Pages[0].Panels[1].LatestResults!.Rows);
+        Assert.Equal((true, false), (hidden.IsBirthday, hidden.IsBestOfDay));
+    }
+
+    [Fact]
+    public async Task CarriesTheFacilitySport()
+    {
+        SeedLatest();
+        fake.FacilitySport = "LongTrackSkating";
+
+        var content = await Composer().ComposeAsync(Saved(AllKinds()));
+
+        Assert.Equal("LongTrackSkating", content.Facility.Sport);
     }
 
     [Fact]
@@ -62,7 +128,7 @@ public sealed class DisplayContentComposerTests
 
         Assert.Equal((DisplayId, 1L, "sola-arena", false), (content.Id, content.Version, content.Slug, content.IsPreview));
         Assert.Equal(Now, content.GeneratedAtUtc);
-        Assert.Equal(new DisplayContentFacilityDTO(FakeDependencies.FacilityId, "Sola Arena"), content.Facility);
+        Assert.Equal(new DisplayContentFacilityDTO(FakeDependencies.FacilityId, "Sola Arena", "TrackCycling"), content.Facility);
         Assert.Equal("Europe/Oslo", content.TimeZone);
         Assert.Equal([0, 1], content.Pages.Select(p => p.Order));
         Assert.Equal((display.Pages[1].Id!.Value, "Records", 20, DisplayPageLayout.Grid2x2),
@@ -77,12 +143,16 @@ public sealed class DisplayContentComposerTests
         Assert.Equal([true, false], rows.Select(r => r.IsNew));
         Assert.Equal([TimeSpan.FromSeconds(5.6), TimeSpan.FromSeconds(5.8)], rows[0].SplitDurations);
         Assert.Empty(rows[1].SplitDurations);
+        Assert.Empty(rows[0].Intermediates);
+        Assert.Equal([new DisplayIntermediateTimeDTO(100, TimeSpan.FromSeconds(6.1))], rows[1].Intermediates);
         Assert.Equal(TimeSpan.FromSeconds(11.4), rows[0].Duration);
         Assert.Equal(200 / 11.4, rows[0].SpeedMetresPerSecond, 6);
         Assert.Equal(Now.AddSeconds(-30), rows[0].TimeEndUtc);
         Assert.Null(latest.Leaderboard);
         var latestQuery = HttpUtility.ParseQueryString(Assert.Single(fake.Calls("latest")).Query);
         Assert.Equal((FakeDependencies.Item200.ToString("D"), "5"), (latestQuery["itemId"], latestQuery["limit"]));
+        Assert.Null(latestQuery["durationBelow"]);
+        Assert.Null(latestQuery["durationAbove"]);
 
         var leaderboard = content.Pages[0].Panels[1];
         Assert.Equal("Today", leaderboard.Title);
@@ -179,13 +249,37 @@ public sealed class DisplayContentComposerTests
         Assert.All(content.Pages[1].Panels, p => Assert.Equal(DisplayPanelStatus.Ok, p.Status));
 
         // The failure is kept for a few seconds only, so a second screen does not hammer Statistics meanwhile.
-        var failureWrites = cache.Writes.Where(w => w.Key.Contains(":panel:", StringComparison.Ordinal)
-            || w.Key.Contains(":facility-name:", StringComparison.Ordinal)).ToArray();
+        var failureWrites = cache.Writes.Where(w => !w.Key.EndsWith(":last-good", StringComparison.Ordinal)
+            && (w.Key.Contains(":panel:", StringComparison.Ordinal) || w.Key.Contains(":facility-name:", StringComparison.Ordinal))).ToArray();
         Assert.Equal(2, failureWrites.Length);
         Assert.All(failureWrites, w => Assert.Equal(TimeSpan.FromSeconds(3), w.Options!.Expiration));
         var calls = fake.Count("leaderboard");
         Assert.Equal(DisplayPanelStatus.Unavailable, (await Composer().ComposeAsync(display)).Pages[0].Panels[1].Status);
         Assert.Equal(calls, fake.Count("leaderboard"));
+    }
+
+    [Fact]
+    public async Task FailedReadServesTheLastGoodPanelData()
+    {
+        SeedLatest();
+        var display = Saved(AllKinds());
+        var first = (await Composer().ComposeAsync(display)).Pages[0].Panels[1];
+        Assert.Equal(DisplayPanelStatus.Ok, first.Status);
+        var key = DisplayContentCache.Panel(display.Id, display.Version, first.Id, first.Period);
+        Assert.Contains(cache.Writes, w => w.Key == DisplayContentCache.LastGood(key)
+            && w.Options!.Expiration == DisplayContentCache.LastGoodLifetime);
+
+        // The panel's short-lived entry expires and Statistics then fails (or times out): the screen keeps the last
+        // good rows instead of an unavailable panel.
+        await cache.RemoveAsync(key);
+        fake.Fail("leaderboard");
+        var stale = (await Composer().ComposeAsync(display)).Pages[0].Panels[1];
+        Assert.Equal(DisplayPanelStatus.Ok, stale.Status);
+        Assert.Equal(["Ada", "Bea", "Cy"], stale.Leaderboard!.Rows.Select(r => r.ProfileName));
+
+        // Another period has no last good data of its own, so it is unavailable.
+        clock.Now = DateTimeOffset.Parse("2026-11-29T23:30:00Z");
+        Assert.Equal(DisplayPanelStatus.Unavailable, (await Composer().ComposeAsync(display)).Pages[0].Panels[1].Status);
     }
 
     [Fact]
@@ -271,6 +365,48 @@ public sealed class DisplayContentComposerTests
         };
         await composer.ComposePreviewAsync(changed);
         Assert.Equal(requests + 1, fake.Count("leaderboard"));
+    }
+
+    [Fact]
+    public async Task ShowsTheFacilitysActiveNoticesInTheDisplayLanguage()
+    {
+        var warning = Guid.Parse("0f100000-0000-4000-8000-000000000001");
+        var info = Guid.Parse("0f100000-0000-4000-8000-000000000002");
+        fake.Notices.Add(FakeDependencies.Notice(info, "info", "Open late", "Åpent lenge", Now.AddHours(-2)));
+        fake.Notices.Add(FakeDependencies.Notice(warning, "warning", "Track closed", "Banen stengt", Now.AddHours(-1), Now.AddHours(1)));
+        // Starts later, ended, or about another facility: not shown.
+        fake.Notices.Add(FakeDependencies.Notice(Guid.NewGuid(), "error", "Later", "Senere", Now.AddHours(2)));
+        fake.Notices.Add(FakeDependencies.Notice(Guid.NewGuid(), "error", "Ended", "Slutt", Now.AddHours(-3), Now.AddMinutes(-1)));
+        fake.Notices.Add(FakeDependencies.Notice(Guid.NewGuid(), "error", "Elsewhere", "Annet sted", Now.AddHours(-1), facilityId: Guid.NewGuid()));
+        var draft = Normalised(Draft()) with { Language = DisplayLanguage.NorwegianBokmal };
+
+        var content = await Composer().ComposeAsync(Saved(draft));
+
+        Assert.Equal([(warning, DisplayNoticeSeverity.Warning, "Banen stengt"), (info, DisplayNoticeSeverity.Info, "Åpent lenge")],
+            content.Notices!.Select(n => (n.Id, n.Severity, n.Title)));
+        Assert.Equal("Banen stengt tekst", content.Notices![0].Body);
+        var query = HttpUtility.ParseQueryString(Assert.Single(fake.Calls("active")).Query);
+        Assert.Equal(FakeDependencies.FacilityId.ToString(), query["facilityId"]);
+
+        // A notice that has ended drops off at the next composition without a new read.
+        clock.Now = Now.AddHours(1).AddSeconds(1);
+        Assert.Equal([info], (await Composer().ComposeAsync(Saved(draft))).Notices!.Select(n => n.Id));
+    }
+
+    [Fact]
+    public async Task NoticesCanBeSwitchedOffAndFailuresShowNone()
+    {
+        fake.Notices.Add(FakeDependencies.Notice(Guid.NewGuid(), "warning", "Track closed", "Banen stengt", Now.AddHours(-1)));
+        var draft = Normalised(Draft());
+
+        var off = await Composer().ComposeAsync(Saved(draft with { Footer = draft.Footer with { ShowNotices = false } }));
+        Assert.Empty(off.Notices!);
+        Assert.Equal(0, fake.Count("active"));
+
+        fake.Fail("active");
+        var failed = await Composer().ComposeAsync(Saved(draft));
+        Assert.Empty(failed.Notices!);
+        Assert.All(failed.Pages.SelectMany(p => p.Panels), p => Assert.NotEqual(DisplayPanelStatus.Unavailable, p.Status));
     }
 
     [Fact]

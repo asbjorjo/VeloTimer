@@ -80,6 +80,8 @@ keycloak
 if (builder.Environment.IsDevelopment())
 {
     keycloak.WithRealmImport("../../config/keycloak/realms");
+    // The VeloTime sign-in theme, assembled by building src/Keycloak.Theme (deployed Keycloak runs the velotime-keycloak image).
+    keycloak.WithBindMount("../Keycloak.Theme/bin/themes/velotime", "/opt/keycloak/themes/velotime", isReadOnly: true);
     cache.WithRedisInsight();
     postgres.WithDbGate();
 }
@@ -152,8 +154,10 @@ foreach (var setting in new[] { "ClientId", "ClientSecret", "RedirectUri", "Webh
 }
 
 statisticsapi.WithReference(facilityapi);
-facilityapi.WithReference(timingapi).WithReference(statisticsapi).WithReference(displaysapi);
-displaysapi.WithReference(facilityapi).WithReference(statisticsapi);
+facilityapi.WithReference(timingapi).WithReference(statisticsapi).WithReference(displaysapi).WithReference(notificationsapi);
+// Info screens show their facility's notices; facility notices check that the facility exists.
+displaysapi.WithReference(facilityapi).WithReference(statisticsapi).WithReference(notificationsapi);
+notificationsapi.WithReference(facilityapi);
 timingapi.WithReference(facilityapi).WithReference(statisticsapi);
 foreach (var moduleapi in new[] { facilityapi, statisticsapi, timingapi, profilesapi, notificationsapi, displaysapi })
 {
@@ -172,16 +176,6 @@ var users = builder.AddProject<Projects.VeloTime_Users_Migration>("users-migrati
     .WaitFor(keycloak)
     .WaitFor(statisticsapi)
     .WaitFor(timingapi);
-
-// The VeloTimer v1 migration agent (docs/legacy-statistics-migration-plan.md): replays v1 passings as installation
-// velotimer-v1. Started by hand; its agent store shares velotimedb (schema agent).
-builder.AddProject<Projects.VeloTime_Agent_Legacy>("agent-legacy")
-    .WithReference(velotimerdb)
-    .WithReference(velotimedb, "AgentDb")
-    .WithReference(servicebusconnection)
-    .WithEnvironment("VELOTIME_AGENT", "velotimer-v1")
-    .WaitFor(velotimedb)
-    .WithExplicitStart();
 
 var frontend = builder.AddProject<Projects.VeloTime_WebUI_Mud>("frontend")
     .WithExternalHttpEndpoints()
@@ -203,6 +197,7 @@ var statsproc = builder.AddProject<Projects.VeloTime_Module_Statistics_Processor
     .WithReference(servicebusconnection)
     .WithReference(facilityapi)
     .WithReference(timingapi)
+    .WithReference(notificationsapi)
     .WithReference(keycloak)
     .WithEnvironment("CLIENT_SECRET", statisticsprocsecret)
     .WaitFor(velotimedb)
@@ -217,19 +212,48 @@ var timingproc = builder.AddProject<Projects.VeloTime_Module_Timing_Processor>("
     .WithEnvironment("CLIENT_SECRET", timingprocsecret)
     .WaitFor(velotimedb)
     .WithExplicitStart();
+// Replay lanes (docs/production-cluster-plan.md Part 3): the same processors consuming only replayed passings.
+var timingreplayproc = builder.AddProject<Projects.VeloTime_Module_Timing_Processor>("module-timing-replay-processor")
+    .WithReference(cache)
+    .WithReference(velotimedb)
+    .WithReference(servicebusconnection)
+    .WithReference(keycloak)
+    .WithEnvironment("CLIENT_SECRET", timingprocsecret)
+    .WithEnvironment("Timing__Processor__Mode", "Replay")
+    .WaitFor(velotimedb)
+    .WithExplicitStart();
+var statsreplayproc = builder.AddProject<Projects.VeloTime_Module_Statistics_Processor>("module-statistics-replay-processor")
+    .WithReference(cache)
+    .WithReference(velotimedb)
+    .WithReference(servicebusconnection)
+    .WithReference(facilityapi)
+    .WithReference(timingapi)
+    .WithReference(keycloak)
+    .WithEnvironment("CLIENT_SECRET", statisticsprocsecret)
+    .WithEnvironment("Statistics__Processor__Mode", "Replay")
+    .WaitFor(velotimedb)
+    .WaitFor(facilityapi)
+    .WaitFor(timingapi)
+    .WithExplicitStart();
 
-// The topology job needs a Manage-rights connection string distinct from the runtime MessageBus
-// connection. Without it, local development relies on topology that already exists.
+// The topology job and the agent subscription reconciler need a Manage-rights connection string distinct from the
+// runtime MessageBus connection. Without it, local development relies on topology and agent subscriptions that
+// already exist.
 if (!string.IsNullOrWhiteSpace(builder.Configuration["ConnectionStrings:MessageBusManagement"]))
 {
     var servicebusmanagement = builder.AddConnectionString("MessageBusManagement");
     var messagebustopology = builder.AddProject<Projects.VeloTime_MessageBus_Topology>("messagebus-topology")
         .WithReference(servicebusmanagement);
+    // The Timing processor's AgentSubscriptionReconciler creates each active agent's control subscription; agents no
+    // longer provision their own (docs/agent-onboarding-plan.md, section 4).
+    timingproc.WithReference(servicebusmanagement);
     facilityapi.WaitForCompletion(messagebustopology);
     statisticsapi.WaitForCompletion(messagebustopology);
     timingapi.WaitForCompletion(messagebustopology);
     statsproc.WaitForCompletion(messagebustopology);
     timingproc.WaitForCompletion(messagebustopology);
+    statsreplayproc.WaitForCompletion(messagebustopology);
+    timingreplayproc.WaitForCompletion(messagebustopology);
 }
 
 if (seed)

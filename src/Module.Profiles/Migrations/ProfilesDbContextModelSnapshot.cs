@@ -18,10 +18,35 @@ namespace VeloTime.Module.Profiles.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("profiles")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("VeloTime.Module.Profiles.Model.AdminFacilityPreference", b =>
+                {
+                    b.Property<string>("Issuer")
+                        .HasColumnType("text")
+                        .HasColumnName("issuer")
+                        .UseCollation("C");
+
+                    b.Property<string>("Subject")
+                        .HasColumnType("text")
+                        .HasColumnName("subject")
+                        .UseCollation("C");
+
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
+                    b.HasKey("Issuer", "Subject")
+                        .HasName("pk_admin_facility_preference");
+
+                    b.ToTable("admin_facility_preference", "profiles", t =>
+                        {
+                            t.HasCheckConstraint("ck_admin_facility_preference_facility_id", "facility_id <> '00000000-0000-0000-0000-000000000000'");
+                        });
+                });
 
             modelBuilder.Entity("VeloTime.Module.Profiles.Model.DisplayPreference", b =>
                 {

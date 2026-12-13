@@ -32,6 +32,28 @@ public enum DisplayTheme
     [JsonStringEnumMemberName("dark")] Dark = 2
 }
 
+/// <summary>The severity of a facility notice shown on a screen (mirrors the Notifications severities).</summary>
+[JsonConverter(typeof(DisplayEnumConverter<DisplayNoticeSeverity>))]
+public enum DisplayNoticeSeverity
+{
+    [JsonStringEnumMemberName("info")] Info = 1,
+    [JsonStringEnumMemberName("warning")] Warning = 2,
+    [JsonStringEnumMemberName("error")] Error = 3
+}
+
+/// <summary>
+/// Background of the header or footer bar. <c>standard</c> keeps the bar's usual look (a dark header in both themes; a
+/// footer in the theme's surface colour); <c>light</c> and <c>dark</c> fix it regardless of the display theme, e.g. so
+/// a dark logo stays visible on a light bar.
+/// </summary>
+[JsonConverter(typeof(DisplayEnumConverter<DisplayBarStyle>))]
+public enum DisplayBarStyle
+{
+    [JsonStringEnumMemberName("standard")] Standard = 1,
+    [JsonStringEnumMemberName("light")] Light = 2,
+    [JsonStringEnumMemberName("dark")] Dark = 3
+}
+
 [JsonConverter(typeof(DisplayEnumConverter<DisplayLanguage>))]
 public enum DisplayLanguage
 {
@@ -82,6 +104,14 @@ public enum DisplayResultColumn
     [JsonStringEnumMemberName("speed")] Speed = 2,
     [JsonStringEnumMemberName("split")] Split = 3,
     [JsonStringEnumMemberName("clockTime")] ClockTime = 4
+}
+
+/// <summary>Result threshold: <c>better</c> keeps times strictly below the value, <c>worse</c> strictly above.</summary>
+[JsonConverter(typeof(DisplayEnumConverter<DisplayThresholdDirection>))]
+public enum DisplayThresholdDirection
+{
+    [JsonStringEnumMemberName("better")] Better = 1,
+    [JsonStringEnumMemberName("worse")] Worse = 2
 }
 
 [JsonConverter(typeof(DisplayEnumConverter<DisplayLapMeasure>))]
@@ -148,6 +178,8 @@ public static class DisplayRoutes
 
 public static class DisplayLimits
 {
+    /// <summary>At most this many facility notices show in a screen's notices strip.</summary>
+    public const int MaximumNotices = 3;
     public const int MaximumNameLength = 100;
     public const int MaximumSlugLength = 64;
     public const int MaximumTitleLength = 100;
@@ -168,6 +200,8 @@ public static class DisplayLimits
     public const string DefaultTimeZone = "Europe/Oslo";
     public const int MaximumLastNDays = 366;
     public const int MaximumHighlightSeconds = 3_600;
+    /// <summary>Largest result threshold in seconds (one day); thresholds keep millisecond precision.</summary>
+    public const int MaximumThresholdSeconds = 86_400;
     public const int MinimumColumnCount = 1;
     public const int MaximumColumnCount = 3;
     /// <summary>Longest activity period Statistics summarises (GET /api/statistics/activity).</summary>
@@ -218,4 +252,9 @@ public static class DisplayErrorCodes
     public const string DependencyUnavailable = "displays.dependency_unavailable";
     /// <summary>The caller lacks <c>displays.manage</c> on the display's facility (or on the platform, for shared images in use elsewhere).</summary>
     public const string Forbidden = "displays.forbidden";
+    /// <summary>
+    /// Info screens (or Website) is not in effect at the display's facility: 402 Payment Required on public screen
+    /// routes, the same code Statistics uses (owner decision 2026-12-01: never 404 for a switched-off facility).
+    /// </summary>
+    public const string FacilityInactive = "facility.subscription_inactive";
 }

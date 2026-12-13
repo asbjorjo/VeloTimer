@@ -26,21 +26,93 @@
   <data name="NotificationsInfo" xml:space="preserve"><value>Information</value></data>
   <data name="NotificationsWarning" xml:space="preserve"><value>Warning</value></data>
   <data name="NotificationsError" xml:space="preserve"><value>Error</value></data>
+  <data name="NotificationsFacility" xml:space="preserve"><value>Facility</value></data>
+  <data name="NotificationsFacilityGlobal" xml:space="preserve"><value>All facilities (global)</value></data>
+  <data name="NotificationsFacilityGlobalHelp" xml:space="preserve"><value>A global notice reaches everyone in the audience, on every page.</value></data>
+  <data name="NotificationsFacilityHelp" xml:space="preserve"><value>Shown on this facility's pages and info screens, and to riders whose home facility it is.</value></data>
+  <data name="NotificationsUnknownFacility" xml:space="preserve"><value>Unknown facility</value></data>
+  <data name="NotificationsFacilityNotFound" xml:space="preserve"><value>This facility no longer exists.</value></data>
+  <data name="NotificationsFacilityRoleOnly" xml:space="preserve"><value>A facility notice can only go to a facility role.</value></data>
   <data name="NotificationsAudience" xml:space="preserve"><value>Audience</value></data>
   <data name="NotificationsAudienceEveryone" xml:space="preserve"><value>Everyone (including anonymous)</value></data>
   <data name="NotificationsAudienceAuthenticated" xml:space="preserve"><value>Authenticated users</value></data>
   <data name="NotificationsAudienceRole" xml:space="preserve"><value>Specific role</value></data>
   <data name="NotificationsAudienceUser" xml:space="preserve"><value>Specific user</value></data>
-  <data name="NotificationsRole" xml:space="preserve"><value>Exact role name</value></data>
-  <data name="NotificationsRecipientIssuer" xml:space="preserve"><value>Recipient issuer</value></data>
-  <data name="NotificationsRecipientSubject" xml:space="preserve"><value>Recipient subject</value></data>
-  <data name="NotificationsExactIdentity" xml:space="preserve"><value>Matched exactly as typed, including case and spaces.</value></data>
+  <data name="NotificationsRole" xml:space="preserve"><value>Role</value></data>
+  <data name="NotificationsRecipient" xml:space="preserve"><value>Recipient</value></data>
+  <data name="NotificationsRecipientSearch" xml:space="preserve"><value>Find user by profile or name</value></data>
+  <data name="NotificationsRecipientSearchHelp" xml:space="preserve"><value>Enter at least 2 characters, then select a user below.</value></data>
+  <data name="NotificationsRecipientRequired" xml:space="preserve"><value>Select a user from the search results.</value></data>
   <data name="NotificationsStart" xml:space="preserve"><value>Starts</value></data>
   <data name="NotificationsHasEnd" xml:space="preserve"><value>Set an end time</value></data>
   <data name="NotificationsEndTime" xml:space="preserve"><value>Ends</value></data>
   <data name="NotificationsSaved" xml:space="preserve"><value>Notice saved.</value></data>
   <data name="NotificationsEnded" xml:space="preserve"><value>Notice ended.</value></data>
   <data name="HallOfFame" xml:space="preserve"><value>Hall of Fame</value></data>
+  <data name="HallOfFameCategory" xml:space="preserve"><value>Hall of Fame category</value></data>
+  <data name="HallOfFameCategoryHelp" xml:space="preserve"><value>Optional. Ranks this item's times in the Hall of Fame under this short name, for example 200m. Laps come from the layout.</value></data>
+  <data name="HallOfFameCategoryInvalid" xml:space="preserve"><value>Use up to 32 lowercase letters, digits or hyphens.</value></data>
+  <data name="HallOfFameCategoryLapReserved" xml:space="preserve"><value>Lap and laps come from each facility's layout and cannot be set on an item.</value></data>
+  <data name="StatisticsItemSport" xml:space="preserve"><value>Sport</value></data>
+  <data name="StatisticsItemSportAll" xml:space="preserve"><value>All sports</value></data>
+  <data name="StatisticsItemSportHelp" xml:space="preserve"><value>Results for this item are only recorded in sessions of this sport. Changing it recalculates all history.</value></data>
+  <data name="SportType_TrackCycling" xml:space="preserve"><value>Track cycling</value></data>
+  <data name="SportType_RoadCircuitCycling" xml:space="preserve"><value>Road circuit cycling</value></data>
+  <data name="SportType_Bmx" xml:space="preserve"><value>BMX</value></data>
+  <data name="SportType_MountainBike" xml:space="preserve"><value>Mountain biking</value></data>
+  <data name="SportType_LongTrackSkating" xml:space="preserve"><value>Long track speed skating</value></data>
+  <data name="SportType_ShortTrackSkating" xml:space="preserve"><value>Short track speed skating</value></data>
+  <data name="SportType_InlineSkating" xml:space="preserve"><value>Inline skating</value></data>
+  <data name="SportType_Running" xml:space="preserve"><value>Running</value></data>
+  <data name="SportType_Other" xml:space="preserve"><value>Other</value></data>
+  <data name="AreaMyRiding_Skating" xml:space="preserve"><value>My skating</value></data>
+  <data name="TodayNoResultsHelp_Skating" xml:space="preserve"><value>Results appear here as skaters set times on the ice.</value></data>
+  <data name="MySessionsEmpty_Skating" xml:space="preserve"><value>No sessions yet. Skate with your transponder and your sessions show up here.</value></data>
+  <data name="PersonalLapCount_Skating" xml:space="preserve"><value>Laps skated</value></data>
+  <data name="RidersICoachTitle_Skating" xml:space="preserve"><value>Skaters I coach</value></data>
+  <data name="RidersICoachHelp_Skating" xml:space="preserve"><value>Skaters who invited you as their coach, and since when. Stop coaching ends your access.</value></data>
+  <data name="RidersICoachEmpty_Skating" xml:space="preserve"><value>You do not coach any skaters.</value></data>
+  <data name="AboutVeloTimeSubtitle_Skating" xml:space="preserve"><value>Timing and statistics for speed skaters, coaches and ice rinks.</value></data>
+  <data name="LiveSquadRiders_Skating" xml:space="preserve"><value>Skaters</value></data>
+  <data name="LiveSquadDescription_Skating" xml:space="preserve"><value>The skaters you coach on one screen. Skaters on the ice come first; open a card for their times and callouts.</value></data>
+  <data name="PersonalBestsDescription_Skating" xml:space="preserve"><value>Your best time for every distance, and how many laps you have skated. Open a distance to see your top 10 with when and where.</value></data>
+  <data name="SportSwitcher" xml:space="preserve"><value>Sport</value></data>
+  <data name="CookiePurposeSport" xml:space="preserve"><value>Remembers the sport you picked, cycling or skating, on this device.</value></data>
+  <data name="SportParticipant_TrackCycling" xml:space="preserve"><value>Rider</value></data>
+  <data name="SportParticipants_TrackCycling" xml:space="preserve"><value>Riders</value></data>
+  <data name="SportParticipant_RoadCircuitCycling" xml:space="preserve"><value>Rider</value></data>
+  <data name="SportParticipants_RoadCircuitCycling" xml:space="preserve"><value>Riders</value></data>
+  <data name="SportParticipant_Bmx" xml:space="preserve"><value>Rider</value></data>
+  <data name="SportParticipants_Bmx" xml:space="preserve"><value>Riders</value></data>
+  <data name="SportParticipant_MountainBike" xml:space="preserve"><value>Rider</value></data>
+  <data name="SportParticipants_MountainBike" xml:space="preserve"><value>Riders</value></data>
+  <data name="SportParticipant_LongTrackSkating" xml:space="preserve"><value>Skater</value></data>
+  <data name="SportParticipants_LongTrackSkating" xml:space="preserve"><value>Skaters</value></data>
+  <data name="SportParticipant_ShortTrackSkating" xml:space="preserve"><value>Skater</value></data>
+  <data name="SportParticipants_ShortTrackSkating" xml:space="preserve"><value>Skaters</value></data>
+  <data name="SportParticipant_InlineSkating" xml:space="preserve"><value>Skater</value></data>
+  <data name="SportParticipants_InlineSkating" xml:space="preserve"><value>Skaters</value></data>
+  <data name="SportParticipant_Running" xml:space="preserve"><value>Runner</value></data>
+  <data name="SportParticipants_Running" xml:space="preserve"><value>Runners</value></data>
+  <data name="SportParticipant_Other" xml:space="preserve"><value>Athlete</value></data>
+  <data name="SportParticipants_Other" xml:space="preserve"><value>Athletes</value></data>
+  <data name="TodayParticipants" xml:space="preserve"><value>{0} today</value></data>
+  <data name="YesterdayParticipants" xml:space="preserve"><value>{0} yesterday</value></data>
+  <data name="FacilitySport" xml:space="preserve"><value>Sport</value></data>
+  <data name="FacilitySportCurrent" xml:space="preserve"><value>Current sport: {0}</value></data>
+  <data name="FacilitySportNone" xml:space="preserve"><value>No sport set; the facility counts as {0}.</value></data>
+  <data name="FacilitySportSessionGap" xml:space="preserve"><value>Session gap</value></data>
+  <data name="FacilitySportSessionGapMinutes" xml:space="preserve"><value>Session gap (minutes)</value></data>
+  <data name="FacilitySportSessionGapHelp" xml:space="preserve"><value>Optional. Leave empty for the sport's default of {0} minutes.</value></data>
+  <data name="FacilitySportGapMinutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="FacilitySportGapDefault" xml:space="preserve"><value>Default ({0} min)</value></data>
+  <data name="FacilitySportChange" xml:space="preserve"><value>Change sport</value></data>
+  <data name="FacilitySportRecomputeGuidance" xml:space="preserve"><value>Statistics recalculates sessions and results at this facility in the chosen interval.</value></data>
+  <data name="FacilitySportSave" xml:space="preserve"><value>Save sport</value></data>
+  <data name="FacilitySportSaved" xml:space="preserve"><value>Sport saved. Statistics is recalculating the interval.</value></data>
+  <data name="FacilitySportUnchanged" xml:space="preserve"><value>The facility already had this sport in that interval.</value></data>
+  <data name="FacilitySportLoadFailed" xml:space="preserve"><value>The facility's sport could not be loaded.</value></data>
+  <data name="FacilitySportSaveFailed" xml:space="preserve"><value>The sport could not be saved.</value></data>
   <data name="HallOfFameDescription" xml:space="preserve"><value>All-time top ten public profiles. Only valid results count.</value></data>
   <data name="HallOfFameLap" xml:space="preserve"><value>Lap</value></data>
   <data name="HallOfFameLapCount" xml:space="preserve"><value>Lap count</value></data>
@@ -108,6 +180,7 @@
   <data name="DiscardChanges" xml:space="preserve"><value>Discard changes?</value></data>
   <data name="UnsavedChangesLost" xml:space="preserve"><value>Unsaved changes will be lost.</value></data>
   <data name="KeepEditingAction" xml:space="preserve"><value>Keep editing</value></data>
+  <data name="Discard" xml:space="preserve"><value>Discard</value></data>
   <data name="Save" xml:space="preserve"><value>Save</value></data><data name="Saved" xml:space="preserve"><value>Saved.</value></data>
   <data name="Refresh" xml:space="preserve"><value>Refresh</value></data><data name="Search" xml:space="preserve"><value>Search</value></data>
   <data name="NoFacilities" xml:space="preserve"><value>No facilities.</value></data>
@@ -155,9 +228,6 @@
   <data name="Link" xml:space="preserve"><value>Link</value></data>
   <data name="Unlink" xml:space="preserve"><value>Unlink</value></data>
   <data name="RequestId" xml:space="preserve"><value>Request ID</value></data>
-  <data name="DevelopmentMode" xml:space="preserve"><value>Development Mode</value></data>
-  <data name="DevelopmentModeDescription" xml:space="preserve"><value>Switching to the Development environment displays more detailed error information.</value></data>
-  <data name="DevelopmentModeWarning" xml:space="preserve"><value>The Development environment should not be enabled for deployed applications because it can expose sensitive exception details.</value></data>
   <data name="HostErrorMessage" xml:space="preserve"><value>An error occurred while processing your request.</value></data>
   <data name="TransponderStatus" xml:space="preserve"><value>Transponder status</value></data>
   <data name="RetryStatus" xml:space="preserve"><value>Retry status</value></data>
@@ -581,7 +651,7 @@
   <data name="ThresholdSpeedRange" xml:space="preserve"><value>speed {0} — {1}</value></data>
   <data name="ThresholdSettingsSaved" xml:space="preserve"><value>Settings saved. Historical revalidation runs in the background; existing results may remain unchanged until it finishes.</value></data>
   <data name="RequiredIntermediatePoints" xml:space="preserve"><value>Required intermediate points</value></data>
-  <data name="RequiredIntermediatePointsHelp" xml:space="preserve"><value>Optional. Select points that must be passed between start and finish. They are saved in forward course order; closed courses wrap, and equal start and finish means one full lap. Missing or out-of-order observations make the result invalid; late observations do not repair it.</value></data>
+  <data name="RequiredIntermediatePointsHelp" xml:space="preserve"><value>Optional. Select points that must be passed between start and finish. They are saved in forward course order; closed courses wrap, and equal start and finish means one full lap. Missing or out-of-order observations make the result invalid; late observations do not repair it. With two or more points, choose whether results must pass all of them or at least one.</value></data>
   <data name="RequiredPointsLoading" xml:space="preserve"><value>Loading course points. Your selections are retained.</value></data>
   <data name="RequiredPointsChoosePath" xml:space="preserve"><value>Select a layout and endpoints on one continuous, unambiguous forward course. Equal endpoints require a closed course.</value></data>
   <data name="RequiredPointsNoIntermediates" xml:space="preserve"><value>There are no intermediate points on this path.</value></data>
@@ -592,6 +662,12 @@
   <data name="ClearRequiredPoints" xml:space="preserve"><value>Clear required points</value></data>
   <data name="RequiredPointsInherited" xml:space="preserve"><value>Multi configurations inherit the required intermediate points from their Simple parent.</value></data>
   <data name="RequiredPointsSummary" xml:space="preserve"><value>Required points: {0}</value></data>
+  <data name="RequiredPointsMatch" xml:space="preserve"><value>Results must pass</value></data>
+  <data name="RequiredPointsMatchAll" xml:space="preserve"><value>All selected points, in course order</value></data>
+  <data name="RequiredPointsMatchAny" xml:space="preserve"><value>At least one of the selected points</value></data>
+  <data name="SelectedRequiredPointsAny" xml:space="preserve"><value>Selected points (at least one must be passed)</value></data>
+  <data name="RequiredPointsSummaryAny" xml:space="preserve"><value>Required points (any one of): {0}</value></data>
+  <data name="RequiredPointsAnyOf" xml:space="preserve"><value>Any one of: {0}</value></data>
   <data name="StatisticsStructureLocked" xml:space="preserve"><value>The change conflicts with the current definition. Structural changes, including required points, are locked once this configuration or a dependent Multi has results. Keep the structure unchanged or create a new configuration. Your draft is retained.</value></data>
   <data name="StatisticsEndpointsOutsideLayout" xml:space="preserve"><value>Select start and finish points belonging to the selected facility and layout. Existing endpoint selections have not been cleared.</value></data>
   <data name="StatisticsEntries" xml:space="preserve"><value>Statistics entries</value></data>
@@ -731,6 +807,17 @@
   <data name="StatisticsRecomputeStatusCompleted" xml:space="preserve"><value>Completed</value></data>
   <data name="StatisticsRecomputeTransponders" xml:space="preserve"><value>{0} of {1} transponders</value></data>
   <data name="StatisticsRecomputeRetrying" xml:space="preserve"><value>{0} retrying</value></data>
+  <data name="StatisticsRecomputeScopeFacility" xml:space="preserve"><value>Facility</value></data>
+  <data name="StatisticsRecomputeTriggerAdmin" xml:space="preserve"><value>Started by an administrator</value></data>
+  <data name="StatisticsRecomputeTriggerStatisticsConfiguration" xml:space="preserve"><value>Statistics configuration changed</value></data>
+  <data name="StatisticsRecomputeTriggerCourseConfiguration" xml:space="preserve"><value>Course layout changed</value></data>
+  <data name="StatisticsRecomputeTriggerFacilitySport" xml:space="preserve"><value>Facility sport changed</value></data>
+  <data name="StatisticsRecomputeTriggerInstallationFacility" xml:space="preserve"><value>Installation moved to another facility</value></data>
+  <data name="StatisticsRecomputeTriggerTransponderOwnership" xml:space="preserve"><value>Transponder ownership changed</value></data>
+  <data name="StatisticsRecomputeTriggerDernyTransponder" xml:space="preserve"><value>Derny transponder added or removed</value></data>
+  <data name="StatisticsRecomputeTriggerDernyPeriods" xml:space="preserve"><value>Derny periods on track changed</value></data>
+  <data name="StatisticsRecomputeTriggerEntryDecision" xml:space="preserve"><value>Result invalidated or restored</value></data>
+  <data name="StatisticsRecomputeTriggerMigration" xml:space="preserve"><value>Database update</value></data>
   <data name="AgentCapabilities" xml:space="preserve"><value>Agent capabilities</value></data>
   <data name="RequestCapabilityReport" xml:space="preserve"><value>Ask agent for a new report</value></data>
   <data name="NoCapabilityReport" xml:space="preserve"><value>No report yet. The agent has not said what it can do.</value></data>
@@ -776,6 +863,9 @@
   <data name="ReplayCountsSummary" xml:space="preserve"><value>{0} read, {1} recorded, {2} duplicates, {3} conflicts, {4} rejected</value></data>
   <data name="ReplayCountsWithNew" xml:space="preserve"><value>{0}, {1} new to the agent</value></data>
   <data name="ReplayCountsWithAgentRejected" xml:space="preserve"><value>{0}, {1} rejected by the agent</value></data>
+  <data name="ReplayAgentRejectReasons" xml:space="preserve"><value>Rejected by the agent:</value></data>
+  <data name="ReplayAgentRejectReason" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ReplayAgentRejectReasonOther" xml:space="preserve"><value>Other reasons</value></data>
   <data name="ReplayReasonNoCapabilityReport" xml:space="preserve"><value>The agent has not sent a capability report yet.</value></data>
   <data name="ReplayReasonUnsupportedMode" xml:space="preserve"><value>The agent cannot replay from this source.</value></data>
   <data name="ReplayReasonInvalidRange" xml:space="preserve"><value>The start must be before the end.</value></data>
@@ -857,6 +947,7 @@
   <data name="NoCurrentOwner" xml:space="preserve"><value>No current owner</value></data>
   <data name="SelectInstallation" xml:space="preserve"><value>Select an installation.</value></data>
   <data name="UnknownTransponder" xml:space="preserve"><value>Unknown transponder</value></data>
+  <data name="UnknownFacility" xml:space="preserve"><value>Unknown facility</value></data>
   <data name="UnknownInstallation" xml:space="preserve"><value>Unknown installation</value></data>
   <data name="EditCourseLayout" xml:space="preserve"><value>Edit course layout</value></data>
   <data name="EmptyCourseLayout" xml:space="preserve"><value>Layout without segments</value></data>
@@ -876,7 +967,6 @@
   <data name="CreateAccount" xml:space="preserve"><value>Create account</value></data>
   <data name="AdminTimingGroup" xml:space="preserve"><value>Timing</value></data>
   <data name="AdminFacilitiesGroup" xml:space="preserve"><value>Facilities</value></data>
-  <data name="AdminStatisticsGroup" xml:space="preserve"><value>Statistics</value></data>
   <data name="AdminCommunicationGroup" xml:space="preserve"><value>Communication</value></data>
   <data name="MainNavigation" xml:space="preserve"><value>Main navigation</value></data>
   <data name="SectionNavigation" xml:space="preserve"><value>Section navigation</value></data>
@@ -928,9 +1018,6 @@
   <data name="TodayOnTrackHelp" xml:space="preserve">
     <value>Passed a timing loop in the last {0} min</value>
   </data>
-  <data name="TodayRiders" xml:space="preserve">
-    <value>Riders today</value>
-  </data>
   <data name="TodaySessions" xml:space="preserve">
     <value>Sessions today</value>
   </data>
@@ -979,6 +1066,7 @@
   <data name="SessionChartEmpty" xml:space="preserve"><value>Nothing to chart for this session.</value></data>
   <data name="SessionItemTimesChart" xml:space="preserve"><value>Time per attempt</value></data>
   <data name="SessionItemTimesChartNote" xml:space="preserve"><value>Seconds for each valid attempt at the chosen item, through the session.</value></data>
+  <data name="SessionItemTimesSetNote" xml:space="preserve"><value>Seconds for each valid attempt at the chosen item, through the set.</value></data>
   <data name="SessionExportCsv" xml:space="preserve"><value>Download CSV</value></data>
   <data name="SessionExportFit" xml:space="preserve"><value>Download FIT</value></data>
   <data name="SessionExportFitHint" xml:space="preserve"><value>Activity file with laps for Strava, Garmin Connect, intervals.icu and other training logs</value></data>
@@ -1002,9 +1090,12 @@
   <data name="SessionSetName" xml:space="preserve"><value>Set {0}</value></data>
   <data name="SessionBreakBefore" xml:space="preserve"><value>Break before</value></data>
   <data name="SessionSetBests" xml:space="preserve"><value>Best results</value></data>
+  <data name="SessionSetChart" xml:space="preserve"><value>Chart for the set</value></data>
+  <data name="SessionSetNoEntries" xml:space="preserve"><value>No results for this item in this set.</value></data>
   <data name="HomeFacilityMarker" xml:space="preserve">
     <value>home</value>
   </data>
+  <data name="FacilityDisabledMarker" xml:space="preserve"><value>Disabled</value></data>
   <data name="AccountTitle" xml:space="preserve">
     <value>Account</value>
   </data>
@@ -1014,7 +1105,7 @@
   <data name="AccountTabDisplay" xml:space="preserve">
     <value>Display</value>
   </data>
-  <data name="AccountTabLinked" xml:space="preserve">
+  <data name="LinkedAccounts" xml:space="preserve">
     <value>Linked accounts</value>
   </data>
   <data name="AccountTabSecurity" xml:space="preserve">
@@ -1042,7 +1133,7 @@
     <value>Could not load your home facility.</value>
   </data>
   <data name="LanguageAndTheme" xml:space="preserve">
-    <value>Language and theme</value>
+    <value>Language, sport and theme</value>
   </data>
   <data name="ThemeHelp" xml:space="preserve">
     <value>The theme is saved to your account and this browser.</value>
@@ -1084,7 +1175,7 @@
     <value>Course layout diagram</value>
   </data>
   <data name="CourseLayoutDiagramHelp" xml:space="preserve">
-    <value>Segments drawn to scale around one lap, in riding order. Filled points have a timing loop.</value>
+    <value>Segments drawn to scale around one lap, in riding order. Two points half a lap apart, such as the pursuit lines, are placed in the middle of the straights. Filled points have a timing loop.</value>
   </data>
   <data name="NotificationsEdit" xml:space="preserve"><value>Edit notice</value></data>
   <data name="NotificationsNoneMatch" xml:space="preserve"><value>No notices match these filters.</value></data>
@@ -1109,9 +1200,9 @@
   <data name="NotificationsGroupMessage" xml:space="preserve"><value>Message</value></data>
   <data name="NotificationsGroupAudience" xml:space="preserve"><value>Who sees it</value></data>
   <data name="NotificationsGroupSchedule" xml:space="preserve"><value>When</value></data>
-  <data name="NotificationsSeverityHelpInfo" xml:space="preserve"><value>Shown in the bell only. Readers can hide it for good.</value></data>
-  <data name="NotificationsSeverityHelpWarning" xml:space="preserve"><value>Shown in the banner and the bell. Readers can hide it for a day or for good.</value></data>
-  <data name="NotificationsSeverityHelpError" xml:space="preserve"><value>Shown in the banner and the bell. Readers can hide it only until they close the browser.</value></data>
+  <data name="NotificationsSeverityHelpInfo" xml:space="preserve"><value>Shown in the bell only. Hidden for good once a reader has seen it.</value></data>
+  <data name="NotificationsSeverityHelpWarning" xml:space="preserve"><value>Shown in the banner and the bell. Hidden for a day once a reader has seen it; readers can also hide it for good.</value></data>
+  <data name="NotificationsSeverityHelpError" xml:space="preserve"><value>Shown in the banner and the bell. Once a reader has seen it, it is hidden only until they close the browser.</value></data>
   <data name="NotificationsFieldTooLong" xml:space="preserve"><value>Use at most {0} characters.</value></data>
   <data name="NotificationsFieldEndBeforeStart" xml:space="preserve"><value>The end must be after the start.</value></data>
   <data name="NotificationsFieldInvalid" xml:space="preserve"><value>Check this value.</value></data>
@@ -1178,12 +1269,11 @@
   <data name="ScreenPeriodAllTime" xml:space="preserve"><value>All time</value></data>
   <data name="ScreenPeriodLastNDays" xml:space="preserve"><value>Last {0} days</value></data>
   <data name="ScreenPeriodFixedWindow" xml:space="preserve"><value>{0} – {1}</value></data>
-  <data name="ScreenColumnRider" xml:space="preserve"><value>Rider</value></data>
   <data name="ScreenColumnTime" xml:space="preserve"><value>Time</value></data>
   <data name="ScreenColumnSplit" xml:space="preserve"><value>Split</value></data>
   <data name="ScreenColumnClockTime" xml:space="preserve"><value>At</value></data>
   <data name="ScreenColumnLaps" xml:space="preserve"><value>Laps</value></data>
-  <data name="ScreenColumnKilometres" xml:space="preserve"><value>km</value></data>
+  <data name="ScreenColumnDistance" xml:space="preserve"><value>Distance</value></data>
   <data name="ScreenSpeedUnit" xml:space="preserve"><value>km/h</value></data>
   <data name="ScreenLatestResults" xml:space="preserve"><value>Latest results</value></data>
   <data name="ScreenLeaderboard" xml:space="preserve"><value>Leaderboard</value></data>
@@ -1192,7 +1282,6 @@
   <data name="ScreenActivity" xml:space="preserve"><value>Activity</value></data>
   <data name="ScreenActivityOnTrack" xml:space="preserve"><value>On track now</value></data>
   <data name="ScreenActivitySessions" xml:space="preserve"><value>Sessions</value></data>
-  <data name="ScreenActivityRiders" xml:space="preserve"><value>Riders</value></data>
   <data name="ScreenActivityDistance" xml:space="preserve"><value>Distance</value></data>
   <data name="ScreenNoResults" xml:space="preserve"><value>No results yet</value></data>
   <data name="ScreenNothingToShow" xml:space="preserve"><value>Nothing to show yet</value></data>
@@ -1207,6 +1296,9 @@
   <data name="ScreenNotFoundText" xml:space="preserve"><value>This info screen does not exist or is turned off.</value></data>
   <data name="ScreenUnavailableTitle" xml:space="preserve"><value>Screen unavailable</value></data>
   <data name="ScreenUnavailableText" xml:space="preserve"><value>VeloTime could not load this screen. It tries again shortly.</value></data>
+  <data name="ScreenInactiveTitle" xml:space="preserve"><value>Screen not active</value></data>
+  <data name="ScreenInactiveText" xml:space="preserve"><value>This info screen is not active at the moment. It starts by itself when it is switched on.</value></data>
+  <data name="DisplayInactiveBanner" xml:space="preserve"><value>Info screens are off for this facility, so its screens show a "not active" page. The preview still shows the content.</value></data>
   <data name="AdminDisplaysGroup" xml:space="preserve"><value>Info screens</value></data>
   <data name="DisplaysTitle" xml:space="preserve"><value>Info screens</value></data>
   <data name="DisplaysListSubtitle" xml:space="preserve"><value>Screens for facility lobbies and tracksides: header, footer and rotating pages of live results.</value></data>
@@ -1289,7 +1381,18 @@
   <data name="DisplaysTitleImage" xml:space="preserve"><value>Title image</value></data>
   <data name="DisplaysTitleImageHelp" xml:space="preserve"><value>Shown instead of the title text.</value></data>
   <data name="DisplaysSubtitle" xml:space="preserve"><value>Subtitle</value></data>
+  <data name="DisplaysShowNotices" xml:space="preserve"><value>Show facility notices</value></data>
+  <data name="DisplaysShowNoticesHelp" xml:space="preserve"><value>The facility's current notices for everyone show in the footer in place of its text, or in a bar of their own when the footer is off. Switch off to show no notices on this screen.</value></data>
   <data name="DisplaysShowClock" xml:space="preserve"><value>Show a clock</value></data>
+  <data name="DisplaysHeaderStyle" xml:space="preserve"><value>Header background</value></data>
+  <data name="DisplaysHeaderStyleStandard" xml:space="preserve"><value>Standard (dark)</value></data>
+  <data name="DisplaysHeaderStyleLight" xml:space="preserve"><value>Light</value></data>
+  <data name="DisplaysHeaderStyleDark" xml:space="preserve"><value>Dark</value></data>
+  <data name="DisplaysFooterStyle" xml:space="preserve"><value>Footer background</value></data>
+  <data name="DisplaysFooterStyleStandard" xml:space="preserve"><value>Standard (follows the theme)</value></data>
+  <data name="DisplaysFooterStyleLight" xml:space="preserve"><value>Light</value></data>
+  <data name="DisplaysFooterStyleDark" xml:space="preserve"><value>Dark</value></data>
+  <data name="DisplaysBarStyleHelp" xml:space="preserve"><value>Pick Light when your logos are dark and do not show on the dark header</value></data>
   <data name="DisplaysFooter" xml:space="preserve"><value>Footer</value></data>
   <data name="DisplaysShowFooter" xml:space="preserve"><value>Show the footer</value></data>
   <data name="DisplaysFooterText" xml:space="preserve"><value>Footer text</value></data>
@@ -1335,6 +1438,8 @@
   <data name="DisplaysKindImage" xml:space="preserve"><value>Image</value></data>
   <data name="DisplaysPanelTitle" xml:space="preserve"><value>Panel title</value></data>
   <data name="DisplaysPanelTitleHelp" xml:space="preserve"><value>Optional; defaults to the distance or panel type.</value></data>
+  <data name="DisplaysHidePanelTitle" xml:space="preserve"><value>Hide title on the screen</value></data>
+  <data name="DisplaysHidePanelTitleHelp" xml:space="preserve"><value>Leaves out the title bar (title and period) so the panel content gets the whole slot.</value></data>
   <data name="DisplaysItem" xml:space="preserve"><value>Distance</value></data>
   <data name="DisplaysItemHelp" xml:space="preserve"><value>Distances timed at this facility.</value></data>
   <data name="DisplaysNoItems" xml:space="preserve"><value>No distances are timed at this facility yet.</value></data>
@@ -1364,7 +1469,18 @@
   <data name="DisplaysColumnSplit" xml:space="preserve"><value>Split</value></data>
   <data name="DisplaysColumnClockTime" xml:space="preserve"><value>Clock time</value></data>
   <data name="DisplaysHighlightSeconds" xml:space="preserve"><value>Highlight new results (seconds)</value></data>
+  <data name="DisplaysShowBestOfDay" xml:space="preserve"><value>Mark the day's best time</value></data>
+  <data name="DisplaysShowBestOfDayHelp" xml:space="preserve"><value>The fastest time of the day at this facility gets a gold star and a gold time. Riders also get a cake on their birthday unless they turned it off.</value></data>
+  <data name="ScreenBestOfDay" xml:space="preserve"><value>Best today</value></data>
+  <data name="ScreenBirthday" xml:space="preserve"><value>Birthday today</value></data>
   <data name="DisplaysHighlightHelp" xml:space="preserve"><value>Results newer than this are highlighted. Empty or 0: off.</value></data>
+  <data name="DisplaysThreshold" xml:space="preserve"><value>Result threshold</value></data>
+  <data name="DisplaysThresholdOff" xml:space="preserve"><value>Show all results</value></data>
+  <data name="DisplaysThresholdBetter" xml:space="preserve"><value>Better than</value></data>
+  <data name="DisplaysThresholdWorse" xml:space="preserve"><value>Worse than</value></data>
+  <data name="DisplaysThresholdSeconds" xml:space="preserve"><value>Time (seconds)</value></data>
+  <data name="DisplaysThresholdHelp" xml:space="preserve"><value>Show only results with a time better (shorter) or worse (longer) than this, e.g. better than 12 s.</value></data>
+  <data name="DisplaysThresholdLeaderboardHelp" xml:space="preserve"><value>Show only riders whose best time in the period is better (shorter) or worse (longer) than this, e.g. better than 12 s.</value></data>
   <data name="DisplaysMeasure" xml:space="preserve"><value>Rank by</value></data>
   <data name="DisplaysMeasureLaps" xml:space="preserve"><value>Laps</value></data>
   <data name="DisplaysMeasureDistance" xml:space="preserve"><value>Distance</value></data>
@@ -1431,7 +1547,6 @@
   <data name="AdminAccessGroup" xml:space="preserve"><value>Access</value></data>
   <data name="AccessTitle" xml:space="preserve"><value>Access</value></data>
   <data name="AccessSubtitle" xml:space="preserve"><value>Who may manage the platform, a facility or a rider's data. Grant roles with single-use invite links.</value></data>
-  <data name="AccessGrantByEmail" xml:space="preserve"><value>Grant by email</value></data>
   <data name="AccessInvite" xml:space="preserve"><value>Invite</value></data>
   <data name="AccessScope" xml:space="preserve"><value>Scope</value></data>
   <data name="AccessShowRevoked" xml:space="preserve"><value>Show revoked</value></data>
@@ -1454,7 +1569,6 @@
   <data name="AccessInviteExpires" xml:space="preserve"><value>Valid until</value></data>
   <data name="AccessFormScope" xml:space="preserve"><value>Scope: {0}</value></data>
   <data name="Email" xml:space="preserve"><value>Email</value></data>
-  <data name="AccessEmailHelp" xml:space="preserve"><value>The exact email of an existing account.</value></data>
   <data name="AccessEndsOptional" xml:space="preserve"><value>End date (optional)</value></data>
   <data name="AccessGrant" xml:space="preserve"><value>Grant</value></data>
   <data name="AccessCreateInvite" xml:space="preserve"><value>Create invite link</value></data>
@@ -1532,7 +1646,7 @@
   <data name="CoachInviteRevoke" xml:space="preserve"><value>Withdraw</value></data>
   <data name="CoachInviteRevokedNotice" xml:space="preserve"><value>Invite withdrawn.</value></data>
   <data name="RidersICoachTitle" xml:space="preserve"><value>Riders I coach</value></data>
-  <data name="RidersICoachHelp" xml:space="preserve"><value>Riders who invited you as their coach. Their sessions are under My sessions.</value></data>
+  <data name="RidersICoachHelp" xml:space="preserve"><value>Riders who invited you as their coach, and since when. Stop coaching ends your access.</value></data>
   <data name="RidersICoachEmpty" xml:space="preserve"><value>You do not coach any riders.</value></data>
   <data name="CoachViewSessions" xml:space="preserve"><value>View sessions</value></data>
   <data name="CoachLeave" xml:space="preserve"><value>Stop coaching</value></data>
@@ -1674,4 +1788,477 @@
   <data name="ReleaseAudienceRiders" xml:space="preserve"><value>For riders</value></data>
   <data name="ReleaseAudienceCoaches" xml:space="preserve"><value>For coaches</value></data>
   <data name="ReleaseAudienceAdmins" xml:space="preserve"><value>For facility admins</value></data>
+  <data name="TodayMostLaps" xml:space="preserve"><value>Most laps</value></data>
+  <data name="TodayMostLapsUnit" xml:space="preserve"><value>laps</value></data>
+  <data name="TodayMostLapsTied" xml:space="preserve"><value>{0} +{1}</value></data>
+  <data name="TodayShowingYesterday" xml:space="preserve"><value>No activity yet today, so this shows yesterday. Today’s results appear here as soon as someone rides.</value></data>
+  <data name="YesterdayFastest" xml:space="preserve"><value>Fastest yesterday</value></data>
+  <data name="YesterdaySessions" xml:space="preserve"><value>Sessions yesterday</value></data>
+  <data name="YesterdayDistance" xml:space="preserve"><value>Distance yesterday</value></data>
+  <data name="YesterdayBest" xml:space="preserve"><value>Yesterday’s best</value></data>
+  <data name="LiveTitle" xml:space="preserve"><value>Live</value></data>
+  <data name="LiveDescription" xml:space="preserve"><value>Your lap times while you are on track. Open this page on your phone or let a coach hold it trackside.</value></data>
+  <data name="LiveSince" xml:space="preserve"><value>on track since {0}</value></data>
+  <data name="LiveConnected" xml:space="preserve"><value>Live</value></data>
+  <data name="LiveReconnecting" xml:space="preserve"><value>Reconnecting</value></data>
+  <data name="LiveIdle" xml:space="preserve"><value>You are not on the track right now</value></data>
+  <data name="LiveIdleHelp" xml:space="preserve"><value>Go on track with your transponder and your laps show up here within seconds. The page stays open and picks up your next session.</value></data>
+  <data name="LiveLast" xml:space="preserve"><value>Last</value></data>
+  <data name="LiveBest" xml:space="preserve"><value>Best this session</value></data>
+  <data name="LiveSinceLastPassing" xml:space="preserve"><value>Since last passing</value></data>
+  <data name="LiveTimes" xml:space="preserve"><value>Times</value></data>
+  <data name="LiveTimesNote" xml:space="preserve"><value>Newest first. Splits run from one timing point to the next; on a track with one timing loop they are laps.</value></data>
+  <data name="LiveSource" xml:space="preserve"><value>Show</value></data>
+  <data name="LiveSourceSamples" xml:space="preserve"><value>Every split</value></data>
+  <data name="LiveClock" xml:space="preserve"><value>At</value></data>
+  <data name="LiveNoTimes" xml:space="preserve"><value>No times yet in this session.</value></data>
+  <data name="LiveCallouts" xml:space="preserve"><value>Spoken callouts</value></data>
+  <data name="LiveCalloutsNote" xml:space="preserve"><value>Your phone reads out each new time. The setting is saved on this device only.</value></data>
+  <data name="LiveCalloutsUnsupported" xml:space="preserve"><value>This browser cannot speak, so callouts are not available here.</value></data>
+  <data name="LiveCalloutsEnabled" xml:space="preserve"><value>Read out new times</value></data>
+  <data name="LiveCalloutFormat" xml:space="preserve"><value>Callout</value></data>
+  <data name="LiveCalloutShort" xml:space="preserve"><value>Pacing call (22.2 s is “two two”)</value></data>
+  <data name="LiveCalloutFull" xml:space="preserve"><value>Full time (22.2 s is “22.2”)</value></data>
+  <data name="LiveCalloutTest" xml:space="preserve"><value>Test</value></data>
+  <data name="LiveTooManyStreams" xml:space="preserve"><value>Live is already open in too many places for your account. Close it elsewhere and try again.</value></data>
+  <data name="LiveCoachTitle" xml:space="preserve"><value>Live: {0}</value></data>
+  <data name="LiveSquad" xml:space="preserve"><value>Squad</value></data>
+  <data name="LiveSquadTitle" xml:space="preserve"><value>Squad live</value></data>
+  <data name="LiveSquadDescription" xml:space="preserve"><value>The riders you coach on one screen. Riders on track come first; open a card for their times and callouts.</value></data>
+  <data name="LiveSquadNoRidersHelp" xml:space="preserve"><value>Riders can invite you as their coach from their account page.</value></data>
+  <data name="LiveSquadRiders" xml:space="preserve"><value>Riders</value></data>
+  <data name="LiveSquadRidersHelp" xml:space="preserve"><value>Up to {0} riders at a time.</value></data>
+  <data name="LiveSquadRidersSelected" xml:space="preserve"><value>{0} riders</value></data>
+  <data name="LiveSquadNoneSelected" xml:space="preserve"><value>Choose the riders to follow.</value></data>
+  <data name="LiveSquadRiding" xml:space="preserve"><value>On track</value></data>
+  <data name="LiveSquadNotRiding" xml:space="preserve"><value>Not riding</value></data>
+  <data name="LiveSquadAgo" xml:space="preserve"><value>{0} ago</value></data>
+  <data name="LiveSquadCount" xml:space="preserve"><value>{0} times</value></data>
+  <data name="LiveSquadBest" xml:space="preserve"><value>Best {0}</value></data>
+  <data name="AccessGrantDirect" xml:space="preserve"><value>Add person</value></data>
+  <data name="AccessUser" xml:space="preserve"><value>Person</value></data>
+  <data name="AccessUserSearch" xml:space="preserve"><value>Search people</value></data>
+  <data name="AccessUserSearchHelp" xml:space="preserve"><value>Name, username or email of an existing account. Results show names only.</value></data>
+  <data name="AccessUserRequired" xml:space="preserve"><value>Choose a person</value></data>
+  <data name="CoachAdd" xml:space="preserve"><value>Add a coach</value></data>
+  <data name="CoachAddHelp" xml:space="preserve"><value>Enter the email your coach signs in with. They get access right away, without a link. Choose an end date if the coach access should stop on its own.</value></data>
+  <data name="CoachEmail" xml:space="preserve"><value>Coach email</value></data>
+  <data name="CoachAddSubmit" xml:space="preserve"><value>Add coach</value></data>
+  <data name="CoachAdded" xml:space="preserve"><value>{0} is now your coach.</value></data>
+  <data name="CoachIsSelf" xml:space="preserve"><value>You can't add yourself as your coach.</value></data>
+  <data name="FacilitySubscription" xml:space="preserve"><value>Subscription</value></data>
+  <data name="FacilitySubscriptionAction" xml:space="preserve"><value>Subscription</value></data>
+  <data name="FacilitySubscriptionTitle" xml:space="preserve"><value>Subscription: {0}</value></data>
+  <data name="FacilitySubscriptionHelp" xml:space="preserve"><value>Agents at the facility keep sending passings while a feature is off; riders see nothing from the facility until Website is on.</value></data>
+  <data name="FacilitySubscriptionWebsite" xml:space="preserve"><value>Website</value></data>
+  <data name="FacilitySubscriptionWebsiteHelp" xml:space="preserve"><value>The facility's results, sessions, live laps and Hall of fame are visible in VeloTime.</value></data>
+  <data name="FacilitySubscriptionDisplays" xml:space="preserve"><value>Info screens</value></data>
+  <data name="FacilitySubscriptionDisplaysHelp" xml:space="preserve"><value>The facility's info screens show content. Needs Website.</value></data>
+  <data name="FacilitySubscriptionOn" xml:space="preserve"><value>On</value></data>
+  <data name="FacilitySubscriptionOff" xml:space="preserve"><value>Off</value></data>
+  <data name="FacilitySubscriptionActive" xml:space="preserve"><value>Switched on</value></data>
+  <data name="FacilitySubscriptionWebsiteRequired" xml:space="preserve"><value>Switch on Website first.</value></data>
+  <data name="FacilityWebsiteOffBanner" xml:space="preserve"><value>Website is off for this facility. Riders cannot see its results, sessions or live timing yet. Passings are still recorded and appear once Website is switched on.</value></data>
+  <data name="FacilitySubscriptionEndDate" xml:space="preserve"><value>Last day (optional)</value></data>
+  <data name="FacilitySubscriptionEndDateHelp" xml:space="preserve"><value>The feature switches off by itself after this day.</value></data>
+  <data name="FacilitySubscriptionNote" xml:space="preserve"><value>Note for the history (optional)</value></data>
+  <data name="FacilitySubscriptionUntil" xml:space="preserve"><value>Until {0}</value></data>
+  <data name="FacilitySubscriptionNoEnd" xml:space="preserve"><value>On, no end date</value></data>
+  <data name="FacilitySubscriptionHistory" xml:space="preserve"><value>History</value></data>
+  <data name="FacilitySubscriptionNoHistory" xml:space="preserve"><value>No changes yet.</value></data>
+  <data name="FacilitySubscriptionLoadFailed" xml:space="preserve"><value>The subscription could not be loaded.</value></data>
+  <data name="TokensTitle" xml:space="preserve"><value>Personal access tokens</value></data>
+  <data name="TokensHelp" xml:space="preserve"><value>Tokens let your own apps and scripts read your live lap times, and those of riders you coach. Anyone with a token can read that data, so keep it secret.</value></data>
+  <data name="TokenCreate" xml:space="preserve"><value>New token</value></data>
+  <data name="TokenCreateHelp" xml:space="preserve"><value>Name the token after the app or script that will use it. It can read live sessions only.</value></data>
+  <data name="TokenName" xml:space="preserve"><value>Name</value></data>
+  <data name="TokenCreateSubmit" xml:space="preserve"><value>Create token</value></data>
+  <data name="TokenCreated" xml:space="preserve"><value>Token "{0}" created.</value></data>
+  <data name="TokenCopy" xml:space="preserve"><value>Copy token</value></data>
+  <data name="TokenCopied" xml:space="preserve"><value>Token copied.</value></data>
+  <data name="TokenCopyFailed" xml:space="preserve"><value>Could not copy. Select the token and copy it yourself.</value></data>
+  <data name="TokenShownOnce" xml:space="preserve"><value>Copy it now: the token is shown only once.</value></data>
+  <data name="TokensEmpty" xml:space="preserve"><value>No tokens yet</value></data>
+  <data name="TokenRevoke" xml:space="preserve"><value>Revoke</value></data>
+  <data name="TokenRevokeQuestion" xml:space="preserve"><value>Revoke token?</value></data>
+  <data name="TokenRevokeConfirm" xml:space="preserve"><value>Apps using "{0}" stop working at once.</value></data>
+  <data name="TokenRevokedNotice" xml:space="preserve"><value>Token "{0}" revoked.</value></data>
+  <data name="TokenRevoked" xml:space="preserve"><value>Revoked</value></data>
+  <data name="TokenExpired" xml:space="preserve"><value>Ended</value></data>
+  <data name="TokenCreatedOn" xml:space="preserve"><value>Created {0}</value></data>
+  <data name="TokenLastUsed" xml:space="preserve"><value>last used {0}</value></data>
+  <data name="TokenNeverUsed" xml:space="preserve"><value>never used</value></data>
+  <data name="TokenRevokedOn" xml:space="preserve"><value>revoked {0}</value></data>
+  <data name="TokenEnds" xml:space="preserve"><value>ends {0}</value></data>
+  <data name="TokenLimitReached" xml:space="preserve"><value>You have the most live tokens an account can hold. Revoke one to create another.</value></data>
+  <data name="TokenNotFound" xml:space="preserve"><value>That token no longer exists.</value></data>
+  <data name="AccessAuditKind_token_created" xml:space="preserve"><value>Token created</value></data>
+  <data name="AccessAuditKind_token_revoked" xml:space="preserve"><value>Token revoked</value></data>
+  <data name="AccessAuditKind_token_used" xml:space="preserve"><value>Token last used</value></data>
+  <data name="StatisticsSortNeedsItem" xml:space="preserve"><value>Select a statistics item to sort by duration or speed.</value></data>
+  <data name="DatabaseStorage" xml:space="preserve"><value>Database storage</value></data>
+  <data name="DatabaseStorageHelp" xml:space="preserve"><value>Disk used by the database, its tables and their indexes, as PostgreSQL reports it.</value></data>
+  <data name="DatabaseStorageDatabase" xml:space="preserve"><value>Database</value></data>
+  <data name="DatabaseStorageStatistics" xml:space="preserve"><value>Statistics schema</value></data>
+  <data name="DatabaseStorageIndexes" xml:space="preserve"><value>Indexes</value></data>
+  <data name="DatabaseStorageIndexShare" xml:space="preserve"><value>{0} % of all tables</value></data>
+  <data name="DatabaseStorageTables" xml:space="preserve"><value>Tables</value></data>
+  <data name="DatabaseStorageNoTables" xml:space="preserve"><value>No tables</value></data>
+  <data name="DatabaseStorageTable" xml:space="preserve"><value>Table</value></data>
+  <data name="DatabaseStorageRows" xml:space="preserve"><value>Rows (estimate)</value></data>
+  <data name="DatabaseStorageHeap" xml:space="preserve"><value>Data</value></data>
+  <data name="DatabaseStorageTotal" xml:space="preserve"><value>Total</value></data>
+  <data name="DatabaseStorageRowsHelp" xml:space="preserve"><value>Row counts are PostgreSQL planner estimates and are refreshed by ANALYZE. Select a table to see its indexes.</value></data>
+  <data name="DatabaseStorageIndexesOf" xml:space="preserve"><value>Indexes of {0}</value></data>
+  <data name="DatabaseStorageNoIndexes" xml:space="preserve"><value>This table has no indexes</value></data>
+  <data name="DatabaseStorageSize" xml:space="preserve"><value>Size</value></data>
+  <data name="DatabaseStorageLoadFailed" xml:space="preserve"><value>Could not load database storage.</value></data>
+  <data name="SetBestOnly" xml:space="preserve"><value>Only each set's best window</value></data>
+  <data name="SetBestOnlyHelp" xml:space="preserve"><value>Keep only the fastest window of each set instead of every sliding window. A new set starts each time the rider leaves the track (no passing for 2 minutes or more). Use it for long efforts such as 3000 m and 4000 m; leaderboards and the Hall of Fame only read the best.</value></data>
+  <data name="PersonalBestsTitle" xml:space="preserve"><value>Personal bests</value></data>
+  <data name="PersonalBestsDescription" xml:space="preserve"><value>Your best time for every distance, and how many laps you have ridden. Open a distance to see your top 10 with when and where.</value></data>
+  <data name="CoachPersonalBests" xml:space="preserve"><value>Personal bests of {0}</value></data>
+  <data name="CoachPersonalBestsDescription" xml:space="preserve"><value>Best times and lap count of a rider you coach.</value></data>
+  <data name="PersonalLapCount" xml:space="preserve"><value>Laps ridden</value></data>
+  <data name="PersonalLapDistance" xml:space="preserve"><value>Lap distance</value></data>
+  <data name="PersonalBestItems" xml:space="preserve"><value>Distances with a time</value></data>
+  <data name="PersonalBestsEmpty" xml:space="preserve"><value>No valid results yet. Ride a session and your personal bests show up here.</value></data>
+  <data name="CoachPersonalBestsEmpty" xml:space="preserve"><value>This rider has no valid results yet.</value></data>
+  <data name="PersonalBestsNote" xml:space="preserve"><value>All time at every facility. Open a distance for your top {0}, where one effort counts once; times are local to the facility.</value></data>
+  <data name="PersonalBestResults" xml:space="preserve"><value>{0} results</value></data>
+  <data name="PersonalTopResults" xml:space="preserve"><value>Top {0}: {1}</value></data>
+  <data name="PersonalTopLoadFailed" xml:space="preserve"><value>The top results could not be loaded.</value></data>
+  <data name="PersonalBestRankBySpeed" xml:space="preserve"><value>Lap length differs between tracks, so laps rank by speed.</value></data>
+  <data name="PersonalBestsLoadFailed" xml:space="preserve"><value>Your personal bests could not be loaded.</value></data>
+  <data name="PersonalBestsByDistance" xml:space="preserve"><value>Best per distance</value></data>
+  <data name="AccessCoachRider" xml:space="preserve"><value>Coach a rider</value></data>
+  <data name="AccessCoachRiderHelp" xml:space="preserve"><value>Platform admins only: become coach of any rider without an invite, to test the coach views. The rider sees you among their coaches and can remove you. Leave under Account → Privacy.</value></data>
+  <data name="AccessCoachRiderPick" xml:space="preserve"><value>Rider</value></data>
+  <data name="AccessCoachRiderSubmit" xml:space="preserve"><value>Coach rider</value></data>
+  <data name="AccessCoachRiderDone" xml:space="preserve"><value>You now coach {0}. Their sessions are under My sessions.</value></data>
+  <data name="AgentAccess" xml:space="preserve"><value>Agent access</value></data>
+  <data name="AgentStatusPending" xml:space="preserve"><value>Waiting for enrollment</value></data>
+  <data name="AgentStatusActive" xml:space="preserve"><value>Enrolled</value></data>
+  <data name="AgentStatusRevoked" xml:space="preserve"><value>Revoked</value></data>
+  <data name="AgentStatusPendingHelp" xml:space="preserve"><value>Registered, but the agent has not enrolled yet. Its messages are refused until then. Give the operator an enrollment code to put in the agent's configuration.</value></data>
+  <data name="AgentStatusActiveHelp" xml:space="preserve"><value>The agent has enrolled and holds its own credential. Issuing a new code replaces that credential once the code is used.</value></data>
+  <data name="AgentStatusRevokedHelp" xml:space="preserve"><value>VeloTime refuses messages from this agent and its credentials no longer work. Recorded passings and statistics stay. Reactivate it to issue a new enrollment code.</value></data>
+  <data name="AgentIssueCode" xml:space="preserve"><value>New enrollment code</value></data>
+  <data name="AgentIssueCodeReplace" xml:space="preserve"><value>This agent already has an unused enrollment code. A new code makes the old one stop working.</value></data>
+  <data name="AgentRevoke" xml:space="preserve"><value>Revoke agent</value></data>
+  <data name="AgentRevokeConfirm" xml:space="preserve"><value>Revoke {0}? VeloTime will refuse its messages until it is reactivated and enrolled again.</value></data>
+  <data name="AgentRevoked" xml:space="preserve"><value>Agent revoked.</value></data>
+  <data name="AgentReactivate" xml:space="preserve"><value>Reactivate</value></data>
+  <data name="AgentCodeIssued" xml:space="preserve"><value>Enrollment code for {0}:</value></data>
+  <data name="AgentCodeShownOnce" xml:space="preserve"><value>Copy it now: it is shown only once. It works once, until {0}.</value></data>
+  <data name="AgentTokenFetched" xml:space="preserve"><value>The agent last fetched its connection tokens: {0}.</value></data>
+  <data name="AgentCodeOutstanding" xml:space="preserve"><value>An unused enrollment code is waiting, valid until {0}.</value></data>
+  <data name="AgentCodeCopy" xml:space="preserve"><value>Copy code</value></data>
+  <data name="AgentCodeCopied" xml:space="preserve"><value>Code copied.</value></data>
+  <data name="AgentCodeCopyFailed" xml:space="preserve"><value>Could not copy the code. Select it and copy it by hand.</value></data>
+  <data name="AgentChangeConflict" xml:space="preserve"><value>The agent changed in the meantime. Reload the page and try again.</value></data>
+  <data name="ConfigurationHistory" xml:space="preserve"><value>Version history</value></data>
+  <data name="ConfigurationHistoryHelp" xml:space="preserve"><value>Every change creates a dated version, and each result uses the version that held when it ended. Undated changes to course points apply to all history, so they show in every version.</value></data>
+  <data name="ConfigurationVersionCurrent" xml:space="preserve"><value>Current</value></data>
+  <data name="ConfigurationVersionChanged" xml:space="preserve"><value>Changed</value></data>
+  <data name="ConfigurationVersionRecorded" xml:space="preserve"><value>Saved {0}</value></data>
+  <data name="ConfigurationVersionPeriod" xml:space="preserve"><value>{0} to {1}</value></data>
+  <data name="ConfigurationVersionStartOfHistory" xml:space="preserve"><value>Start of history</value></data>
+  <data name="ConfigurationVersionNoEnd" xml:space="preserve"><value>now</value></data>
+  <data name="ConfigurationVersionItemLimits" xml:space="preserve"><value>Item limits</value></data>
+  <data name="ConfigurationVersionLimits" xml:space="preserve"><value>Configuration limits</value></data>
+  <data name="ConfigurationVersionRequiredPoints" xml:space="preserve"><value>Required points</value></data>
+  <data name="ConfigurationVersionYes" xml:space="preserve"><value>Yes</value></data>
+  <data name="ConfigurationVersionNo" xml:space="preserve"><value>No</value></data>
+  <data name="ConfigurationVersionsLoadFailed" xml:space="preserve"><value>The version history could not be loaded.</value></data>
+  <data name="NoConfigurationVersions" xml:space="preserve"><value>No versions are recorded for this configuration.</value></data>
+  <data name="DefinitionAppliesFrom" xml:space="preserve"><value>When the change applies</value></data>
+  <data name="DefinitionAppliesFromNow" xml:space="preserve"><value>From now</value></data>
+  <data name="DefinitionAppliesAllHistory" xml:space="preserve"><value>All recorded history</value></data>
+  <data name="DefinitionAppliesFromDate" xml:space="preserve"><value>From a date</value></data>
+  <data name="DefinitionAppliesFromDateLabel" xml:space="preserve"><value>Applies from</value></data>
+  <data name="DefinitionAppliesFromFuture" xml:space="preserve"><value>Choose a time that is not in the future.</value></data>
+  <data name="DefinitionAllHistoryHelp" xml:space="preserve"><value>The configuration counts every recorded passing.</value></data>
+  <data name="DefinitionDatedCreateHelp" xml:space="preserve"><value>Only results that end at or after this time count. Results from this time are computed in the background.</value></data>
+  <data name="DefinitionDatedEditHelp" xml:space="preserve"><value>Every value in the form applies from this time, also values you did not change, so earlier values from this time on are replaced. Results from this time are recomputed in the background; earlier results keep the values that held then.</value></data>
+  <data name="DefinitionConfigurationNowHelp" xml:space="preserve"><value>Changed limits and Multi settings apply from now. Changed course points (start, end and required points) apply to all history.</value></data>
+  <data name="DefinitionItemNowHelp" xml:space="preserve"><value>Changed distance and limits apply from now. Earlier results keep the values that held then.</value></data>
+  <data name="DefinitionAllHistoryEditHelp" xml:space="preserve"><value>Every value in the form replaces the values of every earlier version, and all results are recomputed in the background.</value></data>
+  <data name="Derny" xml:space="preserve"><value>Derny</value></data>
+  <data name="DernyPacedHint" xml:space="preserve"><value>Ridden while a derny was on track. Not counted in the Hall of Fame.</value></data>
+  <data name="DernyTransponders" xml:space="preserve"><value>Derny transponders</value></data>
+  <data name="DernyTranspondersHelp" xml:space="preserve"><value>Times at this facility that overlap a derny on track are marked derny-paced and left out of the Hall of Fame. Changes recompute the facility's history in the background.</value></data>
+  <data name="DernyTranspondersNone" xml:space="preserve"><value>No derny transponders at this facility.</value></data>
+  <data name="DernyTransponderAdd" xml:space="preserve"><value>Add a derny transponder</value></data>
+  <data name="DernyTransponderAddButton" xml:space="preserve"><value>Add derny</value></data>
+  <data name="DernyTransponderMark" xml:space="preserve"><value>Mark as derny</value></data>
+  <data name="DernyTransponderRemove" xml:space="preserve"><value>Remove derny mark</value></data>
+  <data name="DernyTransponderAdded" xml:space="preserve"><value>Derny transponder added. Times are being re-marked.</value></data>
+  <data name="DernyTransponderRemoved" xml:space="preserve"><value>Derny transponder removed. Times are being re-marked.</value></data>
+  <data name="DernyTransponderChangeFailed" xml:space="preserve"><value>The derny transponders could not be changed.</value></data>
+  <data name="DernyTranspondersLoadFailed" xml:space="preserve"><value>The derny transponders could not be loaded.</value></data>
+  <data name="DisplaysExcludeDernyPaced" xml:space="preserve"><value>Hide derny-paced times</value></data>
+  <data name="DisplaysExcludeDernyPacedHelp" xml:space="preserve"><value>Leaves out times ridden while a derny was on track.</value></data>
+  <data name="DisplaysExcludeDernyPacedLeaderboardHelp" xml:space="preserve"><value>Ranks each rider's best time ridden without a derny on track.</value></data>
+  <data name="FacilityLiveTiming" xml:space="preserve"><value>Live timing</value></data>
+  <data name="FacilityLiveTimingHelp" xml:space="preserve"><value>Riders and their coaches can follow lap times live on the Live page. Switch it off to stop live times from this facility, for example during a race. Laps are still recorded and show up in sessions and results.</value></data>
+  <data name="FacilityOpeningDate" xml:space="preserve"><value>Opening date</value></data>
+  <data name="FacilityOpeningDateHelp" xml:space="preserve"><value>Optional. Times ridden before this date (local midnight at the facility) still show in riders' own pages and admin pages, but not in Hall of Fame, results, Today or info screens.</value></data>
+  <data name="FacilityOpensOn" xml:space="preserve"><value>Opens {0}</value></data>
+  <data name="FacilityOpenedOn" xml:space="preserve"><value>Opened {0}</value></data>
+  <data name="LiveTimingOff" xml:space="preserve"><value>Live timing is switched off at {0}</value></data>
+  <data name="LiveTimingOffThisFacility" xml:space="preserve"><value>this facility</value></data>
+  <data name="LiveTimingOffHelp" xml:space="preserve"><value>The facility has switched off live times for now. Your laps are still recorded and show up in My sessions.</value></data>
+  <data name="LiveSquadTimingOff" xml:space="preserve"><value>Live timing off</value></data>
+  <data name="RankingGender" xml:space="preserve"><value>Gender</value></data>
+  <data name="RankingGenderFemale" xml:space="preserve"><value>Women</value></data>
+  <data name="RankingGenderMale" xml:space="preserve"><value>Men</value></data>
+  <data name="RankingGenderUnset" xml:space="preserve"><value>Not set</value></data>
+  <data name="RankingGenderAll" xml:space="preserve"><value>All riders</value></data>
+  <data name="RankingAgeGroup" xml:space="preserve"><value>Age group</value></data>
+  <data name="RankingAgeGroupAll" xml:space="preserve"><value>All ages</value></data>
+  <data name="AgeGroupU17" xml:space="preserve"><value>Under 17</value></data>
+  <data name="AgeGroupJunior" xml:space="preserve"><value>Junior (17–18)</value></data>
+  <data name="AgeGroupU23" xml:space="preserve"><value>Under 23 (19–22)</value></data>
+  <data name="AgeGroupSenior" xml:space="preserve"><value>Senior (23–29)</value></data>
+  <data name="AgeGroupMasters" xml:space="preserve"><value>Masters {0}–{1}</value></data>
+  <data name="AgeGroupOver" xml:space="preserve"><value>Masters {0}+</value></data>
+  <data name="RankingGroupNote" xml:space="preserve"><value>Only riders who have set their gender and date of birth appear here, and each time counts at the rider's age in the year it was ridden.</value></data>
+  <data name="RankingGroupNoteSignIn" xml:space="preserve"><value>Sign in and add yours under Account, Privacy.</value></data>
+  <data name="RankingGroupNoteSettings" xml:space="preserve"><value>Add or change yours.</value></data>
+  <data name="RankingProfile" xml:space="preserve"><value>Rankings by gender and age</value></data>
+  <data name="RankingProfileHelp" xml:space="preserve"><value>Optional. Used to place you in the gender and age group rankings in the Hall of Fame and for the birthday flag below, and only while your statistics are public. Others never see your date of birth.</value></data>
+  <data name="RankingShowBirthday" xml:space="preserve"><value>Show a birthday flag on info screens</value></data>
+  <data name="RankingShowBirthdayHelp" xml:space="preserve"><value>On your birthday, info screens show a cake next to your name. They never show the date or your age.</value></data>
+  <data name="RankingBirthDate" xml:space="preserve"><value>Date of birth</value></data>
+  <data name="RankingAgeGroupThisYear" xml:space="preserve"><value>This year you ride in {0}.</value></data>
+  <data name="RankingProfileLoadFailed" xml:space="preserve"><value>Your ranking details could not be loaded.</value></data>
+  <data name="RankingProfileSaved" xml:space="preserve"><value>Ranking details saved.</value></data>
+  <data name="RankingProfileSaveFailed" xml:space="preserve"><value>Your ranking details could not be saved. Try again.</value></data>
+  <data name="RankingBirthDateInvalid" xml:space="preserve"><value>Enter a date of birth from 1 January 1900 to today, or leave it empty.</value></data>
+  <data name="PrivacyStoredRanking" xml:space="preserve"><value>Your gender and date of birth, if you add them, to place you in the gender and age group rankings. Others only see that you appear in a group, never your date of birth. On your birthday info screens show a cake next to your name unless you turn it off.</value></data>
+  <data name="MeOverview" xml:space="preserve"><value>Overview</value></data>
+  <data name="MeGreeting" xml:space="preserve"><value>Hi, {0}</value></data>
+  <data name="MeHomeFacility" xml:space="preserve"><value>Home facility: {0}</value></data>
+  <data name="MeSubtitle" xml:space="preserve"><value>Your sessions, personal bests and progress</value></data>
+  <data name="MeAccountSettings" xml:space="preserve"><value>Account settings</value></data>
+  <data name="MeLoadFailed" xml:space="preserve"><value>Your overview could not be loaded.</value></data>
+  <data name="MeCardFailed" xml:space="preserve"><value>This could not be loaded right now.</value></data>
+  <data name="MeLiveNow" xml:space="preserve"><value>On track now at {0}</value></data>
+  <data name="MeLiveRiding" xml:space="preserve"><value>{0} on track</value></data>
+  <data name="MeLastLap" xml:space="preserve"><value>last lap {0}</value></data>
+  <data name="MeOpenLive" xml:space="preserve"><value>Open live</value></data>
+  <data name="MeSetupTransponder" xml:space="preserve"><value>Add your transponder to start recording sessions.</value></data>
+  <data name="MeSetupHomeFacility" xml:space="preserve"><value>Choose your home facility.</value></data>
+  <data name="MeSetupRanking" xml:space="preserve"><value>Add your date of birth and gender to appear in age group rankings.</value></data>
+  <data name="MeSetupAction" xml:space="preserve"><value>Set up</value></data>
+  <data name="MeSetupDismiss" xml:space="preserve"><value>Hide this tip</value></data>
+  <data name="MeThisWeek" xml:space="preserve"><value>This week</value></data>
+  <data name="MeVsLastWeek" xml:space="preserve"><value>{0} vs last week</value></data>
+  <data name="MeSessionsThisWeek" xml:space="preserve"><value>Sessions this week</value></data>
+  <data name="MeMovingCaption" xml:space="preserve"><value>{0} moving</value></data>
+  <data name="MeThisMonth" xml:space="preserve"><value>This month</value></data>
+  <data name="MeMonthCaption" xml:space="preserve"><value>{0} sessions · {1}</value></data>
+  <data name="MeLapDistanceCaption" xml:space="preserve"><value>{0} in total</value></data>
+  <data name="MeLatestSession" xml:space="preserve"><value>Latest session</value></data>
+  <data name="MeOpenSession" xml:space="preserve"><value>Open session</value></data>
+  <data name="MeSpeedTrace" xml:space="preserve"><value>Speed through the session</value></data>
+  <data name="MePrevious" xml:space="preserve"><value>previous {0}</value></data>
+  <data name="MeNoSessions" xml:space="preserve"><value>No sessions yet</value></data>
+  <data name="MeNoSessionsHelp" xml:space="preserve"><value>Your sessions show up here after you have been on track with your transponder.</value></data>
+  <data name="MeSeeAll" xml:space="preserve"><value>All</value></data>
+  <data name="MeNewBest" xml:space="preserve"><value>New</value></data>
+  <data name="MeDistancePerWeek" xml:space="preserve"><value>Distance per week</value></data>
+  <data name="MeDistancePerMonth" xml:space="preserve"><value>Distance per month</value></data>
+  <data name="MeChartRange" xml:space="preserve"><value>Chart range</value></data>
+  <data name="MeWeeks12" xml:space="preserve"><value>12 weeks</value></data>
+  <data name="MeMonths12" xml:space="preserve"><value>12 months</value></data>
+  <data name="MeWeek" xml:space="preserve"><value>Week</value></data>
+  <data name="MeMonth" xml:space="preserve"><value>Month</value></data>
+  <data name="MeSessions" xml:space="preserve"><value>Sessions</value></data>
+  <data name="MeWeekOf" xml:space="preserve"><value>Week of {0}</value></data>
+  <data name="MeWeekShort" xml:space="preserve"><value>w{0}</value></data>
+  <data name="MeBucketSessions" xml:space="preserve"><value>{0} sessions</value></data>
+  <data name="MeRecentSessions" xml:space="preserve"><value>Recent sessions</value></data>
+  <data name="MeNoRecentSessions" xml:space="preserve"><value>No earlier sessions.</value></data>
+  <data name="MeManage" xml:space="preserve"><value>Manage</value></data>
+  <data name="MeTransponderOk" xml:space="preserve"><value>OK</value></data>
+  <data name="MeNoTransponders" xml:space="preserve"><value>No transponder yet.</value></data>
+  <data name="MeCoachUntil" xml:space="preserve"><value>until {0}</value></data>
+  <data name="MeCoachPendingInvites" xml:space="preserve"><value>Pending invites</value></data>
+  <data name="MeNoCoaches" xml:space="preserve"><value>No coaches.</value></data>
+  <data name="MeOnTrack" xml:space="preserve"><value>On track</value></data>
+  <data name="MeAccountDisplay" xml:space="preserve"><value>Display and language</value></data>
+  <data name="MeAccountPrivacy" xml:space="preserve"><value>Privacy and rankings</value></data>
+  <data name="MeAccountSecurity" xml:space="preserve"><value>Security and tokens</value></data>
+  <data name="AdminOverviewTitle" xml:space="preserve"><value>Overview</value></data>
+  <data name="AdminThisFacilityGroup" xml:space="preserve"><value>This facility</value></data>
+  <data name="AdminPlatformGroup" xml:space="preserve"><value>Platform</value></data>
+  <data name="StatisticsAdminSubtitle" xml:space="preserve"><value>Items and the configurations that time them</value></data>
+  <data name="OverviewSportSince" xml:space="preserve"><value>since {0}</value></data>
+  <data name="OverviewAgentsAndLoops" xml:space="preserve"><value>Agents and loops</value></data>
+  <data name="OverviewPassingsLastHourNote" xml:space="preserve"><value>Numbers are passings in the last hour.</value></data>
+  <data name="AgentHealthOnline" xml:space="preserve"><value>Online</value></data>
+  <data name="AgentHealthIdle" xml:space="preserve"><value>Idle</value></data>
+  <data name="AgentHealthOffline" xml:space="preserve"><value>Offline</value></data>
+  <data name="AgentHealthPending" xml:space="preserve"><value>Pending</value></data>
+  <data name="AgentHealthRevoked" xml:space="preserve"><value>Revoked</value></data>
+  <data name="OverviewCourseLayoutsAndSport" xml:space="preserve"><value>Course layouts and sport</value></data>
+  <data name="OverviewAll" xml:space="preserve"><value>All</value></data>
+  <data name="OverviewNoDisplays" xml:space="preserve"><value>No info screens yet.</value></data>
+  <data name="OverviewPages" xml:space="preserve"><value>{0} pages</value></data>
+  <data name="OverviewNoActiveNotices" xml:space="preserve"><value>No active notices.</value></data>
+  <data name="OverviewNoticeUntil" xml:space="preserve"><value>until {0}</value></data>
+  <data name="OverviewRidersAndResults" xml:space="preserve"><value>Riders and results</value></data>
+  <data name="OverviewPeople" xml:space="preserve"><value>People</value></data>
+  <data name="OverviewGrants" xml:space="preserve"><value>Access grants</value></data>
+  <data name="OverviewPendingInvites" xml:space="preserve"><value>Pending invites</value></data>
+  <data name="OverviewLoadFailed" xml:space="preserve"><value>Could not load your facilities.</value></data>
+  <data name="OverviewAllOk" xml:space="preserve"><value>All OK</value></data>
+  <data name="OverviewIssues" xml:space="preserve"><value>{0} issues</value></data>
+  <data name="OverviewTimingCaption" xml:space="preserve"><value>{0} of {1} agents online · {2} of {3} loops OK</value></data>
+  <data name="OverviewSeenAgo" xml:space="preserve"><value>seen {0} ago</value></data>
+  <data name="OverviewNeverSeen" xml:space="preserve"><value>never seen</value></data>
+  <data name="OverviewDays" xml:space="preserve"><value>{0} days</value></data>
+  <data name="OverviewOneIssue" xml:space="preserve"><value>1 issue</value></data>
+  <data name="OverviewOnePage" xml:space="preserve"><value>1 page</value></data>
+  <data name="OverviewActivity" xml:space="preserve"><value>Activity</value></data>
+  <data name="OverviewActivityRange" xml:space="preserve"><value>Activity range</value></data>
+  <data name="OverviewRange_24h" xml:space="preserve"><value>24 h</value></data>
+  <data name="OverviewRange_7d" xml:space="preserve"><value>7 days</value></data>
+  <data name="OverviewRange_30d" xml:space="preserve"><value>30 days</value></data>
+  <data name="OverviewRange_12m" xml:space="preserve"><value>12 months</value></data>
+  <data name="OverviewActivityLoadFailed" xml:space="preserve"><value>Could not load the activity.</value></data>
+  <data name="OverviewDistance" xml:space="preserve"><value>Distance</value></data>
+  <data name="OverviewPreviousPeriod" xml:space="preserve"><value>Previous period</value></data>
+  <data name="OverviewPeriod" xml:space="preserve"><value>Period</value></data>
+  <data name="OverviewSessions" xml:space="preserve"><value>Sessions</value></data>
+  <data name="OverviewRideTime" xml:space="preserve"><value>Ride time</value></data>
+  <data name="OverviewWeekOf" xml:space="preserve"><value>Week of {0}</value></data>
+  <data name="OverviewActivityNote" xml:space="preserve"><value>Every session at the facility counts, private riders and unowned transponders included. A session counts when it starts.</value></data>
+  <data name="OverviewBusyTitle" xml:space="preserve"><value>When the track is busy</value></data>
+  <data name="OverviewBusyEmpty" xml:space="preserve"><value>No sessions in the last 8 weeks</value></data>
+  <data name="OverviewBusyCell" xml:space="preserve"><value>{0} {1}:00, {2} on track on average</value></data>
+  <data name="OverviewBusyNote" xml:space="preserve"><value>Average on track per hour over the last {0} weeks</value></data>
+  <data name="OverviewSeenLastWeek" xml:space="preserve"><value>{0} in 7 days</value></data>
+  <data name="OverviewLastSession" xml:space="preserve"><value>Last passing {0} ago</value></data>
+  <data name="OverviewNoSessionsYet" xml:space="preserve"><value>No passings yet</value></data>
+  <data name="OverviewSameAsLastWeek" xml:space="preserve"><value>Same as last {0}</value></data>
+  <data name="OverviewVsLastWeek" xml:space="preserve"><value>{0} vs last {1}</value></data>
+  <data name="OverviewSessionsAndRideTime" xml:space="preserve"><value>{0} sessions · {1} riding</value></data>
+  <data name="OverviewHoursMinutes" xml:space="preserve"><value>{0} h {1} min</value></data>
+  <data name="OverviewNeedsAttention" xml:space="preserve"><value>Needs attention</value></data>
+  <data name="OverviewNothingNeedsAttention" xml:space="preserve"><value>Nothing needs attention</value></data>
+  <data name="OverviewSectionsFailed" xml:space="preserve"><value>Some parts of the overview could not be loaded; they show as -.</value></data>
+  <data name="AttentionSeverity_Error" xml:space="preserve"><value>Error</value></data>
+  <data name="AttentionSeverity_Warning" xml:space="preserve"><value>Warning</value></data>
+  <data name="AttentionSeverity_Info" xml:space="preserve"><value>Info</value></data>
+  <data name="Attention_AgentOffline" xml:space="preserve"><value>{0} is offline while riders are on track</value></data>
+  <data name="Attention_AgentIdle" xml:space="preserve"><value>{0} sends no passings while riders are on track</value></data>
+  <data name="Attention_LoopState" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="Attention_LoopNoPassings" xml:space="preserve"><value>{0}: no passings while the other loops have them</value></data>
+  <data name="Attention_EnrollmentPending" xml:space="preserve"><value>{0} has not enrolled yet</value></data>
+  <data name="Attention_EnrollmentExpiring" xml:space="preserve"><value>The enrollment code for {0} expires within a day</value></data>
+  <data name="Attention_LowBattery" xml:space="preserve"><value>{1} transponders read with a low battery in their last session</value></data>
+  <data name="Attention_DisplaysSubscriptionOff" xml:space="preserve"><value>{1} info screens, but the Info screens subscription is off</value></data>
+  <data name="Attention_Recompute" xml:space="preserve"><value>Statistics are being recomputed ({1} queued)</value></data>
+  <data name="CoachingTitle" xml:space="preserve"><value>Coaching</value></data>
+  <data name="CoachingSubtitle" xml:space="preserve"><value>The riders you coach, who is on track and how much they rode this week</value></data>
+  <data name="CoachingLoadFailed" xml:space="preserve"><value>The riders you coach could not be loaded.</value></data>
+  <data name="CoachingEmptyHelp" xml:space="preserve"><value>A rider makes you their coach by sending you an invite link from their account settings.</value></data>
+  <data name="CoachingLastRide" xml:space="preserve"><value>Last ride</value></data>
+  <data name="CoachOpenOverview" xml:space="preserve"><value>Open overview</value></data>
+  <data name="CoachRiderOverviewSubtitle" xml:space="preserve"><value>Rider you coach. You see what they see, and cannot change anything.</value></data>
+  <data name="CoachingSubtitle_Skating" xml:space="preserve"><value>The skaters you coach, who is on the ice and how far they skated this week</value></data>
+  <data name="CoachingLoadFailed_Skating" xml:space="preserve"><value>The skaters you coach could not be loaded.</value></data>
+  <data name="CoachingEmptyHelp_Skating" xml:space="preserve"><value>A skater makes you their coach by sending you an invite link from their account settings.</value></data>
+  <data name="CoachRiderOverviewSubtitle_Skating" xml:space="preserve"><value>Skater you coach. You see what they see, and cannot change anything.</value></data>
+  <data name="ProfileVisibility" xml:space="preserve"><value>Public statistics</value></data>
+  <data name="ProfileVisibilityHelp" xml:space="preserve"><value>Choose the name others see and whether they see your name and results in leaderboards, the Hall of Fame, info screens and timing views. You and your coaches always see your own sessions.</value></data>
+  <data name="ProfileVisibilitySwitch" xml:space="preserve"><value>Show me in public statistics</value></data>
+  <data name="ProfileVisibilityPublic" xml:space="preserve"><value>Your name and results are public.</value></data>
+  <data name="ProfileVisibilityPrivate" xml:space="preserve"><value>You are hidden from public statistics. Where a name is needed, you show as “Private rider”.</value></data>
+  <data name="ProfileVisibilityLoadFailed" xml:space="preserve"><value>Your public statistics settings could not be loaded.</value></data>
+  <data name="ProfileVisibilitySaveFailed" xml:space="preserve"><value>Your public statistics setting could not be saved. Try again.</value></data>
+  <data name="ProfileName" xml:space="preserve"><value>Name in statistics</value></data>
+  <data name="ProfileNameHelp" xml:space="preserve"><value>Shown with your results while your statistics are public.</value></data>
+  <data name="ProfileNameNotSet" xml:space="preserve"><value>Not saved yet. Others see an ID instead of your name until you save one.</value></data>
+  <data name="ProfileNameInvalid" xml:space="preserve"><value>Enter {0} to {1} characters.</value></data>
+  <data name="ProfileNameSaved" xml:space="preserve"><value>Name saved. Leaderboards and info screens show it shortly.</value></data>
+  <data name="ProfileNameRejected" xml:space="preserve"><value>That name can’t be used. Try another name.</value></data>
+  <data name="ProfileNameSaveFailed" xml:space="preserve"><value>Your name could not be saved. Try again.</value></data>
+  <data name="IntermediateTimes" xml:space="preserve"><value>Intermediate times</value></data>
+  <data name="IntermediateTimesHelp" xml:space="preserve"><value>Show the time from the start at these points inside each result, for example the 100 m line of a 200 m. Display only: changes apply to every result at once and recalculate nothing.</value></data>
+  <data name="IntermediateTimesSummary" xml:space="preserve"><value>Intermediate times: {0}</value></data>
+  <data name="AgentConfiguration" xml:space="preserve"><value>Configuration</value></data>
+  <data name="AgentConfigurationNoSchema" xml:space="preserve"><value>The agent has not reported its settings yet. Start it once, enrolled, to load them.</value></data>
+  <data name="AgentConfigurationSchemaReported" xml:space="preserve"><value>settings reported {0}</value></data>
+  <data name="AgentConfigurationSchemaBorrowed" xml:space="preserve"><value>settings from another agent of this type, reported {0}</value></data>
+  <data name="AgentConfigurationNoSecretStorage" xml:space="preserve"><value>Secret settings cannot be stored until the Timing API has its configuration key.</value></data>
+  <data name="AgentConfigurationNeedsAttention" xml:space="preserve"><value>The saved configuration no longer fits the agent's settings:</value></data>
+  <data name="AgentConfigurationReported" xml:space="preserve"><value>The agent reported on version {0} {1}.</value></data>
+  <data name="AgentConfigurationLocalOverrides" xml:space="preserve"><value>Set locally on the agent, so the values here are not used: {0}</value></data>
+  <data name="AgentConfigurationNoVersion" xml:space="preserve"><value>No configuration saved yet; the agent runs with its defaults.</value></data>
+  <data name="AgentConfigurationVersion" xml:space="preserve"><value>Version {0}, saved {1}</value></data>
+  <data name="AgentConfigurationSetting" xml:space="preserve"><value>Setting</value></data>
+  <data name="AgentConfigurationValue" xml:space="preserve"><value>Value</value></data>
+  <data name="AgentConfigurationSecretSet" xml:space="preserve"><value>Set (hidden)</value></data>
+  <data name="AgentConfigurationDefaultsOnly" xml:space="preserve"><value>Every setting uses the agent's default.</value></data>
+  <data name="AgentConfigurationLoadFailed" xml:space="preserve"><value>The configuration could not be loaded.</value></data>
+  <data name="AgentConfigurationApplied" xml:space="preserve"><value>Applied</value></data>
+  <data name="AgentConfigurationRejected" xml:space="preserve"><value>Rejected</value></data>
+  <data name="AgentConfigurationRestartPending" xml:space="preserve"><value>Restarting</value></data>
+  <data name="AgentConfigurationWaiting" xml:space="preserve"><value>Waiting for configuration</value></data>
+  <data name="AgentConfigurationDiscard" xml:space="preserve"><value>Your configuration edits, including any new secret values, have not been saved.</value></data>
+  <data name="AgentConfigurationOlderNotShown" xml:space="preserve"><value>Older versions are not shown, so this version's changes can't be listed.</value></data>
+  <data name="AgentConfigurationHistoryHelp" xml:space="preserve"><value>Saved versions, newest first, with what each changed. Restore loads an older version into the editor; save it to make it the new version. Secret settings keep their current values.</value></data>
+  <data name="AgentConfigurationRestore" xml:space="preserve"><value>Restore</value></data>
+  <data name="AgentConfigurationNoChanges" xml:space="preserve"><value>No settings changed.</value></data>
+  <data name="AgentConfigurationBefore" xml:space="preserve"><value>Before</value></data>
+  <data name="AgentConfigurationAfter" xml:space="preserve"><value>After</value></data>
+  <data name="AgentConfigurationDefault" xml:space="preserve"><value>Agent default</value></data>
+  <data name="AgentConfigurationAdvanced" xml:space="preserve"><value>Advanced: agent library</value></data>
+  <data name="AgentConfigurationComment" xml:space="preserve"><value>Comment (optional)</value></data>
+  <data name="AgentConfigurationSave" xml:space="preserve"><value>Save new version</value></data>
+  <data name="AgentConfigurationSecretIsSet" xml:space="preserve"><value>Set</value></data>
+  <data name="AgentConfigurationSecretNotSet" xml:space="preserve"><value>Not set</value></data>
+  <data name="AgentConfigurationSecretReplace" xml:space="preserve"><value>Replace</value></data>
+  <data name="AgentConfigurationSecretSetValue" xml:space="preserve"><value>Set value</value></data>
+  <data name="AgentConfigurationSecretClear" xml:space="preserve"><value>Clear</value></data>
+  <data name="AgentConfigurationSecretKeep" xml:space="preserve"><value>Keep current</value></data>
+  <data name="AgentConfigurationSecretNewValue" xml:space="preserve"><value>New value</value></data>
+  <data name="AgentConfigurationSecretWillClear" xml:space="preserve"><value>The value is removed when you save.</value></data>
+  <data name="AgentConfigurationOn" xml:space="preserve"><value>On</value></data>
+  <data name="AgentConfigurationOff" xml:space="preserve"><value>Off</value></data>
+  <data name="AgentConfigurationDefaultIs" xml:space="preserve"><value>Default: {0}</value></data>
+  <data name="AgentConfigurationOnePerLine" xml:space="preserve"><value>One item per line</value></data>
+  <data name="AgentConfigurationNoRecords" xml:space="preserve"><value>None yet; the agent uses its local list, if any.</value></data>
+  <data name="AgentConfigurationRecord" xml:space="preserve"><value>Entry {0}</value></data>
+  <data name="AgentConfigurationAddRecord" xml:space="preserve"><value>Add entry</value></data>
+  <data name="AgentConfigurationRemoveRecord" xml:space="preserve"><value>Remove entry {0}</value></data>
+  <data name="AgentConfigurationMoveUp" xml:space="preserve"><value>Move entry {0} up</value></data>
+  <data name="AgentConfigurationMoveDown" xml:space="preserve"><value>Move entry {0} down</value></data>
+  <data name="AgentConfigurationRequired" xml:space="preserve"><value>Required</value></data>
+  <data name="AgentConfigurationRestartNote" xml:space="preserve"><value>The agent restarts to apply a change</value></data>
+  <data name="AgentConfigurationOverriddenNote" xml:space="preserve"><value>Set locally on the agent, so this value is not used</value></data>
+  <data name="AgentConfigurationLocalTime" xml:space="preserve"><value>UTC; {0} in your time</value></data>
+  <data name="AgentConfigurationUtc" xml:space="preserve"><value>UTC, for example 2026-12-31T23:00:00Z</value></data>
+  <data name="AgentConfigurationSaveFailed" xml:space="preserve"><value>The configuration could not be saved.</value></data>
+  <data name="AgentConfigurationEdit" xml:space="preserve"><value>Edit</value></data>
+  <data name="AgentConfigurationWaitingForAgent" xml:space="preserve"><value>Version {0} is saved and waiting for the agent to pick it up.</value></data>
+  <data name="AgentConfigurationWaitingForPoll" xml:space="preserve"><value>Version {0} is saved. This agent is not told about changes, so it picks the version up when it next checks (within 5 minutes).</value></data>
+  <data name="AgentConfigurationSaved" xml:space="preserve"><value>Version {0} saved.</value></data>
+  <data name="AgentConfigurationRestoredComment" xml:space="preserve"><value>Restored version {0}</value></data>
+  <data name="AgentTypeExpected" xml:space="preserve"><value>Agent type</value></data>
+  <data name="AgentTypeExpectedHelp" xml:space="preserve"><value>The agent type that will run here, so its settings can be set before it first starts.</value></data>
+  <data name="AgentTypeReported" xml:space="preserve"><value>Reported by the agent.</value></data>
+  <data name="AgentCodeOperatorLines" xml:space="preserve">
+    <value>The agent's whole local configuration. Everything else is set on the Configuration tab:</value>
+  </data>
+  <data name="AgentCodeCopyLines" xml:space="preserve">
+    <value>Copy both lines</value>
+  </data>
+  <data name="AgentCodeNoAddress" xml:space="preserve">
+    <value>This code carries no API address (the Timing API has no enrollment address configured), so the agent also needs VELOTIME_Agent__ApiUrl.</value>
+  </data>
 </root>

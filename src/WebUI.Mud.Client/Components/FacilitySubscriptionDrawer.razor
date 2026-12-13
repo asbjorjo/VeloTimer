@@ -1,0 +1,163 @@
+@inherits PresentationComponentBase
+@using VeloTime.Module.Facilities.Interface
+@using VeloTime.Module.Facilities.Interface.Data
+@inject IInfrastructureAdministrationService Service
+@inject ISnackbar Snackbar
+@implements IDisposable
+
+@* Manual facility subscriptions (docs/facility-subscription-plan.md). Only platform admins can change them. *@
+<EditorDrawer Open="Open" Title="@L["FacilitySubscriptionTitle", FacilityName]" Busy="_busy" OnClose="OnClose" Width="min(560px, 100vw)">
+    <ChildContent>
+        @if (_error is not null) { <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">@_error</MudAlert> }
+        @if (_subscription is null) { <LoadState Loading="true" Rows="3" /> }
+        else
+        {
+            <MudText Typo="Typo.body2" Class="vt-muted mb-4">@L["FacilitySubscriptionHelp"]</MudText>
+            @foreach (var draft in _drafts)
+            {
+                var stored = _subscription.Features.First(feature => feature.Feature == draft.Feature);
+                var blocked = draft.Feature == FacilityFeatures.Displays && !WebsiteInEffect;
+                <MudPaper Outlined="true" Class="pa-4 mb-4" data-testid="@($"subscription-{draft.Feature}")">
+                    <div class="d-flex align-center justify-space-between">
+                        <MudText Typo="Typo.subtitle1" Class="font-weight-medium">@L[FeatureLabel(draft.Feature)]</MudText>
+                        <StatusChip Tone="@(stored.InEffect ? StatusTone.Success : StatusTone.Neutral)" Text="@L[stored.InEffect ? "FacilitySubscriptionOn" : "FacilitySubscriptionOff"]" />
+                    </div>
+                    <MudText Typo="Typo.caption" Class="vt-muted">@L[FeatureLabel(draft.Feature) + "Help"]</MudText>
+                    @if (CanEdit)
+                    {
+                        <MudSwitch T="bool" @bind-Value="draft.Active" Color="Color.Primary" Disabled="_busy || (blocked && !stored.Active)"
+                                   Label="@L["FacilitySubscriptionActive"]" Class="mt-2" />
+                        @if (blocked)
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Warning">@L["FacilitySubscriptionWebsiteRequired"]</MudText>
+                        }
+                        <MudDatePicker @bind-Date="draft.EndDate" Label="@L["FacilitySubscriptionEndDate"]" HelperText="@L["FacilitySubscriptionEndDateHelp"]"
+                                       Variant="Variant.Outlined" Culture="Display.DateTimeCulture" Clearable="true" Disabled="_busy || !draft.Active" Class="mt-3" />
+                        <MudTextField @bind-Value="draft.Note" Label="@L["FacilitySubscriptionNote"]" Variant="Variant.Outlined" MaxLength="500" Counter="500"
+                                      Disabled="_busy" Class="mt-3" />
+                        <div class="d-flex justify-end mt-3">
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                                       Disabled="_busy || !Changed(draft, stored)" OnClick="() => Save(draft, stored)">@L["Save"]</MudButton>
+                        </div>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Class="mt-2">
+                            @(stored.ValidUntilUtc is { } until ? L["FacilitySubscriptionUntil", Display.Timestamp(until)] : L[stored.Active ? "FacilitySubscriptionNoEnd" : "FacilitySubscriptionOff"])
+                        </MudText>
+                    }
+                </MudPaper>
+            }
+            <MudText Typo="Typo.subtitle2" Class="mt-2 mb-2">@L["FacilitySubscriptionHistory"]</MudText>
+            @if (_subscription.History.Count == 0) { <MudText Typo="Typo.body2" Class="vt-muted">@L["FacilitySubscriptionNoHistory"]</MudText> }
+            else
+            {
+                <MudList T="string" Dense="true">
+                    @foreach (var change in _subscription.History)
+                    {
+                        <MudListItem T="string">
+                            <MudText Typo="Typo.body2">
+                                @L[FeatureLabel(change.Feature)]: @L[change.Active ? "FacilitySubscriptionOn" : "FacilitySubscriptionOff"]
+                                @if (change.ValidUntilUtc is { } until) { <span> · @L["FacilitySubscriptionUntil", Display.Timestamp(until)]</span> }
+                            </MudText>
+                            <MudText Typo="Typo.caption" Class="vt-muted">@Display.Timestamp(change.ChangedAtUtc) · @change.ChangedBy@(change.Note is { Length: > 0 } note ? $" · {note}" : "")</MudText>
+                        </MudListItem>
+                    }
+                </MudList>
+            }
+        }
+    </ChildContent>
+    <Actions>
+        <MudButton OnClick="OnClose" Disabled="_busy">@L["Close"]</MudButton>
+    </Actions>
+</EditorDrawer>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter, EditorRequired] public Guid FacilityId { get; set; }
+    [Parameter] public string FacilityName { get; set; } = "";
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    /// <summary>Raised after a change was saved, so the list can refresh its status chips.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private FacilitySubscriptionDTO? _subscription;
+    private List<Draft> _drafts = [];
+    private bool _busy;
+    private string? _error;
+    private Guid? _loaded;
+
+    private sealed class Draft
+    {
+        public string Feature { get; init; } = "";
+        public bool Active { get; set; }
+        public DateTime? EndDate { get; set; }
+        public string? Note { get; set; }
+    }
+
+    private bool WebsiteInEffect => _subscription?.Features.FirstOrDefault(feature => feature.Feature == FacilityFeatures.Website)?.InEffect == true;
+
+    private static string FeatureLabel(string feature) =>
+        feature == FacilityFeatures.Website ? "FacilitySubscriptionWebsite" : "FacilitySubscriptionDisplays";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Open) { _loaded = null; return; }
+        if (_loaded == FacilityId) return;
+        _loaded = FacilityId;
+        _subscription = null;
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        _error = null;
+        try
+        {
+            _subscription = await Service.GetFacilitySubscriptionAsync(FacilityId, _lifetime.Token);
+            _drafts = _subscription.Features.Select(feature => new Draft
+            {
+                Feature = feature.Feature, Active = feature.Active, Note = null,
+                EndDate = feature.ValidUntilUtc is { } until && Display.IsReady ? Display.Local(until).Date.AddDays(-1) : null,
+            }).ToList();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.Forbidden) { _error = L["NoPermission"]; }
+        catch (Exception) { _error = L["FacilitySubscriptionLoadFailed"]; }
+    }
+
+    /// <summary>The end date is the last whole day the feature is on, in the user's time zone; it stops at the next midnight.</summary>
+    private DateTimeOffset? ValidUntil(Draft draft) =>
+        draft.Active && draft.EndDate is { } date && Display.Zone is { } zone
+            ? new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(date.Date.AddDays(1), DateTimeKind.Unspecified), zone), TimeSpan.Zero)
+            : null;
+
+    private bool Changed(Draft draft, FacilitySubscriptionFeatureDTO stored) =>
+        draft.Active != stored.Active || ValidUntil(draft) != stored.ValidUntilUtc || !string.IsNullOrWhiteSpace(draft.Note);
+
+    private async Task Save(Draft draft, FacilitySubscriptionFeatureDTO stored)
+    {
+        _busy = true; _error = null;
+        try
+        {
+            _subscription = await Service.SetFacilitySubscriptionAsync(FacilityId, draft.Feature,
+                new SetFacilitySubscriptionRequest(draft.Active, ValidUntil(draft), draft.Note, stored.Version), _lifetime.Token);
+            _loaded = null;
+            await Load();
+            _loaded = FacilityId;
+            Snackbar.Add(L["Saved"], Severity.Success);
+            await OnChanged.InvokeAsync();
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.Forbidden) { _error = L["NoPermission"]; }
+        catch (HttpRequestException exception) when (exception.StatusCode is System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.BadRequest)
+        {
+            _error = exception.Message;
+            await Load();
+        }
+        catch (Exception) { _error = L["RequestFailed"]; }
+        finally { _busy = false; }
+    }
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

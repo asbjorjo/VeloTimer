@@ -1,4 +1,4 @@
-// Info screen driver for /display/{slug} (docs/info-screens-plan.md, "Screens, refresh and preview").
+// Info screen driver for /d/{slug} (docs/info-screens-plan.md, "Screens, refresh and preview").
 // No framework and no cookies: polls the current page's HTML fragment with an ETag and swaps it in only when it
 // changed, rotates pages on their durations, keeps the last content and shows "offline since" when the network
 // drops (retrying with backoff up to 60 s), reloads after an admin saves (new display version), when the display
@@ -11,10 +11,28 @@ export const MaximumBackoffMs = 60_000;
 export const NightlyReloadHour = 3;
 export const RequestTimeoutMs = 10_000;
 export const DefaultPageSeconds = 15;
-/** Header on every VeloTime /display/{slug} answer, including its 404 and 503 pages. */
+/** Header on every VeloTime /d/{slug} answer, including its 402, 404 and 503 pages. */
 export const MarkerHeader = "X-VeloTime-Display";
 /** Problem code of a frame 404 for an unknown or disabled display (DisplayErrorCodes.NotFound). */
 export const NotFoundCode = "displays.not_found";
+/** Problem code of a frame 402 while Info screens is off at the display's facility (DisplayErrorCodes.FacilityInactive). */
+export const InactiveCode = "facility.subscription_inactive";
+
+/** Seconds each facility notice shows before the next takes its turn (velotime-display.css vt-display-notice-turn-N). */
+export const NoticeTurnSeconds = 8;
+
+/**
+ * Facility notices take turns through a CSS animation that restarts whenever a frame is swapped in (page rotation,
+ * new content). Pin each turn animation to the wall clock so the turns run on across swaps instead of always
+ * showing the first notice again.
+ */
+export function alignNoticeTurns(root, nowMs) {
+    if (typeof root?.getAnimations !== "function") return;
+    for (const animation of root.getAnimations({ subtree: true })) {
+        const turns = /^vt-display-notice-turn-(\d+)$/.exec(animation.animationName ?? "");
+        if (turns) animation.currentTime = nowMs % (Number(turns[1]) * NoticeTurnSeconds * 1000);
+    }
+}
 
 /** Delay before the next poll: the refresh interval, doubled per consecutive failure, at most 60 s. */
 export function backoffDelay(failures, refreshSeconds) {
@@ -72,17 +90,22 @@ export function versionChanged(pageVersion, responseVersion) {
         String(responseVersion) !== String(pageVersion);
 }
 
-/** True for VeloTime's own frame 404 (problem+json with the displays.not_found code), not a proxy's 404. */
+/**
+ * True for VeloTime's own frame answer that the screen should reload onto its message page: a 404 with the
+ * displays.not_found code, or a 402 with the facility.subscription_inactive code. Not a proxy's 404 or 402.
+ */
 export async function isDisplayNotFound(response) {
-    if (response.status !== 404) return false;
+    const expected = response.status === 404 ? NotFoundCode : response.status === 402 ? InactiveCode : null;
+    if (!expected) return false;
     const type = response.headers.get("Content-Type") || "";
     if (!type.toLowerCase().startsWith("application/problem+json")) return false;
-    try { return (await response.json())?.code === NotFoundCode; } catch { return false; }
+    try { return (await response.json())?.code === expected; } catch { return false; }
 }
 
 /** True when a probe of the screen document shows that reloading lands on a VeloTime page with its script or refresh. */
 export function screenAnswers(response) {
-    return response.status === 200 || (response.status === 404 && response.headers.get(MarkerHeader) === "1");
+    return response.status === 200 ||
+        ((response.status === 404 || response.status === 402) && response.headers.get(MarkerHeader) === "1");
 }
 
 function defaultCreateFrame(html) {
@@ -132,7 +155,7 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
         if (reloading) return;
         reloading = true;
         let answers = false;
-        try { answers = screenAnswers(await request(`/display/${encodeURIComponent(slug)}`)); } catch { answers = false; }
+        try { answers = screenAnswers(await request(`/d/${encodeURIComponent(slug)}`)); } catch { answers = false; }
         if (answers) { reloaded = true; reload(); return; }
         reloading = false;
         markOffline();
@@ -142,6 +165,7 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
         const next = createFrame(html);
         const existing = current();
         if (next && existing) existing.replaceWith(next);
+        alignNoticeTurns(root, now().getTime());
         tickClock();
     };
 
@@ -174,7 +198,7 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
         try {
             const response = await request(`/bff/displays/${encodeURIComponent(slug)}/frame?page=${index}`,
                 cached ? { "If-None-Match": cached.etag } : {});
-            if (response.status === 404 && await isDisplayNotFound(response)) { await requestReload(); return; }
+            if ((response.status === 404 || response.status === 402) && await isDisplayNotFound(response)) { await requestReload(); return; }
             if (response.status === 304 && cached) {
                 if (index === page) showCached();
                 markOnline();
@@ -234,6 +258,7 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
         if (failures === 0 && !reloading && shouldNightlyReload(date, loadedAt, timeZone)) requestReload();
     }
 
+    alignNoticeTurns(root, now().getTime());
     tickClock();
     setTicker(tickClock, 1000);
     schedulePoll();

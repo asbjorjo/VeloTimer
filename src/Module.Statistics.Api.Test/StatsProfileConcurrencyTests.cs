@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using VeloTime.Module.Statistics.Api.Endpoints;
 using VeloTime.Module.Statistics.Storage;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Statistics.Api.Test;
 
@@ -12,7 +13,7 @@ public sealed class ProfilePostgreSqlFactAttribute : FactAttribute
 {
     public ProfilePostgreSqlFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOTIME_TEST_STATISTICS_POSTGRES")))
+        if (IntegrationEnvironment.IsMissing("VELOTIME_TEST_STATISTICS_POSTGRES"))
             Skip = "Set VELOTIME_TEST_STATISTICS_POSTGRES to run profile creation concurrency tests.";
     }
 }
@@ -26,7 +27,7 @@ public sealed class StatsProfileConcurrencyTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        adminConnectionString = Environment.GetEnvironmentVariable("VELOTIME_TEST_STATISTICS_POSTGRES") ?? "";
+        adminConnectionString = IntegrationEnvironment.Get("VELOTIME_TEST_STATISTICS_POSTGRES") ?? "";
         if (string.IsNullOrWhiteSpace(adminConnectionString)) return;
         await ExecuteAsync(adminConnectionString, $"CREATE DATABASE \"{databaseName}\"");
         connectionString = new NpgsqlConnectionStringBuilder(adminConnectionString) { Database = databaseName }.ConnectionString;

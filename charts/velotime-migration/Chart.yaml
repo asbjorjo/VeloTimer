@@ -2,16 +2,13 @@ apiVersion: v2
 name: velotime-migration
 description: Velotime data migration jobs
 type: application
-version: 0.2.0
-appVersion: "2.1.0-alpha.106"
+version: 2.8.0
+appVersion: "2.9.0-alpha.5"
 dependencies:
   - name: velotime-users-migration
     version: 0.1.0
     repository: "file://charts/velotime-users-migration"
-  - name: velotime-agent-legacy
-    version: 0.1.0
-    repository: "file://charts/velotime-agent-legacy"
-    condition: velotime-agent-legacy.enabled
+    condition: velotime-users-migration.enabled
   - name: velotime-library
-    version: 0.2.0
+    version: 0.2.3
     repository: "file://../velotime-library"

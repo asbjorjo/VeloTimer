@@ -6,5 +6,7 @@ data:
   services__module-facilities-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "facilities")}}
   # Permission snapshots (Module.Common AdministrationAuthorization) resolve https+http://module-access-api.
   services__module-access-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "access")}}
+  # OpenAPI document and Swagger UI under /api/statistics (openapi/v1.json, swagger/). Off unless openApi.enabled.
+  OpenApi__Enabled: {{ .Values.openApi.enabled | default false | quote }}
   OIDC_AUDIENCE: {{ .Values.oidcAudience | default .Values.global.oidcAudience | quote }}
   {{- include "velotime.oidcConfig" . | nindent 2 }}

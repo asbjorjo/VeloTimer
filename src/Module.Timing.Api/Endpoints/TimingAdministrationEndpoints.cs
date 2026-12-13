@@ -33,6 +33,21 @@ internal static class TimingAdministrationEndpoints
             Results.Accepted(value: new CapabilityReportRequestedDTO { RequestId = await service.RequestCapabilityReportAsync(id, cancellationToken) }))
             .WithName("RefreshInstallationCapabilities").Produces<CapabilityReportRequestedDTO>(StatusCodes.Status202Accepted)
             .Produces(StatusCodes.Status404NotFound).RequireInstallationManage();
+        // Agent onboarding (docs/agent-onboarding-plan.md): one-time enrollment codes, revoke and reactivate.
+        admin.MapPost("/{id:guid}/enrollment-code", async (Guid id, AgentRegistrationService registrations, CancellationToken cancellationToken) =>
+                Results.Ok((await registrations.IssueEnrollmentCodeAsync(id, cancellationToken)).ToDto()))
+            .WithName("IssueAgentEnrollmentCode").WithSummary("Issues a one-time enrollment code for the installation's agent, replacing any earlier one")
+            .Produces<EnrollmentCodeDTO>().Produces(StatusCodes.Status404NotFound).Produces(StatusCodes.Status409Conflict)
+            .RequireInstallationManage();
+        admin.MapPost("/{id:guid}/revoke", async (Guid id, AgentRegistrationService registrations, CancellationToken cancellationToken) =>
+                Results.Ok((await registrations.RevokeAsync(id, cancellationToken)).ToDto()))
+            .WithName("RevokeAgent").WithSummary("Revokes the installation's agent: its messages are dead-lettered and its credentials stop working")
+            .Produces<InstallationDTO>().Produces(StatusCodes.Status404NotFound).RequireInstallationManage();
+        admin.MapPost("/{id:guid}/reactivate", async (Guid id, AgentRegistrationService registrations, CancellationToken cancellationToken) =>
+                Results.Ok((await registrations.ReactivateAsync(id, cancellationToken)).ToDto()))
+            .WithName("ReactivateAgent").WithSummary("Brings a revoked agent back as pending with a fresh enrollment code")
+            .Produces<EnrollmentCodeDTO>().Produces(StatusCodes.Status404NotFound).Produces(StatusCodes.Status409Conflict)
+            .RequireInstallationManage();
         admin.MapPost("/{id:guid}/passing-replays", CreatePassingReplay)
             .WithName("CreatePassingReplay").Produces<PassingReplayRequestDTO>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity).Produces(StatusCodes.Status404NotFound).RequireInstallationManage();
@@ -55,6 +70,30 @@ internal static class TimingAdministrationEndpoints
             await service.DeletePointAsync(installationId, id, cancellationToken);
             return Results.NoContent();
         }).WithName("DeleteTimingPoint").Produces(StatusCodes.Status204NoContent).RequireInstallationManage("installationId");
+
+        // Remote agent configuration (docs/agent-remote-configuration-plan.md, section 7): platform administrators only,
+        // since settings include connection strings and decoder credentials (owner decision 2026-12-12).
+        var configuration = endpoints.MapGroup("/admin/installations/{id:guid}/configuration").RequireAuthorization(AccessPolicies.Timing)
+            .WithTags(["Agent configuration"]);
+        configuration.MapGet("", async (Guid id, AgentConfigurationService configurations, CancellationToken cancellationToken) =>
+                await FoundAsync(() => configurations.GetAsync(id, cancellationToken)))
+            .WithName("GetAgentConfigurationForAdmin").WithSummary("The installation's agent settings schema, current version and the agent's status; secret values are never included")
+            .Produces<AgentConfigurationDTO>().Produces(StatusCodes.Status404NotFound);
+        configuration.MapPut("", SaveAgentConfiguration).WithName("SaveAgentConfiguration")
+            .WithSummary("Saves the next configuration version after checking it against the schema, and tells the agent")
+            .Produces<AgentConfigurationVersionDTO>().Produces(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity).ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        configuration.MapGet("/versions", async (Guid id, AgentConfigurationService configurations, CancellationToken cancellationToken, int limit = 50) =>
+                await FoundAsync(() => configurations.ListVersionsAsync(id, limit, cancellationToken)))
+            .WithName("ListAgentConfigurationVersions").WithSummary("Saved configuration versions, newest first")
+            .Produces<List<AgentConfigurationVersionDTO>>().Produces(StatusCodes.Status404NotFound);
+
+        // Agent types with reported settings, offered when an installation is registered before its agent first starts.
+        endpoints.MapGet("/admin/agent-types", async (AgentConfigurationService configurations, CancellationToken cancellationToken) =>
+                Results.Ok(await configurations.ListAgentTypesAsync(cancellationToken)))
+            .RequireAuthorization(AccessPolicies.Installations)
+            .WithName("ListAgentTypes").WithTags(["Agent configuration"])
+            .WithSummary("Agent types that have reported their settings, by name").Produces<List<string>>();
 
         // The admin pages' installation list, limited to facilities where the caller may view or manage timing.
         endpoints.MapGet("/admin/installations", ListManagedInstallations)
@@ -102,8 +141,68 @@ internal static class TimingAdministrationEndpoints
         if (facilities is not null) installations = installations.Where(i => facilities.Contains(i.Facility));
         if (facilityId is { } facility && facility != Guid.Empty) installations = installations.Where(i => i.Facility == facility);
         var result = await installations.Include(i => i.TimingPoints).OrderBy(i => i.AgentId).ToListAsync(cancellationToken);
-        return TypedResults.Ok(result.Select(i => i.ToDto()).ToList());
+        var ids = result.Select(i => i.Id).ToList();
+        var now = DateTime.UtcNow;
+        var codes = await storage.Set<AgentCredential>().AsNoTracking()
+            .Where(c => ids.Contains(c.InstallationId) && c.Kind == AgentCredentialKind.Enrollment
+                && c.RevokedAt == null && c.UsedAt == null && c.ExpiresAt > now)
+            .GroupBy(c => c.InstallationId)
+            .Select(g => new { InstallationId = g.Key, ExpiresAt = g.Max(c => c.ExpiresAt) })
+            .ToDictionaryAsync(c => c.InstallationId, c => c.ExpiresAt, cancellationToken);
+        var tokens = await storage.Set<AgentCredential>().AsNoTracking()
+            .Where(c => ids.Contains(c.InstallationId) && c.Kind == AgentCredentialKind.Agent && c.RevokedAt == null && c.UsedAt != null)
+            .GroupBy(c => c.InstallationId)
+            .Select(g => new { InstallationId = g.Key, UsedAt = g.Max(c => c.UsedAt) })
+            .ToDictionaryAsync(c => c.InstallationId, c => c.UsedAt, cancellationToken);
+        return TypedResults.Ok(result.Select(i =>
+        {
+            var dto = i.ToDto();
+            dto.EnrollmentCodeExpiresAtUtc = codes.GetValueOrDefault(i.Id);
+            dto.AgentTokenFetchedAtUtc = tokens.GetValueOrDefault(i.Id);
+            return dto;
+        }).ToList());
     }
+
+    private static async Task<IResult> SaveAgentConfiguration(Guid id, SaveAgentConfigurationRequest request, ClaimsPrincipal user,
+        AgentConfigurationService configurations, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Results.Ok(await configurations.SaveAsync(id, request, UserId(user), cancellationToken));
+        }
+        catch (KeyNotFoundException)
+        {
+            return Results.NotFound();
+        }
+        catch (AgentConfigurationValidationException exception)
+        {
+            return AgentEndpoints.Invalid(exception);
+        }
+        catch (AdministrationConflictException exception)
+        {
+            return Results.Problem(detail: exception.Message, statusCode: StatusCodes.Status409Conflict);
+        }
+        catch (AgentSecretStorageUnavailableException exception)
+        {
+            return Results.Problem(detail: exception.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
+    private static async Task<IResult> FoundAsync<T>(Func<Task<T>> read)
+    {
+        try
+        {
+            return Results.Ok(await read());
+        }
+        catch (KeyNotFoundException)
+        {
+            return Results.NotFound();
+        }
+    }
+
+    private static Guid? UserId(ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier), out var subject)
+        && subject != Guid.Empty ? subject : null;
 
     private static async Task<IResult> CreatePassingReplay(Guid id, CreatePassingReplayRequest request, ClaimsPrincipal user,
         PassingReplayRequestService replays, CancellationToken cancellationToken)

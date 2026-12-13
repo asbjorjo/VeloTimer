@@ -42,7 +42,7 @@ public sealed class StatisticsRequiredPointsPostgreSqlTests(ITestOutputHelper ou
         };
         var sample = new Sample
         {
-            TransponderId = Guid.NewGuid(), FacilityId = PublicStatisticsTestHost.Facility,
+            TransponderId = Guid.NewGuid(), FacilityKey = 1,
             CoursePointStartId = requiredPoint, CoursePointEndId = requiredPoint,
             TimeStart = new DateTime(2026, 11, 16, 0, 0, 0, DateTimeKind.Utc),
             TimeEnd = new DateTime(2026, 11, 16, 0, 0, 10, DateTimeKind.Utc),

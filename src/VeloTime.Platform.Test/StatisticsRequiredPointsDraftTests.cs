@@ -88,6 +88,35 @@ public sealed class StatisticsRequiredPointsDraftTests
     }
 
     internal static Guid Id(int index) => new(index + 1, 0, 0, new byte[8]);
+    [Fact]
+    public void MatchIsPartOfTheReplacementAndAllWhenNothingIsSelected()
+    {
+        var layout = Layout();
+        var path = StatisticsRequiredPointsDraft.IntermediatePath(layout, Id(0), Id(3))!;
+        var saved = new StatisticsRequiredPointsDraft(new(layout.Id, [Id(1), Id(2)]) { Match = StatisticsRequiredPointsMatch.Any });
+        Assert.Equal(StatisticsRequiredPointsMatch.Any, saved.Match);
+        Assert.Null(saved.Replacement(layout.Id));
+        saved.Match = StatisticsRequiredPointsMatch.All;
+        var changed = saved.Replacement(layout.Id)!;
+        Assert.Equal(StatisticsRequiredPointsMatch.All, changed.Match);
+        Assert.Equal(new[] { Id(1), Id(2) }, changed.CoursePointIds);
+        saved.Match = StatisticsRequiredPointsMatch.Any;
+        Assert.Null(saved.Replacement(layout.Id));
+
+        var draft = new StatisticsRequiredPointsDraft { Match = StatisticsRequiredPointsMatch.Any };
+        Assert.Null(draft.Replacement(layout.Id)); // Nothing selected: the match alone is not a change.
+        draft.Toggle(Id(1), path);
+        draft.Toggle(Id(2), path);
+        Assert.Equal(StatisticsRequiredPointsMatch.Any, draft.Replacement(layout.Id)!.Match);
+        draft.Clear();
+        Assert.Null(draft.Replacement(layout.Id));
+        saved.Clear(); // Clearing saved Any requirements stores All.
+        var cleared = saved.Replacement(layout.Id)!;
+        Assert.Empty(cleared.CoursePointIds!);
+        Assert.Null(cleared.CourseLayoutId);
+        Assert.Equal(StatisticsRequiredPointsMatch.All, cleared.Match);
+    }
+
     private static CoursePointView Point(int index) => new() { Id = Id(index), Name = $"Point {index}" };
     internal static CourseLayoutDetailView Layout(bool closed = false, Guid? id = null)
     {

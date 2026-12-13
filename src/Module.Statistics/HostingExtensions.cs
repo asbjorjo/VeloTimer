@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 using VeloTime.Module.Statistics.Service;
+using VeloTime.Module.Statistics.Service.Live;
 using VeloTime.Module.Statistics.Storage;
 
 namespace VeloTime.Module.Statistics;
@@ -35,6 +36,12 @@ public static class StartupExtensions
         services.AddPagination();
 
         builder.AddModuleCache();
+
+        services.AddOptions<RiderLiveOptions>()
+            .Bind(configuration.GetSection(RiderLiveOptions.Section))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton<IRiderLiveHints, ValkeyRiderLiveHints>();
 
         return builder;
     }

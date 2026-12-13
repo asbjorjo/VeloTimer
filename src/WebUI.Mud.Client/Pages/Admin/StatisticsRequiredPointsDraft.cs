@@ -9,7 +9,14 @@ public sealed class StatisticsRequiredPointsDraft(StatisticsRequiredCoursePoints
     private readonly Guid? _savedLayout = saved?.CourseLayoutId;
     private readonly Guid[] _savedPoints = saved?.CoursePointIds?.ToArray() ?? [];
     private Guid[] _selected = saved?.CoursePointIds?.ToArray() ?? [];
+    private readonly StatisticsRequiredPointsMatch _savedMatch = saved?.Match ?? StatisticsRequiredPointsMatch.All;
     public IReadOnlyList<Guid> Selected => _selected;
+
+    /// <summary>Whether a result must pass every selected point in order (All) or at least one of them (Any).</summary>
+    public StatisticsRequiredPointsMatch Match { get; set; } = saved?.Match ?? StatisticsRequiredPointsMatch.All;
+
+    /// <summary>The match that is saved: All when nothing is selected, since there is nothing to match.</summary>
+    private StatisticsRequiredPointsMatch EffectiveMatch => _selected.Length == 0 ? StatisticsRequiredPointsMatch.All : Match;
 
     public void Clear() => _selected = [];
 
@@ -27,8 +34,8 @@ public sealed class StatisticsRequiredPointsDraft(StatisticsRequiredCoursePoints
     public StatisticsRequiredCoursePoints? Replacement(Guid? layoutId)
     {
         var effectiveLayout = _selected.Length == 0 ? null : layoutId;
-        return effectiveLayout == _savedLayout && _selected.SequenceEqual(_savedPoints)
-            ? null : new(effectiveLayout, _selected.ToArray());
+        return effectiveLayout == _savedLayout && _selected.SequenceEqual(_savedPoints) && EffectiveMatch == _savedMatch
+            ? null : new(effectiveLayout, _selected.ToArray()) { Match = EffectiveMatch };
     }
 
     public bool MatchesPath(Guid? layoutId, IReadOnlyList<CoursePointView>? path) =>

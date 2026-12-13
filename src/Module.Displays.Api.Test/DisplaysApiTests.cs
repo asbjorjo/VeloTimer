@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -74,6 +75,38 @@ public sealed class DisplaysApiTests(PostgresFixture database) : IClassFixture<P
 
         using var admin = Client(factory, Admin);
         Assert.Single(await Read<List<DisplaySummaryDTO>>(await admin.GetAsync(DisplayRoutes.Administration), HttpStatusCode.OK));
+    }
+
+    [PostgresFact]
+    public async Task BarStylesRoundTripAndRowsWithoutThemReadAsStandard()
+    {
+        await database.ResetAsync();
+        using var factory = new DisplaysApiFactory(database);
+        using var client = Client(factory, Admin);
+        var draft = Draft();
+        var created = await Create(client, draft with
+        {
+            Header = draft.Header with { Style = DisplayBarStyle.Light }, Footer = draft.Footer with { Style = DisplayBarStyle.Dark }
+        });
+        Assert.Equal(DisplayBarStyle.Light, created.Display.Header.Style);
+        Assert.Equal(DisplayBarStyle.Dark, created.Display.Footer.Style);
+        var fetched = await Read<DisplayAdministrationDTO>(await client.GetAsync(DisplayRoutes.DisplayPath(created.Id)), HttpStatusCode.OK);
+        Assert.Equal(DisplayBarStyle.Light, fetched.Display.Header.Style);
+        Assert.Equal(DisplayBarStyle.Dark, fetched.Display.Footer.Style);
+
+        // A row saved before the setting existed has no style in its JSON columns.
+        await using (var db = database.CreateContext())
+            await db.Database.ExecuteSqlRawAsync(
+                "UPDATE displays.display SET header = header::jsonb - 'Style', footer = footer::jsonb - 'Style'");
+        await using (var db = database.CreateContext())
+        {
+            var row = await db.Displays.SingleAsync();
+            Assert.Null(row.Header.Style);
+            Assert.Null(row.Footer.Style);
+        }
+        var legacy = await Read<DisplayAdministrationDTO>(await client.GetAsync(DisplayRoutes.DisplayPath(created.Id)), HttpStatusCode.OK);
+        Assert.Equal(DisplayBarStyle.Standard, legacy.Display.Header.Style);
+        Assert.Equal(DisplayBarStyle.Standard, legacy.Display.Footer.Style);
     }
 
     [PostgresFact]

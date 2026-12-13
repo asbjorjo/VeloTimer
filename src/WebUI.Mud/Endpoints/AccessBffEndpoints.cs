@@ -10,7 +10,7 @@ namespace VeloTime.WebUI.Mud.Endpoints;
 
 /// <summary>
 /// Access management for WebAssembly rendering (docs/access-control-plan.md): <c>/api/admin/access</c> needs the
-/// <c>Access.Admin</c> policy (the Access API checks each object) and serves grants, invites and the audit list; <c>/api/access</c> serves any signed-in user their
+/// <c>Access.Admin</c> policy (the Access API checks each object) and serves grants (direct, to a user picked from <c>/users</c>), invites and the audit list; <c>/api/access</c> serves any signed-in user their
 /// snapshot, own grants, invites to accept, and their coaches, coach invites and coach history (<c>/me/coaches</c>, <c>/me/coach-invites</c>, <c>/me/coach-history</c>). Cookie-authenticated, antiforgery on writes, never cached.
 /// </summary>
 internal static class AccessBffEndpoints
@@ -28,11 +28,20 @@ internal static class AccessBffEndpoints
         admin.AddEndpointFilter(Guard);
         admin.MapGet("/grants", (string? objectType, Guid? objectId, bool? includeRevoked, IAccessAdministrationService service, CancellationToken ct) =>
             service.ListGrantsAsync(objectType ?? AccessObjectTypes.Platform, objectId, includeRevoked == true, ct));
-        admin.MapPost("/grants", async (GrantAccessByEmailRequest body, IAccessAdministrationService service, CancellationToken ct) =>
+        admin.MapPost("/grants", async (GrantAccessRequest body, IAccessAdministrationService service, CancellationToken ct) =>
         {
-            var created = await service.GrantByEmailAsync(body, ct);
+            var created = await service.GrantAsync(body, ct);
             return Results.Created($"{AdminRoot}/grants/{created.Grant.Id}", created);
         });
+        // A platform admin coaching a rider without an invite (testing); Access refuses everyone else.
+        admin.MapPost("/coached-riders", async (CoachRiderRequest body, IAccessAdministrationService service, CancellationToken ct) =>
+        {
+            var created = await service.CoachRiderAsync(body, ct);
+            return Results.Created($"{UserRoot}/grants/{created.Id}", created);
+        });
+        // People to grant to: names only, never emails (the service checks Access.Admin again for server rendering).
+        admin.MapGet("/users", (string? query, int? offset, IAccessAdministrationService service, CancellationToken ct) =>
+            service.SearchUsersAsync(query ?? "", offset ?? 0, ct));
         admin.MapGet("/audit", (string? objectType, Guid? objectId, IAccessAdministrationService service, CancellationToken ct) =>
             service.ListAuditAsync(objectType ?? AccessObjectTypes.Platform, objectId, ct));
         admin.MapGet("/invites", (string? objectType, Guid? objectId, IAccessAdministrationService service, CancellationToken ct) =>
@@ -64,6 +73,12 @@ internal static class AccessBffEndpoints
         });
         // Coach access on the caller's own rider object (phase 3). Access lets only the rider manage these.
         user.MapGet("/me/coaches", (IAccessAdministrationService service, CancellationToken ct) => service.MyCoachesAsync(ct));
+        // Adds an existing account as the caller's coach by exact email (the coach does not need to accept).
+        user.MapPost("/me/coaches", async (AddCoachByEmailRequest body, IAccessAdministrationService service, CancellationToken ct) =>
+        {
+            var created = await service.AddCoachByEmailAsync(body, ct);
+            return Results.Created($"{UserRoot}/me/coaches/{created.Id}", created);
+        });
         user.MapDelete("/me/coaches/{id:guid}", async (Guid id, IAccessAdministrationService service, CancellationToken ct) =>
         {
             await service.RevokeCoachAsync(id, ct);
@@ -82,6 +97,18 @@ internal static class AccessBffEndpoints
         });
         // The history of the caller's own rider object only; the object never comes from the request.
         user.MapGet("/me/coach-history", (IAccessAdministrationService service, CancellationToken ct) => service.MyCoachHistoryAsync(ct));
+        // Personal access tokens: always the caller's own (the Access API keys them to the token's user).
+        user.MapGet("/me/tokens", (IAccessAdministrationService service, CancellationToken ct) => service.MyTokensAsync(ct));
+        user.MapPost("/me/tokens", async (CreatePersonalTokenRequest body, IAccessAdministrationService service, CancellationToken ct) =>
+        {
+            var created = await service.CreateTokenAsync(body, ct);
+            return Results.Created($"{UserRoot}/me/tokens/{created.Token.Id}", created);
+        });
+        user.MapDelete("/me/tokens/{id:guid}", async (Guid id, IAccessAdministrationService service, CancellationToken ct) =>
+        {
+            await service.RevokeTokenAsync(id, ct);
+            return Results.NoContent();
+        });
         user.MapPost("/invites/preview", (AccessInviteTokenRequest body, IAccessAdministrationService service, CancellationToken ct) =>
             service.PreviewInviteAsync(body.Token, ct));
         user.MapPost("/invites/accept", (AccessInviteTokenRequest body, IAccessAdministrationService service, CancellationToken ct) =>

@@ -1,1 +1,5 @@
 {{ include "velotime.deployment" . }}
+{{- with include "velotime.azureIdentity.serviceAccount" . }}
+---
+{{ . | trim }}
+{{- end }}

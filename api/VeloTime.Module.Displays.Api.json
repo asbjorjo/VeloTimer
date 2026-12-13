@@ -1255,6 +1255,19 @@
           "isPreview": {
             "type": "boolean",
             "default": false
+          },
+          "isInactive": {
+            "type": "boolean",
+            "default": false
+          },
+          "notices": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DisplayNoticeDTO"
+            }
           }
         }
       },
@@ -1270,6 +1283,12 @@
             "format": "uuid"
           },
           "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sport": {
             "type": [
               "null",
               "string"
@@ -1562,6 +1581,19 @@
           "showVeloTimeMark": {
             "type": "boolean",
             "default": true
+          },
+          "style": {
+            "enum": [
+              "standard",
+              "light",
+              "dark"
+            ],
+            "type": "string",
+            "default": "standard"
+          },
+          "showNotices": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -1608,6 +1640,15 @@
           "showClock": {
             "type": "boolean",
             "default": false
+          },
+          "style": {
+            "enum": [
+              "standard",
+              "light",
+              "dark"
+            ],
+            "type": "string",
+            "default": "standard"
           }
         }
       },
@@ -1633,6 +1674,28 @@
           "fill"
         ],
         "type": "string"
+      },
+      "DisplayIntermediateTimeDTO": {
+        "required": [
+          "distanceMetres",
+          "elapsed"
+        ],
+        "type": "object",
+        "properties": {
+          "distanceMetres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "elapsed": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          }
+        }
       },
       "DisplayLanguage": {
         "enum": [
@@ -1705,6 +1768,10 @@
               "string"
             ],
             "format": "double"
+          },
+          "isBirthday": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -1762,6 +1829,20 @@
           },
           "isNew": {
             "type": "boolean"
+          },
+          "isBirthday": {
+            "type": "boolean",
+            "default": false
+          },
+          "isBestOfDay": {
+            "type": "boolean",
+            "default": false
+          },
+          "intermediates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayIntermediateTimeDTO"
+            }
           }
         }
       },
@@ -1834,8 +1915,44 @@
           "timeEndUtc": {
             "type": "string",
             "format": "date-time"
+          },
+          "isBirthday": {
+            "type": "boolean",
+            "default": false
           }
         }
+      },
+      "DisplayNoticeDTO": {
+        "required": [
+          "id",
+          "severity",
+          "title",
+          "body"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/DisplayNoticeSeverity"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          }
+        }
+      },
+      "DisplayNoticeSeverity": {
+        "enum": [
+          "info",
+          "warning",
+          "error"
+        ],
+        "type": "string"
       },
       "DisplayPageDTO": {
         "required": [
@@ -2030,6 +2147,34 @@
               "string"
             ],
             "format": "int32"
+          },
+          "threshold": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayThresholdDTO"
+              }
+            ]
+          },
+          "hideTitle": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "excludeDernyPaced": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "hideBestOfDay": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -2225,6 +2370,33 @@
           "dark"
         ],
         "type": "string"
+      },
+      "DisplayThresholdDirection": {
+        "enum": [
+          "better",
+          "worse"
+        ],
+        "type": "string"
+      },
+      "DisplayThresholdDTO": {
+        "required": [
+          "direction",
+          "seconds"
+        ],
+        "type": "object",
+        "properties": {
+          "direction": {
+            "$ref": "#/components/schemas/DisplayThresholdDirection"
+          },
+          "seconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
       },
       "DuplicateDisplayRequest": {
         "required": [

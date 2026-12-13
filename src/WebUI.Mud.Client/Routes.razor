@@ -1,4 +1,5 @@
 <CascadingValue Name="InitialDarkMode" Value="InitialDarkMode" IsFixed="true">
+<CascadingValue Value="_site" IsFixed="true">
 <Router AppAssembly="typeof(Program).Assembly">
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
@@ -17,7 +18,13 @@
     </Found>
 </Router>
 </CascadingValue>
+</CascadingValue>
 
 @code {
     [Parameter] public bool InitialDarkMode { get; set; }
+    [Parameter] public VeloTime.Module.Facilities.Interface.Sports.SportType Sport { get; set; } = VeloTime.Module.Facilities.Interface.Sports.SportProfiles.DefaultSport;
+    [Parameter] public VeloTime.Module.Facilities.Interface.Sports.SportType HostSport { get; set; } = VeloTime.Module.Facilities.Interface.Sports.SportProfiles.DefaultSport;
+    private SiteSport _site = SiteSport.Default;
+
+    protected override void OnParametersSet() => _site = new SiteSport(Sport, HostSport);
 }

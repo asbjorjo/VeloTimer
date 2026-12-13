@@ -18,21 +18,26 @@ internal sealed class StatisticsConfigurationSnapshot
     public Guid? CoursePointEnd { get; set; }
     public Guid? ParentConfigId { get; set; }
     public int? Repetitions { get; set; }
+    public bool? SetBestOnly { get; set; }
     public TimeSpan? MinDuration { get; set; }
     public TimeSpan? MaxDuration { get; set; }
     public bool HasRequiredCoursePoints { get; set; }
     public Guid? RequiredCourseLayoutId { get; set; }
     public Guid[]? RequiredCoursePointIds { get; set; }
+    public Contracts.StatisticsRequiredPointsMatch RequiredCoursePointsMatch { get; set; }
+    public Guid[]? IntermediateCoursePointIds { get; set; }
 
     public static StatisticsConfigurationSnapshot From(Contracts.StatisticsConfigurationDTO config) => new()
     {
         Id = config.Id, StatisticsItemId = config.StatisticsItemId, Type = config.Type,
         CoursePointStart = config.CoursePointStart, CoursePointEnd = config.CoursePointEnd,
-        ParentConfigId = config.ParentConfigId, Repetitions = config.Repetitions,
+        ParentConfigId = config.ParentConfigId, Repetitions = config.Repetitions, SetBestOnly = config.SetBestOnly,
         MinDuration = config.MinDuration, MaxDuration = config.MaxDuration,
         HasRequiredCoursePoints = config.RequiredCoursePoints is not null,
         RequiredCourseLayoutId = config.RequiredCoursePoints?.CourseLayoutId,
-        RequiredCoursePointIds = config.RequiredCoursePoints?.CoursePointIds?.ToArray()
+        RequiredCoursePointIds = config.RequiredCoursePoints?.CoursePointIds?.ToArray(),
+        RequiredCoursePointsMatch = config.RequiredCoursePoints?.Match ?? Contracts.StatisticsRequiredPointsMatch.All,
+        IntermediateCoursePointIds = config.IntermediateCoursePointIds?.ToArray()
     };
 
     public Contracts.StatisticsConfigurationDTO ToContract()
@@ -43,8 +48,10 @@ internal sealed class StatisticsConfigurationSnapshot
             MinDuration, MaxDuration)
         {
             RequiredCoursePoints = HasRequiredCoursePoints
-                ? new(RequiredCourseLayoutId, RequiredCoursePointIds!.ToArray())
-                : null
+                ? new(RequiredCourseLayoutId, RequiredCoursePointIds!.ToArray()) { Match = RequiredCoursePointsMatch }
+                : null,
+            SetBestOnly = SetBestOnly,
+            IntermediateCoursePointIds = IntermediateCoursePointIds?.ToArray()
         };
     }
 }

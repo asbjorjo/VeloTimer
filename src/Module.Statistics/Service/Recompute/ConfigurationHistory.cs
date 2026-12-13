@@ -1,4 +1,5 @@
 using VeloTime.Module.Facilities.Interface.Course;
+using VeloTime.Module.Facilities.Interface.Sports;
 
 namespace VeloTime.Module.Statistics.Service.Recompute;
 
@@ -78,6 +79,20 @@ public sealed class FacilityCourseHistory
     public Guid FacilityId { get; init; }
     public List<CourseLayoutVersion> Layouts { get; init; } = [];
     public List<TimingAssociationVersion> Associations { get; init; } = [];
+    /// <summary>The facility's sport over time (docs/multi-sport-plan.md); time none covers is <see cref="SportProfiles.DefaultSport"/>.</summary>
+    public List<SportVersion> Sports { get; init; } = [];
+
+    /// <summary>The sport the facility ran at <paramref name="instant"/> and its settings then.</summary>
+    public SportSettings SportAt(DateTime instant)
+    {
+        var version = Sports.FirstOrDefault(sport => sport.Contains(instant));
+        return SportSettings.Of(version?.Sport ?? SportProfiles.DefaultSport, version?.SessionGap);
+    }
+
+    /// <summary>The longest session gap the facility ever uses, which bounds how far a recompute must look for neighbours.</summary>
+    public TimeSpan LongestSessionGap() =>
+        Sports.Select(sport => SportSettings.Of(sport.Sport, sport.SessionGap).SessionGap)
+            .Append(SportProfiles.For(SportProfiles.DefaultSport).SessionGap).Max();
 
     /// <summary>The course point a timing point is associated with at <paramref name="instant"/>, if exactly one.</summary>
     public Guid? ResolveCoursePoint(Guid timingPointId, DateTime instant)
@@ -98,6 +113,23 @@ public sealed class FacilityCourseHistory
     /// </summary>
     public CourseDistanceResult? ResolveDistance(Guid start, Guid end, DateTime instant) =>
         CourseDistanceRules.Resolve(Layouts.Select(layout => layout.GeometryAt(instant)).OfType<CourseLayoutGeometry>(), start, end);
+}
+
+/// <summary>A facility's sport over [ValidFromUtc, ValidToUtc); null is unbounded. Unset overrides use the sport's defaults.</summary>
+public sealed class SportVersion : EffectiveVersion
+{
+    public SportType Sport { get; init; }
+    public TimeSpan? SessionGap { get; init; }
+}
+
+/// <summary>What a sport decides in the recompute: the session gap, and whether derny pacing applies.</summary>
+public sealed record SportSettings(SportType Sport, TimeSpan SessionGap, bool DernyPacing)
+{
+    public static SportSettings Of(SportType sport, TimeSpan? sessionGap = null)
+    {
+        var profile = SportProfiles.For(sport);
+        return new(sport, sessionGap ?? profile.SessionGap, profile.DernyPacing);
+    }
 }
 
 /// <summary>An installation's facility over [ValidFromUtc, ValidToUtc); null is unbounded.</summary>

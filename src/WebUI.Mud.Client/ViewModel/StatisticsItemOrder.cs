@@ -11,7 +11,9 @@ namespace VeloTime.WebUI.Mud.Client.ViewModel;
 /// </summary>
 public static partial class StatisticsItemOrder
 {
-    private static readonly string LapName = HallOfFameQuery.ItemName("lap");
+    // Ordering only: lists without a distance mode fall back to the conventional item name. Lap semantics (totals, Hall
+    // of Fame) come from each facility's layout in Statistics.
+    private const string LapName = "Lap";
 
     public static bool IsLap(string? name) => string.Equals(name?.Trim(), LapName, StringComparison.OrdinalIgnoreCase);
 

@@ -3,7 +3,7 @@
   "type": "object",
   "properties": {
     "existingSecret": { "type": "string" },
-    "replicaCount": { "type": "integer", "maximum": 1 },
+    "replicaCount": { "type": "integer", "minimum": 1 },
     "strava": {
       "type": "object",
       "properties": {

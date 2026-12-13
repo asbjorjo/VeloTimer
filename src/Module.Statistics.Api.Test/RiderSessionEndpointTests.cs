@@ -1,3 +1,4 @@
+using VeloTime.Module.Facilities.Interface.Sports;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,7 +20,7 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
     private readonly StatisticsItem flying = new() { Id = Guid.NewGuid(), Name = "Flying 200 m", Distance = 200 };
     private readonly RidingSession today = Session(Rider, Now.AddHours(-2), 3);
     private readonly RidingSession warmUp = Session(Rider, Now.AddHours(-1), 0);
-    private readonly RidingSession lastWeek = Session(Rider, Now.AddDays(-7), 1);
+    private readonly RidingSession lastWeek = WithSport(Session(Rider, Now.AddDays(-7), 1), SportType.LongTrackSkating);
     private readonly RidingSession someoneElse = Session(Other, Now.AddHours(-3), 2);
     private readonly List<StatisticsEntry> entries = [];
 
@@ -40,13 +41,16 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         Assert.Equal(TimeSpan.FromMinutes(40), first.TimeOnTrack);
         Assert.Equal(1000d / 120, first.AverageSpeed!.Value, 9);
         Assert.Equal(16.5, first.MaxSpeed);
+        Assert.Equal(["TrackCycling", "LongTrackSkating"], page.Sessions.Select(s => s.Sport));
 
         var paged = (await client.GetFromJsonAsync<RiderSessionsPageDTO>($"{Root}?pageSize=1"))!;
         Assert.Equal(today.Id, Assert.Single(paged.Sessions).Id);
         Assert.Equal(1, paged.NextOffset);
         var since = Uri.EscapeDataString(Now.AddDays(-1).ToString("O"));
         Assert.Equal(today.Id, Assert.Single((await client.GetFromJsonAsync<RiderSessionsPageDTO>($"{Root}?from={since}"))!.Sessions).Id);
-        Assert.Empty((await client.GetFromJsonAsync<RiderSessionsPageDTO>($"{Root}?facilityId={Guid.NewGuid()}"))!.Sessions);
+        var empty = Guid.NewGuid();
+        factory.Visibility.WebsiteUntil[empty] = DateTimeOffset.UtcNow.AddDays(1);
+        Assert.Empty((await client.GetFromJsonAsync<RiderSessionsPageDTO>($"{Root}?facilityId={empty}"))!.Sessions);
     }
 
     [Fact]
@@ -130,6 +134,50 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         Assert.False(samples.Truncated);
         Assert.Equal([12.5, 16.5], samples.Samples.Select(s => s.Speed), (a, b) => Math.Abs(a - b) < 1e-9);
         Assert.All(samples.Samples, s => Assert.Equal(250, s.ClosedLoopDistanceMetres));
+    }
+
+    [Fact]
+    public async Task RecentFacilities_ListOwnFacilitiesFromTheLast30DaysMostRecentFirst()
+    {
+        var now = DateTime.UtcNow;
+        var near = Guid.NewGuid();
+        var nearer = Guid.NewGuid();
+        var old = Guid.NewGuid();
+        var hidden = Guid.NewGuid();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            storage.AddRange(
+                At(Session(Rider, now.AddDays(-10), 1), near),
+                At(Session(Rider, now.AddDays(-3), 1), nearer),
+                At(Session(Rider, now.AddDays(-20), 1), nearer),
+                At(Session(Rider, now.AddDays(-40), 1), old),
+                At(Session(Rider, now.AddDays(-1), 1), hidden),
+                At(Session(Other, now.AddHours(-1), 1), Guid.NewGuid()));
+            await storage.SaveChangesAsync();
+        }
+        factory.Visibility.Hide(hidden);
+        using var client = RiderClient();
+
+        var recent = (await client.GetFromJsonAsync<RiderRecentFacilitiesDTO>("/api/statistics/me/recent-facilities"))!;
+
+        Assert.Equal([nearer, near], recent.FacilityIds);
+        Assert.Equal(30, recent.Days);
+        using var anonymous = factory.CreateClient();
+        anonymous.DefaultRequestHeaders.Add("X-Test-Anonymous", "true");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/statistics/me/recent-facilities")).StatusCode);
+    }
+
+    private static RidingSession WithSport(RidingSession session, SportType sport)
+    {
+        session.SportType = sport;
+        return session;
+    }
+
+    private static RidingSession At(RidingSession session, Guid facility)
+    {
+        session.FacilityId = facility;
+        return session;
     }
 
     [Fact]
@@ -306,16 +354,19 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         StatsProfile profile, DateTime end, double seconds, bool valid = true) => new()
     {
         Id = Guid.NewGuid(), StatisticsItem = item, StatisticsItemConfig = config, StatsProfile = profile,
-        TransponderId = session.TransponderId, FacilityId = session.FacilityId, SessionId = session.Id,
+        TransponderId = session.TransponderId, Facility = new() { Id = session.FacilityId }, SessionId = session.Id,
         TimeStart = end.AddSeconds(-seconds), TimeEnd = end, Duration = TimeSpan.FromSeconds(seconds),
         Speed = item.Distance / seconds, DistanceMetres = item.Distance, IsValid = valid,
-        InvalidReason = valid ? null : StatisticsEntryInvalidReason.ManuallyInvalidated
+        InvalidReason = valid ? null : StatisticsEntryInvalidReason.ManuallyInvalidated,
+        // PostgreSQL's ck_statistics_entry_validity requires who and when for manual invalidation.
+        ManualInvalidationChangedByUserId = valid ? null : Guid.NewGuid(),
+        ManualInvalidationChangedAtUtc = valid ? null : new DateTimeOffset(end, TimeSpan.Zero)
     };
 
     private static Sample Sample(RidingSession session, DateTime start, double seconds, double metres) => new()
     {
         Id = Guid.NewGuid(), StartPassingId = Guid.NewGuid(), EndPassingId = Guid.NewGuid(), SessionId = session.Id,
-        TransponderId = session.TransponderId, FacilityId = session.FacilityId, CoursePointStartId = Guid.NewGuid(),
+        TransponderId = session.TransponderId, CoursePointStartId = Guid.NewGuid(),
         CoursePointEndId = Guid.NewGuid(), TimeStart = start, TimeEnd = start.AddSeconds(seconds),
         Duration = TimeSpan.FromSeconds(seconds), Distance = metres, Speed = metres / seconds, ClosedLoopDistanceMetres = 250
     };

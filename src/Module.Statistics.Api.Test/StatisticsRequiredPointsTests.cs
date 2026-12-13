@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -136,8 +137,11 @@ public sealed class StatisticsRequiredPointsTests : IAsyncLifetime
             var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
             storage.Add(new StatisticsEntry
             {
-                Id = Guid.NewGuid(), StatisticsItemId = itemId, StatisticsItemConfigId = resultConfigId,
-                TransponderId = Guid.NewGuid(), FacilityId = layouts.Layout!.FacilityId,
+                Id = Guid.NewGuid(),
+                StatisticsItemKey = await storage.Set<StatisticsItem>().Where(i => i.Id == itemId).Select(i => i.Key).SingleAsync(),
+                StatisticsItemConfigKey = await storage.Set<StatisticsItemConfig>().Where(c => c.Id == resultConfigId)
+                    .Select(c => c.Key).SingleAsync(),
+                TransponderId = Guid.NewGuid(), Facility = new() { Id = layouts.Layout!.FacilityId },
                 TimeStart = DateTime.UtcNow.AddMinutes(-1), TimeEnd = DateTime.UtcNow,
                 Duration = TimeSpan.FromMinutes(1), Speed = 250d / 60
             });
@@ -157,6 +161,56 @@ public sealed class StatisticsRequiredPointsTests : IAsyncLifetime
         Assert.Null(versions[^1].ValidToUtc);
         Assert.Equal(layouts.Id, versions[^1].RequiredCoursePoints!.CourseLayoutId);
         for (var i = 1; i < versions.Count; i++) Assert.Equal(versions[i - 1].ValidToUtc, versions[i].ValidFromUtc);
+    }
+
+    [Fact]
+    public async Task AnyMatch_RoundTripsIsPreservedAndChangesEveryVersionWithoutAnEffectiveDate()
+    {
+        var request = Request(points[1], points[3]) with
+        {
+            RequiredCoursePoints = new(layouts.Id, [points[1], points[3]]) { Match = StatisticsRequiredPointsMatch.Any }
+        };
+        var config = await Create(request);
+        Assert.Equal(StatisticsRequiredPointsMatch.Any, config.RequiredCoursePoints!.Match);
+        var listed = await client.GetFromJsonAsync<List<StatisticsConfigurationDTO>>(Root);
+        Assert.Equal(StatisticsRequiredPointsMatch.Any, Assert.Single(listed!).RequiredCoursePoints!.Match);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var service = scope.ServiceProvider.GetRequiredService<StatisticsService>();
+            Assert.Equal(StatisticsRequiredPointsMatch.Any,
+                Assert.Single(await service.GetStatisticsItemConfigByEndCoursePoint(points[^1])).RequiredCoursePointsMatch);
+        }
+
+        // Omitted requirements preserve the match along with the points.
+        var preserved = await client.PutAsJsonAsync($"{Root}/{config.Id}", request with { RequiredCoursePoints = null, MinDuration = TimeSpan.FromSeconds(1) });
+        Assert.Equal(HttpStatusCode.OK, preserved.StatusCode);
+        Assert.Equal(StatisticsRequiredPointsMatch.Any, (await preserved.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!.RequiredCoursePoints!.Match);
+
+        // Changing only the match is a course-point change: without an effective date it applies to all history.
+        var all = await client.PutAsJsonAsync($"{Root}/{config.Id}", Request(points[1], points[3]));
+        Assert.Equal(HttpStatusCode.OK, all.StatusCode);
+        Assert.Equal(StatisticsRequiredPointsMatch.All, (await all.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!.RequiredCoursePoints!.Match);
+        var versions = (await client.GetFromJsonAsync<List<StatisticsConfigurationVersionDTO>>($"{Root}/{config.Id}/versions"))!;
+        Assert.All(versions, version => Assert.Equal(StatisticsRequiredPointsMatch.All, version.RequiredCoursePoints!.Match));
+
+        // A match on cleared requirements is stored as All, so clearing then reselecting starts from All.
+        var cleared = await client.PutAsJsonAsync($"{Root}/{config.Id}", request with
+        {
+            RequiredCoursePoints = new(null, []) { Match = StatisticsRequiredPointsMatch.Any }
+        });
+        Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            Assert.Equal(StatisticsRequiredPointsMatch.All, (await storage.Set<SimpleStatisticsItemConfig>().SingleAsync(c => c.Id == config.Id)).RequiredCoursePointsMatch);
+        }
+
+        var unknown = new
+        {
+            statisticsItemId = itemId, type = 0, coursePointStart = points[0], coursePointEnd = points[^1],
+            requiredCoursePoints = new { courseLayoutId = layouts.Id, coursePointIds = new[] { points[1] }, match = 7 }
+        };
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Root, unknown)).StatusCode);
     }
 
     [Fact]
@@ -214,6 +268,36 @@ public sealed class StatisticsRequiredPointsTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Root, request)).StatusCode);
         SetLayout([points[0], points[1], points[2], points[1], points[4]]);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Root, request)).StatusCode);
+    }
+
+    [Fact]
+    public async Task IntermediatePoints_RoundTripArePreservedClearedAndNeverVersioned()
+    {
+        var mid = Guid.NewGuid();
+        SaveStatisticsConfigurationRequest Plain() => Request() with { RequiredCoursePoints = null };
+        var config = await Create(Plain() with { IntermediateCoursePointIds = [mid, points[^1]] });
+        Assert.Equal(new[] { mid, points[^1] }, config.IntermediateCoursePointIds);
+        var listed = Assert.Single((await client.GetFromJsonAsync<List<StatisticsConfigurationDTO>>(Root))!);
+        Assert.Equal(new[] { mid, points[^1] }, listed.IntermediateCoursePointIds);
+        var versionsBefore = (await client.GetFromJsonAsync<List<StatisticsConfigurationVersionDTO>>($"{Root}/{config.Id}/versions"))!;
+
+        // Omitted preserves; a new list replaces without a new version (display only); an empty list clears.
+        var preserved = await client.PutAsJsonAsync($"{Root}/{config.Id}", Plain());
+        Assert.Equal(new[] { mid, points[^1] }, (await preserved.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!.IntermediateCoursePointIds);
+        var replaced = await client.PutAsJsonAsync($"{Root}/{config.Id}", Plain() with { IntermediateCoursePointIds = [points[2]] });
+        Assert.Equal(HttpStatusCode.OK, replaced.StatusCode);
+        Assert.Equal(new[] { points[2] }, (await replaced.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!.IntermediateCoursePointIds);
+        var versionsAfter = (await client.GetFromJsonAsync<List<StatisticsConfigurationVersionDTO>>($"{Root}/{config.Id}/versions"))!;
+        Assert.Equal(versionsBefore.Select(version => version.Id), versionsAfter.Select(version => version.Id));
+        var cleared = await client.PutAsJsonAsync($"{Root}/{config.Id}", Plain() with { IntermediateCoursePointIds = [] });
+        Assert.Empty((await cleared.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!.IntermediateCoursePointIds!);
+
+        // Duplicates, empty IDs, points at another facility and Multi configurations are rejected.
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"{Root}/{config.Id}", Plain() with { IntermediateCoursePointIds = [mid, mid] })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"{Root}/{config.Id}", Plain() with { IntermediateCoursePointIds = [Guid.Empty] })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Root,
+            new SaveStatisticsConfigurationRequest(itemId, StatisticsConfigurationType.Multi, null, null, config.Id, 2)
+            { IntermediateCoursePointIds = [mid] })).StatusCode);
     }
 
     private sealed class LayoutReferences : ICourseLayoutReferences

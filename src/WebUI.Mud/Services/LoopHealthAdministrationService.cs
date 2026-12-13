@@ -10,8 +10,8 @@ public sealed class LoopHealthAdministrationService(ITimingClient timing) : ILoo
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public Task<Timing.LoopHealthOverview> GetOverviewAsync(CancellationToken cancellationToken = default) =>
-        AdministrationClientCall.Execute(async () => Contract<Timing.LoopHealthOverview>(await timing.GetLoopHealthOverviewAsync(cancellationToken)));
+    public Task<Timing.LoopHealthOverview> GetOverviewAsync(CancellationToken cancellationToken = default, Guid? facilityId = null) =>
+        AdministrationClientCall.Execute(async () => Contract<Timing.LoopHealthOverview>(await timing.GetLoopHealthOverviewAsync(facilityId, cancellationToken)));
 
     public Task<Timing.LoopHealthSeries> GetSeriesAsync(Guid installationId, DateTimeOffset fromUtc, DateTimeOffset toUtc, string bucket,
         IReadOnlyCollection<Guid> timingPointIds, CancellationToken cancellationToken = default) =>

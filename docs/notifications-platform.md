@@ -11,6 +11,7 @@ How the Notifications service is wired and deployed. The design and its decision
 | `module-notifications-api` | Notices, server-stored hides for signed-in readers, admin CRUD. Internal only. | `velotimedb` (schema `notifications`), Keycloak bearer tokens |
 | `module-notifications-migration` | Applies the `notifications` schema migrations, then exits. | `velotimedb` |
 | `frontend` (WebUI BFF) | Browser routes `/api/notifications/*` and `/api/admin/notifications/*`; anonymous and session hides in cookies; prerenders the banner and bell. | Notifications API through service discovery |
+| `module-statistics-processor` (live lane) | Sends transponder battery warnings to one rider with `PUT /api/system/notifications/{id}` ([transponder-battery-warning.md](transponder-battery-warning.md)). | Notifications API through service discovery, `notifications.send` |
 
 There is no Notifications processor, no Service Bus topic or subscription, no SignalR hub and no Data Protection key
 ring for notices. Readers poll the BFF every 2 minutes with an ETag, and refresh at the next start, end or hide
@@ -22,7 +23,7 @@ the shared cache for its own Data Protection keys (sign-in cookies), not for not
 ## AppHost
 
 `module-notifications-api` references `velotimedb` and Keycloak and waits for `module-notifications-migration`.
-`frontend` references the API. Neither has a Service Bus or topology job dependency for notifications.
+`frontend` and `module-statistics-processor` reference the API. Neither has a Service Bus or topology job dependency for notifications.
 
 ## Kubernetes / Helm
 

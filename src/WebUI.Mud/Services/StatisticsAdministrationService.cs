@@ -120,7 +120,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             sample.SpeedMetresPerSecond is { } speed && double.IsFinite(speed) ? speed : null, sample.FacilityId);
     }
 
-    private const string DefinitionsTag = "velotime:webui:statistics-definitions";
+    internal const string DefinitionsTag = "velotime:webui:statistics-definitions";
 
     public Task<Contracts.AdminStatisticsEntriesPageDTO> ListEntriesAsync(Contracts.GetAdminStatisticsEntriesRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
@@ -179,7 +179,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             entry.SpeedMetresPerSecond is { } speed && double.IsFinite(speed) ? speed : null,
             entry.IsValid, entry.InvalidReason is { } reason ? (Contracts.StatisticsEntryInvalidReason)reason : null,
             entry.IsManuallyInvalidated, entry.ManualInvalidationChangedByUserId, entry.ManualInvalidationChangedAtUtc,
-            entry.ManualInvalidationNote, entry.RiderHidden);
+            entry.ManualInvalidationNote, entry.RiderHidden, entry.DernyPaced);
     }
 
     public Task<IReadOnlyList<Contracts.StatisticsItemDTO>> GetItemsAsync(CancellationToken cancellationToken = default) =>
@@ -188,10 +188,24 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
     public Task<IReadOnlyList<Contracts.StatisticsConfigurationDTO>> GetConfigurationsAsync(CancellationToken cancellationToken = default) =>
         GetConfigurationsCoreAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<StatisticsConfigurationView>> GetConfigurationViewsAsync(CancellationToken cancellationToken = default)
+    {
+        var configurations = await GetConfigurationsCoreAsync(cancellationToken);
+        CourseReferenceSnapshot[] references;
+        try { references = await CourseReferenceSnapshot.GetAsync(cache, cancellationToken); }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Names only label configurations: keep the page usable when Facilities is unavailable.
+            logger.LogError(exception, "Statistics configuration course references could not be loaded.");
+            references = [];
+        }
+        return StatisticsConfigurationViews.Resolve(configurations, references);
+    }
+
     private async Task<IReadOnlyList<Contracts.StatisticsItemDTO>> GetItemsCoreAsync(CancellationToken cancellationToken)
     {
         var snapshots = await cache.GetAdminAsync(
-            AccessPolicies.Statistics, "statistics-admin-items", "statistics-item-distance-mode-v2",
+            AccessPolicies.Statistics, "statistics-admin-items", "statistics-item-hall-of-fame-category-v3",
             (IStatisticsClient factoryClient, CancellationToken token) => Execute(async () =>
                 (await factoryClient.ListStatisticsItemsAsync(token)
                     ?? throw new InvalidDataException("The statistics item list is missing."))
@@ -213,6 +227,37 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         return snapshots.Select(snapshot => snapshot.ToContract()).ToArray();
     }
 
+    public Task<IReadOnlyList<Contracts.StatisticsConfigurationVersionDTO>> GetConfigurationVersionsAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
+        var versions = await client.ListStatisticsConfigurationVersionsAsync(id, cancellationToken)
+            ?? throw new InvalidDataException("The statistics configuration versions are missing.");
+        return (IReadOnlyList<Contracts.StatisticsConfigurationVersionDTO>)versions.Select(version => MapVersion(version, id)).ToArray();
+    });
+
+    private static Contracts.StatisticsConfigurationVersionDTO MapVersion(StatisticsConfigurationVersionDTO version, Guid configurationId)
+    {
+        if (version is null || version.Id == Guid.Empty || version.StatisticsItemConfigId != configurationId ||
+            version.StatisticsItemId == Guid.Empty || !Enum.IsDefined((Contracts.StatisticsDistanceMode)version.DistanceMode) ||
+            (version.ValidFromUtc is { } from && version.ValidToUtc is { } to && to <= from))
+            throw new InvalidDataException("The statistics configuration version is invalid.");
+        var required = version.RequiredCoursePoints is { } requirements
+            ? new Contracts.StatisticsRequiredCoursePoints(requirements.CourseLayoutId,
+                requirements.CoursePointIds?.ToArray() ?? throw new InvalidDataException("The statistics configuration version is invalid."))
+            { Match = (Contracts.StatisticsRequiredPointsMatch)requirements.Match }
+            : null;
+        return new Contracts.StatisticsConfigurationVersionDTO(version.Id, version.StatisticsItemConfigId, version.StatisticsItemId,
+            version.ValidFromUtc?.UtcDateTime, version.ValidToUtc?.UtcDateTime, version.Distance,
+            (Contracts.StatisticsDistanceMode)version.DistanceMode,
+            StatisticsDurationTransport.Parse(version.ItemMinDuration), StatisticsDurationTransport.Parse(version.ItemMaxDuration),
+            StatisticsDurationTransport.Parse(version.MinDuration), StatisticsDurationTransport.Parse(version.MaxDuration),
+            version.CoursePointStart, version.CoursePointEnd, required, version.ParentConfigId, version.Repetitions)
+        {
+            SetBestOnly = version.SetBestOnly,
+            CreatedAtUtc = version.CreatedAtUtc?.UtcDateTime
+        };
+    }
+
     public Task SaveItemAsync(Guid? id, Contracts.SaveStatisticsItemRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
@@ -220,8 +265,12 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         {
             Name = request.Name, Description = request.Description, Distance = request.Distance,
             DistanceMode = (int?)request.DistanceMode,
+            HallOfFameCategory = request.HallOfFameCategory,
+            Sport = request.Sport,
             MinDuration = StatisticsDurationTransport.Format(request.MinDuration),
-            MaxDuration = StatisticsDurationTransport.Format(request.MaxDuration)
+            MaxDuration = StatisticsDurationTransport.Format(request.MaxDuration),
+            EffectiveFromUtc = id.HasValue ? Utc(request.EffectiveFromUtc) : null,
+            ApplyToAllHistory = id.HasValue && request.ApplyToAllHistory == true ? true : null
         };
         var response = await cache.WriteAndInvalidateAsync(
             () => id.HasValue ? client.UpdateStatisticsItemAsync(id.Value, body, cancellationToken) : client.CreateStatisticsItemAsync(body, cancellationToken),
@@ -245,13 +294,19 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         {
             StatisticsItemId = request.StatisticsItemId, Type = (int)request.Type, CoursePointStart = request.CoursePointStart,
             CoursePointEnd = request.CoursePointEnd, ParentConfigId = request.ParentConfigId, Repetitions = request.Repetitions,
+            SetBestOnly = request.SetBestOnly,
+            IntermediateCoursePointIds = request.IntermediateCoursePointIds?.ToArray(),
             MinDuration = StatisticsDurationTransport.Format(request.MinDuration),
             MaxDuration = StatisticsDurationTransport.Format(request.MaxDuration),
             RequiredCoursePoints = request.RequiredCoursePoints is { } requirements ? new StatisticsRequiredCoursePoints
             {
                 CourseLayoutId = requirements.CourseLayoutId,
-                CoursePointIds = requirements.CoursePointIds?.ToArray()
-            } : null
+                CoursePointIds = requirements.CoursePointIds?.ToArray(),
+                Match = (int)requirements.Match
+            } : null,
+            ValidFromUtc = id.HasValue ? null : Utc(request.ValidFromUtc),
+            EffectiveFromUtc = id.HasValue ? Utc(request.EffectiveFromUtc) : null,
+            ApplyToAllHistory = id.HasValue && request.ApplyToAllHistory == true ? true : null
         };
         var response = await cache.WriteAndInvalidateAsync(
             () => id.HasValue ? client.UpdateStatisticsConfigurationAsync(id.Value, body, cancellationToken) : client.CreateStatisticsConfigurationAsync(body, cancellationToken),
@@ -270,6 +325,11 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         return true;
     });
 
+    /// <summary>An effective instant as UTC; an unspecified kind is already UTC (the contract's convention).</summary>
+    private static DateTimeOffset? Utc(DateTime? value) => value is { } time
+        ? new DateTimeOffset(time.Kind == DateTimeKind.Local ? time.ToUniversalTime() : DateTime.SpecifyKind(time, DateTimeKind.Utc))
+        : null;
+
     private static Contracts.StatisticsItemDTO Map(StatisticsItemDTO item, Guid? expectedId = null)
     {
         if (item is null || item.Id == Guid.Empty || (expectedId.HasValue && item.Id != expectedId.Value) ||
@@ -279,7 +339,7 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
             throw new InvalidDataException("The statistics item response is invalid.");
         return new(item.Id, item.Name, item.Description, item.Distance,
             StatisticsDurationTransport.Parse(item.MinDuration), StatisticsDurationTransport.Parse(item.MaxDuration))
-        { DistanceMode = (Contracts.StatisticsDistanceMode?)item.DistanceMode };
+        { DistanceMode = (Contracts.StatisticsDistanceMode?)item.DistanceMode, HallOfFameCategory = item.HallOfFameCategory, Sport = item.Sport };
     }
 
     private static Contracts.StatisticsConfigurationDTO Map(StatisticsConfigurationDTO config, Guid? expectedId = null)
@@ -299,7 +359,13 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         return new Contracts.StatisticsConfigurationDTO(config.Id, config.StatisticsItemId, (Contracts.StatisticsConfigurationType)config.Type,
             config.CoursePointStart, config.CoursePointEnd, config.ParentConfigId, config.Repetitions,
             StatisticsDurationTransport.Parse(config.MinDuration), StatisticsDurationTransport.Parse(config.MaxDuration))
-        { RequiredCoursePoints = StatisticsRequiredPointsTransport.Map(config) };
+        {
+            RequiredCoursePoints = StatisticsRequiredPointsTransport.Map(config),
+            SetBestOnly = (Contracts.StatisticsConfigurationType)config.Type == Contracts.StatisticsConfigurationType.Multi
+                ? config.SetBestOnly ?? false : null,
+            IntermediateCoursePointIds = (Contracts.StatisticsConfigurationType)config.Type == Contracts.StatisticsConfigurationType.Simple
+                ? config.IntermediateCoursePointIds?.ToArray() ?? [] : null
+        };
     }
 
     public Task<Contracts.RecomputeOverviewDTO> GetRecomputeOverviewAsync(CancellationToken cancellationToken = default) => Execute(async () =>
@@ -333,13 +399,26 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         }
     });
 
+    public Task<Contracts.DatabaseStorageDTO> GetDatabaseStorageAsync(CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Statistics, cancellationToken);
+        var storage = await client.GetDatabaseStorageAsync(cancellationToken)
+            ?? throw new InvalidDataException("The database storage report is missing.");
+        return new Contracts.DatabaseStorageDTO(storage.DatabaseBytes, (storage.Tables ?? []).Select(table =>
+            new Contracts.DatabaseTableSizeDTO(table.Schema ?? "", table.Table ?? "", table.TotalBytes, table.HeapBytes,
+                table.IndexBytes, table.ToastBytes, table.EstimatedRows,
+                (table.Indexes ?? []).Select(index => new Contracts.DatabaseIndexSizeDTO(index.Name ?? "", index.Bytes)).ToArray()))
+            .ToArray());
+    });
+
     private static Contracts.RecomputeJobDTO MapJob(RecomputeJobDTO? job)
     {
         if (job is null || job.Id == Guid.Empty || !Enum.IsDefined((Contracts.RecomputeJobStatus)job.Status))
             throw new InvalidDataException("The statistics recompute job is invalid.");
-        return new(job.Id, job.FromUtc, job.ToUtc, job.TransponderId, job.InstallationId, job.Note, job.RequestedByUserId,
-            job.CreatedAtUtc, (Contracts.RecomputeJobStatus)job.Status, job.TotalTransponders, job.RemainingTransponders,
-            job.FailingTransponders, job.LastError, job.CompletedAtUtc);
+        return new(job.Id, job.FromUtc, job.ToUtc, job.TransponderId, job.InstallationId, job.FacilityId,
+            (Contracts.RecomputeJobTrigger)job.Trigger, job.CausationId, job.Note, job.RequestedByUserId,
+            job.CreatedAtUtc, (Contracts.RecomputeJobStatus)job.Status, job.TotalTransponders,
+            job.RemainingTransponders, job.FailingTransponders, job.LastError, job.CompletedAtUtc);
     }
 
     private static string? FirstValidationError(string? response)

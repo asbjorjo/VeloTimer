@@ -25,7 +25,13 @@ public sealed class WebUiEndpointAuthorizationTests
         "GET /access-denied", "POST /access-denied",
         "GET /hall-of-fame", "POST /hall-of-fame",
         "GET /results", "POST /results",
+        "GET /results/{FacilityId}/{ItemId}", "POST /results/{FacilityId}/{ItemId}",
         "GET /results/{FacilityId}/{ItemId}/{ConfigurationId}", "POST /results/{FacilityId}/{ItemId}/{ConfigurationId}",
+        // Old rider page paths answer 308 to their place under /me (docs/rider-overview-plan.md "Redirects").
+        "GET /sessions", "GET /sessions/{id:guid}", "GET /personal-bests", "GET /live", "GET /live/squad", "GET /transponders",
+        "GET /transponders/{id:guid}", "GET /profile",
+        // Kubernetes readiness and liveness probes (ServiceDefaults MapDefaultEndpoints), any method.
+        "* /alive", "* /health",
         // The Blazor circuit hub, needed by anonymous pages too.
         "* /_blazor", "* /_blazor/disconnect/", "* /_blazor/initializers/", "* /_blazor/negotiate",
         "GET /_framework/opaque-redirect",
@@ -39,11 +45,13 @@ public sealed class WebUiEndpointAuthorizationTests
         // BFF reads for anonymous pages: antiforgery token, facility and layout pickers, public statistics.
         "GET /api/antiforgery",
         "GET /api/facilities",
+        "GET /api/facilities/visible",
         "GET /api/facilities/{facilityId:guid}/layouts",
         "GET /api/layouts/{layoutId:guid}",
         "GET /api/statistics/activity",
         "GET /api/statistics/best-results",
-        "GET /api/statistics/hall-of-fame",
+        "GET /api/statistics/hall-of-fame", "GET /api/statistics/hall-of-fame/categories",
+        "GET /api/statistics/lap-totals",
         "GET /api/statistics/public/discovery",
         "GET /api/statistics/public/results",
         // Notices: anyone reads the banner and hides a notice (a cookie when signed out, the API when signed in).
@@ -51,6 +59,8 @@ public sealed class WebUiEndpointAuthorizationTests
         "PUT /api/notifications/{id:guid}/hide",
         "DELETE /api/notifications/{id:guid}/hide",
         // Info screens run unattended without a sign-in.
+        "GET /d/{slug}", "GET /d/{slug}/b", "GET /d/{slug}/b/{page:int}",
+        // Earlier screen addresses: redirects to the short ones.
         "GET /display/{slug}", "GET /display/{slug}/basic", "GET /display/{slug}/basic/{page:int}",
         "GET /bff/displays/assets/{id:guid}", "GET /bff/displays/{slug}/content", "GET /bff/displays/{slug}/frame",
         // Strava's push subscription calls the WebUI host unsigned; the Export API behind it can only remove data.

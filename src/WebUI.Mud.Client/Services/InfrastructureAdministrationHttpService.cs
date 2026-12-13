@@ -14,6 +14,19 @@ public sealed class InfrastructureAdministrationHttpService(HttpClient httpClien
         await client.SendAsync<Facilities.FacilityDTO>(id.HasValue ? HttpMethod.Put : HttpMethod.Post, $"api/admin/facilities{Suffix(id)}", request, cancellationToken) ?? throw new HttpRequestException("Missing facility response.");
     public Task DeleteFacilityAsync(Guid id, CancellationToken cancellationToken = default) =>
         client.SendAsync<object>(HttpMethod.Delete, $"api/admin/facilities/{id}", null, cancellationToken);
+    public async Task<Facilities.FacilityVisibilitySnapshot> GetFacilityVisibilityAsync(CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Facilities.FacilityVisibilitySnapshot>(HttpMethod.Get, "api/admin/facilities/visibility", null, cancellationToken) ?? new();
+    public async Task<Facilities.FacilitySubscriptionDTO> GetFacilitySubscriptionAsync(Guid facilityId, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Facilities.FacilitySubscriptionDTO>(HttpMethod.Get, $"api/admin/facilities/{facilityId}/subscription", null, cancellationToken)
+        ?? throw new HttpRequestException("Missing subscription response.");
+    public async Task<Facilities.FacilitySubscriptionDTO> SetFacilitySubscriptionAsync(Guid facilityId, string feature, Facilities.SetFacilitySubscriptionRequest request, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Facilities.FacilitySubscriptionDTO>(HttpMethod.Put, $"api/admin/facilities/{facilityId}/subscription/{Uri.EscapeDataString(feature)}", request, cancellationToken)
+        ?? throw new HttpRequestException("Missing subscription response.");
+    public async Task<IReadOnlyList<Facilities.FacilitySportAssignmentDTO>> GetFacilitySportsAsync(Guid facilityId, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<List<Facilities.FacilitySportAssignmentDTO>>(HttpMethod.Get, $"api/admin/facilities/{facilityId}/sports", null, cancellationToken) ?? [];
+    public async Task<Facilities.SetFacilitySportResponse> SetFacilitySportAsync(Guid facilityId, Facilities.SetFacilitySportRequest request, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Facilities.SetFacilitySportResponse>(HttpMethod.Put, $"api/admin/facilities/{facilityId}/sports", request, cancellationToken)
+        ?? throw new HttpRequestException("Missing sport response.");
     public async Task<Facilities.CourseLayoutDTO> CreateLayoutAsync(Guid facilityId, Facilities.SaveCourseLayoutRequest request, CancellationToken cancellationToken = default) =>
         await client.SendAsync<Facilities.CourseLayoutDTO>(HttpMethod.Post, $"api/admin/facilities/{facilityId}/layouts", request, cancellationToken) ?? throw new HttpRequestException("Missing layout response.");
     public async Task<Facilities.CourseLayoutHistoryDTO> GetLayoutHistoryAsync(Guid facilityId, Guid id, CancellationToken cancellationToken = default) =>
@@ -42,8 +55,22 @@ public sealed class InfrastructureAdministrationHttpService(HttpClient httpClien
         await client.SendAsync<Timing.InstallationDTO>(id.HasValue ? HttpMethod.Put : HttpMethod.Post, $"api/admin/timing/installations{Suffix(id)}", request, cancellationToken) ?? throw new HttpRequestException("Missing installation response.");
     public Task DeleteInstallationAsync(Guid id, CancellationToken cancellationToken = default) =>
         client.SendAsync<object>(HttpMethod.Delete, $"api/admin/timing/installations/{id}", null, cancellationToken);
+    public async Task<Timing.EnrollmentCodeDTO> IssueAgentEnrollmentCodeAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Timing.EnrollmentCodeDTO>(HttpMethod.Post, $"api/admin/timing/installations/{id}/enrollment-code", null, cancellationToken) ?? throw new HttpRequestException("Missing enrollment code response.");
+    public async Task<Timing.InstallationDTO> RevokeAgentAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Timing.InstallationDTO>(HttpMethod.Post, $"api/admin/timing/installations/{id}/revoke", null, cancellationToken) ?? throw new HttpRequestException("Missing installation response.");
+    public async Task<Timing.EnrollmentCodeDTO> ReactivateAgentAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Timing.EnrollmentCodeDTO>(HttpMethod.Post, $"api/admin/timing/installations/{id}/reactivate", null, cancellationToken) ?? throw new HttpRequestException("Missing enrollment code response.");
     public Task RefreshInstallationCapabilitiesAsync(Guid id, CancellationToken cancellationToken = default) =>
         client.SendAsync<object>(HttpMethod.Post, $"api/admin/timing/installations/{id}/capabilities/refresh", null, cancellationToken);
+    public async Task<Timing.AgentConfigurationDTO> GetAgentConfigurationAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Timing.AgentConfigurationDTO>(HttpMethod.Get, $"api/admin/timing/installations/{id}/configuration", null, cancellationToken) ?? throw new HttpRequestException("Missing agent configuration response.");
+    public async Task<Timing.AgentConfigurationVersionDTO> SaveAgentConfigurationAsync(Guid id, Timing.SaveAgentConfigurationRequest request, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Timing.AgentConfigurationVersionDTO>(HttpMethod.Put, $"api/admin/timing/installations/{id}/configuration", request, cancellationToken) ?? throw new HttpRequestException("Missing agent configuration version response.");
+    public async Task<IReadOnlyList<Timing.AgentConfigurationVersionDTO>> GetAgentConfigurationVersionsAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<List<Timing.AgentConfigurationVersionDTO>>(HttpMethod.Get, $"api/admin/timing/installations/{id}/configuration/versions", null, cancellationToken) ?? [];
+    public async Task<IReadOnlyList<string>> GetAgentTypesAsync(CancellationToken cancellationToken = default) =>
+        await client.SendAsync<List<string>>(HttpMethod.Get, "api/admin/timing/agent-types", null, cancellationToken) ?? [];
     public async Task<IReadOnlyList<Timing.PassingReplayRequestDTO>> GetPassingReplaysAsync(Guid installationId, CancellationToken cancellationToken = default) =>
         await client.SendAsync<List<Timing.PassingReplayRequestDTO>>(HttpMethod.Get, $"api/admin/timing/installations/{installationId}/passing-replays", null, cancellationToken) ?? [];
     public async Task<Timing.PassingReplayRequestDTO> RequestPassingReplayAsync(Guid installationId, Timing.CreatePassingReplayRequest request, CancellationToken cancellationToken = default) =>

@@ -77,7 +77,7 @@ public sealed class StatsProfileEnsureTests(StatisticsApiFactory factory) : ICla
     public async Task Ensure_OpenApiDocumentsBothSuccessResponsesWithTheSameProfileShape()
     {
         using var client = Client();
-        using var document = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json"));
+        using var document = JsonDocument.Parse(await client.GetStringAsync(StatisticsOpenApi.DocumentPath));
         var operation = document.RootElement.GetProperty("paths")
             .GetProperty($"{Root}/ensure").GetProperty("post");
         Assert.Equal("EnsureStatsProfile", operation.GetProperty("operationId").GetString());

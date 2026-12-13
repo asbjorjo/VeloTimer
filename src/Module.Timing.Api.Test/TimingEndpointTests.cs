@@ -82,6 +82,36 @@ public sealed partial class TimingEndpointTests(TimingApiFactory factory) : ICla
     }
 
     [Fact]
+    public async Task AgentOnboarding_IssuesCodesRevokesAndReactivates()
+    {
+        using var client = factory.CreateClient();
+        var created = await client.PostAsJsonAsync("/api/timing/admin/installations",
+            new SaveInstallationRequest(null, "onboarding-agent", "MyLaps_P3", "New venue"));
+        var installation = (await created.Content.ReadFromJsonAsync<InstallationDTO>())!;
+        Assert.Equal("Pending", installation.AgentStatus);
+        var root = $"/api/timing/admin/installations/{installation.Id}";
+
+        var code = (await (await client.PostAsync($"{root}/enrollment-code", null)).Content.ReadFromJsonAsync<EnrollmentCodeDTO>())!;
+        Assert.Equal("onboarding-agent", code.AgentId);
+        Assert.StartsWith("VT-", code.Code);
+        var listed = Assert.Single((await client.GetFromJsonAsync<List<InstallationDTO>>("/api/timing/admin/installations"))!,
+            i => i.Id == installation.Id);
+        Assert.Equal(code.ExpiresAtUtc, listed.EnrollmentCodeExpiresAtUtc!.Value, TimeSpan.FromMilliseconds(1));
+
+        var revoked = (await (await client.PostAsync($"{root}/revoke", null)).Content.ReadFromJsonAsync<InstallationDTO>())!;
+        Assert.Equal("Revoked", revoked.AgentStatus);
+        Assert.Null(Assert.Single((await client.GetFromJsonAsync<List<InstallationDTO>>("/api/timing/admin/installations"))!,
+            i => i.Id == installation.Id).EnrollmentCodeExpiresAtUtc);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync($"{root}/enrollment-code", null)).StatusCode);
+
+        var reactivated = await client.PostAsync($"{root}/reactivate", null);
+        Assert.Equal(HttpStatusCode.OK, reactivated.StatusCode);
+        Assert.NotEqual(code.Code, (await reactivated.Content.ReadFromJsonAsync<EnrollmentCodeDTO>())!.Code);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync($"{root}/reactivate", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"/api/timing/admin/installations/{Guid.NewGuid()}/enrollment-code", null)).StatusCode);
+    }
+
+    [Fact]
     public async Task ManagedInstallationsAndPoints_SupportCrudAndBlockDependencies()
     {
         using var client = factory.CreateClient();

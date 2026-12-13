@@ -34,9 +34,76 @@ namespace VeloTime.Platform.Test;
 /// </summary>
 public sealed class DisplaySettingsBrowserHostTests
 {
+    private static readonly DateTimeOffset HarnessSkatingFrom = new DateTimeOffset(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(1);
+    private static readonly VeloTime.Module.Facilities.Interface.Data.FacilitySportAssignmentDTO[] HarnessSports =
+    [
+        new() { Sport = VeloTime.Module.Facilities.Interface.Sports.SportType.TrackCycling, ValidFromUtc = null, ValidToUtc = HarnessSkatingFrom },
+        new() { Sport = VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating, ValidFromUtc = HarnessSkatingFrom, ValidToUtc = null, SessionGap = TimeSpan.FromMinutes(30) }
+    ];
+
     public const string AuthenticationScheme = "BrowserHarness";
     public static readonly Guid UserId = Guid.Parse("0000000a-0000-0000-0000-00000000000a");
     public static readonly Guid OtherOwnerId = Guid.Parse("0000000b-0000-0000-0000-00000000000b");
+    public static readonly Guid PendingInstallationId = Guid.Parse("0000000c-0000-0000-0000-00000000000c");
+    public const string HarnessIssuer = "https://harness.invalid/realms/velotime";
+
+    private static readonly IReadOnlyList<VeloTime.Module.Displays.Interface.Data.DisplayNoticeDTO> HarnessDisplayNotices =
+    [
+        new(Guid.Parse("30000000-0000-0000-0000-000000000006"), VeloTime.Module.Displays.Interface.DisplayNoticeSeverity.Warning,
+            "Pursuit start moved", "The pursuit start line is on the back straight this week."),
+        new(Guid.Parse("30000000-0000-0000-0000-000000000007"), VeloTime.Module.Displays.Interface.DisplayNoticeSeverity.Info,
+            "Open track", "Open track runs until 21:00 tonight."),
+        new(Guid.Parse("30000000-0000-0000-0000-000000000008"), VeloTime.Module.Displays.Interface.DisplayNoticeSeverity.Error,
+            "Timing outage", "Lap times on this screen are delayed."),
+    ];
+
+    /// <summary>One page: newest flying 200 m results with the 100 m intermediate time, beside today's 200 m leaderboard.</summary>
+    private static VeloTime.Module.Displays.Interface.Data.DisplayContentDTO IntermediatesSample(DateTimeOffset now)
+    {
+        string[] names = ["Kari Nordmann", "Ola Nordmann", "Ingrid Haugen", "Magnus Berg", "Sofie Johansen", "Henrik Larsen",
+            "Emma Solberg", "Jonas Andersen", "Nora Kristiansen", "Elias Pedersen", "Sara Nilsen", "Oskar Hansen"];
+        var content = DisplaySamples.Content(now, slug: "sample-intermediates");
+        var rows = names.Select((name, i) =>
+        {
+            var seconds = 11.2 + (i * 7 % 11) * 0.137;
+            return new VeloTime.Module.Displays.Interface.Data.DisplayLatestResultRowDTO(Guid.NewGuid(), name, TimeSpan.FromSeconds(Math.Round(seconds, 3)),
+                200 / seconds, 200, now.AddSeconds(-6 - i * 41), [], i < 2)
+            {
+                Intermediates = [new(100, TimeSpan.FromSeconds(Math.Round(seconds * 0.515, 3)))]
+            };
+        }).ToArray();
+        var first = content.Pages[0];
+        var latest = first.Panels[0];
+        var columns = new[] { VeloTime.Module.Displays.Interface.DisplayResultColumn.Split, VeloTime.Module.Displays.Interface.DisplayResultColumn.Time,
+            VeloTime.Module.Displays.Interface.DisplayResultColumn.Speed, VeloTime.Module.Displays.Interface.DisplayResultColumn.ClockTime };
+        return content with
+        {
+            Pages =
+            [
+                first with
+                {
+                    Panels =
+                    [
+                        latest with { Title = "200 m flying", ItemName = "200m", Settings = latest.Settings with { Rows = 12, Columns = columns },
+                            LatestResults = new(rows) },
+                        first.Panels[1]
+                    ]
+                }
+            ]
+        };
+    }
+
+    private static VeloTime.Module.Displays.Interface.Data.DisplayContentDTO DarkLogoSample(string slug)
+    {
+        var content = DisplaySamples.Content(DateTimeOffset.UtcNow, VeloTime.Module.Displays.Interface.DisplayTheme.Dark, slug: slug);
+        var style = slug == "sample-light-header"
+            ? VeloTime.Module.Displays.Interface.DisplayBarStyle.Light : VeloTime.Module.Displays.Interface.DisplayBarStyle.Standard;
+        return content with
+        {
+            Header = content.Header with { LeftAssetId = DisplaySamples.DarkLogo, Style = style },
+            Footer = content.Footer with { Style = style }
+        };
+    }
 
     [DisplaySettingsBrowserHostFact]
     public async Task HostRealProfileDisplaySettings_ForExternalBrowserControl()
@@ -71,8 +138,14 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddScoped<IStatisticsService, FakeStatisticsService>();
         builder.Services.AddScoped<IFacilityService, FakeFacilityService>();
         builder.Services.AddSingleton<IRiderSessionService, FakeRiderSessionService>();
+        builder.Services.AddSingleton<IRankingProfileService, FakeRankingProfileService>();
+        builder.Services.AddSingleton<IRiderLiveService, FakeRiderLiveService>();
         builder.Services.AddScoped<ITransponderManagementService, FakeTransponderManagementService>();
         builder.Services.AddScoped<ITransponderStatusService, FakeTransponderStatusService>();
+        // The My riding overview composes the fakes above; VELOTIMER_HARNESS_LIVE=1 puts the rider on track now.
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddSingleton(HarnessLiveStatistics(Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_LIVE") == "1"));
+        builder.Services.AddScoped<IRiderOverviewService, VeloTime.WebUI.Mud.Services.RiderOverviewService>();
         builder.Services.AddScoped<IAdminLookupService, FakeAdminLookupService>();
         builder.Services.AddScoped<ITransponderOwnerService, FakeTransponderOwnerService>();
         // MainLayout hosts the notification banner: no active notices in the harness.
@@ -98,6 +171,11 @@ public sealed class DisplaySettingsBrowserHostTests
                     new("New statistics pages", "Your riding sessions now show sets and moving time."),
                     new("Nye statistikksider", "Øktene dine viser nå drag og tid i bevegelse.")),
                     VeloTime.Module.Notifications.Interface.NotificationSeverity.Info, DateTimeOffset.UtcNow.AddDays(-1), null, null),
+                new(Guid.Parse("30000000-0000-0000-0000-000000000006"), 1, new(
+                    new("Pursuit start moved", "The pursuit start line is on the back straight this week while the finish loop is repaired."),
+                    new("Forfølgelsesstart flyttet", "Startstreken for forfølgelse er på bakrettstrekket denne uka mens målsløyfa repareres.")),
+                    VeloTime.Module.Notifications.Interface.NotificationSeverity.Warning, DateTimeOffset.UtcNow.AddHours(-1), null, null,
+                    FacilityId, "Harness Arena"),
             ]), null);
         if (Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_NOTICES") == "1")
         {
@@ -119,6 +197,17 @@ public sealed class DisplaySettingsBrowserHostTests
                     new("Feil i tidtakingen", "Rundetider fra i morges er forsinket.")),
                     VeloTime.Module.Notifications.Interface.NotificationSeverity.Error, new(VeloTime.Module.Notifications.Interface.NotificationAudienceKind.Authenticated),
                     now.AddDays(-3), now.AddDays(-2), now.AddDays(-3), now.AddDays(-2)),
+                new(Guid.Parse("30000000-0000-0000-0000-000000000005"), 1, new(
+                    new("Your transponder", "Your transponder subscription ends next week."),
+                    new("Transponderen din", "Abonnementet på transponderen din går ut neste uke.")),
+                    VeloTime.Module.Notifications.Interface.NotificationSeverity.Info, new(VeloTime.Module.Notifications.Interface.NotificationAudienceKind.User,
+                        RecipientIssuer: HarnessIssuer, RecipientSubject: OtherOwnerId.ToString("D")),
+                    now.AddHours(-1), now.AddDays(3), now.AddHours(-1), now.AddHours(-1)),
+                new(Guid.Parse("30000000-0000-0000-0000-000000000006"), 1, new(
+                    new("Pursuit start moved", "The pursuit start line is on the back straight this week while the finish loop is repaired."),
+                    new("Forfølgelsesstart flyttet", "Startstreken for forfølgelse er på bakrettstrekket denne uka mens målsløyfa repareres.")),
+                    VeloTime.Module.Notifications.Interface.NotificationSeverity.Warning, new(VeloTime.Module.Notifications.Interface.NotificationAudienceKind.Everyone),
+                    now.AddHours(-1), now.AddDays(6), now.AddHours(-1), now.AddHours(-1), FacilityId),
             ]);
         }
 
@@ -126,26 +215,72 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<IInfrastructureAdministrationService>((method, _) => method.Name switch
         {
             nameof(IInfrastructureAdministrationService.GetFacilitiesAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilityDTO>)
-                [new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = FacilityId, Name = "Harness Arena" }],
+            [
+                new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = FacilityId, Name = "Harness Arena", LiveTiming = !LiveTimingOff,
+                    OpeningDate = new DateOnly(2025, 9, 1), Layouts = [Guid.NewGuid(), Guid.NewGuid()] },
+                new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = SecondFacilityId, Name = "Harness Ice Hall",
+                    OpeningDate = new DateOnly(2027, 1, 15), CurrentSport = VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating }
+            ],
+            nameof(IInfrastructureAdministrationService.GetFacilityVisibilityAsync) => new VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot
+            {
+                Facilities = [new() { FacilityId = FacilityId, Website = true }]
+            },
+            nameof(IInfrastructureAdministrationService.GetFacilitySubscriptionAsync) or nameof(IInfrastructureAdministrationService.SetFacilitySubscriptionAsync) =>
+                new VeloTime.Module.Facilities.Interface.Data.FacilitySubscriptionDTO
+                {
+                    FacilityId = FacilityId,
+                    Features =
+                    [
+                        new() { Feature = "website", Active = true, InEffect = true, ValidUntilUtc = DateTimeOffset.UtcNow.Date.AddDays(31), ChangedBy = "Harness Admin", ChangedAtUtc = DateTimeOffset.UtcNow.AddDays(-2), Version = 2 },
+                        new() { Feature = "displays", Version = 0 },
+                    ],
+                    History =
+                    [
+                        new() { Feature = "website", Active = true, ValidUntilUtc = DateTimeOffset.UtcNow.Date.AddDays(31), Note = "One month trial", ChangedBy = "Harness Admin", ChangedAtUtc = DateTimeOffset.UtcNow.AddDays(-2) },
+                        new() { Feature = "website", Active = false, ChangedBy = "Harness Admin", ChangedAtUtc = DateTimeOffset.UtcNow.AddDays(-9) },
+                    ]
+                },
             nameof(IInfrastructureAdministrationService.GetInstallationsAsync) or nameof(IInfrastructureAdministrationService.GetManagedInstallationsAsync) => (IReadOnlyList<InstallationDTO>)
             [
                 new InstallationDTO { AgentId = "x2-finish", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddSeconds(-20), TimingSystem = new() { Name = "MyLaps_X2" } },
                 new InstallationDTO { AgentId = "p3-backstretch", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddMinutes(-25), TimingSystem = new() { Name = "MyLaps_P3" } },
-                new InstallationDTO { AgentId = "velotimer-v1", LastSeen = DateTime.UtcNow.AddDays(-3), TimingSystem = new() { Name = "Unknown" } },
-                new InstallationDTO { AgentId = "dummy", TimingSystem = new() { Name = "Unknown" } }
+                new InstallationDTO { AgentId = "x2-old-venue", LastSeen = DateTime.UtcNow.AddDays(-3), TimingSystem = new() { Name = "Unknown" } },
+                new InstallationDTO { AgentId = "dummy", TimingSystem = new() { Name = "Unknown" } },
+                // Agent onboarding (docs/agent-onboarding-plan.md): one waiting for enrollment, one revoked.
+                new InstallationDTO { Id = PendingInstallationId, AgentId = "p3-new-venue", AgentStatus = "Pending", Description = "New venue",
+                    EnrollmentCodeExpiresAtUtc = DateTime.UtcNow.AddHours(47), TimingSystem = new() { Name = "MyLaps_P3" } },
+                new InstallationDTO { AgentId = "x2-old-hall", AgentStatus = "Revoked", LastSeen = DateTime.UtcNow.AddDays(-40), TimingSystem = new() { Name = "MyLaps_X2" } }
             ],
+            nameof(IInfrastructureAdministrationService.IssueAgentEnrollmentCodeAsync) or nameof(IInfrastructureAdministrationService.ReactivateAgentAsync) =>
+                new EnrollmentCodeDTO { AgentId = "p3-new-venue", Code = "VT-K7Q2M-XB4TD-9RZ3W-HN6PA", ExpiresAtUtc = DateTime.UtcNow.AddHours(48) },
+            nameof(IInfrastructureAdministrationService.RevokeAgentAsync) => new InstallationDTO { Id = PendingInstallationId, AgentId = "p3-new-venue", AgentStatus = "Revoked", TimingSystem = new() { Name = "MyLaps_P3" } },
+            nameof(IInfrastructureAdministrationService.GetPassingReplaysAsync) => (IReadOnlyList<PassingReplayRequestDTO>)[],
+            nameof(IInfrastructureAdministrationService.GetLayoutsAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.CourseLayoutDTO>)[],
+            // Facility sport (docs/multi-sport-plan.md): track cycling until a skating season set from the first of next month.
+            nameof(IInfrastructureAdministrationService.GetFacilitySportsAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilitySportAssignmentDTO>)HarnessSports,
+            nameof(IInfrastructureAdministrationService.SetFacilitySportAsync) => new VeloTime.Module.Facilities.Interface.Data.SetFacilitySportResponse(Guid.NewGuid(), HarnessSports),
             _ => throw new NotSupportedException(method.Name)
         }));
-        builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<IStatisticsAdministrationService>((method, _) => method.Name switch
+        builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<IStatisticsAdministrationService>((method, args) => method.Name switch
         {
             nameof(IStatisticsAdministrationService.GetRecomputeOverviewAsync) => new Stats.RecomputeOverviewDTO(
                 new Stats.RecomputeBacklogDTO(42, 1, 1, DateTimeOffset.UtcNow.AddMinutes(-12), "HttpRequestException: timing unavailable", [], 3, 0, null),
                 [
-                    new(Guid.NewGuid(), DateTimeOffset.UtcNow.AddDays(-1), null, null, null, "After layout fix", null, DateTimeOffset.UtcNow.AddMinutes(-12),
-                        Stats.RecomputeJobStatus.Running, 120, 42, 1, "HttpRequestException: timing unavailable", null),
-                    new(Guid.NewGuid(), null, null, null, null, null, null, DateTimeOffset.UtcNow.AddDays(-2),
-                        Stats.RecomputeJobStatus.Completed, 800, 0, 0, null, DateTimeOffset.UtcNow.AddDays(-2).AddMinutes(30))
+                    new(Guid.NewGuid(), DateTimeOffset.UtcNow.AddMinutes(-3), null, null, null, FacilityId, Stats.RecomputeJobTrigger.CourseConfiguration,
+                        Guid.NewGuid(), null, null, DateTimeOffset.UtcNow.AddMinutes(-3), Stats.RecomputeJobStatus.Running, 541, 520, 0, null, null),
+                    new(Guid.NewGuid(), null, null, Guid.NewGuid(), null, null, Stats.RecomputeJobTrigger.DernyTransponder, null, null, null,
+                        DateTimeOffset.UtcNow.AddMinutes(-5), Stats.RecomputeJobStatus.Completed, 1, 0, 0, null, DateTimeOffset.UtcNow.AddMinutes(-4)),
+                    new(Guid.NewGuid(), DateTimeOffset.UtcNow.AddDays(-1), null, null, null, null, Stats.RecomputeJobTrigger.Admin, null, "After layout fix", null,
+                        DateTimeOffset.UtcNow.AddMinutes(-12), Stats.RecomputeJobStatus.Running, 120, 42, 1, "HttpRequestException: timing unavailable", null),
+                    new(Guid.NewGuid(), null, null, null, null, null, Stats.RecomputeJobTrigger.Migration, null, "MultiSetBestWindows", null,
+                        DateTimeOffset.UtcNow.AddDays(-2), Stats.RecomputeJobStatus.Completed, 800, 0, 0, null, DateTimeOffset.UtcNow.AddDays(-2).AddMinutes(30))
                 ]),
+            // Statistics definitions (/admin/statistics/configurations) with a version history.
+            nameof(IStatisticsAdministrationService.GetItemsAsync) => StatisticsDefinitionSamples.Items,
+            nameof(IStatisticsAdministrationService.GetConfigurationsAsync) => StatisticsDefinitionSamples.Configurations,
+            nameof(IStatisticsAdministrationService.GetConfigurationViewsAsync) => StatisticsDefinitionSamples.ConfigurationViews,
+            nameof(IStatisticsAdministrationService.GetConfigurationVersionsAsync) => StatisticsDefinitionSamples.Versions((Guid)args[0]!),
+            nameof(IStatisticsAdministrationService.SaveItemAsync) or nameof(IStatisticsAdministrationService.SaveConfigurationAsync) => null,
             _ => throw new NotSupportedException(method.Name)
         }));
 
@@ -155,18 +290,29 @@ public sealed class DisplaySettingsBrowserHostTests
             new(Guid.NewGuid(), "MylapsProChip", "106187718", "HT-24422", "Red bike", DateTimeOffset.UtcNow.AddMinutes(-4), 38, 2, 5, 118, 104.6, 41, 36.2, "Harness Rider", false),
             new(Guid.NewGuid(), "MylapsProChip", "106187719", "HT-24423", "", DateTimeOffset.UtcNow.AddHours(-3), 12, 7, 9, 61, 70.4, 12, 15.8, null, true),
             new(Guid.NewGuid(), "MylapsProChip", "106187720", "", "Club spare", DateTimeOffset.UtcNow.AddDays(-2), 4, 0, 0, null, null, null, null, null, false),
+            new(HarnessDerny, "MylapsProChip", "106187721", "HT-24425", "Derny", DateTimeOffset.UtcNow.AddMinutes(-12), 64, 0, 1, 131, 127.2, 44, 43.1, null, false),
         ]));
+        // Derny transponders at the harness facility: the derny above is marked.
+        builder.Services.AddSingleton<IDernyTransponderService>(new FakeDernyTransponderService([HarnessDerny]));
 
         // Coach access (phase 3): My sessions for the user and one coached rider, and Account → Privacy coaches.
         builder.Services.AddSingleton(HarnessCoachAccess());
 
-        // Info screens over a fake Displays API: /display/sample (light, English), /display/sample-dark (dark, Norwegian).
+        // Info screens over a fake Displays API: /d/sample (light, English), /d/sample-dark (dark, Norwegian).
         var displayStart = DateTimeOffset.UtcNow;
         var displays = new DisplaySamples.FakeDisplaysApi(slug => slug switch
         {
             "sample" => DisplaySamples.Content(displayStart),
             "sample-dark" => DisplaySamples.Content(displayStart, VeloTime.Module.Displays.Interface.DisplayTheme.Dark,
                 VeloTime.Module.Displays.Interface.DisplayLanguage.NorwegianBokmal, slug: "sample-dark"),
+            // A dark club logo on the standard (dark) header and on a light header and footer.
+            "sample-dark-logo" or "sample-light-header" => DarkLogoSample(slug),
+            // Facility notices in the footer (in place of the footer text), and with the footer switched off.
+            "sample-notices" => DisplaySamples.Content(displayStart, slug: "sample-notices") with { Notices = HarnessDisplayNotices },
+            "sample-notices-no-footer" => DisplaySamples.Content(displayStart, slug: "sample-notices-no-footer") is var bare
+                ? bare with { Footer = bare.Footer with { Enabled = false }, Notices = HarnessDisplayNotices } : null,
+            // Latest 200 m results with the 100 m intermediate time in the split column.
+            "sample-intermediates" => IntermediatesSample(displayStart),
             _ => null
         });
         builder.Services.AddHttpClient(VeloTime.WebUI.Mud.Displays.DisplayContentReader.ClientName,
@@ -177,6 +323,12 @@ public sealed class DisplaySettingsBrowserHostTests
         var displayAdmin = new FakeDisplaysAdministration();
         displays.ExtraAssets = displayAdmin.AssetBytes;
         builder.Services.AddSingleton<IDisplaysAdministrationService>(displayAdmin);
+        // Admin Overview (/admin): agents and loops at the harness facility, and the facility saved on the account.
+        builder.Services.AddSingleton(HarnessLoopHealth());
+        builder.Services.AddSingleton<IAdminFacilityService, FakeAdminFacilityService>();
+        builder.Services.AddScoped<AdminFacilityChoice>();
+        builder.Services.AddSingleton<IFacilityActivityService, FakeFacilityActivityService>();
+        builder.Services.AddScoped<IFacilityOverviewService, HarnessFacilityOverviewService>();
 
         await using var app = builder.Build();
         var shutdown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -193,6 +345,7 @@ public sealed class DisplaySettingsBrowserHostTests
                 Http.Ok(antiforgery.GetAndStoreTokens(context).RequestToken));
         }
 
+        VeloTime.WebUI.Mud.Endpoints.LegacyRiderRouteEndpoints.MapLegacyRiderRouteEndpoints(app);
         app.MapGet("/__test/ready", () => Http.Json(new { ready = true, deadlineUtc = deadline, webAssemblyHosted = false, renderMode = "InteractiveServer(prerender:false)" }));
         app.MapGet("/__test/evidence", () => Http.Json(store.Evidence()));
         app.MapGet("/__test/time-zones", () => Http.Json(new
@@ -255,14 +408,14 @@ public sealed class DisplaySettingsBrowserHostTests
             {
                 // A coach (VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE=coach) holds no admin permission: probe My sessions instead.
                 var adminProbe = AccessRoles.Find(Environment.GetEnvironmentVariable("VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE")) is { ObjectType: AccessObjectTypes.Rider }
-                    ? "/sessions" : "/admin/displays";
-                foreach (var route in new[] { "/__test/ready", "/profile", "/registrationDates.js", "/_framework/blazor.web.js", "/display/sample", "/_content/VeloTime.Ui.Tokens/display.js", adminProbe })
+                    ? "/me/sessions" : "/admin/displays";
+                foreach (var route in new[] { "/__test/ready", "/me/account", "/registrationDates.js", "/_framework/blazor.web.js", "/d/sample", "/_content/VeloTime.Ui.Tokens/display.js", adminProbe })
                 {
                     using var response = await client.GetAsync(address + route);
                     Assert.True(response.IsSuccessStatusCode, $"{route} returned {(int)response.StatusCode}.");
                 }
             }
-            var ready = $"VELOTIMER_DISPLAY_SETTINGS_BROWSER_READY {address}/profile (deadline {deadline:O})";
+            var ready = $"VELOTIMER_DISPLAY_SETTINGS_BROWSER_READY {address}/me/account (deadline {deadline:O})";
             Console.WriteLine(ready);
             Console.Error.WriteLine(ready);
             await Task.WhenAny(shutdown.Task, Task.Delay(deadline - DateTimeOffset.UtcNow));
@@ -298,8 +451,12 @@ public sealed class DisplaySettingsBrowserHostTests
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
             var culture = Context?.Features.Get<Microsoft.AspNetCore.Localization.IRequestCultureFeature>()?.RequestCulture.UICulture.Name == "nb-NO" ? "nb-NO" : "en";
+            var site = VeloTime.WebUI.Mud.Client.Services.SiteSport.Resolve(
+                Context?.Request.Cookies[VeloTime.WebUI.Mud.Client.Services.SiteSport.Cookie],
+                Context?.Request.Headers[VeloTime.WebUI.Mud.Client.Services.SiteSport.Header].ToString(), null);
             builder.OpenElement(0, "html");
             builder.AddAttribute(1, "lang", culture);
+            builder.AddAttribute(1, "data-vt-sport", site.Skating ? "skating" : "cycling");
             builder.OpenElement(2, "head");
             builder.AddMarkupContent(3, """
                 <meta charset="utf-8"><base href="/"><title>VeloTime display settings harness (TEST ONLY)</title>
@@ -313,6 +470,8 @@ public sealed class DisplaySettingsBrowserHostTests
             builder.CloseElement();
             builder.OpenElement(4, "body");
             builder.OpenComponent<Routes>(5);
+            builder.AddComponentParameter(5, nameof(Routes.Sport), site.Sport);
+            builder.AddComponentParameter(5, nameof(Routes.HostSport), site.HostSport);
             builder.AddComponentRenderMode(new InteractiveServerRenderMode(prerender: false));
             builder.CloseComponent();
             // Test-only language bridge: cookie-backed, same contract as language.js state/select.
@@ -327,6 +486,7 @@ public sealed class DisplaySettingsBrowserHostTests
                   }
                 };
                 </script>
+                <script src="/sport.js"></script>
                 <script src="/_content/MudBlazor/MudBlazor.min.js"></script>
                 <script src="/_framework/blazor.web.js"></script>
                 """);
@@ -338,7 +498,151 @@ public sealed class DisplaySettingsBrowserHostTests
     /// <summary>The rider the harness user coaches with VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE=coach.</summary>
     public static readonly Guid CoachedRiderId = Guid.Parse("0000000c-0000-0000-0000-00000000000c");
 
+    /// <summary>Everyone the coach follows on Squad live: <see cref="CoachedRiderId"/> first, the last one off the track.</summary>
+    public static readonly IReadOnlyList<(Guid Id, string Name)> SquadRiders =
+    [
+        (CoachedRiderId, "Kari Rider"),
+        (Guid.Parse("0000000c-0000-0000-0000-0000000000a1"), "Ola Sprint"),
+        (Guid.Parse("0000000c-0000-0000-0000-0000000000a2"), "Nora Bane"),
+        (Guid.Parse("0000000c-0000-0000-0000-0000000000a3"), "Per Pause"),
+    ];
+
     /// <summary>Account → Privacy: two coaches (one unnamed, one ending), an open invite, and the coached rider.</summary>
+    /// <summary>The Statistics client the overview reads the live session from: on track for 34 minutes, or not riding (204).</summary>
+    private static VeloTime.Module.Statistics.Client.IStatisticsClient HarnessLiveStatistics(bool riding) =>
+        PlatformServiceTests.TestProxy.Create<VeloTime.Module.Statistics.Client.IStatisticsClient>((method, _) =>
+        {
+            if (!riding || method.Name != nameof(VeloTime.Module.Statistics.Client.IStatisticsClient.GetOwnLiveSessionAsync))
+                throw new VeloTime.Module.Statistics.Client.ApiException("No Content", 204, "", new Dictionary<string, IEnumerable<string>>(), null);
+            var now = DateTimeOffset.UtcNow;
+            var lap = Guid.Parse("0000000c-0000-0000-0000-0000000000a1");
+            return new VeloTime.Module.Statistics.Client.RiderLiveSessionDTO
+            {
+                Session = new() { Id = Guid.NewGuid(), FacilityId = FacilityId, TimeStart = now.AddMinutes(-34), TimeEnd = now.AddSeconds(-12),
+                    DistanceMetres = 18_200, MovingTime = "00:31:00", TimeOnTrack = "00:34:00", Items = [], Sport = "TrackCycling" },
+                Samples = [new() { CoursePointStartId = lap, CoursePointEndId = lap, TimeEnd = now.AddSeconds(-12), Duration = "00:00:18.94" }],
+                Entries = [],
+            };
+        });
+
+    private static readonly Guid SecondFacilityId = Guid.Parse("0000000f-0000-0000-0000-000000000002");
+
+    /// <summary>The Overview's agents and loops: an online X2 with a loop flagging weak reads and an idle P3.</summary>
+    private static ILoopHealthAdministrationService HarnessLoopHealth() =>
+        PlatformServiceTests.TestProxy.Create<ILoopHealthAdministrationService>((method, args) =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            IReadOnlyList<double?> trend = [12, 13, 12, 14, 13, 12, 13, 12, 14, 13, 12, 13];
+            LoopHealthCurrent Loop(string id, string name, int passings, int weak = 0, bool synced = true) =>
+                new(Guid.NewGuid(), id, name, now.AddSeconds(-20), 12.5, synced, passings, weak, 0, 0, trend);
+            var installations = new List<LoopHealthInstallation>
+            {
+                new(Guid.NewGuid(), "sola-x2", "X2 decoder", now.AddSeconds(-4),
+                    [Loop("1", "Finish", 412), Loop("2", "200m", 398), Loop("3", "Pursuit A", 205), Loop("4", "Green", 187, weak: 52)],
+                    FacilityId, "Active", "2.4.1", now.AddMinutes(-20), null, AgentHealth.Online),
+                new(Guid.NewGuid(), "sola-p3", "P3 back straight", now.AddMinutes(-42),
+                    [Loop("1", "Pursuit B", 0), Loop("2", "Sprint 100m", 0)],
+                    FacilityId, "Active", "2.4.1", now.AddMinutes(-12), null, AgentHealth.Idle),
+            };
+            return new LoopHealthOverview(now, 3600, args.Length > 1 && args[1] is Guid facility && facility != FacilityId ? [] : installations);
+        });
+
+    /// <summary>
+    /// The Overview's activity: a busy track with evening peaks, busier Saturdays and quiet Fridays, a little quieter in
+    /// the period before. Deterministic, so screenshots are stable for a given day.
+    /// </summary>
+    public sealed class FakeFacilityActivityService : IFacilityActivityService
+    {
+        private static readonly double[] Weekday = [18, 24, 20, 26, 12, 30, 22]; // Monday first
+        private static double HourShare(int hour) => hour is < 6 or > 22 ? 0 : hour switch { >= 17 and <= 20 => 0.14, >= 7 and <= 9 => 0.08, _ => 0.03 };
+
+        public Task<VeloTime.Module.Statistics.Interface.Data.FacilityActivitySeriesDTO> GetSeriesAsync(Guid facilityId, string bucket,
+            int count, string timeZone, CancellationToken cancellationToken = default)
+        {
+            var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
+            var now = DateTimeOffset.UtcNow;
+            var local = TimeZoneInfo.ConvertTime(now, zone).DateTime;
+            DateTime Floor(DateTime t) => bucket switch
+            {
+                "hour" => new DateTime(t.Year, t.Month, t.Day, t.Hour, 0, 0),
+                "week" => t.Date.AddDays(-(((int)t.DayOfWeek + 6) % 7)),
+                _ => t.Date
+            };
+            DateTime Step(DateTime t, int n) => bucket switch { "hour" => t.AddHours(n), "week" => t.AddDays(7 * n), _ => t.AddDays(n) };
+            var current = Floor(local);
+            VeloTime.Module.Statistics.Interface.Data.FacilityActivityBucketDTO Bucket(DateTime start, double factor)
+            {
+                var day = Weekday[((int)start.DayOfWeek + 6) % 7] * (1 + 0.15 * Math.Sin(start.DayOfYear));
+                var riders = bucket switch
+                {
+                    "hour" => day * HourShare(start.Hour) * 2.2,
+                    "week" => Weekday.Sum() * (1 + 0.12 * Math.Sin(start.DayOfYear / 7.0)),
+                    _ => day
+                } * factor;
+                // The current bucket is only partly over.
+                if (start == current) riders *= bucket == "hour" ? 0.6 : bucket == "day" ? Math.Clamp(local.TimeOfDay.TotalHours / 22, 0.1, 1) : 0.7;
+                var whole = (int)Math.Round(riders);
+                var instant = new DateTimeOffset(start, zone.GetUtcOffset(start));
+                return new(instant.ToUniversalTime(), whole, (int)Math.Round(whole * 1.3), whole * 27_500, TimeSpan.FromMinutes(whole * 62));
+            }
+            var buckets = Enumerable.Range(0, count).Select(i => Bucket(Step(current, i - count + 1), 1)).ToList();
+            var previous = Enumerable.Range(0, count).Select(i => Bucket(Step(current, i - 2 * count + 1), 0.88)).ToList();
+            return Task.FromResult(new VeloTime.Module.Statistics.Interface.Data.FacilityActivitySeriesDTO(facilityId, bucket, timeZone,
+                buckets, previous, 7, now.AddSeconds(-25), TimeSpan.FromMinutes(2), now));
+        }
+
+        /// <summary>Two transponders with a low battery, riders on track a minute ago, nothing queued.</summary>
+        public Task<VeloTime.Module.Statistics.Interface.Data.FacilityAttentionDTO> GetAttentionAsync(Guid facilityId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new VeloTime.Module.Statistics.Interface.Data.FacilityAttentionDTO(facilityId, 14,
+                [Guid.Parse("0000000b-0000-0000-0000-000000000001"), Guid.Parse("0000000b-0000-0000-0000-000000000002")], 0,
+                DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow));
+
+        public Task<VeloTime.Module.Statistics.Interface.Data.FacilityActivityHeatmapDTO> GetHeatmapAsync(Guid facilityId, int weeks,
+            string timeZone, CancellationToken cancellationToken = default)
+        {
+            var now = DateTimeOffset.UtcNow;
+            var cells = (from day in Enumerable.Range(1, 7)
+                         from hour in Enumerable.Range(6, 17)
+                         let average = Weekday[day - 1] * HourShare(hour) * 1.6
+                         where average > 0
+                         select new VeloTime.Module.Statistics.Interface.Data.FacilityActivityHeatmapCellDTO(day, hour, Math.Round(average, 1))).ToList();
+            return Task.FromResult(new VeloTime.Module.Statistics.Interface.Data.FacilityActivityHeatmapDTO(facilityId, timeZone, weeks,
+                now.Date.AddDays(-7 * weeks), now.Date, cells));
+        }
+    }
+
+    /// <summary>
+    /// The Overview's composite read over the harness fakes, without the BFF's permission checks (the harness user holds
+    /// everything): the same sections and the same Needs attention rules as FacilityOverviewService.
+    /// </summary>
+    public sealed class HarnessFacilityOverviewService(IServiceProvider services) : IFacilityOverviewService
+    {
+        public async Task<FacilityOverviewView> GetAsync(Guid facilityId, CancellationToken cancellationToken = default)
+        {
+            var now = DateTimeOffset.UtcNow;
+            async Task<T?> Try<T>(Func<Task<T>> read) where T : class { try { return await read(); } catch (Exception) { return null; } }
+            var infrastructure = services.GetRequiredService<IInfrastructureAdministrationService>();
+            var visibility = await Try(() => infrastructure.GetFacilityVisibilityAsync(cancellationToken));
+            var displays = await Try(() => services.GetRequiredService<IDisplaysAdministrationService>().ListAsync(facilityId, cancellationToken));
+            var seen = await Try(() => services.GetRequiredService<ITranspondersSeenService>().ListAsync(facilityId, 7, cancellationToken));
+            var dernies = await Try(() => services.GetRequiredService<IDernyTransponderService>().ListAsync(facilityId, cancellationToken));
+            var timing = await Try(() => services.GetRequiredService<ILoopHealthAdministrationService>().GetOverviewAsync(cancellationToken, facilityId));
+            var attention = await services.GetRequiredService<IFacilityActivityService>().GetAttentionAsync(facilityId, cancellationToken);
+            var displaysOn = visibility?.IsVisible(facilityId, VeloTime.Module.Facilities.Interface.FacilityFeatures.Displays, now);
+            return new FacilityOverviewView(facilityId, now, now.AddDays(-40).Date, visibility?.IsVisible(facilityId, VeloTime.Module.Facilities.Interface.FacilityFeatures.Website, now),
+                displaysOn, dernies?.Count, seen?.Count, displays?.OrderBy(display => display.Name).ToList(), [], 2, 1,
+                FacilityAttention.Evaluate(timing, attention, displays?.Count, displaysOn, now), []);
+        }
+    }
+
+    public sealed class FakeAdminFacilityService : IAdminFacilityService
+    {
+        public Guid? Current { get; private set; }
+        public Task<Guid?> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(Current);
+        public Task<Guid?> SaveAsync(Guid? facilityId, CancellationToken cancellationToken = default) => Task.FromResult(Current = facilityId);
+    }
+
     private static IAccessAdministrationService HarnessCoachAccess()
     {
         var now = DateTimeOffset.UtcNow;
@@ -357,6 +661,15 @@ public sealed class DisplaySettingsBrowserHostTests
                 "q9Xh2vR7LmP4tK8wZc3NbF6yJd1SgA5eUo0iTr"),
             nameof(IAccessAdministrationService.RevokeCoachAsync) or nameof(IAccessAdministrationService.RevokeCoachInviteAsync)
                 or nameof(IAccessAdministrationService.RevokeGrantAsync) => null,
+            nameof(IAccessAdministrationService.CoachRiderAsync) => Grant(Guid.NewGuid(), UserId, "Admin", now),
+            nameof(IAccessAdministrationService.AddCoachByEmailAsync) => Grant(Guid.NewGuid(), UserId, "Ola Coach", now),
+            nameof(IAccessAdministrationService.SearchUsersAsync) => new VeloTime.WebUI.Mud.Client.ViewModel.TransponderOwnerPage(
+            [
+                new(Guid.Parse("0000000c-0000-0000-0000-0000000000f1"), "Kari Rask", "Kari", "Nordmann", true),
+                new(Guid.Parse("0000000c-0000-0000-0000-0000000000f2"), null, "Karl", "Hansen", true),
+            ], null, null),
+            nameof(IAccessAdministrationService.GrantAsync) => new AccessGrantView(Grant(Guid.Parse("0000000c-0000-0000-0000-0000000000f1"), UserId, "Kari Nordmann", now) with
+                { Role = AccessRoles.FacilityDisplayAdmin, ObjectType = AccessObjectTypes.Facility, ObjectId = FacilityId }, "Kari Rask"),
             // Admin → Access: a few grants and invites and the access history of the selected scope.
             nameof(IAccessAdministrationService.ListGrantsAsync) => (IReadOnlyList<AccessGrantView>)
             [
@@ -369,6 +682,20 @@ public sealed class DisplaySettingsBrowserHostTests
                 [Invite(null) with { Role = AccessRoles.FacilityTimingViewer, ObjectType = AccessObjectTypes.Facility, ObjectId = FacilityId }],
             nameof(IAccessAdministrationService.ListAuditAsync) => HarnessAudit(now, AccessObjectTypes.Facility, FacilityId),
             nameof(IAccessAdministrationService.MyCoachHistoryAsync) => HarnessAudit(now, AccessObjectTypes.Rider, UserId, coach: true),
+            // Account → Security: a used token, an unused one with an end date, and a revoked one.
+            nameof(IAccessAdministrationService.MyTokensAsync) => (IReadOnlyList<VeloTime.Module.Access.Interface.Data.PersonalTokenDTO>)
+            [
+                new(Guid.Parse("0000000c-0000-0000-0000-0000000000c1"), "Pacing watch", [VeloTime.Module.Access.Interface.Data.PersonalTokenScopes.LiveRead],
+                    now.AddDays(-9), null, now.AddMinutes(-20), null),
+                new(Guid.Parse("0000000c-0000-0000-0000-0000000000c2"), "Coach dashboard", [VeloTime.Module.Access.Interface.Data.PersonalTokenScopes.LiveRead],
+                    now.AddDays(-1), now.AddDays(89), null, null),
+                new(Guid.Parse("0000000c-0000-0000-0000-0000000000c3"), "Old laptop script", [VeloTime.Module.Access.Interface.Data.PersonalTokenScopes.LiveRead],
+                    now.AddDays(-60), null, now.AddDays(-31), now.AddDays(-30)),
+            ],
+            nameof(IAccessAdministrationService.CreateTokenAsync) => new VeloTime.Module.Access.Interface.Data.PersonalTokenCreatedDTO(
+                new(Guid.NewGuid(), "Pacing app", [VeloTime.Module.Access.Interface.Data.PersonalTokenScopes.LiveRead], now, null, null, null),
+                "vt_pat_0000000c00000000000000000000c4a1_q9Xh2vR7LmP4tK8wZc3NbF6yJd1SgA5eUo0iTr2kLx"),
+            nameof(IAccessAdministrationService.RevokeTokenAsync) => null,
             _ => throw new NotSupportedException(method.Name)
         });
     }
@@ -402,22 +729,22 @@ public sealed class DisplaySettingsBrowserHostTests
 
     /// <summary>
     /// The harness user: a platform admin, or with VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE set to a facility role
-    /// (for example <c>facility-admin</c>), that role on the harness facility only; <c>coach</c> coaches
-    /// <see cref="CoachedRiderId"/> and nothing else.
+    /// (for example <c>facility-admin</c>), that role on the harness facility only; <c>coach</c> coaches the
+    /// <see cref="SquadRiders"/> (<see cref="CoachedRiderId"/> first) and nothing else.
     /// </summary>
     public static ClaimsPrincipal User()
     {
         var role = AccessRoles.Find(Environment.GetEnvironmentVariable("VELOTIMER_DISPLAY_SETTINGS_BROWSER_ROLE"));
         var snapshot = role is { ObjectType: AccessObjectTypes.Rider }
-            ? new AccessSnapshotDTO { UserId = UserId, Permissions = role.Permissions.Select(permission =>
-                new AccessPermissionEntry(permission, AccessObjectTypes.Rider, CoachedRiderId)).ToList() }
+            ? new AccessSnapshotDTO { UserId = UserId, Permissions = SquadRiders.SelectMany(rider => role.Permissions.Select(permission =>
+                new AccessPermissionEntry(permission, AccessObjectTypes.Rider, rider.Id))).ToList() }
             : role is { ObjectType: AccessObjectTypes.Facility }
             ? new AccessSnapshotDTO { UserId = UserId, Permissions = role.Permissions.Select(permission =>
                 new AccessPermissionEntry(permission, AccessObjectTypes.Facility, FacilityId)).ToList() }
             : new AccessSnapshotDTO { UserId = UserId, PlatformAdministrator = true };
         return new(new ClaimsIdentity(
         [
-            new Claim("sub", UserId.ToString()), new Claim(ClaimTypes.NameIdentifier, UserId.ToString()),
+            new Claim("sub", UserId.ToString()), new Claim(ClaimTypes.NameIdentifier, UserId.ToString()), new Claim("iss", HarnessIssuer),
             new Claim(ClaimTypes.Name, "Harness Rider"), new Claim("name", "Harness Rider"),
             .. AccessClaims.ToClaims(snapshot)
         ], AuthenticationScheme, ClaimTypes.Name, ClaimTypes.Role));
@@ -433,6 +760,31 @@ public sealed class DisplaySettingsBrowserHostTests
     public sealed class HarnessAuthenticationStateProvider : AuthenticationStateProvider
     {
         public override Task<AuthenticationState> GetAuthenticationStateAsync() => Task.FromResult(new AuthenticationState(User()));
+    }
+
+    /// <summary>The rider's ranking details, kept in memory for the browser host.</summary>
+    public sealed class FakeRankingProfileService : IRankingProfileService
+    {
+        private Stats.RankingProfileDTO _profile = new(null, null);
+
+        public Task<Stats.RankingProfileDTO> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(_profile);
+
+        public Task<Stats.RankingProfileDTO> SaveAsync(Stats.RankingProfileDTO profile, CancellationToken cancellationToken = default) =>
+            Task.FromResult(_profile = profile);
+
+        private Stats.ProfileVisibilityDTO _visibility = new(true);
+
+        public Task<Stats.ProfileVisibilityDTO> GetVisibilityAsync(CancellationToken cancellationToken = default) => Task.FromResult(_visibility);
+
+        public Task<Stats.ProfileVisibilityDTO> SaveVisibilityAsync(Stats.ProfileVisibilityDTO visibility, CancellationToken cancellationToken = default) =>
+            Task.FromResult(_visibility = visibility);
+
+        private Stats.ProfileNameDTO _name = new("Rider 00000000-0000-0000-0000-000000000001", IsDefault: true);
+
+        public Task<Stats.ProfileNameDTO> GetNameAsync(CancellationToken cancellationToken = default) => Task.FromResult(_name);
+
+        public Task<Stats.ProfileNameDTO> SaveNameAsync(Stats.ProfileNameDTO name, CancellationToken cancellationToken = default) =>
+            Task.FromResult(_name = new Stats.ProfileNameDTO(Stats.ProfileNames.Normalize(name.Name)));
     }
 
     public sealed class FakeHomeFacilityService : IHomeFacilityService
@@ -560,13 +912,42 @@ public sealed class DisplaySettingsBrowserHostTests
         public Task<string> GetUsernameAsync(CancellationToken ct = default) => Task.FromResult("harness.rider");
         public Task<IEnumerable<LinkedAccountView>> GetLinkedAccountsAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IEnumerable<LinkedAccountView>>([new() { DisplayName = "Harness Strava", ProviderName = "strava", IsConnected = true, IsSocial = true }]);
-        public Task<string> GetLinkAccountAsync(string RedirectUri, string Provider, CancellationToken cancellation = default) => Task.FromResult("/profile");
+        public Task<string> GetLinkAccountAsync(string RedirectUri, string Provider, CancellationToken cancellation = default) => Task.FromResult("/me/account");
         public Task DeleteLinkedAccountAsync(string Provider, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
     private static readonly Guid FacilityId = Guid.Parse("000000f1-0000-0000-0000-000000000001");
+    /// <summary>VELOTIMER_HARNESS_LIVE=off: Harness Arena has live timing switched off.</summary>
+    private static bool LiveTimingOff => Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_LIVE") == "off";
+    private static readonly Guid HarnessDerny = Guid.Parse("0000de71-0000-0000-0000-000000000001");
+
+    /// <summary>In-memory derny transponders per facility for the harness.</summary>
+    public sealed class FakeDernyTransponderService(IEnumerable<Guid> initial) : IDernyTransponderService
+    {
+        private readonly List<Guid> _dernies = [.. initial];
+
+        public Task<IReadOnlyList<Guid>> ListAsync(Guid facilityId, CancellationToken cancellationToken = default) => Snapshot();
+
+        public Task<IReadOnlyList<Guid>> AddAsync(Guid facilityId, Guid transponderId, CancellationToken cancellationToken = default)
+        {
+            lock (_dernies) if (!_dernies.Contains(transponderId)) _dernies.Add(transponderId);
+            return Snapshot();
+        }
+
+        public Task<IReadOnlyList<Guid>> RemoveAsync(Guid facilityId, Guid transponderId, CancellationToken cancellationToken = default)
+        {
+            lock (_dernies) _dernies.Remove(transponderId);
+            return Snapshot();
+        }
+
+        private Task<IReadOnlyList<Guid>> Snapshot()
+        {
+            lock (_dernies) return Task.FromResult<IReadOnlyList<Guid>>(_dernies.ToList());
+        }
+    }
     private static readonly Guid ItemId = Guid.Parse("000000a1-0000-0000-0000-000000000001");
     private static readonly Guid ConfigId = Guid.Parse("000000c1-0000-0000-0000-000000000001");
+    private static readonly Guid PursuitConfigId = Guid.Parse("000000c2-0000-0000-0000-000000000001");
 
     /// <summary>Status for the harness's own transponder, with a few warnings for the timeline.</summary>
     public sealed class FakeTransponderStatusService : ITransponderStatusService
@@ -638,13 +1019,24 @@ public sealed class DisplaySettingsBrowserHostTests
                     var duration = TimeSpan.FromSeconds(item.Metres / samples[i].Speed);
                     var glitch = samples[i].Speed > 30;
                     var valid = i != 3 && !glitch;
+                    // A derny paced the start of the second set.
+                    var paced = i >= 25 && i < 33;
                     entries.Add(new(Guid.NewGuid(), item.Id, end - duration, end, duration, samples[i].Speed, item.Metres, valid,
                         valid ? null : glitch ? Stats.StatisticsEntryInvalidReason.BelowMinimumDuration
-                            : Stats.StatisticsEntryInvalidReason.RequiredCoursePointsNotSatisfied));
+                            : Stats.StatisticsEntryInvalidReason.RequiredCoursePointsNotSatisfied, paced)
+                    { Intermediates = HarnessIntermediates(item.Metres, duration) });
                 }
             }
             return entries;
         }
+
+        /// <summary>Intermediate times as configured at the harness track: 100 m of a 200 m, every lap of a kilometre.
+        /// A standing start is slower over the first part.</summary>
+        internal static IReadOnlyList<Stats.StatisticsIntermediateTimeDTO> HarnessIntermediates(double metres, TimeSpan duration) =>
+            (metres switch { 200 => [100], 1000 => [250, 500, 750], _ => Array.Empty<double>() })
+            .Select(at => new Stats.StatisticsIntermediateTimeDTO(Guid.Empty, at,
+                TimeSpan.FromSeconds(Math.Round(duration.TotalSeconds * (at / metres) * (metres == 1000 ? 1 + (750 - at) / 3000 : 1.03), 3))))
+            .ToList();
 
         private Stats.RiderSessionSummaryDTO Summary()
         {
@@ -668,7 +1060,7 @@ public sealed class DisplaySettingsBrowserHostTests
                 var best = mine.Where(e => e.IsValid).OrderBy(e => e.Duration).First();
                 return new Stats.RiderSessionItemBestDTO(item.Id, item.Name, item.Metres, best.Id, best.Duration, best.Speed, best.TimeEnd,
                     mine.Count(e => e.IsValid), mine.Count, index == 1, Guid.NewGuid(), _start.AddDays(-7),
-                    best.Duration + TimeSpan.FromSeconds(index % 2 == 0 ? 0.412 : -0.137));
+                    best.Duration + TimeSpan.FromSeconds(index % 2 == 0 ? 0.412 : -0.137), best.DernyPaced);
             }).ToList();
             return Task.FromResult<Stats.RiderSessionDetailDTO?>(new(Summary(), bests));
         }
@@ -692,26 +1084,274 @@ public sealed class DisplaySettingsBrowserHostTests
             return Task.FromResult<IReadOnlyList<Guid>>(_selected.ToList());
         }
 
+        /// <summary>Personal bests over a season of sessions: each item's top results, a few weeks apart, best first.</summary>
+        private static readonly (Guid Id, string Name, double Metres, double Seconds, bool BySpeed, long Count)[] Bests =
+        [
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000b0"), "Lap", 0, 17.982, true, 4812),
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000b1"), "200m", 200, 11.412, false, 318),
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000b2"), "500m", 500, 31.207, false, 1260),
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000b3"), "1000m", 1000, 64.25, false, 1034),
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000b4"), "3000m", 3000, 203.884, false, 41),
+            (Guid.Parse("5e550000-0000-0000-0000-0000000000b5"), "4000m", 4000, 272.8, false, 12),
+        ];
+
+        private IReadOnlyList<Stats.RiderPersonalResultDTO> Top(Guid item, int limit)
+        {
+            var best = Bests.Single(b => b.Id == item);
+            var metres = best.BySpeed ? 250 : best.Metres;
+            return Enumerable.Range(0, (int)Math.Min(limit, best.Count)).Select(rank =>
+            {
+                var seconds = best.Seconds * (1 + rank * 0.0041 + (rank % 3) * 0.0007);
+                var end = _start.AddDays(-(rank * 11 + (int)(best.Seconds % 7))).AddMinutes(rank * 37 % 120);
+                return new Stats.RiderPersonalResultDTO(Guid.NewGuid(), rank == 0 ? SampleSessionId : Guid.NewGuid(), FacilityId, end,
+                    TimeSpan.FromSeconds(Math.Round(seconds, 3)), metres / seconds, metres)
+                { Intermediates = HarnessIntermediates(metres, TimeSpan.FromSeconds(seconds)) };
+            }).ToList();
+        }
+
+        public Task<Stats.RiderPersonalBestsDTO> GetPersonalBestsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new Stats.RiderPersonalBestsDTO(Bests.Select(b => new Stats.RiderPersonalBestDTO(b.Id, b.Name, b.Metres, b.BySpeed,
+                b.Count, Top(b.Id, 1)[0])).ToList(), 4812, 4812 * 250));
+
+        public Task<Stats.RiderItemTopResultsDTO> GetTopResultsAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new Stats.RiderItemTopResultsDTO(statisticsItemId, Bests.Single(b => b.Id == statisticsItemId).BySpeed, Top(statisticsItemId, limit)));
+
+        /// <summary>Weeks or months over the sample sessions, plus some invented riding so the overview chart has bars.</summary>
+        public Task<Stats.RiderActivitySeriesDTO> GetActivityAsync(Guid? riderId, DateTimeOffset from, DateTimeOffset? to, string bucket, string timeZone,
+            CancellationToken cancellationToken = default)
+        {
+            var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
+            var end = to ?? DateTimeOffset.UtcNow;
+            var local = TimeZoneInfo.ConvertTime(from, zone).Date;
+            local = bucket == "month" ? new DateTime(local.Year, local.Month, 1) : bucket == "week" ? local.AddDays(-(((int)local.DayOfWeek + 6) % 7)) : local;
+            var buckets = new List<Stats.RiderActivityBucketDTO>();
+            for (var i = 0; ; i++)
+            {
+                var start = new DateTimeOffset(local, zone.GetUtcOffset(local));
+                if (start >= end) break;
+                local = bucket == "month" ? local.AddMonths(1) : bucket == "week" ? local.AddDays(7) : local.AddDays(1);
+                var sessions = (i * 7 + 3) % 5 + 1;
+                var metres = sessions * (bucket == "month" ? 120_000 : 28_000) + (i * 3_700 % 11_000);
+                buckets.Add(new(start, new DateTimeOffset(local, zone.GetUtcOffset(local)), sessions, metres,
+                    TimeSpan.FromMinutes(metres / 700), TimeSpan.FromMinutes(metres / 600)));
+            }
+            return Task.FromResult(new Stats.RiderActivitySeriesDTO(bucket, timeZone, buckets));
+        }
+
         public Task<Stats.RiderProfileDTO?> GetRiderProfileAsync(Guid riderId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(riderId == CoachedRiderId ? new Stats.RiderProfileDTO(CoachedRiderId, "Kari Rider", false) : null);
+            Task.FromResult(SquadRiders.Where(r => r.Id == riderId).Select(r => new Stats.RiderProfileDTO(r.Id, r.Name, false)).FirstOrDefault());
+    }
+
+    /// <summary>
+    /// A rider on track (VELOTIMER_HARNESS_LIVE=idle shows no session): eight laps around 22-23 s, a 250 m lap result
+    /// for each, then a new lap every few seconds while the page is open. The squad stream does the same for each rider,
+    /// except the last of <see cref="SquadRiders"/>, who is not riding.
+    /// </summary>
+    public sealed class FakeRiderLiveService : IRiderLiveService
+    {
+        private static readonly System.Text.Json.JsonSerializerOptions Json = new(System.Text.Json.JsonSerializerDefaults.Web);
+        private static readonly Guid LapItem = Guid.Parse("0000000c-0000-0000-0000-00000000000c");
+        private static readonly Guid Loop = Guid.Parse("0000000d-0000-0000-0000-00000000000d");
+
+        public Task<IAsyncEnumerable<RiderLiveMessage>> OpenAsync(Guid? riderId, CancellationToken cancellationToken) =>
+            Task.FromResult(StreamAsync([riderId ?? UserId], idle: Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_LIVE") == "idle"
+                ? [riderId ?? UserId] : [], cancellationToken, off: LiveTimingOff ? [riderId ?? UserId] : []));
+
+        /// <summary>With VELOTIMER_HARNESS_LIVE=off, the second last squad rider rides where live timing is off.</summary>
+        public Task<IAsyncEnumerable<RiderLiveMessage>> OpenSquadAsync(IReadOnlyList<Guid> riderIds, CancellationToken cancellationToken) =>
+            Task.FromResult(StreamAsync(riderIds, [SquadRiders[^1].Id], cancellationToken,
+                off: LiveTimingOff && SquadRiders.Count > 1 ? [SquadRiders[^2].Id] : []));
+
+        private sealed class Rider(Guid id, Guid session, DateTimeOffset start, int seed)
+        {
+            public Guid Id { get; } = id;
+            public Guid Session { get; } = session;
+            public DateTimeOffset Start { get; } = start;
+            public Random Random { get; } = new(seed);
+            public int Laps { get; set; }
+        }
+
+        private static async IAsyncEnumerable<RiderLiveMessage> StreamAsync(IReadOnlyList<Guid> riderIds, IReadOnlyList<Guid> idle,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken, IReadOnlyList<Guid>? off = null)
+        {
+            var riding = new List<Rider>();
+            for (var i = 0; i < riderIds.Count; i++)
+            {
+                var id = riderIds[i];
+                if (off?.Contains(id) == true)
+                {
+                    yield return Message(Stats.RiderLiveEvents.Session, new Stats.RiderLiveSessionStateDTO(id, null, FacilityId));
+                    continue;
+                }
+                if (idle.Contains(id))
+                {
+                    yield return Message(Stats.RiderLiveEvents.Session, new Stats.RiderLiveSessionStateDTO(id, null));
+                    continue;
+                }
+                var laps = new[] { 23.41, 22.87, 22.63, 22.18, 22.35, 21.96, 22.04, 22.21 }.Select(l => Math.Round(l + i * 0.7, 2)).ToArray();
+                var now = DateTimeOffset.UtcNow.AddSeconds(-4 - i * 7);
+                var start = now.AddSeconds(-laps.Sum() - 300);
+                var rider = new Rider(id, Guid.NewGuid(), start, 7 + i) { Laps = laps.Length };
+                riding.Add(rider);
+                yield return Message(Stats.RiderLiveEvents.Session, State(rider, now));
+                var end = start.AddSeconds(300);
+                foreach (var seconds in laps)
+                {
+                    foreach (var message in LapMessages(rider, end, seconds)) yield return message;
+                    end = end.AddSeconds(seconds);
+                }
+            }
+            if (riding.Count == 0)
+            {
+                // Keep the stream open like the real one, so the page shows as connected.
+                try { await Task.Delay(Timeout.Infinite, cancellationToken); }
+                catch (OperationCanceledException) { }
+                yield break;
+            }
+            var turn = 0;
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                try { await Task.Delay(TimeSpan.FromSeconds(6.0 / riding.Count), cancellationToken); }
+                catch (OperationCanceledException) { yield break; }
+                var rider = riding[turn++ % riding.Count];
+                var seconds = Math.Round(21.8 + rider.Random.NextDouble() * 1.2, 2);
+                var end = DateTimeOffset.UtcNow;
+                foreach (var message in LapMessages(rider, end.AddSeconds(-seconds), seconds)) yield return message;
+                rider.Laps++;
+                yield return Message(Stats.RiderLiveEvents.Session, State(rider, end));
+            }
+        }
+
+        private static IEnumerable<RiderLiveMessage> LapMessages(Rider rider, DateTimeOffset start, double seconds)
+        {
+            var end = start.AddSeconds(seconds);
+            var duration = TimeSpan.FromSeconds(seconds);
+            yield return Message(Stats.RiderLiveEvents.Sample, new Stats.RiderLiveSampleDTO(Guid.NewGuid(), rider.Id, rider.Session, Loop, Loop,
+                start, end, duration, 250, 250 / seconds, 250));
+            yield return Message(Stats.RiderLiveEvents.Entry, new Stats.RiderLiveEntryDTO(Guid.NewGuid(), rider.Id, rider.Session, LapItem,
+                "Lap 250 m", 250, start, end, duration, 250 / seconds, 250, true, null));
+        }
+
+        private static Stats.RiderLiveSessionStateDTO State(Rider rider, DateTimeOffset end) =>
+            new(rider.Id, new Stats.RiderSessionSummaryDTO(rider.Session, FacilityId, rider.Start, end, end - rider.Start,
+                end - rider.Start - TimeSpan.FromMinutes(5), rider.Laps * 250, 250 / 22.4, 250 / 21.96, rider.Laps,
+                [new Stats.RiderSessionItemDTO(LapItem, "Lap 250 m")]));
+
+        private static RiderLiveMessage Message<T>(string type, T value) => new(type, System.Text.Json.JsonSerializer.Serialize(value, Json));
     }
 
     public sealed class FakeFacilityService : IFacilityService
     {
+        public Task<IEnumerable<FacilityView>> GetVisibleFacilitiesAsync(CancellationToken cancellationToken = default) =>
+            GetFacilitiesAsync(cancellationToken);
         public Task<IEnumerable<FacilityView>> GetFacilitiesAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IEnumerable<FacilityView>>([new FacilityView { Id = FacilityId, Name = "Harness Arena", TimeZone = "Europe/Oslo" }]);
-        public Task<IEnumerable<CourseLayoutView>> GetFacilityLayoutsAsync(Guid facilityId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IEnumerable<CourseLayoutView>> GetFacilityLayoutsAsync(Guid facilityId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IEnumerable<CourseLayoutView>>(facilityId == FacilityId ? [StatisticsDefinitionSamples.Layout] : []);
         public Task<IEnumerable<InstallationView>> GetInstallationsAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<CourseLayoutDetailView> GetCourseLayoutDetailAsync(Guid layoutId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<CourseLayoutDetailView> GetCourseLayoutDetailAsync(Guid layoutId, CancellationToken cancellationToken = default) =>
+            layoutId == StatisticsDefinitionSamples.Layout.Id ? Task.FromResult(StatisticsDefinitionSamples.LayoutDetail) : throw new NotSupportedException();
+    }
+
+    /// <summary>One 250 m layout (Finish → 100 m → Pursuit A → Finish), a lap and a 4-lap configuration, and the lap's three versions.</summary>
+    private static class StatisticsDefinitionSamples
+    {
+        private static readonly Guid Finish = Guid.Parse("0000000a-0000-0000-0000-000000000001");
+        private static readonly Guid Hundred = Guid.Parse("0000000a-0000-0000-0000-000000000002");
+        private static readonly Guid PursuitA = Guid.Parse("0000000a-0000-0000-0000-000000000003");
+        private static readonly Guid LapItem = Guid.Parse("0000000b-0000-0000-0000-000000000001");
+        private static readonly Guid KiloItem = Guid.Parse("0000000b-0000-0000-0000-000000000002");
+        private static readonly Guid LapConfig = Guid.Parse("0000000c-0000-0000-0000-000000000001");
+        private static readonly Guid KiloConfig = Guid.Parse("0000000c-0000-0000-0000-000000000002");
+        private static readonly Guid LayoutId = Guid.Parse("0000000d-0000-0000-0000-000000000001");
+        private static readonly (Guid Id, string Name, Guid Start, string StartName, Guid End, string EndName, double Distance)[] Segments =
+        [
+            (Guid.NewGuid(), "Finish - 100 m", Finish, "Finish", Hundred, "100 m", 100),
+            (Guid.NewGuid(), "100 m - Pursuit A", Hundred, "100 m", PursuitA, "Pursuit A", 25),
+            (Guid.NewGuid(), "Pursuit A - Finish", PursuitA, "Pursuit A", Finish, "Finish", 125),
+        ];
+
+        internal static CourseLayoutView Layout { get; } = new()
+        {
+            Id = LayoutId,
+            Segments = Segments.Select((segment, order) => new SegmentView
+            {
+                Id = segment.Id, Name = segment.Name, StartName = segment.StartName, EndName = segment.EndName, Distance = segment.Distance, Order = order
+            }).ToList()
+        };
+
+        internal static CourseLayoutDetailView LayoutDetail { get; } = new()
+        {
+            Id = LayoutId,
+            Segments = Segments.Select((segment, order) => new SegmentDetailView
+            {
+                Id = segment.Id, Distance = segment.Distance, Order = order,
+                StartPoint = new() { Id = segment.Start, Name = segment.StartName },
+                EndPoint = new() { Id = segment.End, Name = segment.EndName }
+            }).ToList()
+        };
+
+        internal static IReadOnlyList<Stats.StatisticsItemDTO> Items { get; } =
+        [
+            new(LapItem, "Lap 250 m", "One lap", 250, TimeSpan.FromSeconds(10), null),
+            new(KiloItem, "1000 m", "Four laps", 1000, null, null),
+        ];
+
+        internal static IReadOnlyList<Stats.StatisticsConfigurationDTO> Configurations { get; } =
+        [
+            new(LapConfig, LapItem, Stats.StatisticsConfigurationType.Simple, Finish, Finish, null, null, TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(25))
+            {
+                RequiredCoursePoints = new(LayoutId, [Hundred, PursuitA]) { Match = Stats.StatisticsRequiredPointsMatch.Any },
+                IntermediateCoursePointIds = [Hundred]
+            },
+            new(KiloConfig, KiloItem, Stats.StatisticsConfigurationType.Multi, null, null, LapConfig, 4, null, null) { SetBestOnly = false },
+        ];
+
+        internal static IReadOnlyList<StatisticsConfigurationView> ConfigurationViews =>
+            VeloTime.WebUI.Mud.Services.StatisticsConfigurationViews.Resolve(Configurations, Segments
+                .SelectMany(segment => new[] { (segment.Start, segment.StartName), (segment.End, segment.EndName) }).DistinctBy(point => point.Item1)
+                .Select(point => new VeloTime.WebUI.Mud.Services.CourseReferenceSnapshot
+                {
+                    FacilityId = FacilityId, FacilityName = "Harness Arena", LayoutId = LayoutId, PointId = point.Item1, PointName = point.Item2
+                }).ToArray());
+
+        internal static IReadOnlyList<Stats.StatisticsConfigurationVersionDTO> Versions(Guid configurationId)
+        {
+            var october = new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc);
+            var november = new DateTime(2026, 11, 20, 17, 30, 0, DateTimeKind.Utc);
+            if (configurationId == KiloConfig)
+                return [Version(KiloConfig, KiloItem, null, null, 1000, null, null, null, null, october) with { ParentConfigId = LapConfig, Repetitions = 4, SetBestOnly = false }];
+            return
+            [
+                Version(LapConfig, LapItem, null, october, 250, null, null, null, TimeSpan.FromSeconds(30), october.AddDays(-20)),
+                Version(LapConfig, LapItem, october, november, 250, TimeSpan.FromSeconds(10), null, null, TimeSpan.FromSeconds(25), october),
+                Version(LapConfig, LapItem, november, null, 250, TimeSpan.FromSeconds(10), null, TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(25), november),
+            ];
+        }
+
+        private static Stats.StatisticsConfigurationVersionDTO Version(Guid config, Guid item, DateTime? from, DateTime? to, float distance,
+            TimeSpan? itemMin, TimeSpan? itemMax, TimeSpan? min, TimeSpan? max, DateTime created) =>
+            new(Guid.NewGuid(), config, item, from, to, distance, Stats.StatisticsDistanceMode.Fixed, itemMin, itemMax, min, max,
+                item == LapItem ? Finish : null, item == LapItem ? Finish : null,
+                item == LapItem ? new(LayoutId, [Hundred, PursuitA]) : null, null, null)
+            { CreatedAtUtc = created };
     }
 
     public sealed class FakeStatisticsService : IStatisticsService
     {
         public Task<Stats.ActivitySummaryDTO> GetActivityAsync(DateTimeOffset from, DateTimeOffset? to = null, Guid? facilityId = null,
-            CancellationToken cancellationToken = default) =>
+            CancellationToken cancellationToken = default, string? sport = null) =>
             Task.FromResult(new Stats.ActivitySummaryDTO(14, 9, 3, 412_500, TimeSpan.FromMinutes(2), DateTimeOffset.UtcNow));
         public Task<HallOfFameView> GetHallOfFameAsync(Stats.HallOfFameRequest request, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new HallOfFameView(true,
+            Task.FromResult(request.Gender is not null || request.AgeGroup is not null
+                ? new HallOfFameView(true,
+                    request.Category == "laps" ? [] :
+                    [
+                        new("Grouped rider", TimeSpan.FromSeconds(21.1), 11.85, "Harness Arena"),
+                        new("Second grouped", TimeSpan.FromSeconds(22.6), 11.06, "Harness Arena")
+                    ],
+                    request.Category == "laps" ? [new("Grouped rider", 6, 1500)] : [])
+                : new HallOfFameView(true,
                 request.Category == "laps" ? [] :
                 [
                     new("Harness rider", TimeSpan.FromSeconds(20), 12.5, "Harness Arena"),
@@ -722,14 +1362,17 @@ public sealed class DisplaySettingsBrowserHostTests
                 request.Category == "laps" ? [new("Harness rider", 10, 2500), new("Second rider", 8, 2000)] : []));
         public Task<Stats.PublicStatisticsDiscoveryDTO> GetPublicDiscoveryAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(new Stats.PublicStatisticsDiscoveryDTO([new(ItemId, "Lap", "250m", 250)],
-                [new(ConfigId, ItemId, FacilityId, Stats.StatisticsConfigurationType.Simple, Guid.NewGuid(), "Start", Guid.NewGuid(), "Finish", null, null)], []));
+                [
+                    new(ConfigId, ItemId, FacilityId, Stats.StatisticsConfigurationType.Simple, Guid.NewGuid(), "Start", Guid.NewGuid(), "Finish", null, null),
+                    new(PursuitConfigId, ItemId, FacilityId, Stats.StatisticsConfigurationType.Simple, Guid.NewGuid(), "Pursuit A", Guid.NewGuid(), "Pursuit A", null, null)
+                ], []));
         public Task<Stats.PublicStatisticsResultsPageDTO> GetPublicResultsAsync(Stats.GetPublicStatisticsResultsRequest request, CancellationToken cancellationToken = default) =>
             Task.FromResult(new Stats.PublicStatisticsResultsPageDTO(
             [
                 new(Guid.Parse("00000101-0000-0000-0000-000000000001"), "Rider 45 kmh", ItemId, ConfigId, FacilityId, TimeSpan.FromSeconds(20), 45, new DateTimeOffset(2026, 10, 25, 0, 30, 0, TimeSpan.Zero)),
-                new(Guid.Parse("00000102-0000-0000-0000-000000000001"), "Rider 36 kmh", ItemId, ConfigId, FacilityId, TimeSpan.FromSeconds(25), 36, new DateTimeOffset(2026, 10, 25, 1, 30, 0, TimeSpan.Zero))
+                new(Guid.Parse("00000102-0000-0000-0000-000000000001"), "Rider 36 kmh", ItemId, request.StatisticsItemConfigId ?? PursuitConfigId, FacilityId, TimeSpan.FromSeconds(25), 36, new DateTimeOffset(2026, 10, 25, 1, 30, 0, TimeSpan.Zero))
             ], null, null));
-        public Task<IReadOnlyList<BestStatisticsResultView>> GetBestResultsAsync(Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyList<BestStatisticsResultView>> GetBestResultsAsync(Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, CancellationToken cancellationToken = default, string? sport = null) =>
             Task.FromResult<IReadOnlyList<BestStatisticsResultView>>(
             [
                 new(Guid.NewGuid(), "Lap", "Rider 45 kmh", "Harness Arena", TimeSpan.FromSeconds(20), 45),
@@ -737,6 +1380,26 @@ public sealed class DisplaySettingsBrowserHostTests
                 new(Guid.NewGuid(), "1000m", "Kilo rider", "Harness Arena", TimeSpan.FromSeconds(64.25), 56.03),
                 new(Guid.NewGuid(), "4000m", "Pursuit rider", "Harness Arena", TimeSpan.FromSeconds(272.8), 52.79)
             ]);
+        public Task<Stats.PublicLapTotalsDTO> GetLapTotalsAsync(Stats.PublicLapTotalsRequest request, CancellationToken cancellationToken = default)
+        {
+            Stats.PublicLapTotalsRowDTO[] rows =
+            [
+                new(0, "Harness rider", 112, 28_000), new(0, "Second rider", 96, 24_000), new(0, "Third rider", 96, 24_250),
+                new(0, "Kilo rider", 71, 17_750), new(0, "Sprint rider", 40, 10_000), new(0, "Pursuit rider", 38, 12_160)
+            ];
+            var ordered = request.Measure == Stats.PublicLapTotalsMeasure.Distance
+                ? rows.OrderByDescending(row => row.TotalDistanceMetres).ThenByDescending(row => row.LapCount).ToArray()
+                : rows.OrderByDescending(row => row.LapCount).ThenByDescending(row => row.TotalDistanceMetres).ToArray();
+            var ranked = new List<Stats.PublicLapTotalsRowDTO>();
+            for (var index = 0; index < ordered.Length && index < request.Limit; index++)
+            {
+                var tied = index > 0 && (request.Measure == Stats.PublicLapTotalsMeasure.Distance
+                    ? ordered[index].TotalDistanceMetres == ordered[index - 1].TotalDistanceMetres
+                    : ordered[index].LapCount == ordered[index - 1].LapCount);
+                ranked.Add(ordered[index] with { Rank = tied ? ranked[index - 1].Rank : index + 1 });
+            }
+            return Task.FromResult(new Stats.PublicLapTotalsDTO(true, ItemId, ranked));
+        }
     }
 
     public sealed class FakeTransponderOwnerService : ITransponderOwnerService

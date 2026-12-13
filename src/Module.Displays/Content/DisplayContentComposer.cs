@@ -7,6 +7,8 @@ using Microsoft.Extensions.Logging;
 using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
 using FacilitiesClient = VeloTime.Module.Facilities.Client;
+using NotificationsClient = VeloTime.Module.Notifications.Client;
+using VeloTime.Module.Notifications.Interface;
 using StatisticsClient = VeloTime.Module.Statistics.Client;
 
 namespace VeloTime.Module.Displays.Content;
@@ -23,6 +25,15 @@ public static class DisplayContentCache
     /// <summary>Bound on each Statistics or Facilities call, below the screens' shortest refresh.</summary>
     public static readonly TimeSpan DependencyTimeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// How long a panel's last good data stays available to stand in for a failed or timed-out read. Screens are
+    /// public: stale data is better than an unavailable panel. The key carries the period bounds, so a new day or
+    /// season never shows the previous one's data.
+    /// </summary>
+    public static readonly TimeSpan LastGoodLifetime = TimeSpan.FromHours(12);
+
+    public static string LastGood(string panelKey) => panelKey + ":last-good";
+
     public static TimeSpan PanelLifetime(int refreshSeconds) =>
         TimeSpan.FromSeconds(Math.Clamp(refreshSeconds, 1, (int)MaximumPanelLifetime.TotalSeconds));
 
@@ -37,7 +48,11 @@ public static class DisplayContentCache
     }
 
     public static string FacilityName(Guid facilityId) => $"velotime:displays:facility-name:v1:{facilityId:D}";
+    /// <summary>The facility's current sport name (docs/multi-sport-plan.md), for the screen's participant words.</summary>
+    public static string FacilitySport(Guid facilityId) => $"velotime:displays:facility-sport:v1:{facilityId:D}";
     public static string FacilityItems(Guid facilityId) => $"velotime:displays:facility-items:v1:{facilityId:D}";
+    /// <summary>The facility's notices for everyone (Notifications), shared by every screen at the facility.</summary>
+    public static string FacilityNotices(Guid facilityId) => $"velotime:displays:facility-notices:v1:{facilityId:D}";
 
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -52,13 +67,14 @@ public static class DisplayContentCache
 }
 
 /// <summary>
-/// Composes a display's live content from Statistics (latest, leaderboard, lap totals, activity, item discovery) and
-/// Facilities (name). Each panel is cached on its own and fails on its own: a dependency failure makes that panel
-/// <c>unavailable</c> and never fails the snapshot.
+/// Composes a display's live content from Statistics (latest, leaderboard, lap totals, activity, item discovery),
+/// Facilities (name) and Notifications (the facility's notices). Each panel is cached on its own and fails on its own:
+/// a dependency failure makes that panel <c>unavailable</c> and never fails the snapshot.
 /// </summary>
 public sealed class DisplayContentComposer(
     StatisticsClient.IStatisticsClient statistics,
     FacilitiesClient.IFacilitiesClient facilities,
+    NotificationsClient.INotificationsClient notifications,
     HybridCache cache,
     TimeProvider clock,
     ILogger<DisplayContentComposer> logger)
@@ -86,7 +102,11 @@ public sealed class DisplayContentComposer(
         var zone = TimeZoneInfo.FindSystemTimeZoneById(display.TimeZone);
         var lifetime = DisplayContentCache.PanelLifetime(display.RefreshSeconds);
         var items = new Lazy<Task<Dictionary<Guid, string>?>>(() => FacilityItemsAsync(display.FacilityId, ct));
-        var facilityName = FacilityNameAsync(display.FacilityId, ct);
+        // Name and sport are cached apart but read from one Facilities call when both miss.
+        var facility = new SharedFetch<FacilitiesClient.FacilityDTO>(token => facilities.Facility2Async(display.FacilityId, token));
+        var facilityName = FacilityNameAsync(display.FacilityId, facility, ct);
+        var facilitySport = FacilitySportAsync(display.FacilityId, facility, ct);
+        var notices = display.Footer.ShowNotices ? NoticesAsync(display, lifetime, now, ct) : Task.FromResult<IReadOnlyList<DisplayNoticeDTO>>([]);
 
         var pages = display.Pages.Select((page, index) => (page, index)).ToArray();
         var panelTasks = pages.Select(p => Task.WhenAll(p.page.Panels.Select(panel =>
@@ -97,14 +117,55 @@ public sealed class DisplayContentComposer(
                 : null;
             return PanelAsync(display, preview, id, panel, period, lifetime, items, now, ct);
         }))).ToArray();
-        await Task.WhenAll(panelTasks.Cast<Task>().Append(facilityName));
+        await Task.WhenAll(panelTasks.Cast<Task>().Append(facilityName).Append(facilitySport).Append(notices));
 
         var composedPages = pages.Select(p => new DisplayContentPageDTO(
             p.page.Id ?? PlaceholderId(p.index, -1), p.index, p.page.Title, p.page.DurationSeconds, p.page.Layout,
             panelTasks[p.index].Result.OrderBy(x => x.Slot).ToArray())).ToArray();
         return new DisplayContentDTO(display.Id, display.Version, display.Slug, display.Name, display.Theme, display.Language,
-            display.RefreshSeconds, display.TimeZone, new DisplayContentFacilityDTO(display.FacilityId, await facilityName),
-            display.Header, display.Footer with { SponsorAssetIds = display.Footer.SponsorAssetIds ?? [] }, composedPages, now, preview);
+            display.RefreshSeconds, display.TimeZone, new DisplayContentFacilityDTO(display.FacilityId, await facilityName, await facilitySport),
+            display.Header, display.Footer with { SponsorAssetIds = display.Footer.SponsorAssetIds ?? [] }, composedPages, now, preview,
+            Notices: await notices);
+    }
+
+    /// <summary>A facility notice as cached: both languages and its times, so each request filters by its own now.</summary>
+    internal sealed record CachedNotice(Guid Id, NotificationSeverity Severity, string EnglishTitle, string EnglishBody,
+        string NorwegianTitle, string NorwegianBody, DateTimeOffset StartsAtUtc, DateTimeOffset? EndsAtUtc);
+
+    internal sealed record NoticeData(IReadOnlyList<CachedNotice> Items, bool Failed = false);
+
+    /// <summary>
+    /// The facility's notices for everyone that are active at <paramref name="now"/>, in the display's language, most
+    /// severe first. Read anonymously, so audience-restricted notices never reach a public screen. A failed read serves
+    /// the last good list; with none, the screen shows no notices.
+    /// </summary>
+    private async Task<IReadOnlyList<DisplayNoticeDTO>> NoticesAsync(PublicDisplayDTO display, TimeSpan lifetime, DateTimeOffset now,
+        CancellationToken ct)
+    {
+        var data = await CachedWithLastGoodAsync(DisplayContentCache.FacilityNotices(display.FacilityId), lifetime, async token =>
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(DisplayContentCache.DependencyTimeout);
+            try
+            {
+                var list = await notifications.GetActiveNotificationsAsync([display.FacilityId], timeout.Token);
+                return new NoticeData(list.Items.Where(n => n.FacilityId == display.FacilityId).Select(n => new CachedNotice(n.Id, n.Severity,
+                    n.Content.English.Title, n.Content.English.Body, n.Content.NorwegianBokmal.Title, n.Content.NorwegianBokmal.Body,
+                    n.StartsAtUtc, n.EndsAtUtc)).ToArray());
+            }
+            catch (Exception e) when (!token.IsCancellationRequested)
+            {
+                logger.LogWarning(e, "Notifications read for display facility {FacilityId} failed.", display.FacilityId);
+                return new NoticeData([], Failed: true);
+            }
+        }, data => data.Failed, ct);
+        var norwegian = display.Language == DisplayLanguage.NorwegianBokmal;
+        return data.Items
+            .Where(n => n.StartsAtUtc <= now && (n.EndsAtUtc is not { } end || end > now))
+            .OrderByDescending(n => n.Severity).ThenByDescending(n => n.StartsAtUtc).ThenBy(n => n.Id)
+            .Select(n => new DisplayNoticeDTO(n.Id, (DisplayNoticeSeverity)(int)n.Severity,
+                norwegian ? n.NorwegianTitle : n.EnglishTitle, norwegian ? n.NorwegianBody : n.EnglishBody))
+            .ToArray();
     }
 
     private async Task<DisplayContentPanelDTO> PanelAsync(PublicDisplayDTO display, bool preview, Guid id, DisplayPanelDTO panel,
@@ -127,7 +188,7 @@ public sealed class DisplayContentComposer(
             ? DisplayContentCache.PreviewPanel(display.FacilityId, panel.Kind, settings, period)
             : DisplayContentCache.Panel(display.Id, display.Version, id, period);
         var data = await CachedAsync(key, lifetime,
-            token => LoadPanelAsync(display.FacilityId, panel.Kind, settings, period, items, token), ct);
+            token => LoadPanelAsync(display.FacilityId, display.TimeZone, panel.Kind, settings, period, items, token), ct);
 
         result = result with { Status = data.Status, Reason = data.Reason, ItemName = data.ItemName, LapTotals = data.LapTotals };
         if (data.Status != DisplayPanelStatus.Ok) return result;
@@ -137,7 +198,8 @@ public sealed class DisplayContentComposer(
             {
                 LatestResults = new DisplayLatestResultsDTO((data.Latest ?? []).Select(row => row with
                 {
-                    IsNew = settings.HighlightSeconds is int seconds && seconds > 0 && row.TimeEndUtc > now - TimeSpan.FromSeconds(seconds)
+                    IsNew = settings.HighlightSeconds is int seconds && seconds > 0 && row.TimeEndUtc > now - TimeSpan.FromSeconds(seconds),
+                    IsBestOfDay = row.IsBestOfDay && settings.HideBestOfDay != true
                 }).ToArray())
             },
             DisplayPanelKind.Leaderboard => result with { Leaderboard = data.Leaderboard },
@@ -159,7 +221,12 @@ public sealed class DisplayContentComposer(
         public bool Failed => Status == DisplayPanelStatus.Unavailable;
     }
 
-    private async Task<PanelData> LoadPanelAsync(Guid facilityId, DisplayPanelKind kind, DisplayPanelSettingsDTO settings,
+    /// <summary>
+    /// Loads a panel from Statistics. The display's time zone decides "today" for the birthday and best-of-day flags
+    /// (issue #406); the panel cache lives at most <see cref="DisplayContentCache.MaximumPanelLifetime"/>, so the flags
+    /// follow local midnight without a date in the cache key.
+    /// </summary>
+    private async Task<PanelData> LoadPanelAsync(Guid facilityId, string timeZone, DisplayPanelKind kind, DisplayPanelSettingsDTO settings,
         DisplayResolvedPeriodDTO? period, Lazy<Task<Dictionary<Guid, string>?>> items, CancellationToken ct)
     {
         string? itemName = null;
@@ -182,26 +249,32 @@ public sealed class DisplayContentComposer(
             {
                 case DisplayPanelKind.LatestResults:
                 {
-                    var response = await statistics.GetPublicFacilityLatestEntriesAsync(facility, settings.ItemId!.Value.ToString("D"), limit, token);
+                    var response = await statistics.GetPublicFacilityLatestEntriesAsync(facility, settings.ItemId!.Value.ToString("D"), limit,
+                        ThresholdBelow(settings.Threshold), ThresholdAbove(settings.Threshold), ExcludeDernyPaced(settings), timeZone, token);
                     return new PanelData(DisplayPanelStatus.Ok, ItemName: itemName, Latest: response.Entries.Select(e =>
                         new DisplayLatestResultRowDTO(e.Id, e.ProfileName, Duration(e.Duration), e.SpeedMetresPerSecond,
-                            e.DistanceMetres, e.TimeEnd.ToUniversalTime(), e.SplitDurations.Select(Duration).ToArray(), false)).ToArray());
+                            e.DistanceMetres, e.TimeEnd.ToUniversalTime(), e.SplitDurations.Select(Duration).ToArray(), false,
+                            e.IsBirthday, e.IsBestOfDay)
+                        {
+                            Intermediates = (e.Intermediates ?? []).Select(i => new DisplayIntermediateTimeDTO(i.DistanceMetres, Duration(i.Elapsed))).ToArray()
+                        }).ToArray());
                 }
                 case DisplayPanelKind.Leaderboard:
                 {
                     var response = await statistics.GetPublicFacilityLeaderboardAsync(facility, settings.ItemId!.Value.ToString("D"),
-                        Bound(period?.FromUtc), Bound(period?.ToUtc), limit, token);
+                        Bound(period?.FromUtc), Bound(period?.ToUtc), limit,
+                        ThresholdBelow(settings.Threshold), ThresholdAbove(settings.Threshold), ExcludeDernyPaced(settings), timeZone, token);
                     return new PanelData(DisplayPanelStatus.Ok, ItemName: itemName, Leaderboard: new DisplayLeaderboardDTO(response.Rows.Select(r =>
                         new DisplayLeaderboardRowDTO(r.Rank, r.EntryId, r.ProfileName, Duration(r.Duration), r.SpeedMetresPerSecond,
-                            r.TimeEnd.ToUniversalTime())).ToArray()));
+                            r.TimeEnd.ToUniversalTime(), r.IsBirthday)).ToArray()));
                 }
                 case DisplayPanelKind.LapTotals:
                 {
                     var measure = settings.Measure ?? DisplayLapMeasure.Laps;
                     var response = await statistics.GetPublicFacilityLapTotalsAsync(facility, Bound(period?.FromUtc), Bound(period?.ToUtc),
-                        limit, measure == DisplayLapMeasure.Distance ? "distance" : "laps", token);
+                        limit, measure == DisplayLapMeasure.Distance ? "distance" : "laps", timeZone, token);
                     var totals = new DisplayLapTotalsDTO(response.IsAvailable, measure, response.Rows.Select(r =>
-                        new DisplayLapTotalsRowDTO(r.Rank, r.ProfileName, r.LapCount, r.TotalDistanceMetres)).ToArray());
+                        new DisplayLapTotalsRowDTO(r.Rank, r.ProfileName, r.LapCount, r.TotalDistanceMetres, r.IsBirthday)).ToArray());
                     return response.IsAvailable
                         ? new PanelData(DisplayPanelStatus.Ok, LapTotals: totals)
                         : new PanelData(DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.NoDefaultLapItem, LapTotals: totals);
@@ -229,7 +302,7 @@ public sealed class DisplayContentComposer(
         var start = from < end - DisplayLimits.MaximumActivityPeriod ? end - DisplayLimits.MaximumActivityPeriod : from;
         if (end - start < TimeSpan.FromSeconds(1))
             return new(DisplayPanelStatus.Ok, Activity: new DisplayActivityDTO(0, 0, 0, 0, TimeSpan.Zero));
-        var response = await statistics.GetActivitySummaryAsync(start.ToUniversalTime(), end.ToUniversalTime(), facilityId, ct);
+        var response = await statistics.GetActivitySummaryAsync(start.ToUniversalTime(), end.ToUniversalTime(), facilityId, null, ct);
         return new(DisplayPanelStatus.Ok, Activity: new DisplayActivityDTO(response.ActiveNow, response.Sessions, response.Riders,
             response.DistanceMetres, Duration(response.ActiveWindow)));
     }
@@ -249,13 +322,25 @@ public sealed class DisplayContentComposer(
         }
     }
 
-    private async Task<string?> FacilityNameAsync(Guid facilityId, CancellationToken ct)
+    /// <summary>One call shared by its callers: the first caller's token starts it.</summary>
+    private sealed class SharedFetch<T>(Func<CancellationToken, Task<T>> fetch)
+    {
+        private readonly Lock gate = new();
+        private Task<T>? task;
+
+        public Task<T> GetAsync(CancellationToken token)
+        {
+            lock (gate) return task ??= fetch(token);
+        }
+    }
+
+    private async Task<string?> FacilityNameAsync(Guid facilityId, SharedFetch<FacilitiesClient.FacilityDTO> facility, CancellationToken ct)
     {
         var name = await CachedReferenceAsync(DisplayContentCache.FacilityName(facilityId), async token =>
         {
             try
             {
-                return new Reference<string>((await facilities.Facility2Async(facilityId, token)).Name);
+                return new Reference<string>((await facility.GetAsync(token)).Name);
             }
             catch (FacilitiesClient.ApiException e) when (e.StatusCode == 404)
             {
@@ -264,6 +349,20 @@ public sealed class DisplayContentComposer(
         }, ct);
         return name;
     }
+
+    /// <summary>The facility's current sport name; null when Facilities could not be reached or no longer knows it.</summary>
+    private Task<string?> FacilitySportAsync(Guid facilityId, SharedFetch<FacilitiesClient.FacilityDTO> facility, CancellationToken ct) =>
+        CachedReferenceAsync(DisplayContentCache.FacilitySport(facilityId), async token =>
+        {
+            try
+            {
+                return new Reference<string>((await facility.GetAsync(token)).CurrentSport.ToString());
+            }
+            catch (FacilitiesClient.ApiException e) when (e.StatusCode == 404)
+            {
+                return new Reference<string>(null);
+            }
+        }, ct);
 
     /// <summary>Statistics item id to name for the items with a public configuration at the facility; null when unknown.</summary>
     private Task<Dictionary<Guid, string>?> FacilityItemsAsync(Guid facilityId, CancellationToken ct) =>
@@ -298,8 +397,50 @@ public sealed class DisplayContentComposer(
         return (await CachedCoreAsync(key, DisplayContentCache.ReferenceLifetime, Guarded, r => r.Failed, ct)).Value;
     }
 
+    /// <summary>
+    /// A panel load that keeps the last good data (<see cref="DisplayContentCache.LastGoodLifetime"/>) and serves it
+    /// when a later load fails or times out; only a panel that never loaded shows as unavailable.
+    /// </summary>
     private Task<PanelData> CachedAsync(string key, TimeSpan lifetime, Func<CancellationToken, Task<PanelData>> load, CancellationToken ct) =>
-        CachedCoreAsync(key, lifetime, load, data => data.Failed, ct);
+        CachedWithLastGoodAsync(key, lifetime, load, data => data.Failed, ct);
+
+    private Task<T> CachedWithLastGoodAsync<T>(string key, TimeSpan lifetime, Func<CancellationToken, Task<T>> load, Func<T, bool> failed,
+        CancellationToken ct)
+    {
+        var lastGood = DisplayContentCache.LastGood(key);
+        async Task<T> LoadWithFallback(CancellationToken token)
+        {
+            var value = await load(token);
+            try
+            {
+                if (!failed(value))
+                {
+                    await cache.SetAsync(lastGood, JsonSerializer.Serialize(value, DisplayContentCache.Json),
+                        DisplayContentCache.Lifetime(DisplayContentCache.LastGoodLifetime), cancellationToken: token);
+                    return value;
+                }
+                var json = await cache.GetOrCreateAsync(lastGood, _ => ValueTask.FromResult<string?>(null), ReadOnly,
+                    cancellationToken: token);
+                if (json is not null && JsonSerializer.Deserialize<T>(json, DisplayContentCache.Json) is { } stale)
+                {
+                    logger.LogWarning("Serving the last good display content {Key} after a failed read.", key);
+                    return stale;
+                }
+            }
+            catch (Exception e) when (!token.IsCancellationRequested)
+            {
+                logger.LogWarning(e, "The last good display content {Key} could not be read or written.", lastGood);
+            }
+            return value;
+        }
+        return CachedCoreAsync(key, lifetime, LoadWithFallback, failed, ct);
+    }
+
+    /// <summary>Reads an entry without creating one: the factory's null is never stored.</summary>
+    private static readonly HybridCacheEntryOptions ReadOnly = new()
+    {
+        Flags = HybridCacheEntryFlags.DisableLocalCacheWrite | HybridCacheEntryFlags.DisableDistributedCacheWrite
+    };
 
     /// <summary>
     /// Shares one load per key across screens (HybridCache stampede protection, local and distributed). A failed
@@ -346,6 +487,19 @@ public sealed class DisplayContentComposer(
     {
         public object Value { get; } = value;
     }
+
+    /// <summary>Statistics' durationBelow: a "better than" threshold keeps times strictly under the value.</summary>
+    private static string? ThresholdBelow(DisplayThresholdDTO? threshold) =>
+        threshold is { Direction: DisplayThresholdDirection.Better } ? Seconds(threshold.Seconds) : null;
+
+    /// <summary>Statistics' durationAbove: a "worse than" threshold keeps times strictly over the value.</summary>
+    private static string? ThresholdAbove(DisplayThresholdDTO? threshold) =>
+        threshold is { Direction: DisplayThresholdDirection.Worse } ? Seconds(threshold.Seconds) : null;
+
+    /// <summary>Statistics' excludeDernyPaced: sent only when the panel hides derny-paced times.</summary>
+    private static string? ExcludeDernyPaced(DisplayPanelSettingsDTO settings) => settings.ExcludeDernyPaced == true ? "true" : null;
+
+    private static string Seconds(double seconds) => seconds.ToString("0.###", CultureInfo.InvariantCulture);
 
     private static TimeSpan Duration(string text) => TimeSpan.Parse(text, CultureInfo.InvariantCulture);
 

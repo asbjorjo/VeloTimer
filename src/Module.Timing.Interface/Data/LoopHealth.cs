@@ -7,7 +7,23 @@ namespace VeloTime.Module.Timing.Interface.Data;
 public sealed record LoopHealthOverview(DateTimeOffset ObservedAt, int PassingWindowSeconds, IReadOnlyList<LoopHealthInstallation> Installations);
 
 public sealed record LoopHealthInstallation(Guid InstallationId, string AgentId, string Description, DateTimeOffset? LastSeen,
-    IReadOnlyList<LoopHealthCurrent> Loops);
+    IReadOnlyList<LoopHealthCurrent> Loops, Guid FacilityId, string AgentStatus, string? AgentVersion,
+    DateTimeOffset? AgentTokenFetchedAt, DateTimeOffset? EnrollmentCodeExpiresAt, string Health);
+
+/// <summary>
+/// The derived agent state on the loop health overview (docs/facility-admin-overview-plan.md "Agents and loops"):
+/// <see cref="Online"/> when a passing or loop status arrived within the online window, <see cref="Idle"/> when only a
+/// token fetch within the last hour shows the agent running, <see cref="Offline"/> otherwise; <see cref="Pending"/> and
+/// <see cref="Revoked"/> follow the installation's agent status.
+/// </summary>
+public static class AgentHealth
+{
+    public const string Online = "Online";
+    public const string Idle = "Idle";
+    public const string Offline = "Offline";
+    public const string Pending = "Pending";
+    public const string Revoked = "Revoked";
+}
 
 /// <param name="LastStatusAt">Decoder time of the latest status sample; null when the loop never sent one.</param>
 /// <param name="LatestNoise">Noise of the latest status sample.</param>

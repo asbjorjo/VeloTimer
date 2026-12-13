@@ -20,10 +20,15 @@ public sealed class NotificationsState(INotificationsService service, ILogger<No
     private readonly SemaphoreSlim _polling = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Dictionary<Guid, NotificationHideDTO> _localHides = [];
+    // Seen and already hidden, but kept on screen until the reader moves on (closes the bell or navigates).
+    private readonly HashSet<Guid> _lingering = [];
+    // Shown again by the reader in this tab: never hidden automatically again here.
+    private readonly HashSet<Guid> _shownAgain = [];
     private IReadOnlyList<NotificationDTO> _items = [];
     private DateTimeOffset? _nextChangeAtUtc;
     private TimeSpan _clockOffset;
     private string? _etag;
+    private Guid? _pageFacilityId;
     private int _failures;
     private DateTimeOffset _nextPollAt = DateTimeOffset.MinValue;
     private CancellationTokenSource? _wake;
@@ -38,6 +43,30 @@ public sealed class NotificationsState(INotificationsService service, ILogger<No
     public event Action? OpenRequested;
 
     public bool Loaded { get; private set; }
+
+    /// <summary>The facility the current page is about, whose notices the list includes (issue #213).</summary>
+    public Guid? PageFacilityId { get { lock (_gate) return _pageFacilityId; } }
+
+    /// <summary>
+    /// Sets the page's facility. When it changes after the list loaded, the list is fetched again soon (without the
+    /// ETag, since it is a different list). Returns true when it changed.
+    /// </summary>
+    public bool SetPageFacility(Guid? facilityId)
+    {
+        bool loaded;
+        lock (_gate)
+        {
+            if (_pageFacilityId == facilityId) return false;
+            _pageFacilityId = facilityId;
+            _etag = null;
+            loaded = Loaded;
+        }
+        if (loaded) RefreshSoon();
+        return true;
+    }
+
+    /// <summary>False while the browser tab is in the background; a banner there does not count as seen.</summary>
+    public bool PageVisible { get; private set; } = true;
 
     /// <summary>Every listed notice, including ones that start later, in display order.</summary>
     public IReadOnlyList<NotificationDTO> Items { get { lock (_gate) return _items; } }
@@ -64,18 +93,85 @@ public sealed class NotificationsState(INotificationsService service, ILogger<No
         return Items.Where(notice => IsActive(notice, now)).ToList();
     }
 
+    /// <summary>
+    /// Hidden as the reader sees it now. A notice hidden because it was seen still shows as unhidden until the reader
+    /// moves on, so it does not vanish while being read.
+    /// </summary>
+    public bool ShowsAsHidden(NotificationDTO notice, DateTimeOffset now)
+    {
+        if (!IsHidden(notice, now)) return false;
+        lock (_gate) return !_lingering.Contains(notice.Id);
+    }
+
     /// <summary>Active notices the reader has not hidden: the badge count.</summary>
     public int UnhiddenCount()
     {
         var now = Now;
-        return Items.Count(notice => IsActive(notice, now) && !IsHidden(notice, now));
+        return Items.Count(notice => IsActive(notice, now) && !ShowsAsHidden(notice, now));
     }
 
     /// <summary>Warnings and errors for the banner, most severe first.</summary>
     public IReadOnlyList<NotificationDTO> BannerNotices()
     {
         var now = Now;
-        return Items.Where(notice => notice.Severity >= NotificationSeverity.Warning && IsActive(notice, now) && !IsHidden(notice, now)).ToList();
+        return Items.Where(notice => notice.Severity >= NotificationSeverity.Warning && IsActive(notice, now) && !ShowsAsHidden(notice, now)).ToList();
+    }
+
+    /// <summary>
+    /// The reader has seen these notices (bell opened, or banner on screen for <see cref="SeenAfter"/>). Each one
+    /// not yet hidden is hidden with <see cref="SeenHideOption"/> and saved at once, so it is gone on the next page
+    /// load, but stays on screen until <see cref="SettleSeen"/>. Notices the reader chose to show again are skipped.
+    /// </summary>
+    public Task MarkSeenAsync(IEnumerable<NotificationDTO> notices)
+    {
+        var now = Now;
+        var saves = new List<Task>();
+        foreach (var notice in notices)
+        {
+            if (!IsActive(notice, now) || SeenHideOption(notice.Severity) is not { } option) continue;
+            NotificationHideDTO hide;
+            lock (_gate)
+            {
+                if (_shownAgain.Contains(notice.Id) || _lingering.Contains(notice.Id)) continue;
+                var current = _items.FirstOrDefault(item => item.Id == notice.Id);
+                if (current is null || IsHidden(current, now)) continue;
+                hide = NewHide(option, now);
+                _lingering.Add(notice.Id);
+                _localHides[notice.Id] = hide;
+                _items = _items.Select(item => item.Id == notice.Id ? item with { Hide = hide } : item).ToList();
+            }
+            saves.Add(SaveAsync("hide", notice.Id, ct => service.HideAsync(notice.Id, option, ct)));
+        }
+        return Task.WhenAll(saves);
+    }
+
+    /// <summary>
+    /// How a seen notice is hidden: warnings for a day, so a notice that is still current comes back tomorrow;
+    /// info for good; errors for the browser session. Null for a severity readers cannot hide.
+    /// </summary>
+    public static NotificationHideOption? SeenHideOption(NotificationSeverity severity) =>
+        severity == NotificationSeverity.Warning ? NotificationHideOption.Day
+        : NotificationHideOptions.For(severity) is [var option, ..] ? option : null;
+
+    /// <summary>The reader moved on: notices hidden because they were seen leave the banner and the badge.</summary>
+    public void SettleSeen()
+    {
+        lock (_gate)
+        {
+            if (_lingering.Count == 0) return;
+            _lingering.Clear();
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>How long a banner must be on screen, in a visible tab, before it counts as seen.</summary>
+    public static readonly TimeSpan SeenAfter = TimeSpan.FromSeconds(5);
+
+    public void SetPageVisible(bool visible)
+    {
+        if (PageVisible == visible) return;
+        PageVisible = visible;
+        Changed?.Invoke();
     }
 
     public void RequestOpen() => OpenRequested?.Invoke();
@@ -91,9 +187,11 @@ public sealed class NotificationsState(INotificationsService service, ILogger<No
         catch (OperationCanceledException) { return false; }
         try
         {
-            var read = await service.ActiveAsync(_etag, linked.Token);
+            var facility = PageFacilityId;
+            var read = await service.ActiveAsync(_etag, linked.Token, facility);
             _failures = 0;
-            _nextPollAt = time.GetUtcNow() + PollInterval;
+            // The page moved to another facility meanwhile: this list is stale, so read again at once.
+            _nextPollAt = facility == PageFacilityId ? time.GetUtcNow() + PollInterval : DateTimeOffset.MinValue;
             if (!read.NotModified) Apply(read);
             return true;
         }
@@ -113,10 +211,10 @@ public sealed class NotificationsState(INotificationsService service, ILogger<No
     public Task HideAsync(NotificationDTO notice, NotificationHideOption option)
     {
         var now = Now;
-        var hide = new NotificationHideDTO(option, now,
-            option == NotificationHideOption.Day ? now.AddSeconds(NotificationLimits.HideForDaySeconds) : null);
+        var hide = NewHide(option, now);
         lock (_gate)
         {
+            _lingering.Remove(notice.Id);
             _localHides[notice.Id] = hide;
             _items = _items.Select(item => item.Id == notice.Id ? item with { Hide = hide } : item).ToList();
         }
@@ -129,12 +227,17 @@ public sealed class NotificationsState(INotificationsService service, ILogger<No
     {
         lock (_gate)
         {
+            _lingering.Remove(notice.Id);
+            _shownAgain.Add(notice.Id);
             _localHides.Remove(notice.Id);
             _items = _items.Select(item => item.Id == notice.Id ? item with { Hide = null } : item).ToList();
         }
         Changed?.Invoke();
         return SaveAsync("show again", notice.Id, ct => service.UnhideAsync(notice.Id, ct));
     }
+
+    private static NotificationHideDTO NewHide(NotificationHideOption option, DateTimeOffset now) =>
+        new(option, now, option == NotificationHideOption.Day ? now.AddSeconds(NotificationLimits.HideForDaySeconds) : null);
 
     /// <summary>Starts timers and polling. Call once interactivity starts; never during prerender.</summary>
     public void Start()
@@ -150,13 +253,15 @@ public sealed class NotificationsState(INotificationsService service, ILogger<No
     /// <summary>Refreshes soon, for example when the tab becomes visible again.</summary>
     public void RefreshSoon()
     {
-        _nextPollAt = DateTimeOffset.MinValue;
+        lock (_gate) _nextPollAt = DateTimeOffset.MinValue;
         Wake();
     }
 
     private void Wake()
     {
-        try { _wake?.Cancel(); }
+        CancellationTokenSource? wake;
+        lock (_gate) wake = _wake;
+        try { wake?.Cancel(); }
         catch (ObjectDisposedException) { }
     }
 
@@ -165,17 +270,25 @@ public sealed class NotificationsState(INotificationsService service, ILogger<No
         await Task.Yield();
         while (!cancellationToken.IsCancellationRequested)
         {
-            var now = time.GetUtcNow();
-            var wakeAt = NextLocalChange() is { } change && change < _nextPollAt ? change : _nextPollAt;
-            var delay = wakeAt - now;
-            if (delay > PollInterval) delay = PollInterval;
             using (var wake = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
             {
-                _wake = wake;
+                TimeSpan delay;
+                lock (_gate)
+                {
+                    // Publish the wake source before reading the schedule: a RefreshSoon or list change
+                    // after this point cancels the delay, and one before it is already in what we read.
+                    // The other way round, a RefreshSoon right after Start could miss both and wait a
+                    // whole poll interval.
+                    _wake = wake;
+                    var now = time.GetUtcNow();
+                    var wakeAt = NextLocalChange() is { } change && change < _nextPollAt ? change : _nextPollAt;
+                    delay = wakeAt - now;
+                    if (delay > PollInterval) delay = PollInterval;
+                }
                 try { if (delay > TimeSpan.Zero) await Task.Delay(delay, time, wake.Token); }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { }
                 catch (OperationCanceledException) { return; }
-                finally { _wake = null; }
+                finally { lock (_gate) _wake = null; }
             }
             if (time.GetUtcNow() >= _nextPollAt) await RefreshAsync(cancellationToken);
             // A start, end or hide expiry passed, or the list changed: redraw either way.
@@ -205,6 +318,7 @@ public sealed class NotificationsState(INotificationsService service, ILogger<No
             var previous = _items.ToDictionary(item => item.Id);
             var listed = list.Items.Select(item => item.Id).ToHashSet();
             foreach (var id in _localHides.Keys.Where(id => !listed.Contains(id)).ToList()) _localHides.Remove(id);
+            _lingering.RemoveWhere(id => !listed.Contains(id));
             _items = list.Items
                 .Select(item =>
                 {

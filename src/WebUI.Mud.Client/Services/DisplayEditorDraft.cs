@@ -72,12 +72,13 @@ public sealed class DisplayEditorDraft
             {
                 Enabled = dto.Header.Enabled, LeftAssetId = dto.Header.LeftAssetId, Title = dto.Header.Title,
                 TitleAssetId = dto.Header.TitleAssetId, Subtitle = dto.Header.Subtitle, RightAssetId = dto.Header.RightAssetId,
-                ShowClock = dto.Header.ShowClock
+                ShowClock = dto.Header.ShowClock, Style = dto.Header.Style
             },
             Footer = new()
             {
                 Enabled = dto.Footer.Enabled, Text = dto.Footer.Text, SponsorAssetIds = [.. dto.Footer.SponsorAssetIds ?? []],
-                ShowUpdatedTime = dto.Footer.ShowUpdatedTime, ShowVeloTimeMark = dto.Footer.ShowVeloTimeMark
+                ShowUpdatedTime = dto.Footer.ShowUpdatedTime, ShowVeloTimeMark = dto.Footer.ShowVeloTimeMark,
+                Style = dto.Footer.Style, ShowNotices = dto.Footer.ShowNotices
             },
             Pages = (dto.Pages ?? []).Select(page => new DisplayPageDraft
             {
@@ -91,8 +92,8 @@ public sealed class DisplayEditorDraft
     {
         var zone = Zone(TimeZone);
         return new(FacilityId, Slug, Name, IsEnabled, Theme, Language, TimeZone, SeasonStartMonth, SeasonEndMonth, RefreshSeconds,
-            new(Header.Enabled, Header.LeftAssetId, Blank(Header.Title), Header.TitleAssetId, Blank(Header.Subtitle), Header.RightAssetId, Header.ShowClock),
-            new(Footer.Enabled, Blank(Footer.Text), Footer.SponsorAssetIds.ToArray(), Footer.ShowUpdatedTime, Footer.ShowVeloTimeMark),
+            new(Header.Enabled, Header.LeftAssetId, Blank(Header.Title), Header.TitleAssetId, Blank(Header.Subtitle), Header.RightAssetId, Header.ShowClock, Header.Style),
+            new(Footer.Enabled, Blank(Footer.Text), Footer.SponsorAssetIds.ToArray(), Footer.ShowUpdatedTime, Footer.ShowVeloTimeMark, Footer.Style, Footer.ShowNotices),
             Pages.Select(page => new DisplayPageDTO(page.Layout, page.DurationSeconds,
                 page.Panels.OrderBy(panel => panel.Slot).Select(panel => panel.ToDto(zone)).ToArray(), Blank(page.Title), page.Id)).ToArray());
     }
@@ -117,6 +118,7 @@ public sealed class DisplayHeaderDraft
     public string? Subtitle { get; set; }
     public Guid? RightAssetId { get; set; }
     public bool ShowClock { get; set; }
+    public DisplayBarStyle Style { get; set; } = DisplayBarStyle.Standard;
 }
 
 public sealed class DisplayFooterDraft
@@ -126,6 +128,8 @@ public sealed class DisplayFooterDraft
     public List<Guid> SponsorAssetIds { get; set; } = [];
     public bool ShowUpdatedTime { get; set; } = true;
     public bool ShowVeloTimeMark { get; set; } = true;
+    public DisplayBarStyle Style { get; set; } = DisplayBarStyle.Standard;
+    public bool ShowNotices { get; set; } = true;
 }
 
 public sealed class DisplayPageDraft
@@ -180,6 +184,15 @@ public sealed class DisplayPanelDraft
     public Guid? AssetId { get; set; }
     public DisplayImageFit Fit { get; set; } = DisplayImageFit.Fit;
     public int? HighlightSeconds { get; set; }
+    /// <summary>Hides the panel's title bar (title and period) on the screen.</summary>
+    public bool HideTitle { get; set; }
+    /// <summary>Latest results and leaderboards: leave out times ridden while a derny was on track.</summary>
+    public bool ExcludeDernyPaced { get; set; }
+    /// <summary>Latest results: mark the day's best time (stored inverted as hideBestOfDay).</summary>
+    public bool ShowBestOfDay { get; set; } = true;
+    /// <summary>Null: no threshold (all results are shown).</summary>
+    public DisplayThresholdDirection? ThresholdDirection { get; set; }
+    public double? ThresholdSeconds { get; set; }
 
     // A loaded custom period's UTC bounds and the dates and times shown for them. A bound whose date and time fields
     // are unchanged is sent back as loaded, so a bound off the minute (set through the API), or one that lands in a
@@ -194,6 +207,7 @@ public sealed class DisplayPanelDraft
     public bool HasItem => Kind is DisplayPanelKind.LatestResults or DisplayPanelKind.Leaderboard;
     public bool HasPeriod => Kind is DisplayPanelKind.Leaderboard or DisplayPanelKind.LapTotals or DisplayPanelKind.Activity;
     public bool HasColumns => Kind is DisplayPanelKind.LatestResults or DisplayPanelKind.Leaderboard;
+    public bool HasThreshold => Kind is DisplayPanelKind.LatestResults or DisplayPanelKind.Leaderboard;
     public IEnumerable<DisplayResultColumn> ColumnChoices =>
         Kind == DisplayPanelKind.Leaderboard ? AllColumns.Where(column => column != DisplayResultColumn.Split) : AllColumns;
 
@@ -219,7 +233,11 @@ public sealed class DisplayPanelDraft
         {
             Id = panel.Id, Slot = panel.Slot, Kind = panel.Kind, Title = panel.Title, ItemId = settings.ItemId, Rows = settings.Rows,
             Measure = settings.Measure ?? DisplayLapMeasure.Laps, ColumnCount = settings.ColumnCount ?? 1, Text = settings.Text,
-            AssetId = settings.AssetId, Fit = settings.Fit ?? DisplayImageFit.Fit, HighlightSeconds = settings.HighlightSeconds
+            AssetId = settings.AssetId, Fit = settings.Fit ?? DisplayImageFit.Fit, HighlightSeconds = settings.HighlightSeconds,
+            ThresholdDirection = settings.Threshold?.Direction, ThresholdSeconds = settings.Threshold?.Seconds,
+            HideTitle = settings.HideTitle == true,
+            ExcludeDernyPaced = settings.ExcludeDernyPaced == true,
+            ShowBestOfDay = settings.HideBestOfDay != true
         };
         if (settings.Columns is { } columns) draft.Columns = [.. columns];
         if (settings.Period is { } period)
@@ -250,17 +268,28 @@ public sealed class DisplayPanelDraft
     {
         var settings = Kind switch
         {
-            DisplayPanelKind.LatestResults => new DisplayPanelSettingsDTO(ItemId: ItemId, Rows: Rows, Columns: Columns.ToArray(), HighlightSeconds: HighlightSeconds),
+            DisplayPanelKind.LatestResults => new DisplayPanelSettingsDTO(ItemId: ItemId, Rows: Rows, Columns: Columns.ToArray(),
+                HighlightSeconds: HighlightSeconds, Threshold: Threshold, HideBestOfDay: ShowBestOfDay ? null : true),
             DisplayPanelKind.Leaderboard => new DisplayPanelSettingsDTO(ItemId: ItemId, Period: Period(zone), Rows: Rows,
-                Columns: Columns.Where(column => column != DisplayResultColumn.Split).ToArray()),
+                Columns: Columns.Where(column => column != DisplayResultColumn.Split).ToArray(), Threshold: Threshold),
             DisplayPanelKind.LapTotals => new DisplayPanelSettingsDTO(Period: Period(zone), Rows: Rows, Measure: Measure, ColumnCount: ColumnCount),
             DisplayPanelKind.Activity => new DisplayPanelSettingsDTO(Period: Period(zone)),
             DisplayPanelKind.Text => new DisplayPanelSettingsDTO(Text: Text),
             DisplayPanelKind.Image => new DisplayPanelSettingsDTO(AssetId: AssetId, Fit: Fit),
             _ => new DisplayPanelSettingsDTO()
         };
+        settings = settings with { HideTitle = HideTitle ? true : null };
+        if (HasThreshold) settings = settings with { ExcludeDernyPaced = ExcludeDernyPaced ? true : null };
         return new(Slot, Kind, settings, string.IsNullOrWhiteSpace(Title) ? null : Title, Id);
     }
+
+    /// <summary>
+    /// The threshold to send: none when off. A direction without seconds is sent with 0 so the server's out_of_range
+    /// error lands on the seconds field instead of the threshold quietly switching off.
+    /// </summary>
+    private DisplayThresholdDTO? Threshold => ThresholdDirection is { } direction
+        ? new DisplayThresholdDTO(direction, ThresholdSeconds ?? 0)
+        : null;
 
     private DisplayPeriodDTO Period(TimeZoneInfo zone) => PeriodKind switch
     {

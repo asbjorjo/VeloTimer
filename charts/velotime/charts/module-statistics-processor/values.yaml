@@ -1,6 +1,65 @@
 module: statistics
 existingSecret: ""
+# The pod's service account token replaces the Keycloak client secret (VeloTimer docs/azure-workload-identity-plan.md,
+# "Keycloak service clients"); the Keycloak client must use the federated-jwt authenticator bound to this chart's
+# ServiceAccount. scope is added to its token requests: velotime when that scope is optional on the client (one client
+# for Azure and the APIs, see azureIdentity.keycloakScope).
+keycloakIdentity:
+  enabled: false
+  scope: ""
+# Service Bus session consumer. Empty leaves the app default (MaxConcurrentSessions 32).
+messaging:
+  consumer:
+    maxConcurrentSessions: ""
 replicaCount: 1
+# Service Bus through a Keycloak-brokered Azure managed identity instead of the SAS connection string
+# (docs/azure-workload-identity-plan.md). Needs global.oidcAuthority, the Keycloak client keycloakClientId bound to this
+# chart's ServiceAccount (<release>-module-statistics-processor in the release namespace), and the managed identity's
+# clientId and tenantId, here or as AzureIdentity__ClientId / AzureIdentity__TenantId in the Secret. The replay lane
+# uses the same identity.
+azureIdentity:
+  enabled: false
+  keycloakClientId: ""
+  # Keycloak client scope for the Azure token, when keycloakClientId is also the pod's API client (Keycloak binds a
+  # ServiceAccount to one client only), e.g. velotime.azure.statistics-processor.
+  keycloakScope: ""
+  # e.g. velotime-development.servicebus.windows.net
+  serviceBusNamespace: ""
+  clientId: ""
+  tenantId: ""
+# Recompute claims (Live, Background or All). Empty: Live while the replay lane below drains background recomputes
+# (it always runs, or autoscaling.database is on), otherwise the app default All.
+recompute:
+  claims: ""
+# Replay lane: a second Deployment of this image consuming only replayed passings, without sessions, so replays
+# never hold up live riders (docs/production-cluster-plan.md Part 3). Empty consumers/prefetch keep the app defaults
+# (4 and 0); resources default to this chart's.
+replay:
+  enabled: true
+  replicaCount: 1
+  consumers: ""
+  prefetch: ""
+  resources: {}
+  # KEDA scale-to-zero (needs the KEDA operator): 0 replicas while the replay subscription is empty, up to
+  # maxReplicas while a replay runs; replicaCount is then ignored. The Secret holds a Manage-rights Service Bus
+  # connection string (KEDA reads subscription message counts).
+  autoscaling:
+    enabled: false
+    maxReplicas: 2
+    messageCount: 500
+    cooldownSeconds: 600
+    pollingSeconds: 30
+    connectionSecret:
+      name: velotime-messagebus-management
+      key: ConnectionStrings__MessageBusManagement
+    # Also scale on due background recompute requests (configuration, admin, migration and replay work), so the live
+    # processor can leave them to this lane. KEDA reads a PostgreSQL connection URI (empty name: this chart's Secret).
+    database:
+      enabled: false
+      targetRows: 100
+      connectionSecret:
+        name: ""
+        key: VELOTIMEDB_URI
 cache:
   host: cache-service
   port: 1234

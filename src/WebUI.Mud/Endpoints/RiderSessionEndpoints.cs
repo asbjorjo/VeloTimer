@@ -16,6 +16,49 @@ internal static class RiderSessionEndpoints
     {
         var me = endpoints.MapGroup("/me").RequireAuthorization();
         MapReads(me);
+        // The live stream (docs/live-rider-feed-plan.md phase 2): relays the Statistics API's events to the browser.
+        // The coaching page (docs/rider-overview-plan.md "Coaching area"): every coached rider with this week's distance.
+        me.MapGet("/coaching", async (HttpContext http, [FromServices] IRiderOverviewService overview, CancellationToken cancellationToken,
+            string timeZone = "UTC") =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await overview.GetCoachedRidersAsync(timeZone, cancellationToken));
+        });
+        me.MapGet("/live", (HttpContext http, [FromServices] IRiderLiveService live, CancellationToken cancellationToken) =>
+            RelayAsync(http, live.OpenAsync(null, cancellationToken), cancellationToken));
+        // Ranking details (docs/ranking-groups-plan.md): the rider's own date of birth and gender category.
+        me.MapGet("/ranking-profile", async (HttpContext http, [FromServices] IRankingProfileService ranking, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await ranking.GetAsync(cancellationToken));
+        });
+        me.MapPut("/ranking-profile", async (RankingProfileDTO request, [FromServices] IRankingProfileService ranking, CancellationToken cancellationToken) =>
+        {
+            if (!RankingGroups.IsBirthDate(request.BirthDate, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1)) ||
+                request.Gender is not null && !RankingGroups.IsGender(request.Gender))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["profile"] = ["Enter a valid date of birth and gender category, or leave them empty."] });
+            return Results.Ok(await ranking.SaveAsync(request, cancellationToken));
+        });
+        // The rider's own public/private switch for public statistics.
+        me.MapGet("/profile-visibility", async (HttpContext http, [FromServices] IRankingProfileService ranking, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await ranking.GetVisibilityAsync(cancellationToken));
+        });
+        me.MapPut("/profile-visibility", async (ProfileVisibilityDTO request, [FromServices] IRankingProfileService ranking, CancellationToken cancellationToken) =>
+            Results.Ok(await ranking.SaveVisibilityAsync(request, cancellationToken)));
+        // The rider's own statistics display name, checked here too so a bad name never reaches the Statistics API.
+        me.MapGet("/profile-name", async (HttpContext http, [FromServices] IRankingProfileService ranking, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await ranking.GetNameAsync(cancellationToken));
+        });
+        me.MapPut("/profile-name", async (ProfileNameDTO request, [FromServices] IRankingProfileService ranking, CancellationToken cancellationToken) =>
+        {
+            if (!ProfileNames.IsValid(request?.Name))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["name"] = [$"Enter a name of {ProfileNames.MinLength} to {ProfileNames.MaxLength} characters."] });
+            return Results.Ok(await ranking.SaveNameAsync(request! with { Name = ProfileNames.Normalize(request.Name) }, cancellationToken));
+        });
         me.MapPut("/session-items", async (RiderSessionItemsDTO request, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
             Results.Ok(new RiderSessionItemsDTO(await sessions.SaveSelectedItemsAsync(request.StatisticsItemIds ?? [], cancellationToken))));
 
@@ -27,6 +70,41 @@ internal static class RiderSessionEndpoints
             http.Response.Headers.CacheControl = "no-store";
             return await sessions.GetRiderProfileAsync(riderId, cancellationToken) is { } profile ? Results.Ok(profile) : Results.NotFound();
         });
+        // Coach live (docs/live-rider-feed-plan.md phase 3): one coached rider, or a squad of them in one stream.
+        riders.MapGet("/live", (Guid riderId, HttpContext http, [FromServices] IRiderLiveService live, CancellationToken cancellationToken) =>
+            RelayAsync(http, live.OpenAsync(riderId, cancellationToken), cancellationToken));
+        endpoints.MapGet("/coach/live", (HttpContext http, [FromServices] IRiderLiveService live, CancellationToken cancellationToken,
+            string? riders = null) =>
+        {
+            var ids = (riders ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(value => Guid.TryParse(value, out var id) ? id : Guid.Empty).Distinct().ToList();
+            if (ids.Count is 0 or > RiderLiveRoutes.MaxSquadRiders || ids.Contains(Guid.Empty))
+                return Task.FromResult(Results.Problem(statusCode: 400,
+                    detail: $"Pass riders as 1-{RiderLiveRoutes.MaxSquadRiders} comma-separated rider ids."));
+            return RelayAsync(http, live.OpenSquadAsync(ids, cancellationToken), cancellationToken);
+        }).RequireAuthorization();
+    }
+
+    /// <summary>Relays a Statistics API stream to the browser, or its refusal status (403, 429).</summary>
+    private static async Task<IResult> RelayAsync(HttpContext http, Task<IAsyncEnumerable<RiderLiveMessage>> open,
+        CancellationToken cancellationToken)
+    {
+        IAsyncEnumerable<RiderLiveMessage> messages;
+        try { messages = await open; }
+        catch (HttpRequestException exception) when (exception.StatusCode is { } status)
+        {
+            return Results.StatusCode((int)status);
+        }
+        http.Response.Headers.CacheControl = "no-store";
+        http.Response.Headers["X-Accel-Buffering"] = "no";
+        return TypedResults.ServerSentEvents(Relay(messages, cancellationToken));
+    }
+
+    private static async IAsyncEnumerable<System.Net.ServerSentEvents.SseItem<string>> Relay(IAsyncEnumerable<RiderLiveMessage> messages,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await foreach (var message in messages.WithCancellation(cancellationToken))
+            yield return new(message.Data, message.EventType);
     }
 
     /// <summary>The rider in the route, or null on the <c>/me</c> group.</summary>
@@ -88,6 +166,32 @@ internal static class RiderSessionEndpoints
         {
             http.Response.Headers.CacheControl = "no-store";
             return Results.Ok(await sessions.GetSamplesAsync(Rider(http), id, cancellationToken));
+        });
+        group.MapGet("/personal-bests", async (HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await sessions.GetPersonalBestsAsync(Rider(http), cancellationToken));
+        });
+        group.MapGet("/items/{statisticsItemId:guid}/personal-bests", async (Guid statisticsItemId, HttpContext http,
+            [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken, int limit = RiderSessionRoutes.TopResults) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            if (limit is < 1 or > RiderSessionRoutes.MaxTopResults)
+                return Results.Problem(statusCode: 400, detail: $"Use a limit of 1-{RiderSessionRoutes.MaxTopResults}.");
+            return Results.Ok(await sessions.GetTopResultsAsync(Rider(http), statisticsItemId, limit, cancellationToken));
+        });
+        // The My riding overview (docs/rider-overview-plan.md): every card in one read, each card failing on its own.
+        group.MapGet("/overview", async (HttpContext http, [FromServices] IRiderOverviewService overview, CancellationToken cancellationToken,
+            string timeZone = "UTC") =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await overview.GetAsync(Rider(http), timeZone, cancellationToken));
+        });
+        group.MapGet("/activity", async (HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken,
+            DateTimeOffset from, DateTimeOffset? to = null, string bucket = RiderActivityBuckets.Week, string timeZone = "UTC") =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await sessions.GetActivityAsync(Rider(http), from, to, bucket, timeZone, cancellationToken));
         });
         group.MapGet("/session-items", async (HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
         {

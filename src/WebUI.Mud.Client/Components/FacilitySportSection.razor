@@ -1,0 +1,144 @@
+@inherits PresentationComponentBase
+@using VeloTime.Module.Facilities.Interface.Data
+@using VeloTime.Module.Facilities.Interface.Sports
+@inject IInfrastructureAdministrationService Service
+@inject ISnackbar Snackbar
+@implements IDisposable
+
+@* The facility's dated sport (docs/multi-sport-plan.md): history and an editor that sets a sport over an interval. *@
+<PageSection Title="@L["FacilitySport"]" Subtitle="@CurrentLabel" TestId="facility-sport" Class="mb-6">
+    @if (_loadError is not null) { <ErrorState Message="@_loadError" OnRetry="Load" Retrying="_loading" /> }
+    else if (_loading) { <LoadState Loading="true" Rows="2" /> }
+    else
+    {
+        <MudTable Items="_assignments" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm" Class="mb-4">
+            <HeaderContent><MudTh>@L["FacilitySport"]</MudTh><MudTh>@L["EffectiveInterval"]</MudTh><MudTh>@L["FacilitySportSessionGap"]</MudTh></HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="@L["FacilitySport"]">@SportName(context.Sport)</MudTd>
+                <MudTd DataLabel="@L["EffectiveInterval"]">@FormatInterval(context.ValidFromUtc, context.ValidToUtc)</MudTd>
+                <MudTd DataLabel="@L["FacilitySportSessionGap"]">@GapLabel(context)</MudTd>
+            </RowTemplate>
+            <NoRecordsContent><MudText Typo="Typo.body2">@L["FacilitySportNone", SportName(SportProfiles.DefaultSport)]</MudText></NoRecordsContent>
+        </MudTable>
+        <MudText Typo="Typo.subtitle1">@L["FacilitySportChange"]</MudText>
+        <MudGrid Spacing="2">
+            <MudItem xs="12" md="6">
+                <MudSelect T="SportType" @bind-Value="_sport" Label="@L["FacilitySport"]" Disabled="_busy">
+                    @foreach (var sport in Enum.GetValues<SportType>())
+                    {
+                        <MudSelectItem T="SportType" Value="@sport">@SportName(sport)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudNumericField T="int?" @bind-Value="_gapMinutes" Label="@L["FacilitySportSessionGapMinutes"]" Min="1" Max="1440" Clearable="true" Disabled="_busy"
+                                 HelperText="@L["FacilitySportSessionGapHelp", (int)SportProfiles.For(_sport).SessionGap.TotalMinutes]" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudCheckBox T="bool" @bind-Value="_fromUnbounded" Label="@L["NoLowerBound"]" Disabled="_busy" />
+                @if (!_fromUnbounded) { <ZonedInstantEditor Draft="_fromDraft" Label="@L["From"]" Required="false" Disabled="_busy" /> }
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudCheckBox T="bool" @bind-Value="_toUnbounded" Label="@L["NoUpperBound"]" Disabled="_busy" />
+                @if (!_toUnbounded) { <ZonedInstantEditor Draft="_toDraft" Label="@L["ToExclusive"]" Required="false" Disabled="_busy" /> }
+            </MudItem>
+        </MudGrid>
+        <MudAlert Severity="Severity.Info" Class="my-2">@L["FacilitySportRecomputeGuidance"]</MudAlert>
+        @if (_saveError is not null) { <MudAlert Severity="Severity.Error" role="alert" Class="my-2">@_saveError</MudAlert> }
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="@(_busy || !Display.IsReady)">@L["FacilitySportSave"]</MudButton>
+    }
+</PageSection>
+
+@code {
+    [Parameter, EditorRequired] public Guid FacilityId { get; set; }
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly ZonedInstantDraft _fromDraft = new(), _toDraft = new();
+    private IReadOnlyList<FacilitySportAssignmentDTO> _assignments = [];
+    private SportType _sport = SportProfiles.DefaultSport;
+    private int? _gapMinutes;
+    private bool _fromUnbounded, _toUnbounded = true, _loading = true, _busy;
+    private string? _loadError, _saveError;
+    private Guid? _loaded;
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (_loaded == FacilityId) return Task.CompletedTask;
+        _loaded = FacilityId;
+        return Load();
+    }
+
+    private async Task Load()
+    {
+        _loading = true; _loadError = null;
+        try
+        {
+            _assignments = await Service.GetFacilitySportsAsync(FacilityId, _lifetime.Token);
+            _sport = Current?.Sport ?? SportProfiles.DefaultSport;
+            StartNow(_fromDraft);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _loadError = L["FacilitySportLoadFailed"]; }
+        finally { _loading = false; }
+    }
+
+    private FacilitySportAssignmentDTO? Current
+    {
+        get
+        {
+            var now = DateTimeOffset.UtcNow;
+            return _assignments.FirstOrDefault(a => (a.ValidFromUtc is null || a.ValidFromUtc <= now) && (a.ValidToUtc is null || a.ValidToUtc > now));
+        }
+    }
+
+    private string CurrentLabel => _loading || _loadError is not null ? ""
+        : L["FacilitySportCurrent", SportName(Current?.Sport ?? SportProfiles.DefaultSport)].Value;
+
+    private void StartNow(ZonedInstantDraft draft)
+    {
+        draft.Date = null; draft.Time = null; draft.Offset = null;
+        if (!Display.IsReady) return;
+        var local = Display.Local(DateTimeOffset.UtcNow);
+        draft.Date = local.Date;
+        draft.Time = new TimeSpan(local.Hour, local.Minute, 0);
+        draft.Offset = local.Offset;
+    }
+
+    private async Task Save()
+    {
+        _saveError = null;
+        DateTimeOffset? from = null, to = null;
+        try
+        {
+            if (!_fromUnbounded) from = _fromDraft.Resolve(Display);
+            if (!_toUnbounded) to = _toDraft.Resolve(Display);
+        }
+        catch (PresentationValidationException exception) { _saveError = L[exception.ResourceKey].Value; return; }
+        if (from.HasValue && to.HasValue && from.Value >= to.Value) { _saveError = L["AssociationInvalidRange"].Value; return; }
+        _busy = true;
+        try
+        {
+            var response = await Service.SetFacilitySportAsync(FacilityId, new SetFacilitySportRequest
+            {
+                Sport = _sport, ValidFromUtc = from, ValidToUtc = to,
+                SessionGap = _gapMinutes is { } minutes ? TimeSpan.FromMinutes(minutes) : null
+            }, _lifetime.Token);
+            _assignments = response.Assignments;
+            Snackbar.Add(L[response.ChangeId.HasValue ? "FacilitySportSaved" : "FacilitySportUnchanged"], Severity.Success);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException) { _saveError = L["FacilitySportSaveFailed"].Value; }
+        catch (Exception) { _saveError = L["FacilitySportSaveFailed"].Value; }
+        finally { _busy = false; }
+    }
+
+    private string SportName(SportType sport) => L[$"SportType_{sport}"].Value;
+
+    private string GapLabel(FacilitySportAssignmentDTO assignment) => assignment.SessionGap is { } gap
+        ? L["FacilitySportGapMinutes", (int)gap.TotalMinutes].Value
+        : L["FacilitySportGapDefault", (int)SportProfiles.For(assignment.Sport).SessionGap.TotalMinutes].Value;
+
+    private string FormatInterval(DateTimeOffset? from, DateTimeOffset? to) =>
+        $"{(from.HasValue ? Display.Timestamp(from.Value) : L["NegativeInfinity"].Value)} — {(to.HasValue ? Display.Timestamp(to.Value) : L["PositiveInfinity"].Value)}";
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

@@ -36,12 +36,25 @@ internal static class StatisticsAdministrationEndpoints
             http.Response.Headers.CacheControl = "no-store";
             return Results.Ok(await service.GetRecomputeOverviewAsync(cancellationToken));
         });
+        statistics.MapGet("/storage", async (HttpContext http, IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await service.GetDatabaseStorageAsync(cancellationToken));
+        });
         statistics.MapPost("/recompute/jobs", async (CreateRecomputeJobRequest request, IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.CreateRecomputeJobAsync(request, cancellationToken)));
         statistics.MapGet("/items", async (IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.GetItemsAsync(cancellationToken)));
         statistics.MapGet("/configurations", async (IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.GetConfigurationsAsync(cancellationToken)));
+        statistics.MapGet("/configuration-views", async (IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.GetConfigurationViewsAsync(cancellationToken)));
+        statistics.MapGet("/configurations/{id:guid}/versions", async (Guid id, HttpContext http, IStatisticsAdministrationService service,
+            CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await service.GetConfigurationVersionsAsync(id, cancellationToken));
+        });
         statistics.MapPost("/items", async (SaveStatisticsItemRequest request, IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
         {
             await service.SaveItemAsync(null, request, cancellationToken);

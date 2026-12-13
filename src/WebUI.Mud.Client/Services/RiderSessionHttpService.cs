@@ -49,4 +49,18 @@ public sealed class RiderSessionHttpService(HttpClient httpClient) : IRiderSessi
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<RiderProfileDTO>(cancellationToken);
     }
+
+    public async Task<RiderPersonalBestsDTO> GetPersonalBestsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<RiderPersonalBestsDTO>(RiderSessionRoutes.PersonalBestsUrl(riderId), cancellationToken)
+        ?? throw new HttpRequestException("The personal bests response was empty.");
+
+    public async Task<RiderItemTopResultsDTO> GetTopResultsAsync(Guid? riderId, Guid statisticsItemId, int limit,
+        CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<RiderItemTopResultsDTO>(RiderSessionRoutes.TopResultsUrl(statisticsItemId, limit, riderId), cancellationToken)
+        ?? new RiderItemTopResultsDTO(statisticsItemId, false, []);
+
+    public async Task<RiderActivitySeriesDTO> GetActivityAsync(Guid? riderId, DateTimeOffset from, DateTimeOffset? to, string bucket, string timeZone,
+        CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<RiderActivitySeriesDTO>(RiderSessionRoutes.ActivitySeriesUrl(riderId, from, to, bucket, timeZone), cancellationToken)
+        ?? throw new HttpRequestException("The activity response was empty.");
 }

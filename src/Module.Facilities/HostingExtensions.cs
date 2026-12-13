@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
@@ -29,6 +30,8 @@ public static class StartupExtensions
         builder.AddModuleStorage<FacilityDbContext>(connectionName: "velotimedb");
 
         services.AddTransient<FacilitiesService>();
+        services.AddTransient<FacilitySubscriptionService>();
+        services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<Metrics>();
         builder.AddModuleCache();
 

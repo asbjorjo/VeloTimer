@@ -1,6 +1,10 @@
 module: statistics
 existingSecret: ""
 oidcAudience: ""
+# Serve the OpenAPI document (/api/statistics/openapi/v1.json) and Swagger UI (/api/statistics/swagger/). The
+# document is public; keep it off in production.
+openApi:
+  enabled: false
 cache:
   host: cache-service
   port: 1234
@@ -29,6 +33,20 @@ httpRoute:
     - path:
         type: PathPrefix
         value: /api/statistics
+  # Live streams (Server-Sent Events) stay open for hours: no request timeout on their routes. They send a
+  # heartbeat every 15 s, which keeps idle timeouts away.
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /api/statistics/me/live
+    - path:
+        type: PathPrefix
+        value: /api/statistics/coach/live
+    - path:
+        type: PathPrefix
+        value: /api/statistics/riders
+    timeouts:
+      request: 0s
 service:
   type: ClusterIP
   port: 80

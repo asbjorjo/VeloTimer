@@ -10,10 +10,12 @@
 @inject IFacilityService Facilities
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
+@inject AdminFacilityChoice Choice
 @implements IDisposable
 
 <PageTitle>@L["StatisticsEntries"]</PageTitle>
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <OverviewBackLink FacilityId="_request.FacilityId" FacilityName="@(_request.FacilityId is null ? null : FacilityOptionName(_request.FacilityId))" />
     <PageHeader Title="@L["StatisticsEntries"]" Subtitle="@L["StatisticsEntriesHelp"]">
         <Actions>
             <MudButton OnClick="Refresh" Disabled="Busy" StartIcon="@Icons.Material.Filled.Refresh">@L["Refresh"]</MudButton>
@@ -24,12 +26,12 @@
         <ErrorState Message="@_referenceError" OnRetry="LoadReferences" Retrying="_referencesLoading" />
     }
     <FilterBar Label="@L["Filters"]">
-        <MudSelect T="Guid?" Value="_itemId" ValueChanged="SelectItem" Label="@L["StatisticsItemLabel"]" Disabled="Busy"
+        <MudSelect T="Guid?" Value="_itemId" ValueChanged="SelectItem" ToStringFunc="ItemOptionName" Label="@L["StatisticsItemLabel"]" Disabled="Busy"
                    Variant="Variant.Outlined" Margin="Margin.Dense" Class="vt-filter-field">
             <MudSelectItem T="Guid?" Value="@((Guid?)null)">@L["StatisticsAllItems"]</MudSelectItem>
             @foreach (var item in _items) { <MudSelectItem T="Guid?" Value="@((Guid?)item.Id)">@item.Name</MudSelectItem> }
         </MudSelect>
-        <MudSelect T="Guid?" @bind-Value="_configurationId" Label="@L["Configuration"]" Disabled="Busy"
+        <MudSelect T="Guid?" @bind-Value="_configurationId" ToStringFunc="ConfigurationOptionName" Label="@L["Configuration"]" Disabled="Busy"
                    Variant="Variant.Outlined" Margin="Margin.Dense" Class="vt-filter-field">
             <MudSelectItem T="Guid?" Value="@((Guid?)null)">@L["StatisticsAllConfigurations"]</MudSelectItem>
             @foreach (var config in _configurations.Where(config => !_itemId.HasValue || config.StatisticsItemId == _itemId))
@@ -40,7 +42,7 @@
         {
             <div class="vt-filter-field"><TransponderPicker Value="_transponderFilter" ValueChanged="SelectTransponderFilter" Required="false" Disabled="Busy" /></div>
         }
-        <MudSelect T="Guid?" @bind-Value="_facilityId" Label="@L["Facility"]" Disabled="Busy"
+        <MudSelect T="Guid?" @bind-Value="_facilityId" ToStringFunc="FacilityOptionName" Label="@L["Facility"]" Disabled="Busy"
                    Variant="Variant.Outlined" Margin="Margin.Dense" Class="vt-filter-field">
             <MudSelectItem T="Guid?" Value="@((Guid?)null)">@L["HallOfFameAllFacilities"]</MudSelectItem>
             @foreach (var facility in FacilityOptions) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
@@ -71,7 +73,8 @@
             <MudTh aria-sort="@AriaSort(AdminStatisticsEntriesSort.Duration)">
                 <MudStack Spacing="1" Class="statistics-entry-header-filter">
                     <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Default"
-                               OnClick="() => SortBy(AdminStatisticsEntriesSort.Duration)"
+                               OnClick="() => SortBy(AdminStatisticsEntriesSort.Duration)" Disabled="@(_request.StatisticsItemId is null)"
+                               title="@(_request.StatisticsItemId is null ? L["StatisticsSortNeedsItem"].Value : null)"
                                aria-label="@L["StatisticsSortByDuration"]">
                         @L["Duration"] @if (IsActiveSort(AdminStatisticsEntriesSort.Duration)) { <MudIcon Icon="@SortIcon" /> }
                     </MudButton>
@@ -88,7 +91,8 @@
             <MudTh aria-sort="@AriaSort(AdminStatisticsEntriesSort.Speed)">
                 <MudStack Spacing="1" Class="statistics-entry-header-filter">
                     <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Default"
-                               OnClick="() => SortBy(AdminStatisticsEntriesSort.Speed)"
+                               OnClick="() => SortBy(AdminStatisticsEntriesSort.Speed)" Disabled="@(_request.StatisticsItemId is null)"
+                               title="@(_request.StatisticsItemId is null ? L["StatisticsSortNeedsItem"].Value : null)"
                                aria-label="@L["StatisticsSortBySpeed"]">
                         @L["SpeedInUnit", Display.SpeedUnit] @if (IsActiveSort(AdminStatisticsEntriesSort.Speed)) { <MudIcon Icon="@SortIcon" /> }
                     </MudButton>
@@ -132,7 +136,7 @@
                 <MudText Typo="Typo.caption">@L["StatisticsEntryStart"]: @Display.Timestamp(context.TimeStart)</MudText>
                 <MudText Typo="Typo.caption">@L["StatisticsEntryEnd"]: @Display.Timestamp(context.TimeEnd)</MudText>
             </MudTd>
-            <MudTd DataLabel="@L["Duration"]">@context.Duration.ToString("g", Display.NumberCulture)</MudTd>
+            <MudTd DataLabel="@L["Duration"]">@context.Duration.ToString("g", Display.NumberCulture)@if (context.DernyPaced) { <DernyBadge /> }</MudTd>
             <MudTd DataLabel="@L["SpeedInUnit", Display.SpeedUnit]">@Speed(context.SpeedMetresPerSecond)</MudTd>
             <MudTd DataLabel="@L["StatisticsValidity"]">
                 <StatusChip Tone="@(context.IsValid ? StatusTone.Success : StatusTone.Error)" Text="@L[context.IsValid ? "StatisticsValid" : "StatisticsInvalid"]" />
@@ -299,6 +303,11 @@
     private IReadOnlyList<StatisticsItemDTO> _items = [];
     private IReadOnlyList<StatisticsConfigurationDTO> _configurations = [];
     private IReadOnlyList<FacilityView> _facilities = [];
+    // MudSelect shows ToStringFunc(Value) as the selected text; without it a value set before its options load shows the raw id.
+    private string ItemOptionName(Guid? id) => id is null ? L["StatisticsAllItems"].Value : _items.FirstOrDefault(item => item.Id == id)?.Name ?? "";
+    private string ConfigurationOptionName(Guid? id) => id is null ? L["StatisticsAllConfigurations"].Value
+        : _configurations.FirstOrDefault(config => config.Id == id) is { } config ? ConfigurationLabel(config) : "";
+    private string FacilityOptionName(Guid? id) => id is null ? L["HallOfFameAllFacilities"].Value : _facilities.FirstOrDefault(facility => facility.Id == id)?.Name ?? "";
     private IReadOnlyList<AdminStatisticsEntryDTO> Rows => _page?.Items ?? Array.Empty<AdminStatisticsEntryDTO>();
     private AdminStatisticsEntriesPageDTO? _page;
     private GetAdminStatisticsEntriesRequest _request = new();
@@ -315,7 +324,7 @@
     private string _minSpeedBaseline = "", _maxSpeedBaseline = "", _speedDraftUnit = "";
     private string? _durationError, _speedError, _error, _referenceError;
     private bool _speedUnitInitialized;
-    private bool _loading, _saving, _referencesLoading;
+    private bool _loading = true, _saving, _referencesLoading; // true until the first page loads (after the shared facility is known)
     private int _loadVersion;
     private bool Busy => _loading || _saving || _referencesLoading;
 
@@ -333,7 +342,14 @@
     protected override async Task OnInitializedAsync()
     {
         _access = await FacilityAccess.ForAsync(AuthenticationState);
-        await Task.WhenAll(LoadReferences(), Load(_request));
+        await LoadReferences();
+        // Opens on the shared admin facility (docs/facility-admin-overview-plan.md "Shared facility choice"); "All facilities" stays a choice.
+        if (await Choice.PickAsync(FacilityOptions.Select(facility => facility.Id), cancellationToken: _lifetime.Token) is { } shared)
+        {
+            _facilityId = shared;
+            _request = _request with { FacilityId = shared };
+        }
+        await Load(_request);
     }
 
     protected override void OnParametersSet()
@@ -599,11 +615,16 @@
         catch (Exception) { }
     }
 
-    private Task ApplyFilters()
+    private async Task ApplyFilters()
     {
-        if (Busy) return Task.CompletedTask;
-        return Load(_request with
+        if (Busy) return;
+        if (_facilityId is { } facility) await Choice.RememberAsync(facility, _lifetime.Token);
+        // Duration and speed sorts need an item (they only compare within one); clearing the item falls back to time.
+        var keepSort = _itemId is not null || _request.Sort == AdminStatisticsEntriesSort.TimeEnd;
+        await Load(_request with
         {
+            Sort = keepSort ? _request.Sort : AdminStatisticsEntriesSort.TimeEnd,
+            Order = keepSort ? _request.Order : AdminStatisticsEntriesSortOrder.Descending,
             FacilityId = _facilityId,
             StatisticsItemId = _itemId,
             StatisticsItemConfigId = _configurationId,

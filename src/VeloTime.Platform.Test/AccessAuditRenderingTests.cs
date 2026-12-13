@@ -177,6 +177,27 @@ public sealed class AccessAuditRenderingTests
     }
 
     [Fact]
+    public async Task AccessPage_LetsPlatformAdminsCoachARider()
+    {
+        var access = PlatformServiceTests.TestProxy.Create<IAccessAdministrationService>((method, _) => method.Name switch
+        {
+            nameof(IAccessAdministrationService.ListGrantsAsync) => (IReadOnlyList<AccessGrantView>)[],
+            nameof(IAccessAdministrationService.ListInvitesAsync) => (IReadOnlyList<AccessInviteDTO>)[],
+            _ => throw new NotSupportedException(method.Name)
+        });
+        await using var test = new Harness<AccessPage>(access, TestAccessRendering.PlatformAdministrator());
+        await test.Begin();
+        // The form itself (rider picker, end date) is covered by the UI check in the PR; this renderer can't host pickers.
+        Assert.Single(test.Buttons("Coach a rider"));
+        test.Renderer.Check();
+
+        await using var facilityAdmin = new Harness<AccessPage>(access,
+            TestAccessRendering.FacilityUser((AccessPermissions.AccessManage, Guid.Parse("11111111-1111-1111-1111-111111111111"))));
+        await facilityAdmin.Begin();
+        Assert.Empty(facilityAdmin.Buttons("Coach a rider"));
+    }
+
+    [Fact]
     public async Task AccessPage_ShowsAuditErrorsWithTheirMessage()
     {
         var access = PlatformServiceTests.TestProxy.Create<IAccessAdministrationService>((method, _) => method.Name switch
@@ -237,6 +258,7 @@ public sealed class AccessAuditRenderingTests
         services.AddSingleton<IJSRuntime, NoJavaScript>();
         services.AddLocalization(options => options.ResourcesPath = "Resources");
         services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
+        services.AddTestAdminFacilityChoice();
         services.AddTransient<MudLocalizer, LocalizedMudLocalizer>();
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
@@ -265,13 +287,14 @@ public sealed class AccessAuditRenderingTests
             services.AddLogging();
             services.AddLocalization(options => options.ResourcesPath = "Resources");
             services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
+            services.AddTestAdminFacilityChoice();
             services.AddTransient<MudLocalizer, LocalizedMudLocalizer>();
             services.AddSingleton<IJSRuntime, NoJavaScript>();
             services.AddSingleton<NavigationManager, TestNavigation>();
             services.AddSingleton(access);
             services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((method, _) => method.Name switch
             {
-                nameof(IFacilityService.GetFacilitiesAsync) => (IEnumerable<FacilityView>)[new FacilityView { Id = Facility, Name = "Arena" }],
+                nameof(IFacilityService.GetFacilitiesAsync) or nameof(IFacilityService.GetVisibleFacilitiesAsync) => (IEnumerable<FacilityView>)[new FacilityView { Id = Facility, Name = "Arena" }],
                 _ => throw new NotSupportedException(method.Name)
             }));
             services.AddSingleton(PlatformServiceTests.TestProxy.Create<IRiderSessionService>((method, _) => throw new NotSupportedException(method.Name)));

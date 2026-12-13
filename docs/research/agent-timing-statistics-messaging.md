@@ -218,17 +218,17 @@ The repository includes agent outbox, passing-idempotency, some out-of-order, re
 
 ## Footnotes
 
-[^agent-contract]: `src/Agent.Interface/Messages/Events.cs:3-18`; `src/Agent/Mapping/EventMappers.cs:7-21`.
-[^agent-model]: `src/Agent/Model/Passing.cs:3-13`; `src/Agent/Storage/AgentDbContext.cs:18`; `src/Agent/Mapping/EventMappers.cs:7-21`.
-[^agent-publish]: `src/Agent/Service/MessagingService.cs:48-59`, `:113-115`, `:147-175`.
-[^agent-bus]: `src/Agent/HostingExtensions.cs:77-105`, `:132-149`; `src/Agent/MessageBusOptions.cs:13`.
+[^agent-contract]: `src/Agent.Interface/Messages/Events.cs:3-18`; `agent/src/Agent/Mapping/EventMappers.cs:7-21`.
+[^agent-model]: `agent/src/Agent/Model/Passing.cs:3-13`; `agent/src/Agent/Storage/AgentDbContext.cs:18`; `agent/src/Agent/Mapping/EventMappers.cs:7-21`.
+[^agent-publish]: `agent/src/Agent/Service/MessagingService.cs:48-59`, `:113-115`, `:147-175`.
+[^agent-bus]: `agent/src/Agent/HostingExtensions.cs:77-105`, `:132-149`; `agent/src/Agent/MessageBusOptions.cs:13`.
 [^agent-tests]: `src/VeloTime.Workers.Test/AgentOutboxTests.cs:81-147`, `:166-218`, `:247-311`, `:394-408`.
 [^timing-handler]: `src/Module.Timing.Processor/Handlers/PassingObservedHandler.cs:21-63`; `src/Module.Timing.Processor/HostingExtensions.cs:31-81`.
 [^timing-passing]: `src/Module.Timing/Service/AgentService.cs:20-71`.
 [^timing-samples]: `src/Module.Timing/Service/AgentService.cs:73-155`; `src/Module.Timing/Storage/TimingDbContext.cs:51-62`.
 [^timing-schema]: `src/Module.Timing/Storage/TimingDbContext.cs:18-42`, `:51-62`.
 [^timing-contract]: `src/Module.Timing.Interface/Messages/PassingSaved.cs:3`; `src/Module.Timing.Interface/Messages/TimingSampleComplete.cs:3`.
-[^ordering]: `src/Agent/HostingExtensions.cs:100-105`; `src/Module.Timing/Service/AgentService.cs:122-155`; `src/Module.Timing.Processor/HostingExtensions.cs:30-50`; `src/VeloTime.Module.Timing.Test/TimingServiceTests.cs:197-233`; `docs/statistics-validity-thresholds-messaging.md:42`.
+[^ordering]: `agent/src/Agent/HostingExtensions.cs:100-105`; `src/Module.Timing/Service/AgentService.cs:122-155`; `src/Module.Timing.Processor/HostingExtensions.cs:30-50`; `src/VeloTime.Module.Timing.Test/TimingServiceTests.cs:197-233`; `docs/statistics-validity-thresholds-messaging.md:42`.
 [^stats-handler]: `src/Module.Statistics.Processor/Handlers/TimingSampleHandler.cs:19-63`; `src/Module.Statistics.Processor/Handlers/SampleCompleteHandler.cs:16-40`.
 [^stats-schema]: `src/Module.Statistics/Storage/StatisticsDbContext.cs:25-42`, `:94-135`; `src/Module.Statistics/Storage/SampleAttemptIndexes.md`.
 [^stats-service]: `src/Module.Statistics/Service/StatisticsService.cs:26-108`, `:166-262`.

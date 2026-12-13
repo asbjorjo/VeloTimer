@@ -1,8 +1,11 @@
-// Calls back into .NET when the tab becomes visible again, so notices refresh after the reader returns.
+// Tells .NET when the tab is shown or hidden: notices refresh after the reader returns, and a banner in a background
+// tab does not count as seen.
 export function watch(target) {
-    const handler = () => {
-        if (document.visibilityState === "visible") target.invokeMethodAsync("Visible").catch(() => { });
+    const report = () => {
+        const visible = document.visibilityState === "visible";
+        target.invokeMethodAsync(visible ? "Visible" : "Hidden").catch(() => { });
     };
-    document.addEventListener("visibilitychange", handler);
-    return { dispose: () => document.removeEventListener("visibilitychange", handler) };
+    document.addEventListener("visibilitychange", report);
+    if (document.visibilityState !== "visible") report();
+    return { dispose: () => document.removeEventListener("visibilitychange", report) };
 }

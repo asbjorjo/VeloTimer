@@ -1,8 +1,10 @@
+using VeloTime.Module.Facilities.Interface.Sports;
+
 namespace VeloTime.Module.Statistics.Model;
 
 /// <summary>
-/// One transponder's maximal run of resolved passings at one facility with no gap of
-/// <c>Statistics:Recompute:SessionGap</c> or more (plan §3.2). Derived and replaced by the recompute worker in the
+/// One transponder's maximal run of resolved passings at one facility, in one sport, with no gap of the sport's
+/// session gap or more (plan §3.2, docs/multi-sport-plan.md). Derived and replaced by the recompute worker in the
 /// same transaction as the session's samples and entries. <see cref="Id"/> is deterministic over the first
 /// passing, so a session keeps its ID while it grows at the tail, and a late passing that merges or splits
 /// sessions replaces exactly the rows it changes.
@@ -29,6 +31,10 @@ public class RidingSession
     public double MaxSpeed { get; set; }
     /// <summary>Valid Simple and Multi entries derived in the session. Riders only see sessions with at least one.</summary>
     public int ValidEntryCount { get; set; }
+    /// <summary>The facility's sport during the session; a change of sport ends a session.</summary>
+    public SportType SportType { get; set; } = SportProfiles.DefaultSport;
+    /// <summary>The session gap at the session's last passing: the session stays open (live) until this long after <see cref="TimeEnd"/>.</summary>
+    public TimeSpan SessionGap { get; set; } = SportProfiles.DefaultSessionGap;
     /// <summary>The transponder's owner at <see cref="TimeStart"/>; null when the transponder had none.</summary>
     public Guid? StatsProfileUserId { get; set; }
 }

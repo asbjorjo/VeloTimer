@@ -1,5 +1,6 @@
 @* Account → Privacy (api/access-contract.md "Coach access (phase 3)"): the rider's coaches and coach invites, their coach
-   history (api/access-contract.md "Audit", loaded when opened), and the riders the user coaches. *@
+   history (api/access-contract.md "Audit", loaded when opened). The riders the user coaches show on the coaching page
+   (/coach, docs/rider-overview-plan.md "Coaching area"); each page picks its part with ShowCoaches / ShowCoaching. *@
 @using VeloTime.Module.Access.Interface
 @using VeloTime.Module.Access.Interface.Data
 @inherits PresentationComponentBase
@@ -11,8 +12,12 @@
 @inject IJSRuntime JS
 @implements IDisposable
 
+@if (ShowCoaches)
+{
 <PageSection Title="@L["CoachesTitle"]" Subtitle="@L["CoachesHelp"]" TestId="coaches">
     <Actions>
+        <MudButton StartIcon="@Icons.Material.Filled.PersonAdd" Variant="Variant.Outlined" OnClick="BeginAdd"
+                   Disabled="@(_loading || _busy || _inviteOpen)" data-testid="coach-add">@L["CoachAdd"]</MudButton>
         <MudButton StartIcon="@Icons.Material.Filled.Link" Color="Color.Primary" Variant="Variant.Filled" OnClick="BeginInvite"
                    Disabled="@(_loading || _busy || _inviteOpen)" data-testid="coach-invite">@L["CoachInvite"]</MudButton>
     </Actions>
@@ -20,13 +25,26 @@
         @if (_inviteOpen)
         {
             <div class="vt-coach-invite-form" data-testid="coach-invite-form">
-                <MudText Typo="Typo.body2" Class="vt-muted">@L["CoachInviteHelp"]</MudText>
+                <MudText Typo="Typo.body2" Class="vt-muted">@L[_addDirect ? "CoachAddHelp" : "CoachInviteHelp"]</MudText>
                 <div class="vt-coach-invite-fields">
+                    @if (_addDirect)
+                    {
+                        <MudTextField T="string" @bind-Value="_email" Label="@L["CoachEmail"]" InputType="InputType.Email" Variant="Variant.Outlined" Disabled="_busy"
+                                      MaxLength="254" Immediate="true" Class="vt-coach-invite-email" data-testid="coach-add-email" />
+                    }
                     <MudDatePicker @bind-Date="_ends" Label="@L["AccessEndsOptional"]" Variant="Variant.Outlined" Disabled="_busy" Clearable="true"
                                    MinDate="DateTime.Today.AddDays(1)" Class="vt-coach-invite-date" />
                     <MudButton OnClick="() => _inviteOpen = false" Disabled="_busy">@L["Cancel"]</MudButton>
-                    <MudButton StartIcon="@Icons.Material.Filled.Link" Color="Color.Primary" Variant="Variant.Filled" OnClick="CreateInvite"
-                               Disabled="_busy" data-testid="coach-invite-create">@L["CoachInviteCreate"]</MudButton>
+                    @if (_addDirect)
+                    {
+                        <MudButton StartIcon="@Icons.Material.Filled.PersonAdd" Color="Color.Primary" Variant="Variant.Filled" OnClick="AddCoach"
+                                   Disabled="@(_busy || string.IsNullOrWhiteSpace(_email))" data-testid="coach-add-submit">@L["CoachAddSubmit"]</MudButton>
+                    }
+                    else
+                    {
+                        <MudButton StartIcon="@Icons.Material.Filled.Link" Color="Color.Primary" Variant="Variant.Filled" OnClick="CreateInvite"
+                                   Disabled="_busy" data-testid="coach-invite-create">@L["CoachInviteCreate"]</MudButton>
+                    }
                 </div>
                 @if (_formError is not null) { <MudAlert Severity="Severity.Error" Dense="true" role="alert">@L[_formError]</MudAlert> }
             </div>
@@ -108,8 +126,11 @@
         </div>
     </ChildContent>
 </PageSection>
+}
 
-<PageSection Title="@L["RidersICoachTitle"]" Subtitle="@L["RidersICoachHelp"]" TestId="riders-i-coach">
+@if (ShowCoaching)
+{
+<PageSection Title="@L[Site.Key("RidersICoachTitle")]" Subtitle="@L[Site.Key("RidersICoachHelp")]" TestId="riders-i-coach">
     @if (_coachingError is not null)
     {
         <ErrorState Message="@L[_coachingError]" OnRetry="Load" Retrying="_loading" />
@@ -120,11 +141,11 @@
     }
     else if (_coaching.Count == 0)
     {
-        <EmptyState Title="@L["RidersICoachEmpty"]" Icon="@Icons.Material.Outlined.DirectionsBike" />
+        <EmptyState Title="@L[Site.Key("RidersICoachEmpty")]" Icon="@Icons.Material.Outlined.DirectionsBike" />
     }
     else
     {
-        <ul class="vt-coach-list" aria-label="@L["RidersICoachTitle"]">
+        <ul class="vt-coach-list" aria-label="@L[Site.Key("RidersICoachTitle")]">
             @foreach (var (grant, name) in _coaching)
             {
                 <li class="vt-coach-row" data-testid="coached-rider-row">
@@ -133,7 +154,7 @@
                         <span class="vt-muted">@Period(grant)</span>
                     </div>
                     <div class="vt-coach-row-actions">
-                        <MudButton Variant="Variant.Outlined" Size="Size.Small" Href="@RiderSessionRoutes.ListPage(grant.ObjectId)">@L["CoachViewSessions"]</MudButton>
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" Href="@RiderRoutes.CoachRider(grant.ObjectId!.Value)">@L["CoachOpenOverview"]</MudButton>
                         <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" StartIcon="@Icons.Material.Filled.Logout"
                                    OnClick="() => Leave(grant, name)" Disabled="_busy" data-testid="coach-leave">@L["CoachLeave"]</MudButton>
                     </div>
@@ -142,8 +163,15 @@
         </ul>
     }
 </PageSection>
+}
 
 @code {
+    /// <summary>The rider's own coaches and invites (Account → Privacy).</summary>
+    [Parameter] public bool ShowCoaches { get; set; } = true;
+
+    /// <summary>The riders the user coaches, with Stop coaching (the coaching page).</summary>
+    [Parameter] public bool ShowCoaching { get; set; } = true;
+
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private readonly CancellationTokenSource _lifetime = new();
@@ -156,7 +184,8 @@
     private IReadOnlyList<(AccessGrantDTO Grant, string? Name)> _coaching = [];
     private AccessInviteCreatedDTO? _created;
     private DateTime? _ends;
-    private bool _loading = true, _busy, _inviteOpen;
+    private bool _loading = true, _busy, _inviteOpen, _addDirect;
+    private string? _email;
     private string? _coachesError, _coachingError, _formError;
 
     protected override async Task OnInitializedAsync()
@@ -223,11 +252,38 @@
     private string ShortDate(DateTimeOffset value) => Display.ShortTimestamp(value);
     private string InviteLink(string token) => Navigation.ToAbsoluteUri($"invite/{Uri.EscapeDataString(token)}").ToString();
 
-    private void BeginInvite()
+    private void BeginInvite() => Begin(false);
+    private void BeginAdd() => Begin(true);
+
+    private void Begin(bool direct)
     {
+        _addDirect = direct;
+        _email = null;
+        _created = null;
         _ends = null;
         _formError = null;
         _inviteOpen = true;
+    }
+
+    /// <summary>The coach access ends at the start of the chosen day, UTC (as on the admin Access page).</summary>
+    private DateTimeOffset? EndsUtc => _ends is { } date ? new DateTimeOffset(date.Date, TimeSpan.Zero) : null;
+
+    private async Task AddCoach()
+    {
+        if (_busy || string.IsNullOrWhiteSpace(_email)) return;
+        _busy = true;
+        _formError = null;
+        try
+        {
+            var grant = await AccessService.AddCoachByEmailAsync(new AddCoachByEmailRequest(_email.Trim(), EndsUtc), _lifetime.Token);
+            _inviteOpen = false;
+            Snackbar.Add(L["CoachAdded", grant.SubjectName ?? L["AccessUnnamedUser"].Value], Severity.Success);
+            _coaches = (await AccessService.MyCoachesAsync(_lifetime.Token)).OrderByDescending(g => g.GrantedAt).ToList();
+        }
+        catch (AccessUiException e) { _formError = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _formError = "AccessRequestFailed"; }
+        finally { _busy = false; }
     }
 
     private async Task CreateInvite()
@@ -237,9 +293,7 @@
         _formError = null;
         try
         {
-            // The coach access ends at the start of the chosen day, UTC (as on the admin Access page).
-            var ends = _ends is { } date ? new DateTimeOffset(date.Date, TimeSpan.Zero) : (DateTimeOffset?)null;
-            _created = await AccessService.CreateCoachInviteAsync(new CreateCoachInviteRequest(ends), _lifetime.Token);
+            _created = await AccessService.CreateCoachInviteAsync(new CreateCoachInviteRequest(EndsUtc), _lifetime.Token);
             _inviteOpen = false;
             _invites = (await AccessService.MyCoachInvitesAsync(_lifetime.Token)).OrderByDescending(i => i.CreatedAt).ToList();
         }

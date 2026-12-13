@@ -128,17 +128,20 @@ public static class AccessPolicies
     public const string OwnershipRead = "Timing.Ownership.Read";
     public const string TransponderStatus = "Transponder.Status.Admin";
     public const string Notifications = "Notifications.Admin";
+    public const string NotificationsSend = "Notifications.Send";
     public const string Access = "Access.Admin";
     public const string Installations = "Timing.Installations.Admin";
     public const string TimingView = "Timing.View";
     public const string TranspondersSeen = "Transponders.Seen";
     public const string EntriesModerate = "Statistics.Entries.Moderate";
+    public const string FacilitySubscriptions = "Facilities.Subscriptions.Admin";
+    public const string FacilityOverview = "Facility.Overview";
 
     /// <summary>
     /// Anywhere policies are entry gates (a page or route group opens when the permission is held on any facility);
     /// the handler then checks the object with <see cref="AccessSnapshotDTO.Has"/> and filters lists with
     /// <see cref="AccessSnapshotDTO.ObjectsWith"/>. Platform policies cover cross-facility data (transponder register,
-    /// ownerships, statistics definitions, notifications).
+    /// ownerships, statistics definitions).
     /// </summary>
     public static readonly IReadOnlyList<AccessPolicyDefinition> All =
     [
@@ -150,12 +153,18 @@ public static class AccessPolicies
         new(References, AccessPolicyScope.AnyPermission, []),
         new(OwnershipRead, AccessPolicyScope.Platform, [AccessPermissions.TimingManage, AccessPermissions.TimingOwnershipRead]),
         new(TransponderStatus, AccessPolicyScope.Platform, [AccessPermissions.TranspondersView]),
-        new(Notifications, AccessPolicyScope.Platform, [AccessPermissions.NotificationsManage]),
+        // Facility admins write their facilities' notices; the API checks each notice (global notices need the platform).
+        new(Notifications, AccessPolicyScope.Anywhere, [AccessPermissions.NotificationsManage]),
+        new(NotificationsSend, AccessPolicyScope.Platform, [AccessPermissions.NotificationsSend]),
         new(Access, AccessPolicyScope.Anywhere, [AccessPermissions.AccessManage]),
         new(Installations, AccessPolicyScope.Anywhere, [AccessPermissions.TimingManage]),
         new(TimingView, AccessPolicyScope.Anywhere, [AccessPermissions.TimingView, AccessPermissions.TimingManage]),
         new(TranspondersSeen, AccessPolicyScope.Anywhere, [AccessPermissions.TranspondersView]),
         new(EntriesModerate, AccessPolicyScope.Anywhere, [AccessPermissions.EntriesModerate]),
+        new(FacilitySubscriptions, AccessPolicyScope.Platform, [AccessPermissions.FacilitySubscriptionManage]),
+        // The admin Overview (docs/facility-admin-overview-plan.md) opens for any facility-shaped permission; each card
+        // checks its own permission on the chosen facility.
+        new(FacilityOverview, AccessPolicyScope.Anywhere, AccessPermissions.FacilityScoped),
     ];
 
     private static readonly Dictionary<string, AccessPolicyDefinition> ByName = All.ToDictionary(policy => policy.Name, StringComparer.Ordinal);
@@ -168,6 +177,8 @@ public static class AccessCacheKeys
 {
     public static string Snapshot(Guid userId) => $"velotime:access:snapshot:v1:{userId:N}";
     public const string SnapshotTag = "velotime:access:snapshot";
+    /// <summary>A service's cached resolution of one personal access token; Access evicts it on revocation.</summary>
+    public static string PersonalToken(Guid tokenId) => $"velotime:access:pat:v1:{tokenId:N}";
 }
 
 /// <summary>

@@ -12,8 +12,8 @@ internal static class StatisticsRequiredPointsTransport
         if ((Contracts.StatisticsConfigurationType)configuration.Type != Contracts.StatisticsConfigurationType.Simple || ids is null ||
             (ids.Length == 0 ? requirements.CourseLayoutId is not null : requirements.CourseLayoutId.GetValueOrDefault() == Guid.Empty) ||
             ids.Any(id => id == Guid.Empty || id == configuration.CoursePointStart || id == configuration.CoursePointEnd) ||
-            ids.Distinct().Count() != ids.Length)
+            ids.Distinct().Count() != ids.Length || !Enum.IsDefined((Contracts.StatisticsRequiredPointsMatch)requirements.Match))
             throw new InvalidDataException("The statistics requirements response is invalid.");
-        return new(requirements.CourseLayoutId, ids);
+        return new(requirements.CourseLayoutId, ids) { Match = (Contracts.StatisticsRequiredPointsMatch)requirements.Match };
     }
 }

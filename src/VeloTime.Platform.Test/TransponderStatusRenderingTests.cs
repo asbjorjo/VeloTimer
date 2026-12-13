@@ -43,7 +43,8 @@ public sealed class TransponderStatusRenderingTests
             Assert.DoesNotContain("KeycloakFirst", html);
             Assert.DoesNotContain(TransponderStatusTestData.OwnerId.ToString(), html);
         }
-        Assert.Equal("/transponders/{Id:guid}", Assert.Single(typeof(StatusPage).GetCustomAttributes(typeof(RouteAttribute), true).Cast<RouteAttribute>()).Template);
+        Assert.Equal(["/admin/timing/transponders/{Id:guid}", "/me/transponders/{Id:guid}"],
+            typeof(StatusPage).GetCustomAttributes(typeof(RouteAttribute), true).Cast<RouteAttribute>().Select(route => route.Template).Order());
         Assert.Single(typeof(StatusPage).GetCustomAttributes(typeof(AuthorizeAttribute), true));
     }
 

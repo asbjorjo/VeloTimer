@@ -6,6 +6,7 @@ using VeloTime.Module.Statistics.Service;
 using VeloTime.Module.Statistics.Storage;
 using VeloTime.Module.Timing.Interface.Data;
 using VeloTime.Module.Timing.Interface.Messages;
+using VeloTime.TestSupport;
 
 namespace VeloTime.Workers.Test;
 
@@ -13,7 +14,7 @@ public sealed class PostgreSqlStatisticsFactAttribute : FactAttribute
 {
     public PostgreSqlStatisticsFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOTIME_TEST_STATISTICS_POSTGRES")))
+        if (IntegrationEnvironment.IsMissing("VELOTIME_TEST_STATISTICS_POSTGRES"))
             Skip = "Set VELOTIME_TEST_STATISTICS_POSTGRES to run PostgreSQL statistics ownership tests.";
     }
 }
@@ -23,13 +24,15 @@ public sealed class StatisticsOwnershipPostgreSqlTests : IAsyncLifetime
     private readonly string databaseName = $"statistics_ownership_{Guid.NewGuid():N}";
     private readonly Guid configId = Guid.NewGuid();
     private readonly Guid itemId = Guid.NewGuid();
+    private int itemKey;
+    private int configKey;
     private static readonly DateTime Start = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     private string connectionString = "";
     private string adminConnectionString = "";
 
     public async Task InitializeAsync()
     {
-        adminConnectionString = Environment.GetEnvironmentVariable("VELOTIME_TEST_STATISTICS_POSTGRES") ?? "";
+        adminConnectionString = IntegrationEnvironment.Get("VELOTIME_TEST_STATISTICS_POSTGRES") ?? "";
         if (string.IsNullOrWhiteSpace(adminConnectionString)) return;
         await ExecuteAsync(adminConnectionString, $"CREATE DATABASE \"{databaseName}\"");
         connectionString = new NpgsqlConnectionStringBuilder(adminConnectionString) { Database = databaseName }.ConnectionString;
@@ -41,6 +44,8 @@ public sealed class StatisticsOwnershipPostgreSqlTests : IAsyncLifetime
             StatisticsItem = new StatisticsItem { Id = itemId, Name = "Lap", Distance = 100 }
         });
         await storage.SaveChangesAsync();
+        var config = await storage.Set<SimpleStatisticsItemConfig>().Include(c => c.StatisticsItem).SingleAsync();
+        (itemKey, configKey) = (config.StatisticsItem.Key, config.Key);
     }
 
     public async Task DisposeAsync()
@@ -176,8 +181,9 @@ public sealed class StatisticsOwnershipPostgreSqlTests : IAsyncLifetime
 
     private StatisticsEntry Entry(Guid transponderId) => new()
     {
-        Id = Guid.NewGuid(), TransponderId = transponderId, StatisticsItemId = itemId, StatisticsItemConfigId = configId,
-        TimeStart = Start, TimeEnd = Start.AddSeconds(10), Duration = TimeSpan.FromSeconds(10), Speed = 10, FacilityId = Guid.NewGuid()
+        Id = Guid.NewGuid(), TransponderId = transponderId, StatisticsItemKey = itemKey, StatisticsItemConfigKey = configKey,
+        TimeStart = Start, TimeEnd = Start.AddSeconds(10), Duration = TimeSpan.FromSeconds(10), Speed = 10,
+        Facility = new() { Id = Guid.NewGuid() }
     };
 
     private static TransponderOwnershipDTO Owner(Guid transponderId, Guid ownerId) =>

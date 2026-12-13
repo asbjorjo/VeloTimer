@@ -16,10 +16,25 @@ internal static class PublicLeaderboardCache
     internal const string SecondsSetting = "Statistics:PublicLeaderboardCacheSeconds";
     private const int DefaultSeconds = 300;
 
-    internal static async Task<T> GetOrComputeAsync<T>(HybridCache cache, IConfiguration configuration, string key,
+    /// <summary>Reuse window for public totals over a window that runs up to now (today); 0 disables reuse.</summary>
+    internal const string LiveSecondsSetting = "Statistics:PublicLiveTotalsCacheSeconds";
+    private const int DefaultLiveSeconds = 15;
+
+    internal static Task<T> GetOrComputeAsync<T>(HybridCache cache, IConfiguration configuration, string key,
+        Func<CancellationToken, Task<T>> compute, CancellationToken cancellationToken) =>
+        GetOrComputeAsync(cache, configuration.GetValue(SecondsSetting, DefaultSeconds), key, compute, cancellationToken);
+
+    /// <summary>
+    /// A short reuse for totals over a window that runs up to now (Today and windowed info screens), so a
+    /// page polled by many viewers costs one grouped pass per <see cref="LiveSecondsSetting"/>.
+    /// </summary>
+    internal static Task<T> GetOrComputeLiveAsync<T>(HybridCache cache, IConfiguration configuration, string key,
+        Func<CancellationToken, Task<T>> compute, CancellationToken cancellationToken) =>
+        GetOrComputeAsync(cache, configuration.GetValue(LiveSecondsSetting, DefaultLiveSeconds), "live:" + key, compute, cancellationToken);
+
+    private static async Task<T> GetOrComputeAsync<T>(HybridCache cache, int seconds, string key,
         Func<CancellationToken, Task<T>> compute, CancellationToken cancellationToken)
     {
-        var seconds = configuration.GetValue(SecondsSetting, DefaultSeconds);
         if (seconds <= 0) return await compute(cancellationToken);
         return await cache.GetOrCreateAsync(
             $"velotime:statistics:public-leaderboards:v1:{key}",

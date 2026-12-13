@@ -32,6 +32,7 @@ public sealed class NotificationsDbContext(DbContextOptions<NotificationsDbConte
             entity.Property(n => n.RecipientIssuer).UseCollation("C");
             entity.Property(n => n.RecipientSubject).UseCollation("C");
             entity.HasIndex(n => new { n.StartsAtUtc, n.EndsAtUtc });
+            entity.HasIndex(n => n.FacilityId);
             entity.HasMany(n => n.Hides).WithOne().HasForeignKey(h => h.NotificationId).OnDelete(DeleteBehavior.Cascade);
         });
 

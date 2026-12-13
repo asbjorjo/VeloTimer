@@ -34,7 +34,7 @@ public sealed class PublicStatisticsPostgreSqlTests
         {
             Id = Guid.NewGuid(), StatisticsItem = config.StatisticsItem, StatisticsItemConfig = config,
             StatsProfile = Profile("Float-derived rider"), TransponderId = Guid.NewGuid(),
-            FacilityId = PublicStatisticsTestHost.Facility, Duration = duration,
+            Facility = new() { Id = PublicStatisticsTestHost.Facility }, Duration = duration,
             Speed = config.StatisticsItem.Distance / duration.TotalSeconds,
             TimeStart = Completed.Subtract(duration), TimeEnd = Completed
         };
@@ -88,7 +88,7 @@ public sealed class PublicStatisticsPostgreSqlTests
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal(new[] { "items", "next", "previous" },
             json.RootElement.EnumerateObject().Select(property => property.Name).Order().ToArray());
-        Assert.Equal(new[] { "duration", "facilityId", "id", "profileName", "speedKmh",
+        Assert.Equal(new[] { "dernyPaced", "duration", "facilityId", "id", "profileName", "speedKmh",
                 "statisticsItemConfigId", "statisticsItemId", "timeEnd" }.Order(),
             json.RootElement.GetProperty("items")[0].EnumerateObject().Select(property => property.Name).Order());
         await host.MutateAsync(async storage =>
@@ -140,8 +140,8 @@ public sealed class PublicStatisticsPostgreSqlTests
         Assert.NotEmpty(commands);
         var select = Assert.Single(commands, command => !command.Text.Contains("EXISTS", StringComparison.OrdinalIgnoreCase));
         // Npgsql renders the double 3.6 constant using its round-trip decimal.
-        foreach (var fragment in new[] { "JOIN", "is_public", "facility_id", "statistics_item_id",
-            "statistics_item_config_id", "ILIKE", "ESCAPE", "duration >=", "duration <=", "speed * 3.6000000000000001 >=", "speed * 3.6000000000000001 <=",
+        foreach (var fragment in new[] { "JOIN", "is_public", "facility_key", "statistics_item_key",
+            "statistics_item_config_key", "ILIKE", "ESCAPE", "duration >=", "duration <=", "speed * 3.6000000000000001 >=", "speed * 3.6000000000000001 <=",
             "ORDER BY", "time_end DESC", "id DESC", "LIMIT" })
             Assert.Contains(fragment, select.Text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(select.Parameters, value => value is int limit && limit == 26);
@@ -151,8 +151,8 @@ public sealed class PublicStatisticsPostgreSqlTests
         {
             Assert.DoesNotContain("OFFSET", command.Text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("COUNT(", command.Text, StringComparison.OrdinalIgnoreCase);
-            foreach (var predicate in new[] { "is_public", "facility_id", "statistics_item_id",
-                "statistics_item_config_id", "ILIKE", "duration >=", "duration <=", "speed * 3.6000000000000001 >=", "speed * 3.6000000000000001 <=" })
+            foreach (var predicate in new[] { "is_public", "facility_key", "statistics_item_key",
+                "statistics_item_config_key", "ILIKE", "duration >=", "duration <=", "speed * 3.6000000000000001 >=", "speed * 3.6000000000000001 <=" })
                 Assert.Contains(predicate, command.Text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("transponder_id", command.Text, StringComparison.OrdinalIgnoreCase);
         });
@@ -315,6 +315,82 @@ public sealed class PublicStatisticsPostgreSqlTests
         Assert.Equal(first.Items.Take(24), back.Items);
     }
 
+    [PublicStatisticsPostgreSqlFact]
+    public async Task Results_WithoutConfigurationReadEveryAvailableConfigurationOfTheItemAtTheFacility()
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres: true);
+        var main = Config();
+        var item = main.StatisticsItem;
+        // A second line at the same facility, and one whose points belong to another facility.
+        var second = PublicStatisticsDiscoveryTests.Simple(item);
+        second.CoursePointStart = Guid.NewGuid();
+        second.CoursePointEnd = Guid.NewGuid();
+        host.Points.Facilities[second.CoursePointStart] = PublicStatisticsTestHost.Facility;
+        host.Points.Facilities[second.CoursePointEnd] = PublicStatisticsTestHost.Facility;
+        var elsewhere = PublicStatisticsDiscoveryTests.Simple(item);
+        elsewhere.CoursePointStart = Guid.NewGuid();
+        elsewhere.CoursePointEnd = Guid.NewGuid();
+        host.Points.Facilities[elsewhere.CoursePointStart] = PublicStatisticsTestHost.OtherFacility;
+        host.Points.Facilities[elsewhere.CoursePointEnd] = PublicStatisticsTestHost.OtherFacility;
+        var other = Config();
+        var rider = Profile("Visible");
+        var mainEntries = new[] { Entry(main, 1, rider), Entry(main, 3, rider) };
+        var secondEntry = Entry(second, 2, rider);
+        // Stored at this facility but under a configuration that is not available there: never shown.
+        var misplaced = Entry(elsewhere, 4, rider);
+        var otherItem = Entry(other, 5, rider);
+        await host.SeedAsync(mainEntries[0], mainEntries[1], secondEntry, misplaced, otherItem);
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+
+        var all = await Get(client, new GetPublicStatisticsResultsRequest(PublicStatisticsTestHost.Facility, item.Id, null));
+        Assert.Equal([mainEntries[1].Id, secondEntry.Id, mainEntries[0].Id], all.Items.Select(row => row.Id));
+        Assert.Equal([main.Id, second.Id, main.Id], all.Items.Select(row => row.StatisticsItemConfigId));
+        var paged = await Get(client, new GetPublicStatisticsResultsRequest(PublicStatisticsTestHost.Facility, item.Id, null)
+            { Cursor = Cursor(all.Items[0]), Direction = PublicStatisticsPageDirection.Next });
+        Assert.Equal(all.Items.Skip(1), paged.Items);
+        var one = await Get(client, Request(main));
+        Assert.Equal([mainEntries[1].Id, mainEntries[0].Id], one.Items.Select(row => row.Id));
+
+        using var none = await client.GetAsync(await Url(
+            new GetPublicStatisticsResultsRequest(PublicStatisticsTestHost.OtherFacility, other.StatisticsItem.Id, null)));
+        Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
+    }
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task Results_CacheFacilityAndItemKeysButLookUpMissingOnesAgain()
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres: true);
+        var config = Config();
+        await host.SeedAsync(Entry(config, 1, Profile("Visible")));
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        Assert.Single((await Get(client, Request(config))).Items);
+
+        host.Sql.Commands.Clear();
+        Assert.Single((await Get(client, Request(config))).Items);
+        // No key lookups, and the entry queries compare constant keys instead of key subqueries.
+        Assert.DoesNotContain(host.Sql.Commands, command =>
+            !command.Text.Contains("statistics_entry", StringComparison.Ordinal) &&
+            command.Text.Contains("FROM statistics.statistics_facility", StringComparison.Ordinal));
+        Assert.All(EntryCommands(host), command => Assert.DoesNotContain("SELECT s1.key", command.Text));
+
+        // A facility asked for before its first entry is not remembered as missing.
+        var later = Config();
+        later.CoursePointStart = Guid.NewGuid();
+        later.CoursePointEnd = Guid.NewGuid();
+        host.Points.Facilities[later.CoursePointStart] = PublicStatisticsTestHost.OtherFacility;
+        host.Points.Facilities[later.CoursePointEnd] = PublicStatisticsTestHost.OtherFacility;
+        await host.SeedAsync(later);
+        var elsewhere = new GetPublicStatisticsResultsRequest(PublicStatisticsTestHost.OtherFacility, later.StatisticsItem.Id, later.Id);
+        Assert.Empty((await Get(client, elsewhere)).Items);
+        await host.MutateAsync(async db =>
+        {
+            db.Attach(later);
+            db.Add(Entry(later, 2, Profile("Later"), facility: PublicStatisticsTestHost.OtherFacility));
+            await Task.CompletedTask;
+        });
+        Assert.Single((await Get(client, elsewhere)).Items);
+    }
+
     private static SimpleStatisticsItemConfig Config() =>
         PublicStatisticsDiscoveryTests.Simple(new StatisticsItem { Id = Guid.NewGuid(), Name = "Lap", Distance = 250 });
 
@@ -387,7 +463,7 @@ public sealed class PublicStatisticsPostgreSqlTests
     {
         Id = Guid.Parse($"{index:x8}-0000-0000-0000-000000000001"),
         StatisticsItem = config.StatisticsItem, StatisticsItemConfig = config,
-        FacilityId = facility ?? PublicStatisticsTestHost.Facility,
+        Facility = new() { Id = facility ?? PublicStatisticsTestHost.Facility },
         StatsProfile = profile, TransponderId = Guid.NewGuid(),
         Duration = duration ?? TimeSpan.FromMilliseconds(1500),
         Speed = speedKmh / 3.6, TimeEnd = completion ?? Completed.AddSeconds(index),

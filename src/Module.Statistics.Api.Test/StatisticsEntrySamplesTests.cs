@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Http.Json;
 using VeloTime.Module.Statistics.Interface.Data;
@@ -37,10 +38,17 @@ public sealed class StatisticsEntrySamplesTests
         var high = Sample(Guid.Parse("10000000-0000-0000-0000-000000000002"), entry.TransponderId, End.AddSeconds(-1), End);
         var negativeInfinity = Sample(Guid.Parse("10000000-0000-0000-0000-000000000005"), entry.TransponderId, Start.AddSeconds(5), Start.AddSeconds(6), double.NegativeInfinity);
         var nan = Sample(Guid.Parse("10000000-0000-0000-0000-000000000006"), entry.TransponderId, Start.AddSeconds(7), Start.AddSeconds(8), double.NaN);
-        await host.SeedAsync(entry, low, tie2, tie1, high, negativeInfinity, nan,
+        await host.SeedAsync(entry);
+        // Samples store the facility's key, which the entry's facility row got when it was saved.
+        var facilityKey = 0;
+        await host.MutateAsync(async storage => facilityKey = await storage.Set<StatisticsFacility>()
+            .Where(facility => facility.Id == PublicStatisticsTestHost.Facility).Select(facility => facility.Key).SingleAsync());
+        Sample[] samples = [low, tie2, tie1, high, negativeInfinity, nan,
             Sample(Guid.NewGuid(), entry.TransponderId, Start.AddMilliseconds(-1), Start.AddSeconds(1)),
             Sample(Guid.NewGuid(), entry.TransponderId, End.AddSeconds(-1), End.AddMilliseconds(1)),
-            Sample(Guid.NewGuid(), Guid.NewGuid(), Start, End));
+            Sample(Guid.NewGuid(), Guid.NewGuid(), Start, End)];
+        foreach (var sample in samples) sample.FacilityKey = (short)facilityKey;
+        await host.SeedAsync(samples);
 
         using var client = Client(host, "velotime-admin");
         using var response = await client.GetAsync(Url(entry.Id));
@@ -130,16 +138,15 @@ public sealed class StatisticsEntrySamplesTests
         var item = new StatisticsItem { Id = Guid.NewGuid(), Name = "Regression", Distance = 125.5f };
         var config = new SimpleStatisticsItemConfig { Id = Guid.NewGuid(), StatisticsItem = item,
             StatisticsItemId = item.Id, CoursePointStart = Guid.NewGuid(), CoursePointEnd = Guid.NewGuid() };
-        return new StatisticsEntry { Id = id, StatisticsItem = item, StatisticsItemId = item.Id,
-            StatisticsItemConfig = config, StatisticsItemConfigId = config.Id, TransponderId = transponder,
+        return new StatisticsEntry { Id = id, StatisticsItem = item,
+            StatisticsItemConfig = config, TransponderId = transponder,
             TimeStart = start, TimeEnd = end, Duration = end - start, Speed = 1,
-            FacilityId = PublicStatisticsTestHost.Facility };
+            Facility = new() { Id = PublicStatisticsTestHost.Facility } };
     }
     private static Sample Sample(Guid id, Guid transponder, DateTime start, DateTime end, double speed = 9.25, double distance = 125.5) => new()
     {
         Id = id, StartPassingId = Guid.NewGuid(), EndPassingId = Guid.NewGuid(), TransponderId = transponder, TimeStart = start, TimeEnd = end,
         CoursePointStartId = Guid.NewGuid(), CoursePointEndId = Guid.NewGuid(),
-        Distance = distance, Duration = TimeSpan.FromTicks(1234560), Speed = speed,
-        FacilityId = PublicStatisticsTestHost.Facility
+        Distance = distance, Duration = TimeSpan.FromTicks(1234560), Speed = speed
     };
 }

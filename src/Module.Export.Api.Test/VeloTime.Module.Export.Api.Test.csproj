@@ -18,6 +18,9 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Module.Export.Api\VeloTime.Module.Export.Api.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\TestSupport\IntegrationEnvironment.cs" Link="TestSupport\IntegrationEnvironment.cs" />
     <ProjectReference Include="..\Module.Export\VeloTime.Module.Export.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>

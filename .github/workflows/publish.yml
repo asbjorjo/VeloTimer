@@ -8,10 +8,20 @@ on:
         required: false
         type: string
         default: ''
+      release-as:
+        description: Exact version to release instead of the one versionize derives (optional)
+        required: false
+        type: string
+        default: ''
   workflow_call:
     inputs:
       prerelease:
         description: Prerelease tag (optional)
+        required: false
+        type: string
+        default: ''
+      release-as:
+        description: Exact version to release instead of the one versionize derives (optional)
         required: false
         type: string
         default: ''
@@ -38,11 +48,28 @@ jobs:
       commit: ${{ steps.published.outputs.commit }}
     env:
       OIDC_AUDIENCE: https://build.invalid
+      # The author of every commit the release workflows push (Setup git here, in
+      # charts-publish.yml and in production-release.yml's back-merge).
+      RELEASE_BOT_EMAIL: 514378+github-actions[bot]@users.noreply.github.com
     steps:
+      # Release commits and tags are pushed with the release bot app's token when it is
+      # configured (docs/release-bot-setup.md), so they can bypass branch rulesets.
+      # Without it, the built-in GITHUB_TOKEN is used as before.
+      - name: Create release bot token
+        id: release-bot
+        if: vars.RELEASE_BOT_APP_ID != ''
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: '0'
-          ref: ${{ github.ref }}
+          # The commit this run was started for, which Development Release has just tested,
+          # not whatever the branch points at by now.
+          ref: ${{ github.sha }}
+          token: ${{ steps.release-bot.outputs.token || secrets.GITHUB_TOKEN }}
 
       - name: Setup .NET 10.0
         uses: actions/setup-dotnet@v4
@@ -54,45 +81,105 @@ jobs:
 
       - name: Setup git
         run: |
-          git config --local user.email "514378+github-actions[bot]@users.noreply.github.com"
+          git config --local user.email "$RELEASE_BOT_EMAIL"
           git config --local user.name "github-actions[bot]"
 
-      - name: Version Bump
-        id: bump
+      # Claim the version before building anything, so a push that lands meanwhile can't
+      # leave packages and images out of step with the branch: if the branch moved, nothing
+      # has been published yet.
+      #
+      # The branch may have moved past the commit this run was started for. A newer push by a
+      # person has its own run queued behind this one, which publishes both. The release bot's
+      # own commits (version, chart and back-merge commits, authored as RELEASE_BOT_EMAIL) start
+      # no release run, so a run they moved past versions on top of them instead: otherwise a
+      # merge that lands while the previous release is still running is never published.
+      - name: Version bump and claim
+        id: claim
         env:
           PRERELEASE: ${{ inputs.prerelease }}
+          RELEASE_AS: ${{ inputs.release-as }}
+          PUBLISH_REF: ${{ github.ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # True when every commit pushed onto the branch after $1 (first-parent, so a
+          # back-merge counts as the bot's one commit) is the release bot's own.
+          only_bot_commits_since() {
+            git merge-base --is-ancestor "$1" FETCH_HEAD || return 1
+            ! git log --first-parent --format='%ae' "$1..FETCH_HEAD" | grep -vxF "$RELEASE_BOT_EMAIL" >/dev/null
+          }
           args=(--exit-insignificant-commits)
           if [[ -n "$PRERELEASE" ]]; then
             args+=(--pre-release "$PRERELEASE")
           fi
-          set +e
-          output=$(dotnet tool run versionize -- "${args[@]}" 2>&1)
-          status=$?
-          set -e
-          echo "$output"
-          if [[ $status -eq 0 ]]; then
-            echo "released=true" >> "$GITHUB_OUTPUT"
-          elif grep -q "Version was not affected by commits since last release" <<< "$output"; then
-            echo "::notice ::No version-bumping commits since the last release; skipping publish."
-            echo "released=false" >> "$GITHUB_OUTPUT"
-          else
-            exit "$status"
+          if [[ -n "$RELEASE_AS" ]]; then
+            args+=(--release-as "$RELEASE_AS")
           fi
+          base="$GITHUB_SHA"
+          for attempt in 1 2 3; do
+            # --force: Development Release moves the rolling `alpha` tag meanwhile, and a plain
+            # fetch refuses to clobber the checkout's copy of it (silently, with --quiet).
+            git fetch --quiet --force --tags origin "$PUBLISH_REF"
+            head=$(git rev-parse FETCH_HEAD)
+            if [[ "$head" != "$base" ]]; then
+              if ! only_bot_commits_since "$base"; then
+                echo "::notice ::$PUBLISH_REF has moved past ${base::8}; the run for the newer push publishes it."
+                echo "claimed=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              echo "::notice ::$PUBLISH_REF has moved past ${base::8} with release bot commits only; releasing from ${head::8}."
+              base="$head"
+            elif [[ $attempt -gt 1 ]]; then
+              echo "::error ::Pushing the version commit failed although $PUBLISH_REF has not moved."
+              exit 1
+            fi
+            git checkout --quiet --force --detach "$base"
 
-      - name: Get application version
-        if: steps.bump.outputs.released == 'true'
-        id: version
-        run: |
-          APP_VERSION=$(grep -oP '(?<=<Version>)[^<]+' src/AppHost/VeloTime.AppHost.csproj | head -n 1)
-          if [[ -z "$APP_VERSION" ]]; then
-            echo "::error ::Unable to read <Version> from VeloTime.AppHost.csproj"
-            exit 1
-          fi
-          echo "version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+            set +e
+            output=$(dotnet tool run versionize -- "${args[@]}" 2>&1)
+            status=$?
+            set -e
+            echo "$output"
+            if [[ $status -ne 0 ]]; then
+              if [[ -z "$RELEASE_AS" ]] && .github/scripts/versionize-nothing-to-release.sh <<< "$output"; then
+                # A run that claimed a version and then failed (a registry hiccup while pushing
+                # images) left its version commit and tag on the branch, so a re-run finds
+                # nothing new to version. A re-run or a manual run then finishes publishing that
+                # version, unless (stable) its GitHub Release already exists.
+                APP_VERSION=$(grep -oP '(?<=<Version>)[^<]+' src/AppHost/VeloTime.AppHost.csproj | head -n 1)
+                if [[ ( "$GITHUB_RUN_ATTEMPT" -gt 1 || "$GITHUB_EVENT_NAME" == workflow_dispatch ) && -n "$APP_VERSION" ]] &&
+                  git merge-base --is-ancestor "refs/tags/v$APP_VERSION" HEAD 2>/dev/null &&
+                  { [[ -n "$PRERELEASE" ]] || ! gh release view "v$APP_VERSION" >/dev/null 2>&1; }; then
+                  echo "::notice ::Finishing the publish of v$APP_VERSION, which an earlier run claimed but did not complete."
+                  echo "version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+                  echo "claimed=true" >> "$GITHUB_OUTPUT"
+                  exit 0
+                fi
+                echo "::notice ::No version-bumping commits since the last release; skipping publish."
+                echo "claimed=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              exit "$status"
+            fi
+
+            APP_VERSION=$(grep -oP '(?<=<Version>)[^<]+' src/AppHost/VeloTime.AppHost.csproj | head -n 1)
+            if [[ -z "$APP_VERSION" ]]; then
+              echo "::error ::Unable to read <Version> from VeloTime.AppHost.csproj"
+              exit 1
+            fi
+
+            if git push --atomic origin "HEAD:$PUBLISH_REF" "refs/tags/v$APP_VERSION"; then
+              echo "version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+              echo "claimed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            # The branch moved during the run: drop this attempt's tag and look at what landed.
+            git tag -d "v$APP_VERSION" >/dev/null
+          done
+          echo "::error ::$PUBLISH_REF kept moving while the version commit was pushed."
+          exit 1
 
       - name: Login to GitHub Container Registry
-        if: steps.bump.outputs.released == 'true'
+        if: steps.claim.outputs.claimed == 'true'
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -100,25 +187,32 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build Solution
-        if: steps.bump.outputs.released == 'true'
+        if: steps.claim.outputs.claimed == 'true'
         run: dotnet build VeloTimer.sln --configuration Release
 
       - name: Build Package
-        if: steps.bump.outputs.released == 'true'
-        run: dotnet pack --output nupkgs --configuration Release
+        if: steps.claim.outputs.claimed == 'true'
+        run: dotnet pack --output nupkgs --configuration Release -p:VeloTimeRelease=platform
 
       - name: Push to Nuget
-        if: steps.bump.outputs.released == 'true'
+        if: steps.claim.outputs.claimed == 'true'
         run: dotnet nuget push "nupkgs/*.nupkg" -s https://nuget.pkg.github.com/asbjorjo/index.json -k ${{secrets.GITHUB_TOKEN}} --skip-duplicate
 
+      # The registry push sometimes fails mid-way (CONTAINER1013); pushing an image again is harmless.
       - name: Push to GHCR
-        if: steps.bump.outputs.released == 'true'
-        run: dotnet publish VeloTimer.sln --configuration Release /t:PublishContainer -p ContainerRegistry=ghcr.io
+        if: steps.claim.outputs.claimed == 'true'
+        run: |
+          for attempt in 1 2 3; do
+            if dotnet publish VeloTimer.sln --configuration Release /t:PublishContainer -p ContainerRegistry=ghcr.io -p:VeloTimeRelease=platform; then exit 0; fi
+            echo "::warning ::Pushing images failed (attempt $attempt); retrying in 30 s."
+            sleep 30
+          done
+          exit 1
 
       - name: Update chart versions
-        if: steps.bump.outputs.released == 'true' && inputs.prerelease != ''
+        if: steps.claim.outputs.claimed == 'true' && inputs.prerelease != ''
         env:
-          APP_VERSION: ${{ steps.version.outputs.version }}
+          APP_VERSION: ${{ steps.claim.outputs.version }}
         run: |
           set -e
           for chart in velotime velotime-migration; do
@@ -130,18 +224,25 @@ jobs:
             git commit -m "chore(charts): set image tag to ${APP_VERSION}"
           fi
 
-      - name: Push changes to GitHub
-        if: steps.bump.outputs.released == 'true'
+      # The chart commit only touches the image tag, so it can go on top of anything merged
+      # while the images were built. The version tag stays on the version commit.
+      - name: Push chart image tag
+        if: steps.claim.outputs.claimed == 'true' && inputs.prerelease != ''
         env:
           PUBLISH_REF: ${{ github.ref }}
-          APP_VERSION: ${{ steps.version.outputs.version }}
-        run: git push --atomic origin "HEAD:$PUBLISH_REF" "refs/tags/v$APP_VERSION"
+        run: |
+          for _ in 1 2 3; do
+            if git push origin "HEAD:$PUBLISH_REF"; then exit 0; fi
+            git fetch --quiet origin "$PUBLISH_REF"
+            git rebase FETCH_HEAD
+          done
+          exit 1
 
       - name: Record published version and commit
-        if: steps.bump.outputs.released == 'true'
+        if: steps.claim.outputs.claimed == 'true'
         id: published
         env:
-          APP_VERSION: ${{ steps.version.outputs.version }}
+          APP_VERSION: ${{ steps.claim.outputs.version }}
         run: |
           echo "version=$APP_VERSION" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

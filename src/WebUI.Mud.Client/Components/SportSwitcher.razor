@@ -1,0 +1,57 @@
+@using VeloTime.Module.Facilities.Interface.Sports
+@inherits PresentationComponentBase
+@inject IJSRuntime JS
+
+@* The small sport switcher (docs/multi-sport-plan.md, decision 16): picks what public pages show first on this device. *@
+@if (IsAppBar)
+{
+    <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Class="vt-language-menu" aria-label="@L["SportSwitcher"]">
+        <ActivatorContent Context="menu">
+            <button type="button" class="vt-language-pill" @onclick="menu.ToggleAsync" aria-haspopup="menu" data-testid="sport-switcher"
+                    aria-label="@($"{L["SportSwitcher"]}: {SportName(Site.Sport)}")" title="@L["SportSwitcher"]">
+                <MudIcon Icon="@Icon(Site.Sport)" Size="Size.Small" />
+                <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" />
+            </button>
+        </ActivatorContent>
+        <ChildContent>
+            @foreach (var sport in SiteSport.Offered)
+            {
+                <MudMenuItem OnClick="@(() => Select(sport))" aria-current="@(sport == Site.Sport ? "true" : null)" data-testid="@($"sport-{sport}")">
+                    <span class="vt-language-option">
+                        <MudIcon Icon="@Icon(sport)" Size="Size.Small" />
+                        <span>@SportName(sport)</span>
+                        @if (sport == Site.Sport) { <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Primary" Class="ml-auto" /> }
+                    </span>
+                </MudMenuItem>
+            }
+        </ChildContent>
+    </MudMenu>
+}
+else
+{
+    <div class="vt-theme-switch" role="group" aria-label="@L["SportSwitcher"]">
+        @foreach (var sport in SiteSport.Offered)
+        {
+            <MudIconButton Icon="@Icon(sport)" Size="Size.Small" OnClick="@(() => Select(sport))"
+                           Class="@(sport == Site.Sport ? "active" : null)" aria-pressed="@(sport == Site.Sport ? "true" : "false")"
+                           aria-label="@SportName(sport)" title="@SportName(sport)" />
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsAppBar { get; set; }
+
+    private string SportName(SportType sport) => L[$"SportType_{sport}"].Value;
+
+    private static string Icon(SportType sport) =>
+        SiteSport.IsSkating(sport) ? Icons.Material.Outlined.IceSkating : Icons.Material.Outlined.DirectionsBike;
+
+    // The host's own sport clears the pick, so the device follows the host again.
+    private async Task Select(SportType sport)
+    {
+        if (sport == Site.Sport) return;
+        try { await JS.InvokeVoidAsync("velotimeSport.select", sport == Site.HostSport ? null : sport.ToString()); }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException) { }
+    }
+}

@@ -1,8 +1,10 @@
+using VeloTime.Module.Statistics.Interface.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using VeloTime.TestSupport;
 using VeloTime.Module.Statistics;
 using VeloTime.Module.Statistics.Handlers;
 using VeloTime.Module.Statistics.Model;
@@ -49,7 +51,7 @@ public sealed class StatisticsOwnershipTests
     }
 
     [Fact]
-    public async Task OwnershipChange_EvictsHistoryThenMarksEveryChangedPeriodDirty()
+    public async Task OwnershipChange_EvictsHistoryThenQueuesOneJobOverEveryChangedPeriod()
     {
         await using var database = await Database.CreateAsync();
         var before = database.Owner(0, null);
@@ -65,10 +67,12 @@ public sealed class StatisticsOwnershipTests
             NullLogger<TransponderOwnershipChangedHandler>.Instance);
         await handler.OnHandle(new(Guid.NewGuid(), database.TransponderId, [new(before, after), new(null, later)]), CancellationToken.None);
 
-        var requests = await database.Storage.Set<RecomputeRequest>().OrderBy(r => r.FromUtc).ToListAsync();
-        Assert.All(requests, r => Assert.Equal(database.TransponderId, r.TransponderId));
-        Assert.Equal([(Start, (DateTime?)null), (Start, Start.AddSeconds(10)), (Start.AddSeconds(20), null)],
-            requests.Select(r => (r.FromUtc!.Value, r.ToUtc)).Order().ToList());
+        // The worker recomputes a transponder's pending ranges as one, so one request spans every changed period.
+        var request = await database.Storage.Set<RecomputeRequest>().SingleAsync();
+        Assert.Equal((database.TransponderId, Start, (DateTime?)null), (request.TransponderId!.Value, request.FromUtc!.Value, request.ToUtc));
+        var job = await database.Storage.Set<RecomputeJob>().SingleAsync();
+        Assert.Equal((job.Id, RecomputeJobTrigger.TransponderOwnership, (Guid?)database.TransponderId, (int?)1),
+            (request.CausationId!.Value, job.Trigger, job.TransponderId, job.TotalTransponders));
         var reread = await history.GetOwnershipAsync(database.TransponderId,
             (_, _) => Task.FromResult(new List<TransponderOwnershipDTO> { after }), CancellationToken.None);
         Assert.Equal([after], reread);
@@ -166,16 +170,17 @@ public sealed class StatisticsOwnershipTests
         public StatisticsEntry Entry(int start, int end, Guid? transponderId = null) => new()
         {
             Id = Guid.NewGuid(), TransponderId = transponderId ?? TransponderId, StatisticsItemConfig = Config,
-            StatisticsItemConfigId = Config.Id, StatisticsItem = Config.StatisticsItem, StatisticsItemId = Config.StatisticsItem.Id,
+            StatisticsItem = Config.StatisticsItem,
             TimeStart = Start.AddSeconds(start), TimeEnd = Start.AddSeconds(end), Duration = TimeSpan.FromSeconds(end - start),
-            Speed = end == start ? 0 : 100d / (end - start), FacilityId = Guid.NewGuid()
+            Speed = end == start ? 0 : 100d / (end - start), Facility = new() { Id = Guid.NewGuid() }
         };
 
         public static async Task<Database> CreateAsync()
         {
             var connection = new SqliteConnection("Data Source=:memory:");
             await connection.OpenAsync();
-            var storage = new StatisticsDbContext(new DbContextOptionsBuilder<StatisticsDbContext>().UseSqlite(connection).Options);
+            var storage = new StatisticsDbContext(new DbContextOptionsBuilder<StatisticsDbContext>().UseSqlite(connection)
+                .AddInterceptors(new StatisticsFacilityTestInterceptor()).Options);
             await storage.Database.EnsureCreatedAsync();
             return new Database(connection, storage);
         }

@@ -1,11 +1,14 @@
 @using System.Globalization
 @* A course layout drawn around an oval: one coloured arc per segment, scaled by length, with a marker at each
-   course point. Points linked to a timing loop are filled; others are hollow. *@
+   course point. Points linked to a timing loop are filled; others are hollow. The layout is turned so that two
+   points half a lap apart (the pursuit lines) sit in the middle of the straights, directly opposite each other. *@
 <figure class="vt-track @Class" data-testid="track-diagram">
     <svg viewBox="0 0 @F(TrackGeometry.Width) @F(TrackGeometry.Height)" role="img" aria-label="@Label">
         <polyline class="vt-track-base" fill="none" points="@TrackGeometry.Arc(0, 0.9999, 96)" />
         @if (Total > 0)
         {
+            var markers = Markers().ToList();
+            var rotation = TrackGeometry.Rotation(markers.Select(marker => marker.Fraction));
             var start = 0.0;
             @for (var i = 0; i < Segments.Count; i++)
             {
@@ -14,13 +17,13 @@
                 var to = (start + segment.Length) / Total;
                 start += segment.Length;
                 <polyline class="vt-track-segment" fill="none" stroke="@ChartColors.Palette[i % ChartColors.Palette.Length]"
-                          points="@TrackGeometry.Arc(from, to - 0.004)" data-segment="@(i + 1)">
+                          points="@TrackGeometry.Arc(from - rotation, to - rotation - 0.004)" data-segment="@(i + 1)">
                     <title>@($"{i + 1}: {segment.Start} → {segment.End}")</title>
                 </polyline>
             }
-            @foreach (var (name, timed, fraction) in Markers())
+            @foreach (var (name, timed, fraction) in markers)
             {
-                var (x, y) = TrackGeometry.At(fraction);
+                var (x, y) = TrackGeometry.At(fraction - rotation);
                 var labelY = y > TrackGeometry.Height / 2 ? y + 15 : y - 9;
                 <g class="@(timed ? "vt-track-point timed" : "vt-track-point")">
                     <circle cx="@F(x)" cy="@F(y)" r="5" />

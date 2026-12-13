@@ -50,18 +50,20 @@ public sealed class TransponderRegistrationRenderingTests
     }
 
     [Theory]
-    [InlineData(3, 8, false, false)]
-    [InlineData(11, 1, false, true)]
-    [InlineData(3, 7, true, false)]
-    [InlineData(10, 31, true, true)]
-    public async Task Save_RegisterOwnership_InvalidOrAmbiguousMidnightDoesNotCallService(int month, int day, bool endBoundary, bool ambiguous)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Save_RegisterOwnership_InvalidOrAmbiguousMidnightDoesNotCallService(bool endBoundary, bool ambiguous)
     {
-        var date = new DateTime(2026, month, day);
+        var (gap, repeated) = MidnightTransitions.Find();
+        // An end boundary is the midnight after the selected end date.
+        var date = (ambiguous ? repeated : gap).AddDays(endBoundary ? -1 : 0).ToDateTime(TimeOnly.MinValue);
         var wall = date.AddDays(endBoundary ? 1 : 0);
-        var zone = TimeZoneInfo.FindSystemTimeZoneById("America/Havana");
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(MidnightTransitions.Zone);
         Assert.Equal(ambiguous, zone.IsAmbiguousTime(wall));
         Assert.Equal(!ambiguous, zone.IsInvalidTime(wall));
-        Assert.Empty(await SaveRegistration("America/Havana", date, endBoundary ? date : null, false, succeeds: false));
+        Assert.Empty(await SaveRegistration(MidnightTransitions.Zone, date, endBoundary ? date : null, false, succeeds: false));
     }
 
     private static async Task<List<RegisterTransponderRequest>> SaveRegistration(string zone, DateTime start, DateTime? end,

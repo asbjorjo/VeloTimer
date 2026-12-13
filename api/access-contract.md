@@ -16,7 +16,7 @@ Access always sees the real user.
 | `GET /api/access/me/snapshot` | any user | `AccessSnapshotDTO` from the caller's live grants only (realm roles are merged by the calling service) |
 | `GET /api/access/grants?objectType=&objectId=&includeRevoked=` | managers of the object | `AccessGrantDTO[]` on one object, newest first (at most 200). `objectType` defaults to `platform`, which takes no `objectId` |
 | `GET /api/access/grants?mine=true` | any user | the caller's own live grants |
-| `POST /api/access/grants` | platform admins | 201 `AccessGrantDTO`; body `CreateAccessGrantRequest(userId, role, objectType, objectId?, expiresAt?, subjectName?)` |
+| `POST /api/access/grants` | managers of the object (the same callers who may invite) | 201 `AccessGrantDTO`; body `CreateAccessGrantRequest(userId, role, objectType, objectId?, expiresAt?, subjectName?)` |
 | `DELETE /api/access/grants/{id}` | managers of the object, or the holder | `AccessGrantDTO` (revoked). Idempotent |
 | `GET /api/access/invites?objectType=&objectId=` | managers of the object | `AccessInviteDTO[]`, newest first (at most 200) |
 | `POST /api/access/invites` | managers of the object | 201 `AccessInviteCreatedDTO(invite, token)`; body `CreateAccessInviteRequest(role, objectType, objectId?, grantExpiresAt?)`. The token is returned only here |
@@ -24,6 +24,10 @@ Access always sees the real user.
 | `POST /api/access/invites/preview` | any user | `AccessInvitePreviewDTO(role, objectType, objectId, expiresAt, status)`; body `AccessInviteTokenRequest(token)` |
 | `POST /api/access/invites/accept` | any user | `AccessGrantDTO` for the caller; body `AccessInviteTokenRequest(token)` |
 | `GET /api/access/audit?objectType=&objectId=&limit=100` | managers of the object | `AccessAuditEventDTO[]`, newest first (`limit` 1 to 200, default 100); see [Audit](#audit) |
+| `GET /api/access/me/tokens` | any user (Keycloak token) | `PersonalTokenDTO[]`, the caller's tokens, newest first, revoked ones included; see [Personal access tokens](#personal-access-tokens) |
+| `POST /api/access/me/tokens` | any user (Keycloak token) | 201 `PersonalTokenCreatedDTO(token, value)`; body `CreatePersonalTokenRequest(name, expiresAt?, scopes?)`. The value is returned only here |
+| `DELETE /api/access/me/tokens/{id}` | the token's owner | `PersonalTokenDTO` (revoked); 404 `token_not_found` for anyone else's. Idempotent |
+| `GET /api/access/me/token` | a personal access token | `PersonalTokenIdentityDTO(tokenId, userId, scopes, expiresAt)`: what the bearer token stands for |
 
 "Managers of the object" means `access.manage` on it: platform admins for the platform, `facility-admin` (or a
 platform admin) for a facility, and only the rider themself for a rider. Platform admins cannot create coach
@@ -69,15 +73,28 @@ so there is no topic or subscription for Access.
 
 The BFF exposes `GET /api/access/me` (snapshot), `GET /api/access/me/grants`, `DELETE /api/access/grants/{id}`,
 `POST /api/access/invites/preview` and `POST /api/access/invites/accept` to signed-in users, and
-`/api/admin/access/grants` (list, grant by exact email), `/api/admin/access/invites` (list, create, revoke) and
+`/api/admin/access/grants` (list, grant to a user picked from `GET /api/admin/access/users?query=&offset=`), `/api/admin/access/invites` (list, create, revoke) and
 `GET /api/admin/access/audit?objectType=&objectId=` (the [audit](#audit)) behind `Access.Admin`. The server adds the snapshot to the signed-in user as `velotime_access` claims (`AccessClaims`), so
 the WebAssembly client evaluates the same `AccessPolicies`. The coach routes and pages are described under
 [Coach access (phase 3)](#coach-access-phase-3).
 
+### Direct grants
+
+Anyone who may invite to an object may also grant directly to an existing account (`POST /api/access/grants`): platform
+admins on the platform and any facility, facility admins on their own facility, and riders (the `coach` role) on
+themselves. Platform admins still cannot hand out coach access to someone else's data (decision 2), but they may grant
+themselves `coach` on any rider without an invite, for testing (see [Coach access](#coach-access-phase-3)). On `/admin/access`
+the "Add person" form searches people with `GET /api/admin/access/users?query=&offset=` (`Access.Admin`, 2 to 100
+characters, 10 enabled accounts per page from Keycloak's `search` over name, username and email). Results carry the
+user id, the Statistics profile name when the caller may resolve it (platform admins) and the Keycloak first and last
+name, never the email. `POST /api/admin/access/grants` takes `GrantAccessRequest(userId, role, objectType, objectId?,
+expiresAt?)`, checks that the account exists and is enabled, and records its name on the grant. Riders add a coach by
+exact email on Account → Privacy instead of searching, so riders cannot browse the user directory.
+
 ### User directory
 
-Owner names on the transponder pages (`POST /admin/timing/transponder-owners/resolve`, `GET .../search`) and grant by
-email read Keycloak's admin API with the frontend's own service account, client `velotime.webui.directory` (realm role
+Owner names on the transponder pages (`POST /admin/timing/transponder-owners/resolve`, `GET .../search`), the Access
+user search and direct grants, and adding a coach by email read Keycloak's admin API with the frontend's own service account, client `velotime.webui.directory` (realm role
 `velotime-user-directory`: realm-management `view-users` and `query-users`, secret `USER_DIRECTORY_CLIENT_SECRET`).
 The BFF checks the route's `AccessPolicies` first, so administrators need no Keycloak roles. Without the secret the
 lookups fail and sign-in is unaffected.
@@ -96,7 +113,11 @@ route group or page when the permission is held on any facility, and the handler
 | `Timing.View` | Anywhere | `timing.view`, `timing.manage` | loop health and installation reads for the installation's current facility |
 | `Transponders.Seen` | Anywhere | `transponders.view` | "Transponders seen here" for one facility |
 | `Statistics.Entries.Moderate` | Anywhere | `entries.moderate` | the entry's facility; facility moderators see private riders' entries with the rider hidden (`riderHidden`). `Statistics.Admin` no longer opens entry moderation |
-| `Timing.Admin`, `Transponder.Status.Admin`, `Statistics.Admin`, `Notifications.Admin` | Platform | unchanged | transponder register, ownerships, rejected passings, definitions, recompute and notices stay platform-wide |
+| `Facilities.Subscriptions.Admin` | Platform | `facility.subscription.manage` | switching a facility's Website and Info screens on or off ([facility-subscription-contract.md](facility-subscription-contract.md)); held by platform admins only, no role grants it |
+| `Facility.Overview` | Anywhere | any facility-scoped permission (`facility.manage`, `displays.manage`, `timing.view`, `timing.manage`, `transponders.view`, `entries.moderate`, `access.manage`, `notifications.manage`) | opens the admin Overview (`/admin`); each card checks its own policy for the chosen facility ([facility admin overview plan](../docs/facility-admin-overview-plan.md)) |
+| `Notifications.Admin` | Anywhere | `notifications.manage` | the notice's facility (and the new one when it moves); global notices and notices to one user need the platform ([notifications plan](../docs/notifications-plan.md#facility-notices-issue-213)) |
+| `Timing.Admin`, `Transponder.Status.Admin`, `Statistics.Admin` | Platform | unchanged | transponder register, ownerships, rejected passings, definitions and recompute stay platform-wide |
+| `Notifications.Send` | Platform | `notifications.send` | sending a notice to one user (`PUT /api/system/notifications/{id}`); held by the `statistics-processor` service role (transponder battery warnings) and platform admins, no other role grants it |
 
 A failed object check returns 403 (object ids are not secret, so there is no 404 masking). Lists are filtered with
 `AccessSnapshotDTO.ObjectsWith(permission, "facility")` (null means every facility). Facility pickers in the WebUI
@@ -119,6 +140,13 @@ pages read-only (decision 5). Platform admins get no coach view without an invit
 `AccessSnapshotDTO.HasGrantOn("rider.view", AccessScope.Rider(riderId))`, which ignores platform admin and platform
 entries; the rider themself always passes.
 
+A platform admin (the `platform-admin` grant or the `velotime-admin` realm role) may make themselves coach of any
+rider without the rider's invite or consent, for testing: `POST /api/access/grants` with `userId` = the admin and
+`role` = `coach` (any other subject is still 403). On `/admin/access` this is "Coach a rider" (BFF
+`POST /api/admin/access/coached-riders` with `CoachRiderRequest(riderId, expiresAt?)`). It is an ordinary coach
+grant: it shows in the rider's coach list and coach history, the rider can remove it, and the admin leaves from
+Account → Privacy. Snapshots of realm-role admins now load their Access grants too, so the grant takes effect for them.
+
 Statistics adds rider-scoped reads with the same shapes as the `/me` routes:
 
 | Route | Same as |
@@ -126,11 +154,12 @@ Statistics adds rider-scoped reads with the same shapes as the `/me` routes:
 | `GET /api/statistics/riders/{riderId}/profile` | the rider's profile name and public flag (private or not) as `RiderProfileDTO`, for the coach switcher; 404 without a profile |
 | `GET /api/statistics/riders/{riderId}/session-items` | `GET /me/session-items` (read only; no PUT) |
 | `GET /api/statistics/riders/{riderId}/items/{statisticsItemId}/session-bests` | `GET /me/items/{id}/session-bests` |
+| `GET /api/statistics/riders/{riderId}/personal-bests` (+ `/items/{statisticsItemId}/personal-bests`) | `GET /me/personal-bests` and its per-item top list |
 | `GET /api/statistics/riders/{riderId}/riding-sessions` | `GET /me/sessions` |
 | `GET /api/statistics/riders/{riderId}/riding-sessions/{id}` (+ `/entries`, `/samples`) | the `/me` session routes |
 
 Anyone else gets 403. Access records a display name for each grant's holder (`subjectName`, from the `name` or
-`preferred_username` claim of the token that accepted the invite or, for grants by email, the looked-up account), so
+`preferred_username` claim of the token that accepted the invite or, for direct grants, the looked-up account), so
 riders see who coaches them without a profile lookup.
 
 ### WebUI
@@ -141,6 +170,7 @@ The BFF serves the signed-in rider's coach access under `/api/access` (cookie au
 | Route | Result |
 | --- | --- |
 | `GET /api/access/me/coaches` | `AccessGrantDTO[]`: live `coach` grants on the caller, newest first |
+| `POST /api/access/me/coaches` | 201 `AccessGrantDTO`; body `AddCoachByEmailRequest(email, grantExpiresAt?)`. Grants `coach` on the caller directly to the one enabled account with exactly this email (no link to accept); 404 `access.user_not_found` when none matches, 400 `access.coach_is_self` for the caller's own account, 409 `already_granted` |
 | `DELETE /api/access/me/coaches/{grantId}` | 204; revokes one of those grants, 404 `grant_not_found` for any other |
 | `GET /api/access/me/coach-invites` | `AccessInviteDTO[]`: open `coach` invites on the caller, newest first |
 | `POST /api/access/me/coach-invites` | 201 `AccessInviteCreatedDTO`; body `CreateCoachInviteRequest(grantExpiresAt?)` |
@@ -150,7 +180,7 @@ The BFF serves the signed-in rider's coach access under `/api/access` (cookie au
 A coach leaves with the existing `DELETE /api/access/grants/{id}` on a grant from `GET /api/access/me/grants`. The
 session reads mirror the `/api/me` session routes under `/api/riders/{riderId}` (`sessions`, `sessions/{id}`,
 `sessions/{id}/entries`, `sessions/{id}/entries.csv`, `sessions/{id}/samples`, `items/{statisticsItemId}/session-bests`,
-`session-items`, plus `profile`), GET only, forwarding the Statistics 403 and 404. Pages take the coached riders from
+`personal-bests`, `items/{statisticsItemId}/personal-bests`, `session-items`, plus `profile`), GET only, forwarding the Statistics 403 and 404. Pages take the coached riders from
 `AccessSnapshotDTO.CoachedRiders()` over the `velotime_access` claims; Account → Privacy (`/profile?tab=privacy`)
 holds "Coaches" and "Riders I coach", and My sessions carries the rider as `?rider={id}`. The accept page names no
 rider before accepting ("coach for a rider"); after a coach invite, Continue opens `/sessions?rider={riderId}`. A grant
@@ -238,3 +268,35 @@ must carry authorization metadata unless it is in that host's explicit list of p
 `admin` segment can never be public. The lists hold only the health probes, the development OpenAPI document and the
 intentionally public reads (public statistics, notices, info screens and the BFF's public facility and layout
 reads); the Timing API has no public route beyond the probes and the OpenAPI document.
+
+## Personal access tokens
+
+Phase 5 of [docs/live-rider-feed-plan.md](../docs/live-rider-feed-plan.md): tokens riders create for their own apps
+and scripts, used instead of signing in with Keycloak. Model `PersonalAccessToken` (table `access.personal_token`).
+
+- **Format:** `vt_pat_<id>_<secret>`: the token id as 32 hex digits and a 32-byte random secret in base64url
+  (`PersonalTokenFormat`). Only the SHA-256 of the secret is stored; the value is shown once, on creation.
+- **Fields:** name (1 to 64 characters), scopes, optional end (`expiresAt`, must be in the future), created, last
+  used, revoked. Revoked rows are kept.
+- **Scopes:** only `live:read` (`PersonalTokenScopes`), the default: the live stream and live session reads,
+  for the owner's own data and riders who granted the owner `rider.view` (api/rider-sessions-contract.md "Live").
+  Unknown scopes are 400.
+- **Limit:** 10 live (not revoked, not ended) tokens per account; one more is 409 `token_limit`.
+- **Signing in:** a bearer starting `vt_pat_` goes to the `PersonalToken` scheme (Module.Common
+  `PersonalTokenAuthentication`), any other to the Keycloak JWT scheme. A malformed, unknown, revoked or ended token
+  is 401. The principal has `sub` set to the owner, one `scope` claim per scope and `velotime_token_id`.
+- **Where tokens work:** only on endpoints marked `AllowPersonalToken(scope)`; `UsePersonalTokenScopes` answers 403
+  (`WWW-Authenticate: Bearer error="insufficient_scope"`) everywhere else. In Access that is `GET /me/snapshot`
+  (`live:read`, so services can check the owner's grants with the same bearer) and `GET /me/token`. Tokens cannot
+  list, create or revoke tokens, or reach grants, invites or the audit.
+- **Resolution in services:** `HttpPersonalTokenResolver` calls `GET /api/access/me/token` with the token and
+  caches the answer for 30 seconds under `AccessCacheKeys.PersonalToken(tokenId)`, with the secret's hash so only the
+  same value matches. Revocation evicts that key through the cache backplane, so a revoked token stops at once.
+- **Use:** Access records `lastUsedAt` when it resolves a token, at most once a minute. With the 30-second cache in
+  services, it is accurate to about a minute.
+- **Audit:** the owner's rider object (`GET /api/access/audit?objectType=rider&objectId=<owner>`) also lists
+  `token_created`, `token_used` (the latest use) and `token_revoked`, with `tokenId`, `tokenName` and the scopes as
+  `role`. The WebUI's coach history leaves them out; the token list shows the same times.
+- **WebUI:** Account, Security lists, creates (name and optional end date) and revokes tokens through the BFF
+  (`/api/access/me/tokens`, antiforgery on writes). The value is shown once with a copy button.
+
