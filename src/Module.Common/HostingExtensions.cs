@@ -196,7 +196,7 @@ public static class HostingExtensions
                     //options.Parameters.Add("audience", "https://api.veloti.me");
                 });
         // After AddClientCredentialsTokenManagement, so it replaces the library's no-op assertion service.
-        services.AddServiceAccountClientAssertion(configuration);
+        services.AddServiceAccountClientAssertion(configuration, clientId);
 
         return builder;
     }

@@ -33,7 +33,7 @@ internal static class UserDirectoryIdentity
                 if (!useAssertion && !string.IsNullOrWhiteSpace(secret)) options.ClientSecret = ClientSecret.Parse(secret);
             });
         // After AddClientCredentialsTokenManagement, so it replaces the library's no-op assertion service.
-        builder.Services.AddServiceAccountClientAssertion(builder.Configuration);
+        builder.Services.AddServiceAccountClientAssertion(builder.Configuration, ClientId);
         return builder;
     }
 }

@@ -33,12 +33,44 @@ public sealed class ServiceAccountClientAssertionTests
 
             // The kubelet rotates the projected token: every request reads it again.
             await File.WriteAllTextAsync(tokenPath, "second-token");
-            Assert.Equal("second-token", (await service.GetClientAssertionAsync())!.Value);
+            Assert.Equal("second-token", (await service.GetClientAssertionAsync(ClientCredentialsClientName.Parse(ClientName)))!.Value);
         }
         finally
         {
             File.Delete(tokenPath);
         }
+    }
+
+    [Fact]
+    public async Task OtherClientsGetNoAssertionAndNeverReadTheTokenFile()
+    {
+        // Duende also asks for user token refresh and revocation (the WebUI's sign-in client): those must not depend on
+        // the projected token, so the file is never read for them.
+        var missing = Path.Combine(Path.GetTempPath(), $"missing-{Guid.NewGuid():N}");
+        await using var provider = Build(new Dictionary<string, string?>
+        {
+            [ServiceAccountClientAssertion.TokenPathKey] = missing,
+            ["ConnectionStrings:keycloak"] = "https://identity.test.invalid/realms/velotime",
+        });
+        var service = provider.GetRequiredService<IClientAssertionService>();
+        Assert.Null(await service.GetClientAssertionAsync());
+        Assert.Null(await service.GetClientAssertionAsync(ClientCredentialsClientName.Parse("velotime.webui")));
+        await Assert.ThrowsAsync<FileNotFoundException>(() =>
+            service.GetClientAssertionAsync(ClientCredentialsClientName.Parse(ClientName)));
+    }
+
+    [Fact]
+    public void LaterRegistrationsKeepEarlierClients()
+    {
+        var services = new ServiceCollection();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [ServiceAccountClientAssertion.TokenPathKey] = "/token" })
+            .Build();
+        Assert.True(services.AddServiceAccountClientAssertion(configuration, "first"));
+        Assert.True(services.AddServiceAccountClientAssertion(configuration, "second"));
+        var service = Assert.IsType<ServiceAccountClientAssertion>(
+            Assert.Single(services, d => d.ServiceType == typeof(IClientAssertionService)).ImplementationInstance);
+        Assert.Equal(["first", "second"], service.ClientNames.Order());
     }
 
     [Fact]
