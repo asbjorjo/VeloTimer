@@ -193,6 +193,30 @@ public sealed class ExportConnectionService(
         }
     }
 
+    /// <summary>
+    /// Whether Strava really revoked the grant: the webhook is unsigned, so a revoke event is only acted on when a
+    /// token refresh is refused. A refresh that works keeps (and stores) the grant; a transient failure keeps it too,
+    /// and the worker finds out on its next upload.
+    /// </summary>
+    public async Task<bool> ConfirmRevokedAsync(ExportConnection connection, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var refreshed = await strava.RefreshAsync(tokens.Unprotect(connection.RefreshTokenProtected), cancellationToken);
+            Store(connection, refreshed, time.GetUtcNow().UtcDateTime);
+            await storage.SaveChangesAsync(cancellationToken);
+            return false;
+        }
+        catch (StravaException exception) when (exception.Permanent) { return true; }
+        catch (System.Security.Cryptography.CryptographicException) { return true; }
+        catch (Exception exception) when (exception is StravaException or HttpRequestException or Polly.ExecutionRejectedException
+            or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogInformation("Could not confirm a Strava revocation ({Message}); keeping the grant.", exception.Message);
+            return false;
+        }
+    }
+
     public async Task MarkReconnectNeededAsync(ExportConnection connection, CancellationToken cancellationToken)
     {
         connection.Status = ExportConnectionStatus.ReconnectNeeded;

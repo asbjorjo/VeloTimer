@@ -102,7 +102,7 @@ Phase 2 notes:
   `export.rate_limit` with `GREATEST`, so every replica waits for the latest pause. The Export API can run several
   replicas; production runs two like the other HTTP services. Jobs are claimed with `FOR UPDATE SKIP LOCKED`.
 - A Strava athlete deauthorization removes the connection and fails waiting jobs; an activity deleted on Strava marks
-  its job `deleted`, and the rider can send the session again. The webhook is unsigned and can only remove data.
+  its job `deleted`, and the rider can send the session again. The webhook is unsigned and can only remove data; a revoke is acted on only after Strava refuses a token refresh, so a forged event changes nothing.
 - Backfills (up to 50 sessions) wait for phase 3.
 
 ## Strava specifics

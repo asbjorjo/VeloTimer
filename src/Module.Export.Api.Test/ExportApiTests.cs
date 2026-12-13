@@ -396,9 +396,18 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
         using (var again = await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports", Export()))
             Assert.Equal(HttpStatusCode.Accepted, again.StatusCode);
 
-        using var revoked = await anonymous.PostAsJsonAsync("/api/export/webhooks/strava",
-            new { object_type = "athlete", aspect_type = "update", object_id = 98765, owner_id = 98765, updates = new { authorized = "false" } });
+        // The event is unsigned: a forged revoke, where Strava still refreshes the token, keeps the grant.
+        var revoke = new { object_type = "athlete", aspect_type = "update", object_id = 98765, owner_id = 98765, updates = new { authorized = "false" } };
+        factory.Strava.Reply(HttpStatusCode.OK, FakeStrava.Token("access-3", "refresh-3", factory.Time.Now.AddHours(6)));
+        using (var forged = await anonymous.PostAsJsonAsync("/api/export/webhooks/strava", revoke))
+            Assert.Equal(HttpStatusCode.OK, forged.StatusCode);
+        await using (var kept = factory.Db())
+            Assert.Single(await kept.Connections.ToListAsync());
+
+        factory.Strava.Reply(HttpStatusCode.BadRequest, """{"message":"Bad Request","errors":[{"resource":"RefreshToken","field":"refresh_token","code":"invalid"}]}""");
+        using var revoked = await anonymous.PostAsJsonAsync("/api/export/webhooks/strava", revoke);
         Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
+        Assert.Equal("/oauth/token", factory.Strava.Requests[^1].Path);
         await using var db = factory.Db();
         Assert.Empty(await db.Connections.ToListAsync());
     }
