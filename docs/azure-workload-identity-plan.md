@@ -16,7 +16,7 @@ through an outside IdP) and does not help.
 Keycloak runs in the cluster and has a public issuer (`https://auth.<env>/realms/velotime`), so it brokers:
 
 1. The pod gets a projected service account token with audience = the realm issuer
-   (chart `azureIdentity`, mounted at `/var/run/secrets/velotime/azure-identity/token`, one hour).
+   (chart `azureIdentity`, mounted at `/var/run/secrets/velotime/identity/token`, one hour).
 2. The app sends it to Keycloak as a `client_credentials` client assertion
    (`urn:ietf:params:oauth:client-assertion-type:jwt-bearer`) for its own Keycloak client. That client uses the
    `federated-jwt` authenticator bound to Keycloak's Kubernetes identity provider and to the pod's ServiceAccount
@@ -73,6 +73,28 @@ Secrets first, then the Helm values, then drop the SAS strings.
 
 Keycloak refuses every bad assertion with `invalid_client`; its `CLIENT_LOGIN_ERROR` event (Keycloak log) gives the
 reason (audience, subject, keys). Entra refusals show up as `AADSTS700211`/`AADSTS700213` in the processor log.
+
+## Keycloak service clients
+
+The same projected token replaces client secrets for calls to our own APIs. With chart `keycloakIdentity.enabled`
+the pod gets `KeycloakIdentity__TokenPath`, and `Module.Common/Keycloak/ServiceAccountClientAssertion` (Duende
+`IClientAssertionService`) sends the token as the `client_credentials` client assertion for every client credentials
+client in the host; the client secret is then not used. The Keycloak client keeps its client ID and roles and switches
+to the `federated-jwt` authenticator bound to the pod's ServiceAccount (velotime-infra: `auth.method` on the
+`KeycloakOIDCClient`, issuer and subject attributes from the app-clients CronJob; verified on Keycloak 26.8.1 that the
+operator's updates keep those attributes).
+
+| Host | Keycloak client | Calls |
+| --- | --- | --- |
+| Statistics processor | `velotime.statistics.processor` | Timing, Facilities, Notifications APIs |
+| WebUI | `velotime.webui.directory` | Keycloak admin API (user directory) |
+
+The Timing processor's `velotime.timing.processor` made no calls and is no longer registered. Users.Migration (one-off
+legacy import) keeps its secret.
+
+"Full scope allowed" is deprecated in Keycloak 26.8. Instead of it, each client gets realm role scope mappings for the
+roles its tokens need (a composite role such as `velotime-user-directory` brings its realm-management roles along);
+velotime-infra's app-clients CronJob manages them.
 
 ## Next
 
