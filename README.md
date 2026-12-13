@@ -453,16 +453,17 @@ the Keycloak image with that theme; velotime-infra pins its tag in the Keycloak 
 Riders download a session as FIT or TCX from its page (coaches too), and can send their own sessions to Strava
 ([docs/session-export-plan.md](docs/session-export-plan.md), [api/export-contract.md](api/export-contract.md)).
 Strava uses its own consent with `activity:write`, owned by the Export service; signing in with Strava through
-Keycloak grants nothing here. The Account page's linked tab connects and disconnects Strava, and the session page
-sends the session and shows the upload status. The BFF builds the FIT file from the rider's own session and the
+Keycloak grants nothing here. Account › Security (`/me/account?tab=security`) connects and disconnects Strava, and
+the session page (`/me/sessions/{id}`) sends the session and shows the upload status. Skating sessions go up as
+skating activities: the FIT file carries the facility's sport, and Strava picks the activity type from it. The BFF builds the FIT file from the rider's own session and the
 Export API's worker uploads it within Strava's rate limits.
 
 Strava is offered only when `Export:Strava:ClientId`, `ClientSecret` and `RedirectUri` are set on the Export API
 (chart values `module-export-api.strava.*`, or the existing Secret's `Export__Strava__ClientSecret`). Set up:
 
-1. Register the Strava app (https://www.strava.com/settings/api) under the VeloTime name. Its Authorization Callback
-   Domain is the WebUI host; the redirect URI is `https://<host>/export/strava/callback`. A new app allows one
-   athlete until Strava raises its capacity.
+1. Use the VeloTime Strava app (https://www.strava.com/settings/api), the same one Keycloak uses for Strava sign-in;
+   sign-in and export share its athlete limit. The redirect URI is `https://<WebUI host>/export/strava/callback`.
+   Strava does not hold the redirect to the Authorization Callback Domain, so that field is informational.
 2. After deploying, create the push subscription once, so deauthorizations and deleted activities reach VeloTime:
 
    ```bash
@@ -474,7 +475,8 @@ Strava is offered only when `Export:Strava:ClientId`, `ClientSecret` and `Redire
    The WebUI forwards `/webhooks/strava` to the Export API, which answers the check. Optionally set the returned
    `id` as `Export:Strava:WebhookSubscriptionId`.
 
-The Export API runs one replica: rate limit state is in memory. Locally, put the `Export:Strava:*` values in the
+The Export API can run several replicas: the upload queue and the Strava rate-limit pause live in the `export` schema
+(`export.rate_limit`), so every replica honours a pause another one hit. Locally, put the `Export:Strava:*` values in the
 AppHost's user secrets.
 
 ### Info screens

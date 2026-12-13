@@ -27,7 +27,7 @@ Problems use `ProblemDetails` with a `code` extension. The WebUI BFF keeps the c
 
 | Route | Auth | Purpose |
 | --- | --- | --- |
-| `GET /api/me/export/connections`, `POST …/{provider}/authorize`, `DELETE …/{provider}` | cookie, antiforgery on writes | The Account page's connections |
+| `GET /api/me/export/connections`, `POST …/{provider}/authorize`, `DELETE …/{provider}` | cookie, antiforgery on writes | Account › Security (`/me/account?tab=security`) connections |
 | `POST /api/me/sessions/{id}/exports` | cookie, antiforgery | Body `SendSessionRequest(provider, name, description?)`; the BFF builds the FIT file from the rider's own session |
 | `GET /api/me/sessions/{id}/exports` | cookie | Job status for the session page |
 | `GET /export/strava/callback` | cookie | Strava's redirect URI: completes the connection and redirects to the local return path with `?export=connected` or the problem code |

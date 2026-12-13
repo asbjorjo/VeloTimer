@@ -51,9 +51,9 @@ One in-memory `ExportActivity` is built from Statistics data; every format is wr
 - Laps: one per closed loop of the track (consecutive samples summing to `closed_loop_distance_metres`) with start,
   elapsed and moving time, distance, average and max speed. Track exits (sets) become timer stop/start events, not
   laps.
-- Sport from the session's sport (multi-sport plan, `ExportSport`): track cycling is FIT cycling / track cycling and TCX Biking; speed skating is FIT ice skating and TCX Other; running is FIT running / track and TCX Running; others map to their nearest FIT sport or generic. Strava upload sets `trainer=1` and a `sport_type` override (`Ride` unless
-  Strava has a track-specific value).
-- Name "Track session at {facility}"; description lists best valid results and links back to VeloTime. Invalid
+- Sport from the session's sport (multi-sport plan, `ExportSport`): track cycling is FIT cycling / track cycling and TCX Biking; speed skating is FIT ice skating and TCX Other; running is FIT running / track and TCX Running; others map to their nearest FIT sport or generic. Strava upload sets `trainer=1`; its upload API takes no sport, so Strava
+  picks the activity type from the FIT file's sport.
+- Name "Track session at {facility}" ("Skating session at {facility}" for skating sports); description lists best valid results and links back to VeloTime. Invalid
   results stay in the record stream and out of the description.
 
 | Format | Use | Library |
@@ -98,7 +98,9 @@ Phase 2 notes:
   The file is dropped once the job finishes.
 - The OAuth state is a 10-minute Data Protection token bound to the rider, the provider and the return path, so no
   state cookie is needed. The Data Protection key ring lives in the `export` schema.
-- Rate limit state is in memory, so the Export API runs one replica (the chart schema enforces it).
+- Strava's usage headers are read per replica, and a pause (429 or headroom reached) is written to
+  `export.rate_limit` with `GREATEST`, so every replica waits for the latest pause. The Export API can run several
+  replicas; production runs two like the other HTTP services. Jobs are claimed with `FOR UPDATE SKIP LOCKED`.
 - A Strava athlete deauthorization removes the connection and fails waiting jobs; an activity deleted on Strava marks
   its job `deleted`, and the rider can send the session again. The webhook is unsigned and can only remove data.
 - Backfills (up to 50 sessions) wait for phase 3.
@@ -131,11 +133,11 @@ Phase 2 notes:
    lap length on Statistics samples, BFF download routes and buttons on the session page (rider and coach). The
    results CSV stays as it was; a samples CSV waits until someone asks. Left for the owner: check a real file by
    manual upload to Strava and intervals.icu.
-2. **Strava manual export (done).** App registration and capacity request, connect and disconnect on the Account page,
+2. **Strava manual export (done).** App registration and capacity request, connect and disconnect on Account › Security,
    encrypted tokens and refresh, upload worker with rate limiting, job status on the session page, deauthorization
    webhook and privacy page. Infra: Strava client ID and secret, webhook verify token, webhook route through the
-   WebUI. No message bus topology. Left for the owner: the Strava app's callback domain, the vault secrets and the
-   one-time push subscription (README "Session export").
+   WebUI. No message bus topology. Left for the owner: the vault secrets and the one-time push subscription (README
+   "Session export"). One Strava app serves sign-in and export.
 3. **Auto-export and re-export.** `RidingSessionChanged`, settled-session rule, auto-export toggle, out-of-date flag
    with title and description updates, backfill picker.
 4. **intervals.icu**, then other targets on demand.
