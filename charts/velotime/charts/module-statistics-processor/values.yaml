@@ -5,6 +5,18 @@ messaging:
   consumer:
     maxConcurrentSessions: ""
 replicaCount: 1
+# Service Bus through a Keycloak-brokered Azure managed identity instead of the SAS connection string
+# (docs/azure-workload-identity-plan.md). Needs global.oidcAuthority, the Keycloak client keycloakClientId bound to this
+# chart's ServiceAccount (<release>-module-statistics-processor in the release namespace), and the managed identity's
+# clientId and tenantId, here or as AzureIdentity__ClientId / AzureIdentity__TenantId in the Secret. The replay lane
+# uses the same identity.
+azureIdentity:
+  enabled: false
+  keycloakClientId: ""
+  # e.g. velotime-development.servicebus.windows.net
+  serviceBusNamespace: ""
+  clientId: ""
+  tenantId: ""
 # Recompute claims (Live, Background or All). Empty: Live while the replay lane below drains background recomputes
 # (it always runs, or autoscaling.database is on), otherwise the app default All.
 recompute:
