@@ -86,7 +86,7 @@ operator's updates keep those attributes).
 
 | Host | Keycloak client | Calls |
 | --- | --- | --- |
-| Statistics processor | `velotime.statistics.processor` | Timing, Facilities, Notifications APIs |
+| Statistics processor | `velotime.statistics.processor` (also its Azure identity, see below) | Timing, Facilities, Notifications APIs |
 | WebUI | `velotime.webui.directory` | Keycloak admin API (user directory) |
 
 The Timing processor's `velotime.timing.processor` made no calls and is no longer registered. Users.Migration (one-off
@@ -95,6 +95,22 @@ legacy import) keeps its secret.
 "Full scope allowed" is deprecated in Keycloak 26.8. Instead of it, each client gets realm role scope mappings for the
 roles its tokens need (a composite role such as `velotime-user-directory` brings its realm-management roles along);
 velotime-infra's app-clients CronJob manages them.
+
+### One client per pod
+
+Keycloak finds a `federated-jwt` client by the assertion's issuer and subject and then refuses a `client_id` that names
+another client ("client_id parameter does not match authenticated client"), so a ServiceAccount can belong to one
+Keycloak client only. A pod with both identities (the Statistics processor) therefore uses its API client for both, and
+the requested scope decides what the token carries (verified on Keycloak 26.8.1):
+
+- The client's only default scope is `service_account`; `velotime` (API audience and realm roles) is optional.
+- An optional per-pod client scope named after the old Azure client (`velotime.azure.statistics-processor`) holds the
+  Azure audience and the hardcoded subject, so the managed identity's federated credential is unchanged.
+- API calls request `velotime` (chart `keycloakIdentity.scope`, `KeycloakIdentity__Scope`); the Azure exchange requests
+  the per-pod scope (chart `azureIdentity.keycloakScope`, `AzureIdentity__KeycloakScope`) with
+  `azureIdentity.keycloakClientId` set to the API client.
+
+velotime-infra's azure-federation CronJob creates the scope, sets the client's scopes and removes the old Azure client.
 
 ## Next
 

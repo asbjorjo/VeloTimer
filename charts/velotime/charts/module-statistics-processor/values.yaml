@@ -2,9 +2,11 @@ module: statistics
 existingSecret: ""
 # The pod's service account token replaces the Keycloak client secret (VeloTimer docs/azure-workload-identity-plan.md,
 # "Keycloak service clients"); the Keycloak client must use the federated-jwt authenticator bound to this chart's
-# ServiceAccount.
+# ServiceAccount. scope is added to its token requests: velotime when that scope is optional on the client (one client
+# for Azure and the APIs, see azureIdentity.keycloakScope).
 keycloakIdentity:
   enabled: false
+  scope: ""
 # Service Bus session consumer. Empty leaves the app default (MaxConcurrentSessions 32).
 messaging:
   consumer:
@@ -18,6 +20,9 @@ replicaCount: 1
 azureIdentity:
   enabled: false
   keycloakClientId: ""
+  # Keycloak client scope for the Azure token, when keycloakClientId is also the pod's API client (Keycloak binds a
+  # ServiceAccount to one client only), e.g. velotime.azure.statistics-processor.
+  keycloakScope: ""
   # e.g. velotime-development.servicebus.windows.net
   serviceBusNamespace: ""
   clientId: ""

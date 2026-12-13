@@ -74,6 +74,19 @@ public sealed class ServiceAccountClientAssertionTests
     }
 
     [Fact]
+    public async Task ConfiguredScopeIsRequestedForApiTokens()
+    {
+        await using var provider = Build(new Dictionary<string, string?>
+        {
+            ["KeycloakIdentity:Scope"] = "velotime",
+            ["ConnectionStrings:keycloak"] = "https://identity.test.invalid/realms/velotime",
+        });
+
+        var client = provider.GetRequiredService<IOptionsMonitor<ClientCredentialsClient>>().Get(ClientName);
+        Assert.Equal("velotime", client.Scope?.ToString());
+    }
+
+    [Fact]
     public async Task WithoutATokenPathTheSecretStays()
     {
         Environment.SetEnvironmentVariable("CLIENT_SECRET", "statistics-secret");
