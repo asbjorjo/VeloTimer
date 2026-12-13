@@ -18,7 +18,8 @@ presentation and export data, and the layout's segment lengths stay the only sou
   editable.
 - **Admins enter the outline on a map** in the layout editor: an oval generator for velodromes and skating ovals
   (place, turn, size from the layout length), free drawing for other circuits, and GPX/GeoJSON import.
-- **Map**: MapLibre GL JS with OpenFreeMap vector tiles (no API key, no usage cap, OSM data), vendored into WebUI.
+- **Map**: MapLibre GL JS (open source) with non-commercial basemaps: Kartverket's open topographic tiles in Norway and
+  OpenFreeMap (OSM) elsewhere, both without API keys; swappable for VersaTiles or a self-hosted extract by configuration.
 - **Export**: each passing is placed on the outline, and records are written every second between passings at the
   sample's constant speed. FIT and TCX get positions; Strava uploads with positions drop `trainer=1`, because that flag
   hides the map. Sessions whose layout has no outline export exactly as today.
@@ -91,13 +92,43 @@ The map shows the outline coloured per segment (same palette as `TrackDiagram`),
 timed), the lap line and riding direction arrows, and the drawn-length vs lap-length check. Indoor tracks are under a
 roof, so the basemap shows the building rather than the track; the oval generator is the main tool there.
 
-Map library choice:
+### Map services and library
 
-| Option | For | Against |
+Owner (2026-12-13): API keys are fine, but avoid commercial map services. Evaluated 2026-12-13:
+
+**Tile sources**
+
+| Source | Run by | Key / terms | Fit |
+| --- | --- | --- | --- |
+| **Kartverket topographic WMTS** (`cache.kartverket.no/v1/wmts`, layers colour and grey) | Norwegian Mapping Authority (public agency) | No key; open data, CC BY 4.0 (credit "© Kartverket"); EPSG:3857 tiles | Best detail in Norway (building footprints at street zoom), so the velodrome hall is easy to place. Norway only; raster, so no restyled dark theme (grey layer works in dark mode) |
+| **OpenFreeMap** | Community project, donation funded, MIT software | No key, no usage cap; OSM attribution | Worldwide vector tiles with light and dark styles. Single maintainer; no uptime guarantee |
+| **VersaTiles** (`tiles.versatiles.org`) | Open-source project (NLnet funded), donations | No key; per-IP rate limit; asks heavy users to self-host | Worldwide vector tiles; same OSM data. Its own docs say "self-host for stability" |
+| **Self-hosted extract** (VersaTiles or Protomaps PMTiles file for Norway/Europe in object storage) | Us | None; ODbL attribution | Fully independent, no third party at run time. Costs storage and a yearly-ish refresh job; worth it only if the hosted options fail us |
+| openstreetmap.org tiles | OSMF | Usage policy forbids relying on it for apps; may block | Not suitable |
+| Norge i bilder orthophoto | Kartverket / Geovekst | Restricted (Norge digitalt licence, public bodies) | Not available to us |
+| Esri, MapTiler, Mapbox, Google, Stadia | Commercial | Keys, paid tiers | Ruled out by the owner |
+
+Kartverket caveats: its general terms say Geovekst data in the WMS and cache services at zoom 12 to 20 may not be
+"copied or used otherwise" without permission, while the topographic cache itself is listed as open data under CC BY 4.0
+with no conditions. Showing tiles in a web map is what the cache is for, but we should confirm with Kartverket
+(post@kartverket.no) before production. Its catalogue entry also warns of performance problems during a platform
+migration, which the OpenFreeMap fallback covers.
+
+No free, non-commercial aerial imagery is detailed enough to see a track (Sentinel-2 mosaics are 10 m per pixel). For
+indoor velodromes it would show a roof anyway, so the plan has no satellite layer.
+
+**Libraries** (all open source, community governed)
+
+| Library | For | Against |
 | --- | --- | --- |
-| **MapLibre GL JS + OpenFreeMap** (recommended) | Vector tiles, sharp at the zoom a track needs, dark style for the dark theme, no key or quota, self-hostable later | ~800 KB JS, WebGL |
-| Leaflet 1.9 + OSM raster tiles | Small, simple | OSM tile policy limits heavy use; Leaflet 2.0 is still beta (ESM rewrite) |
-| Satellite imagery (Esri, Kartverket) | Helps outdoor circuits | Terms or keys per provider; indoor tracks show only a roof |
+| **MapLibre GL JS** (BSD-3, MapLibre organisation) | Raster (Kartverket) and vector (OpenFreeMap, VersaTiles, self-hosted PMTiles) in one library; smooth rotate/zoom helps aligning the oval; dark vector styles | ~800 KB JS, needs WebGL |
+| Leaflet 1.9 (BSD-2) | Small (~40 KB), simple, raster WMTS works out of the box | Vector tiles only through plugins; 1.9 is in maintenance while 2.0 (ESM rewrite) is still beta; no map rotation |
+| OpenLayers (BSD-2) | Strongest WMTS and projection support (could use Kartverket's UTM tiles) | Largest and most verbose API; we only need Web Mercator |
+
+**Recommendation**: MapLibre GL JS with two basemaps behind a layer switch: Kartverket topographic (default for
+facilities in Norway, grey variant in dark theme) and OpenFreeMap (everywhere else, light and dark styles). Tile
+sources are configuration (`Maps:Basemaps` in WebUI settings), so we can swap OpenFreeMap for VersaTiles or a
+self-hosted PMTiles extract without code changes. Attribution shows on every map.
 
 The library is vendored into `WebUI.Mud/wwwroot/lib/maplibre` (no npm build in WebUI today) and loaded only on pages
 with a map, through a small JS interop module (`trackmap.js`) with a `TrackMap` Razor component.
@@ -145,7 +176,8 @@ Phase 4 depends on 1 only, so it can run beside 2 and 3 once outlines can be set
 
 1. **Oval generator as the main editor**: is an oval placed and turned on the map good enough for Sola Arena, with free
    drawing and GPX import for other shapes? (Recommended.)
-2. **Map library and tiles**: MapLibre with OpenFreeMap, no satellite layer for now? (Recommended.)
+2. **Map library and tiles**: MapLibre with Kartverket topographic tiles in Norway and OpenFreeMap elsewhere, no
+   satellite layer? (Recommended.) Or self-host an OSM extract from the start to depend on no outside tile service?
 3. **Undated outline**: keep it on the layout identity, not on dated revisions? (Recommended.)
 4. **Facility pin**: explicit latitude/longitude on the facility, filled from the outline? Or derive it from the active
    layout and store nothing?
