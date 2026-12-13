@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using VeloTime.Module.Export;
 using VeloTime.Module.Export.Api;
@@ -18,11 +17,6 @@ app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapDefaultEndpoints();
-if (!app.Environment.IsDevelopment())
-{
-    app.MapHealthChecks("/health");
-    app.MapHealthChecks("/alive", new HealthCheckOptions { Predicate = c => c.Tags.Contains("live") });
-}
 app.MapExportEndpoints();
 if (app.Environment.IsDevelopment())
 {

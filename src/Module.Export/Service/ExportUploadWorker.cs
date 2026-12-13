@@ -84,8 +84,14 @@ public sealed class ExportUploadWorker(IServiceScopeFactory scopes, StravaRateLi
             .SingleOrDefaultAsync(cancellationToken);
         if (job is null) return false;
 
-        var connection = await storage.Connections.SingleOrDefaultAsync(c => c.UserId == job.UserId && c.Provider == job.Provider, cancellationToken);
-        if (connection is not { Status: ExportConnectionStatus.Connected })
+        var connection = await connections.LockAsync(job.UserId, job.Provider, skipLocked: true, cancellationToken);
+        if (connection is null && await storage.Connections.AnyAsync(c => c.UserId == job.UserId && c.Provider == job.Provider, cancellationToken))
+        {
+            // Being reconnected, disconnected or refreshed for another job: try again shortly with the fresh grant.
+            job.NextAttemptAt = now + PollInterval;
+            job.UpdatedAt = now;
+        }
+        else if (connection is not { Status: ExportConnectionStatus.Connected })
         {
             Finish(job, ExportJobStatus.Failed, "Connect Strava again on your account page, then send the session again.", now);
         }

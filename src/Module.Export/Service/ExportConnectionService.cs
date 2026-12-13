@@ -96,7 +96,9 @@ public sealed class ExportConnectionService(
         }
 
         var now = time.GetUtcNow().UtcDateTime;
-        var connection = await storage.Connections.SingleOrDefaultAsync(c => c.UserId == userId && c.Provider == provider, cancellationToken);
+        // Locked until saved, so a worker never refreshes or uploads with the grant being replaced.
+        await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+        var connection = await LockAsync(userId, provider, skipLocked: false, cancellationToken);
         if (connection is null)
         {
             connection = new ExportConnection { UserId = userId, Provider = provider, ConnectedAt = now };
@@ -112,12 +114,14 @@ public sealed class ExportConnectionService(
         Store(connection, granted, now);
         connection.Status = ExportConnectionStatus.Connected;
         await storage.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return new ExportConnectionCompletedDTO(ToDto(connection), returnPath);
     }
 
     public async Task<bool> DisconnectAsync(Guid userId, string provider, CancellationToken cancellationToken)
     {
-        var connection = await storage.Connections.SingleOrDefaultAsync(c => c.UserId == userId && c.Provider == provider, cancellationToken);
+        await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+        var connection = await LockAsync(userId, provider, skipLocked: false, cancellationToken);
         if (connection is null) return false;
         try
         {
@@ -131,8 +135,20 @@ public sealed class ExportConnectionService(
             logger.LogInformation("Strava deauthorization failed ({Message}); deleting the stored grant anyway.", exception.Message);
         }
         await RemoveAsync(connection, "Disconnected before upload.", cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return true;
     }
+
+    /// <summary>
+    /// Loads a connection with a row lock for the current transaction, fresh from the database. Connect and disconnect
+    /// wait for the lock; the upload worker passes <paramref name="skipLocked"/> and tries again later instead, so it
+    /// never waits on a connection while it holds a job (no lock-order deadlock with ending waiting jobs).
+    /// </summary>
+    public Task<ExportConnection?> LockAsync(Guid userId, string provider, bool skipLocked, CancellationToken cancellationToken) =>
+        (skipLocked
+            ? storage.Connections.FromSql($"SELECT * FROM export.connection WHERE user_id = {userId} AND provider = {provider} FOR UPDATE SKIP LOCKED")
+            : storage.Connections.FromSql($"SELECT * FROM export.connection WHERE user_id = {userId} AND provider = {provider} FOR UPDATE"))
+        .SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>Forgets a connection and ends its waiting jobs (disconnect, Strava deauthorization).</summary>
     public async Task RemoveAsync(ExportConnection connection, string reason, CancellationToken cancellationToken)

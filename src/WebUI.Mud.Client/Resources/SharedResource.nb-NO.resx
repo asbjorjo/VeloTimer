@@ -1782,6 +1782,9 @@
   <data name="ExportNotConnected" xml:space="preserve">
     <value>Koble til Strava på kontosiden først.</value>
   </data>
+  <data name="ExportTooLong" xml:space="preserve">
+    <value>Denne økten er for lang til å sendes til Strava.</value>
+  </data>
   <data name="ExportSendFailed" xml:space="preserve">
     <value>Kunne ikke sende økten. Prøv igjen.</value>
   </data>

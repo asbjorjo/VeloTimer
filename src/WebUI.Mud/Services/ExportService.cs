@@ -35,6 +35,9 @@ public sealed class ExportService(IExportClient export, IRiderSessionService ses
         if (await sessions.GetAsync(null, sessionId, cancellationToken) is not { } session)
             throw new ExportFailure(HttpStatusCode.NotFound, "not_found", "The session was not found.");
         var samples = await sessions.GetSamplesAsync(null, sessionId, cancellationToken);
+        // Statistics returns a bounded number of samples; a cut-off file would not match the session's totals.
+        if (samples.Truncated)
+            throw new ExportFailure(HttpStatusCode.UnprocessableEntity, "too_long", "The session is too long to send.");
         var activity = ExportActivityBuilder.Build(session.Session, samples);
         var file = FitActivityWriter.Write(activity);
         var name = Clip(request.Name, ExportLimits.MaximumNameLength);

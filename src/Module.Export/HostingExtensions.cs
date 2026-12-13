@@ -26,11 +26,12 @@ public static class HostingExtensions
         if (!openApiGeneration) dataProtection.PersistKeysToDbContext<ExportDbContext>();
         builder.Services.AddOptions<StravaOptions>().BindConfiguration(StravaOptions.Section);
         builder.Services.AddSingleton<StravaRateLimit>();
-        // No retries of uploads or token exchanges: the worker retries with backoff and Strava answers duplicates.
+        // No handler retries at all: every Strava response must reach StravaRateLimit (a retried 429 would hide it),
+        // and the worker retries with backoff; Strava answers duplicate uploads.
 #pragma warning disable EXTEXP0001 // RemoveAllResilienceHandlers replaces the service defaults' retrying handler.
         builder.Services.AddHttpClient<StravaClient>()
             .RemoveAllResilienceHandlers()
-            .AddStandardResilienceHandler(o => o.Retry.DisableForUnsafeHttpMethods());
+            .AddStandardResilienceHandler(o => o.Retry.ShouldHandle = _ => ValueTask.FromResult(false));
 #pragma warning restore EXTEXP0001
         builder.Services.AddScoped<ExportConnectionService>();
         builder.Services.AddScoped<ExportJobService>();

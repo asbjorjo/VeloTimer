@@ -33,6 +33,8 @@
 
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(3);
     private const int MaximumPolls = 40;
+    // After the first two minutes a retry or rate-limit pause can take a while: keep checking, more slowly, while the page is open.
+    private static readonly TimeSpan SlowPollInterval = TimeSpan.FromSeconds(30);
     private readonly CancellationTokenSource _lifetime = new();
     private bool _connected, _busy;
     private ExportJobDTO? _job;
@@ -73,6 +75,7 @@
             {
                 "already_exported" => "ExportAlreadyExported",
                 "not_connected" => "ExportNotConnected",
+                "too_long" => "ExportTooLong",
                 _ => "ExportSendFailed",
             };
         }
@@ -84,9 +87,9 @@
     {
         try
         {
-            for (var poll = 0; poll < MaximumPolls && Waiting(_job); poll++)
+            for (var poll = 0; Waiting(_job); poll++)
             {
-                await Task.Delay(PollInterval, _lifetime.Token);
+                await Task.Delay(poll < MaximumPolls ? PollInterval : SlowPollInterval, _lifetime.Token);
                 var latest = (await Export.GetSessionExportsAsync(SessionId, _lifetime.Token)).FirstOrDefault(j => j.Provider == ExportProviders.Strava);
                 if (latest is null) break;
                 _job = latest;

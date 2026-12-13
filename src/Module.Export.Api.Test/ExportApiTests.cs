@@ -316,6 +316,28 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
     }
 
     [PostgresFact]
+    public async Task The_worker_waits_while_the_connection_is_being_changed()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports", Export());
+        var requests = factory.Strava.Requests.Count;
+
+        await using (var reconnect = factory.Db())
+        await using (var transaction = await reconnect.Database.BeginTransactionAsync())
+        {
+            await reconnect.Connections.FromSql($"SELECT * FROM export.connection WHERE user_id = {RiderId} FOR UPDATE").ToListAsync();
+            Assert.True(await factory.RunWorkerAsync());
+        }
+
+        Assert.Equal(requests, factory.Strava.Requests.Count);
+        await using var db = factory.Db();
+        var job = await db.Jobs.SingleAsync();
+        Assert.Equal(ExportJobStatus.Queued, job.Status);
+        Assert.Equal(factory.Time.Now.UtcDateTime + ExportUploadWorker.PollInterval, job.NextAttemptAt);
+    }
+
+    [PostgresFact]
     public async Task Concurrent_requests_queue_one_export()
     {
         using var client = factory.Rider(RiderId);
