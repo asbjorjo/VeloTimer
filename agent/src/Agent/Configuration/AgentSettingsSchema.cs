@@ -34,7 +34,7 @@ public static class AgentSettingsSchema
             TreatNullObliviousAsNonNullable = true,
             TransformSchemaNode = Transform
         }).AsObject();
-        Finish(type, schema);
+        Finish(type, schema, inRecord: false);
         return schema;
     }
 
@@ -98,7 +98,8 @@ public static class AgentSettingsSchema
     }
 
     /// <summary>Object schemas: <c>type</c> object, no extra keys, <c>required</c> from <see cref="RequiredAttribute"/>, defaults from a new instance.</summary>
-    private static void Finish(Type type, JsonObject schema)
+    /// <param name="inRecord">A record's own settings: records hold no lists of records, so none are expanded (no recursion).</param>
+    private static void Finish(Type type, JsonObject schema, bool inRecord)
     {
         schema["type"] = "object";
         schema["additionalProperties"] = false;
@@ -116,14 +117,40 @@ public static class AgentSettingsSchema
                 throw new InvalidOperationException(
                     $"{type.Name}.{property.Name} cannot be reported as an agent setting: list settings must default to empty.");
             var propertyType = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
-            if (propertyType.IsClass && propertyType != typeof(string) && propertyType != typeof(Uri)
-                && !typeof(System.Collections.IEnumerable).IsAssignableFrom(propertyType))
-                Finish(propertyType, setting);
+            if (IsSettingsClass(propertyType))
+                Finish(propertyType, setting, inRecord);
+            else if (!inRecord && RecordType(propertyType) is { } itemType)
+            {
+                // A list of records: each item is an object schema like a group's (issue #440). Exported afresh, since
+                // the exporter writes a $ref for an item type it has already seen, which the dialect has no use for.
+                var items = Json.GetJsonSchemaAsNode(itemType, new JsonSchemaExporterOptions
+                {
+                    TreatNullObliviousAsNonNullable = true,
+                    TransformSchemaNode = Transform
+                }).AsObject();
+                Finish(itemType, items, inRecord: true);
+                items.Remove("default");
+                setting["items"] = items;
+            }
             else if (defaults?[name] is { } value && setting[AgentConfiguration.Keywords.Secret] is null
                      && !(value is JsonValue text && text.TryGetValue<string>(out var s) && s.Length == 0))
                 setting["default"] = value.DeepClone();
         }
         if (required.Count > 0) schema["required"] = required;
+    }
+
+    private static bool IsSettingsClass(Type type) =>
+        type.IsClass && type != typeof(string) && type != typeof(Uri) && !typeof(System.Collections.IEnumerable).IsAssignableFrom(type);
+
+    /// <summary>The item class of a list of records (<c>List&lt;T&gt;</c>, <c>T[]</c>, …), or null for any other type.</summary>
+    internal static Type? RecordType(Type type)
+    {
+        if (type == typeof(string) || !typeof(System.Collections.IEnumerable).IsAssignableFrom(type)) return null;
+        var item = type.IsArray
+            ? type.GetElementType()
+            : type.GetInterfaces().Append(type)
+                .FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEnumerable<>))?.GetGenericArguments()[0];
+        return item is not null && IsSettingsClass(item) ? item : null;
     }
 
     private static bool IsNumber(Type type) =>

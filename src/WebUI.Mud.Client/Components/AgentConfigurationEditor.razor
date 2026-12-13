@@ -31,7 +31,7 @@
                     <MudGrid Spacing="2">
                         @foreach (var field in group)
                         {
-                            <MudItem xs="12" md="6">
+                            <MudItem xs="12" md="@(field.Kind == AgentSettingKind.Records ? 12 : 6)">
                                 @FieldEditor(field)
                             </MudItem>
                         }
@@ -138,6 +138,9 @@
                     }
                 </MudSelect>
                 break;
+            case AgentSettingKind.Records:
+                @RecordsEditor(field, hint, errorText, testId)
+                break;
             case AgentSettingKind.List:
                 <MudTextField T="string" @bind-Value="field.Value" Label="@field.Title" HelperText="@hint" Error="error" ErrorText="@errorText"
                               Lines="3" AutoGrow="true" Variant="Variant.Outlined" Disabled="_saving" data-testid="@testId" />
@@ -150,16 +153,96 @@
         }
     };
 
+    /// <summary>A list of records (issue #440): one card per record with its settings, and add, move and remove.</summary>
+    private RenderFragment RecordsEditor(AgentSettingField field, string hint, string errorText, string testId) => __builder =>
+    {
+        <div data-testid="@testId">
+            <MudText Typo="Typo.body2" Class="mb-1">@field.Title</MudText>
+            @if (field.Rows.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2" data-testid="@($"{testId}-empty")">@L["AgentConfigurationNoRecords"]</MudText>
+            }
+            @for (var i = 0; i < field.Rows.Count; i++)
+            {
+                var index = i;
+                var row = field.Rows[index];
+                <MudPaper Outlined="true" Class="pa-3 mb-2" data-testid="@($"{testId}-row-{index}")">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mb-2">
+                        <MudText Typo="Typo.subtitle2">@L["AgentConfigurationRecord", index + 1]</MudText>
+                        <MudSpacer />
+                        <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" Disabled="@(_saving || index == 0)"
+                                       aria-label="@L["AgentConfigurationMoveUp", index + 1]" OnClick="() => field.MoveRow(index, -1)" />
+                        <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" Disabled="@(_saving || index == field.Rows.Count - 1)"
+                                       aria-label="@L["AgentConfigurationMoveDown", index + 1]" OnClick="() => field.MoveRow(index, 1)" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" Disabled="_saving"
+                                       aria-label="@L["AgentConfigurationRemoveRecord", index + 1]" OnClick="() => field.RemoveRow(index)"
+                                       data-testid="@($"{testId}-remove-{index}")" />
+                    </MudStack>
+                    <MudGrid Spacing="2">
+                        @foreach (var column in field.Columns)
+                        {
+                            <MudItem xs="12" sm="6" md="4">@CellEditor(row, column, $"{testId}-{index}-{column.Key}")</MudItem>
+                        }
+                    </MudGrid>
+                </MudPaper>
+            }
+            <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Outlined" Size="Size.Small" Disabled="_saving"
+                       OnClick="field.AddRow" data-testid="@($"{testId}-add")">@L["AgentConfigurationAddRecord"]</MudButton>
+            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary mt-1">@hint</MudText>
+            @if (field.Errors.Count > 0)
+            {
+                <ul class="mud-error-text" style="margin: 0; padding-inline-start: 1.25rem;">
+                    @foreach (var error in field.Errors) { <li><MudText Typo="Typo.caption" Color="Color.Error">@error</MudText></li> }
+                </ul>
+            }
+        </div>
+    };
+
+    /// <summary>One setting of a record, edited like a field of its kind.</summary>
+    private RenderFragment CellEditor(AgentRecord row, AgentSettingField column, string testId) => __builder =>
+    {
+        var hint = Helper(column, cell: true);
+        switch (column.Kind)
+        {
+            case AgentSettingKind.Boolean:
+                <MudSelect T="string" Value="@row[column.Key]" ValueChanged="value => row[column.Key] = value ?? string.Empty" Label="@column.Title"
+                           HelperText="@hint" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="_saving" data-testid="@testId">
+                    <MudSelectItem Value="@("")">@L["AgentConfigurationDefault"]</MudSelectItem>
+                    <MudSelectItem Value="@("true")">@L["AgentConfigurationOn"]</MudSelectItem>
+                    <MudSelectItem Value="@("false")">@L["AgentConfigurationOff"]</MudSelectItem>
+                </MudSelect>
+                break;
+            case AgentSettingKind.Choice:
+                <MudSelect T="string" Value="@row[column.Key]" ValueChanged="value => row[column.Key] = value ?? string.Empty" Label="@column.Title"
+                           HelperText="@hint" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="_saving" data-testid="@testId">
+                    <MudSelectItem Value="@("")">@L["AgentConfigurationDefault"]</MudSelectItem>
+                    @foreach (var choice in column.Choices)
+                    {
+                        <MudSelectItem Value="@choice">@choice</MudSelectItem>
+                    }
+                </MudSelect>
+                break;
+            default:
+                <MudTextField T="string" Value="@row[column.Key]" ValueChanged="value => row[column.Key] = value ?? string.Empty" Label="@column.Title"
+                              HelperText="@hint" Placeholder="@Placeholder(column)" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="_saving"
+                              InputMode="@(column.Kind is AgentSettingKind.Integer or AgentSettingKind.Number ? InputMode.@decimal : InputMode.text)"
+                              data-testid="@testId" />
+                break;
+        }
+    };
+
     /// <summary>Description, default, limits, how to write the value, and notes on restarts and local overrides.</summary>
-    private string Helper(AgentSettingField field)
+    /// <param name="cell">A setting inside a record: restarts and local overrides belong to the whole list.</param>
+    private string Helper(AgentSettingField field, bool cell = false)
     {
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(field.Description)) parts.Add(field.Description);
         if (field.Default is { Length: > 0 } defaultValue) parts.Add(L["AgentConfigurationDefaultIs", defaultValue]);
         if (field.Limits is { } limits) parts.Add(limits);
         if (field.Kind == AgentSettingKind.List) parts.Add(L["AgentConfigurationOnePerLine"]);
-        if (field.Kind == AgentSettingKind.DateTime) parts.Add(LocalTime(field.Value));
+        if (field.Kind == AgentSettingKind.DateTime && !cell) parts.Add(LocalTime(field.Value));
         if (field.Required) parts.Add(L["AgentConfigurationRequired"]);
+        if (cell) return string.Join(" · ", parts.Where(p => p.Length > 0));
         if (field.Restart) parts.Add(L["AgentConfigurationRestartNote"]);
         if (LocalOverrides.Contains(field.Path)) parts.Add(L["AgentConfigurationOverriddenNote"]);
         return string.Join(" · ", parts.Where(p => p.Length > 0));

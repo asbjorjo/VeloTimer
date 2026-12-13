@@ -289,6 +289,76 @@ public sealed class AgentRemoteConfigurationTests
     }
 
     [Fact]
+    public void ListsOfRecords_AreReportedAsObjectItems_BindByIndex_AndValidatePerRecord()
+    {
+        var registry = new AgentSettingsRegistry();
+        registry.Add<WithSources>("p3", "P3");
+        var schema = registry.Schemas()["p3"];
+        Assert.Empty(AgentConfigurationSchemaValidator.CheckSchema("p3", schema));
+        var items = schema.GetProperty("properties").GetProperty("sources").GetProperty("items");
+        Assert.Equal("object", items.GetProperty("type").GetString());
+        Assert.False(items.GetProperty("additionalProperties").GetBoolean());
+        Assert.Equal(["host"], items.GetProperty("required").EnumerateArray().Select(n => n.GetString()));
+        var source = items.GetProperty("properties");
+        Assert.Equal(5403, source.GetProperty("port").GetProperty("default").GetInt32());
+        Assert.Equal(65535, source.GetProperty("port").GetProperty("maximum").GetInt32());
+        Assert.Equal(["integer", "null"], source.GetProperty("rtcUtcOffsetMinutes").GetProperty("type").EnumerateArray().Select(t => t.GetString()));
+        Assert.True(schema.GetProperty("properties").GetProperty("sources").GetProperty(AgentConfiguration.Keywords.Restart).GetBoolean());
+
+        var version = Configuration(1, new { p3 = new { sources = new object[] { new { host = "10.0.0.1", rtcUtcOffsetMinutes = 60 }, new { host = "10.0.0.2", port = 5404 } } } });
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(registry.Flatten(version).ToDictionary(p => p.Key, p => p.Value.Value)).Build();
+        Assert.Empty(registry.Validate(configuration, version));
+        var bound = configuration.GetSection("P3").Get<WithSources>()!;
+        Assert.Equal([("10.0.0.1", 5403, (int?)60), ("10.0.0.2", 5404, null)], bound.Sources.Select(s => (s.Host, s.Port, s.RtcUtcOffsetMinutes)));
+        Assert.All(registry.Flatten(version).Values, setting => Assert.Equal(("p3.sources", true), (setting.Path, setting.Restart)));
+
+        // A local setting inside a remote record would merge into it, so the version is refused.
+        var merged = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["P3:Sources:1:RtcUtcOffsetMinutes"] = "-60"
+        }).AddInMemoryCollection(registry.Flatten(version).ToDictionary(p => p.Key, p => p.Value.Value)).Build();
+        Assert.Equal(["p3.sources[1].rtcUtcOffsetMinutes: also set in the agent's local files; remove it there to set this list here."],
+            registry.Validate(merged, version));
+
+        var invalid = Configuration(2, new { p3 = new { sources = new object[] { new { host = "10.0.0.1" }, new { host = "10.0.0.2", port = 0 } } } });
+        var invalidConfiguration = new ConfigurationBuilder()
+            .AddInMemoryCollection(registry.Flatten(invalid).ToDictionary(p => p.Key, p => p.Value.Value)).Build();
+        Assert.Contains(registry.Validate(invalidConfiguration, invalid), e => e.StartsWith("p3.sources[1].port:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void RecordListsOfTheSameType_InterfaceTypedLists_AndEmptyRecords()
+    {
+        var registry = new AgentSettingsRegistry();
+        registry.Add<TwoSourceLists>("p3", "P3");
+        var schema = registry.Schemas()["p3"];
+        Assert.Empty(AgentConfigurationSchemaValidator.CheckSchema("p3", schema));
+        foreach (var list in new[] { "primary", "backup" })
+        {
+            var items = schema.GetProperty("properties").GetProperty(list).GetProperty("items");
+            Assert.False(items.TryGetProperty("$ref", out _));
+            Assert.Equal(["host"], items.GetProperty("required").EnumerateArray().Select(n => n.GetString()));
+        }
+
+        // Records in an interface-typed list are validated too; an empty record would be lost, so it is refused.
+        var version = Configuration(1, new { p3 = new { primary = new object[] { new { host = "a" } }, backup = new object[] { new { host = "b", port = 0 }, new { } } } });
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(registry.Flatten(version).ToDictionary(p => p.Key, p => p.Value.Value)).Build();
+        var errors = registry.Validate(configuration, version);
+        Assert.Contains("p3.backup[1]: set at least one setting.", errors);
+        Assert.Contains(errors, e => e.StartsWith("p3.backup[0].port:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void SecretsOnRecordSettings_FailWhenAdded()
+    {
+        var registry = new AgentSettingsRegistry();
+        var error = Assert.Throws<InvalidOperationException>(() => registry.Add<WithSecretSource>("p3", "P3"));
+        Assert.Contains("p3.sources[].password: item settings cannot be secret", error.Message);
+    }
+
+    [Fact]
     public async Task StartingVersionThatFailsHere_IsRejectedAndKeepsTheGateClosed()
     {
         var client = new FakeConfigurationClient();
@@ -417,6 +487,40 @@ public sealed class AgentRemoteConfigurationTests
 
         [System.ComponentModel.DataAnnotations.AllowedValues(1, 2)]
         public int Lanes { get; set; } = 1;
+    }
+
+    private sealed class WithSources
+    {
+        [RestartRequired]
+        public List<SourceSettings> Sources { get; set; } = [];
+    }
+
+    private sealed class SourceSettings
+    {
+        [System.ComponentModel.DataAnnotations.Required]
+        public string Host { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Range(1, 65535)]
+        public int Port { get; set; } = 5403;
+
+        public int? RtcUtcOffsetMinutes { get; set; }
+    }
+
+    private sealed class TwoSourceLists
+    {
+        public List<SourceSettings> Primary { get; set; } = [];
+        public IList<SourceSettings> Backup { get; set; } = new List<SourceSettings>();
+    }
+
+    private sealed class WithSecretSource
+    {
+        public List<SecretSource> Sources { get; set; } = [];
+    }
+
+    private sealed class SecretSource
+    {
+        [AgentSecret]
+        public string Password { get; set; } = "";
     }
 
     private sealed class Unsupported

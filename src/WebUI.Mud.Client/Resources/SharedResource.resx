@@ -2136,6 +2136,12 @@
   <data name="AgentConfigurationOff" xml:space="preserve"><value>Off</value></data>
   <data name="AgentConfigurationDefaultIs" xml:space="preserve"><value>Default: {0}</value></data>
   <data name="AgentConfigurationOnePerLine" xml:space="preserve"><value>One item per line</value></data>
+  <data name="AgentConfigurationNoRecords" xml:space="preserve"><value>None yet; the agent uses its local list, if any.</value></data>
+  <data name="AgentConfigurationRecord" xml:space="preserve"><value>Entry {0}</value></data>
+  <data name="AgentConfigurationAddRecord" xml:space="preserve"><value>Add entry</value></data>
+  <data name="AgentConfigurationRemoveRecord" xml:space="preserve"><value>Remove entry {0}</value></data>
+  <data name="AgentConfigurationMoveUp" xml:space="preserve"><value>Move entry {0} up</value></data>
+  <data name="AgentConfigurationMoveDown" xml:space="preserve"><value>Move entry {0} down</value></data>
   <data name="AgentConfigurationRequired" xml:space="preserve"><value>Required</value></data>
   <data name="AgentConfigurationRestartNote" xml:space="preserve"><value>The agent restarts to apply a change</value></data>
   <data name="AgentConfigurationOverriddenNote" xml:space="preserve"><value>Set locally on the agent, so this value is not used</value></data>

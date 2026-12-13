@@ -2136,6 +2136,12 @@
   <data name="AgentConfigurationOff" xml:space="preserve"><value>Av</value></data>
   <data name="AgentConfigurationDefaultIs" xml:space="preserve"><value>Standard: {0}</value></data>
   <data name="AgentConfigurationOnePerLine" xml:space="preserve"><value>Ett element per linje</value></data>
+  <data name="AgentConfigurationNoRecords" xml:space="preserve"><value>Ingen ennå; agenten bruker sin lokale liste, om den har en.</value></data>
+  <data name="AgentConfigurationRecord" xml:space="preserve"><value>Oppføring {0}</value></data>
+  <data name="AgentConfigurationAddRecord" xml:space="preserve"><value>Legg til oppføring</value></data>
+  <data name="AgentConfigurationRemoveRecord" xml:space="preserve"><value>Fjern oppføring {0}</value></data>
+  <data name="AgentConfigurationMoveUp" xml:space="preserve"><value>Flytt oppføring {0} opp</value></data>
+  <data name="AgentConfigurationMoveDown" xml:space="preserve"><value>Flytt oppføring {0} ned</value></data>
   <data name="AgentConfigurationRequired" xml:space="preserve"><value>Påkrevd</value></data>
   <data name="AgentConfigurationRestartNote" xml:space="preserve"><value>Agenten starter på nytt for å ta i bruk en endring</value></data>
   <data name="AgentConfigurationOverriddenNote" xml:space="preserve"><value>Satt lokalt på agenten, så denne verdien brukes ikke</value></data>
