@@ -2,11 +2,8 @@ dependencies:
 - name: velotime-users-migration
   repository: file://charts/velotime-users-migration
   version: 0.1.0
-- name: velotime-agent-legacy
-  repository: file://charts/velotime-agent-legacy
-  version: 0.1.0
 - name: velotime-library
   repository: file://../velotime-library
   version: 0.2.3
-digest: sha256:c6ce03b8c1511adf66647366a95692c9491c1548bfc339c23e0bff47775a1f40
-generated: "2026-12-11T18:55:48.706332471Z"
+digest: sha256:0b528d53175dd0540f6ba75b0b2f8a08ef1f077584d8e1dc00f4fa1a305ad14f
+generated: "2026-12-13T10:08:12.95882599Z"

@@ -244,7 +244,7 @@ public sealed class DisplaySettingsBrowserHostTests
             [
                 new InstallationDTO { AgentId = "x2-finish", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddSeconds(-20), TimingSystem = new() { Name = "MyLaps_X2" } },
                 new InstallationDTO { AgentId = "p3-backstretch", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddMinutes(-25), TimingSystem = new() { Name = "MyLaps_P3" } },
-                new InstallationDTO { AgentId = "velotimer-v1", LastSeen = DateTime.UtcNow.AddDays(-3), TimingSystem = new() { Name = "Unknown" } },
+                new InstallationDTO { AgentId = "x2-old-venue", LastSeen = DateTime.UtcNow.AddDays(-3), TimingSystem = new() { Name = "Unknown" } },
                 new InstallationDTO { AgentId = "dummy", TimingSystem = new() { Name = "Unknown" } },
                 // Agent onboarding (docs/agent-onboarding-plan.md): one waiting for enrollment, one revoked.
                 new InstallationDTO { Id = PendingInstallationId, AgentId = "p3-new-venue", AgentStatus = "Pending", Description = "New venue",

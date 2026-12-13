@@ -10,6 +10,3 @@ global:
 velotime-users-migration:
   enabled: false
   existingSecret: velotime-users-migration
-velotime-agent-legacy:
-  enabled: false
-  existingSecret: velotime-agent-legacy

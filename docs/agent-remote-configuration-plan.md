@@ -1,6 +1,9 @@
 # Plan: remote configuration for timing agents
 
 Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-decisions-owner-2026-12-12)); all four phases built.
+The legacy agent (`velotimer-v1`) and the "In-cluster agent" codes (`Agents:InternalApiUrl`, `?inCluster=true`) it
+needed were removed on 2026-12-13 ([legacy-statistics-migration-plan.md](legacy-statistics-migration-plan.md) is
+superseded); the notes below about them are history.
 
 ### Phase 4 as built
 

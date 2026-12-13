@@ -276,7 +276,7 @@ public sealed class WebUiCacheRegressionTests
         // A new agent's installation has no facility until an admin assigns one; it must not break the whole list.
         var unassigned = new Timing.InstallationDTO
         {
-            Id = Guid.NewGuid(), FacilityId = Guid.Empty, AgentId = "velotimer-v1", Description = "",
+            Id = Guid.NewGuid(), FacilityId = Guid.Empty, AgentId = "x2-unassigned", Description = "",
             TimingSystem = new Timing.TimingSystemDTO { Name = "Unknown" }, TimingPoints = []
         };
         var facilities = PlatformServiceTests.TestProxy.Create<Facilities.IFacilitiesClient>((method, _) => throw new NotSupportedException(method.Name));
@@ -289,7 +289,7 @@ public sealed class WebUiCacheRegressionTests
 
         var installation = Assert.Single(await admin.GetInstallationsAsync());
 
-        Assert.Equal(("velotimer-v1", Guid.Empty), (installation.AgentId, installation.FacilityId));
+        Assert.Equal(("x2-unassigned", Guid.Empty), (installation.AgentId, installation.FacilityId));
     }
 
     [Fact]

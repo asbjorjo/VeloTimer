@@ -1,7 +1,7 @@
 name: 'Agent Release'
 
 # The agent release train (agent/README.md). The agent projects under agent/ (the VeloTime.Agent
-# library that external timing agents build on, Agent.Legacy and Agent.Dummy) have their own
+# library that external timing agents build on, and Agent.Dummy) have their own
 # version, <AgentVersion> in agent/Directory.Build.props, their own CHANGELOG and agent-v* tags,
 # so they release independently of the platform (publish.yml) and can later move to a repository
 # of their own with this workflow.
@@ -143,18 +143,12 @@ jobs:
             fi
 
             AGENT_VERSION=$(grep -oP '(?<=<AgentVersion>)[^<]+' agent/Directory.Build.props | head -n 1)
-            export AGENT_VERSION  # yq's strenv() reads it from the environment
             if [[ -z "$AGENT_VERSION" ]]; then
               echo "::error ::Unable to read <AgentVersion> from agent/Directory.Build.props"
               exit 1
             fi
 
-            # The legacy agent's chart deploys the image this release builds. Fold its tag into
-            # the release commit and give the commit a subject that can't be mistaken for a
-            # platform release.
-            yq -i '.image.tag = strenv(AGENT_VERSION)' charts/velotime-migration/charts/velotime-agent-legacy/values.yaml
-            # -f: the file is tracked, but /charts/*/charts/ (vendored chart dependencies) is in .gitignore.
-            git add -f charts/velotime-migration/charts/velotime-agent-legacy/values.yaml
+            # Give the release commit a subject that can't be mistaken for a platform release.
             git commit --quiet --amend -m "chore(release): agent ${AGENT_VERSION}"
             git tag --force "agent-v$AGENT_VERSION" >/dev/null
 
@@ -200,7 +194,7 @@ jobs:
       - name: Push agent images to GHCR
         if: steps.claim.outputs.claimed == 'true'
         run: |
-          for project in agent/src/Agent.Legacy/VeloTime.Agent.Legacy.csproj agent/src/Agent.Dummy/VeloTime.Agent.Dummy.csproj; do
+          for project in agent/src/Agent.Dummy/VeloTime.Agent.Dummy.csproj; do
             for attempt in 1 2 3; do
               if dotnet publish "$project" --configuration Release /t:PublishContainer -p ContainerRegistry=ghcr.io; then continue 2; fi
               echo "::warning ::Pushing $project failed (attempt $attempt); retrying in 30 s."
