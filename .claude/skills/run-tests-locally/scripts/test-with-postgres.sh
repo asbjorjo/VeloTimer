@@ -16,7 +16,7 @@ redis_container=velotime-test-valkey
 pg_port="${VELOTIME_TEST_PG_PORT:-55432}"
 redis_port="${VELOTIME_TEST_REDIS_PORT:-56379}"
 password=outbox-tests
-pg_image=postgres:18-alpine
+pg_image=postgis/postgis:18-3.7-alpine
 redis_image=valkey/valkey:8-alpine
 
 if [[ "${1:-}" == "--stop" ]]; then
