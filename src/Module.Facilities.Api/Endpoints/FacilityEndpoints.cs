@@ -73,15 +73,24 @@ internal static class FacilityEndpoints
             var visible = (await subscriptions.VisibilityAsync(cancellationToken)).VisibleFacilities(feature, clock.GetUtcNow());
             query = query.Where(facility => visible.Contains(facility.Id));
         }
-        var facilities = await query.OrderBy(f => f.Name).ThenBy(f => f.Id)
-                        .Select(f => new FacilityDTO {
-                            Id = f.Id,
-                            Name = f.Name,
-                            TimeZone = f.TimeZone,
-                            LiveTiming = f.LiveTiming,
-                            OpeningDate = f.OpeningDate,
-                            Layouts = f.Layouts.Select(l => l.Id).ToList()
+        var rows = await query.OrderBy(f => f.Name).ThenBy(f => f.Id)
+                        .Select(f => new {
+                            Facility = new FacilityDTO {
+                                Id = f.Id,
+                                Name = f.Name,
+                                TimeZone = f.TimeZone,
+                                LiveTiming = f.LiveTiming,
+                                OpeningDate = f.OpeningDate,
+                                Layouts = f.Layouts.Select(l => l.Id).ToList()
+                            },
+                            f.Location
                         }).ToListAsync(cancellationToken);
+        var facilities = rows.Select(row =>
+        {
+            row.Facility.Latitude = row.Location?.Y;
+            row.Facility.Longitude = row.Location?.X;
+            return row.Facility;
+        }).ToList();
         await WithCurrentSportAsync(storage, clock, facilities, cancellationToken);
         return TypedResults.Ok(facilities);
     }
@@ -150,7 +159,9 @@ internal static class FacilityEndpoints
         LiveTiming = facility.LiveTiming,
         OpeningDate = facility.OpeningDate,
         CurrentSport = currentSport,
-        Layouts = facility.Layouts.Select(layout => layout.Id).ToList()
+        Layouts = facility.Layouts.Select(layout => layout.Id).ToList(),
+        Latitude = facility.Location?.Y,
+        Longitude = facility.Location?.X
     };
 
     internal static async Task<FacilityDTO> ToDtoAsync(FacilityDbContext storage, TimeProvider clock, Facility facility,

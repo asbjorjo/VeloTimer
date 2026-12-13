@@ -8,6 +8,7 @@ using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
 using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Common;
+using VeloTime.Module.Facilities.Interface.Course;
 using VeloTime.Module.Facilities.Interface.Data;
 using VeloTime.Module.Facilities.Api;
 using VeloTime.Module.Facilities.Model;
@@ -40,6 +41,18 @@ internal static class FacilityAdministrationEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithDescription("Sets whether the facility runs the layout over [ValidFromUtc, ValidToUtc). Statistics recompute results in the interval.");
+        layouts.MapPut("/{id:guid}/outline", SetLayoutOutline).WithName("SetCourseLayoutOutline")
+            .Produces<CourseLayoutDTO>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status404NotFound)
+            .WithDescription("Sets or clears the layout's map outline. The outline is not dated and never changes distances, so no revision, event or recompute follows. The first outline also sets the facility's map pin when it has none.");
+        endpoints.MapPut("/facility/{facilityId:guid}/location", SetFacilityLocation).WithName("SetFacilityLocation")
+            .RequireAuthorization(AccessPolicies.Facilities)
+            .AddEndpointFilter(FacilityAccess.RequireFacilityManage).ProducesProblem(StatusCodes.Status403Forbidden)
+            .Produces<FacilityDTO>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status404NotFound)
+            .WithDescription("Sets or clears the facility's map pin (WGS84 degrees).");
         var sports = endpoints.MapGroup("/facility/{facilityId:guid}/sports")
             .RequireAuthorization(AccessPolicies.Facilities)
             .AddEndpointFilter(FacilityAccess.RequireFacilityManage).ProducesProblem(StatusCodes.Status403Forbidden);
@@ -201,6 +214,69 @@ internal static class FacilityAdministrationEndpoints
         {
             return Conflict("The facility's sport changed concurrently; reload and try again.");
         }
+    }
+
+    private static async Task<Results<Ok<CourseLayoutDTO>, NotFound, ProblemHttpResult>> SetLayoutOutline(Guid facilityId, Guid id,
+        SetCourseLayoutOutlineRequest request, FacilityDbContext storage, HybridCache cache, IOutputCacheStore output,
+        ICacheInvalidationOperations invalidation, ILogger<FacilityDbContext> logger, TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var layout = await CourseConfigurationService.LayoutsWithHistory(storage)
+            .SingleOrDefaultAsync(candidate => candidate.Id == id && candidate.FacilityId == facilityId, cancellationToken);
+        if (layout is null) return TypedResults.NotFound();
+        var now = clock.GetUtcNow();
+        if (request.Outline is null)
+        {
+            layout.Outline = null;
+            layout.OutlineSource = null;
+        }
+        else
+        {
+            if (LayoutGeometry.Validate(request.Outline) is { } error) return Invalid(error);
+            if (request.Source is { } source && !CourseLayoutOutlineSourceDTO.IsKnownKind(source.Kind))
+                return Invalid("The outline source kind must be Oval, Drawn or Imported.");
+            if (request.Source is { Kind: CourseLayoutOutlineSourceDTO.OvalKind, Oval: null })
+                return Invalid("An oval outline source needs its oval parameters.");
+            // Check the drawn length against the geometry in effect now, or the latest one when none is.
+            var history = FacilityCourseHistoryReader.ToHistory(layout).Revisions;
+            var revision = history.FirstOrDefault(candidate =>
+                    (candidate.ValidFromUtc is null || candidate.ValidFromUtc <= now) && (candidate.ValidToUtc is null || now < candidate.ValidToUtc))
+                ?? history.LastOrDefault();
+            if (revision is { Segments.Count: > 0 } &&
+                LayoutGeometry.ValidateLength(request.Outline, LayoutGeometry.IsClosed(revision.Segments),
+                    LayoutGeometry.LapLength(revision.Segments)) is { } lengthError)
+                return Invalid(lengthError);
+            layout.Outline = LayoutOutlineMapping.ToLineString(request.Outline);
+            layout.OutlineSource = LayoutOutlineMapping.FromDto(request.Source);
+            var facility = await storage.Set<Facility>().SingleAsync(candidate => candidate.Id == facilityId, cancellationToken);
+            if (facility.Location is null)
+            {
+                var (longitude, latitude) = LayoutGeometry.Centre(request.Outline);
+                facility.Location = LayoutOutlineMapping.ToPoint(longitude, latitude);
+            }
+        }
+        await storage.SaveChangesAsync(cancellationToken);
+        await FacilitiesOutputCache.InvalidateRelationshipsWithOperationsAsync(cache, output, logger, invalidation);
+        return TypedResults.Ok(await LayoutAtAsync(storage, layout.Id, now, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<FacilityDTO>, NotFound, ProblemHttpResult>> SetFacilityLocation(Guid facilityId,
+        SetFacilityLocationRequest request, FacilityDbContext storage, HybridCache cache, IOutputCacheStore output,
+        ICacheInvalidationOperations invalidation, ILogger<FacilityDbContext> logger, TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var facility = await storage.Set<Facility>().Include(candidate => candidate.Layouts)
+            .SingleOrDefaultAsync(candidate => candidate.Id == facilityId, cancellationToken);
+        if (facility is null) return TypedResults.NotFound();
+        if (request is { Latitude: null, Longitude: null }) facility.Location = null;
+        else if (request is { Latitude: { } latitude, Longitude: { } longitude }
+            && double.IsFinite(latitude) && latitude is >= -90 and <= 90
+            && double.IsFinite(longitude) && longitude is >= -180 and <= 180)
+            facility.Location = LayoutOutlineMapping.ToPoint(longitude, latitude);
+        else return Invalid("Give both latitude (-90 to 90) and longitude (-180 to 180), or neither to clear the location.");
+        await storage.SaveChangesAsync(cancellationToken);
+        await FacilitiesOutputCache.InvalidateRelationshipsWithOperationsAsync(cache, output, logger, invalidation);
+        return TypedResults.Ok(await FacilityEndpoints.ToDtoAsync(storage, clock, facility, cancellationToken));
     }
 
     private static async Task<Results<Ok<CourseLayoutHistoryDTO>, NotFound>> GetLayoutHistory(Guid facilityId, Guid id,

@@ -4,7 +4,8 @@ Owner request (2026-12-13): a facility's track layouts can carry a geographic ou
 show on a map, and session exports (FIT/TCX downloads and Strava upload, [session-export-plan.md](session-export-plan.md))
 use the same coordinates to give the activity a GPS track along the layout.
 
-Status: plan approved 2026-12-13 (see Decisions); implementation not started. Nothing here changes statistics: the outline is
+Status: plan approved 2026-12-13 (see Decisions); phase 1 (model and API) implemented, contract in
+[api/facility-layout-outline-contract.md](../api/facility-layout-outline-contract.md). Nothing here changes statistics: the outline is
 presentation and export data, and the layout's segment lengths stay the only source of distances.
 
 ## Summary
@@ -64,8 +65,9 @@ What it takes:
 - The SQLite test hosts cannot store geography; the model maps the spatial columns only on Npgsql (as the
   `btree_gist` constraints are today) and ignores them on SQLite. Spatial behaviour is tested on PostgreSQL.
 
-Validation: coordinates in range, a valid simple line (`ST_IsValid`, no self-crossing for ovals), and the outline's
-length within 25% of the layout's lap length (a warning in the editor above 5%, because the line is scaled anyway).
+Validation: the API checks coordinates, point count and the drawn length (within 25% of the lap length of the revision
+in effect now; the editor warns above 5%, because the line is scaled anyway) with `LayoutGeometry`, so SQLite test hosts
+behave the same; the database check constraint `ck_course_layout_outline` enforces the point count and `ST_IsValid`.
 
 The outline is not dated. A layout's revisions change segment lengths and points, not where the track is; scaling to
 the revision's lap length keeps old and new revisions on the same line. A layout that physically moves is a new
@@ -88,10 +90,12 @@ the map views and export, so all of them agree.
 
 - `CourseLayoutDTO` and the course history (`FacilityCourseHistoryDTO` layouts) gain `outline` (nullable list of
   `[lon, lat]`).
-- `PUT /api/facilities/admin/layouts/{id}/outline` (body: outline, source; `facility.manage`): sets or clears the
-  outline. No revision, no event, no recompute. Statistics and Export read outlines through the course history they
-  already cache.
-- `FacilityDTO` gains `latitude` and `longitude` (from `facility.location`); the facility update accepts them.
+- `PUT /api/facilities/facility/{facilityId}/layouts/{id}/outline` (body: outline, source; `facility.manage`): sets
+  or clears the outline. No revision, no event, no recompute. Statistics and Export read outlines through the course
+  history they already cache.
+- `FacilityDTO` gains `latitude` and `longitude` (from `facility.location`), set or cleared with
+  `PUT /api/facilities/facility/{facilityId}/location` (a separate route, so the facility form cannot wipe a pin it
+  does not show).
 - Updated contract: `api/facility-layout-outline-contract.md`, regenerated `api/VeloTime.Module.Facilities.Api.json`.
 
 ## Editing on a map (WebUI admin)
