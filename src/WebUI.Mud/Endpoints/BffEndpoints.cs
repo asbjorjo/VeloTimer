@@ -45,7 +45,7 @@ internal static class BffEndpoints
             catch (ExportFailure failure)
             {
                 // Export problems keep their code so the page can explain them (docs/session-export-plan.md).
-                var status = (int?)failure.StatusCode is 400 or 401 or 403 or 404 or 409 ? (int)failure.StatusCode! : StatusCodes.Status502BadGateway;
+                var status = (int?)failure.StatusCode is 400 or 401 or 403 or 404 or 409 or 422 ? (int)failure.StatusCode! : StatusCodes.Status502BadGateway;
                 return Results.Problem(detail: failure.Message, statusCode: status,
                     extensions: failure.Code is null ? null : new Dictionary<string, object?> { ["code"] = failure.Code });
             }

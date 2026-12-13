@@ -40,9 +40,17 @@ public sealed class StravaWebhookService(ExportDbContext storage, ExportConnecti
         if (push.ObjectType == "athlete" && push.Updates?.TryGetValue("authorized", out var authorized) == true
             && authorized.ValueKind == JsonValueKind.String && authorized.GetString() == "false")
         {
-            foreach (var connection in await storage.Connections
-                         .Where(c => c.Provider == ExportProviders.Strava && c.RemoteAccountId == athlete).ToListAsync(cancellationToken))
-                await connections.RemoveAsync(connection, "Strava access was revoked.", cancellationToken);
+            var users = await storage.Connections.AsNoTracking()
+                .Where(c => c.Provider == ExportProviders.Strava && c.RemoteAccountId == athlete).Select(c => c.UserId).ToListAsync(cancellationToken);
+            foreach (var user in users)
+            {
+                // Same lock as reconnect and the worker; a rider who reconnected another athlete meanwhile keeps the new grant.
+                await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+                if (await connections.LockAsync(user, ExportProviders.Strava, skipLocked: false, cancellationToken) is { } connection
+                    && connection.RemoteAccountId == athlete)
+                    await connections.RemoveAsync(connection, "Strava access was revoked.", cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
         }
         else if (push is { ObjectType: "activity", AspectType: "delete", ObjectId: { } activity })
         {
