@@ -2150,12 +2150,6 @@
   <data name="AgentTypeExpected" xml:space="preserve"><value>Agent type</value></data>
   <data name="AgentTypeExpectedHelp" xml:space="preserve"><value>The agent type that will run here, so its settings can be set before it first starts.</value></data>
   <data name="AgentTypeReported" xml:space="preserve"><value>Reported by the agent.</value></data>
-  <data name="AgentCodeInCluster" xml:space="preserve">
-    <value>In-cluster agent</value>
-  </data>
-  <data name="AgentCodeInClusterHelp" xml:space="preserve">
-    <value>For an agent that runs in the VeloTime cluster: the code points it at the cluster-internal Timing API.</value>
-  </data>
   <data name="AgentCodeOperatorLines" xml:space="preserve">
     <value>The agent's whole local configuration. Everything else is set on the Configuration tab:</value>
   </data>

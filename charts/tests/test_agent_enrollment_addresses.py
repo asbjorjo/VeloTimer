@@ -12,9 +12,9 @@ def timing_config(*settings):
 
 # Enrollment codes carry the API address (docs/agent-remote-configuration-plan.md, section 1).
 class AgentEnrollmentAddressTests(unittest.TestCase):
-    def test_in_cluster_codes_use_the_timing_service_by_default(self):
+    def test_codes_are_bare_by_default(self):
         data = timing_config()
-        self.assertEqual("http://module-timing-api/", data["Agents__InternalApiUrl"])
+        self.assertNotIn("Agents__InternalApiUrl", data)
         # No public address unless the environment sets one: Timing then issues bare codes.
         self.assertNotIn("Agents__EnrollmentApiUrl", data)
 

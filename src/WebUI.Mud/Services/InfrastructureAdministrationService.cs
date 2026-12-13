@@ -343,20 +343,20 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
         return ToDto(response);
     });
     public Task DeleteInstallationAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken); await ExecuteNoContent(() => timing.DeleteManagedInstallationAsync(id, cancellationToken)); return true; });
-    public Task<Timing.EnrollmentCodeDTO> IssueAgentEnrollmentCodeAsync(Guid id, bool inCluster, CancellationToken cancellationToken = default) => Execute(async () =>
+    public Task<Timing.EnrollmentCodeDTO> IssueAgentEnrollmentCodeAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
-        return ToDto(await timing.IssueAgentEnrollmentCodeAsync(id, inCluster, cancellationToken));
+        return ToDto(await timing.IssueAgentEnrollmentCodeAsync(id, cancellationToken));
     });
     public Task<Timing.InstallationDTO> RevokeAgentAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
         return ToDto(await timing.RevokeAgentAsync(id, cancellationToken));
     });
-    public Task<Timing.EnrollmentCodeDTO> ReactivateAgentAsync(Guid id, bool inCluster, CancellationToken cancellationToken = default) => Execute(async () =>
+    public Task<Timing.EnrollmentCodeDTO> ReactivateAgentAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
-        return ToDto(await timing.ReactivateAgentAsync(id, inCluster, cancellationToken));
+        return ToDto(await timing.ReactivateAgentAsync(id, cancellationToken));
     });
     public Task RefreshInstallationCapabilitiesAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken); await ExecuteNoContent(() => timing.RefreshInstallationCapabilitiesAsync(id, cancellationToken)); return true; });
     public Task<Timing.AgentConfigurationDTO> GetAgentConfigurationAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>

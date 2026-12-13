@@ -15,9 +15,6 @@
         <MudSpacer />
         @if (CanManage)
         {
-            <span title="@L["AgentCodeInClusterHelp"]" data-testid="agent-code-in-cluster">
-                <MudCheckBox T="bool" @bind-Value="_inCluster" Label="@L["AgentCodeInCluster"]" Disabled="@(Disabled || _busy)" Dense="true" />
-            </span>
             @if (Installation.AgentStatus == "Revoked")
             {
                 <MudButton StartIcon="@Icons.Material.Filled.Restore" OnClick="Reactivate" Disabled="@(Disabled || _busy)" data-testid="agent-reactivate">@L["AgentReactivate"]</MudButton>
@@ -73,7 +70,6 @@
     [Parameter] public EventCallback OnChanged { get; set; }
     private readonly CancellationTokenSource _lifetime = new();
     private EnrollmentCodeDTO? _issued;
-    private bool _inCluster;
     private bool _busy;
     private string? _error;
 
@@ -104,7 +100,7 @@
         if (Installation.EnrollmentCodeExpiresAtUtc is not null &&
             await Dialogs.ShowMessageBoxAsync(L["AgentIssueCode"], L["AgentIssueCodeReplace"], yesText: L["AgentIssueCode"], cancelText: L["Cancel"]) != true)
             return;
-        _issued = await Service.IssueAgentEnrollmentCodeAsync(Installation.Id, _inCluster, _lifetime.Token);
+        _issued = await Service.IssueAgentEnrollmentCodeAsync(Installation.Id, _lifetime.Token);
     });
 
     private Task Revoke() => Run(async () =>
@@ -118,7 +114,7 @@
 
     private Task Reactivate() => Run(async () =>
     {
-        _issued = await Service.ReactivateAgentAsync(Installation.Id, _inCluster, _lifetime.Token);
+        _issued = await Service.ReactivateAgentAsync(Installation.Id, _lifetime.Token);
     });
 
     private async Task Run(Func<Task> action)
