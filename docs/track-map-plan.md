@@ -4,7 +4,7 @@ Owner request (2026-12-13): a facility's track layouts can carry a geographic ou
 show on a map, and session exports (FIT/TCX downloads and Strava upload, [session-export-plan.md](session-export-plan.md))
 use the same coordinates to give the activity a GPS track along the layout.
 
-Status: plan only; open questions for the owner are at the end. Nothing here changes statistics: the outline is
+Status: plan approved 2026-12-13 (see Decisions); implementation not started. Nothing here changes statistics: the outline is
 presentation and export data, and the layout's segment lengths stay the only source of distances.
 
 ## Summary
@@ -190,16 +190,16 @@ with a map, through a small JS interop module (`trackmap.js`) with a `TrackMap` 
 
 Phase 4 depends on 1 only, so it can run beside 2 and 3 once outlines can be set through the API.
 
-## Open questions for the owner
+## Decisions
 
-1. **Oval generator as the main editor**: is an oval placed and turned on the map good enough for Sola Arena, with free
-   drawing and GPX import for other shapes? (Recommended.)
-2. **Map library and tiles**: MapLibre with Kartverket topographic tiles in Norway and OpenFreeMap elsewhere, no
-   satellite layer? (Recommended.) Or self-host an OSM extract from the start to depend on no outside tile service?
-3. **Undated outline**: keep it on the layout identity, not on dated revisions? (Recommended.)
-4. **Facility pin**: explicit latitude/longitude on the facility, filled from the outline? Or derive it from the active
-   layout and store nothing?
-5. **Public map**: facility card plus a `/facilities` map page, or admin only for now?
-6. **Export default**: positions on for everyone when the layout has an outline, or a rider setting (default on/off)?
-7. **Strava**: drop `trainer=1` when positions are present so the map shows? (Recommended; Strava then treats it as an
-   outdoor-style ride.)
+The owner accepted every recommendation on 2026-12-13, and chose PostGIS the same day:
+
+1. **Editor**: the oval generator is the main tool, with free drawing and GPX/GeoJSON import for other shapes.
+2. **Map**: MapLibre GL JS with Kartverket topographic tiles in Norway and OpenFreeMap elsewhere; no satellite layer;
+   self-host an extract only if the hosted tiles let us down.
+3. **Outline**: undated, on the layout identity.
+4. **Facility pin**: stored explicitly (`facility.location`), filled from the first outline, editable.
+5. **Public map**: facility card and a `/facilities` map page.
+6. **Export**: positions on for everyone when the layout has an outline; no rider setting.
+7. **Strava**: uploads with positions drop `trainer=1` so the map shows.
+8. **Storage**: PostGIS geography columns.
