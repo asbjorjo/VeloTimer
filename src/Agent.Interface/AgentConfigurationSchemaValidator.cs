@@ -100,7 +100,7 @@ public static class AgentConfigurationSchemaValidator
                     CheckScalar(propertyPath, type, property.Value, errors);
                     if (level == Level.Item && (IsTrue(property.Value, AgentConfiguration.Keywords.Secret)
                                                 || IsTrue(property.Value, AgentConfiguration.Keywords.Restart)))
-                        errors.Add($"{propertyPath}: secret and restart apply to the whole list, not to item settings.");
+                        errors.Add($"{propertyPath}: item settings cannot be secret (lists hold no secrets) or restart (mark the whole list instead).");
                     break;
             }
         }

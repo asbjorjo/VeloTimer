@@ -356,7 +356,7 @@ public sealed class AgentRemoteConfigurationTests
     {
         var registry = new AgentSettingsRegistry();
         var error = Assert.Throws<InvalidOperationException>(() => registry.Add<WithSecretSource>("p3", "P3"));
-        Assert.Contains("p3.sources[].password: secret and restart apply to the whole list", error.Message);
+        Assert.Contains("p3.sources[].password: item settings cannot be secret", error.Message);
     }
 
     [Fact]

@@ -71,7 +71,7 @@ public sealed class AgentConfigurationRecordListTests
                  {
                      "p3.sources[].tags: list items can only hold strings, numbers or booleans.",
                      "p3.sources[].inner: list items can only hold strings, numbers or booleans.",
-                     "p3.sources[].password: secret and restart apply to the whole list, not to item settings.",
+                     "p3.sources[].password: item settings cannot be secret (lists hold no secrets) or restart (mark the whole list instead).",
                      "p3.sources[].mode: keyword oneOf is not supported.",
                      "p3.sources[]: additionalProperties may only be false."
                  })

@@ -106,9 +106,12 @@ Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-d
 - **Dialect**: an array's `items` may be an object schema (`type` `object`, `properties`, `required`,
   `additionalProperties: false`). Item settings are scalars only (no nested groups or lists) and follow the scalar
   rules (types, `enum`, formats, ranges, lengths, `pattern`). Nullable items (`["object", "null"]`) are refused.
-- **Secret and restart**: only on the whole list. An item setting marked `x-velotime-secret` or `x-velotime-restart`
-  is refused: secrets are stored per setting path, and a record's path moves when records are reordered. Mark the
-  list `[RestartRequired]` when changing any record needs a restart.
+- **Secret and restart**: lists of records cannot hold secrets. Only string settings can be secret, so a list marked
+  `x-velotime-secret` is refused like any other list, and so is an item setting marked secret (secrets are stored per
+  setting path, and a record's path moves when records are reordered). Keep secrets in a separate string setting.
+  Restart applies only to the whole list: an item setting marked `x-velotime-restart` is refused; mark the list
+  `[RestartRequired]` when changing any record needs a restart. Either mistake fails `AddAgentSettings<T>` at agent
+  start-up, as for any schema outside the dialect.
 - **Schema export**: `AgentSettingsSchema.For` finishes the item class like a group (defaults from a new item instance,
   `required` from `[Required]`, data annotations mapped). `List<T>`, `T[]` and other `IEnumerable<T>` of a settings
   class count as lists of records. Item schemas are exported afresh per list, so a reused item type is not a `$ref`.
