@@ -119,8 +119,31 @@ class AzureIdentityTests(unittest.TestCase):
         self.assertEqual("tenant", entries["AzureIdentity__TenantId"]["value"])
         # The managed identity's client ID is not in values, so it comes from the job's Secret.
         self.assertEqual("AzureIdentity__ClientId", entries["AzureIdentity__ClientId"]["valueFrom"]["secretKeyRef"]["key"])
-        token = next(v for v in spec["volumes"] if v["name"] == "azure-identity")["projected"]["sources"][0]
+        token = next(v for v in spec["volumes"] if v["name"] == "pod-identity")["projected"]["sources"][0]
         self.assertEqual("https://auth.example.test/realms/velotime", token["serviceAccountToken"]["audience"])
+
+    def test_keycloak_identity_alone_mounts_the_token_without_azure_settings(self):
+        for chart in ("webui", "module-statistics-processor"):
+            with self.subTest(chart=chart):
+                name = f"topology-test-{chart}"
+                documents = render(ENABLED[0], f"{chart}.keycloakIdentity.enabled=true")
+                self.assertIn(name, by_kind(documents, "ServiceAccount"))
+                deployments = {k: v for k, v in by_kind(documents, "Deployment").items() if k.startswith(name)}
+                self.assertTrue(deployments)
+                for deployment_name, deployment in deployments.items():
+                    spec = deployment["spec"]["template"]["spec"]
+                    self.assertEqual(name, spec["serviceAccountName"], deployment_name)
+                    values = env(deployment)
+                    self.assertEqual("/var/run/secrets/velotime/identity/token", values["KeycloakIdentity__TokenPath"])
+                    self.assertFalse([k for k in values if k.startswith("AzureIdentity__")], deployment_name)
+                    token = next(v for v in spec["volumes"] if v["name"] == "pod-identity")
+                    self.assertEqual("https://auth.example.test/realms/velotime",
+                                     token["projected"]["sources"][0]["serviceAccountToken"]["audience"])
+
+    def test_both_identities_share_one_token(self):
+        documents = render(*ENABLED, "module-statistics-processor.keycloakIdentity.enabled=true")
+        values = env(by_kind(documents, "Deployment")[PROCESSOR])
+        self.assertEqual(values["KeycloakIdentity__TokenPath"], values["AzureIdentity__TokenPath"])
 
 
 if __name__ == "__main__":

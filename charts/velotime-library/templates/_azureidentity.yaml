@@ -10,8 +10,22 @@ optional clientId / tenantId (the managed identity; leave empty when the Secret 
 AzureIdentity__TenantId). serviceAccountName defaults to the chart's full name; the replay lane shares its processor's.
 The projected token's audience is the Keycloak realm issuer from global.oidcAuthority.
 */ -}}
+{{- /*
+The pod identity (ServiceAccount and projected token) is on when azureIdentity or keycloakIdentity is enabled. Both
+use the same token: keycloakIdentity.enabled makes the app's Keycloak service clients send it instead of their client
+secret (KeycloakIdentity__TokenPath, Module.Common ServiceAccountClientAssertion), azureIdentity adds the Azure
+settings on top.
+*/ -}}
 {{- define "velotime.azureIdentity.enabled" -}}
+{{- if or (include "velotime.azureIdentity.azureEnabled" .) (include "velotime.azureIdentity.keycloakEnabled" .) }}true{{- end }}
+{{- end -}}
+
+{{- define "velotime.azureIdentity.azureEnabled" -}}
 {{- if eq (toString (dig "enabled" false (.Values.azureIdentity | default dict))) "true" }}true{{- end }}
+{{- end -}}
+
+{{- define "velotime.azureIdentity.keycloakEnabled" -}}
+{{- if eq (toString (dig "enabled" false (.Values.keycloakIdentity | default dict))) "true" }}true{{- end }}
 {{- end -}}
 
 {{- define "velotime.azureIdentity.serviceAccountName" -}}
@@ -38,13 +52,17 @@ automountServiceAccountToken: false
 {{- end -}}
 
 {{- define "velotime.azureIdentity.env" -}}
-{{- if include "velotime.azureIdentity.enabled" . }}
+{{- if include "velotime.azureIdentity.keycloakEnabled" . }}
+- name: KeycloakIdentity__TokenPath
+  value: /var/run/secrets/velotime/identity/token
+{{- end }}
+{{- if include "velotime.azureIdentity.azureEnabled" . }}
 {{- $identity := .Values.azureIdentity }}
 {{- if not $identity.keycloakClientId }}{{ fail "azureIdentity.keycloakClientId is required" }}{{ end }}
 - name: AzureIdentity__KeycloakClientId
   value: {{ $identity.keycloakClientId | quote }}
 - name: AzureIdentity__TokenPath
-  value: /var/run/secrets/velotime/azure-identity/token
+  value: /var/run/secrets/velotime/identity/token
 {{- with $identity.clientId }}
 - name: AzureIdentity__ClientId
   value: {{ . | quote }}
@@ -62,15 +80,15 @@ automountServiceAccountToken: false
 
 {{- define "velotime.azureIdentity.volumeMounts" -}}
 {{- if include "velotime.azureIdentity.enabled" . }}
-- name: azure-identity
-  mountPath: /var/run/secrets/velotime/azure-identity
+- name: pod-identity
+  mountPath: /var/run/secrets/velotime/identity
   readOnly: true
 {{- end }}
 {{- end -}}
 
 {{- define "velotime.azureIdentity.volumes" -}}
 {{- if include "velotime.azureIdentity.enabled" . }}
-- name: azure-identity
+- name: pod-identity
   projected:
     sources:
       - serviceAccountToken:

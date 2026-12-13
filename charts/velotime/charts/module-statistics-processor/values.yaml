@@ -1,5 +1,10 @@
 module: statistics
 existingSecret: ""
+# The pod's service account token replaces the Keycloak client secret (VeloTimer docs/azure-workload-identity-plan.md,
+# "Keycloak service clients"); the Keycloak client must use the federated-jwt authenticator bound to this chart's
+# ServiceAccount.
+keycloakIdentity:
+  enabled: false
 # Service Bus session consumer. Empty leaves the app default (MaxConcurrentSessions 32).
 messaging:
   consumer:
