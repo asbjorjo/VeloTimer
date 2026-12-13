@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.9.0-alpha.6"></a>
+## [2.9.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.6) (2026-12-13)
+
+### Features
+
+* **platform:** send riding sessions to Strava ([#243](https://www.github.com/asbjorjo/VeloTimer/issues/243)) ([964077e](https://www.github.com/asbjorjo/VeloTimer/commit/964077ed002783cad39d748539ce56d173eb25a0))
+
 <a name="2.9.0-alpha.5"></a>
 ## [2.9.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.5) (2026-12-13)
 
