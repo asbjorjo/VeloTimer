@@ -53,9 +53,9 @@ public sealed class AgentSettingField
     /// <summary>For lists of records (issue #440), each record's settings, edited like fields; their keys are the item setting names.</summary>
     public IReadOnlyList<AgentSettingField> Columns { get; init; } = [];
     /// <summary>For lists of records, the records being edited: item setting name to text, empty meaning "leave it out".</summary>
-    public List<Dictionary<string, string>> Rows { get; } = [];
+    public List<AgentRecord> Rows { get; } = [];
 
-    public void AddRow() => Rows.Add(Columns.ToDictionary(column => column.Key, _ => "", StringComparer.Ordinal));
+    public void AddRow() => Rows.Add(new AgentRecord(Columns));
 
     public void RemoveRow(int index) => Rows.RemoveAt(index);
 
@@ -69,7 +69,7 @@ public sealed class AgentSettingField
 
     /// <summary>The edited value as text: <see cref="Value"/>, or the records written out for lists of records.</summary>
     internal string EditedText => Kind == AgentSettingKind.Records
-        ? JsonSerializer.Serialize(Rows.Select(row => Columns.Select(column => row.GetValueOrDefault(column.Key, ""))))
+        ? JsonSerializer.Serialize(Rows.Select(row => Columns.Select(column => row.State(column.Key))))
         : Value;
 
     /// <summary>
@@ -79,6 +79,41 @@ public sealed class AgentSettingField
     /// </summary>
     internal JsonElement? Loaded { get; set; }
     internal string LoadedText { get; set; } = "";
+}
+
+/// <summary>
+/// One record of a list of records: the text of each item setting, and for a loaded record the saved JSON of each
+/// setting, sent back as it was while its text is unchanged (explicit nulls and empty strings survive edits elsewhere).
+/// </summary>
+public sealed class AgentRecord
+{
+    private readonly Dictionary<string, string> values = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (JsonElement Json, string Text)> saved = new(StringComparer.Ordinal);
+
+    public AgentRecord(IEnumerable<AgentSettingField> columns)
+    {
+        foreach (var column in columns) values[column.Key] = "";
+    }
+
+    /// <summary>The text of an item setting; empty means "leave it out".</summary>
+    public string this[string key]
+    {
+        get => values.GetValueOrDefault(key, "");
+        set => values[key] = value ?? "";
+    }
+
+    internal void Load(string key, JsonElement json, string text)
+    {
+        saved[key] = (json.Clone(), text);
+        values[key] = text;
+    }
+
+    /// <summary>The saved JSON while the setting's text is unchanged, else null.</summary>
+    internal JsonElement? Untouched(string key) =>
+        saved.TryGetValue(key, out var value) && value.Text == this[key] ? value.Json : null;
+
+    /// <summary>The setting as a save would see it: its untouched JSON, or its text.</summary>
+    internal string State(string key) => Untouched(key) is { } json ? "j" + json.GetRawText() : "t" + this[key];
 }
 
 /// <summary>One changed setting between two versions.</summary>
@@ -191,13 +226,16 @@ public sealed class AgentConfigurationForm
                 continue;
             }
             JsonNode? node;
-            if (field.Loaded is { } loaded && field.EditedText == field.LoadedText) node = JsonNode.Parse(loaded.GetRawText());
-            else if (field.Kind == AgentSettingKind.Records)
+            if (field.Kind == AgentSettingKind.Records)
             {
-                if (field.Rows.Count == 0) continue;
+                // Rebuilt even when untouched: unchanged settings keep their saved JSON, and item settings the agent no
+                // longer reports are dropped (Timing would refuse them, with no field left to clear them).
+                // No records leaves the setting out, unless the saved version had an explicitly empty list.
+                if (field.Rows.Count == 0 && !(field.Loaded is { ValueKind: JsonValueKind.Array } empty && empty.GetArrayLength() == 0)) continue;
                 if (ParseRows(field) is { } rows) node = rows;
                 else continue;
             }
+            else if (field.Loaded is { } loaded && field.EditedText == field.LoadedText) node = JsonNode.Parse(loaded.GetRawText());
             else if (string.IsNullOrWhiteSpace(field.Value)) continue;
             else if (Parse(field) is { } parsed) node = parsed;
             else continue;
@@ -372,7 +410,7 @@ public sealed class AgentConfigurationForm
             field.AddRow();
             if (item.ValueKind != JsonValueKind.Object) continue;
             foreach (var column in field.Columns)
-                if (item.TryGetProperty(column.Key, out var cell)) field.Rows[^1][column.Key] = ToText(column, cell);
+                if (item.TryGetProperty(column.Key, out var cell)) field.Rows[^1].Load(column.Key, cell, ToText(column, cell));
         }
     }
 
@@ -385,7 +423,12 @@ public sealed class AgentConfigurationForm
             var record = new JsonObject();
             foreach (var column in field.Columns)
             {
-                var text = field.Rows[index].GetValueOrDefault(column.Key, "");
+                if (field.Rows[index].Untouched(column.Key) is { } untouched)
+                {
+                    record[column.Key] = JsonNode.Parse(untouched.GetRawText());
+                    continue;
+                }
+                var text = field.Rows[index][column.Key];
                 if (string.IsNullOrWhiteSpace(text))
                 {
                     if (column.Required) field.Errors.Add($"{RowName(index, column)}: a value is required.");
@@ -397,7 +440,7 @@ public sealed class AgentConfigurationForm
                 column.Errors.Clear();
                 record[column.Key] = node;
             }
-            if (field.Columns.All(column => string.IsNullOrWhiteSpace(field.Rows[index].GetValueOrDefault(column.Key, ""))))
+            if (record.Count == 0)
                 field.Errors.Add($"Row {index + 1}: set at least one setting, or remove the entry.");
             array.Add(record);
         }

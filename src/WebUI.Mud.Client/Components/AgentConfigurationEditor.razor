@@ -199,7 +199,7 @@
     };
 
     /// <summary>One setting of a record, edited like a field of its kind.</summary>
-    private RenderFragment CellEditor(Dictionary<string, string> row, AgentSettingField column, string testId) => __builder =>
+    private RenderFragment CellEditor(AgentRecord row, AgentSettingField column, string testId) => __builder =>
     {
         var hint = Helper(column, cell: true);
         switch (column.Kind)

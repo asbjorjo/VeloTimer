@@ -120,7 +120,8 @@ Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-d
   `section.list[n].key: also set in the agent's local files; ...`; a longer local list is rejected as for other lists.
   The library validates each record's data annotations as `section.list[n]`.
 - **Admin**: one card per record with its settings (same editors as fields, empty = item default), Add entry, move
-  up/down and remove. Untouched lists are sent back exactly as saved; removing every record leaves the setting out.
+  up/down and remove. A record setting whose text is unchanged is sent back as saved (explicit nulls, empty strings);
+  item settings the agent no longer reports are dropped on save. Removing every record leaves the setting out.
   Timing's record errors show as "Row n, Setting: message" on the list. The saved-version table and the history diff
   show each record setting as `section.list[n].key`.
 - **Live capability changes**: the AgentStore replay capability re-reports itself when `replay` settings change.

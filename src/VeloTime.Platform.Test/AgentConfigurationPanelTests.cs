@@ -376,7 +376,7 @@ public sealed class AgentConfigurationPanelTests
         Assert.False(form.IsDirty);
         Assert.Equal(saved.Values["p3"].GetRawText(), form.ToRequest(1)!.Values["p3"].GetRawText());
 
-        // Reorder, edit, add and remove; empty cells are left out so the agent uses the item's default.
+        // Reorder, edit, add and remove; untouched saved values (the explicit null) stay, empty cells are left out.
         field.MoveRow(1, -1);
         field.Rows[1]["port"] = "5404";
         field.AddRow();
@@ -384,7 +384,7 @@ public sealed class AgentConfigurationPanelTests
         field.Rows[2]["enabled"] = "false";
         Assert.True(form.IsDirty);
         var sources = form.ToRequest(1)!.Values["p3"].GetProperty("sources");
-        Assert.Equal("""[{"id":"b","host":"10.0.0.2"},{"id":"a","host":"10.0.0.1","port":5404},{"host":"10.0.0.3","enabled":false}]""", sources.GetRawText());
+        Assert.Equal("""[{"id":"b","host":"10.0.0.2","rtcUtcOffsetMinutes":null},{"id":"a","host":"10.0.0.1","port":5404},{"host":"10.0.0.3","enabled":false}]""", sources.GetRawText());
 
         field.RemoveRow(0);
         field.RemoveRow(0);
@@ -404,6 +404,38 @@ public sealed class AgentConfigurationPanelTests
         Assert.False(form.ToRequest(1)!.Values.ContainsKey("p3"));
         form.ShowErrors(["p3.sources[1].port: at least 1.", "p3.sources: at most 4 items.", "p3.sources[0]: must be a group of settings."]);
         Assert.Equal(["Row 2, Port: at least 1.", "at most 4 items.", "Row 1: must be a group of settings."], field.Errors);
+    }
+
+    [Fact]
+    public void RecordLists_KeepUntouchedSavedValues_DetectNullSwaps_AndDropRemovedItemSettings()
+    {
+        var saved = P3Version(1, new { sources = new object[]
+        {
+            new { id = "", host = "a", rtcUtcOffsetMinutes = (int?)null },
+            new { id = "", host = "a", oldSetting = 1 }
+        } });
+        var form = AgentConfigurationForm.From(P3(), saved);
+        var field = form.Fields[0];
+
+        // Untouched: the obsolete item setting is dropped, everything else goes back as saved.
+        Assert.False(form.IsDirty);
+        Assert.Equal("""[{"id":"","host":"a","rtcUtcOffsetMinutes":null},{"id":"","host":"a"}]""",
+            form.ToRequest(1)!.Values["p3"].GetProperty("sources").GetRawText());
+
+        // Rows that differ only by an explicit null still count as moved, and keep their saved values.
+        field.MoveRow(0, 1);
+        Assert.True(form.IsDirty);
+        Assert.Equal("""[{"id":"","host":"a"},{"id":"","host":"a","rtcUtcOffsetMinutes":null}]""",
+            form.ToRequest(1)!.Values["p3"].GetProperty("sources").GetRawText());
+
+        // Editing one setting keeps the record's untouched explicit null and empty string.
+        field.Rows[1]["port"] = "5404";
+        Assert.Equal("""{"id":"","host":"a","port":5404,"rtcUtcOffsetMinutes":null}""",
+            form.ToRequest(1)!.Values["p3"].GetProperty("sources")[1].GetRawText());
+
+        // A saved empty list stays an empty list.
+        var empty = AgentConfigurationForm.From(P3(), P3Version(2, new { sources = Array.Empty<object>() }));
+        Assert.Equal("[]", empty.ToRequest(2)!.Values["p3"].GetProperty("sources").GetRawText());
     }
 
     [Fact]
