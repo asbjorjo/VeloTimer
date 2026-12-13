@@ -39,6 +39,11 @@ class ExportPlatformTests(unittest.TestCase):
         self.assertEqual("export-api-runtime", pod_container["envFrom"][1]["secretRef"]["name"])
         self.assertEqual("/health", pod_container["readinessProbe"]["httpGet"]["path"])
 
+    def test_api_runs_several_replicas_with_a_disruption_budget(self):
+        documents = render("module-export-api.replicaCount=2")
+        self.assertEqual(2, self.named(documents, "Deployment", "module-export-api")["spec"]["replicas"])
+        self.named(documents, "PodDisruptionBudget", "module-export-api")
+
     def test_unset_subscription_id_is_left_out(self):
         config = self.named(render(), "ConfigMap", "module-export-api")["data"]
         self.assertNotIn("Export__Strava__WebhookSubscriptionId", config)

@@ -10,8 +10,8 @@ database:
   user: velotime
   password: ""
 # The Strava app (https://www.strava.com/settings/api). Strava is offered only when clientId, clientSecret and
-# redirectUri are set. redirectUri is the WebUI's https://<host>/export/strava/callback; the app's
-# Authorization Callback Domain must be that host.
+# redirectUri are set. redirectUri is the WebUI's https://<host>/export/strava/callback. Sign-in through Keycloak
+# uses the same app; Strava does not check redirects against its Authorization Callback Domain.
 strava:
   clientId: ""
   redirectUri: ""
