@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.9.0-alpha.0"></a>
+## [2.9.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.0) (2026-12-13)
+
+### Features
+
+* **agent:** remove the legacy v1 migration agent ([#442](https://www.github.com/asbjorjo/VeloTimer/issues/442)) ([599a224](https://www.github.com/asbjorjo/VeloTimer/commit/599a22481f211c4253af5bb73323e01872855823))
+
 <a name="2.8.0"></a>
 ## [2.8.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.8.0) (2026-12-12)
 
