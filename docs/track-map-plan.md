@@ -41,13 +41,31 @@ presentation and export data, and the layout's segment lengths stay the only sou
 
 | Change | Notes |
 | --- | --- |
-| `course_layout.outline` (jsonb, nullable) | `[[lon, lat], ...]` WGS84, 3 to 2000 vertices, in riding direction, first vertex at the lap line. A closed layout (last segment ends where the first starts) is closed implicitly: the last vertex joins the first. An open layout (point to point) is drawn start to finish. |
-| `course_layout.outline_source` (text, nullable) | `Oval` with its parameters (centre, heading, straight length, bend radius) so the oval editor can reopen it, or `Drawn` / `Imported`. Stored as jsonb next to the line. |
-| `facility.latitude`, `facility.longitude` (double, nullable) | Map pin. Set from the first saved outline's centroid when empty; the admin can move it. |
+| `course_layout.outline` (`geography(LineString, 4326)`, nullable) | PostGIS line, WGS84, 3 to 2000 vertices, in riding direction, first vertex at the lap line. A closed layout (last segment ends where the first starts) is closed implicitly: the last vertex joins the first. An open layout (point to point) is drawn start to finish. |
+| `course_layout.outline_source` (jsonb, nullable) | `Oval` with its parameters (centre, heading, straight length, bend radius) so the oval editor can reopen it, or `Drawn` / `Imported`. |
+| `facility.location` (`geography(Point, 4326)`, nullable) | Map pin. Set from the first saved outline's centroid when empty; the admin can move it. |
 
-No PostGIS: nothing queries by location, and a jsonb line keeps the model portable (SQLite test hosts included).
-Validation: coordinates in range, no zero-length line, and the outline's length within 25% of the layout's lap length
-(a warning in the editor above 5%, because the line is scaled anyway).
+PostGIS, decided by the owner 2026-12-13 (we are unlikely to leave PostgreSQL). The Facilities migration creates the `postgis`
+extension, as Statistics already does for `pg_trgm`. `geography` measures in metres on the ellipsoid, so the database
+can check the drawn length (`ST_Length`) and validity (`ST_IsValid`) itself, and later serve location queries such as
+nearest facility (`ST_DWithin` with a GiST index on `facility.location`) for the apps. .NET maps the columns with
+NetTopologySuite (`Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite`); the API keeps exchanging plain
+`[lon, lat]` arrays (GeoJSON order), so clients need no geometry library.
+
+What it takes:
+
+- UpCloud managed PostgreSQL lists `postgis` (and `postgis_topology`, `postgis_raster`) among its
+  [supported extensions](https://upcloud.com/docs/products/managed-postgresql/features/supported-extensions/). Phase 1
+  confirms on dev that the migration user may create it, as it could `pg_trgm`.
+- CI and the local test script switch `postgres:18-alpine` to `postgis/postgis:18-3.7-alpine`, and the AppHost uses
+  the same image.
+- Cloud sessions: Ubuntu's `postgresql-16-postgis-3` (PostGIS 3.4) installs next to the PG16 binaries; the npm
+  embedded PG18 has no PostGIS, so spatial tests there run on PG16.
+- The SQLite test hosts cannot store geography; the model maps the spatial columns only on Npgsql (as the
+  `btree_gist` constraints are today) and ignores them on SQLite. Spatial behaviour is tested on PostgreSQL.
+
+Validation: coordinates in range, a valid simple line (`ST_IsValid`, no self-crossing for ovals), and the outline's
+length within 25% of the layout's lap length (a warning in the editor above 5%, because the line is scaled anyway).
 
 The outline is not dated. A layout's revisions change segment lengths and points, not where the track is; scaling to
 the revision's lap length keeps old and new revisions on the same line. A layout that physically moves is a new
@@ -59,8 +77,8 @@ For a layout revision with lap length `L` (sum of segment lengths) and an outlin
 
 - A course point's position along the line is its cumulative distance from the lap line times `D / L`.
 - A distance `d` from course point `p` maps to the line at `(pos(p) + d) mod L`, scaled. Positions between vertices
-  are linear interpolation along the polyline (great-circle distances via haversine; at track scale a local planar
-  projection gives the same answer).
+  are linear interpolation along the polyline (NetTopologySuite on a local planar projection around the facility; at track scale it matches PostGIS
+  `ST_LineInterpolatePoint` on geography to millimetres).
 - When a course point appears more than once in the layout, the first appearance wins, as in `TrackDiagram`.
 
 This lives in one shared helper in `Module.Facilities.Interface` (`LayoutGeometry`), used by the WebUI editor preview,
@@ -73,7 +91,7 @@ the map views and export, so all of them agree.
 - `PUT /api/facilities/admin/layouts/{id}/outline` (body: outline, source; `facility.manage`): sets or clears the
   outline. No revision, no event, no recompute. Statistics and Export read outlines through the course history they
   already cache.
-- `FacilityDTO` gains `latitude` and `longitude`; the facility update accepts them.
+- `FacilityDTO` gains `latitude` and `longitude` (from `facility.location`); the facility update accepts them.
 - Updated contract: `api/facility-layout-outline-contract.md`, regenerated `api/VeloTime.Module.Facilities.Api.json`.
 
 ## Editing on a map (WebUI admin)
@@ -162,8 +180,8 @@ with a map, through a small JS interop module (`trackmap.js`) with a `TrackMap` 
 
 ## Phases
 
-1. **Model and API**: outline and facility location columns, migration, `LayoutGeometry` helper with tests, outline
-   PUT, DTOs, contract. No UI.
+1. **Model and API**: PostGIS extension, outline and facility location columns, migration, PostGIS test image in CI,
+   the test script and AppHost, `LayoutGeometry` helper with tests, outline PUT, DTOs, contract. No UI.
 2. **Admin map editor**: vendored MapLibre, `TrackMap` component, oval generator, drawing, import, facility pin.
    Screenshots for review.
 3. **Public map**: facility card map and `/facilities` map page.
