@@ -36,8 +36,9 @@ public static class OperationsMonitoringExtensions
     /// </summary>
     public static IHostApplicationBuilder AddDeadLetterMonitor(this IHostApplicationBuilder builder, params DeadLetterSubscription[] subscriptions)
     {
+        if (!Enabled(builder) || subscriptions.Length == 0) return builder;
         var connection = MessageBusConnection.From(builder.Configuration);
-        if (!Enabled(builder) || !connection.IsConfigured || subscriptions.Length == 0) return builder;
+        if (!connection.IsConfigured) return builder;
         AddMetrics(builder);
         var options = new DeadLetterMonitorOptions
         {
