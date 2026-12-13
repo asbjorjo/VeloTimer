@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="2.10.0-alpha.0"></a>
+## [2.10.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/agent-v2.10.0-alpha.0) (2026-12-13)
+
+### Features
+
+* **agent:** remove the legacy v1 migration agent ([#442](https://www.github.com/asbjorjo/VeloTimer/issues/442)) ([599a224](https://www.github.com/asbjorjo/VeloTimer/commit/599a22481f211c4253af5bb73323e01872855823))
+* **agent:** support lists of records in agent settings ([#441](https://www.github.com/asbjorjo/VeloTimer/issues/441)) ([ca3f7e9](https://www.github.com/asbjorjo/VeloTimer/commit/ca3f7e9d2837942fe1712a0dc9d32ad284940a72))
+
 <a name="2.9.0"></a>
 ## [2.9.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/agent-v2.9.0) (2026-12-12)
 
