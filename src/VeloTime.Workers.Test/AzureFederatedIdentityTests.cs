@@ -68,6 +68,7 @@ public sealed class AzureFederatedIdentityTests : IDisposable
 
         Assert.NotNull(settings);
         Assert.Equal(new Uri(Realm + "/protocol/openid-connect/token"), settings.KeycloakTokenEndpoint);
+        Assert.Null(settings.KeycloakScope);
         Assert.Throws<InvalidOperationException>(() => AzureIdentitySettings.From(Configuration(identity: true, realm: false)));
     }
 
@@ -89,6 +90,19 @@ public sealed class AzureFederatedIdentityTests : IDisposable
         Assert.Equal("urn:ietf:params:oauth:client-assertion-type:jwt-bearer", handler.Forms[0]["client_assertion_type"]);
         Assert.Equal("first", handler.Forms[0]["client_assertion"]);
         Assert.Equal("rotated", handler.Forms[1]["client_assertion"]);
+        Assert.False(handler.Forms[0].ContainsKey("scope"));
+    }
+
+    [Fact]
+    public async Task ExchangeRequestsTheConfiguredAzureScope()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.OK, """{"access_token":"keycloak-token","expires_in":600}""");
+        var settings = AzureIdentitySettings.From(Configuration(identity: true))! with { KeycloakScope = "velotime.azure.statistics-processor" };
+        await File.WriteAllTextAsync(_tokenPath, "token");
+
+        await AzureFederatedIdentity.ExchangeAsync(settings, new HttpClient(handler), CancellationToken.None);
+
+        Assert.Equal("velotime.azure.statistics-processor", handler.Forms[0]["scope"]);
     }
 
     [Fact]

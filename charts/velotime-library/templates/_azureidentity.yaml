@@ -5,8 +5,9 @@ Kubernetes identity provider checks it, and the Keycloak client named azureIdent
 authenticator federated-jwt, bound to this ServiceAccount) answers with a token that a user-assigned managed identity's
 federated credential trusts. The app exchanges the projected token itself (Module.Common AzureFederatedIdentity).
 
-Values (azureIdentity): enabled, keycloakClientId, serviceBusNamespace (MessageBus:FullyQualifiedNamespace), and
-optional clientId / tenantId (the managed identity; leave empty when the Secret carries AzureIdentity__ClientId and
+Values (azureIdentity): enabled, keycloakClientId, serviceBusNamespace (MessageBus:FullyQualifiedNamespace), optional
+keycloakScope (a Keycloak client scope to request, for a client that also serves VeloTime APIs), and optional
+clientId / tenantId (the managed identity; leave empty when the Secret carries AzureIdentity__ClientId and
 AzureIdentity__TenantId). serviceAccountName defaults to the chart's full name; the replay lane shares its processor's.
 The projected token's audience is the Keycloak realm issuer from global.oidcAuthority.
 */ -}}
@@ -14,7 +15,10 @@ The projected token's audience is the Keycloak realm issuer from global.oidcAuth
 The pod identity (ServiceAccount and projected token) is on when azureIdentity or keycloakIdentity is enabled. Both
 use the same token: keycloakIdentity.enabled makes the app's Keycloak service clients send it instead of their client
 secret (KeycloakIdentity__TokenPath, Module.Common ServiceAccountClientAssertion), azureIdentity adds the Azure
-settings on top.
+settings on top. keycloakIdentity.scope adds scopes to the service clients' token requests (KeycloakIdentity__Scope).
+Keycloak finds a federated client by its ServiceAccount, so a pod with both identities uses one client: azureIdentity
+.keycloakClientId names the API client, azureIdentity.keycloakScope the scope that makes Azure tokens, and
+keycloakIdentity.scope the API scope (velotime).
 */ -}}
 {{- define "velotime.azureIdentity.enabled" -}}
 {{- if or (include "velotime.azureIdentity.azureEnabled" .) (include "velotime.azureIdentity.keycloakEnabled" .) }}true{{- end }}
@@ -55,6 +59,10 @@ automountServiceAccountToken: false
 {{- if include "velotime.azureIdentity.keycloakEnabled" . }}
 - name: KeycloakIdentity__TokenPath
   value: /var/run/secrets/velotime/identity/token
+{{- with .Values.keycloakIdentity.scope }}
+- name: KeycloakIdentity__Scope
+  value: {{ . | quote }}
+{{- end }}
 {{- end }}
 {{- if include "velotime.azureIdentity.azureEnabled" . }}
 {{- $identity := .Values.azureIdentity }}
@@ -63,6 +71,10 @@ automountServiceAccountToken: false
   value: {{ $identity.keycloakClientId | quote }}
 - name: AzureIdentity__TokenPath
   value: /var/run/secrets/velotime/identity/token
+{{- with $identity.keycloakScope }}
+- name: AzureIdentity__KeycloakScope
+  value: {{ . | quote }}
+{{- end }}
 {{- with $identity.clientId }}
 - name: AzureIdentity__ClientId
   value: {{ . | quote }}

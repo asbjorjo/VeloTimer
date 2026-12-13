@@ -159,6 +159,13 @@ public static class HostingExtensions
         var useAssertion = ServiceAccountClientAssertion.ConfiguredTokenPath(configuration) is not null;
 
         scopes ??= new List<string>();
+        // A client whose API scope is optional (one Keycloak client per pod for Azure and the APIs,
+        // docs/azure-workload-identity-plan.md) has to ask for it.
+        var extraScopes = configuration["KeycloakIdentity:Scope"];
+        if (!string.IsNullOrWhiteSpace(extraScopes))
+        {
+            scopes = [.. scopes, .. extraScopes.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+        }
 
         //services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
         //    .AddKeycloakOpenIdConnect(

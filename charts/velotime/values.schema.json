@@ -94,6 +94,9 @@
             "keycloakClientId": {
               "type": "string"
             },
+            "keycloakScope": {
+              "type": "string"
+            },
             "serviceBusNamespace": {
               "type": "string"
             },

@@ -144,6 +144,18 @@ class AzureIdentityTests(unittest.TestCase):
         documents = render(*ENABLED, "module-statistics-processor.keycloakIdentity.enabled=true")
         values = env(by_kind(documents, "Deployment")[PROCESSOR])
         self.assertEqual(values["KeycloakIdentity__TokenPath"], values["AzureIdentity__TokenPath"])
+        self.assertNotIn("KeycloakIdentity__Scope", values)
+        self.assertNotIn("AzureIdentity__KeycloakScope", values)
+
+    def test_one_client_for_azure_and_apis_requests_scopes(self):
+        documents = render(*ENABLED, "module-statistics-processor.keycloakIdentity.enabled=true",
+                           "module-statistics-processor.keycloakIdentity.scope=velotime",
+                           "module-statistics-processor.azureIdentity.keycloakClientId=velotime.statistics.processor",
+                           "module-statistics-processor.azureIdentity.keycloakScope=velotime.azure.statistics-processor")
+        values = env(by_kind(documents, "Deployment")[PROCESSOR])
+        self.assertEqual("velotime", values["KeycloakIdentity__Scope"])
+        self.assertEqual("velotime.statistics.processor", values["AzureIdentity__KeycloakClientId"])
+        self.assertEqual("velotime.azure.statistics-processor", values["AzureIdentity__KeycloakScope"])
 
 
 if __name__ == "__main__":

@@ -13,7 +13,12 @@ namespace VeloTime.Module.Common.Azure;
 /// client, and the Keycloak access token that comes back (audience <c>api://AzureADTokenExchange</c>) is the client
 /// assertion for the user-assigned managed identity's federated credential.
 /// </summary>
-public sealed record AzureIdentitySettings(string TenantId, string ClientId, string KeycloakClientId, Uri KeycloakTokenEndpoint, string TokenPath)
+/// <remarks>
+/// <c>AzureIdentity:KeycloakScope</c> names an optional Keycloak client scope to request. Keycloak finds a federated
+/// client by its ServiceAccount, so a pod that also calls VeloTime APIs authenticates one client for both: the Azure
+/// audience and subject come from that scope, the API audience and roles from the <c>velotime</c> scope.
+/// </remarks>
+public sealed record AzureIdentitySettings(string TenantId, string ClientId, string KeycloakClientId, Uri KeycloakTokenEndpoint, string TokenPath, string? KeycloakScope = null)
 {
     public const string Section = "AzureIdentity";
     public const string DefaultTokenPath = "/var/run/secrets/velotime/identity/token";
@@ -41,8 +46,10 @@ public sealed record AzureIdentitySettings(string TenantId, string ClientId, str
         }
 
         var tokenPath = section["TokenPath"];
+        var scope = section["KeycloakScope"];
         return new AzureIdentitySettings(tenantId.Trim(), clientId.Trim(), keycloakClientId.Trim(), endpoint,
-            string.IsNullOrWhiteSpace(tokenPath) ? DefaultTokenPath : tokenPath);
+            string.IsNullOrWhiteSpace(tokenPath) ? DefaultTokenPath : tokenPath,
+            string.IsNullOrWhiteSpace(scope) ? null : scope.Trim());
     }
 }
 
@@ -67,13 +74,19 @@ public static class AzureFederatedIdentity
     {
         // The kubelet rewrites the projected token before it expires, so read it on every exchange.
         var serviceAccountToken = (await File.ReadAllTextAsync(settings.TokenPath, cancellationToken)).Trim();
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        var fields = new Dictionary<string, string>
         {
             ["grant_type"] = "client_credentials",
             ["client_id"] = settings.KeycloakClientId,
             ["client_assertion_type"] = JwtBearerAssertion,
             ["client_assertion"] = serviceAccountToken,
-        });
+        };
+        if (settings.KeycloakScope is { } scope)
+        {
+            fields["scope"] = scope;
+        }
+
+        using var form = new FormUrlEncodedContent(fields);
         using var response = await http.PostAsync(settings.KeycloakTokenEndpoint, form, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
