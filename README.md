@@ -464,20 +464,20 @@ Strava is offered only when `Export:Strava:ClientId`, `ClientSecret` and `Redire
 1. Use the VeloTime Strava app (https://www.strava.com/settings/api), the same one Keycloak uses for Strava sign-in;
    sign-in and export share its athlete limit. The redirect URI is `https://<WebUI host>/export/strava/callback`.
    Strava does not hold the redirect to the Authorization Callback Domain, so that field is informational.
-2. After deploying, create the push subscription once, so deauthorizations and deleted activities reach VeloTime:
-
-   ```bash
-   curl -X POST https://www.strava.com/api/v3/push_subscriptions \
-     -F client_id=<client id> -F client_secret=<client secret> \
-     -F callback_url=https://<host>/webhooks/strava/<Export:Strava:WebhookVerifyToken> \
-     -F verify_token=<Export:Strava:WebhookVerifyToken>
-   ```
+2. The push subscription (deauthorizations and deleted activities) is managed by the Export API in the one
+   environment that owns it: production, with `Export:Strava:ManageWebhookSubscription=true` (chart value
+   `module-export-api.strava.manageWebhookSubscription`). About 30 s after startup it checks Strava's subscription
+   (the app has at most one), creates it at `https://<RedirectUri host>/webhooks/strava/<WebhookVerifyToken>`
+   (`Export:Strava:WebhookBaseUrl` overrides the origin), or deletes one that points elsewhere and creates it here,
+   retrying with backoff; one replica does it (advisory lock). Leave it off everywhere else, or environments take
+   the subscription from each other. Without an owner, revocations are still noticed when a token refresh fails.
 
    The WebUI forwards `/webhooks/strava/{key}` to the Export API, which answers the check and ignores events whose
    key is not the verify token (Strava does not sign events, so the secret URL is what keeps forged ones out). Traces record the path as
    `/webhooks/strava/{key}`, the WebUI does not log the forwarded request and both hosts turn ASP.NET hosting diagnostics off
-   (request-start logs and the RequestPath log scope); keep gateway access logs off for this path too (or redact it). Optionally set the returned
-   `id` as `Export:Strava:WebhookSubscriptionId`.
+   (request-start logs and the RequestPath log scope); keep gateway access logs off for this path too (or redact it). `Export:Strava:WebhookSubscriptionId`
+   filters events by subscription only for a subscription made by hand; managed mode ignores it, since a replaced
+   subscription gets a new ID.
 
 Riders' Strava tokens are protected with a Data Protection key ring in the `export` schema, and that ring is
 encrypted with `Export:KeyRingKey` (32 random bytes in base64, `Export__KeyRingKey` in the Secret, chart value

@@ -44,7 +44,11 @@ public static class HostingExtensions
         builder.Services.AddScoped<ExportConnectionService>();
         builder.Services.AddScoped<ExportJobService>();
         builder.Services.AddScoped<StravaWebhookService>();
-        if (!openApiGeneration) builder.Services.AddHostedService<ExportUploadWorker>();
+        if (!openApiGeneration)
+        {
+            builder.Services.AddHostedService<ExportUploadWorker>();
+            builder.Services.AddHostedService<StravaSubscriptionWorker>();
+        }
         return builder;
     }
 }
