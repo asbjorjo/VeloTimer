@@ -1749,6 +1749,12 @@
   <data name="ExportActivityNameNoFacility" xml:space="preserve">
     <value>Track session</value>
   </data>
+  <data name="ExportActivityName_Skating" xml:space="preserve">
+    <value>Skating session at {0}</value>
+  </data>
+  <data name="ExportActivityNameNoFacility_Skating" xml:space="preserve">
+    <value>Skating session</value>
+  </data>
   <data name="ExportTimedBy" xml:space="preserve">
     <value>Timed by VeloTime</value>
   </data>

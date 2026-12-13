@@ -39,7 +39,7 @@ public sealed partial class WebUiBffTests
 
         var connection = Assert.Single(await browser.GetConnectionsAsync());
         Assert.Equal(ExportConnectionStatus.Connected, connection.Status);
-        Assert.Equal("https://www.strava.com/oauth/authorize?return=/profile?tab=linked",
+        Assert.Equal("https://www.strava.com/oauth/authorize?return=/me/account?tab=security",
             await browser.StartConnectAsync(ExportProviders.Strava, ExportRoutes.AccountPage));
         Assert.Equal(job.Id, (await browser.SendSessionAsync(ExportSession, new(ExportProviders.Strava, "Track session at Arena", "Timed by VeloTime"))).Id);
         Assert.Equal("Timed by VeloTime", sent!.Description);
@@ -58,11 +58,11 @@ public sealed partial class WebUiBffTests
 
     [Theory]
     [InlineData("/sessions/abc", "connected", "/sessions/abc?export=connected")]
-    [InlineData("/profile?tab=linked", "declined", "/profile?tab=linked&export=declined")]
-    [InlineData("//evil.example/", "connected", "/profile?tab=linked&export=connected")]
-    [InlineData("/\\evil.example/", "connected", "/profile?tab=linked&export=connected")]
-    [InlineData("https://evil.example/", "connected", "/profile?tab=linked&export=connected")]
-    [InlineData(null, "service_failed", "/profile?tab=linked&export=service_failed")]
+    [InlineData("/me/account?tab=security", "declined", "/me/account?tab=security&export=declined")]
+    [InlineData("//evil.example/", "connected", "/me/account?tab=security&export=connected")]
+    [InlineData("/\\evil.example/", "connected", "/me/account?tab=security&export=connected")]
+    [InlineData("https://evil.example/", "connected", "/me/account?tab=security&export=connected")]
+    [InlineData(null, "service_failed", "/me/account?tab=security&export=service_failed")]
     public void Export_CallbackReturnsOnlyToLocalPaths(string? returnPath, string result, string expected) =>
         Assert.Equal(expected, ExportEndpoints.WithResult(returnPath, result));
 

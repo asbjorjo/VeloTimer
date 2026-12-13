@@ -39,8 +39,8 @@ public static class ExportRoutes
     public const string Connections = "api/me/export/connections";
     /// <summary>Where the provider's consent page sends the browser back (registered as the Strava app's callback domain).</summary>
     public const string StravaCallback = "/export/strava/callback";
-    /// <summary>The account tab the connections live on.</summary>
-    public const string AccountPage = "/profile?tab=linked";
+    /// <summary>The account tab the connections live on, beside the linked sign-in accounts.</summary>
+    public static readonly string AccountPage = "/" + RiderRoutes.AccountTab("security").TrimStart('/');
     /// <summary>Query values the callback adds to the return path.</summary>
     public const string ResultQuery = "export";
 

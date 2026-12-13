@@ -52,7 +52,7 @@
                            UserAttributes="@(new Dictionary<string, object> { ["download"] = "" })">@L["SessionExportCsv"]</MudButton>
                 @if (_rider is null)
                 {
-                    <SessionExport SessionId="session.Id" Name="@ExportName()" Description="@ExportDescription(session)" />
+                    <SessionExport SessionId="session.Id" Name="@ExportName(session)" Description="@ExportDescription(session)" />
                 }
             </Actions>
         </PageHeader>
@@ -389,8 +389,14 @@
         await LoadAsync();
     }
 
-    /// <summary>The Strava activity title: where the session was ridden.</summary>
-    private string ExportName() => _facilityName.Length > 0 ? L["ExportActivityName", _facilityName] : L["ExportActivityNameNoFacility"];
+    /// <summary>The Strava activity title: the session's sport and where it was ridden.</summary>
+    private string ExportName(RiderSessionSummaryDTO session)
+    {
+        var suffix = SiteSport.Parse(session.Sport) is { } sport && SiteSport.IsSkating(sport) ? "_Skating" : "";
+        return _facilityName.Length > 0
+            ? L["ExportActivityName" + suffix, _facilityName]
+            : L["ExportActivityNameNoFacility" + suffix];
+    }
 
     /// <summary>The Strava activity description: the session's headline numbers in the rider's units.</summary>
     private string ExportDescription(RiderSessionSummaryDTO session)

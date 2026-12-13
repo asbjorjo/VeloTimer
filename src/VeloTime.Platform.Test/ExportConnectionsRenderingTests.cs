@@ -17,7 +17,7 @@ public sealed class ExportConnectionsRenderingTests
     [Fact]
     public async Task ShowsReconnectAndTheCallbackOutcome()
     {
-        var html = System.Net.WebUtility.HtmlDecode(await Render(ExportConnectionStatus.ReconnectNeeded, "/profile?tab=linked&export=scope_missing"));
+        var html = System.Net.WebUtility.HtmlDecode(await Render(ExportConnectionStatus.ReconnectNeeded, "/me/account?tab=security&export=scope_missing"));
 
         Assert.Contains("Send sessions to other services", html);
         Assert.Contains("Strava", html);
@@ -30,7 +30,7 @@ public sealed class ExportConnectionsRenderingTests
     [Fact]
     public async Task ShowsDisconnectWhileConnected()
     {
-        var html = System.Net.WebUtility.HtmlDecode(await Render(ExportConnectionStatus.Connected, "/profile?tab=linked&export=connected"));
+        var html = System.Net.WebUtility.HtmlDecode(await Render(ExportConnectionStatus.Connected, "/me/account?tab=security&export=connected"));
 
         Assert.Contains("data-testid=\"export-disconnect\"", html);
         Assert.Contains("Strava is connected", html);
@@ -40,7 +40,7 @@ public sealed class ExportConnectionsRenderingTests
     [Fact]
     public async Task RendersNothingWhenNoServiceIsSetUp()
     {
-        var html = await Render(null, "/profile?tab=linked");
+        var html = await Render(null, "/me/account?tab=security");
         Assert.DoesNotContain("export-connections", html);
     }
 
