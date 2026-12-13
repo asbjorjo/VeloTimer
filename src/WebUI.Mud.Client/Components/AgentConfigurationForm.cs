@@ -230,9 +230,10 @@ public sealed class AgentConfigurationForm
             {
                 // Rebuilt even when untouched: unchanged settings keep their saved JSON, and item settings the agent no
                 // longer reports are dropped (Timing would refuse them, with no field left to clear them).
-                // No records leaves the setting out, unless the saved version had an explicitly empty list.
-                if (field.Rows.Count == 0 && !(field.Loaded is { ValueKind: JsonValueKind.Array } empty && empty.GetArrayLength() == 0)) continue;
-                if (ParseRows(field) is { } rows) node = rows;
+                // No records leaves the setting out, unless the saved version had an explicit null or empty list.
+                if (field.Rows.Count == 0 && field.Loaded is { ValueKind: JsonValueKind.Null }) node = null;
+                else if (field.Rows.Count == 0 && !(field.Loaded is { ValueKind: JsonValueKind.Array } empty && empty.GetArrayLength() == 0)) continue;
+                else if (ParseRows(field) is { } rows) node = rows;
                 else continue;
             }
             else if (field.Loaded is { } loaded && field.EditedText == field.LoadedText) node = JsonNode.Parse(loaded.GetRawText());

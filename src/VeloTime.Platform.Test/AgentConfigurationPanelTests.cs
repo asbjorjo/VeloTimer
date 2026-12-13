@@ -436,6 +436,10 @@ public sealed class AgentConfigurationPanelTests
         // A saved empty list stays an empty list.
         var empty = AgentConfigurationForm.From(P3(), P3Version(2, new { sources = Array.Empty<object>() }));
         Assert.Equal("[]", empty.ToRequest(2)!.Values["p3"].GetProperty("sources").GetRawText());
+
+        // A saved null stays null.
+        var none = AgentConfigurationForm.From(P3(), P3Version(3, new { sources = (object?)null }));
+        Assert.Equal(JsonValueKind.Null, none.ToRequest(3)!.Values["p3"].GetProperty("sources").ValueKind);
     }
 
     [Fact]
