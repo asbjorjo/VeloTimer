@@ -38,7 +38,7 @@ Pieces and owners:
 
 | Piece | Where |
 | --- | --- |
-| Credential, Service Bus wiring, dead-letter monitor | VeloTimer `src/Module.Common/Azure`, Statistics processor |
+| Credential, Service Bus wiring, dead-letter monitor | VeloTimer `src/Module.Common/Azure`, every Service Bus host |
 | ServiceAccount, projected token, env | VeloTimer chart `azureIdentity` (library `_azureidentity.yaml`) |
 | Keycloak Kubernetes IdP and federated clients | velotime-infra `keycloak-admin-bootstrap` (`azure_federation.py`) |
 | Managed identity, federated credential, Service Bus roles, client/tenant IDs in Key Vault | velotime-infra `terraform/identity` |
@@ -51,13 +51,32 @@ Pieces and owners:
    Statistics processor, and the ExternalSecret adds `AzureIdentity__ClientId` / `AzureIdentity__TenantId`.
 4. Check the processor consumes and publishes, then remove `ConnectionStrings__MessageBus` from its Secret.
 
+### Every Service Bus host
+
+Each host has its own Keycloak client and managed identity, with only the roles it uses:
+
+| Host | ServiceAccount (chart) | Azure Service Bus role |
+| --- | --- | --- |
+| Statistics processor (and replay lane) | `<release>-module-statistics-processor` | Data Receiver, Data Sender |
+| Timing processor (and replay lane) | `<release>-module-timing-processor` | Data Owner (the agent subscription reconciler manages subscriptions) |
+| Timing API | `<release>-module-timing-api` | Data Sender |
+| Facilities API | `<release>-module-facilities-api` | Data Sender |
+| Topology job (hook) | `<release>-messagebus-topology` (`messageBusTopology.azureIdentity`) | Data Owner |
+
+A host's identity also stands in for its `ConnectionStrings:MessageBusManagement` (Timing processor reconciler,
+topology job), so the role decides what it may manage. The Timing API keeps the `agent-token-send` /
+`agent-token-listen` SAS rule connection strings: it signs agents' SAS tokens with them. The topology job's
+ServiceAccount is a Helm hook (weight -30) because the job runs before the release's own resources; with the identity
+on, its management connection string key is optional and `AzureIdentity__ClientId` / `AzureIdentity__TenantId` come
+from the same Secret unless set as values. Roll out in the same order as above: Terraform, Keycloak clients and
+Secrets first, then the Helm values, then drop the SAS strings.
+
 Keycloak refuses every bad assertion with `invalid_client`; its `CLIENT_LOGIN_ERROR` event (Keycloak log) gives the
 reason (audience, subject, keys). Entra refusals show up as `AADSTS700211`/`AADSTS700213` in the processor log.
 
 ## Next
 
-- Other Service Bus hosts (Timing processor/API, Facilities API, topology job with Data Owner) once development has
-  run a while. Agents outside the cluster keep SAS tokens; the Timing API still needs the `agent-token-*` keys.
+- Production, once development has run a while without SAS strings. Agents outside the cluster keep SAS tokens.
 - Go tools (external-dns, cert-manager) read `AZURE_FEDERATED_TOKEN_FILE`; they need a sidecar that writes the
   Keycloak token there. External Secrets stays on its own credential: Keycloak's database password comes through it.
 - Ask UpCloud for a public or configurable service account issuer; if that ships, native Workload Identity replaces

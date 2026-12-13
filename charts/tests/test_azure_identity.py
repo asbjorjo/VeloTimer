@@ -70,6 +70,58 @@ class AzureIdentityTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "keycloakClientId"):
             render(ENABLED[0], ENABLED[1])
 
+    def test_timing_and_facilities_services_get_their_own_service_accounts(self):
+        for chart in ("module-timing-processor", "module-timing-api", "module-facilities-api"):
+            with self.subTest(chart=chart):
+                name = f"topology-test-{chart}"
+                documents = render(
+                    ENABLED[0],
+                    f"{chart}.azureIdentity.enabled=true",
+                    f"{chart}.azureIdentity.keycloakClientId=velotime.azure.{chart[len('module-'):]}",
+                    f"{chart}.azureIdentity.serviceBusNamespace=velotime-test.servicebus.windows.net",
+                )
+                self.assertIn(name, by_kind(documents, "ServiceAccount"))
+                deployments = {k: v for k, v in by_kind(documents, "Deployment").items() if k.startswith(name)}
+                self.assertTrue(deployments)
+                for deployment_name, deployment in deployments.items():
+                    spec = deployment["spec"]["template"]["spec"]
+                    self.assertEqual(name, spec["serviceAccountName"], deployment_name)
+                    self.assertEqual("velotime-test.servicebus.windows.net",
+                                     env(deployment)["MessageBus__FullyQualifiedNamespace"], deployment_name)
+
+    def test_topology_job_uses_a_hook_service_account_and_keeps_the_secret_optional(self):
+        topology = "topology-test-messagebus-topology"
+        plain = by_kind(render(), "Job")[topology]
+        secret_ref = plain["spec"]["template"]["spec"]["containers"][0]["env"][1]["valueFrom"]["secretKeyRef"]
+        self.assertNotIn("optional", secret_ref)
+        self.assertNotIn(topology, by_kind(render(), "ServiceAccount"))
+
+        documents = render(
+            ENABLED[0],
+            "messageBusTopology.azureIdentity.enabled=true",
+            "messageBusTopology.azureIdentity.keycloakClientId=velotime.azure.messagebus-topology",
+            "messageBusTopology.azureIdentity.serviceBusNamespace=velotime-test.servicebus.windows.net",
+            "messageBusTopology.azureIdentity.tenantId=tenant",
+        )
+        account = by_kind(documents, "ServiceAccount")[topology]
+        # Hooks run before release resources, so the account must be a hook that sorts before the Job.
+        self.assertEqual("pre-install,pre-upgrade", account["metadata"]["annotations"]["helm.sh/hook"])
+        job = by_kind(documents, "Job")[topology]
+        self.assertLess(int(account["metadata"]["annotations"]["helm.sh/hook-weight"]),
+                        int(job["metadata"]["annotations"]["helm.sh/hook-weight"]))
+        spec = job["spec"]["template"]["spec"]
+        self.assertEqual(topology, spec["serviceAccountName"])
+        container = spec["containers"][0]
+        entries = {e["name"]: e for e in container["env"]}
+        self.assertTrue(entries["ConnectionStrings__MessageBusManagement"]["valueFrom"]["secretKeyRef"]["optional"])
+        self.assertEqual("velotime.azure.messagebus-topology", entries["AzureIdentity__KeycloakClientId"]["value"])
+        self.assertEqual("https://auth.example.test/realms/velotime", entries["ConnectionStrings__keycloak"]["value"])
+        self.assertEqual("tenant", entries["AzureIdentity__TenantId"]["value"])
+        # The managed identity's client ID is not in values, so it comes from the job's Secret.
+        self.assertEqual("AzureIdentity__ClientId", entries["AzureIdentity__ClientId"]["valueFrom"]["secretKeyRef"]["key"])
+        token = next(v for v in spec["volumes"] if v["name"] == "azure-identity")["projected"]["sources"][0]
+        self.assertEqual("https://auth.example.test/realms/velotime", token["serviceAccountToken"]["audience"])
+
 
 if __name__ == "__main__":
     unittest.main()

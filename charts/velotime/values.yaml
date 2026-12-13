@@ -56,6 +56,18 @@ messageBusTopology:
   existingSecret:
     name: velotime-messagebus-management
     key: ConnectionStrings__MessageBusManagement
+  # Keycloak-brokered Azure identity (docs/azure-workload-identity-plan.md) with Azure Service Bus Data Owner on the
+  # namespace. When enabled, the Secret's connection string key becomes optional and the job uses the identity; the
+  # managed identity's clientId and tenantId come from here or from AzureIdentity__ClientId / AzureIdentity__TenantId
+  # in existingSecret. The hook ServiceAccount (serviceAccountName, default <release>-messagebus-topology) is the one
+  # the Keycloak client is bound to.
+  azureIdentity:
+    enabled: false
+    keycloakClientId: ""
+    serviceBusNamespace: ""
+    clientId: ""
+    tenantId: ""
+    serviceAccountName: ""
   backoffLimit: 1
   activeDeadlineSeconds: 300
   image:

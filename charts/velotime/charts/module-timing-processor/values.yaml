@@ -1,5 +1,14 @@
 module: timing
 existingSecret: ""
+# Keycloak-brokered Azure identity for Service Bus (VeloTimer docs/azure-workload-identity-plan.md). Off keeps
+# ConnectionStrings__MessageBus.
+azureIdentity:
+  enabled: false
+  keycloakClientId: ""
+  # e.g. velotime-development.servicebus.windows.net
+  serviceBusNamespace: ""
+  clientId: ""
+  tenantId: ""
 # Service Bus session consumer. Empty leaves the app default (MaxConcurrentSessions 32).
 messaging:
   consumer:

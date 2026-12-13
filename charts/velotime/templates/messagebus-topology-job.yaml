@@ -11,6 +11,27 @@
   {{- $prefix = printf "%s-%s" ($prefix | trunc 31 | trimSuffix "-") ($prefix | sha256sum | trunc 8) -}}
 {{- end -}}
 {{- $name := printf "%s-messagebus-topology" $prefix }}
+{{- /* The azureIdentity helpers read .Values.azureIdentity and .Values.global; give them the job's settings. */ -}}
+{{- $identity := $settings.azureIdentity | default dict -}}
+{{- $identityContext := dict "Values" (dict "azureIdentity" $identity "global" .Values.global) -}}
+{{- $serviceAccountName := $identity.serviceAccountName | default $name -}}
+{{- $useIdentity := include "velotime.azureIdentity.enabled" $identityContext -}}
+{{- if $useIdentity }}
+---
+# Hook resources run before the release's own, so the job's ServiceAccount is a hook too, kept between upgrades.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $serviceAccountName }}
+  labels:
+    {{- include "velotime.labels" $root | nindent 4 }}
+    velotime.io/messagebus-topology: "true"
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-30"
+    helm.sh/hook-delete-policy: before-hook-creation
+automountServiceAccountToken: false
+{{- end }}
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -49,6 +70,9 @@ spec:
         velotime.io/messagebus-topology: "true"
     spec:
       restartPolicy: Never
+      {{- if $useIdentity }}
+      serviceAccountName: {{ $serviceAccountName }}
+      {{- end }}
       {{- with $root.Values.global.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -65,6 +89,24 @@ spec:
                 secretKeyRef:
                   name: {{ $secretName | quote }}
                   key: {{ $secretKey | quote }}
+                  {{- if $useIdentity }}
+                  optional: true
+                  {{- end }}
+            {{- if $useIdentity }}
+            {{- include "velotime.azureIdentity.env" $identityContext | trim | nindent 12 }}
+            {{- /* Not set in values: from the Secret, as the services read them through envFrom. */ -}}
+            {{- range $key, $value := dict "ClientId" $identity.clientId "TenantId" $identity.tenantId }}
+            {{- if not $value }}
+            - name: AzureIdentity__{{ $key }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName | quote }}
+                  key: AzureIdentity__{{ $key }}
+            {{- end }}
+            {{- end }}
+            - name: ConnectionStrings__keycloak
+              value: {{ include "velotime.azureIdentity.audience" $identityContext | quote }}
+            {{- end }}
             {{- with include "velotime.logLevelEnv" $root }}
             {{- . | trim | nindent 12 }}
             {{- end }}
@@ -72,6 +114,9 @@ spec:
             - name: topology
               mountPath: /config
               readOnly: true
+            {{- if $useIdentity }}
+            {{- include "velotime.azureIdentity.volumeMounts" $identityContext | trim | nindent 12 }}
+            {{- end }}
           resources:
             requests:
               memory: 128Mi
@@ -81,4 +126,7 @@ spec:
         - name: topology
           configMap:
             name: {{ $name }}
+        {{- if $useIdentity }}
+        {{- include "velotime.azureIdentity.volumes" $identityContext | trim | nindent 8 }}
+        {{- end }}
 {{- end -}}
