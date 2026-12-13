@@ -1,0 +1,155 @@
+# Track layouts on a map
+
+Owner request (2026-12-13): a facility's track layouts can carry a geographic outline, so the facility and its layouts
+show on a map, and session exports (FIT/TCX downloads and Strava upload, [session-export-plan.md](session-export-plan.md))
+use the same coordinates to give the activity a GPS track along the layout.
+
+Status: plan only; open questions for the owner are at the end. Nothing here changes statistics: the outline is
+presentation and export data, and the layout's segment lengths stay the only source of distances.
+
+## Summary
+
+- **A layout gets an outline**: one line of coordinates along the measurement line, in riding direction, starting at
+  the lap line (the start of the layout's first segment). It is stored on the layout, not on a dated revision, and
+  editing it never triggers a recompute.
+- **Course points are placed on the outline from the segment lengths**: the outline's drawn length is scaled to the
+  layout's lap length, so a point 125 m into a 250 m layout sits halfway along the line. No separate pinning of points.
+- **The facility gets a location** (latitude, longitude) for its map pin, filled from the first outline's centre and
+  editable.
+- **Admins enter the outline on a map** in the layout editor: an oval generator for velodromes and skating ovals
+  (place, turn, size from the layout length), free drawing for other circuits, and GPX/GeoJSON import.
+- **Map**: MapLibre GL JS with OpenFreeMap vector tiles (no API key, no usage cap, OSM data), vendored into WebUI.
+- **Export**: each passing is placed on the outline, and records are written every second between passings at the
+  sample's constant speed. FIT and TCX get positions; Strava uploads with positions drop `trainer=1`, because that flag
+  hides the map. Sessions whose layout has no outline export exactly as today.
+
+## What exists today
+
+- `CourseLayout` (identity) has dated `CourseLayoutRevision`s with ordered `CourseSegment`s (start and end
+  `CoursePoint`, `Length` in metres) and dated `FacilityLayoutAssignment`s. `Facility` has name, time zone, opening date
+  and sports. Nothing has coordinates.
+- The admin layout editor (`/admin/facilities/{id}/layouts/{layoutId}`) shows a schematic `TrackDiagram` (an SVG oval
+  with one arc per segment). There is no map library in WebUI.
+- Statistics `Sample` rows carry `CoursePointStartId`, `CoursePointEndId`, `CourseLayoutId`, `Distance` and
+  `ClosedLoopDistanceMetres`; the samples DTO used by export (`RiderSessionSampleDTO`) exposes only times, distance,
+  speed and the lap length.
+- Export builds one `ExportActivity` (records per passing with cumulative distance and speed, laps, pauses) and writes
+  FIT, TCX and the Strava upload from it. The Strava upload always sends `trainer=1`.
+
+## Data model (Facilities)
+
+| Change | Notes |
+| --- | --- |
+| `course_layout.outline` (jsonb, nullable) | `[[lon, lat], ...]` WGS84, 3 to 2000 vertices, in riding direction, first vertex at the lap line. A closed layout (last segment ends where the first starts) is closed implicitly: the last vertex joins the first. An open layout (point to point) is drawn start to finish. |
+| `course_layout.outline_source` (text, nullable) | `Oval` with its parameters (centre, heading, straight length, bend radius) so the oval editor can reopen it, or `Drawn` / `Imported`. Stored as jsonb next to the line. |
+| `facility.latitude`, `facility.longitude` (double, nullable) | Map pin. Set from the first saved outline's centroid when empty; the admin can move it. |
+
+No PostGIS: nothing queries by location, and a jsonb line keeps the model portable (SQLite test hosts included).
+Validation: coordinates in range, no zero-length line, and the outline's length within 25% of the layout's lap length
+(a warning in the editor above 5%, because the line is scaled anyway).
+
+The outline is not dated. A layout's revisions change segment lengths and points, not where the track is; scaling to
+the revision's lap length keeps old and new revisions on the same line. A layout that physically moves is a new
+layout.
+
+## Placing points on the outline
+
+For a layout revision with lap length `L` (sum of segment lengths) and an outline of drawn length `D`:
+
+- A course point's position along the line is its cumulative distance from the lap line times `D / L`.
+- A distance `d` from course point `p` maps to the line at `(pos(p) + d) mod L`, scaled. Positions between vertices
+  are linear interpolation along the polyline (great-circle distances via haversine; at track scale a local planar
+  projection gives the same answer).
+- When a course point appears more than once in the layout, the first appearance wins, as in `TrackDiagram`.
+
+This lives in one shared helper in `Module.Facilities.Interface` (`LayoutGeometry`), used by the WebUI editor preview,
+the map views and export, so all of them agree.
+
+## API (Facilities)
+
+- `CourseLayoutDTO` and the course history (`FacilityCourseHistoryDTO` layouts) gain `outline` (nullable list of
+  `[lon, lat]`).
+- `PUT /api/facilities/admin/layouts/{id}/outline` (body: outline, source; `facility.manage`): sets or clears the
+  outline. No revision, no event, no recompute. Statistics and Export read outlines through the course history they
+  already cache.
+- `FacilityDTO` gains `latitude` and `longitude`; the facility update accepts them.
+- Updated contract: `api/facility-layout-outline-contract.md`, regenerated `api/VeloTime.Module.Facilities.Api.json`.
+
+## Editing on a map (WebUI admin)
+
+The layout editor gets a **Map** section next to the segment table and schematic diagram:
+
+1. **Oval (default for track cycling and skating)**: click the map to place the centre, drag a handle to turn it so
+   the straights follow the building, and set the bend radius; the straights follow from the lap length. Defaults per
+   sport (250 m velodrome: bends of about 25 m radius; 400 m skating oval: about 26 m; 111.12 m short track: 8 m) are
+   starting values to adjust, not standards we claim. A second handle drags the lap line around the oval.
+2. **Draw**: click vertices along the circuit, drag to adjust, for road circuits, BMX and anything not oval.
+3. **Import**: a GPX track or GeoJSON LineString, for example a GPS recording of an outdoor circuit; trimmed to one lap
+   by picking the lap line.
+
+The map shows the outline coloured per segment (same palette as `TrackDiagram`), course points as markers (filled when
+timed), the lap line and riding direction arrows, and the drawn-length vs lap-length check. Indoor tracks are under a
+roof, so the basemap shows the building rather than the track; the oval generator is the main tool there.
+
+Map library choice:
+
+| Option | For | Against |
+| --- | --- | --- |
+| **MapLibre GL JS + OpenFreeMap** (recommended) | Vector tiles, sharp at the zoom a track needs, dark style for the dark theme, no key or quota, self-hostable later | ~800 KB JS, WebGL |
+| Leaflet 1.9 + OSM raster tiles | Small, simple | OSM tile policy limits heavy use; Leaflet 2.0 is still beta (ESM rewrite) |
+| Satellite imagery (Esri, Kartverket) | Helps outdoor circuits | Terms or keys per provider; indoor tracks show only a roof |
+
+The library is vendored into `WebUI.Mud/wwwroot/lib/maplibre` (no npm build in WebUI today) and loaded only on pages
+with a map, through a small JS interop module (`trackmap.js`) with a `TrackMap` Razor component.
+
+## Showing the map (WebUI)
+
+- **Admin**: the layout editor (above), and a small map on the facility details page.
+- **Public**: a facility card with a map (pin, active layout's outline) where facility info is shown, and a
+  `/facilities` page with all visible facilities on one map (hidden facilities follow subscription gating).
+- **Rider session page**: the outline with the session's laps is a natural later addition (for example coloured by
+  speed); not in this plan unless the owner wants it.
+
+## Export with positions (Module.Export)
+
+- `RiderSessionSampleDTO` gains `coursePointStartId`, `coursePointEndId` and `courseLayoutId` (Statistics already stores
+  them). Export reads the facility's course history (Facilities client, cached) for outlines and revision lengths.
+- `ExportRecord` gains optional `Latitude`/`Longitude`. The builder writes, per moving sample, records every second from
+  the start point at the sample's constant speed, plus one at each passing (so laps and speeds stay exact). The
+  cumulative distance field stays the sample distance, not the GPS length.
+- Pauses (track exits) get no positions; the timer stop/start events stay as today.
+- A session gets positions only when every moving sample resolves to an outline; otherwise none (no half-mapped
+  tracks).
+- FIT: `position_lat`/`position_long` in semicircles on record messages, start position on the lap and session
+  messages. TCX: `Position` on each `Trackpoint`. Size: a three-hour session is about 11,000 records, well under
+  Strava's limits.
+- Strava: with positions, upload without `trainer=1` (it hides the map, per Strava's indoor activity docs and API
+  community reports); without, keep `trainer=1`. FIT sub-sport stays track cycling (not indoor or virtual). Strava may
+  recompute distance from GPS for rides; the line is scaled to the layout length so both agree within metres, which we
+  check on dev before release.
+- Privacy: the position is the facility's, which the activity name already gives. Strava privacy zones still apply.
+
+## Phases
+
+1. **Model and API**: outline and facility location columns, migration, `LayoutGeometry` helper with tests, outline
+   PUT, DTOs, contract. No UI.
+2. **Admin map editor**: vendored MapLibre, `TrackMap` component, oval generator, drawing, import, facility pin.
+   Screenshots for review.
+3. **Public map**: facility card map and `/facilities` map page.
+4. **Export positions**: samples DTO fields, builder interpolation, FIT/TCX positions, Strava `trainer` switch,
+   verification upload on dev.
+
+Phase 4 depends on 1 only, so it can run beside 2 and 3 once outlines can be set through the API.
+
+## Open questions for the owner
+
+1. **Oval generator as the main editor**: is an oval placed and turned on the map good enough for Sola Arena, with free
+   drawing and GPX import for other shapes? (Recommended.)
+2. **Map library and tiles**: MapLibre with OpenFreeMap, no satellite layer for now? (Recommended.)
+3. **Undated outline**: keep it on the layout identity, not on dated revisions? (Recommended.)
+4. **Facility pin**: explicit latitude/longitude on the facility, filled from the outline? Or derive it from the active
+   layout and store nothing?
+5. **Public map**: facility card plus a `/facilities` map page, or admin only for now?
+6. **Export default**: positions on for everyone when the layout has an outline, or a rider setting (default on/off)?
+7. **Strava**: drop `trainer=1` when positions are present so the map shows? (Recommended; Strava then treats it as an
+   outdoor-style ride.)
