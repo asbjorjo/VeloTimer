@@ -35,11 +35,13 @@ public sealed class ExportConnectionService(
     IOptions<StravaOptions> options,
     IDataProtectionProvider protection,
     TimeProvider time,
+    StravaRateLimit rateLimit,
     ILogger<ExportConnectionService> logger)
 {
     public static readonly TimeSpan StateLifetime = TimeSpan.FromMinutes(10);
     /// <summary>Refresh when the access token has less than this left.</summary>
     public static readonly TimeSpan RefreshMargin = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan RevokeCheckInterval = TimeSpan.FromMinutes(10);
 
     private readonly ITimeLimitedDataProtector state = protection.CreateProtector("VeloTime.Export.OAuthState.v1").ToTimeLimitedDataProtector();
     private readonly IDataProtector tokens = protection.CreateProtector("VeloTime.Export.Tokens.v1");
@@ -200,10 +202,16 @@ public sealed class ExportConnectionService(
     /// </summary>
     public async Task<bool> ConfirmRevokedAsync(ExportConnection connection, CancellationToken cancellationToken)
     {
+        // Revoke events are anonymous: at most one check per connection per RevokeCheckInterval, and none while
+        // Strava's limit is paused, so forged events can't keep the grant locked or use up the quota.
+        var now = time.GetUtcNow().UtcDateTime;
+        if (rateLimit.Paused || connection.RevokeCheckedAt is { } checkedAt && now - checkedAt < RevokeCheckInterval) return false;
+        connection.RevokeCheckedAt = now;
+        await storage.SaveChangesAsync(cancellationToken);
         try
         {
             var refreshed = await strava.RefreshAsync(tokens.Unprotect(connection.RefreshTokenProtected), cancellationToken);
-            Store(connection, refreshed, time.GetUtcNow().UtcDateTime);
+            Store(connection, refreshed, now);
             await storage.SaveChangesAsync(cancellationToken);
             return false;
         }

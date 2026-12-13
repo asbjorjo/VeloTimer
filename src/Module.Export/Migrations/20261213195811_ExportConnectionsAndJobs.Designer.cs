@@ -12,7 +12,7 @@ using VeloTime.Module.Export.Storage;
 namespace VeloTime.Module.Export.Migrations
 {
     [DbContext(typeof(ExportDbContext))]
-    [Migration("20261213185610_ExportConnectionsAndJobs")]
+    [Migration("20261213195811_ExportConnectionsAndJobs")]
     partial class ExportConnectionsAndJobs
     {
         /// <inheritdoc />
@@ -83,6 +83,10 @@ namespace VeloTime.Module.Export.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("remote_account_id");
+
+                    b.Property<DateTime?>("RevokeCheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoke_checked_at");
 
                     b.Property<string>("Scopes")
                         .IsRequired()

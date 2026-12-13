@@ -125,7 +125,7 @@ public sealed class ExportUploadWorker(IServiceScopeFactory scopes, StravaRateLi
                 Finish(job, ExportJobStatus.Failed, "Strava did not accept the file.", now);
             }
             catch (Exception exception) when (exception is StravaException or HttpRequestException or ExecutionRejectedException
-                or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+                or System.Text.Json.JsonException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
             {
                 job.Attempts++;
                 if (job.Attempts >= MaximumAttempts) Finish(job, ExportJobStatus.Failed, "Strava could not be reached. Try again later.", now);

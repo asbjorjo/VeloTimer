@@ -81,6 +81,10 @@ namespace VeloTime.Module.Export.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("remote_account_id");
 
+                    b.Property<DateTime?>("RevokeCheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoke_checked_at");
+
                     b.Property<string>("Scopes")
                         .IsRequired()
                         .HasMaxLength(200)

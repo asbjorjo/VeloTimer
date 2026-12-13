@@ -338,6 +338,23 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
     }
 
     [PostgresFact]
+    public async Task A_malformed_strava_answer_counts_as_a_failed_attempt()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports", Export());
+        factory.Strava.Reply(HttpStatusCode.Created, "not json");
+
+        Assert.True(await factory.RunWorkerAsync());
+
+        await using var db = factory.Db();
+        var job = await db.Jobs.SingleAsync();
+        Assert.Equal(ExportJobStatus.Queued, job.Status);
+        Assert.Equal(1, job.Attempts);
+        Assert.True(job.NextAttemptAt > factory.Time.Now.UtcDateTime);
+    }
+
+    [PostgresFact]
     public async Task Concurrent_requests_queue_one_export()
     {
         using var client = factory.Rider(RiderId);
@@ -404,6 +421,13 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
         await using (var kept = factory.Db())
             Assert.Single(await kept.Connections.ToListAsync());
 
+        // Checks are throttled per connection: a second event within ten minutes asks Strava nothing.
+        var calls = factory.Strava.Requests.Count;
+        using (var repeated = await anonymous.PostAsJsonAsync("/api/export/webhooks/strava", revoke))
+            Assert.Equal(HttpStatusCode.OK, repeated.StatusCode);
+        Assert.Equal(calls, factory.Strava.Requests.Count);
+
+        factory.Time.Advance(ExportConnectionService.RevokeCheckInterval);
         factory.Strava.Reply(HttpStatusCode.BadRequest, """{"message":"Bad Request","errors":[{"resource":"RefreshToken","field":"refresh_token","code":"invalid"}]}""");
         using var revoked = await anonymous.PostAsJsonAsync("/api/export/webhooks/strava", revoke);
         Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);

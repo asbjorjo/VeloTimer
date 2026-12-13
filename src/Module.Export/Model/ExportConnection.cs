@@ -20,4 +20,6 @@ public class ExportConnection
     public ExportConnectionStatus Status { get; set; } = ExportConnectionStatus.Connected;
     public DateTime ConnectedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+    /// <summary>When an (unsigned) revoke event was last checked with Strava; such checks are throttled.</summary>
+    public DateTime? RevokeCheckedAt { get; set; }
 }

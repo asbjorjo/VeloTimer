@@ -46,7 +46,8 @@ public sealed class StravaWebhookService(ExportDbContext storage, ExportConnecti
             {
                 // Same lock as reconnect and the worker; a rider who reconnected another athlete meanwhile keeps the new grant.
                 await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
-                if (await connections.LockAsync(user, ExportProviders.Strava, skipLocked: false, cancellationToken) is { } connection
+                // Skip a connection someone else holds: the worker or a reconnect will find out about a real revoke.
+                if (await connections.LockAsync(user, ExportProviders.Strava, skipLocked: true, cancellationToken) is { } connection
                     && connection.RemoteAccountId == athlete
                     && await connections.ConfirmRevokedAsync(connection, cancellationToken))
                     await connections.RemoveAsync(connection, "Strava access was revoked.", cancellationToken);
