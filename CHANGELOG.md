@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.9.0-alpha.7"></a>
+## [2.9.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.7) (2026-12-13)
+
+### Features
+
+* **export:** create the Strava push subscription in the owning environment ([#447](https://www.github.com/asbjorjo/VeloTimer/issues/447)) ([2753aef](https://www.github.com/asbjorjo/VeloTimer/commit/2753aeff39cb3e38ff1429c3df358bea2a55f8a2))
+
 <a name="2.9.0-alpha.6"></a>
 ## [2.9.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.6) (2026-12-13)
 
