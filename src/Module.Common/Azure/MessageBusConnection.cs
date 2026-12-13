@@ -14,13 +14,16 @@ public sealed class MessageBusConnection
 {
     public const string NamespaceKey = "MessageBus:FullyQualifiedNamespace";
 
-    private MessageBusConnection(string? connectionString, string? fullyQualifiedNamespace, TokenCredential? credential)
+    private MessageBusConnection(string connectionName, string? connectionString, string? fullyQualifiedNamespace, TokenCredential? credential)
     {
+        ConnectionName = connectionName;
         ConnectionString = connectionString;
         FullyQualifiedNamespace = fullyQualifiedNamespace;
         Credential = credential;
     }
 
+    /// <summary>The <c>ConnectionStrings</c> entry used when no identity is configured.</summary>
+    public string ConnectionName { get; }
     public string? ConnectionString { get; }
     public string? FullyQualifiedNamespace { get; }
     public TokenCredential? Credential { get; }
@@ -34,25 +37,30 @@ public sealed class MessageBusConnection
     /// </summary>
     public string? SettingsValue => UsesIdentity ? FullyQualifiedNamespace : ConnectionString;
 
+    /// <summary>
+    /// The connection for <paramref name="connectionName"/>. The identity is the host's own, whichever connection name
+    /// is asked for, so a host that also needs Manage rights (<c>MessageBusManagement</c>) gets them from its
+    /// identity's role (Azure Service Bus Data Owner) instead of a second connection string.
+    /// </summary>
     public static MessageBusConnection From(IConfiguration configuration, string connectionName = "MessageBus")
     {
         var connectionString = configuration.GetConnectionString(connectionName);
         var fullyQualifiedNamespace = configuration[NamespaceKey];
         if (!string.IsNullOrWhiteSpace(fullyQualifiedNamespace) && AzureFederatedIdentity.CreateCredential(configuration) is { } credential)
         {
-            return new MessageBusConnection(connectionString, fullyQualifiedNamespace.Trim(), credential);
+            return new MessageBusConnection(connectionName, connectionString, fullyQualifiedNamespace.Trim(), credential);
         }
 
-        return new MessageBusConnection(connectionString, null, null);
+        return new MessageBusConnection(connectionName, connectionString, null, null);
     }
 
     public ServiceBusClient CreateClient(ServiceBusClientOptions? options = null) => UsesIdentity
         ? new ServiceBusClient(FullyQualifiedNamespace, Credential, options ?? new ServiceBusClientOptions())
-        : new ServiceBusClient(ConnectionString ?? throw new InvalidOperationException("ConnectionStrings:MessageBus is not set."), options ?? new ServiceBusClientOptions());
+        : new ServiceBusClient(ConnectionString ?? throw new InvalidOperationException($"ConnectionStrings:{ConnectionName} is not set."), options ?? new ServiceBusClientOptions());
 
     public ServiceBusAdministrationClient CreateAdministrationClient() => UsesIdentity
         ? new ServiceBusAdministrationClient(FullyQualifiedNamespace, Credential)
-        : new ServiceBusAdministrationClient(ConnectionString ?? throw new InvalidOperationException("ConnectionStrings:MessageBus is not set."));
+        : new ServiceBusAdministrationClient(ConnectionString ?? throw new InvalidOperationException($"ConnectionStrings:{ConnectionName} is not set."));
 }
 
 /// <summary>SlimMessageBus wiring for <see cref="MessageBusConnection"/>.</summary>
