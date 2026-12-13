@@ -130,7 +130,10 @@ public sealed class FacilitiesApiFactory : WebApplicationFactory<Program>
                 await create.ExecuteNonQueryAsync();
             postgresTestConnectionString = new NpgsqlConnectionStringBuilder(postgresAdminConnectionString)
             {
-                Database = postgresTestDatabase
+                Database = postgresTestDatabase,
+                // With the NetTopologySuite plugin EF opens connections from a data source, which hides the password
+                // from Database.GetConnectionString(); tests that open side connections from it need it kept.
+                PersistSecurityInfo = true
             }.ConnectionString;
         }
 
