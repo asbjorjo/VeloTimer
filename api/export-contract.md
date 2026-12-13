@@ -18,8 +18,8 @@ connected account. A token without a user id gets 403.
 | `DELETE /api/export/me/connections/{provider}` | user | 204 after revoking the grant at the service (best effort), deleting the tokens and failing waiting exports; 404 when not connected |
 | `POST /api/export/me/sessions/{sessionId}/exports` | user | 202 `ExportJobDTO`; body `QueueSessionExportRequest(provider, format, file, name, description?, contentHash)`. Format `fit`, file at most 10 MB, name at most 255 characters, description at most 2,000. 409 `not_connected`, 409 `already_exported` (a job is queued, processing, done or a duplicate), 400 `invalid` |
 | `GET /api/export/me/sessions/{sessionId}/exports` | user | `ExportJobDTO[]` newest first, at most 20: `status` (`queued`, `processing`, `done`, `duplicate`, `failed`, `deleted`), `remoteUrl` for `done` and `duplicate`, `error` for `failed`. `Cache-Control: no-store` |
-| `GET /api/export/webhooks/strava` | anonymous | `{"hub.challenge": …}` when `hub.mode=subscribe` and `hub.verify_token` matches; 403 otherwise |
-| `POST /api/export/webhooks/strava` | anonymous | 200 for every event. `athlete` with `updates.authorized=false` removes the athlete's connection; `activity` `delete` marks the matching job `deleted`. Nothing else changes, so an unsigned event can only remove data |
+| `GET /api/export/webhooks/strava/{key}` | anonymous | `{"hub.challenge": …}` when `hub.mode=subscribe` and `hub.verify_token` matches; 403 otherwise |
+| `POST /api/export/webhooks/strava/{key}` | anonymous, `{key}` = webhook verify token (404 otherwise) | 200 for every event. `athlete` with `updates.authorized=false` removes the athlete's connection; `activity` `delete` marks the matching job `deleted`. Nothing else changes, so an unsigned event can only remove data |
 
 Problems use `ProblemDetails` with a `code` extension. The WebUI BFF keeps the code (`ExportFailure.Code`).
 
@@ -31,7 +31,7 @@ Problems use `ProblemDetails` with a `code` extension. The WebUI BFF keeps the c
 | `POST /api/me/sessions/{id}/exports` | cookie, antiforgery | Body `SendSessionRequest(provider, name, description?)`; the BFF builds the FIT file from the rider's own session |
 | `GET /api/me/sessions/{id}/exports` | cookie | Job status for the session page |
 | `GET /export/strava/callback` | cookie | Strava's redirect URI: completes the connection and redirects to the local return path with `?export=connected` or the problem code |
-| `GET`/`POST /webhooks/strava` | anonymous | Strava's push subscription callback, forwarded unchanged to the Export API (bodies over 16 KB are refused) |
+| `GET`/`POST /webhooks/strava/{key}` | anonymous | Strava's push subscription callback, forwarded unchanged to the Export API (bodies over 16 KB are refused) |
 
 ## Upload worker
 

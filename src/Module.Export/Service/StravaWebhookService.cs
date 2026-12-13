@@ -25,6 +25,12 @@ public sealed record StravaWebhookEvent(
 public sealed class StravaWebhookService(ExportDbContext storage, ExportConnectionService connections, IOptions<StravaOptions> options,
     TimeProvider time)
 {
+    /// <summary>Whether the callback URL's key is the webhook verify token (compared in constant time).</summary>
+    public bool Accepts(string? key) =>
+        !string.IsNullOrEmpty(options.Value.WebhookVerifyToken) && key is not null
+        && System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+            System.Text.Encoding.UTF8.GetBytes(key), System.Text.Encoding.UTF8.GetBytes(options.Value.WebhookVerifyToken));
+
     public string? Verify(string? mode, string? verifyToken, string? challenge) =>
         mode == "subscribe" && !string.IsNullOrEmpty(options.Value.WebhookVerifyToken) && verifyToken == options.Value.WebhookVerifyToken
             && !string.IsNullOrEmpty(challenge)

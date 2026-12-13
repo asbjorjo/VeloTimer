@@ -469,10 +469,12 @@ Strava is offered only when `Export:Strava:ClientId`, `ClientSecret` and `Redire
    ```bash
    curl -X POST https://www.strava.com/api/v3/push_subscriptions \
      -F client_id=<client id> -F client_secret=<client secret> \
-     -F callback_url=https://<host>/webhooks/strava -F verify_token=<Export:Strava:WebhookVerifyToken>
+     -F callback_url=https://<host>/webhooks/strava/<Export:Strava:WebhookVerifyToken> \
+     -F verify_token=<Export:Strava:WebhookVerifyToken>
    ```
 
-   The WebUI forwards `/webhooks/strava` to the Export API, which answers the check. Optionally set the returned
+   The WebUI forwards `/webhooks/strava/{key}` to the Export API, which answers the check and ignores events whose
+   key is not the verify token (Strava does not sign events, so the secret URL is what keeps forged ones out). Optionally set the returned
    `id` as `Export:Strava:WebhookSubscriptionId`.
 
 The Export API can run several replicas: the upload queue and the Strava rate-limit pause live in the `export` schema

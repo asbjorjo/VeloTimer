@@ -307,14 +307,22 @@
         ]
       }
     },
-    "/api/export/webhooks/strava": {
+    "/api/export/webhooks/strava/{key}": {
       "get": {
         "tags": [
           "ExportWebhooks"
         ],
-        "summary": "Strava push subscription validation: echoes hub.challenge when hub.verify_token matches",
+        "summary": "Strava push subscription validation: echoes hub.challenge when the key and hub.verify_token match",
         "operationId": "VerifyStravaWebhook",
         "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "hub.mode",
             "in": "query",
@@ -357,8 +365,18 @@
         "tags": [
           "ExportWebhooks"
         ],
-        "summary": "Strava push events: deauthorizations and deleted activities",
+        "summary": "Strava push events: deauthorizations and deleted activities; 404 without the right key",
         "operationId": "ReceiveStravaWebhook",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -372,6 +390,9 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "404": {
+            "description": "Not Found"
           }
         }
       }

@@ -89,7 +89,7 @@ export read route.
 | `DELETE /api/export/me/connections/{provider}` | Disconnect and deauthorize |
 | `POST /api/export/me/sessions/{id}/exports` | Queue an export (the BFF builds the FIT file from the own session) |
 | `GET /api/export/me/sessions/{id}/exports` | Job status and remote links |
-| `GET`/`POST /api/export/webhooks/strava` | Subscription check, deauthorization and activity-deleted events; the WebUI forwards its public `/webhooks/strava` |
+| `GET`/`POST /api/export/webhooks/strava/{key}` | Subscription check, deauthorization and activity-deleted events; the WebUI forwards its public `/webhooks/strava` |
 
 Phase 2 notes:
 
@@ -102,7 +102,7 @@ Phase 2 notes:
   `export.rate_limit` with `GREATEST`, so every replica waits for the latest pause. The Export API can run several
   replicas; production runs two like the other HTTP services. Jobs are claimed with `FOR UPDATE SKIP LOCKED`.
 - A Strava athlete deauthorization removes the connection and fails waiting jobs; an activity deleted on Strava marks
-  its job `deleted`, and the rider can send the session again. The webhook is unsigned and can only remove data; a revoke is acted on only after Strava refuses a token refresh, so a forged event changes nothing.
+  its job `deleted`, and the rider can send the session again. The webhook is unsigned, so its URL carries the verify token as a secret path segment and events without it are refused; it can only remove data, and a revoke is acted on only after Strava refuses a token refresh, so a forged event changes nothing.
 - Backfills (up to 50 sessions) wait for phase 3.
 
 ## Strava specifics

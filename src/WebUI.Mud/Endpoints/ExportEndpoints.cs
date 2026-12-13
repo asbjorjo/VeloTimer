@@ -13,7 +13,8 @@ namespace VeloTime.WebUI.Mud.Endpoints;
 internal static class ExportEndpoints
 {
     internal const string WebhookClient = "export-webhooks";
-    internal const string StravaWebhookRoute = "/webhooks/strava";
+    /// <summary>Strava's callback; {key} is the webhook verify token, checked by the Export API.</summary>
+    internal const string StravaWebhookRoute = "/webhooks/strava/{key}";
     /// <summary>Strava's events are a few hundred bytes.</summary>
     private const int MaximumWebhookBody = 16 * 1024;
 
@@ -84,13 +85,14 @@ internal static class ExportEndpoints
         return QueryHelpers.AddQueryString(path, ExportRoutes.ResultQuery, result);
     }
 
-    private static async Task<IResult> ForwardStravaVerification(HttpContext http, IHttpClientFactory clients, CancellationToken cancellationToken)
+    private static async Task<IResult> ForwardStravaVerification(string key, HttpContext http, IHttpClientFactory clients, CancellationToken cancellationToken)
     {
-        using var response = await clients.CreateClient(WebhookClient).GetAsync($"api/export/webhooks/strava{http.Request.QueryString}", cancellationToken);
+        using var response = await clients.CreateClient(WebhookClient)
+            .GetAsync($"api/export/webhooks/strava/{Uri.EscapeDataString(key)}{http.Request.QueryString}", cancellationToken);
         return await RelayAsync(response, cancellationToken);
     }
 
-    private static async Task<IResult> ForwardStravaEvent(HttpContext http, IHttpClientFactory clients, CancellationToken cancellationToken)
+    private static async Task<IResult> ForwardStravaEvent(string key, HttpContext http, IHttpClientFactory clients, CancellationToken cancellationToken)
     {
         if (http.Request.ContentLength > MaximumWebhookBody) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
         var buffer = new MemoryStream();
@@ -103,7 +105,7 @@ internal static class ExportEndpoints
         }
         using var content = new ByteArrayContent(buffer.ToArray());
         content.Headers.ContentType = new("application/json");
-        using var response = await clients.CreateClient(WebhookClient).PostAsync("api/export/webhooks/strava", content, cancellationToken);
+        using var response = await clients.CreateClient(WebhookClient).PostAsync($"api/export/webhooks/strava/{Uri.EscapeDataString(key)}", content, cancellationToken);
         return await RelayAsync(response, cancellationToken);
     }
 

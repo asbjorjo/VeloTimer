@@ -43,10 +43,13 @@ public static class ExportEndpoints
             .Produces(StatusCodes.Status401Unauthorized);
 
         var webhooks = api.MapGroup("/webhooks").AllowAnonymous().WithTags(["ExportWebhooks"]);
-        webhooks.MapGet("/strava", VerifyStrava).WithName("VerifyStravaWebhook")
-            .WithSummary("Strava push subscription validation: echoes hub.challenge when hub.verify_token matches");
-        webhooks.MapPost("/strava", ReceiveStrava).WithName("ReceiveStravaWebhook")
-            .WithSummary("Strava push events: deauthorizations and deleted activities");
+        // {key} is the webhook verify token, part of the callback URL Strava was given, so a caller who doesn't know it
+        // can't send events (Strava does not sign them).
+        webhooks.MapGet("/strava/{key}", VerifyStrava).WithName("VerifyStravaWebhook")
+            .WithSummary("Strava push subscription validation: echoes hub.challenge when the key and hub.verify_token match");
+        webhooks.MapPost("/strava/{key}", ReceiveStrava).WithName("ReceiveStravaWebhook")
+            .WithSummary("Strava push events: deauthorizations and deleted activities; 404 without the right key")
+            .Produces(StatusCodes.Status404NotFound);
     }
 
     private static Ok<IReadOnlyList<ExportConnectionDTO>> NoStore(HttpContext http, IReadOnlyList<ExportConnectionDTO> value)
@@ -121,15 +124,17 @@ public static class ExportEndpoints
         return TypedResults.Ok(await jobs.ListAsync(rider, sessionId, cancellationToken));
     }
 
-    private static Results<Ok<Dictionary<string, string>>, ForbidHttpResult> VerifyStrava(
+    private static Results<Ok<Dictionary<string, string>>, ForbidHttpResult> VerifyStrava(string key,
         [FromQuery(Name = "hub.mode")] string? mode, [FromQuery(Name = "hub.verify_token")] string? verifyToken,
         [FromQuery(Name = "hub.challenge")] string? challenge, StravaWebhookService webhooks) =>
-        webhooks.Verify(mode, verifyToken, challenge) is { } echo
+        webhooks.Accepts(key) && webhooks.Verify(mode, verifyToken, challenge) is { } echo
             ? TypedResults.Ok(new Dictionary<string, string> { ["hub.challenge"] = echo })
             : TypedResults.Forbid();
 
-    private static async Task<Ok> ReceiveStrava(StravaWebhookEvent push, StravaWebhookService webhooks, CancellationToken cancellationToken)
+    private static async Task<Results<Ok, NotFound>> ReceiveStrava(string key, StravaWebhookEvent push, StravaWebhookService webhooks,
+        CancellationToken cancellationToken)
     {
+        if (!webhooks.Accepts(key)) return TypedResults.NotFound();
         // Strava retries events that are not answered 200 within 2 seconds; unknown events are acknowledged too.
         await webhooks.HandleAsync(push, cancellationToken);
         return TypedResults.Ok();

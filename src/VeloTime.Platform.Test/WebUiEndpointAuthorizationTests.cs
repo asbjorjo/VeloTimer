@@ -64,7 +64,7 @@ public sealed class WebUiEndpointAuthorizationTests
         "GET /display/{slug}", "GET /display/{slug}/basic", "GET /display/{slug}/basic/{page:int}",
         "GET /bff/displays/assets/{id:guid}", "GET /bff/displays/{slug}/content", "GET /bff/displays/{slug}/frame",
         // Strava's push subscription calls the WebUI host unsigned; the Export API behind it can only remove data.
-        "GET /webhooks/strava", "POST /webhooks/strava",
+        "GET /webhooks/strava/{key}", "POST /webhooks/strava/{key}",
     ];
 
     [Fact]
