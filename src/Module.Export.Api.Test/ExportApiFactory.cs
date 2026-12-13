@@ -41,12 +41,14 @@ public sealed class ExportApiFactory(PostgresFixture database) : WebApplicationF
 
     public HttpClient Anonymous() => CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
 
-    public async Task<bool> RunWorkerAsync()
-    {
-        var worker = new ExportUploadWorker(Services.GetRequiredService<IServiceScopeFactory>(), Services.GetRequiredService<StravaRateLimit>(),
+    public async Task<bool> RunWorkerAsync() => await Worker().RunOnceAsync(CancellationToken.None);
+
+    /// <summary>Shares a replica's Strava pause through the database; the app's own when none is given.</summary>
+    public Task ShareRateLimitAsync(StravaRateLimit? replica = null) => Worker(replica).ShareRateLimitAsync(CancellationToken.None);
+
+    private ExportUploadWorker Worker(StravaRateLimit? rateLimit = null) =>
+        new(Services.GetRequiredService<IServiceScopeFactory>(), rateLimit ?? Services.GetRequiredService<StravaRateLimit>(),
             Time, Microsoft.Extensions.Logging.Abstractions.NullLogger<ExportUploadWorker>.Instance);
-        return await worker.RunOnceAsync(CancellationToken.None);
-    }
 
     public ExportDbContext Db() => database.CreateContext();
 

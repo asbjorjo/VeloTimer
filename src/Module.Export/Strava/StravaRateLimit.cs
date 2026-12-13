@@ -5,12 +5,14 @@ namespace VeloTime.Module.Export.Strava;
 /// <summary>
 /// Strava's app-wide limits, read from every response (developers.strava.com/docs/rate-limits): 15 minute windows
 /// reset at :00, :15, :30 and :45, the daily window at midnight UTC. The worker waits once usage reaches
-/// <see cref="Headroom"/> of a limit, or after a 429, so riders' own Strava apps are not starved. One Export
-/// replica is assumed; with more, each would keep its own view and the 429 rule still holds.
+/// <see cref="Headroom"/> of a limit, or after a 429, so riders' own Strava apps are not starved. This is the replica's
+/// own view; the worker shares it through <c>export.rate_limit</c> (<see cref="Service.ExportUploadWorker"/>), so a
+/// pause seen by one replica holds for all of them.
 /// </summary>
 public sealed class StravaRateLimit(TimeProvider time)
 {
     public const double Headroom = 0.8;
+    public const string Provider = Interface.ExportProviders.Strava;
     private readonly Lock gate = new();
     private DateTimeOffset pausedUntil = DateTimeOffset.MinValue;
 
@@ -41,7 +43,8 @@ public sealed class StravaRateLimit(TimeProvider time)
         return start.AddMinutes(15);
     }
 
-    private void Pause(DateTimeOffset until)
+    /// <summary>Takes a pause seen elsewhere (another replica); a pause only ever moves forward.</summary>
+    public void Pause(DateTimeOffset until)
     {
         lock (gate)
             if (until > pausedUntil) pausedUntil = until;

@@ -215,6 +215,28 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
     }
 
     [PostgresFact]
+    public async Task A_rate_limit_pause_is_shared_with_every_replica()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports", Export());
+        factory.Strava.Reply(HttpStatusCode.TooManyRequests, "{}");
+        Assert.True(await factory.RunWorkerAsync());
+        await factory.ShareRateLimitAsync();
+
+        // Another replica starts with its own, empty view and takes the pause from the database.
+        var other = new StravaRateLimit(factory.Time);
+        Assert.False(other.Paused);
+        await factory.ShareRateLimitAsync(other);
+        Assert.True(other.Paused);
+        Assert.Equal(new DateTimeOffset(2026, 11, 30, 17, 15, 0, TimeSpan.Zero), other.PausedUntil);
+
+        // An earlier local pause never shortens the shared one.
+        await using var db = factory.Db();
+        Assert.Equal(new DateTime(2026, 11, 30, 17, 15, 0, DateTimeKind.Utc), (await db.RateLimits.SingleAsync()).PausedUntil);
+    }
+
+    [PostgresFact]
     public async Task Disconnecting_revokes_the_grant_deletes_tokens_and_ends_waiting_exports()
     {
         using var client = factory.Rider(RiderId);

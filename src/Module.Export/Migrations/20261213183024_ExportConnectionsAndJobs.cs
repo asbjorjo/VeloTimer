@@ -80,6 +80,19 @@ namespace VeloTime.Module.Export.Migrations
                     table.PrimaryKey("pk_job", x => x.id);
                 });
 
+            migrationBuilder.CreateTable(
+                name: "rate_limit",
+                schema: "export",
+                columns: table => new
+                {
+                    provider = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    paused_until = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_rate_limit", x => x.provider);
+                });
+
             migrationBuilder.CreateIndex(
                 name: "ix_connection_provider_remote_account_id",
                 schema: "export",
@@ -118,6 +131,10 @@ namespace VeloTime.Module.Export.Migrations
 
             migrationBuilder.DropTable(
                 name: "job",
+                schema: "export");
+
+            migrationBuilder.DropTable(
+                name: "rate_limit",
                 schema: "export");
         }
     }

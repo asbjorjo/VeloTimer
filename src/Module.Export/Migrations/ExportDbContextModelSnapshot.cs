@@ -18,7 +18,7 @@ namespace VeloTime.Module.Export.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("export")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -209,6 +209,23 @@ namespace VeloTime.Module.Export.Migrations
                         .HasDatabaseName("ix_job_user_id_session_id");
 
                     b.ToTable("job", "export");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Export.Model.ExportRateLimit", b =>
+                {
+                    b.Property<string>("Provider")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("provider");
+
+                    b.Property<DateTime>("PausedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paused_until");
+
+                    b.HasKey("Provider")
+                        .HasName("pk_rate_limit");
+
+                    b.ToTable("rate_limit", "export");
                 });
 #pragma warning restore 612, 618
         }

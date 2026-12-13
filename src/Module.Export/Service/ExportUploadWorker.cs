@@ -12,7 +12,8 @@ namespace VeloTime.Module.Export.Service;
 /// <summary>
 /// Sends queued exports to Strava and follows each upload until Strava has made the activity
 /// (docs/session-export-plan.md "Strava specifics"). One job at a time, claimed with <c>FOR UPDATE SKIP LOCKED</c>
-/// so replicas never send a job twice; waits whole windows while <see cref="StravaRateLimit"/> is paused.
+/// so replicas never send a job twice; waits whole windows while the Strava pause, shared through
+/// <c>export.rate_limit</c>, holds.
 /// </summary>
 public sealed class ExportUploadWorker(IServiceScopeFactory scopes, StravaRateLimit rateLimit, TimeProvider time,
     ILogger<ExportUploadWorker> logger) : BackgroundService
@@ -29,7 +30,12 @@ public sealed class ExportUploadWorker(IServiceScopeFactory scopes, StravaRateLi
             var worked = false;
             try
             {
-                if (!rateLimit.Paused) worked = await RunOnceAsync(stoppingToken);
+                await ShareRateLimitAsync(stoppingToken);
+                if (!rateLimit.Paused)
+                {
+                    worked = await RunOnceAsync(stoppingToken);
+                    await ShareRateLimitAsync(stoppingToken);
+                }
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -37,6 +43,23 @@ public sealed class ExportUploadWorker(IServiceScopeFactory scopes, StravaRateLi
             }
             if (!worked) await Task.Delay(Idle, time, stoppingToken);
         }
+    }
+
+    /// <summary>
+    /// Merges this replica's Strava pause with the shared one in <c>export.rate_limit</c>: the later of the two wins in
+    /// both places, in one statement (safe behind a transaction-mode pooler).
+    /// </summary>
+    public async Task ShareRateLimitAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var storage = scope.ServiceProvider.GetRequiredService<ExportDbContext>();
+        var local = rateLimit.PausedUntil == DateTimeOffset.MinValue ? DateTime.UnixEpoch : rateLimit.PausedUntil.UtcDateTime;
+        var shared = await storage.Database.SqlQuery<DateTime>($"""
+            INSERT INTO export.rate_limit (provider, paused_until) VALUES ({StravaRateLimit.Provider}, {local})
+            ON CONFLICT (provider) DO UPDATE SET paused_until = GREATEST(export.rate_limit.paused_until, EXCLUDED.paused_until)
+            RETURNING paused_until AS "Value"
+            """).ToListAsync(cancellationToken);
+        if (shared.Count == 1) rateLimit.Pause(new DateTimeOffset(DateTime.SpecifyKind(shared[0], DateTimeKind.Utc)));
     }
 
     /// <summary>Works the next due job, if any. Returns whether there was one.</summary>

@@ -7,11 +7,12 @@ using VeloTime.Module.Export.Model;
 
 namespace VeloTime.Module.Export.Storage;
 
-/// <summary>The <c>export</c> schema: service connections, export jobs and the Data Protection key ring.</summary>
+/// <summary>The <c>export</c> schema: service connections, export jobs, shared rate-limit pauses and the Data Protection key ring.</summary>
 public sealed class ExportDbContext(DbContextOptions<ExportDbContext> options) : BaseDbContext(options), IDataProtectionKeyContext
 {
     public DbSet<ExportConnection> Connections => Set<ExportConnection>();
     public DbSet<ExportJob> Jobs => Set<ExportJob>();
+    public DbSet<ExportRateLimit> RateLimits => Set<ExportRateLimit>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -47,6 +48,13 @@ public sealed class ExportDbContext(DbContextOptions<ExportDbContext> options) :
             entity.HasIndex(j => new { j.UserId, j.SessionId });
             entity.HasIndex(j => new { j.Status, j.NextAttemptAt });
             entity.HasIndex(j => new { j.Provider, j.RemoteActivityId });
+        });
+
+        modelBuilder.Entity<ExportRateLimit>(entity =>
+        {
+            entity.ToTable("rate_limit");
+            entity.HasKey(r => r.Provider);
+            entity.Property(r => r.Provider).HasMaxLength(32);
         });
 
         modelBuilder.Entity<DataProtectionKey>().ToTable("data_protection_key");
