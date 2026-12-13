@@ -477,7 +477,10 @@ Strava is offered only when `Export:Strava:ClientId`, `ClientSecret` and `Redire
    key is not the verify token (Strava does not sign events, so the secret URL is what keeps forged ones out). Optionally set the returned
    `id` as `Export:Strava:WebhookSubscriptionId`.
 
-The Export API can run several replicas: the upload queue and the Strava rate-limit pause live in the `export` schema
+Riders' Strava tokens are protected with a Data Protection key ring in the `export` schema, and that ring is
+encrypted with `Export:KeyRingKey` (32 random bytes in base64, `Export__KeyRingKey` in the Secret, chart value
+`module-export-api.keyRingKey`), so a database dump alone reveals no tokens. It is required outside Development;
+losing it means riders connect Strava again. The Export API can run several replicas: the upload queue and the Strava rate-limit pause live in the `export` schema
 (`export.rate_limit`), so every replica honours a pause another one hit. Locally, put the `Export:Strava:*` values in the
 AppHost's user secrets.
 

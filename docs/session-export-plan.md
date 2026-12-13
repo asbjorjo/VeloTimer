@@ -97,7 +97,8 @@ Phase 2 notes:
   the Export API, so Export needs no Statistics route and only ever uploads a rider's own data to their own account.
   The file is dropped once the job finishes.
 - The OAuth state is a 10-minute Data Protection token bound to the rider, the provider and the return path, so no
-  state cookie is needed. The Data Protection key ring lives in the `export` schema.
+  state cookie is needed. The Data Protection key ring lives in the `export` schema, encrypted with AES-GCM under
+  `Export:KeyRingKey` from the vault, so the database alone can't reveal tokens.
 - Strava's usage headers are read per replica, and a pause (429 or headroom reached) is written to
   `export.rate_limit` with `GREATEST`, so every replica waits for the latest pause. The Export API can run several
   replicas; production runs two like the other HTTP services. Jobs are claimed with `FOR UPDATE SKIP LOCKED`.

@@ -64,6 +64,7 @@ public sealed class ExportApiFactory(PostgresFixture database) : WebApplicationF
             ["Export:Strava:ClientSecret"] = "client-secret",
             ["Export:Strava:RedirectUri"] = "https://velotime.example/export/strava/callback",
             ["Export:Strava:WebhookVerifyToken"] = "verify-me",
+            ["Export:KeyRingKey"] = Convert.ToBase64String(Enumerable.Range(1, 32).Select(b => (byte)b).ToArray()),
             ["Export:Strava:ApiBase"] = "https://strava.test/",
         }));
         builder.ConfigureTestServices(services =>

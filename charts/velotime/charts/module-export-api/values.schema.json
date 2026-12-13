@@ -4,6 +4,7 @@
   "properties": {
     "existingSecret": { "type": "string" },
     "replicaCount": { "type": "integer", "minimum": 1 },
+    "keyRingKey": { "type": "string" },
     "strava": {
       "type": "object",
       "properties": {

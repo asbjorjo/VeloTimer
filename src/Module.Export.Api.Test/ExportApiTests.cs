@@ -86,6 +86,27 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
     }
 
     [PostgresFact]
+    public async Task The_key_ring_is_stored_encrypted()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+
+        await using var db = factory.Db();
+        var keys = await db.Set<Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey>().ToListAsync();
+        Assert.NotEmpty(keys);
+        Assert.All(keys, key =>
+        {
+            Assert.Contains("encryptedKey", key.Xml);
+            Assert.DoesNotContain("<masterKey", key.Xml);
+        });
+        // Tokens stored under the encrypted ring still work: the worker can read them back.
+        await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports", Export());
+        factory.Strava.Reply(HttpStatusCode.Created, """{"id":9,"id_str":"9","activity_id":1,"error":null,"status":"Your activity is ready."}""");
+        Assert.True(await factory.RunWorkerAsync());
+        Assert.Equal("access-1", factory.Strava.Requests[^1].Bearer);
+    }
+
+    [PostgresFact]
     public async Task Connecting_refuses_another_riders_state_a_missing_upload_scope_and_off_site_return_paths()
     {
         using var client = factory.Rider(RiderId);
@@ -396,9 +417,9 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
     {
         using var anonymous = factory.Anonymous();
         Assert.Equal(HttpStatusCode.Forbidden,
-            (await anonymous.GetAsync("/api/export/webhooks/strava?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=x")).StatusCode);
+            (await anonymous.GetAsync("/api/export/webhooks/strava/verify-me?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=x")).StatusCode);
         var echo = await anonymous.GetFromJsonAsync<Dictionary<string, string>>(
-            "/api/export/webhooks/strava?hub.mode=subscribe&hub.verify_token=verify-me&hub.challenge=15f7d1a91c1f40f8a748fd134752feb3");
+            "/api/export/webhooks/strava/verify-me?hub.mode=subscribe&hub.verify_token=verify-me&hub.challenge=15f7d1a91c1f40f8a748fd134752feb3");
         Assert.Equal("15f7d1a91c1f40f8a748fd134752feb3", echo!["hub.challenge"]);
 
         using var client = factory.Rider(RiderId);
@@ -407,10 +428,18 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
         factory.Strava.Reply(HttpStatusCode.Created, """{"id":7,"id_str":"7","activity_id":3030,"error":null,"status":"Your activity is ready."}""");
         await factory.RunWorkerAsync();
 
-        // Another athlete's deletion of the same id changes nothing; the owner's frees the session.
-        await anonymous.PostAsJsonAsync("/api/export/webhooks/strava", new { object_type = "activity", aspect_type = "delete", object_id = 3030, owner_id = 1 });
+        // Without the callback key an event is refused and changes nothing.
+        using (var forged = await anonymous.PostAsJsonAsync("/api/export/webhooks/strava/guess",
+            new { object_type = "activity", aspect_type = "delete", object_id = 3030, owner_id = 98765 }))
+            Assert.Equal(HttpStatusCode.NotFound, forged.StatusCode);
         Assert.Equal(ExportJobStatus.Done, Assert.Single((await client.GetFromJsonAsync<List<ExportJobDTO>>($"/api/export/me/sessions/{SessionId}/exports", Json))!).Status);
-        await anonymous.PostAsJsonAsync("/api/export/webhooks/strava", new { object_type = "activity", aspect_type = "delete", object_id = 3030, owner_id = 98765 });
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await anonymous.GetAsync("/api/export/webhooks/strava/guess?hub.mode=subscribe&hub.verify_token=verify-me&hub.challenge=x")).StatusCode);
+
+        // Another athlete's deletion of the same id changes nothing; the owner's frees the session.
+        await anonymous.PostAsJsonAsync("/api/export/webhooks/strava/verify-me", new { object_type = "activity", aspect_type = "delete", object_id = 3030, owner_id = 1 });
+        Assert.Equal(ExportJobStatus.Done, Assert.Single((await client.GetFromJsonAsync<List<ExportJobDTO>>($"/api/export/me/sessions/{SessionId}/exports", Json))!).Status);
+        await anonymous.PostAsJsonAsync("/api/export/webhooks/strava/verify-me", new { object_type = "activity", aspect_type = "delete", object_id = 3030, owner_id = 98765 });
         Assert.Equal(ExportJobStatus.Deleted, Assert.Single((await client.GetFromJsonAsync<List<ExportJobDTO>>($"/api/export/me/sessions/{SessionId}/exports", Json))!).Status);
         using (var again = await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports", Export()))
             Assert.Equal(HttpStatusCode.Accepted, again.StatusCode);
@@ -418,20 +447,20 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
         // The event is unsigned: a forged revoke, where Strava still refreshes the token, keeps the grant.
         var revoke = new { object_type = "athlete", aspect_type = "update", object_id = 98765, owner_id = 98765, updates = new { authorized = "false" } };
         factory.Strava.Reply(HttpStatusCode.OK, FakeStrava.Token("access-3", "refresh-3", factory.Time.Now.AddHours(6)));
-        using (var forged = await anonymous.PostAsJsonAsync("/api/export/webhooks/strava", revoke))
+        using (var forged = await anonymous.PostAsJsonAsync("/api/export/webhooks/strava/verify-me", revoke))
             Assert.Equal(HttpStatusCode.OK, forged.StatusCode);
         await using (var kept = factory.Db())
             Assert.Single(await kept.Connections.ToListAsync());
 
         // Checks are throttled per connection: a second event within ten minutes asks Strava nothing.
         var calls = factory.Strava.Requests.Count;
-        using (var repeated = await anonymous.PostAsJsonAsync("/api/export/webhooks/strava", revoke))
+        using (var repeated = await anonymous.PostAsJsonAsync("/api/export/webhooks/strava/verify-me", revoke))
             Assert.Equal(HttpStatusCode.OK, repeated.StatusCode);
         Assert.Equal(calls, factory.Strava.Requests.Count);
 
         factory.Time.Advance(ExportConnectionService.RevokeCheckInterval);
         factory.Strava.Reply(HttpStatusCode.BadRequest, """{"message":"Bad Request","errors":[{"resource":"RefreshToken","field":"refresh_token","code":"invalid"}]}""");
-        using var revoked = await anonymous.PostAsJsonAsync("/api/export/webhooks/strava", revoke);
+        using var revoked = await anonymous.PostAsJsonAsync("/api/export/webhooks/strava/verify-me", revoke);
         Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
         Assert.Equal("/oauth/token", factory.Strava.Requests[^1].Path);
         await using var db = factory.Db();
@@ -460,8 +489,8 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
             "* /alive",
             "* /health",
             // Strava's push subscription calls these without a token; events can only remove data.
-            "GET /api/export/webhooks/strava",
-            "POST /api/export/webhooks/strava",
+            "GET /api/export/webhooks/strava/{key}",
+            "POST /api/export/webhooks/strava/{key}",
         ];
         var violations = EndpointAuthorizationInventory.Violations(factory.Services, publicRoutes);
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));

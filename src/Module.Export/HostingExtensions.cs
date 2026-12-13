@@ -23,7 +23,15 @@ public static class HostingExtensions
         // Build-time OpenAPI generation starts the host without a database: no key ring and no worker there.
         var openApiGeneration = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
         var dataProtection = builder.Services.AddDataProtection().SetApplicationName(DataProtectionApplication);
-        if (!openApiGeneration) dataProtection.PersistKeysToDbContext<ExportDbContext>();
+        if (!openApiGeneration)
+        {
+            dataProtection.PersistKeysToDbContext<ExportDbContext>();
+            // The ring sits next to the tokens it protects: encrypt it with a key kept outside the database (read when the
+            // ring is first used, so test hosts can supply it late). Required outside Development.
+            builder.Services.AddSingleton<KeyRingKeySource>();
+            builder.Services.AddOptions<Microsoft.AspNetCore.DataProtection.KeyManagement.KeyManagementOptions>()
+                .Configure<KeyRingKeySource>((o, source) => { if (source.Key is { } key) o.XmlEncryptor = new KeyRingXmlEncryptor(key); });
+        }
         builder.Services.AddOptions<StravaOptions>().BindConfiguration(StravaOptions.Section);
         builder.Services.AddSingleton<StravaRateLimit>();
         // No handler retries at all: every Strava response must reach StravaRateLimit (a retried 429 would hide it),

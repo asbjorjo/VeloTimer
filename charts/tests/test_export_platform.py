@@ -49,8 +49,10 @@ class ExportPlatformTests(unittest.TestCase):
         self.assertNotIn("Export__Strava__WebhookSubscriptionId", config)
 
     def test_chart_managed_secret_has_database_and_strava_secrets(self):
-        secret = self.named(render("module-export-api.strava.clientSecret=s3cret"), "Secret", "module-export-api")["stringData"]
+        secret = self.named(render("module-export-api.strava.clientSecret=s3cret", "module-export-api.keyRingKey=a2V5"),
+                            "Secret", "module-export-api")["stringData"]
         self.assertIn("ConnectionStrings__velotimedb", secret)
+        self.assertEqual("a2V5", secret["Export__KeyRingKey"])
         self.assertEqual("s3cret", secret["Export__Strava__ClientSecret"])
         self.assertIn("Export__Strava__WebhookVerifyToken", secret)
 

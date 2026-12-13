@@ -1,6 +1,9 @@
 # When set, this Secret replaces the chart-managed Secret. It must include
-# ConnectionStrings__velotimedb, Export__Strava__ClientSecret and Export__Strava__WebhookVerifyToken.
+# ConnectionStrings__velotimedb, Export__Strava__ClientSecret, Export__Strava__WebhookVerifyToken and Export__KeyRingKey.
 existingSecret: ""
+# Encrypts the Data Protection key ring that protects riders' Strava tokens: 32 random bytes in base64
+# (openssl rand -base64 32). Required; used only by the chart-managed Secret.
+keyRingKey: ""
 oidcAudience: ""
 # Strava rate-limit usage and the upload queue live in the export schema, so replicas share them.
 replicaCount: 1
