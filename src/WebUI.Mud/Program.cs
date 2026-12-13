@@ -31,6 +31,8 @@ const string VELOTIME_OIDC_SCHEME = "VeloTimeOIDC";
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+// Request-start logs carry the full URL, and the Strava webhook path holds its key: keep them off whatever the config says.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 CultureResolver.Configure(builder);
 
 builder.Services.AddAuthentication(options =>
@@ -168,8 +170,10 @@ builder.Services
     .AddDefaultAccessTokenResiliency()
     .AddUserAccessTokenHandler();
 // Strava's webhook is anonymous: forwarded to the Export API without a token (it can only remove data there).
+// The URL carries the webhook key: no request logging for this client (traces redact it, see SecretPaths).
 builder.Services.AddHttpClient(VeloTime.WebUI.Mud.Endpoints.ExportEndpoints.WebhookClient,
-    client => client.BaseAddress = new Uri("https+http://module-export-api"));
+        client => client.BaseAddress = new Uri("https+http://module-export-api"))
+    .RemoveAllLoggers();
 
 builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<ExportService>();

@@ -6,6 +6,8 @@ using VeloTime.Module.Export.Storage;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
+// Request-start logs carry the full URL, and the Strava webhook path holds its key: keep them off whatever the config says.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 builder.AddExportApi();
 builder.AddModuleExport();
 builder.Services.AddHealthChecks()
