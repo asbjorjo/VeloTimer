@@ -20,7 +20,8 @@ public sealed class StravaOptions
     public string? RedirectUri { get; set; }
     /// <summary>The token Strava echoes when the push subscription (deauthorizations, deleted activities) is created.</summary>
     public string? WebhookVerifyToken { get; set; }
-    /// <summary>When set, webhook events for another subscription are ignored.</summary>
+    /// <summary>When set, webhook events for another subscription are ignored. Not used with
+    /// <see cref="ManageWebhookSubscription"/>, which may replace the subscription and so change its ID.</summary>
     public long? WebhookSubscriptionId { get; set; }
     /// <summary>
     /// This environment owns the Strava app's one push subscription: at startup the service creates it, or replaces
@@ -42,10 +43,12 @@ public sealed class StravaOptions
         get
         {
             if (string.IsNullOrEmpty(WebhookVerifyToken)) return null;
-            var origin = !string.IsNullOrWhiteSpace(WebhookBaseUrl) ? WebhookBaseUrl
-                : Uri.TryCreate(RedirectUri, UriKind.Absolute, out var redirect) ? redirect.GetLeftPart(UriPartial.Authority) : null;
-            return string.IsNullOrWhiteSpace(origin) ? null
-                : $"{origin.TrimEnd('/')}/webhooks/strava/{Uri.EscapeDataString(WebhookVerifyToken)}";
+            // Only an absolute http(s) origin: a bad setting must not delete the working subscription.
+            var origin = !string.IsNullOrWhiteSpace(WebhookBaseUrl) ? WebhookBaseUrl : RedirectUri;
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+                return null;
+            var basePath = string.IsNullOrWhiteSpace(WebhookBaseUrl) ? "" : uri.AbsolutePath.TrimEnd('/');
+            return $"{uri.GetLeftPart(UriPartial.Authority)}{basePath}/webhooks/strava/{Uri.EscapeDataString(WebhookVerifyToken)}";
         }
     }
 }

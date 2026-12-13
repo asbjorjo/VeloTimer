@@ -34,9 +34,8 @@ public sealed class StravaSubscriptionWorker(IServiceScopeFactory scopes, IOptio
             await Task.Delay(delay, time, stoppingToken);
             try
             {
-                // Busy: another replica holds the lock and retries on its own if it fails.
-                await EnsureAsync(stoppingToken);
-                return;
+                // Busy: another replica holds the lock; check again later, in case it stopped halfway.
+                if (await EnsureAsync(stoppingToken) != StravaSubscriptionOutcome.Busy) return;
             }
             catch (Exception exception) when (exception is StravaException or HttpRequestException or ExecutionRejectedException
                 or System.Text.Json.JsonException or Npgsql.NpgsqlException

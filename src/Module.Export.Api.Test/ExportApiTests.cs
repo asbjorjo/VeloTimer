@@ -414,6 +414,12 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
     {
         const string callback = "https://velotime.example/webhooks/strava/verify-me";
         Assert.Equal(StravaSubscriptionOutcome.NotManaged, await factory.EnsureSubscriptionAsync(_ => { }));
+        // A base URL that isn't an absolute http(s) URL never touches the existing subscription.
+        Assert.Equal(StravaSubscriptionOutcome.NotManaged, await factory.EnsureSubscriptionAsync(o =>
+        {
+            o.ManageWebhookSubscription = true;
+            o.WebhookBaseUrl = "prod.example";
+        }));
         Assert.Empty(factory.Strava.Requests);
 
         // None yet: create it with this environment's callback and token.

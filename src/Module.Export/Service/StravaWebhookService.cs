@@ -39,7 +39,9 @@ public sealed class StravaWebhookService(ExportDbContext storage, ExportConnecti
 
     public async Task HandleAsync(StravaWebhookEvent push, CancellationToken cancellationToken)
     {
-        if (options.Value.WebhookSubscriptionId is { } subscription && push.SubscriptionId != subscription) return;
+        // A managed subscription can be replaced (new ID), so the static filter applies only to a hand-made one.
+        if (!options.Value.ManageWebhookSubscription && options.Value.WebhookSubscriptionId is { } subscription
+            && push.SubscriptionId != subscription) return;
         if (push.OwnerId is not { } owner) return;
         var athlete = owner.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
