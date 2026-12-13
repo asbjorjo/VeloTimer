@@ -102,6 +102,11 @@ public sealed class ExportConnectionService(
             connection = new ExportConnection { UserId = userId, Provider = provider, ConnectedAt = now };
             storage.Connections.Add(connection);
         }
+        if (granted.AthleteId is { } athlete && connection.RemoteAccountId is { } previous && previous != athlete)
+        {
+            // Another Strava account: uploads started for the old one can't be followed with the new grant.
+            await EndWaitingJobsAsync(connection, "Strava account changed before upload. Send the session again.", now, processingOnly: true, cancellationToken);
+        }
         connection.RemoteAccountId = granted.AthleteId ?? connection.RemoteAccountId;
         connection.Scopes = request.Scope ?? "";
         Store(connection, granted, now);
@@ -119,7 +124,8 @@ public sealed class ExportConnectionService(
             if (connection.Status == ExportConnectionStatus.Connected)
                 await strava.DeauthorizeAsync(await AccessTokenAsync(connection, cancellationToken), cancellationToken);
         }
-        catch (Exception exception) when (exception is StravaException or HttpRequestException or System.Security.Cryptography.CryptographicException)
+        catch (Exception exception) when (exception is StravaException or HttpRequestException or Polly.ExecutionRejectedException
+            or System.Security.Cryptography.CryptographicException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
         {
             // The grant goes either way: the rider can still revoke VeloTime in their Strava settings.
             logger.LogInformation("Strava deauthorization failed ({Message}); deleting the stored grant anyway.", exception.Message);
@@ -131,9 +137,17 @@ public sealed class ExportConnectionService(
     /// <summary>Forgets a connection and ends its waiting jobs (disconnect, Strava deauthorization).</summary>
     public async Task RemoveAsync(ExportConnection connection, string reason, CancellationToken cancellationToken)
     {
-        var now = time.GetUtcNow().UtcDateTime;
+        await EndWaitingJobsAsync(connection, reason, time.GetUtcNow().UtcDateTime, processingOnly: false, cancellationToken);
+        storage.Connections.Remove(connection);
+        await storage.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Fails the connection's waiting jobs: all of them, or only uploads Strava is still processing.</summary>
+    private async Task EndWaitingJobsAsync(ExportConnection connection, string reason, DateTime now, bool processingOnly,
+        CancellationToken cancellationToken)
+    {
         var waiting = await storage.Jobs.Where(j => j.UserId == connection.UserId && j.Provider == connection.Provider
-            && (j.Status == ExportJobStatus.Queued || j.Status == ExportJobStatus.Processing)).ToListAsync(cancellationToken);
+            && (j.Status == ExportJobStatus.Processing || !processingOnly && j.Status == ExportJobStatus.Queued)).ToListAsync(cancellationToken);
         foreach (var job in waiting)
         {
             job.Status = ExportJobStatus.Failed;
@@ -141,8 +155,6 @@ public sealed class ExportConnectionService(
             job.File = null;
             job.UpdatedAt = now;
         }
-        storage.Connections.Remove(connection);
-        await storage.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>A usable access token, refreshed (and stored) when it expires within <see cref="RefreshMargin"/>.

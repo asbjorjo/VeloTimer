@@ -12,6 +12,7 @@ public sealed class ExportDbContext(DbContextOptions<ExportDbContext> options) :
 {
     public DbSet<ExportConnection> Connections => Set<ExportConnection>();
     public DbSet<ExportJob> Jobs => Set<ExportJob>();
+    public const string LiveJobIndex = "ux_job_live";
     public DbSet<ExportRateLimit> RateLimits => Set<ExportRateLimit>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -46,6 +47,11 @@ public sealed class ExportDbContext(DbContextOptions<ExportDbContext> options) :
             entity.Property(j => j.RemoteActivityId).HasMaxLength(64);
             entity.Property(j => j.Error).HasMaxLength(500);
             entity.HasIndex(j => new { j.UserId, j.SessionId });
+            // One live export per session and service, also under concurrent requests (ExportJobService.QueueAsync).
+            entity.HasIndex(j => new { j.UserId, j.SessionId, j.Provider })
+                .IsUnique()
+                .HasDatabaseName(ExportDbContext.LiveJobIndex)
+                .HasFilter("status IN ('Queued', 'Processing', 'Done', 'Duplicate')");
             entity.HasIndex(j => new { j.Status, j.NextAttemptAt });
             entity.HasIndex(j => new { j.Provider, j.RemoteActivityId });
         });

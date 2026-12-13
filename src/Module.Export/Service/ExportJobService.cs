@@ -53,7 +53,16 @@ public sealed class ExportJobService(ExportDbContext storage, ExportConnectionSe
             CreatedAt = now, UpdatedAt = now, NextAttemptAt = now,
         };
         storage.Jobs.Add(job);
-        await storage.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await storage.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is Npgsql.PostgresException
+            { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation, ConstraintName: ExportDbContext.LiveJobIndex })
+        {
+            // A concurrent request queued the same session first.
+            throw new QueueExportException(QueueExportError.AlreadyExported, "This session is already sent to the service.");
+        }
         return ToDto(job);
     }
 

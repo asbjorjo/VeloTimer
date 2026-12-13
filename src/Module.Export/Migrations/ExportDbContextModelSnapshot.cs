@@ -162,6 +162,10 @@ namespace VeloTime.Module.Export.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("next_attempt_at");
 
+                    b.Property<int>("Polls")
+                        .HasColumnType("integer")
+                        .HasColumnName("polls");
+
                     b.Property<string>("Provider")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -207,6 +211,11 @@ namespace VeloTime.Module.Export.Migrations
 
                     b.HasIndex("UserId", "SessionId")
                         .HasDatabaseName("ix_job_user_id_session_id");
+
+                    b.HasIndex("UserId", "SessionId", "Provider")
+                        .IsUnique()
+                        .HasDatabaseName("ux_job_live")
+                        .HasFilter("status IN ('Queued', 'Processing', 'Done', 'Duplicate')");
 
                     b.ToTable("job", "export");
                 });

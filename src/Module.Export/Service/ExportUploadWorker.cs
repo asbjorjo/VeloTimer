@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Polly;
 using VeloTime.Module.Export.Interface;
 using VeloTime.Module.Export.Model;
 using VeloTime.Module.Export.Storage;
@@ -93,7 +94,13 @@ public sealed class ExportUploadWorker(IServiceScopeFactory scopes, StravaRateLi
             try
             {
                 var token = await connections.AccessTokenAsync(connection, cancellationToken);
-                if (job.Status == ExportJobStatus.Queued) await UploadAsync(strava, token, job, now, cancellationToken);
+                if (rateLimit.Paused)
+                {
+                    // The token refresh itself can reach the headroom: wait instead of calling Strava again.
+                    job.NextAttemptAt = rateLimit.PausedUntil.UtcDateTime;
+                    job.UpdatedAt = now;
+                }
+                else if (job.Status == ExportJobStatus.Queued) await UploadAsync(strava, token, job, now, cancellationToken);
                 else await PollAsync(strava, token, job, now, cancellationToken);
             }
             catch (StravaException exception) when (exception.Unauthorized)
@@ -111,7 +118,8 @@ public sealed class ExportUploadWorker(IServiceScopeFactory scopes, StravaRateLi
                 logger.LogWarning("Strava refused export {JobId}: {Message}", job.Id, exception.Message);
                 Finish(job, ExportJobStatus.Failed, "Strava did not accept the file.", now);
             }
-            catch (Exception exception) when (exception is StravaException or HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+            catch (Exception exception) when (exception is StravaException or HttpRequestException or ExecutionRejectedException
+                or TaskCanceledException && !cancellationToken.IsCancellationRequested)
             {
                 job.Attempts++;
                 if (job.Attempts >= MaximumAttempts) Finish(job, ExportJobStatus.Failed, "Strava could not be reached. Try again later.", now);
@@ -139,6 +147,7 @@ public sealed class ExportUploadWorker(IServiceScopeFactory scopes, StravaRateLi
         var upload = await strava.UploadAsync(token, file, job.Format, job.Name, job.Description, job.ExternalId, cancellationToken);
         job.UploadId = upload.Id;
         job.Attempts = 0;
+        job.Polls = 0;
         Apply(job, upload, now);
     }
 
@@ -151,9 +160,9 @@ public sealed class ExportUploadWorker(IServiceScopeFactory scopes, StravaRateLi
             return;
         }
         var upload = await strava.GetUploadAsync(token, job.UploadId, cancellationToken);
-        job.Attempts++;
+        job.Polls++;
         Apply(job, upload, now);
-        if (job.Status == ExportJobStatus.Processing && job.Attempts >= MaximumPolls)
+        if (job.Status == ExportJobStatus.Processing && job.Polls >= MaximumPolls)
             Finish(job, ExportJobStatus.Failed, "Strava took too long to process the file. Check your Strava activities.", now);
     }
 

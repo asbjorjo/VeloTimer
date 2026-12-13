@@ -26,15 +26,16 @@
                             <strong>@ProviderName(connection.Provider)</strong>
                             <StatusChip Tone="@Tone(connection.Status)" Text="@L[StatusKey(connection.Status)]" State="@connection.Status.ToString().ToLowerInvariant()" />
                         </div>
-                        @if (connection.Status == ExportConnectionStatus.Connected)
-                        {
-                            <MudButton OnClick="() => DisconnectAsync(connection.Provider)" Variant="Variant.Text" Color="Color.Error" Size="Size.Small"
-                                       Disabled="_busy" data-testid="export-disconnect">@L["ExportDisconnect"]</MudButton>
-                        }
-                        else
+                        @if (connection.Status != ExportConnectionStatus.Connected)
                         {
                             <MudButton OnClick="() => ConnectAsync(connection.Provider)" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
                                        Disabled="_busy" data-testid="export-connect">@L[connection.Status == ExportConnectionStatus.ReconnectNeeded ? "ExportReconnect" : "ExportConnect"]</MudButton>
+                        }
+                        @* A grant that needs reconnecting is still stored, so the rider can remove it too. *@
+                        @if (connection.Status != ExportConnectionStatus.NotConnected)
+                        {
+                            <MudButton OnClick="() => DisconnectAsync(connection.Provider)" Variant="Variant.Text" Color="Color.Error" Size="Size.Small"
+                                       Disabled="_busy" data-testid="export-disconnect">@L["ExportDisconnect"]</MudButton>
                         }
                     </div>
                     @if (connection.Status == ExportConnectionStatus.ReconnectNeeded)

@@ -207,6 +207,7 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Module.Export.Api.Test", "Module.Export.Api.Test", "{F3CBFE2D-1EE9-3867-9EA0-E58BF0BFF354}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VeloTime.Module.Export.Api.Test", "src\Module.Export.Api.Test\VeloTime.Module.Export.Api.Test.csproj", "{25A4C803-50FE-4509-9516-C1C3F8A02598}"
+EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Keycloak.Theme", "Keycloak.Theme", "{9CB32F24-AD07-CB9A-B458-32C09B9E5DFF}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VeloTime.Keycloak.Theme", "src\Keycloak.Theme\VeloTime.Keycloak.Theme.csproj", "{FBD5F02D-7F44-42FC-A1D0-682230E58353}"

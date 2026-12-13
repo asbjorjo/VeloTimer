@@ -70,6 +70,7 @@ namespace VeloTime.Module.Export.Migrations
                     upload_id = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
                     remote_activity_id = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
                     attempts = table.Column<int>(type: "integer", nullable: false),
+                    polls = table.Column<int>(type: "integer", nullable: false),
                     error = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     updated_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
@@ -116,6 +117,14 @@ namespace VeloTime.Module.Export.Migrations
                 schema: "export",
                 table: "job",
                 columns: new[] { "user_id", "session_id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ux_job_live",
+                schema: "export",
+                table: "job",
+                columns: new[] { "user_id", "session_id", "provider" },
+                unique: true,
+                filter: "status IN ('Queued', 'Processing', 'Done', 'Duplicate')");
         }
 
         /// <inheritdoc />

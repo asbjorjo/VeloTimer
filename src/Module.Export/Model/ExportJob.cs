@@ -20,7 +20,10 @@ public class ExportJob
     public string ExternalId { get; init; } = "";
     public string? UploadId { get; set; }
     public string? RemoteActivityId { get; set; }
+    /// <summary>Failed tries to reach the service; at <see cref="Service.ExportUploadWorker.MaximumAttempts"/> the job fails.</summary>
     public int Attempts { get; set; }
+    /// <summary>Status checks while the service processes the upload; at <see cref="Service.ExportUploadWorker.MaximumPolls"/> the job fails.</summary>
+    public int Polls { get; set; }
     public string? Error { get; set; }
     public DateTime CreatedAt { get; init; }
     public DateTime UpdatedAt { get; set; }

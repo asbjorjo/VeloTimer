@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using VeloTime.Module.Export.Interface;
+using VeloTime.Module.Export.Service;
 using VeloTime.Module.Export.Strava;
 using VeloTime.TestSupport;
 
@@ -234,6 +235,99 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
         // An earlier local pause never shortens the shared one.
         await using var db = factory.Db();
         Assert.Equal(new DateTime(2026, 11, 30, 17, 15, 0, DateTimeKind.Utc), (await db.RateLimits.SingleAsync()).PausedUntil);
+    }
+
+    [PostgresFact]
+    public async Task A_rate_limit_on_the_daily_quota_pauses_until_midnight()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports", Export());
+        factory.Strava.Reply(HttpStatusCode.TooManyRequests, "{}", ("X-RateLimit-Limit", "200,2000"), ("X-RateLimit-Usage", "40,2000"));
+
+        Assert.True(await factory.RunWorkerAsync());
+
+        var limit = (StravaRateLimit)factory.Services.GetService(typeof(StravaRateLimit))!;
+        Assert.Equal(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero), limit.PausedUntil);
+    }
+
+    [PostgresFact]
+    public async Task A_token_refresh_that_reaches_the_limit_defers_the_upload()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client, factory.Time.Now.AddMinutes(2));
+        await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports", Export());
+        factory.Strava.Reply(HttpStatusCode.OK, FakeStrava.Token("access-2", "refresh-2", factory.Time.Now.AddHours(6)),
+            ("X-RateLimit-Limit", "200,2000"), ("X-RateLimit-Usage", "170,300"));
+
+        Assert.True(await factory.RunWorkerAsync());
+
+        Assert.Equal("/oauth/token", factory.Strava.Requests[^1].Path);
+        await using var db = factory.Db();
+        var job = await db.Jobs.SingleAsync();
+        Assert.Equal(ExportJobStatus.Queued, job.Status);
+        Assert.Equal(new DateTime(2026, 11, 30, 17, 15, 0, DateTimeKind.Utc), job.NextAttemptAt);
+    }
+
+    [PostgresFact]
+    public async Task Polling_does_not_use_up_the_retries()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports", Export());
+        const string pending = """{"id":555,"id_str":"555","activity_id":null,"error":null,"status":"Your activity is still being processed."}""";
+        factory.Strava.Reply(HttpStatusCode.Created, pending);
+        Assert.True(await factory.RunWorkerAsync());
+        for (var poll = 0; poll < ExportUploadWorker.MaximumAttempts; poll++)
+        {
+            factory.Time.Advance(TimeSpan.FromSeconds(3));
+            factory.Strava.Reply(HttpStatusCode.OK, pending);
+            Assert.True(await factory.RunWorkerAsync());
+        }
+
+        factory.Time.Advance(TimeSpan.FromSeconds(3));
+        Assert.True(await factory.RunWorkerAsync()); // no scripted reply: Strava answers 500
+
+        await using var db = factory.Db();
+        var job = await db.Jobs.SingleAsync();
+        Assert.Equal(ExportJobStatus.Processing, job.Status);
+        Assert.Equal(1, job.Attempts);
+        Assert.Equal(ExportUploadWorker.MaximumAttempts, job.Polls);
+    }
+
+    [PostgresFact]
+    public async Task Reconnecting_another_strava_account_ends_uploads_still_processing()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports", Export());
+        factory.Strava.Reply(HttpStatusCode.Created, """{"id":555,"id_str":"555","activity_id":null,"error":null,"status":"Your activity is still being processed."}""");
+        Assert.True(await factory.RunWorkerAsync());
+
+        var state = State(await AuthorizeAsync(client));
+        factory.Strava.Reply(HttpStatusCode.OK, FakeStrava.Token("access-9", "refresh-9", factory.Time.Now.AddHours(6), 11111));
+        using (var response = await client.PostAsJsonAsync("/api/export/me/connections/strava/complete",
+            new CompleteExportConnectionRequest("the-code", state, "read,activity:write", null)))
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var job = Assert.Single((await client.GetFromJsonAsync<List<ExportJobDTO>>($"/api/export/me/sessions/{SessionId}/exports", Json))!);
+        Assert.Equal(ExportJobStatus.Failed, job.Status);
+        Assert.Contains("account changed", job.Error);
+    }
+
+    [PostgresFact]
+    public async Task Concurrent_requests_queue_one_export()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 4)
+            .Select(_ => client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports", Export())));
+
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Accepted);
+        Assert.All(responses.Where(r => r.StatusCode != HttpStatusCode.Accepted), r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode));
+        await using var db = factory.Db();
+        Assert.Equal(1, await db.Jobs.CountAsync());
     }
 
     [PostgresFact]

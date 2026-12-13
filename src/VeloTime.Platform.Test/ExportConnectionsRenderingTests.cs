@@ -24,6 +24,7 @@ public sealed class ExportConnectionsRenderingTests
         Assert.Contains("Reconnect needed", html);
         Assert.Contains("data-testid=\"export-connect\"", html);
         Assert.Contains("data-testid=\"export-reconnect-help\"", html);
+        Assert.Contains("data-testid=\"export-disconnect\"", html); // the stored grant can still be removed
         Assert.Contains("VeloTime needs permission to upload activities", html);
     }
 

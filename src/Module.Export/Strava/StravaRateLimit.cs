@@ -24,11 +24,8 @@ public sealed class StravaRateLimit(TimeProvider time)
     public void Observe(HttpResponseMessage response)
     {
         var now = time.GetUtcNow();
-        if ((int)response.StatusCode == 429)
-        {
-            Pause(NextWindow(now));
-            return;
-        }
+        // A 429 always waits for the next window; the headers below can stretch it to midnight when the day is used up.
+        if ((int)response.StatusCode == 429) Pause(NextWindow(now));
         foreach (var (limitHeader, usageHeader) in new[] { ("X-RateLimit-Limit", "X-RateLimit-Usage"), ("X-ReadRateLimit-Limit", "X-ReadRateLimit-Usage") })
         {
             if (Pair(response, limitHeader) is not { } limit || Pair(response, usageHeader) is not { } usage) continue;
