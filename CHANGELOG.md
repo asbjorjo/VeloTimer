@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.9.0-alpha.2"></a>
+## [2.9.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.2) (2026-12-13)
+
+### Features
+
+* **messaging:** reach Service Bus with a Keycloak-brokered Azure identity ([#443](https://www.github.com/asbjorjo/VeloTimer/issues/443)) ([9852697](https://www.github.com/asbjorjo/VeloTimer/commit/98526978f4886b167910e91e65904372ed9030a0))
+
 <a name="2.9.0-alpha.1"></a>
 ## [2.9.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.1) (2026-12-13)
 
