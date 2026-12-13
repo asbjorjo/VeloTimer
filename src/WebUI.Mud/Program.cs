@@ -31,8 +31,10 @@ const string VELOTIME_OIDC_SCHEME = "VeloTimeOIDC";
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
-// Request-start logs carry the full URL, and the Strava webhook path holds its key: keep them off whatever the config says.
-builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+// The Strava webhook path holds its key, and hosting diagnostics put the raw path in request-start logs and in the
+// request log scope (RequestPath) of every log written during a request: off whatever the config says. Logs still
+// correlate with traces through TraceId/SpanId.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.None);
 CultureResolver.Configure(builder);
 
 builder.Services.AddAuthentication(options =>

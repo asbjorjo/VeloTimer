@@ -475,8 +475,8 @@ Strava is offered only when `Export:Strava:ClientId`, `ClientSecret` and `Redire
 
    The WebUI forwards `/webhooks/strava/{key}` to the Export API, which answers the check and ignores events whose
    key is not the verify token (Strava does not sign events, so the secret URL is what keeps forged ones out). Traces record the path as
-   `/webhooks/strava/{key}`, the WebUI does not log the forwarded request and both hosts keep ASP.NET request-start
-   logs off; keep gateway access logs off for this path too (or redact it). Optionally set the returned
+   `/webhooks/strava/{key}`, the WebUI does not log the forwarded request and both hosts turn ASP.NET hosting diagnostics off
+   (request-start logs and the RequestPath log scope); keep gateway access logs off for this path too (or redact it). Optionally set the returned
    `id` as `Export:Strava:WebhookSubscriptionId`.
 
 Riders' Strava tokens are protected with a Data Protection key ring in the `export` schema, and that ring is
