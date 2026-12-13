@@ -9,10 +9,6 @@ dependencies:
     version: 0.1.0
     repository: "file://charts/velotime-users-migration"
     condition: velotime-users-migration.enabled
-  - name: velotime-agent-legacy
-    version: 0.1.0
-    repository: "file://charts/velotime-agent-legacy"
-    condition: velotime-agent-legacy.enabled
   - name: velotime-library
     version: 0.2.3
     repository: "file://../velotime-library"

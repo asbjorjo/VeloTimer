@@ -351,8 +351,8 @@ the Release Notes workflow rewrites existing releases the same way), and merges 
 the released version. A manual run can set `release_as` to force a version;
 versionize refuses one below the current version or one whose tag exists.
 
-The agent projects under [agent/](agent/README.md) (the `VeloTime.Agent` library, `Agent.Legacy`
-and `Agent.Dummy`) are not part of this release: Publish packs and publishes the solution with
+The agent projects under [agent/](agent/README.md) (the `VeloTime.Agent` library and
+`Agent.Dummy`) are not part of this release: Publish packs and publishes the solution with
 `-p:VeloTimeRelease=platform`, which leaves them out. They have their own version
 (`<AgentVersion>` in `agent/Directory.Build.props`), CHANGELOG and `agent-v*` tags, released by the
 [Agent Release workflow](.github/workflows/agent-release.yml). Development Release calls it after
@@ -1150,8 +1150,7 @@ for a long-lived agent secret and the secret for one-hour Service Bus SAS tokens
 - `POST /api/timing/agents/enroll` with `{ "enrollmentCode": "…" }` returns the agent ID, the agent secret
   (once), the namespace and the topic and subscription names. A code works once and for 48 hours; a new code
   replaces the agent secret when it is used. Codes are `VT1.<base64url API root>.<secret>` when the Timing API has
-  `Agents:EnrollmentApiUrl` (chart `module-timing-api.agents.enrollmentApiUrl`; "In-cluster agent" codes use
-  `Agents:InternalApiUrl`, default `http://module-timing-api/`), so the agent learns where to enroll from the code;
+  `Agents:EnrollmentApiUrl` (chart `module-timing-api.agents.enrollmentApiUrl`), so the agent learns where to enroll from the code;
   the route accepts the whole code or only its secret. Without the setting, codes are bare `VT-…` secrets.
 - `POST /api/timing/agents/token` with `Authorization: Bearer <agent secret>` returns a **send** token for
   `velotime-agent` and a **listen** token for `velotime-agent-control/subscriptions/<agentId>`.

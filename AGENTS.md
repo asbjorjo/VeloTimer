@@ -113,9 +113,7 @@ src/
 
 agent/                           # Agent release train (agent/README.md); moves to its own repository later
 ├── src/Agent/                   # Library: shared infrastructure for concrete agent implementations (external)
-├── src/Agent.Dummy/             # Dev tool: local agent simulator for development/testing only
-├── src/Agent.Legacy/            # Migration: replays VeloTimer v1 passings as installation velotimer-v1 (docs/legacy-statistics-migration-plan.md)
-└── deploy/agent-legacy/         # Docker Compose for the legacy agent outside the cluster
+└── src/Agent.Dummy/             # Dev tool: local agent simulator for development/testing only
 ```
 
 ### Service Composition Pattern
@@ -200,8 +198,6 @@ Each **domain service** consists of:
 **`src/Agent.Interface/`** defines the shared contracts (events/commands) used by both agents and the processors that consume them (e.g., `PassingObservedV1`, `InstallationLayoutEvent`).
 
 **`agent/src/Agent.Dummy/`** is a local in-solution agent simulator used for development and testing only.
-
-**`agent/src/Agent.Legacy/`** is the one-off VeloTimer v1 migration agent: an `IPassingReplaySource` over the v1 database, deployed opt-in by the `velotime-migration` chart. See [docs/legacy-statistics-migration-plan.md](docs/legacy-statistics-migration-plan.md).
 
 **Building a concrete agent (outside this solution):**
 

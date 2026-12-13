@@ -1,6 +1,9 @@
 # Plan: migrate legacy (v1) statistics by replaying v1 passings
 
-Status: approved 2026-11-28. Phase 2 (`agent/src/Agent.Legacy`) implemented; see [Running the migration](#running-the-migration).
+Status: **superseded 2026-12-13, not run.** The X2 timing server at Sola Arena holds passing history back to the
+facility's opening, so the X2 agent's `Source` replays cover v1's history and the legacy agent is no longer needed. The
+`Agent.Legacy` project, its image, the `velotime-agent-legacy` chart and the Docker Compose deployment were removed;
+this plan is kept as a record. (Before: approved 2026-11-28, phase 2 implemented.)
 Replaces the earlier `docs/passing-migration-plan.md` (2026-11-01, deleted with this plan), which predates the replay-safe statistics pipeline and the
 replay control plane and solved problems that no longer exist (sample boundaries, maintenance windows, non-idempotent
 statistics).

@@ -32,8 +32,6 @@ public sealed class AgentRegistrationService(TimingDbContext storage, HybridCach
 {
     /// <summary>The API root put into enrollment codes (docs/agent-remote-configuration-plan.md, section 1).</summary>
     public const string EnrollmentApiUrlSetting = "Agents:EnrollmentApiUrl";
-    /// <summary>The cluster-internal API root, for codes of agents that run in the cluster (the legacy agent).</summary>
-    public const string InternalApiUrlSetting = "Agents:InternalApiUrl";
 
     /// <summary>How long an enrollment code works (owner decision 2026-12-02).</summary>
     public static readonly TimeSpan EnrollmentCodeLifetime = TimeSpan.FromHours(48);
@@ -59,9 +57,9 @@ public sealed class AgentRegistrationService(TimingDbContext storage, HybridCach
     /// Issues a new enrollment code for the installation and revokes any earlier live code. A revoked installation
     /// gets no code; reactivate it instead.
     /// </summary>
-    public async Task<IssuedEnrollmentCode> IssueEnrollmentCodeAsync(Guid installationId, CancellationToken cancellationToken, bool inCluster = false)
+    public async Task<IssuedEnrollmentCode> IssueEnrollmentCodeAsync(Guid installationId, CancellationToken cancellationToken)
     {
-        var apiUrl = CodeApiUrl(inCluster);
+        var apiUrl = CodeApiUrl();
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
         var installation = await storage.Set<Installation>().SingleOrDefaultAsync(i => i.Id == installationId, cancellationToken)
             ?? throw new KeyNotFoundException();
@@ -93,9 +91,9 @@ public sealed class AgentRegistrationService(TimingDbContext storage, HybridCach
     }
 
     /// <summary>Brings a revoked agent back as <see cref="AgentStatus.Pending"/> with a fresh enrollment code.</summary>
-    public async Task<IssuedEnrollmentCode> ReactivateAsync(Guid installationId, CancellationToken cancellationToken, bool inCluster = false)
+    public async Task<IssuedEnrollmentCode> ReactivateAsync(Guid installationId, CancellationToken cancellationToken)
     {
-        var apiUrl = CodeApiUrl(inCluster);
+        var apiUrl = CodeApiUrl();
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
         var installation = await storage.Set<Installation>().SingleOrDefaultAsync(i => i.Id == installationId, cancellationToken)
             ?? throw new KeyNotFoundException();
@@ -225,17 +223,15 @@ public sealed class AgentRegistrationService(TimingDbContext storage, HybridCach
     }
 
     /// <summary>
-    /// The address to put into a new code: <see cref="EnrollmentApiUrlSetting"/>, or <see cref="InternalApiUrlSetting"/>
-    /// for an in-cluster agent. Null (a bare code, as before) when the address is not configured (AppHost and tests).
+    /// The address to put into a new code: <see cref="EnrollmentApiUrlSetting"/>. Null (a bare code, as before) when
+    /// the address is not configured (AppHost and tests).
     /// </summary>
-    private Uri? CodeApiUrl(bool inCluster)
+    private Uri? CodeApiUrl()
     {
-        var setting = inCluster ? InternalApiUrlSetting : EnrollmentApiUrlSetting;
+        const string setting = EnrollmentApiUrlSetting;
         var value = configuration?[setting];
         if (string.IsNullOrWhiteSpace(value))
-            return inCluster
-                ? throw new AdministrationConflictException($"In-cluster enrollment codes are not set up: {setting} is not configured.")
-                : null;
+            return null;
         if (!Uri.TryCreate(value.EndsWith('/') ? value : value + "/", UriKind.Absolute, out var root) || !AgentEnrollmentCode.IsSafeAddress(root))
             throw new InvalidOperationException($"{setting} must be an https address (http only for localhost or a cluster service name), not '{value}'.");
         return root;

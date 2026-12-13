@@ -197,7 +197,7 @@ public sealed class AgentEnrollmentTests
     public void AMismatchedVelotimeAgentFailsStartUp()
     {
         var builder = Builder();
-        builder.Configuration["Agent:AgentId"] = "velotimer-v1";
+        builder.Configuration["Agent:AgentId"] = "p3-oval-dev";
         var error = Assert.Throws<InvalidOperationException>(() => builder.ConfigureAgent(null, (_, _) => Identity("x2-sola-dev")));
         Assert.Contains("belongs to agent x2-sola-dev", error.Message);
     }

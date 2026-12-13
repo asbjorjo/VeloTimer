@@ -34,9 +34,8 @@ internal static class TimingAdministrationEndpoints
             .WithName("RefreshInstallationCapabilities").Produces<CapabilityReportRequestedDTO>(StatusCodes.Status202Accepted)
             .Produces(StatusCodes.Status404NotFound).RequireInstallationManage();
         // Agent onboarding (docs/agent-onboarding-plan.md): one-time enrollment codes, revoke and reactivate.
-        // inCluster: the code carries Agents:InternalApiUrl instead of Agents:EnrollmentApiUrl (the in-cluster legacy agent).
-        admin.MapPost("/{id:guid}/enrollment-code", async (Guid id, AgentRegistrationService registrations, CancellationToken cancellationToken, bool inCluster = false) =>
-                Results.Ok((await registrations.IssueEnrollmentCodeAsync(id, cancellationToken, inCluster)).ToDto()))
+        admin.MapPost("/{id:guid}/enrollment-code", async (Guid id, AgentRegistrationService registrations, CancellationToken cancellationToken) =>
+                Results.Ok((await registrations.IssueEnrollmentCodeAsync(id, cancellationToken)).ToDto()))
             .WithName("IssueAgentEnrollmentCode").WithSummary("Issues a one-time enrollment code for the installation's agent, replacing any earlier one")
             .Produces<EnrollmentCodeDTO>().Produces(StatusCodes.Status404NotFound).Produces(StatusCodes.Status409Conflict)
             .RequireInstallationManage();
@@ -44,8 +43,8 @@ internal static class TimingAdministrationEndpoints
                 Results.Ok((await registrations.RevokeAsync(id, cancellationToken)).ToDto()))
             .WithName("RevokeAgent").WithSummary("Revokes the installation's agent: its messages are dead-lettered and its credentials stop working")
             .Produces<InstallationDTO>().Produces(StatusCodes.Status404NotFound).RequireInstallationManage();
-        admin.MapPost("/{id:guid}/reactivate", async (Guid id, AgentRegistrationService registrations, CancellationToken cancellationToken, bool inCluster = false) =>
-                Results.Ok((await registrations.ReactivateAsync(id, cancellationToken, inCluster)).ToDto()))
+        admin.MapPost("/{id:guid}/reactivate", async (Guid id, AgentRegistrationService registrations, CancellationToken cancellationToken) =>
+                Results.Ok((await registrations.ReactivateAsync(id, cancellationToken)).ToDto()))
             .WithName("ReactivateAgent").WithSummary("Brings a revoked agent back as pending with a fresh enrollment code")
             .Produces<EnrollmentCodeDTO>().Produces(StatusCodes.Status404NotFound).Produces(StatusCodes.Status409Conflict)
             .RequireInstallationManage();

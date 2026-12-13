@@ -1,6 +1,7 @@
 # Plan: agent onboarding
 
 Status: approved by the owner 2026-12-02; phases 1 to 5 built (see the "as built" notes below).
+The legacy `velotimer-v1` agent mentioned below was removed on 2026-12-13 without being run.
 
 ### Phase 1 as built
 

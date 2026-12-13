@@ -24,9 +24,8 @@ public sealed class BootstrapWorkerTests
         await RunWorkerAsync(database.Services);
         var firstCounts = await database.ReadCountsAsync();
 
-        // x2-sola-dev, the velotimer-v1 migration agent and the p3-oval-dev skating oval: Timing refuses agents
-        // nobody registered.
-        Assert.Equal(3, firstCounts.Installations);
+        // x2-sola-dev and the p3-oval-dev skating oval: Timing refuses agents nobody registered.
+        Assert.Equal(2, firstCounts.Installations);
         Assert.Equal(9, firstCounts.TimingPoints);
         Assert.Equal(2, firstCounts.Facilities);
         Assert.Equal(9, firstCounts.CourseSegments);
@@ -115,7 +114,7 @@ public sealed class BootstrapWorkerTests
                 foreach (var database in databases)
                 {
                     var counts = await database.ReadCountsAsync();
-                    Assert.Equal(3, counts.Installations);
+                    Assert.Equal(2, counts.Installations);
                     Assert.Equal(9, counts.TimingPoints);
                 }
             }

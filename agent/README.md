@@ -6,9 +6,7 @@ own later:
 | Project | What it is | Published as |
 | --- | --- | --- |
 | [src/Agent](src/Agent) | `VeloTime.Agent`, the library concrete timing agents (X2, P3, ...) build on: `ConfigureAgent()`, enrollment, outbox, control commands, replays | NuGet package `VeloTime.Agent` (GitHub Packages) |
-| [src/Agent.Legacy](src/Agent.Legacy) | The one-off VeloTimer v1 migration agent ([plan](../docs/legacy-statistics-migration-plan.md)) | Image `ghcr.io/asbjorjo/velotime-agent-legacy` |
 | [src/Agent.Dummy](src/Agent.Dummy) | Local agent simulator for development and tests | Image `ghcr.io/asbjorjo/velotime-agent-dummy` |
-| [deploy/agent-legacy](deploy/agent-legacy/README.md) | Docker Compose for running the legacy agent outside the cluster | |
 
 They are still projects in `VeloTimer.sln`, built and tested with it (agent tests are in
 `src/VeloTime.Workers.Test`). They use the platform's contracts through project references:
@@ -30,8 +28,7 @@ The agents have their own release train, separate from the platform's:
   it after each tested push to `develop`, after the platform publish, with prerelease `alpha`: a push
   with `feat`/`fix` commits touching `agent/` publishes an agent alpha, anything else publishes
   nothing. It pushes a `chore(release): agent <version>` commit and tag, the `VeloTime.Agent` package
-  and both images, and sets the legacy agent's image tag in the `velotime-migration` chart
-  (`charts/velotime-migration/charts/velotime-agent-legacy/values.yaml`, `image.tag`).
+  and the dummy agent's image.
 - **Stable release**: run **Agent Release** by hand on `develop` with `prerelease` empty (and
   `release-as` to pick a version). That also creates the `agent-v<version>` GitHub Release, not
   marked latest, so the repository's latest release stays the platform's.
@@ -41,8 +38,7 @@ The agents have their own release train, separate from the platform's:
 
 The train starts at `2.9.0-alpha.0`, the first version above `2.8.0-alpha.0` (the last platform
 release that still shipped the agents), so `VeloTime.Agent` package versions keep rising for agents
-that float on the latest version and the first agent release doesn't reuse a published version. Until
-that release runs, the legacy agent chart keeps the `2.8.0-alpha.0` image.
+that float on the latest version and the first agent release doesn't reuse a published version.
 
 Use the usual Conventional Commit scope `agent` for changes here. A commit that touches both `agent/`
 and the platform counts for both releases.
@@ -57,5 +53,4 @@ Copy `agent/` with its history (`git filter-repo --subdirectory-filter agent`), 
 - In `.versionize`, set the project `path` to `.` (or drop `projects` and keep `tagTemplate` and
   `versionElement`), and move `agent-release.yml` and the Versionize tool manifest across.
 - Move the agent tests out of `src/VeloTime.Workers.Test`.
-- In this repository, point the `velotime-agent-legacy` chart and the AppHost at the published image
-  instead of the project, and drop `agent/` from `VeloTimer.sln`.
+- In this repository, drop `agent/` from `VeloTimer.sln`.
