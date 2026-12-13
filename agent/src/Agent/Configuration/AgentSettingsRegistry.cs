@@ -123,6 +123,29 @@ public sealed class AgentSettingsRegistry
         return data;
     }
 
+    /// <summary>Records of <paramref name="configuration"/> that set nothing, as <c>section.list[n]</c> or <c>section.group.list[n]</c>.</summary>
+    private static IEnumerable<string> EmptyRecords(AgentConfigurationV1 configuration)
+    {
+        static IEnumerable<string> Walk(string path, JsonElement value, int depth)
+        {
+            if (value.ValueKind == JsonValueKind.Object && depth < 2)
+            {
+                foreach (var property in value.EnumerateObject())
+                    foreach (var found in Walk($"{path}.{property.Name}", property.Value, depth + 1)) yield return found;
+            }
+            else if (value.ValueKind == JsonValueKind.Array)
+            {
+                var index = 0;
+                foreach (var item in value.EnumerateArray())
+                {
+                    if (item.ValueKind == JsonValueKind.Object && !item.EnumerateObject().Any()) yield return $"{path}[{index}]";
+                    index++;
+                }
+            }
+        }
+        return configuration.Sections.SelectMany(section => Walk(section.Key, section.Value, 0));
+    }
+
     internal readonly record struct Setting(string Path, string? Value, bool Restart);
 
     private static void Add(Dictionary<string, Setting> data, List<(string Key, string Path, int Count)>? lists, string key,
@@ -185,6 +208,9 @@ public sealed class AgentSettingsRegistry
         var errors = new List<string>();
         var lists = new List<(string Key, string Path, int Count)>();
         var remote = Flatten(version, lists);
+        // An empty record has no configuration keys and would be lost (Timing refuses it; this covers older platforms).
+        if (version is not null)
+            foreach (var path in EmptyRecords(version)) errors.Add($"{path}: set at least one setting.");
         foreach (var (key, path, count) in lists)
         {
             var effective = configuration.GetSection(key).GetChildren().Count();
@@ -232,8 +258,9 @@ public sealed class AgentSettingsRegistry
         foreach (var property in instance.GetType().GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
         {
             var type = property.PropertyType;
-            if (!property.CanRead || property.GetIndexParameters().Length > 0 || !type.IsClass || type == typeof(string) || type == typeof(Uri)) continue;
+            if (!property.CanRead || property.GetIndexParameters().Length > 0) continue;
             var name = $"{prefix}.{AgentSettingsSchema.Json.PropertyNamingPolicy!.ConvertName(property.Name)}";
+            // Interfaces (IList<T>, IEnumerable<T>) are record lists too, so this comes before the class check.
             if (AgentSettingsSchema.RecordType(type) is not null)
             {
                 // Each record of a list of records, as list[0], list[1], ...
@@ -246,7 +273,7 @@ public sealed class AgentSettingsRegistry
                 }
                 continue;
             }
-            if (typeof(System.Collections.IEnumerable).IsAssignableFrom(type)) continue;
+            if (!type.IsClass || type == typeof(string) || type == typeof(Uri) || typeof(System.Collections.IEnumerable).IsAssignableFrom(type)) continue;
             if (property.GetValue(instance) is { } nested) ValidateObject(nested, name, errors);
         }
     }

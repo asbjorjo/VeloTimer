@@ -282,7 +282,13 @@ public sealed class AgentConfigurationForm
         {
             // Lists of records compare record by record: list[0].host, list[1].port, ...
             var index = 0;
-            foreach (var item in value.EnumerateArray()) Flatten(result, $"{path}[{index++}]", item);
+            foreach (var item in value.EnumerateArray())
+            {
+                var itemPath = $"{path}[{index++}]";
+                // An empty record still shows, so adding or removing one is a change.
+                if (item.ValueKind == JsonValueKind.Object && !item.EnumerateObject().Any()) result[itemPath] = "{}";
+                else Flatten(result, itemPath, item);
+            }
             return;
         }
         result[path] = value.GetRawText();
@@ -391,6 +397,8 @@ public sealed class AgentConfigurationForm
                 column.Errors.Clear();
                 record[column.Key] = node;
             }
+            if (field.Columns.All(column => string.IsNullOrWhiteSpace(field.Rows[index].GetValueOrDefault(column.Key, ""))))
+                field.Errors.Add($"Row {index + 1}: set at least one setting, or remove the entry.");
             array.Add(record);
         }
         return field.Errors.Count > 0 ? null : array;

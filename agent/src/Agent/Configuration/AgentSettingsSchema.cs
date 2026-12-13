@@ -34,7 +34,7 @@ public static class AgentSettingsSchema
             TreatNullObliviousAsNonNullable = true,
             TransformSchemaNode = Transform
         }).AsObject();
-        Finish(type, schema);
+        Finish(type, schema, inRecord: false);
         return schema;
     }
 
@@ -98,7 +98,8 @@ public static class AgentSettingsSchema
     }
 
     /// <summary>Object schemas: <c>type</c> object, no extra keys, <c>required</c> from <see cref="RequiredAttribute"/>, defaults from a new instance.</summary>
-    private static void Finish(Type type, JsonObject schema)
+    /// <param name="inRecord">A record's own settings: records hold no lists of records, so none are expanded (no recursion).</param>
+    private static void Finish(Type type, JsonObject schema, bool inRecord)
     {
         schema["type"] = "object";
         schema["additionalProperties"] = false;
@@ -117,12 +118,19 @@ public static class AgentSettingsSchema
                     $"{type.Name}.{property.Name} cannot be reported as an agent setting: list settings must default to empty.");
             var propertyType = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
             if (IsSettingsClass(propertyType))
-                Finish(propertyType, setting);
-            else if (RecordType(propertyType) is { } itemType && setting["items"] is JsonObject items)
+                Finish(propertyType, setting, inRecord);
+            else if (!inRecord && RecordType(propertyType) is { } itemType)
             {
-                // A list of records: each item is an object schema like a group's (issue #440).
-                Finish(itemType, items);
+                // A list of records: each item is an object schema like a group's (issue #440). Exported afresh, since
+                // the exporter writes a $ref for an item type it has already seen, which the dialect has no use for.
+                var items = Json.GetJsonSchemaAsNode(itemType, new JsonSchemaExporterOptions
+                {
+                    TreatNullObliviousAsNonNullable = true,
+                    TransformSchemaNode = Transform
+                }).AsObject();
+                Finish(itemType, items, inRecord: true);
                 items.Remove("default");
+                setting["items"] = items;
             }
             else if (defaults?[name] is { } value && setting[AgentConfiguration.Keywords.Secret] is null
                      && !(value is JsonValue text && text.TryGetValue<string>(out var s) && s.Length == 0))

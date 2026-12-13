@@ -363,6 +363,8 @@ public static class AgentConfigurationSchemaValidator
             if (type == "object")
             {
                 if (item.ValueKind != JsonValueKind.Object) errors.Add($"{itemPath}: must be a group of settings.");
+                // Configuration has no way to deliver an empty record, so it would be lost on the way to the agent.
+                else if (!item.EnumerateObject().Any()) errors.Add($"{itemPath}: set at least one setting.");
                 else CheckObjectValues(itemPath, "", items, item, NoSecrets, errors);
                 continue;
             }

@@ -393,6 +393,12 @@ public sealed class AgentConfigurationPanelTests
         Assert.Null(form.ToRequest(1));
         Assert.Equal(["Row 1, Host: a value is required.", "Row 1, Port: many: enter a whole number."], field.Errors);
 
+        // A record with nothing set cannot be delivered, so it is refused.
+        field.Rows[0]["port"] = "";
+        field.Rows[0]["enabled"] = "";
+        Assert.Null(form.ToRequest(1));
+        Assert.Contains("Row 1: set at least one setting, or remove the entry.", field.Errors);
+
         // Removing every record leaves the setting out; Timing's errors land on the record they name.
         field.RemoveRow(0);
         Assert.False(form.ToRequest(1)!.Values.ContainsKey("p3"));
@@ -408,6 +414,9 @@ public sealed class AgentConfigurationPanelTests
         Assert.Equal(["p3.sources[0].host", "p3.sources[0].port", "p3.sources[1].host"], AgentConfigurationPanel.Rows(after).Select(r => r.Path));
         Assert.Equal([new AgentSettingChange("p3.sources[0].port", "5403", "5404"), new AgentSettingChange("p3.sources[1].host", null, "\"10.0.0.2\"")],
             AgentConfigurationForm.Diff(before, after));
+        var withEmpty = P3Version(3, new { sources = new object[] { new { host = "10.0.0.1", port = 5404 }, new { host = "10.0.0.2" }, new { } } });
+        Assert.Equal([new AgentSettingChange("p3.sources[2]", null, "{}")], AgentConfigurationForm.Diff(after, withEmpty));
+        Assert.Contains(AgentConfigurationPanel.Rows(withEmpty), row => row.Path == "p3.sources[2]" && row.Value == "{}");
     }
 
     [Fact]

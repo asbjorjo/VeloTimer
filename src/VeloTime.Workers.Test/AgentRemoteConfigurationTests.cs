@@ -329,6 +329,29 @@ public sealed class AgentRemoteConfigurationTests
     }
 
     [Fact]
+    public void RecordListsOfTheSameType_InterfaceTypedLists_AndEmptyRecords()
+    {
+        var registry = new AgentSettingsRegistry();
+        registry.Add<TwoSourceLists>("p3", "P3");
+        var schema = registry.Schemas()["p3"];
+        Assert.Empty(AgentConfigurationSchemaValidator.CheckSchema("p3", schema));
+        foreach (var list in new[] { "primary", "backup" })
+        {
+            var items = schema.GetProperty("properties").GetProperty(list).GetProperty("items");
+            Assert.False(items.TryGetProperty("$ref", out _));
+            Assert.Equal(["host"], items.GetProperty("required").EnumerateArray().Select(n => n.GetString()));
+        }
+
+        // Records in an interface-typed list are validated too; an empty record would be lost, so it is refused.
+        var version = Configuration(1, new { p3 = new { primary = new object[] { new { host = "a" } }, backup = new object[] { new { host = "b", port = 0 }, new { } } } });
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(registry.Flatten(version).ToDictionary(p => p.Key, p => p.Value.Value)).Build();
+        var errors = registry.Validate(configuration, version);
+        Assert.Contains("p3.backup[1]: set at least one setting.", errors);
+        Assert.Contains(errors, e => e.StartsWith("p3.backup[0].port:", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void SecretsOnRecordSettings_FailWhenAdded()
     {
         var registry = new AgentSettingsRegistry();
@@ -456,6 +479,12 @@ public sealed class AgentRemoteConfigurationTests
         public int Port { get; set; } = 5403;
 
         public int? RtcUtcOffsetMinutes { get; set; }
+    }
+
+    private sealed class TwoSourceLists
+    {
+        public List<SourceSettings> Primary { get; set; } = [];
+        public IList<SourceSettings> Backup { get; set; } = new List<SourceSettings>();
     }
 
     private sealed class WithSecretSource

@@ -111,8 +111,9 @@ Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-d
   list `[RestartRequired]` when changing any record needs a restart.
 - **Schema export**: `AgentSettingsSchema.For` finishes the item class like a group (defaults from a new item instance,
   `required` from `[Required]`, data annotations mapped). `List<T>`, `T[]` and other `IEnumerable<T>` of a settings
-  class count as lists of records.
-- **Timing**: values are checked record by record; errors name the record, `section.list[1].port: at least 1.`
+  class count as lists of records. Item schemas are exported afresh per list, so a reused item type is not a `$ref`.
+- **Timing**: values are checked record by record; errors name the record, `section.list[1].port: at least 1.` An
+  empty record (`{}`) is refused, since configuration has no keys to deliver it with; the agent refuses one too.
 - **Delivery**: record `n` binds as `Section:List:n:Key`. Settings a record leaves out are not written (a remote `null`
   would reset the binder's new item to the type's default), so the item class's own defaults apply. A local setting at
   `Section:List:n:Key` that the remote record does not set would merge into it, so such a version is rejected with

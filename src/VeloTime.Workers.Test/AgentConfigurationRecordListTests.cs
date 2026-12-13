@@ -85,7 +85,7 @@ public sealed class AgentConfigurationRecordListTests
         var valid = Json(new { sources = new object[] { new { host = "10.0.0.1" }, new { host = "decoder-2", port = 5404, rtcUtcOffsetMinutes = (int?)null } } });
         Assert.Empty(AgentConfigurationSchemaValidator.CheckValues("p3", Schema, valid, new HashSet<string>()));
 
-        var invalid = Json(new { sources = new object?[] { new { port = 0 }, new { host = "decoder", extra = 1 }, "decoder", null, new { host = "x" } } });
+        var invalid = Json(new { sources = new object?[] { new { port = 0 }, new { host = "decoder", extra = 1 }, "decoder", null, new { } } });
         var errors = AgentConfigurationSchemaValidator.CheckValues("p3", Schema, invalid, new HashSet<string>());
         foreach (var expected in new[]
                  {
@@ -94,10 +94,11 @@ public sealed class AgentConfigurationRecordListTests
                      "p3.sources[0].host: a value is required.",
                      "p3.sources[1].extra: unknown setting.",
                      "p3.sources[2]: must be a group of settings.",
-                     "p3.sources[3]: must be a group of settings."
+                     "p3.sources[3]: must be a group of settings.",
+                     "p3.sources[4]: set at least one setting."
                  })
             Assert.Contains(expected, errors);
-        Assert.Equal(6, errors.Count);
+        Assert.Equal(7, errors.Count);
     }
 
     private static JsonElement Json(object value) => JsonSerializer.SerializeToElement(value);
