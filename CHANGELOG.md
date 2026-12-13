@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.9.0-alpha.5"></a>
+## [2.9.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.5) (2026-12-13)
+
+### Features
+
+* **platform:** let one Keycloak client serve a pod's Azure and API tokens ([#446](https://www.github.com/asbjorjo/VeloTimer/issues/446)) ([131c734](https://www.github.com/asbjorjo/VeloTimer/commit/131c734106f92250b52ef3fec12569372985e6bc))
+
 <a name="2.9.0-alpha.4"></a>
 ## [2.9.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.4) (2026-12-13)
 
