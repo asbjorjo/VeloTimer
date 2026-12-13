@@ -3,6 +3,7 @@ using OpenTelemetry.Trace;
 using SlimMessageBus.Host;
 using SlimMessageBus.Host.AzureServiceBus;
 using SlimMessageBus.Host.Serialization.SystemTextJson;
+using VeloTime.Module.Common.Azure;
 using VeloTime.Module.Common.Operations;
 using VeloTime.Module.Facilities.Interface.Messages;
 using VeloTime.Module.Statistics;
@@ -28,11 +29,13 @@ internal static class StartupExtensions
         var sessions = SessionConsumerSettings.From(configuration);
         // Live (default) or Replay: the replay lane consumes only replayed passing facts; both run a recompute worker.
         var lane = ProcessorLaneSettings.From(configuration, "Statistics:Processor");
+        // SAS connection string, or the pod's federated identity when AzureIdentity is set (docs/azure-workload-identity-plan.md).
+        var bus = MessageBusConnection.From(configuration);
         services.AddSlimMessageBus(mbb =>
         {
             mbb.WithProviderServiceBus(options =>
             {
-                options.ConnectionString = configuration.GetConnectionString("MessageBus");
+                options.UseConnection(bus);
                 // One session per transponder: enough slots for a busy track, released quickly between passings.
                 options.MaxConcurrentSessions = sessions.MaxConcurrentSessions;
                 options.SessionIdleTimeout = sessions.SessionIdleTimeout;

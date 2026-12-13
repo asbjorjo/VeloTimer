@@ -80,6 +80,13 @@ spec:
       dnsConfig:
         searches:
           - "{{ .Release.Namespace }}.svc.cluster.local"
+      {{- if include "velotime.azureIdentity.enabled" . }}
+      serviceAccountName: {{ include "velotime.azureIdentity.serviceAccountName" . }}
+      {{- with include "velotime.azureIdentity.volumes" . }}
+      volumes:
+        {{- . | trim | nindent 8 }}
+      {{- end }}
+      {{- end }}
       {{- with .Values.global.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -103,8 +110,13 @@ spec:
               optional: true
           - secretRef:
               name: {{ .Values.existingSecret | default (include "velotime.fullname" .) }}
-        {{- with include "velotime.logLevelEnv" . }}
+        {{- $env := printf "%s\n%s" (include "velotime.logLevelEnv" .) (include "velotime.azureIdentity.env" .) | trim }}
+        {{- with $env }}
         env:
+          {{- . | nindent 10 }}
+        {{- end }}
+        {{- with include "velotime.azureIdentity.volumeMounts" . }}
+        volumeMounts:
           {{- . | trim | nindent 10 }}
         {{- end }}
         {{- if $probesEnabled }}

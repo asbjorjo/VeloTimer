@@ -1,0 +1,82 @@
+{{- /*
+Keycloak-brokered Azure identity (VeloTimer docs/azure-workload-identity-plan.md). UKS publishes no service account
+issuer that Entra ID can read, so the pod's Kubernetes service account token goes to Keycloak instead: Keycloak's
+Kubernetes identity provider checks it, and the Keycloak client named azureIdentity.keycloakClientId (client
+authenticator federated-jwt, bound to this ServiceAccount) answers with a token that a user-assigned managed identity's
+federated credential trusts. The app exchanges the projected token itself (Module.Common AzureFederatedIdentity).
+
+Values (azureIdentity): enabled, keycloakClientId, serviceBusNamespace (MessageBus:FullyQualifiedNamespace), and
+optional clientId / tenantId (the managed identity; leave empty when the Secret carries AzureIdentity__ClientId and
+AzureIdentity__TenantId). serviceAccountName defaults to the chart's full name; the replay lane shares its processor's.
+The projected token's audience is the Keycloak realm issuer from global.oidcAuthority.
+*/ -}}
+{{- define "velotime.azureIdentity.enabled" -}}
+{{- if eq (toString (dig "enabled" false (.Values.azureIdentity | default dict))) "true" }}true{{- end }}
+{{- end -}}
+
+{{- define "velotime.azureIdentity.serviceAccountName" -}}
+{{- dig "serviceAccountName" "" (.Values.azureIdentity | default dict) | default (include "velotime.fullname" .) }}
+{{- end -}}
+
+{{- define "velotime.azureIdentity.audience" -}}
+{{- $authority := (.Values.global | default dict).oidcAuthority | default "" }}
+{{- if not $authority }}{{ fail "azureIdentity needs global.oidcAuthority (the Keycloak realm issuer is the token audience)" }}{{ end }}
+{{- printf "%s/realms/velotime" (regexReplaceAll "/+$" $authority "") }}
+{{- end -}}
+
+{{- /* The ServiceAccount the Keycloak client is bound to. Its own API token is not mounted. */ -}}
+{{- define "velotime.azureIdentity.serviceAccount" -}}
+{{- if include "velotime.azureIdentity.enabled" . }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "velotime.azureIdentity.serviceAccountName" . }}
+  labels:
+    {{- include "velotime.labels" . | nindent 4 }}
+automountServiceAccountToken: false
+{{- end }}
+{{- end -}}
+
+{{- define "velotime.azureIdentity.env" -}}
+{{- if include "velotime.azureIdentity.enabled" . }}
+{{- $identity := .Values.azureIdentity }}
+{{- if not $identity.keycloakClientId }}{{ fail "azureIdentity.keycloakClientId is required" }}{{ end }}
+- name: AzureIdentity__KeycloakClientId
+  value: {{ $identity.keycloakClientId | quote }}
+- name: AzureIdentity__TokenPath
+  value: /var/run/secrets/velotime/azure-identity/token
+{{- with $identity.clientId }}
+- name: AzureIdentity__ClientId
+  value: {{ . | quote }}
+{{- end }}
+{{- with $identity.tenantId }}
+- name: AzureIdentity__TenantId
+  value: {{ . | quote }}
+{{- end }}
+{{- with $identity.serviceBusNamespace }}
+- name: MessageBus__FullyQualifiedNamespace
+  value: {{ . | quote }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
+{{- define "velotime.azureIdentity.volumeMounts" -}}
+{{- if include "velotime.azureIdentity.enabled" . }}
+- name: azure-identity
+  mountPath: /var/run/secrets/velotime/azure-identity
+  readOnly: true
+{{- end }}
+{{- end -}}
+
+{{- define "velotime.azureIdentity.volumes" -}}
+{{- if include "velotime.azureIdentity.enabled" . }}
+- name: azure-identity
+  projected:
+    sources:
+      - serviceAccountToken:
+          path: token
+          audience: {{ include "velotime.azureIdentity.audience" . | quote }}
+          # Keycloak accepts at most an hour; the kubelet rewrites the file at 80% of that.
+          expirationSeconds: 3600
+{{- end }}
+{{- end -}}
