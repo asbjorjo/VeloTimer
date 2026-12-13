@@ -31,6 +31,10 @@ const string VELOTIME_OIDC_SCHEME = "VeloTimeOIDC";
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+// The Strava webhook path holds its key, and hosting diagnostics put the raw path in request-start logs and in the
+// request log scope (RequestPath) of every log written during a request: off whatever the config says. Logs still
+// correlate with traces through TraceId/SpanId.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.None);
 CultureResolver.Configure(builder);
 
 builder.Services.AddAuthentication(options =>
@@ -163,7 +167,19 @@ builder.Services
     .AddDefaultAccessTokenResiliency()
     .AddUserAccessTokenHandler();
 
+builder.Services
+    .AddExportClient()
+    .AddDefaultAccessTokenResiliency()
+    .AddUserAccessTokenHandler();
+// Strava's webhook is anonymous: forwarded to the Export API without a token (it can only remove data there).
+// The URL carries the webhook key: no request logging for this client (traces redact it, see SecretPaths).
+builder.Services.AddHttpClient(VeloTime.WebUI.Mud.Endpoints.ExportEndpoints.WebhookClient,
+        client => client.BaseAddress = new Uri("https+http://module-export-api"))
+    .RemoveAllLoggers();
+
 builder.Services.AddScoped<IProfileService, ProfileService>();
+builder.Services.AddScoped<ExportService>();
+builder.Services.AddScoped<IExportService>(provider => provider.GetRequiredService<ExportService>());
 builder.Services.AddScoped<WebUiCache>();
 builder.Services.AddScoped<IDisplayPreferenceService, DisplayPreferenceService>();
 builder.Services.AddScoped<IHomeFacilityService, HomeFacilityService>();
@@ -250,6 +266,7 @@ app.MapRazorComponents<App>()
 
 app.MapGroup("/authentication").MapLoginAndLogout();
 app.MapBffEndpoints();
+app.MapExportRedirectEndpoints();
 app.MapNotificationBffEndpoints();
 app.MapDisplayScreenEndpoints();
 app.MapDisplayAdministrationBffEndpoints();

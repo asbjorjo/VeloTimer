@@ -35,6 +35,7 @@ builder.Services.AddScoped<IFacilityService, FacilityHttpService>();
 builder.Services.AddScoped<ITimingService, TimingHttpService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsHttpService>();
 builder.Services.AddScoped<IRiderSessionService, RiderSessionHttpService>();
+builder.Services.AddScoped<IExportService, ExportHttpService>();
 builder.Services.AddScoped<IRiderOverviewService, RiderOverviewHttpService>();
 builder.Services.AddScoped<IRankingProfileService, RankingProfileHttpService>();
 builder.Services.AddScoped<IRiderLiveService, RiderLiveHttpService>();

@@ -1,0 +1,46 @@
+# When set, this Secret replaces the chart-managed Secret. It must include
+# ConnectionStrings__velotimedb, Export__Strava__ClientSecret, Export__Strava__WebhookVerifyToken and Export__KeyRingKey.
+existingSecret: ""
+# Encrypts the Data Protection key ring that protects riders' Strava tokens: 32 random bytes in base64
+# (openssl rand -base64 32). Required; used only by the chart-managed Secret.
+keyRingKey: ""
+oidcAudience: ""
+# Strava rate-limit usage and the upload queue live in the export schema, so replicas share them.
+replicaCount: 1
+database:
+  host: postgres-service
+  port: 5432
+  user: velotime
+  password: ""
+# The Strava app (https://www.strava.com/settings/api). Strava is offered only when clientId, clientSecret and
+# redirectUri are set. redirectUri is the WebUI's https://<host>/export/strava/callback. Sign-in through Keycloak
+# uses the same app; Strava does not check redirects against its Authorization Callback Domain.
+strava:
+  clientId: ""
+  redirectUri: ""
+  # The push subscription's ID, from creating it once (README "Session export").
+  webhookSubscriptionId: ""
+  # Secrets, used only by the chart-managed Secret.
+  clientSecret: ""
+  webhookVerifyToken: ""
+ports:
+- name: http
+  containerPort: 8080
+  protocol: TCP
+image:
+  pullPolicy: IfNotPresent
+migration:
+  enabled: true
+  image:
+    pullPolicy: IfNotPresent
+service:
+  type: ClusterIP
+  port: 80
+global:
+  image:
+    repository: ghcr.io/asbjorjo/
+    tag: 2.9.0-alpha.5
+  oidcAudience: ""
+  oidcAuthority: ""
+  imagePullSecrets:
+    - name: ghcr

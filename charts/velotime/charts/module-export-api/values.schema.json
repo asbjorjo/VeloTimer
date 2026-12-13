@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "existingSecret": { "type": "string" },
+    "replicaCount": { "type": "integer", "minimum": 1 },
+    "keyRingKey": { "type": "string" },
+    "strava": {
+      "type": "object",
+      "properties": {
+        "clientId": { "type": ["string", "integer"] },
+        "redirectUri": { "type": "string" },
+        "webhookSubscriptionId": { "type": ["string", "integer"] },
+        "clientSecret": { "type": "string" },
+        "webhookVerifyToken": { "type": "string" }
+      }
+    }
+  }
+}

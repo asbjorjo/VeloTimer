@@ -48,6 +48,9 @@
             },
             "access": {
               "$ref": "#/definitions/domain"
+            },
+            "export": {
+              "$ref": "#/definitions/domain"
             }
           }
         }

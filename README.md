@@ -448,6 +448,43 @@ identical to `velotime-tokens.css`. The library is packed and published with the
 The Keycloak sign-in pages use the same tokens through the `velotime` login theme in
 [src/Keycloak.Theme](src/Keycloak.Theme/README.md). Each release also pushes `ghcr.io/asbjorjo/velotime-keycloak`,
 the Keycloak image with that theme; velotime-infra pins its tag in the Keycloak CR and selects the theme on the realm.
+### Session export
+
+Riders download a session as FIT or TCX from its page (coaches too), and can send their own sessions to Strava
+([docs/session-export-plan.md](docs/session-export-plan.md), [api/export-contract.md](api/export-contract.md)).
+Strava uses its own consent with `activity:write`, owned by the Export service; signing in with Strava through
+Keycloak grants nothing here. Account › Security (`/me/account?tab=security`) connects and disconnects Strava, and
+the session page (`/me/sessions/{id}`) sends the session and shows the upload status. Skating sessions go up as
+skating activities: the FIT file carries the facility's sport, and Strava picks the activity type from it. The BFF builds the FIT file from the rider's own session and the
+Export API's worker uploads it within Strava's rate limits.
+
+Strava is offered only when `Export:Strava:ClientId`, `ClientSecret` and `RedirectUri` are set on the Export API
+(chart values `module-export-api.strava.*`, or the existing Secret's `Export__Strava__ClientSecret`). Set up:
+
+1. Use the VeloTime Strava app (https://www.strava.com/settings/api), the same one Keycloak uses for Strava sign-in;
+   sign-in and export share its athlete limit. The redirect URI is `https://<WebUI host>/export/strava/callback`.
+   Strava does not hold the redirect to the Authorization Callback Domain, so that field is informational.
+2. After deploying, create the push subscription once, so deauthorizations and deleted activities reach VeloTime:
+
+   ```bash
+   curl -X POST https://www.strava.com/api/v3/push_subscriptions \
+     -F client_id=<client id> -F client_secret=<client secret> \
+     -F callback_url=https://<host>/webhooks/strava/<Export:Strava:WebhookVerifyToken> \
+     -F verify_token=<Export:Strava:WebhookVerifyToken>
+   ```
+
+   The WebUI forwards `/webhooks/strava/{key}` to the Export API, which answers the check and ignores events whose
+   key is not the verify token (Strava does not sign events, so the secret URL is what keeps forged ones out). Traces record the path as
+   `/webhooks/strava/{key}`, the WebUI does not log the forwarded request and both hosts turn ASP.NET hosting diagnostics off
+   (request-start logs and the RequestPath log scope); keep gateway access logs off for this path too (or redact it). Optionally set the returned
+   `id` as `Export:Strava:WebhookSubscriptionId`.
+
+Riders' Strava tokens are protected with a Data Protection key ring in the `export` schema, and that ring is
+encrypted with `Export:KeyRingKey` (32 random bytes in base64, `Export__KeyRingKey` in the Secret, chart value
+`module-export-api.keyRingKey`), so a database dump alone reveals no tokens. It is required outside Development;
+losing it means riders connect Strava again. The Export API can run several replicas: the upload queue and the Strava rate-limit pause live in the `export` schema
+(`export.rate_limit`), so every replica honours a pause another one hit. Locally, put the `Export:Strava:*` values in the
+AppHost's user secrets.
 
 ### Info screens
 

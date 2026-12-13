@@ -41,6 +41,9 @@ dependencies:
   - name: module-access-api
     version: 0.1.0
     repository: "file://charts/module-access-api"
+  - name: module-export-api
+    version: 0.1.0
+    repository: "file://charts/module-export-api"
   - name: module-statistics-processor
     version: 0.2.0
     repository: "file://charts/module-statistics-processor"

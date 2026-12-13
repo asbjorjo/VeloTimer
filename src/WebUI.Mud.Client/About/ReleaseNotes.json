@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-13",
+      "title": {
+        "en": "Send sessions to Strava",
+        "nb": "Send økter til Strava"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "Send a session straight to Strava. Connect Strava once under Account, Security, then press Send to Strava on a session. VeloTime only sends the sessions you choose, and you can disconnect at any time.",
+          "nb": "Send en økt rett til Strava. Koble til Strava én gang under Konto, Sikkerhet, og trykk så Send til Strava på en økt. VeloTime sender bare øktene du velger, og du kan koble fra når som helst."
+        }
+      ]
+    },
+    {
       "date": "2026-12-11",
       "title": {
         "en": "Birthdays and the day's best on info screens, intermediate times, opening dates and new sign-in pages",
