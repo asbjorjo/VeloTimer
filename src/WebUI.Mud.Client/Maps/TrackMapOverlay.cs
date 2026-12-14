@@ -22,6 +22,8 @@ public sealed record TrackMapOverlay
     public IReadOnlyList<TrackMapHandle> Handles { get; init; } = [];
     public double[]? Pin { get; init; }
     public bool PinDraggable { get; init; }
+    /// <summary>Labelled pins that can be clicked, such as the facilities on the public map.</summary>
+    public IReadOnlyList<TrackMapPlace> Places { get; init; } = [];
 }
 
 public sealed record TrackMapLine(IReadOnlyList<double[]> Coordinates, string Color);
@@ -29,6 +31,8 @@ public sealed record TrackMapPoint(double Longitude, double Latitude, string Lab
 /// <summary>A riding-direction arrow at a point, pointing along <see cref="Bearing"/> (compass degrees).</summary>
 public sealed record TrackMapArrow(double Longitude, double Latitude, double Bearing);
 public sealed record TrackMapHandle(string Id, double Longitude, double Latitude, string Label);
+/// <summary>A labelled pin; a click on it comes back as <see cref="TrackMap.OnPlaceClicked"/> with its <see cref="Id"/>.</summary>
+public sealed record TrackMapPlace(string Id, double Longitude, double Latitude, string Label);
 
 /// <summary>
 /// A layout segment as the map needs it. Course points are told apart by <see cref="StartId"/>/<see cref="EndId"/> (names

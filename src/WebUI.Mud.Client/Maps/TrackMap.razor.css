@@ -107,3 +107,22 @@
     border: 3px solid #ffffff;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
 }
+
+::deep .vt-map-place {
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+::deep .vt-map-place-label {
+    position: absolute;
+    left: 24px;
+    top: 2px;
+    white-space: nowrap;
+    font: 600 13px/1.2 var(--mud-typography-default-family, sans-serif);
+    color: #111827;
+    background: rgba(255, 255, 255, 0.85);
+    border-radius: 4px;
+    padding: 1px 4px;
+}

@@ -66,8 +66,60 @@ internal sealed record LayoutLookupSnapshot
         (Id, FacilityId, Segments) = (id, facilityId, segments);
 }
 
+/// <summary>One period in which the facility runs a layout, or a course point has a timing loop; null bounds are open.</summary>
+internal sealed record EffectiveIdSnapshot
+{
+    public Guid Id { get; init; }
+    public DateTimeOffset? ValidFromUtc { get; init; }
+    public DateTimeOffset? ValidToUtc { get; init; }
+
+    public bool Covers(DateTimeOffset at) => (ValidFromUtc is null || ValidFromUtc <= at) && (ValidToUtc is null || at < ValidToUtc);
+}
+
+/// <summary>From a facility's course history, what the public map needs: when each layout runs and which points are timed.</summary>
+internal sealed record FacilityCourseMapSnapshot
+{
+    public EffectiveIdSnapshot[] Layouts { get; init; } = [];
+    public EffectiveIdSnapshot[] TimedPoints { get; init; } = [];
+}
+
 internal static class FacilityLookupSnapshots
 {
+    public static FacilityCourseMapSnapshot CourseMap(FacilitiesClient.FacilityCourseHistoryDTO? history, Guid facilityId)
+    {
+        if (history is null || history.FacilityId != facilityId || history.Layouts is null)
+            throw new InvalidDataException("The facility course history is invalid.");
+        return new()
+        {
+            Layouts = history.Layouts
+                .Where(layout => layout is not null && layout.LayoutId != Guid.Empty)
+                .SelectMany(layout => (layout.Assignments ?? []).Select(interval => new EffectiveIdSnapshot
+                {
+                    Id = layout.LayoutId, ValidFromUtc = interval.ValidFromUtc, ValidToUtc = interval.ValidToUtc
+                }))
+                .ToArray(),
+            TimedPoints = (history.Associations ?? [])
+                .Where(association => association is not null && association.CoursePointId != Guid.Empty)
+                .Select(association => new EffectiveIdSnapshot
+                {
+                    Id = association.CoursePointId, ValidFromUtc = association.ValidFromUtc, ValidToUtc = association.ValidToUtc
+                })
+                .ToArray(),
+        };
+    }
+
+    /// <summary>
+    /// The layouts the facility runs at <paramref name="now"/> (several may run at once); between runs, the one it ran
+    /// last; before any, the first one it will run. Empty when no layout is assigned.
+    /// </summary>
+    public static IReadOnlyList<Guid> ActiveLayouts(IReadOnlyList<EffectiveIdSnapshot> assignments, DateTimeOffset now)
+    {
+        var current = assignments.Where(a => a.Covers(now)).Select(a => a.Id).Distinct().ToList();
+        if (current.Count > 0) return current;
+        if (assignments.Where(a => a.ValidToUtc is { } end && end <= now).MaxBy(a => a.ValidToUtc) is { } last) return [last.Id];
+        return assignments.Where(a => a.ValidFromUtc is { } start && start > now).MinBy(a => a.ValidFromUtc) is { } next ? [next.Id] : [];
+    }
+
     public static FacilityLookupSnapshot[] Facilities(IEnumerable<FacilitiesClient.FacilityDTO>? response) =>
         (response ?? throw new InvalidDataException("The facility list is missing.")).Select(From).ToArray();
 

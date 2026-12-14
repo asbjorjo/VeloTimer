@@ -163,6 +163,15 @@ public sealed class TrackMapTests
     }
 
     [Fact]
+    public void Basemaps_ForSeveralPlaces_PickARegionalMapOnlyWhenItCoversThemAll()
+    {
+        var basemaps = MapBasemaps.Load(null);
+
+        Assert.Equal("kartverket", MapBasemaps.PickFor(basemaps, [[10.75, 59.91], [11.09, 60.79]]).Id);
+        Assert.Equal("openfreemap", MapBasemaps.PickFor(basemaps, [[10.75, 59.91], [2.35, 48.85]]).Id);
+    }
+
+    [Fact]
     public void Basemaps_ComeFromConfigurationWhenSet()
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>

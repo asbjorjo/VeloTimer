@@ -1,0 +1,135 @@
+@page "/facilities"
+@inherits PresentationComponentBase
+@using VeloTime.WebUI.Mud.Client.Maps
+@inject IFacilityMapService FacilityMap
+@inject ILogger<Index> Logger
+@implements IDisposable
+@* The public facility map (docs/track-map-plan.md, phase 3): every facility riders may see on one map, each with a card
+   that zooms to its track. The map shows every pin and outline; the chosen facility also gets its course points. *@
+
+<PageTitle>@L["Facilities"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-clip">
+    <PageHeader Title="@L["Facilities"]" Subtitle="@L["FacilitiesMapDescription"]" />
+    @if (_error)
+    {
+        <ErrorState Message="@L["FacilitiesLoadFailed"]" OnRetry="LoadAsync" />
+    }
+    else if (_facilities is null)
+    {
+        <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="3" />
+    }
+    else if (_facilities.Count == 0)
+    {
+        <EmptyState Title="@L["FacilitiesMapEmpty"]" Icon="@Icons.Material.Outlined.Map" />
+    }
+    else
+    {
+        <div class="vt-facility-map" data-testid="facility-map">
+            @if (_facilities.Any(facility => facility.Position is not null))
+            {
+                <TrackMap @ref="_map" Overlay="_overlay" FitVersion="_fit" Height="460px" Zoom="5"
+                           Label="@L["FacilitiesMapLabel"]" OnPlaceClicked="PlaceClicked" BasemapFocus="BasemapFocus()" Class="vt-facility-map-canvas" />
+            }
+            <ul class="vt-facility-cards" aria-label="@L["Facilities"]">
+                @foreach (var facility in _facilities)
+                {
+                    var selected = facility.Id == _selected;
+                    <li class="vt-section vt-facility-card @(selected ? "selected" : null)" data-testid="facility-card" data-facility="@facility.Id.ToString("D")">
+                        <MudText Typo="Typo.h6" HtmlTag="h2">@facility.Name</MudText>
+                        <MudText Typo="Typo.body2" Class="vt-muted">
+                            @L[$"SportType_{facility.Sport}"]@if (facility.LapLengths.Count > 0) {<text> · @L["FacilityLapLength", string.Join(" / ", facility.LapLengths.Select(lap => Display.Distance(lap, "N0")))]</text>}
+                            @if (facility.WebsiteOff) {<text> · @L["FacilityDisabledMarker"]</text>}
+                        </MudText>
+                        @if (facility.Position is null)
+                        {
+                            <MudText Typo="Typo.body2" Class="vt-muted" data-testid="facility-not-on-map">@L["FacilityNotOnMap"]</MudText>
+                        }
+                        <div class="vt-facility-card-actions">
+                            @if (facility.Position is not null)
+                            {
+                                <MudButton Variant="@(selected ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Place"
+                                           OnClick="@(() => SelectAsync(facility.Id))" aria-pressed="@(selected ? "true" : "false")">@L["FacilityShowOnMap"]</MudButton>
+                            }
+                            <MudButton Variant="Variant.Text" Size="Size.Small" Href="@($"?facilityId={facility.Id:D}")">@L["Today"]</MudButton>
+                            <MudButton Variant="Variant.Text" Size="Size.Small" Href="@($"hall-of-fame?facilityId={facility.Id:D}")">@L["HallOfFame"]</MudButton>
+                        </div>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+</MudContainer>
+
+@code {
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<FacilityMapView>? _facilities;
+    private TrackMap? _map;
+    private TrackMapOverlay _overlay = TrackMapOverlay.Empty;
+    private Guid? _selected;
+    private int _fit;
+    private bool _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _error = false;
+        try
+        {
+            // The site's sport first, then by name.
+            _facilities = (await FacilityMap.GetFacilityMapAsync(_lifetime.Token))
+                .OrderBy(facility => facility.Sport == Site.Sport ? 0 : 1)
+                .ThenBy(facility => facility.Name, StringComparer.CurrentCulture)
+                .ToList();
+            _overlay = Overlay();
+            _fit++;
+        }
+        // Only leaving the page cancels quietly; an HTTP timeout (TaskCanceledException) is a load failure.
+        catch (Exception exception) when (!_lifetime.IsCancellationRequested)
+        {
+            Logger.LogWarning(exception, "The facility map could not be loaded.");
+            _error = true;
+        }
+    }
+
+    /// <summary>Every pin and outline; course points, arrows and lap line for the chosen facility only.</summary>
+    private TrackMapOverlay Overlay()
+    {
+        if (_facilities is null) return TrackMapOverlay.Empty;
+        var chosen = _facilities.FirstOrDefault(facility => facility.Id == _selected)?.OutlineOverlay() ?? TrackMapOverlay.Empty;
+        var lines = _facilities.Where(facility => facility.Id != _selected)
+            .SelectMany(facility => facility.OutlineOverlay().Lines)
+            .Concat(chosen.Lines)
+            .ToList();
+        return chosen with
+        {
+            Lines = lines,
+            Places = _facilities.Where(facility => facility.Position is not null)
+                .Select(facility => new TrackMapPlace(facility.Id.ToString("D"), facility.Position![0], facility.Position[1], facility.Name))
+                .ToList()
+        };
+    }
+
+    /// <summary>The chosen facility, else every pin: the automatic background must cover them.</summary>
+    private IReadOnlyList<double[]> BasemapFocus() =>
+        _facilities?.FirstOrDefault(facility => facility.Id == _selected)?.Position is { } chosen ? [chosen]
+        : _facilities?.Select(facility => facility.Position).OfType<double[]>().ToList() ?? [];
+
+    private Task PlaceClicked(string id) => Guid.TryParse(id, out var facility) ? SelectAsync(facility) : Task.CompletedTask;
+
+    private async Task SelectAsync(Guid id)
+    {
+        if (_facilities?.FirstOrDefault(facility => facility.Id == id) is not { } facility) return;
+        _selected = id;
+        _overlay = Overlay();
+        StateHasChanged();
+        IReadOnlyList<double[]> points = facility.OutlinePoints.Count >= 2 ? facility.OutlinePoints : facility.Position is { } position ? [position] : [];
+        if (_map is not null) await _map.ShowAsync(points);
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

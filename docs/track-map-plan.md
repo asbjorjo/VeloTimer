@@ -162,6 +162,12 @@ WebUI needs Node.js. It is loaded only on pages with a map, through a small JS i
 - **Admin**: the layout editor (above), and a small map on the facility details page.
 - **Public**: a facility card with a map (pin, active layout's outline) where facility info is shown, and a
   `/facilities` page with all visible facilities on one map (hidden facilities follow subscription gating).
+  Implemented (phase 3) as one page: `/facilities` (Results menu) has one map with a labelled pin per visible facility
+  and every active layout's outline, plus a card per facility (sport, lap length, Today and Hall of Fame links).
+  "Show on map" on a card, or a click on its pin, zooms to the facility and adds its course points, direction arrows and
+  lap line. One shared map rather than a map per card keeps the page to one WebGL context. The BFF read is
+  `GET /api/facilities/map` (anonymous; the visible-facility rule of the pickers); the active layout is the one the
+  facility runs now (course history assignments), else the one it ran last, else the next one.
 - **Rider session page**: the outline with the session's laps is a natural later addition (for example coloured by
   speed); not in this plan unless the owner wants it.
 
