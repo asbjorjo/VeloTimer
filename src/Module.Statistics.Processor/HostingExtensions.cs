@@ -8,8 +8,10 @@ using VeloTime.Module.Common.Operations;
 using VeloTime.Module.Facilities.Interface.Messages;
 using VeloTime.Module.Statistics;
 using VeloTime.Module.Statistics.Handlers;
+using VeloTime.Module.Statistics.Messaging;
 using VeloTime.Module.Statistics.Service;
 using VeloTime.Module.Statistics.Service.Recompute;
+using VeloTime.Module.Statistics.Storage;
 using VeloTime.Module.Timing.Interface.Messages;
 
 internal static class StartupExtensions
@@ -102,8 +104,12 @@ internal static class StartupExtensions
                     .Instances(1)
                     .EnableSession());
             }
+            // RidingSessionChangedV1 (docs/session-export-plan.md, phase 3) is enqueued in the recompute transaction and
+            // sent from statistics.smb_outbox; both lanes recompute, so both write to and send from it.
+            mbb.AddStatisticsEventsWithOutbox();
             mbb.AddServicesFromAssemblyContaining<TransponderOwnershipChangedHandler>();
         });
+        services.AddStatisticsEventPublisher();
 
         builder.AddModuleIdentity("velotime.statistics.processor");
 
@@ -149,6 +155,7 @@ internal static class StartupExtensions
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
             services.AddHostedService<StatisticsBacklogMonitor>();
+            builder.AddOutboxMonitor<StatisticsDbContext>("statistics", "statistics");
         }
 
         services.AddFacilitiesClient()

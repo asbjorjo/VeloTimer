@@ -129,7 +129,41 @@ internal static class RiderSessionEndpoints
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status402PaymentRequired);
+
+        // The Export service's reads for sending a rider's own session to the rider's services without the rider present
+        // (docs/session-export-plan.md, phase 3). Service accounts with statistics.sessions.export only: a platform admin's
+        // token never opens them. The facility gate applies as for any non-admin caller.
+        var export = endpoints.MapGroup("/export/riders/{riderId:guid}/riding-sessions")
+            .RequireAuthorization(AccessPolicies.SessionsExport).WithTags(["RiderSessions"]);
+        export.MapGet("{id:guid}", ExportGet).WithName("GetRidingSessionForExport")
+            .WithSummary("Get one of a rider's sessions for export (Export service account only)")
+            .Produces<RiderSessionDetailDTO>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status402PaymentRequired);
+        export.MapGet("{id:guid}/samples", ExportSamples).WithName("ListRidingSessionSamplesForExport")
+            .WithSummary($"List up to {MaxSamples} samples of a rider's session for export (Export service account only)")
+            .Produces<RiderSessionSamplesDTO>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status402PaymentRequired);
     }
+
+    private static async Task<Results<Ok<RiderSessionDetailDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> ExportGet(
+        Guid riderId, Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate,
+        CancellationToken cancellationToken) =>
+        AdministrationAuthorization.IsServiceAccount(user)
+            ? await GetOf(riderId, await gate.ScopeAsync(cancellationToken), id, http, storage, cancellationToken)
+            : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<RiderSessionSamplesDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> ExportSamples(
+        Guid riderId, Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate,
+        CancellationToken cancellationToken) =>
+        AdministrationAuthorization.IsServiceAccount(user)
+            ? await SamplesOf(riderId, await gate.ScopeAsync(cancellationToken), id, http, storage, cancellationToken)
+            : TypedResults.Forbid();
 
     /// <summary>
     /// Whether the caller may read <paramref name="riderId"/>'s pages: the rider themself, or a holder of a
@@ -443,7 +477,7 @@ internal static class RiderSessionEndpoints
     internal static RiderSessionSummaryDTO Summary(RidingSession s, IReadOnlyList<RiderSessionItemDTO> items) => new(
         s.Id, s.FacilityId, Utc(s.TimeStart), Utc(s.TimeEnd), s.TimeEnd - s.TimeStart, s.MovingTime, s.DistanceMetres,
         s.MovingTime > TimeSpan.Zero ? s.DistanceMetres / s.MovingTime.TotalSeconds : null,
-        s.SampleCount > 0 ? s.MaxSpeed : null, s.ValidEntryCount, items, s.SportType.ToString());
+        s.SampleCount > 0 ? s.MaxSpeed : null, s.ValidEntryCount, items, s.SportType.ToString(), Utc(s.TimeEnd + s.SessionGap));
 
     internal static Guid? Rider(ClaimsPrincipal user) => AdministrationAuthorization.UserId(user);
 

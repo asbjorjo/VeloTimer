@@ -66,9 +66,29 @@ namespace VeloTime.Module.Export.Migrations
                         .HasColumnType("text")
                         .HasColumnName("access_token_protected");
 
+                    b.Property<bool>("AutoExport")
+                        .HasColumnType("boolean")
+                        .HasColumnName("auto_export");
+
+                    b.Property<DateTime?>("AutoExportFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("auto_export_from");
+
                     b.Property<DateTime>("ConnectedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("connected_at");
+
+                    b.Property<int>("ReconnectNoticeAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("reconnect_notice_attempts");
+
+                    b.Property<DateTime?>("ReconnectNoticeDueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reconnect_notice_due_at");
+
+                    b.Property<Guid?>("ReconnectNoticeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reconnect_notice_id");
 
                     b.Property<string>("RefreshTokenProtected")
                         .IsRequired()
@@ -97,12 +117,36 @@ namespace VeloTime.Module.Export.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("status");
 
+                    b.Property<string>("TextDistanceUnit")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("text_distance_unit");
+
+                    b.Property<string>("TextLanguage")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("text_language");
+
+                    b.Property<string>("TextNumberLocale")
+                        .HasMaxLength(35)
+                        .HasColumnType("character varying(35)")
+                        .HasColumnName("text_number_locale");
+
+                    b.Property<string>("TextSpeedUnit")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("text_speed_unit");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
                     b.HasKey("UserId", "Provider")
                         .HasName("pk_connection");
+
+                    b.HasIndex("ReconnectNoticeDueAt")
+                        .HasDatabaseName("ix_connection_reconnect_notice_due_at")
+                        .HasFilter("reconnect_notice_id IS NOT NULL");
 
                     b.HasIndex("Provider", "RemoteAccountId")
                         .HasDatabaseName("ix_connection_provider_remote_account_id");
@@ -119,6 +163,10 @@ namespace VeloTime.Module.Export.Migrations
                     b.Property<int>("Attempts")
                         .HasColumnType("integer")
                         .HasColumnName("attempts");
+
+                    b.Property<bool>("Automatic")
+                        .HasColumnType("boolean")
+                        .HasColumnName("automatic");
 
                     b.Property<string>("ContentHash")
                         .IsRequired()
@@ -170,6 +218,10 @@ namespace VeloTime.Module.Export.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("next_attempt_at");
 
+                    b.Property<DateTime?>("OutOfDateAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("out_of_date_at");
+
                     b.Property<int>("Polls")
                         .HasColumnType("integer")
                         .HasColumnName("polls");
@@ -195,6 +247,10 @@ namespace VeloTime.Module.Export.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("status");
 
+                    b.Property<DateTime?>("UpdateDueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("update_due_at");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -210,6 +266,10 @@ namespace VeloTime.Module.Export.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_job");
+
+                    b.HasIndex("UpdateDueAt")
+                        .HasDatabaseName("ix_job_update_due_at")
+                        .HasFilter("update_due_at IS NOT NULL");
 
                     b.HasIndex("Provider", "RemoteActivityId")
                         .HasDatabaseName("ix_job_provider_remote_activity_id");
@@ -243,6 +303,53 @@ namespace VeloTime.Module.Export.Migrations
                         .HasName("pk_rate_limit");
 
                     b.ToTable("rate_limit", "export");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Export.Model.ExportSessionWatch", b =>
+                {
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTime>("OwnerAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("owner_at");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("SessionId")
+                        .HasName("pk_session_watch");
+
+                    b.HasIndex("DueAt")
+                        .HasDatabaseName("ix_session_watch_due_at");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_session_watch_user_id");
+
+                    b.ToTable("session_watch", "export");
                 });
 #pragma warning restore 612, 618
         }

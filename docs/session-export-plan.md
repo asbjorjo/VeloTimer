@@ -110,6 +110,32 @@ Phase 2 notes:
   become `deleted` on the rider's word, and if the activity still exists Strava usually reports a duplicate and the session links to it. The webhook is unsigned, so its URL carries the verify token as a secret path segment and events without it are refused; it can only remove data, and a revoke is acted on only after Strava refuses a token refresh, so a forged event changes nothing.
 - Backfills (up to 50 sessions) wait for phase 3.
 
+Phase 3 notes:
+
+- Statistics announces `RidingSessionChangedV1` (topic `velotime-statistics`, subscription `export`) through a new
+  Statistics outbox (`statistics` schema) in the same transaction as the recompute chunk that changed the session:
+  `Created` when an owned session is first stored, `Updated` when a session that had already closed changes (a
+  recompute, including sample-only changes), `OwnerChanged` when its rider changes, `Removed` when it is merged away
+  (its watch becomes due at once; a 404 then flags its exports out of date, once none is still being sent). A session still open grows without events; its close time
+  (`ClosesAt`, last passing plus the sport's session gap, one hour by default) is in the event and on the session DTO.
+- Export keeps a watch row per session (`export.session_watch`) for riders with auto-export on, for sessions sent by
+  hand (so one sent while still open is checked once it closes), and for sessions sent
+  before. The auto-export worker looks at it ten minutes after the session closes (settle delay for late agent
+  passings), re-reading the session from Statistics as the service client `velotime.export.api` (realm role
+  `export-api`, permission `statistics.sessions.export`, service-only routes under
+  `/api/statistics/export/riders/{riderId}/riding-sessions`). A session that grew since is looked at again when it
+  closes. Reads that fail retry with backoff (8 attempts).
+- A session is sent automatically once: only when the rider has auto-export on, is connected, has never exported it,
+  and it started after auto-export was turned on (no silent backfill). Export writes the title and description itself
+  in the rider's language and units, captured when they turned auto-export on or last sent a session by hand.
+- After a recompute, a sent export whose sample hash differs is flagged out of date, and a done activity gets its title
+  and description updated on Strava (`PUT /activities/{id}`, same queue and rate limit as uploads). The data on Strava
+  stays as sent; the session page says so and the rider can delete the activity and send again.
+- Tokens are refreshed when used (see Strava specifics). When a refused grant marks a connection with auto-export on
+  for reconnecting, the rider gets a warning notice through Notifications (`notifications.send` on the `export-api`
+  role), once per reconnect.
+- Left for later: the backfill picker (send up to 50 earlier sessions); for now riders send earlier sessions by hand.
+
 ## Strava specifics
 
 - Upload: `POST /api/v3/uploads` with the FIT file, `data_type=fit`, `external_id=velotime-{sessionId}-{hash8}`,
@@ -143,6 +169,8 @@ Phase 2 notes:
    webhook and privacy page. Infra: Strava client ID and secret, webhook verify token, webhook route through the
    WebUI. No message bus topology. Left for the owner: the vault secrets. The Export API creates the push subscription itself in
    production only (`manageWebhookSubscription`, README "Session export"). One Strava app serves sign-in and export.
-3. **Auto-export and re-export.** `RidingSessionChanged`, settled-session rule, auto-export toggle, out-of-date flag
-   with title and description updates, backfill picker.
+3. **Auto-export and re-export (in progress).** `RidingSessionChanged`, settled-session rule, auto-export toggle,
+   out-of-date flag with title and description updates, reconnect notice (see phase 3 notes). Infra: topic and
+   subscription, Keycloak client `velotime.export.api`, the Export API's bus connection and client secret. Backfill
+   picker deferred.
 4. **intervals.icu**, then other targets on demand.

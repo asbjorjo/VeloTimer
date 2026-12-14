@@ -12,12 +12,13 @@ connected account. A token without a user id gets 403.
 
 | Route | Auth | Result |
 | --- | --- | --- |
-| `GET /api/export/me/connections` | user | `ExportConnectionDTO[]`, one per set-up service: `provider`, `status` (`not_connected`, `connected`, `reconnect_needed`), `connectedAt`, `remoteAccountId`. Empty when no service is set up. `Cache-Control: no-store` |
+| `GET /api/export/me/connections` | user | `ExportConnectionDTO[]`, one per set-up service: `provider`, `status` (`not_connected`, `connected`, `reconnect_needed`), `connectedAt`, `remoteAccountId`, `autoExport`, `autoExportAvailable` (this deployment receives session events). Empty when no service is set up. `Cache-Control: no-store` |
+| `PUT /api/export/me/connections/{provider}/auto-export` | user | `ExportConnectionDTO`; body `UpdateAutoExportRequest(enabled, text?)`. Turning it on needs `text` (`ExportTextSettings(language en/nb-NO, numberLocale, distanceUnit m/ft, speedUnit km/h/mph/m/s)`) and counts from now: sessions that started earlier are not sent. 409 `not_connected`, 409 `not_configured` (no message bus here), 400 `invalid` |
 | `POST /api/export/me/connections/{provider}/authorize` | user | `ExportAuthorizeDTO(authorizeUrl)`; body `StartExportConnectionRequest(returnPath?)`. The URL carries a state bound to the user, the provider and the return path, valid 10 minutes. 404 when the provider is not set up |
 | `POST /api/export/me/connections/{provider}/complete` | user | `ExportConnectionCompletedDTO(connection, returnPath)`; body `CompleteExportConnectionRequest(code, state, scope, error)` as the consent page returned them. 400 `invalid_state` (expired, another user or provider), `declined`, `scope_missing` (`activity:write` not granted); 502 `service_failed`. Once the state checks out, these problems carry `returnPath` too, so the rider returns to the page they started from |
 | `DELETE /api/export/me/connections/{provider}` | user | 204 after revoking the grant at the service (best effort), deleting the tokens and failing waiting exports; 404 when not connected |
-| `POST /api/export/me/sessions/{sessionId}/exports` | user | 202 `ExportJobDTO`; body `QueueSessionExportRequest(provider, format, file, name, description?, contentHash, again=false)`. Format `fit`, file at most 10 MB, name at most 255 characters, description at most 2,000. 409 `not_connected`, 409 `already_exported` (a job is queued or processing, or without `again` done or a duplicate), 400 `invalid`. `again` sends a done session once more, for an activity the rider deleted on the service without a delete event reaching us: the earlier `done`/`duplicate` jobs become `deleted` (on the rider's word) in the same transaction, so no status older releases can't read; if the activity still exists the service usually answers with a duplicate |
-| `GET /api/export/me/sessions/{sessionId}/exports` | user | `ExportJobDTO[]` newest first, at most 20: `status` (`queued`, `processing`, `done`, `duplicate`, `failed`, `deleted`), `remoteUrl` for `done` and `duplicate`, `error` for `failed`. `Cache-Control: no-store` |
+| `POST /api/export/me/sessions/{sessionId}/exports` | user | 202 `ExportJobDTO`; body `QueueSessionExportRequest(provider, format, file, name, description?, contentHash, hasPositions=false, again=false, text?)`; a valid `text` is kept on the connection for later title updates. Format `fit`, file at most 10 MB, name at most 255 characters, description at most 2,000. 409 `not_connected`, 409 `already_exported` (a job is queued or processing, or without `again` done or a duplicate), 400 `invalid`. `again` sends a done session once more, for an activity the rider deleted on the service without a delete event reaching us: the earlier `done`/`duplicate` jobs become `deleted` (on the rider's word) in the same transaction, so no status older releases can't read; if the activity still exists the service usually answers with a duplicate |
+| `GET /api/export/me/sessions/{sessionId}/exports` | user | `ExportJobDTO[]` newest first, at most 20: `status` (`queued`, `processing`, `done`, `duplicate`, `failed`, `deleted`), `remoteUrl` for `done` and `duplicate`, `error` for `failed`, `automatic` (sent by auto-export), `outOfDate` (the session changed after it was sent; only the title and description followed). `Cache-Control: no-store` |
 | `GET /api/export/webhooks/strava/{key}` | anonymous | `{"hub.challenge": …}` when `hub.mode=subscribe` and `hub.verify_token` matches; 403 otherwise |
 | `POST /api/export/webhooks/strava/{key}` | anonymous, `{key}` = webhook verify token (404 otherwise) | 200 for every event. `athlete` with `updates.authorized=false` removes the athlete's connection; `activity` `delete` marks the matching job `deleted`. Nothing else changes, so an unsigned event can only remove data |
 
@@ -28,7 +29,8 @@ Problems use `ProblemDetails` with a `code` extension. The WebUI BFF keeps the c
 | Route | Auth | Purpose |
 | --- | --- | --- |
 | `GET /api/me/export/connections`, `POST …/{provider}/authorize`, `DELETE …/{provider}` | cookie, antiforgery on writes | Account › Security (`/me/account?tab=security`) connections |
-| `POST /api/me/sessions/{id}/exports` | cookie, antiforgery | Body `SendSessionRequest(provider, name, description?, again=false)`; the BFF builds the FIT file from the rider's own session |
+| `PUT /api/me/export/connections/{provider}/auto-export` | cookie, antiforgery | Account › Security auto-export switch; passes `UpdateAutoExportRequest` through |
+| `POST /api/me/sessions/{id}/exports` | cookie, antiforgery | Body `SendSessionRequest(provider, name, description?, again=false, text?)`; the BFF builds the FIT file from the rider's own session |
 | `GET /api/me/sessions/{id}/exports` | cookie | Job status for the session page |
 | `GET /export/strava/callback` | cookie | Strava's redirect URI: completes the connection and redirects to the local return path with `?export=connected` or the problem code |
 | `GET`/`POST /webhooks/strava/{key}` | anonymous | Strava's push subscription callback, forwarded unchanged to the Export API (bodies over 16 KB are refused) |
@@ -41,6 +43,33 @@ hides the map of a session placed on the layout's outline), then poll the upload
 "duplicate of activity N" ends as `duplicate` with N. Failures retry 5 times with a backoff of 2^n minutes; a 401
 marks the connection `reconnect_needed`; a 429, or usage above 80% of a Strava limit, pauses the queue until the next
 15-minute window or midnight UTC. The file is deleted when the job ends.
+
+The same worker also takes `done` jobs whose `update_due_at` has passed and updates the activity's name and
+description (`PUT /api/v3/activities/{id}`); a 404 marks the job `deleted`.
+
+## Auto-export (phase 3)
+
+Only when `ConnectionStrings:MessageBus` (or the Azure identity namespace) is set: the API consumes
+`RidingSessionChangedV1` from topic `velotime-statistics`, subscription `export`
+([rider-sessions-contract.md](rider-sessions-contract.md#session-change-events)), and reads sessions with the Keycloak
+service client `velotime.export.api` (federated: its pod's service account token, no secret) from Statistics (`/api/statistics/export/riders/...`),
+Facilities (facility name) and Notifications (reconnect notice). An event for a rider with auto-export on, or for a
+session with an earlier export, upserts `export.session_watch` (due = `closesAt` + `Export:AutoExport:SettleDelay`,
+default 10 minutes; the latest due time wins). A manual send also adds a watch, due at once (the worker waits for the
+session to close), and a `Removed` event for a session with an export makes its watch due at once. A 402 from
+Statistics retries like other read failures (it can mean Facilities was briefly unreachable). A 404 (the session is
+gone) flags its sent exports out of date, waits while one is still queued or processing, then drops the watch; the
+worker reads the current state, so a late `Removed` for a session that came back changes nothing. The auto-export worker claims due watches with `FOR UPDATE SKIP LOCKED`:
+
+- still open: look again when it closes;
+- never exported, auto-export on and connected, started after `AutoExportFrom`, at least one valid entry, samples
+  not truncated: queue one `automatic` job (the FIT file and a title and description written by Export from the
+  stored text settings);
+- exported before with another fingerprint (sport, sample times, distances, lap length, layout and course points; `v2` prefix, older samples-only hashes still compare): set `out_of_date_at`, and for a `done` job with changed text set
+  `update_due_at`; the same fingerprint again clears the flag and restores the title and description. The watch keeps the owner from the latest event, so a late event never points it back at a previous owner.
+
+A refused grant on a connection with auto-export on stores a reconnect notice id; the worker sends it as a warning
+notice to the rider (`PUT /api/system/notifications/{id}`, 14 days), retrying 8 times.
 
 ## Configuration
 

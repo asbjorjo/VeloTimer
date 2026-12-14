@@ -16,7 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <OpenApiProjectReference Include="..\Module.Export.Api\VeloTime.Module.Export.Api.csproj" CodeGenerator="NSwagCSharp" Namespace="VeloTime.Module.Export.Client" ClassName="ExportClient">
-      <Options>/UseBaseUrl:false /GenerateClientInterfaces:true /JsonLibrary:SystemTextJson /DateTimeType:System.DateTimeOffset /GenerateNullableReferenceTypes:true /AdditionalNamespaceUsages:VeloTime.Module.Export.Interface /ExcludedTypeNames:ExportConnectionStatus,ExportJobStatus,ExportConnectionDTO,StartExportConnectionRequest,ExportAuthorizeDTO,CompleteExportConnectionRequest,ExportConnectionCompletedDTO,QueueSessionExportRequest,ExportJobDTO</Options>
+      <Options>/UseBaseUrl:false /GenerateClientInterfaces:true /JsonLibrary:SystemTextJson /DateTimeType:System.DateTimeOffset /GenerateNullableReferenceTypes:true /AdditionalNamespaceUsages:VeloTime.Module.Export.Interface /ExcludedTypeNames:ExportConnectionStatus,ExportJobStatus,ExportConnectionDTO,StartExportConnectionRequest,ExportAuthorizeDTO,CompleteExportConnectionRequest,ExportConnectionCompletedDTO,QueueSessionExportRequest,ExportJobDTO,UpdateAutoExportRequest,ExportTextSettings</Options>
     </OpenApiProjectReference>
   </ItemGroup>
 </Project>

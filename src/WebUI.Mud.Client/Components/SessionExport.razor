@@ -11,6 +11,14 @@
 {
     <StatusChip Tone="@Tone(job.Status)" Text="@L[StatusKey(job.Status)]" State="@job.Status.ToString().ToLowerInvariant()"
                 Title="@job.Error" Class="vt-session-export" />
+    @if (job.Automatic)
+    {
+        <MudText Typo="Typo.caption" Class="vt-muted" data-testid="export-automatic">@L["ExportSentAutomatically"]</MudText>
+    }
+    @if (job.OutOfDate)
+    {
+        <StatusChip Tone="StatusTone.Warning" Text="@L["ExportOutOfDate"]" State="out-of-date" Title="@L["ExportOutOfDateHint"]" />
+    }
     @if (job.RemoteUrl is { } url)
     {
         <MudButton Href="@url" Target="_blank" Rel="noopener" EndIcon="@Icons.Material.Filled.OpenInNew" Variant="Variant.Text"
@@ -48,6 +56,8 @@
     [Parameter, EditorRequired] public string Name { get; set; } = "";
     /// <summary>The activity description: best results in the rider's units.</summary>
     [Parameter] public string? Description { get; set; }
+    /// <summary>The rider's language and units, kept so Export writes later title updates the same way.</summary>
+    [Parameter] public ExportTextSettings? Text { get; set; }
 
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(3);
     private const int MaximumPolls = 40;
@@ -119,7 +129,7 @@
         _busy = true; _failed = null;
         try
         {
-            _job = await Export.SendSessionAsync(SessionId, new SendSessionRequest(ExportProviders.Strava, Name, Description, again), _lifetime.Token);
+            _job = await Export.SendSessionAsync(SessionId, new SendSessionRequest(ExportProviders.Strava, Name, Description, again, Text), _lifetime.Token);
             _ = PollAsync();
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }

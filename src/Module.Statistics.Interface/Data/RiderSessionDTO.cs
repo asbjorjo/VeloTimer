@@ -21,6 +21,8 @@ public sealed record RiderSessionsPageDTO(IReadOnlyList<RiderSessionSummaryDTO> 
 /// <param name="ValidEntryCount">Valid results in the session.</param>
 /// <param name="Items">The statistics items with at least one result in the session, by name.</param>
 /// <param name="Sport">The facility's sport when the session started (a Facilities <c>SportType</c> name, docs/multi-sport-plan.md).</param>
+/// <param name="ClosesAt">When the session closes if no passing follows (the last passing plus the sport's session gap);
+/// until then it may still grow. Null from older services.</param>
 public sealed record RiderSessionSummaryDTO(
     Guid Id,
     Guid FacilityId,
@@ -33,7 +35,8 @@ public sealed record RiderSessionSummaryDTO(
     double? MaxSpeed,
     int ValidEntryCount,
     IReadOnlyList<RiderSessionItemDTO> Items,
-    string Sport = "TrackCycling");
+    string Sport = "TrackCycling",
+    DateTimeOffset? ClosesAt = null);
 
 /// <summary>A statistics item ridden in a session.</summary>
 public sealed record RiderSessionItemDTO(Guid StatisticsItemId, string Name);

@@ -39,11 +39,15 @@ public static class AccessPermissions
     /// <summary>Service clients only: send a notice to one user (Statistics processor transponder battery warnings).</summary>
     public const string NotificationsSend = "notifications.send";
 
+    /// <summary>Service clients only: read a rider's own sessions to send them to the rider's connected services (Export,
+    /// docs/session-export-plan.md phase 3).</summary>
+    public const string SessionsExport = "statistics.sessions.export";
+
     public static readonly IReadOnlyList<string> All =
     [
         AccessManage, FacilityManage, DisplaysManage, TimingView, TimingManage, TranspondersView, EntriesModerate,
         StatisticsDefinitionsManage, StatisticsRecompute, NotificationsManage, RiderView, TimingOwnershipRead, FacilitySubscriptionManage,
-        NotificationsSend
+        NotificationsSend, SessionsExport
     ];
 
     /// <summary>The permissions the facility roles grant on a facility; any of them opens the admin Overview.</summary>
@@ -117,10 +121,13 @@ public static class AccessRealmRoles
 {
     public const string PlatformAdministrator = "velotime-admin";
     public const string StatisticsProcessor = "statistics-processor";
+    /// <summary>The Export API's service client (<c>velotime.export.api</c>).</summary>
+    public const string ExportApi = "export-api";
 
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ServicePermissions =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
             [StatisticsProcessor] = [AccessPermissions.TimingOwnershipRead, AccessPermissions.NotificationsSend],
+            [ExportApi] = [AccessPermissions.SessionsExport, AccessPermissions.NotificationsSend],
         };
 }

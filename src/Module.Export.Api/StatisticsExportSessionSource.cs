@@ -1,0 +1,88 @@
+using System.Globalization;
+using System.Net;
+using VeloTime.Module.Export.Service;
+using VeloTime.Module.Facilities.Client;
+using VeloTime.Module.Statistics.Client;
+using Contracts = VeloTime.Module.Statistics.Interface.Data;
+using CourseSegmentHistoryDTO = VeloTime.Module.Facilities.Interface.Data.CourseSegmentHistoryDTO;
+
+namespace VeloTime.Module.Export.Api;
+
+/// <summary>
+/// Reads a rider's session from Statistics with the Export service client (<c>velotime.export.api</c>, realm role
+/// <c>export-api</c>), and the facility's name and map from Facilities (docs/session-export-plan.md, phase 3).
+/// </summary>
+internal sealed class StatisticsExportSessionSource(IStatisticsClient statistics, IFacilitiesClient facilities,
+    ILogger<StatisticsExportSessionSource> logger) : IExportSessionSource
+{
+    public async Task<ExportSessionData?> GetAsync(Guid riderId, Guid sessionId, CancellationToken cancellationToken)
+    {
+        Contracts.RiderSessionDetailDTO detail;
+        Contracts.RiderSessionSamplesDTO samples;
+        try
+        {
+            detail = Map(await statistics.GetRidingSessionForExportAsync(riderId, sessionId, cancellationToken));
+            samples = Map(await statistics.ListRidingSessionSamplesForExportAsync(riderId, sessionId, cancellationToken));
+        }
+        // Gone (merged into another session, or no longer the rider's). A 402 (facility hidden) can also be a passing
+        // Facilities outage, so it throws and the worker tries again with backoff before giving up.
+        catch (Statistics.Client.ApiException exception) when (exception.StatusCode is (int)HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+        var facilityId = detail.Session.FacilityId;
+        string? name = null;
+        try
+        {
+            name = (await facilities.Facility2Async(facilityId, cancellationToken))?.Name;
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The title then leaves the facility out rather than the session waiting.
+            logger.LogWarning(exception, "Could not read facility {FacilityId} for an automatic export title", facilityId);
+        }
+        return new ExportSessionData(detail, samples, name, await CourseAsync(facilityId, cancellationToken));
+    }
+
+    // The generated client's wire types to the contracts the activity builder reads (as the WebUI's RiderSessionService).
+    // Bests are not needed: the description is built from the summary and samples.
+    private static Contracts.RiderSessionDetailDTO Map(RiderSessionDetailDTO detail)
+    {
+        var session = detail.Session;
+        return new(new Contracts.RiderSessionSummaryDTO(session.Id, session.FacilityId, session.TimeStart, session.TimeEnd,
+            Duration(session.TimeOnTrack), Duration(session.MovingTime), session.DistanceMetres, session.AverageSpeed, session.MaxSpeed,
+            session.ValidEntryCount, session.Items.Select(item => new Contracts.RiderSessionItemDTO(item.StatisticsItemId, item.Name)).ToList(),
+            string.IsNullOrEmpty(session.Sport) ? "TrackCycling" : session.Sport, session.ClosesAt), []);
+    }
+
+    private static Contracts.RiderSessionSamplesDTO Map(RiderSessionSamplesDTO samples) => new(samples.Samples.Select(sample =>
+        new Contracts.RiderSessionSampleDTO(sample.TimeStart, sample.TimeEnd, Duration(sample.Duration), sample.DistanceMetres, sample.Speed,
+            sample.ClosedLoopDistanceMetres, sample.CourseLayoutId, sample.CoursePointStartId, sample.CoursePointEndId)).ToList(), samples.Truncated);
+
+    // NSwag carries TimeSpan as the invariant "c" string.
+    private static TimeSpan Duration(string? value) =>
+        TimeSpan.TryParseExact(value, "c", CultureInfo.InvariantCulture, out var duration) && duration >= TimeSpan.Zero
+            ? duration : throw new InvalidDataException("A session duration was missing or invalid.");
+
+    /// <summary>As the WebUI's FacilitiesExportCourseSource: no positions rather than a failed export.</summary>
+    private async Task<ExportCourse> CourseAsync(Guid facilityId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var history = await facilities.GetFacilityCourseHistoryAsync(facilityId, cancellationToken);
+            return new ExportCourse(history.Layouts.Where(layout => layout.Outline is { Count: >= 2 }).Select(layout =>
+                new ExportCourseLayout(layout.LayoutId, layout.Outline.Select(point => point.ToArray()).ToList(),
+                    layout.Revisions.Select(revision => new ExportCourseRevision(revision.ValidFromUtc, revision.ValidToUtc,
+                        revision.Segments.Select(segment => new CourseSegmentHistoryDTO
+                        {
+                            Order = segment.Order, StartPointId = segment.StartPointId, EndPointId = segment.EndPointId, Length = segment.Length
+                        }).ToList())).ToList(),
+                    layout.Assignments.Select(assignment => new ExportCourseAssignment(assignment.ValidFromUtc, assignment.ValidToUtc)).ToList())));
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "Could not read the course of facility {FacilityId}; exporting without positions", facilityId);
+            return ExportCourse.Empty;
+        }
+    }
+}

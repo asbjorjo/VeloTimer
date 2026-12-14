@@ -12,6 +12,7 @@ builder.AddServiceDefaults();
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.None);
 builder.AddExportApi();
 builder.AddModuleExport();
+builder.AddExportAutoExport();
 builder.Services.AddHealthChecks()
     .AddCheck<ExportDatabaseHealthCheck>("export-storage", tags: ["ready"]);
 

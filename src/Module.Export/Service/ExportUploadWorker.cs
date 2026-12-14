@@ -76,13 +76,21 @@ public sealed class ExportUploadWorker(IServiceScopeFactory scopes, StravaRateLi
         var job = await storage.Jobs
             .FromSql($"""
                 SELECT * FROM export.job
-                WHERE status IN ('Queued', 'Processing') AND next_attempt_at <= {now}
-                ORDER BY next_attempt_at
+                WHERE (status IN ('Queued', 'Processing') AND next_attempt_at <= {now})
+                   OR (status = 'Done' AND update_due_at <= {now})
+                ORDER BY CASE WHEN status = 'Done' THEN update_due_at ELSE next_attempt_at END
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED
                 """)
             .SingleOrDefaultAsync(cancellationToken);
         if (job is null) return false;
+        if (job.Status == ExportJobStatus.Done)
+        {
+            await UpdateAsync(storage, connections, strava, job, now, cancellationToken);
+            await storage.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return true;
+        }
 
         var connection = await connections.LockAsync(job.UserId, job.Provider, skipLocked: true, cancellationToken);
         if (connection is null && await storage.Connections.AnyAsync(c => c.UserId == job.UserId && c.Provider == job.Provider, cancellationToken))
@@ -148,6 +156,74 @@ public sealed class ExportUploadWorker(IServiceScopeFactory scopes, StravaRateLi
         await storage.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
+    }
+
+    /// <summary>
+    /// Writes a done activity's new title and description to Strava after a recompute changed the session
+    /// (docs/session-export-plan.md, phase 3). The job stays done whatever happens: a gone activity becomes deleted, a
+    /// refused grant marks the connection, and other failures retry a few times and then give up on the update.
+    /// </summary>
+    private async Task UpdateAsync(ExportDbContext storage, ExportConnectionService connections, StravaClient strava, ExportJob job,
+        DateTime now, CancellationToken cancellationToken)
+    {
+        var connection = await connections.LockAsync(job.UserId, job.Provider, skipLocked: true, cancellationToken);
+        if (connection is null && await storage.Connections.AnyAsync(c => c.UserId == job.UserId && c.Provider == job.Provider, cancellationToken))
+        {
+            job.UpdateDueAt = now + PollInterval;
+            return;
+        }
+        if (connection is not { Status: ExportConnectionStatus.Connected } || string.IsNullOrEmpty(job.RemoteActivityId))
+        {
+            job.UpdateDueAt = null;
+            return;
+        }
+        try
+        {
+            var token = await connections.AccessTokenAsync(connection, cancellationToken);
+            if (rateLimit.Paused)
+            {
+                job.UpdateDueAt = rateLimit.PausedUntil.UtcDateTime;
+                return;
+            }
+            await strava.UpdateActivityAsync(token, job.RemoteActivityId, job.Name, job.Description, cancellationToken);
+            job.UpdateDueAt = null;
+            job.Attempts = 0;
+            job.UpdatedAt = now;
+        }
+        catch (StravaException exception) when (exception.NotFound)
+        {
+            // Deleted on Strava without a delete event reaching us: the rider can send the session again.
+            job.Status = ExportJobStatus.Deleted;
+            job.UpdateDueAt = null;
+            job.UpdatedAt = now;
+        }
+        catch (StravaException exception) when (exception.Unauthorized)
+        {
+            if (connection.Status == ExportConnectionStatus.Connected) await connections.MarkReconnectNeededAsync(connection, cancellationToken);
+            job.UpdateDueAt = null;
+        }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            if (connection.Status == ExportConnectionStatus.Connected) await connections.MarkReconnectNeededAsync(connection, cancellationToken);
+            job.UpdateDueAt = null;
+        }
+        catch (StravaException exception) when (exception.RateLimited)
+        {
+            job.UpdateDueAt = rateLimit.PausedUntil.UtcDateTime;
+        }
+        catch (StravaException exception) when (exception.Permanent)
+        {
+            logger.LogWarning("Strava refused the update of export {JobId}: {Message}", job.Id, exception.Message);
+            job.UpdateDueAt = null;
+        }
+        catch (Exception exception) when (exception is StravaException or HttpRequestException or ExecutionRejectedException
+            or System.Text.Json.JsonException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            job.Attempts++;
+            job.UpdateDueAt = job.Attempts >= MaximumAttempts ? null : now + TimeSpan.FromMinutes(Math.Pow(2, job.Attempts));
+            if (job.UpdateDueAt is null) job.Attempts = 0;
+            logger.LogInformation("Update of export {JobId} attempt failed: {Message}", job.Id, exception.Message);
+        }
     }
 
     private static async Task UploadAsync(StravaClient strava, string token, ExportJob job, DateTime now, CancellationToken cancellationToken)

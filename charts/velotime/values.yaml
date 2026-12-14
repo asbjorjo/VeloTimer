@@ -142,6 +142,13 @@ messageBusTopology:
               sqlFilter: MessageName = 'CourseConfigChangedV1'
             - name: FacilitySportChangedV1
               sqlFilter: MessageName = 'FacilitySportChangedV1'
+    - name: velotime-statistics
+      subscriptions:
+        - name: export
+          requiresSession: false
+          rules:
+            - name: RidingSessionChangedV1
+              sqlFilter: MessageName = 'RidingSessionChangedV1'
 migrationJobs:
   backoffLimit: 1
   activeDeadlineSeconds: 600

@@ -2438,4 +2438,22 @@
   <data name="FacilityLapLength" xml:space="preserve"><value>{0} lap</value></data>
   <data name="FacilityNotOnMap" xml:space="preserve"><value>Not on the map yet.</value></data>
   <data name="FacilityShowOnMap" xml:space="preserve"><value>Show on map</value></data>
+  <data name="ExportAutoExport" xml:space="preserve">
+    <value>Send new sessions automatically</value>
+  </data>
+  <data name="ExportAutoExportHelp" xml:space="preserve">
+    <value>Each new session is sent about ten minutes after it closes (an hour after your last passing). Sessions ridden before you turn this on are not sent.</value>
+  </data>
+  <data name="ExportAutoExportFailed" xml:space="preserve">
+    <value>Could not change automatic sending. Try again.</value>
+  </data>
+  <data name="ExportSentAutomatically" xml:space="preserve">
+    <value>Sent automatically</value>
+  </data>
+  <data name="ExportOutOfDate" xml:space="preserve">
+    <value>Out of date on Strava</value>
+  </data>
+  <data name="ExportOutOfDateHint" xml:space="preserve">
+    <value>The session changed after it was sent. Strava can't replace an activity's data, so only the title and description were updated. Delete the activity on Strava and send the session again to replace it.</value>
+  </data>
 </root>

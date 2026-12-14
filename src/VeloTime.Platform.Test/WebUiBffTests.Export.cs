@@ -102,7 +102,7 @@ public sealed partial class WebUiBffTests
         Assert.Equal(".FIT", System.Text.Encoding.ASCII.GetString(queued.File, 8, 4));
         Assert.Equal(ExportLimits.MaximumNameLength, queued.Name.Length);
         Assert.Equal("Timed by VeloTime", queued.Description);
-        Assert.Matches("^[0-9a-f]{64}$", queued.ContentHash);
+        Assert.Matches("^v2[0-9a-f]{62}$", queued.ContentHash);
     }
 
     [Fact]

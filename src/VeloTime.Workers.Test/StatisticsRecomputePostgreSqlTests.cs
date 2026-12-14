@@ -18,6 +18,8 @@ using StatisticsMetrics = VeloTime.Module.Statistics.Metrics;
 using VeloTime.TestSupport;
 using VeloTime.Module.Statistics.Interface.Data;
 
+using VeloTime.Module.Statistics.Interface.Messages;
+
 namespace VeloTime.Workers.Test;
 
 /// <summary>The recompute worker's step against PostgreSQL: claiming, derivation, idempotence and failure backoff.</summary>
@@ -37,6 +39,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
     private readonly Owners owners = new();
     private ILogger<StatisticsRecomputeService> log = NullLogger<StatisticsRecomputeService>.Instance;
     private readonly RecordingRiderLiveHints hints = new();
+    private readonly RecordingEvents events = new();
     private readonly ManualTime time = new(new DateTimeOffset(2026, 11, 21, 0, 0, 0, TimeSpan.Zero));
     private string admin = "";
     private string connection = "";
@@ -380,6 +383,41 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         var entries = await verify.Set<StatisticsEntry>().OrderBy(e => e.TimeEnd).ToListAsync();
         Assert.Equal([TimeSpan.FromSeconds(19), TimeSpan.FromSeconds(21)], entries.Select(e => e.Duration));
         Assert.Equal(2, await verify.Set<Sample>().CountAsync());
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task OwnedSessionsAreAnnouncedWhenCreatedAndWhenTheyChangeAfterClosingButNotWhileTheyGrow()
+    {
+        var rider = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        owners.Periods.Add(new(Guid.NewGuid(), rider, owner, new DateTimeOffset(T0.AddMinutes(-1)), null));
+        await DefineLapAsync();
+        // Now is T0 + 6 h: the first session closed long ago, the second (10 minutes before now) is still open.
+        var open = (int)TimeSpan.FromMinutes(5 * 60 + 50).TotalSeconds;
+        await RecordAsync(rider, 0, 40);
+        await StepAsync();
+        await RecordAsync(rider, open, open + 40);
+        await StepAsync();
+        var created = events.Published.ToList();
+        Assert.Equal([RidingSessionChange.Created, RidingSessionChange.Created], created.Select(e => e.Change));
+        Assert.All(created, e => Assert.Equal((owner, Facility), (e.RiderId, e.FacilityId)));
+        Assert.Equal(created[1].TimeEndUtc + TimeSpan.FromHours(1), created[1].ClosesAtUtc);
+
+        // An open session grows quietly.
+        events.Published.Clear();
+        await RecordAsync(rider, open + 80);
+        await StepAsync();
+        Assert.Empty(events.Published);
+
+        // A late passing inside the closed session changes it: announced again.
+        await RecordAsync(rider, 19);
+        await StepAsync();
+        var updated = Assert.Single(events.Published);
+        Assert.Equal((RidingSessionChange.Updated, created[0].SessionId), (updated.Change, updated.SessionId));
+
+        // Both sessions stay owned; the second open one was never announced again while it grew.
+        await using var db = Db();
+        Assert.Equal(2, await db.Set<RidingSession>().CountAsync(s => s.StatsProfileUserId == owner));
     }
 
     [PostgreSqlStatisticsFact]
@@ -1020,7 +1058,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
             Microsoft.Extensions.Options.Options.Create(new StatisticsRecomputeOptions { Claims = claims, ChunkPassings = chunkPassings }),
             Microsoft.Extensions.Options.Options.Create(new RiderLiveOptions()), hints,
             Metrics(), log, time,
-            battery is null ? null : new BatteryWarningDetector(db, Microsoft.Extensions.Options.Options.Create(battery)))
+            battery is null ? null : new BatteryWarningDetector(db, Microsoft.Extensions.Options.Options.Create(battery)), events)
             .ProcessNextAsync(CancellationToken.None);
     }
 
@@ -1096,6 +1134,17 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
                     ])
                 ]
             });
+    }
+
+    private sealed class RecordingEvents : VeloTime.Module.Statistics.Messaging.IStatisticsEventPublisher
+    {
+        public List<RidingSessionChangedV1> Published { get; } = [];
+
+        public Task EnqueueAsync(IReadOnlyList<RidingSessionChangedV1> events, CancellationToken cancellationToken)
+        {
+            Published.AddRange(events);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class Owners : ITransponderOwnershipReader

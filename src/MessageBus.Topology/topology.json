@@ -69,6 +69,18 @@
             ]
           }
         ]
+      },
+      {
+        "name": "velotime-statistics",
+        "subscriptions": [
+          {
+            "name": "export",
+            "requiresSession": false,
+            "rules": [
+              { "name": "RidingSessionChangedV1", "sqlFilter": "MessageName = 'RidingSessionChangedV1'" }
+            ]
+          }
+        ]
       }
     ]
   }

@@ -42,6 +42,16 @@
                     {
                         <MudText Typo="Typo.body2" Class="vt-muted" data-testid="export-reconnect-help">@L["ExportReconnectHelp"]</MudText>
                     }
+                    @* Auto-export (phase 3): only where this deployment receives session events. *@
+                    @if (connection.AutoExportAvailable && connection.Status != ExportConnectionStatus.NotConnected)
+                    {
+                        <div class="vt-export-auto" data-testid="export-auto">
+                            <MudSwitch T="bool" Value="connection.AutoExport" ValueChanged="on => SetAutoExportAsync(connection.Provider, on)"
+                                       Color="Color.Primary" Disabled="@(_busy || connection.Status != ExportConnectionStatus.Connected || !Display.IsReady)"
+                                       Label="@L["ExportAutoExport"]" data-testid="export-auto-switch" />
+                            <MudText Typo="Typo.body2" Class="vt-muted">@L["ExportAutoExportHelp"]</MudText>
+                        </div>
+                    }
                 }
             </div>
             @if (_actionFailed is not null) { <MudText Typo="Typo.body2" Class="mud-error-text" role="alert">@L[_actionFailed]</MudText> }
@@ -50,6 +60,7 @@
 }
 
 @code {
+    [CascadingParameter] public EffectiveDisplaySettings Display { get; set; } = EffectiveDisplaySettings.Unresolved;
     private readonly CancellationTokenSource _lifetime = new();
     private IReadOnlyList<ExportConnectionDTO> _connections = [];
     private bool _loading = true, _busy;
@@ -91,6 +102,19 @@
             await LoadAsync();
         }
         catch (HttpRequestException) { _actionFailed = "ExportDisconnectFailed"; }
+        finally { _busy = false; }
+    }
+
+    private async Task SetAutoExportAsync(string provider, bool on)
+    {
+        _busy = true; _actionFailed = null;
+        try
+        {
+            var updated = await Export.SetAutoExportAsync(provider, new UpdateAutoExportRequest(on, ExportText.From(Display)), _lifetime.Token);
+            _connections = _connections.Select(c => c.Provider == provider ? updated : c).ToList();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException) { _actionFailed = "ExportAutoExportFailed"; }
         finally { _busy = false; }
     }
 

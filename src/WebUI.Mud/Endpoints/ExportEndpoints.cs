@@ -35,6 +35,9 @@ internal static class ExportEndpoints
             await export.DisconnectAsync(provider, cancellationToken);
             return Results.NoContent();
         });
+        me.MapPut("/export/connections/{provider}/auto-export", async (string provider, UpdateAutoExportRequest request,
+            [FromServices] IExportService export, CancellationToken cancellationToken) =>
+            Results.Ok(await export.SetAutoExportAsync(provider, request, cancellationToken)));
         me.MapPost("/sessions/{id:guid}/exports", async (Guid id, SendSessionRequest request, [FromServices] IExportService export,
             CancellationToken cancellationToken) =>
         {
