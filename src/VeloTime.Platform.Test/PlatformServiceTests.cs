@@ -195,7 +195,8 @@ public sealed class PlatformServiceTests
     [InlineData("velotime-admin", true, "", AllPolicies)]
     [InlineData("statistics-processor", false, AccessPermissions.TimingOwnershipRead + "," + AccessPermissions.NotificationsSend,
         AccessPolicies.OwnershipRead + "," + AccessPolicies.NotificationsSend + "," + AccessPolicies.References)]
-    [InlineData("export-api", false, AccessPermissions.SessionsExport, AccessPolicies.SessionsExport + "," + AccessPolicies.References)]
+    [InlineData("export-api", false, AccessPermissions.SessionsExport + "," + AccessPermissions.NotificationsSend,
+        AccessPolicies.NotificationsSend + "," + AccessPolicies.SessionsExport + "," + AccessPolicies.References)]
     [InlineData("facilities-admin", false, "", "")]
     [InlineData("timing-admin", false, "", "")]
     [InlineData("statistics-admin", false, "", "")]

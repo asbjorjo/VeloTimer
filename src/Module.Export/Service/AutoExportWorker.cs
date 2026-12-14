@@ -40,9 +40,11 @@ public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoE
         }
     }
 
-    /// <summary>Looks at the next due session, if any. Returns whether there was one.</summary>
+    /// <summary>Delivers the next due reconnect notice or looks at the next due session, if any. Returns whether there
+    /// was one.</summary>
     public async Task<bool> RunOnceAsync(CancellationToken cancellationToken)
     {
+        if (await DeliverNoticeAsync(cancellationToken)) return true;
         await using var scope = scopes.CreateAsyncScope();
         var storage = scope.ServiceProvider.GetRequiredService<ExportDbContext>();
         var source = scope.ServiceProvider.GetRequiredService<IExportSessionSource>();
@@ -156,6 +158,55 @@ public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoE
                 cancellationToken))
             logger.LogInformation("Queued automatic export of session {SessionId}", watch.SessionId);
         return null;
+    }
+
+    /// <summary>Tells one rider whose connection needs reconnecting (marked by <see cref="ExportConnectionService"/>).</summary>
+    private async Task<bool> DeliverNoticeAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        if (scope.ServiceProvider.GetService<IExportNoticeSender>() is not { } sender) return false;
+        var storage = scope.ServiceProvider.GetRequiredService<ExportDbContext>();
+        var now = time.GetUtcNow().UtcDateTime;
+        await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+        var connection = await storage.Connections
+            .FromSql($"""
+                SELECT * FROM export.connection
+                WHERE reconnect_notice_id IS NOT NULL AND reconnect_notice_due_at <= {now}
+                ORDER BY reconnect_notice_due_at
+                LIMIT 1
+                FOR UPDATE SKIP LOCKED
+                """)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (connection is null) return false;
+        try
+        {
+            if (connection.Status == ExportConnectionStatus.ReconnectNeeded)
+                await sender.SendReconnectNeededAsync(connection.ReconnectNoticeId!.Value, connection.UserId, connection.Provider, now,
+                    cancellationToken);
+            connection.ReconnectNoticeId = null;
+            connection.ReconnectNoticeDueAt = null;
+            connection.ReconnectNoticeAttempts = 0;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            connection.ReconnectNoticeAttempts++;
+            if (connection.ReconnectNoticeAttempts >= MaximumAttempts)
+            {
+                logger.LogWarning(exception, "Gave up telling rider {UserId} to reconnect {Provider} after {Attempts} attempts",
+                    connection.UserId, connection.Provider, connection.ReconnectNoticeAttempts);
+                connection.ReconnectNoticeId = null;
+                connection.ReconnectNoticeDueAt = null;
+            }
+            else
+            {
+                connection.ReconnectNoticeDueAt = now + TimeSpan.FromMinutes(Math.Pow(2, connection.ReconnectNoticeAttempts));
+                logger.LogWarning(exception, "Could not tell rider {UserId} to reconnect {Provider} (attempt {Attempts})",
+                    connection.UserId, connection.Provider, connection.ReconnectNoticeAttempts);
+            }
+        }
+        await storage.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
     }
 
     private static string Truncate(string value) => value.Length <= 500 ? value : value[..500];

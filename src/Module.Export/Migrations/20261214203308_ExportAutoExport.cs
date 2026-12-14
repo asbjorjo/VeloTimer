@@ -48,6 +48,28 @@ namespace VeloTime.Module.Export.Migrations
                 type: "timestamp with time zone",
                 nullable: true);
 
+            migrationBuilder.AddColumn<int>(
+                name: "reconnect_notice_attempts",
+                schema: "export",
+                table: "connection",
+                type: "integer",
+                nullable: false,
+                defaultValue: 0);
+
+            migrationBuilder.AddColumn<DateTime>(
+                name: "reconnect_notice_due_at",
+                schema: "export",
+                table: "connection",
+                type: "timestamp with time zone",
+                nullable: true);
+
+            migrationBuilder.AddColumn<Guid>(
+                name: "reconnect_notice_id",
+                schema: "export",
+                table: "connection",
+                type: "uuid",
+                nullable: true);
+
             migrationBuilder.AddColumn<string>(
                 name: "text_distance_unit",
                 schema: "export",
@@ -106,6 +128,13 @@ namespace VeloTime.Module.Export.Migrations
                 filter: "update_due_at IS NOT NULL");
 
             migrationBuilder.CreateIndex(
+                name: "ix_connection_reconnect_notice_due_at",
+                schema: "export",
+                table: "connection",
+                column: "reconnect_notice_due_at",
+                filter: "reconnect_notice_id IS NOT NULL");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_session_watch_due_at",
                 schema: "export",
                 table: "session_watch",
@@ -130,6 +159,11 @@ namespace VeloTime.Module.Export.Migrations
                 schema: "export",
                 table: "job");
 
+            migrationBuilder.DropIndex(
+                name: "ix_connection_reconnect_notice_due_at",
+                schema: "export",
+                table: "connection");
+
             migrationBuilder.DropColumn(
                 name: "automatic",
                 schema: "export",
@@ -152,6 +186,21 @@ namespace VeloTime.Module.Export.Migrations
 
             migrationBuilder.DropColumn(
                 name: "auto_export_from",
+                schema: "export",
+                table: "connection");
+
+            migrationBuilder.DropColumn(
+                name: "reconnect_notice_attempts",
+                schema: "export",
+                table: "connection");
+
+            migrationBuilder.DropColumn(
+                name: "reconnect_notice_due_at",
+                schema: "export",
+                table: "connection");
+
+            migrationBuilder.DropColumn(
+                name: "reconnect_notice_id",
                 schema: "export",
                 table: "connection");
 

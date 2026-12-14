@@ -28,6 +28,11 @@ public class ExportConnection
     public DateTime? AutoExportFrom { get; set; }
     /// <summary>How Export writes titles and descriptions itself: the rider's UI language, number locale and units, last
     /// given when turning auto-export on or sending a session. Null until then.</summary>
+    /// <summary>A notice to the rider that the service needs reconnecting, not yet delivered (auto-export riders only;
+    /// docs/session-export-plan.md, phase 3). The id makes delivery idempotent.</summary>
+    public Guid? ReconnectNoticeId { get; set; }
+    public DateTime? ReconnectNoticeDueAt { get; set; }
+    public int ReconnectNoticeAttempts { get; set; }
     public string? TextLanguage { get; set; }
     public string? TextNumberLocale { get; set; }
     public string? TextDistanceUnit { get; set; }

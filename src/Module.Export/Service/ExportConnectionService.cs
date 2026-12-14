@@ -124,6 +124,9 @@ public sealed class ExportConnectionService(
         connection.Scopes = request.Scope ?? "";
         Store(connection, granted, now);
         connection.Status = ExportConnectionStatus.Connected;
+        connection.ReconnectNoticeId = null;
+        connection.ReconnectNoticeDueAt = null;
+        connection.ReconnectNoticeAttempts = 0;
         await storage.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new ExportConnectionCompletedDTO(ToDto(connection, AutoExportAvailable), returnPath);
@@ -236,8 +239,16 @@ public sealed class ExportConnectionService(
 
     public async Task MarkReconnectNeededAsync(ExportConnection connection, CancellationToken cancellationToken)
     {
+        var now = time.GetUtcNow().UtcDateTime;
         connection.Status = ExportConnectionStatus.ReconnectNeeded;
-        connection.UpdatedAt = time.GetUtcNow().UtcDateTime;
+        connection.UpdatedAt = now;
+        // Sessions stop going out without the rider seeing it, so tell them (AutoExportWorker delivers it).
+        if (connection.AutoExport && connection.ReconnectNoticeId is null && autoExport?.Value.Available == true)
+        {
+            connection.ReconnectNoticeId = Guid.NewGuid();
+            connection.ReconnectNoticeDueAt = now;
+            connection.ReconnectNoticeAttempts = 0;
+        }
         await storage.SaveChangesAsync(cancellationToken);
     }
 

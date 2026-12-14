@@ -34,6 +34,7 @@ public sealed class ExportDbContext(DbContextOptions<ExportDbContext> options) :
             entity.Property(c => c.TextNumberLocale).HasMaxLength(35);
             entity.Property(c => c.TextDistanceUnit).HasMaxLength(8);
             entity.Property(c => c.TextSpeedUnit).HasMaxLength(8);
+            entity.HasIndex(c => c.ReconnectNoticeDueAt).HasFilter("reconnect_notice_id IS NOT NULL");
         });
 
         modelBuilder.Entity<ExportJob>(entity =>

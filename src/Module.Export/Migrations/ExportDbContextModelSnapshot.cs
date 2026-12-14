@@ -78,6 +78,18 @@ namespace VeloTime.Module.Export.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("connected_at");
 
+                    b.Property<int>("ReconnectNoticeAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("reconnect_notice_attempts");
+
+                    b.Property<DateTime?>("ReconnectNoticeDueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reconnect_notice_due_at");
+
+                    b.Property<Guid?>("ReconnectNoticeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reconnect_notice_id");
+
                     b.Property<string>("RefreshTokenProtected")
                         .IsRequired()
                         .HasColumnType("text")
@@ -131,6 +143,10 @@ namespace VeloTime.Module.Export.Migrations
 
                     b.HasKey("UserId", "Provider")
                         .HasName("pk_connection");
+
+                    b.HasIndex("ReconnectNoticeDueAt")
+                        .HasDatabaseName("ix_connection_reconnect_notice_due_at")
+                        .HasFilter("reconnect_notice_id IS NOT NULL");
 
                     b.HasIndex("Provider", "RemoteAccountId")
                         .HasDatabaseName("ix_connection_provider_remote_account_id");

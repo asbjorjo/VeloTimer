@@ -42,6 +42,9 @@ public sealed class ExportApiFactory(PostgresFixture database) : WebApplicationF
     /// <summary>Sessions as Statistics would return them to the Export service client.</summary>
     public FakeSessions Sessions { get; } = new();
 
+    /// <summary>Notices auto-export sent to riders.</summary>
+    public FakeNotices Notices { get; } = new();
+
     public HttpClient Anonymous() => CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
 
     public async Task<bool> RunWorkerAsync() => await Worker().RunOnceAsync(CancellationToken.None);
@@ -105,6 +108,7 @@ public sealed class ExportApiFactory(PostgresFixture database) : WebApplicationF
             services.PostConfigure<AutoExportOptions>(o => o.Available = true);
             services.AddScoped<RidingSessionChangedHandler>();
             services.AddSingleton<IExportSessionSource>(Sessions);
+            services.AddSingleton<IExportNoticeSender>(Notices);
             services.AddSingleton<TimeProvider>(Time);
             services.AddHttpClient<StravaClient>().ConfigurePrimaryHttpMessageHandler(() => Strava).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
 
@@ -182,6 +186,20 @@ public sealed class FakeSessions : IExportSessionSource
         Reads++;
         if (Failure is not null) throw Failure;
         return Task.FromResult(Sessions.TryGetValue(sessionId, out var data) && data.Detail.Session.Id == sessionId ? data : null);
+    }
+}
+
+/// <summary>Records notices; <see cref="Failure"/> throws on every send.</summary>
+public sealed class FakeNotices : IExportNoticeSender
+{
+    public List<(Guid NoticeId, Guid UserId, string Provider)> Sent { get; } = [];
+    public Exception? Failure { get; set; }
+
+    public Task SendReconnectNeededAsync(Guid noticeId, Guid userId, string provider, DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        if (Failure is not null) throw Failure;
+        Sent.Add((noticeId, userId, provider));
+        return Task.CompletedTask;
     }
 }
 

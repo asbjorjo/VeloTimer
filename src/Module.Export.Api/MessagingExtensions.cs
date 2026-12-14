@@ -51,7 +51,11 @@ public static class MessagingExtensions
         builder.Services.AddFacilitiesClient()
             .AddDefaultAccessTokenResiliency()
             .AddClientCredentialsTokenHandler(ClientCredentialsClientName.Parse(ClientName));
+        builder.Services.AddNotificationsClient()
+            .AddDefaultAccessTokenResiliency()
+            .AddClientCredentialsTokenHandler(ClientCredentialsClientName.Parse(ClientName));
         builder.Services.AddScoped<IExportSessionSource, StatisticsExportSessionSource>();
+        builder.Services.AddScoped<IExportNoticeSender, NotificationsExportNoticeSender>();
         builder.AddModuleExportAutoExport();
         builder.AddDeadLetterMonitor(new DeadLetterSubscription(Topic, Subscription));
         return builder;

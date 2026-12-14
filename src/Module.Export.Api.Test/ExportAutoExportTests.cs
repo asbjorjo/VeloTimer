@@ -241,4 +241,49 @@ public sealed class ExportAutoExportTests(PostgresFixture database) : IClassFixt
         Assert.True(await factory.RunAutoExportAsync());
         Assert.True(Assert.Single(await ExportsAsync(client)).Automatic);
     }
+
+    [PostgresFact]
+    public async Task A_refused_grant_tells_an_auto_export_rider_to_reconnect_once()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        (await SetAutoExportAsync(client, true)).Dispose();
+        var data = Session(TimeSpan.FromMinutes(5), 18, 18);
+        await factory.HandleAsync(Changed(data));
+        factory.Time.Now = data.Detail.Session.ClosesAt!.Value + TimeSpan.FromMinutes(10);
+        Assert.True(await factory.RunAutoExportAsync());
+        factory.Strava.Reply(HttpStatusCode.Unauthorized, """{"message":"Authorization Error"}""");
+        Assert.True(await factory.RunWorkerAsync());
+
+        factory.Notices.Failure = new HttpRequestException("notifications down");
+        Assert.True(await factory.RunAutoExportAsync());
+        Assert.Empty(factory.Notices.Sent);
+        Assert.False(await factory.RunAutoExportAsync());
+
+        factory.Notices.Failure = null;
+        factory.Time.Advance(TimeSpan.FromMinutes(2));
+        Assert.True(await factory.RunAutoExportAsync());
+        Assert.False(await factory.RunAutoExportAsync());
+        var notice = Assert.Single(factory.Notices.Sent);
+        Assert.Equal((RiderId, ExportProviders.Strava), (notice.UserId, notice.Provider));
+
+        await using var db = factory.Db();
+        var connection = await db.Connections.SingleAsync();
+        Assert.Equal(ExportConnectionStatus.ReconnectNeeded, connection.Status);
+        Assert.Null(connection.ReconnectNoticeId);
+    }
+
+    [PostgresFact]
+    public async Task Riders_without_auto_export_get_no_reconnect_notice()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports",
+            new QueueSessionExportRequest(ExportProviders.Strava, "fit", [0x0E, 0x10], "Track session", null, "abc"));
+        factory.Strava.Reply(HttpStatusCode.Unauthorized, """{"message":"Authorization Error"}""");
+        Assert.True(await factory.RunWorkerAsync());
+
+        Assert.False(await factory.RunAutoExportAsync());
+        Assert.Empty(factory.Notices.Sent);
+    }
 }

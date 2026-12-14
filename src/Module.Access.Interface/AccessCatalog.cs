@@ -128,6 +128,6 @@ public static class AccessRealmRoles
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
             [StatisticsProcessor] = [AccessPermissions.TimingOwnershipRead, AccessPermissions.NotificationsSend],
-            [ExportApi] = [AccessPermissions.SessionsExport],
+            [ExportApi] = [AccessPermissions.SessionsExport, AccessPermissions.NotificationsSend],
         };
 }
