@@ -25,15 +25,18 @@ if [[ "${1:-}" == "--stop" ]]; then
   exit 0
 fi
 
+# start NAME IMAGE [docker run args...]: reuse a running container only when it runs IMAGE,
+# so an older container (for example plain postgres without PostGIS) is replaced.
 start() {
-  local name=$1; shift
-  if [[ -z "$(docker ps -q --filter "name=^${name}$")" ]]; then
+  local name=$1 image=$2; shift 2
+  if [[ -z "$(docker ps -q --filter "name=^${name}$")" ]] \
+    || [[ "$(docker inspect -f '{{.Config.Image}}' "$name" 2>/dev/null)" != "$image" ]]; then
     docker rm -f "$name" >/dev/null 2>&1 || true
-    docker run -d --rm --name "$name" "$@" >/dev/null
+    docker run -d --rm --name "$name" "$@" "$image" >/dev/null
   fi
 }
-start "$pg_container" -p "127.0.0.1:${pg_port}:5432" -e POSTGRES_PASSWORD="$password" "$pg_image"
-start "$redis_container" -p "127.0.0.1:${redis_port}:6379" "$redis_image"
+start "$pg_container" "$pg_image" -p "127.0.0.1:${pg_port}:5432" -e POSTGRES_PASSWORD="$password"
+start "$redis_container" "$redis_image" -p "127.0.0.1:${redis_port}:6379"
 
 for _ in $(seq 1 60); do
   if docker exec "$pg_container" pg_isready -U postgres >/dev/null 2>&1; then break; fi
