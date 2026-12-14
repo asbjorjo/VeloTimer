@@ -75,6 +75,13 @@ public static class ExportActivityBuilder
             {
                 // Between the passings the rider moves at the sample's constant speed from its start point.
                 var before = distance - sample.DistanceMetres;
+                // Riding starts at the sample's start point: give an unplaced pause end its position, or add a start
+                // record after a gap, so the lap and the track begin where the rider set off.
+                var startPosition = Place(sample, sample.CoursePointStartId, 0);
+                if (records[^1].Time == sampleStart && records[^1].Position is null)
+                    records[^1] = records[^1] with { Position = startPosition };
+                else if (records[^1].Time < sampleStart)
+                    records.Add(new ExportRecord(sampleStart, before, null, startPosition));
                 for (var at = sampleStart + PositionInterval; at < sampleEnd; at += PositionInterval)
                 {
                     var along = sample.DistanceMetres * ((at - sampleStart) / sample.Duration);

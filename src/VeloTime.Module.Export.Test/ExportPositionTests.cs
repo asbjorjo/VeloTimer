@@ -190,4 +190,20 @@ public class ExportPositionTests
             new ExportCourseLayout(Guid.NewGuid(), Outline.Take(30).ToList(), [new ExportCourseRevision(null, null, open)])]);
         Assert.False(ExportActivityBuilder.Build(session, new RiderSessionSamplesDTO(samples, false), twice).HasPositions);
     }
+
+    [Fact]
+    public void Build_starts_riding_again_on_the_start_point_after_an_unmapped_pause()
+    {
+        var (session, samples) = Session();
+        var list = samples.Samples.ToList();
+        list[4] = list[4] with { CourseLayoutId = Guid.NewGuid() }; // the track exit is on no outline
+
+        var activity = ExportActivityBuilder.Build(session, new RiderSessionSamplesDTO(list, false), Course());
+
+        Assert.True(activity.HasPositions);
+        var resumed = activity.Records.Single(record => record.Time == Start.AddSeconds(338));
+        var finish = LayoutGeometry.Locate(Outline, Segments, Finish, 0)!.Value;
+        Assert.True(Metres(resumed.Position!.Value, finish) < 0.01);
+        Assert.True(Metres(activity.PositionAt(activity.Laps[^1].Start)!.Value, finish) < 0.01);
+    }
 }
