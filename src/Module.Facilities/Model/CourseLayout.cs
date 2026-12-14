@@ -19,6 +19,7 @@ public class CourseLayout
     /// 4326 with X = longitude and Y = latitude. Not dated, and never part of distance resolution: points are placed on it
     /// by scaling segment lengths to its drawn length. Null when no outline is set.
     /// </summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(LineStringJsonConverter))]
     public LineString? Outline { get; set; }
     /// <summary>How <see cref="Outline"/> was made, so the editor can reopen it.</summary>
     public CourseLayoutOutlineSource? OutlineSource { get; set; }
