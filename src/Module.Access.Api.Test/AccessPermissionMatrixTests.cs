@@ -97,11 +97,6 @@ public sealed class AccessPermissionMatrixTests
             Everywhere(["Timing.Ownership.Read", "Notifications.Send", "Administration.References"],
                 ["timing.ownership.read", "notifications.send"])),
 
-        ["velotime-users-migration service account"] = (() => ServiceAccount("velotime-users-migration"), [],
-            Everywhere(["Timing.Admin", "Statistics.Admin", "CoursePointTimingLink.Write", "Timing.Ownership.Read", "Administration.References",
-                    "Timing.Installations.Admin", "Timing.View", "Facility.Overview"],
-                ["timing.manage", "statistics.definitions.manage"])),
-
         // A signed-in user with no grants, and a removed human realm role that must no longer mean anything.
         ["plain user"] = (User, [], Everywhere([], [])),
         ["removed timing-admin realm role"] = (() => User("timing-admin"), [], Everywhere([], [])),
@@ -119,7 +114,7 @@ public sealed class AccessPermissionMatrixTests
         Assert.Equal(Permissions.Order(StringComparer.Ordinal), AccessPermissions.All.Order(StringComparer.Ordinal));
         var rolesInMatrix = Matrix.Values.SelectMany(row => row.Grants).Select(grant => grant.Role).Distinct().Order(StringComparer.Ordinal);
         Assert.Equal(rolesInMatrix, AccessRoles.All.Select(role => role.Name).Order(StringComparer.Ordinal));
-        Assert.Equal(new[] { "statistics-processor", "velotime-users-migration" }, AccessRealmRoles.ServicePermissions.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(new[] { "statistics-processor" }, AccessRealmRoles.ServicePermissions.Keys.Order(StringComparer.Ordinal));
     }
 
     [Theory]

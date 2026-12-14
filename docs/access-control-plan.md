@@ -35,7 +35,6 @@ and APIs, BFF routes and pages check named policies over those claims.
 | `statistics-admin` | `statistics.admin`, references | definitions, recompute, entry invalidation, profile writes |
 | `displays-admin` | `displays.admin`, references | every display at every facility |
 | `statistics-processor` (service) | `timing.ownership.read` | ownership lookups for the processor |
-| `velotime-users-migration` (service) | composite of timing and statistics admin | user import |
 
 What makes this painful:
 

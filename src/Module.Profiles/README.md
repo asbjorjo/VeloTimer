@@ -156,8 +156,6 @@ The application chart runs the Profiles schema migration worker as a
 `pre-install,pre-upgrade` Job in the same Helm release as the API. Helm waits for
 the Job to complete before creating or updating the ordinary application
 resources; Profiles pods no longer run migrations on restart or scale-out.
-The separate `velotime-migration` chart remains reserved for migrating data from
-legacy installations and does not run Profiles schema migrations.
 Use `module-profiles-api.migration.enabled` or the explicit
 `migrationJobs.domains.profiles.enabled` override to control execution.
 The deployment uses `/health` for database/schema readiness and `/alive` for

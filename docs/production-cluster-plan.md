@@ -60,7 +60,6 @@ Mirror `clusters/development` file by file so the layout test (`tests/flux_layou
 | `services/opentelemetry-collector` | same gateway, production destination/credentials | |
 | `applications/velotime-namespace` | `GitRepository velotime` with `ref.tag: v2.x.y` (pinned), interval 1 h | production changes only through a reviewed infra PR |
 | `applications/velotime` | see values below | |
-| `applications/velotime-migration` | users migration only (the legacy agent was removed 2026-12-13) | |
 | `applications/keycloak-realm` | production redirect URIs and audience | |
 | telemetry collectors (database, node, cluster) | same as development | |
 

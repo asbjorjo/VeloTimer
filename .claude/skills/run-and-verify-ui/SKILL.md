@@ -10,9 +10,8 @@ description: Start the VeloTimer Aspire AppHost locally and verify WebUI behavio
 The AppHost (`src/AppHost`) starts PostgreSQL, Redis, Keycloak (port 8888, with the dev realm imported from `config/keycloak/realms/`), all APIs, processors, and migration runners, and the `frontend` WebUI. It needs Docker and these AppHost user secrets (`dotnet user-secrets list --project src/AppHost` shows which are set):
 
 - `ConnectionStrings:MessageBus`: an Azure Service Bus connection string. There is no local emulator, and processors fail without it.
-- `ConnectionStrings:VeloTimerDb`, `ConnectionStrings:VeloTimerIdentityDb`: legacy databases read by `users-migration`.
 - `Parameters:KeycloakAdminUser`, `Parameters:KeycloakAdminPassword`.
-- `Parameters:StatisticsProcessorSecret`, `Parameters:TimingProcessorSecret`, `Parameters:UserMigrationSecret`: these must match between Keycloak and the workers. See README [access-token audience](../../../README.md#access-token-audience-configuration).
+- `Parameters:StatisticsProcessorSecret`, `Parameters:TimingProcessorSecret`, `Parameters:UserDirectorySecret`: these must match between Keycloak and the workers. See README [access-token audience](../../../README.md#access-token-audience-configuration).
 - `ConnectionStrings:MessageBusManagement` (optional): when set, the topology job reconciles Service Bus entities first.
 
 If any required secret is missing, **stop and ask the user to set it**. Never invent, print, or commit secret values. `OIDC_AUDIENCE` defaults to `https://development.veloti.me` in Development.

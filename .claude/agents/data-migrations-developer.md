@@ -1,6 +1,6 @@
 ---
 name: data-migrations-developer
-description: Use for VeloTimer EF Core entities and DbContexts, PostgreSQL schema changes, migrations and runners, indexes, transactions, and Users.Migration.
+description: Use for VeloTimer EF Core entities and DbContexts, PostgreSQL schema changes, migrations and runners, indexes, and transactions.
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 
